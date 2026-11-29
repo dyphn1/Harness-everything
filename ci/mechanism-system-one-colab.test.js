@@ -74,6 +74,9 @@ if (a[0] === 'upload') {
     process.exit(0);
   }
   if (!script.includes('hashlib.sha256')) { record(); process.exit(0); }
+  // Real colab exec gives up after 30 s without kernel output; the trainer subprocess emits none (s1-2026-11-29 run).
+  const timeoutAt = a.indexOf('--timeout');
+  if (timeoutAt < 0 || Number(a[timeoutAt + 1]) < 600) { record({ task: 'silence-timeout' }); console.error('TimeoutError: no message from the kernel for 30s'); process.exit(1); }
   const manifestBytes = fs.readFileSync(path.join(root, 'bundle-manifest.json'));
   const manifestSha256 = crypto.createHash('sha256').update(manifestBytes).digest('hex');
   const expectedManifestSha256 = script.match(/EXPECTED_MANIFEST_SHA256 = ["']([^"']+)/)?.[1] || manifestSha256;

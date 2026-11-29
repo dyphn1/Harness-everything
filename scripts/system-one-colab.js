@@ -22,6 +22,7 @@ const PUBLIC_FILES = [
 ];
 const REQUIRED_STAGE_FILES = ['harness-routing-v1.safetensors', 'harness-routing-v1.json', 'val-scores.jsonl', 'train-report.json'];
 const PUBLISH_STAGE_FILES = [...REQUIRED_STAGE_FILES, 'calibration.json'];
+const TRAIN_SILENCE_SECONDS = 3600;
 const REUSE_FILES = [...REQUIRED_STAGE_FILES, 'calibration.json', 'resource-guard.json'];
 const USAGE = 'Usage: node scripts/system-one-colab.js --data-dir <private-cycle-dir> --version <id> [--gpu T4|L4|A100] [--session <name>] [--colab <bin>]';
 
@@ -161,7 +162,8 @@ function main(argv) {
     runColab(['upload', '-s', session, manifestFile, '/content/bundle-manifest.json']);
     for (const task of tasks) {
       fs.writeFileSync(runnerFile, remoteRunner({ version, task, device, invocationId, expectedManifestSha256: manifestDigest }), { mode: 0o600 });
-      const execution = runColab(['exec', '-s', session, '-f', runnerFile], { ignoreStatus: true });
+      // The trainer subprocess sends no kernel output, so colab's default 30 s silence limit aborts the exec.
+      const execution = runColab(['exec', '-s', session, '-f', runnerFile, '--timeout', String(TRAIN_SILENCE_SECONDS)], { ignoreStatus: true });
       const out = stageDirs[task];
       const parent = path.dirname(out);
       fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
