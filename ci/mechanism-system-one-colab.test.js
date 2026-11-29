@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,9 +9,11 @@ const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 const { REPO } = require('../scripts/system-one-cycle/common');
 const { TASKS, trainCycle } = require('../scripts/system-one-cycle/train');
+const { remoteRunner } = require('../scripts/system-one-colab');
 
 const skipNoColabCli = process.platform === 'win32' && 'google-colab-cli supports Linux and macOS only';
 const launcher = path.join(REPO, 'scripts', 'system-one-colab.js');
+const cycleCli = path.join(REPO, 'scripts', 'system-one-cycle.js');
 const allowed = [
   'training/v1/prompts.jsonl', 'training/v1/labels.jsonl', 'training/v1/labels-intent.jsonl',
   'training/v1-validity/prompts.jsonl', 'training/v1-validity/labels.jsonl',
@@ -58,6 +61,7 @@ if (a[0] === 'upload') {
   const source = a[3]; const target = remotePath(a[4]);
   if (!fs.existsSync(path.dirname(target))) { console.error('[colab] Upload failed: 500 Server Error'); process.exit(1); }
   fs.copyFileSync(source, target);
+  if (a[4] === '/content/bundle-manifest.json') record({ uploadedManifestSha256: crypto.createHash('sha256').update(fs.readFileSync(source)).digest('hex') });
   if (process.env.FAKE_COLAB_CORRUPT_UPLOAD === '1' && a[4].endsWith('training/v1/prompts.jsonl')) fs.appendFileSync(target, 'tampered\\n');
 } else if (a[0] === 'download') {
   record(); if (process.env.FAKE_COLAB_FAIL_DOWNLOAD === a[3] || !fs.existsSync(remotePath(a[3]))) { console.error('[colab] Download failed: File or directory not found'); process.exit(1); } fs.mkdirSync(path.dirname(a[4]), { recursive: true }); fs.copyFileSync(remotePath(a[3]), a[4]);
@@ -70,7 +74,12 @@ if (a[0] === 'upload') {
     process.exit(0);
   }
   if (!script.includes('hashlib.sha256')) { record(); process.exit(0); }
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'bundle-manifest.json'), 'utf8'));
+  const manifestBytes = fs.readFileSync(path.join(root, 'bundle-manifest.json'));
+  const manifestSha256 = crypto.createHash('sha256').update(manifestBytes).digest('hex');
+  const expectedManifestSha256 = script.match(/EXPECTED_MANIFEST_SHA256 = ["']([^"']+)/)?.[1] || manifestSha256;
+  const invocationId = script.match(/INVOCATION_ID = ["']([^"']+)/)?.[1] || null;
+  if (manifestSha256 !== expectedManifestSha256) { record({ task: script.match(/TASK = ["']([^"']+)/)?.[1] }); console.error('bundle-manifest-mismatch'); process.exit(0); }
+  const manifest = JSON.parse(manifestBytes);
   for (const entry of manifest.files) {
     const actual = crypto.createHash('sha256').update(fs.readFileSync(remotePath('/content/' + entry.path))).digest('hex');
     if (actual !== entry.sha256) { record({ task: script.match(/TASK = [\"']([^\"']+)/)?.[1] }); console.error('manifest-mismatch'); process.exit(0); }
@@ -82,13 +91,25 @@ if (a[0] === 'upload') {
   const holdout = task === 'intent' ? 'benchmarks/fixtures/system-one-intent-holdout.json' : 'benchmarks/fixtures/system-one-holdout.json';
   const catalog = task === 'validity' ? ['invalid'] : JSON.parse(fs.readFileSync(remotePath('/content/' + holdout), 'utf8')).cases[0].request.options.map(x => x.id).filter(id => task !== 'tier' || ['tier1','tier2','tier3'].includes(id));
   const out = path.join(root, 'runs', version, task); fs.mkdirSync(out, { recursive: true });
-  for (const file of ['harness-routing-v1.safetensors','harness-routing-v1.json']) fs.writeFileSync(path.join(out, file), '{}');
-  fs.writeFileSync(path.join(out, 'val-scores.jsonl'), '');
-  fs.writeFileSync(path.join(out, 'train-report.json'), JSON.stringify({ task, catalog }));
+  const header = Buffer.from(JSON.stringify({ weight: { dtype: 'F32', shape: [1], data_offsets: [0, 4] } }));
+  const paddedHeader = Buffer.concat([header, Buffer.alloc((8 - header.length % 8) % 8, 0x20)]);
+  const headerLength = Buffer.alloc(8);
+  headerLength.writeBigUInt64LE(BigInt(paddedHeader.length));
+  fs.writeFileSync(path.join(out, 'harness-routing-v1.safetensors'), Buffer.concat([headerLength, paddedHeader, Buffer.alloc(4)]));
+  fs.writeFileSync(path.join(out, 'harness-routing-v1.json'), JSON.stringify({ metadata: { domain: 'harness-routing-v1', task, loss: 'binary_cross_entropy', catalog } }));
+  const validationGold = catalog[0];
+  fs.writeFileSync(path.join(out, 'val-scores.jsonl'), JSON.stringify({ id: 'synthetic-validation', gold: validationGold,
+    scores: Object.fromEntries(catalog.map(id => [id, id === validationGold ? 0.99 : 0.01])) }) + '\\n');
+  fs.writeFileSync(path.join(out, 'train-report.json'), process.env.FAKE_COLAB_BAD_CATALOG === task ? '{' : JSON.stringify({ task, catalog }));
   const files = ['harness-routing-v1.safetensors','harness-routing-v1.json','val-scores.jsonl','train-report.json'];
-  const status = { schemaVersion: 1, ok: true, task, version, files: Object.fromEntries(files.map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex')])) };
+  const status = { schemaVersion: 1, ok: true, task, version, invocationId,
+    manifestSha256: process.env.FAKE_COLAB_STATUS_MANIFEST_SHA256 || expectedManifestSha256,
+    files: Object.fromEntries(files.map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex')])) };
   fs.writeFileSync(path.join(root, 'runs', version, task, 'remote-status.json'), JSON.stringify(status));
   if (process.env.FAKE_COLAB_TAMPER_STAGE === task + '/harness-routing-v1.json') fs.appendFileSync(path.join(out, 'harness-routing-v1.json'), 'tampered');
+} else if (a[0] === 'stop') {
+  record();
+  if (process.env.FAKE_COLAB_FAIL_STOP === '1') { console.error('injected-stop-failure'); process.exit(1); }
 } else { record(); }
 `, { mode: 0o700 });
   const env = { ...process.env, FAKE_COLAB_ROOT: fakeRoot, FAKE_COLAB_LOG: log };
@@ -106,6 +127,89 @@ function logRows(f) {
   return fs.readFileSync(f.log, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
 }
 
+function stageDir(f, task) {
+  return path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', task);
+}
+
+async function assertIntentRetryReachesTrainCycle(f) {
+  const calls = [];
+  await assert.rejects(trainCycle({ dataDir: f.dataDir, version: 'synthetic-v1', run: async (_bin, args) => {
+    calls.push(args[args.indexOf('--task') + 1]);
+    throw new Error('stopped-before-training');
+  } }), /stopped-before-training/);
+  assert.deepEqual(calls, ['intent']);
+}
+
+function makePublicationFailure(f) {
+  const preload = path.join(path.dirname(f.bin), 'fail-publication.js');
+  fs.writeFileSync(preload, `const fs = require('node:fs');
+const path = require('node:path');
+const rename = fs.renameSync;
+fs.renameSync = function (source, target, ...args) {
+  const name = path.basename(target);
+  if (process.env.FAKE_COLAB_FAIL_PUBLISH === '1' && target.includes('/training/runs/synthetic-v1/intent/') &&
+      ['harness-routing-v1.safetensors', 'harness-routing-v1.json'].includes(name)) {
+    fs.appendFileSync(process.env.FAKE_COLAB_PUBLISH_LOG, name + '\\n');
+    if (name === 'harness-routing-v1.json') throw new Error('injected-final-publication-failure');
+  }
+  return rename.call(this, source, target, ...args);
+};
+`);
+  f.env.FAKE_COLAB_FAIL_PUBLISH = '1';
+  f.env.FAKE_COLAB_PUBLISH_LOG = path.join(path.dirname(f.bin), 'publication.log');
+  f.env.NODE_OPTIONS = `${f.env.NODE_OPTIONS || ''} --require=${preload.replace(/\\/g, '/')}`.trim();
+}
+
+function evaluatePackageAndVerifyArtifacts(f) {
+  const scorerDir = path.join(path.dirname(f.bin), 'synthetic-scorer');
+  const scoreScript = path.join(REPO, 'scripts', 'system-one-cycle', 'score.py');
+  fs.mkdirSync(scorerDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(scorerDir, 'sitecustomize.py'), `import json, os, sys
+_SCORE_SCRIPT = ${JSON.stringify(scoreScript)}
+if sys.argv and os.path.realpath(sys.argv[0]) == os.path.realpath(_SCORE_SCRIPT):
+    args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+    task = args['--task']
+    config = json.load(open(os.path.splitext(args['--weights'])[0] + '.json', encoding='utf-8'))
+    ids = config['metadata']['catalog']
+    holdout = json.load(open(args['--holdout'], encoding='utf-8'))
+    rows = []
+    for case in holdout['cases']:
+        gold = 'actionable' if task == 'validity' else case.get('gold')
+        if task == 'intent':
+            gold = gold if isinstance(gold, list) else [gold]
+            gold = [option for option in gold if option in ids]
+            if not gold:
+                continue
+        elif task == 'tier' and gold not in ids:
+            continue
+        positives = set(gold if isinstance(gold, list) else [gold])
+        scores = {option: (0.01 if option == 'invalid' else 0.99) if task == 'validity'
+                  else (0.99 if option in positives else 0.01) for option in ids}
+        rows.append({'id': case['id'], 'gold': gold, 'scores': scores})
+    with open(args['--out'], 'w', encoding='utf-8') as output:
+        output.writelines(json.dumps(row, separators=(',', ':')) + '\\n' for row in rows)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
+`);
+  const env = { ...f.env, PYTHON: process.env.PYTHON || 'python3', PYTHONPATH: scorerDir,
+    PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1' };
+  const history = path.join(path.dirname(f.bin), 'synthetic-history.jsonl');
+  for (const step of ['evaluate', 'package']) {
+    const args = [cycleCli, step, '--data-dir', f.dataDir, '--version', 'synthetic-v1'];
+    if (step === 'evaluate') args.push('--history', history);
+    const result = spawnSync(process.execPath, args,
+      { cwd: REPO, encoding: 'utf8', env });
+    assert.equal(result.status, 0, `${step}: ${result.stderr || result.stdout}`);
+  }
+  const versionDir = path.join(f.dataDir, 'training', 'versions', 'synthetic-v1');
+  const manifestFile = path.join(versionDir, 'manifest.json');
+  const verify = `import hashlib,json,sys\nsys.path.insert(0, ${JSON.stringify(path.join(REPO, 'harness-everything', 'scripts', 'system-one'))})\nfrom cua_adapter import verify_artifacts\nroot=${JSON.stringify(versionDir)}\nmanifest=json.load(open(sys.argv[1], encoding='utf-8'))\nfor stage in manifest['stages'].values():\n weights=__import__('pathlib').Path(root, stage['weights']).resolve()\n config=__import__('pathlib').Path(root, stage['config']).resolve()\n verify_artifacts({'checkpoint':str(weights),'config':str(config),'weightsSha256':stage['sha256'],'configSha256':hashlib.sha256(config.read_bytes()).hexdigest()})\nprint('verified three packaged stages')\n`;
+  const result = spawnSync(env.PYTHON, ['-c', verify, manifestFile], { cwd: REPO, encoding: 'utf8', env });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /verified three packaged stages/);
+}
+
 test('Colab launcher uploads only allow-listed data and produces stages trainCycle reuses', { skip: skipNoColabCli }, async t => {
   const f = fixture(t);
   const result = run(f, ['--gpu', 'T4', '--session', 'fake-session']);
@@ -115,6 +219,8 @@ test('Colab launcher uploads only allow-listed data and produces stages trainCyc
   assert.deepEqual(uploads.map(row => row.argv[4].replace(/^\/content\//, '')).filter(remote => remote !== 'bundle-manifest.json').sort(), [...allowed].sort());
   assert.ok(uploads.every(row => !/observed|relabel-luna|adjudication|history/.test(row.argv[4])));
   assert.equal(rows.filter(row => row.argv[0] === 'exec').length, 4);
+  const manifestUpload = rows.find(row => row.uploadedManifestSha256);
+  assert.equal(JSON.parse(result.stdout).manifestSha256, manifestUpload.uploadedManifestSha256);
   const execIndices = rows.map((row, index) => row.argv[0] === 'exec' && row.task !== 'prepare' ? index : -1).filter(index => index >= 0);
   assert.ok(rows.findIndex(row => row.argv[0] === 'exec' && row.task === 'prepare') < rows.findIndex(row => row.argv[0] === 'upload'));
   for (let i = 0; i < execIndices.length - 1; i++) {
@@ -123,6 +229,11 @@ test('Colab launcher uploads only allow-listed data and produces stages trainCyc
     assert.match(downloads[0].argv[3], /remote-status\.json$/);
   }
   assert.equal(rows.at(-1).argv[0], 'stop');
+  for (const task of TASKS) {
+    const status = JSON.parse(fs.readFileSync(path.join(f.fakeRoot, 'runs', 'synthetic-v1', task, 'remote-status.json'), 'utf8'));
+    assert.match(status.invocationId, /^[0-9a-f-]{36}$/);
+    assert.equal(status.manifestSha256, manifestUpload.uploadedManifestSha256);
+  }
   const skipped = await trainCycle({ dataDir: f.dataDir, version: 'synthetic-v1', run: () => { throw new Error('unexpected local training'); } });
   assert.equal(skipped.skipped, 3);
   for (const task of TASKS) {
@@ -168,6 +279,129 @@ test('tampered downloaded stage file fails its remote hash check and stops the s
   assert.equal(logRows(f).at(-1).argv[0], 'stop');
 });
 
+test('tampered repair stays incomplete, retries intent, and reuses prior stages', { skip: skipNoColabCli }, async t => {
+  const f = fixture(t);
+  assert.equal(run(f, ['--session', 'fake-session']).status, 0);
+  const intent = stageDir(f, 'intent');
+  fs.rmSync(path.join(intent, 'harness-routing-v1.json'));
+  f.env.FAKE_COLAB_TAMPER_STAGE = 'intent/harness-routing-v1.json';
+
+  const failed = run(f, ['--session', 'fake-session']);
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /stage-hash-mismatch: intent\/harness-routing-v1\.json/);
+  assert.equal(fs.existsSync(path.join(intent, 'harness-routing-v1.json')), false);
+  assert.equal(fs.existsSync(path.join(intent, 'resource-guard.json')), true);
+  assert.equal(fs.existsSync(path.join(stageDir(f, 'validity'), 'resource-guard.json')), true);
+  await assertIntentRetryReachesTrainCycle(f);
+
+  delete f.env.FAKE_COLAB_TAMPER_STAGE;
+  const repaired = run(f, ['--session', 'fake-session']);
+  assert.equal(repaired.status, 0, repaired.stderr);
+  assert.match(repaired.stdout, /"trained":1,"skipped":2/);
+  assert.equal((await trainCycle({ dataDir: f.dataDir, version: 'synthetic-v1' })).skipped, 3);
+  evaluatePackageAndVerifyArtifacts(f);
+});
+
+test('calibration failure with stale calibration does not complete a damaged stage', { skip: skipNoColabCli }, async t => {
+  const f = fixture(t);
+  assert.equal(run(f, ['--session', 'fake-session']).status, 0);
+  const intent = stageDir(f, 'intent');
+  fs.rmSync(path.join(intent, 'harness-routing-v1.json'));
+  f.env.FAKE_COLAB_BAD_CATALOG = 'intent';
+
+  const failed = run(f, ['--session', 'fake-session']);
+  assert.notEqual(failed.status, 0);
+  assert.ok(failed.stderr.length);
+  assert.equal(fs.existsSync(path.join(intent, 'calibration.json')), true);
+  assert.equal(fs.existsSync(path.join(intent, 'harness-routing-v1.json')), false);
+  await assertIntentRetryReachesTrainCycle(f);
+
+  delete f.env.FAKE_COLAB_BAD_CATALOG;
+  const repaired = run(f, ['--session', 'fake-session']);
+  assert.equal(repaired.status, 0, repaired.stderr);
+  assert.match(repaired.stdout, /"trained":1,"skipped":2/);
+  assert.equal((await trainCycle({ dataDir: f.dataDir, version: 'synthetic-v1' })).skipped, 3);
+});
+
+test('stale remote status from a failed invocation is rejected despite matching old artifacts', { skip: skipNoColabCli }, t => {
+  const f = fixture(t);
+  const first = run(f, ['--session', 'fake-session']);
+  assert.equal(first.status, 0, first.stderr);
+  const statusFile = path.join(f.fakeRoot, 'runs', 'synthetic-v1', 'intent', 'remote-status.json');
+  const prior = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+  fs.rmSync(path.join(stageDir(f, 'intent'), 'harness-routing-v1.json'));
+  f.env.FAKE_COLAB_FAIL_TASK = 'intent';
+
+  const failed = run(f, ['--session', 'fake-session']);
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /status identity mismatch/);
+  assert.equal(JSON.parse(fs.readFileSync(statusFile, 'utf8')).invocationId, prior.invocationId);
+});
+
+test('current invocation with a mismatched status manifest digest is rejected', { skip: skipNoColabCli }, t => {
+  const f = fixture(t);
+  f.env.FAKE_COLAB_STATUS_MANIFEST_SHA256 = '0'.repeat(64);
+  const failed = run(f, ['--session', 'fake-session']);
+
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /status identity mismatch/);
+  const status = JSON.parse(fs.readFileSync(path.join(f.fakeRoot, 'runs', 'synthetic-v1', 'validity', 'remote-status.json'), 'utf8'));
+  const uploadedManifestSha256 = logRows(f).find(row => row.uploadedManifestSha256).uploadedManifestSha256;
+  assert.match(status.invocationId, /^[0-9a-f-]{36}$/);
+  assert.notEqual(status.manifestSha256, uploadedManifestSha256);
+  assert.equal(fs.existsSync(path.join(stageDir(f, 'validity'), 'resource-guard.json')), false);
+});
+
+test('remote runner rejects a self-consistent substituted manifest before starting training', { skip: skipNoColabCli }, t => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-colab-runner-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const inputs = path.join(root, 'training', 'v1', 'prompts.jsonl');
+  fs.mkdirSync(path.dirname(inputs), { recursive: true });
+  fs.writeFileSync(inputs, 'substituted input\n');
+  const digest = body => crypto.createHash('sha256').update(body).digest('hex');
+  const original = { schemaVersion: 1, files: [{ path: 'training/v1/prompts.jsonl', sha256: digest('original input\n') }] };
+  const substituted = { schemaVersion: 1, files: [{ path: 'training/v1/prompts.jsonl', sha256: digest('substituted input\n') }] };
+  const expectedManifestSha256 = digest(`${JSON.stringify(original, null, 2)}\n`);
+  fs.writeFileSync(path.join(root, 'bundle-manifest.json'), `${JSON.stringify(substituted, null, 2)}\n`);
+  const trainer = path.join(root, 'trainer.py');
+  const marker = path.join(root, 'training-started');
+  fs.writeFileSync(trainer, `from pathlib import Path\nPath(${JSON.stringify(marker)}).write_text('started')\n`);
+  const script = remoteRunner({ version: 'synthetic-v1', task: 'intent', device: 'cpu', invocationId: 'new-call', expectedManifestSha256 })
+    .replace("pathlib.Path('/content')", `pathlib.Path(${JSON.stringify(root)})`)
+    .replace(JSON.stringify('/content/scripts/system-one-train.py'), JSON.stringify(trainer));
+  const runner = path.join(root, 'runner.py');
+  fs.writeFileSync(runner, script);
+
+  const result = spawnSync('python3', [runner], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /bundle-manifest-mismatch/);
+  assert.equal(fs.existsSync(marker), false);
+});
+
+test('publication failure after replacement removes the stale success guard and permits retry', { skip: skipNoColabCli }, async t => {
+  const f = fixture(t);
+  assert.equal(run(f, ['--session', 'fake-session']).status, 0);
+  const intent = stageDir(f, 'intent');
+  fs.rmSync(path.join(intent, 'harness-routing-v1.json'));
+  makePublicationFailure(f);
+
+  const failed = run(f, ['--session', 'fake-session']);
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /injected-final-publication-failure/);
+  assert.deepEqual(fs.readFileSync(f.env.FAKE_COLAB_PUBLISH_LOG, 'utf8').trim().split(/\r?\n/),
+    ['harness-routing-v1.safetensors', 'harness-routing-v1.json']);
+  assert.equal(fs.existsSync(path.join(intent, 'resource-guard.json')), false);
+  assert.equal(fs.existsSync(path.join(stageDir(f, 'validity'), 'resource-guard.json')), true);
+  await assertIntentRetryReachesTrainCycle(f);
+
+  delete f.env.FAKE_COLAB_FAIL_PUBLISH;
+  const repaired = run(f, ['--session', 'fake-session']);
+  assert.equal(repaired.status, 0, repaired.stderr);
+  assert.match(repaired.stdout, /"trained":1,"skipped":2/);
+  assert.equal((await trainCycle({ dataDir: f.dataDir, version: 'synthetic-v1' })).skipped, 3);
+});
+
 test('download failure still stops the Colab session', { skip: skipNoColabCli }, t => {
   const f = fixture(t);
   f.env.FAKE_COLAB_FAIL_DOWNLOAD = '/content/runs/synthetic-v1/validity/harness-routing-v1.safetensors';
@@ -176,6 +410,20 @@ test('download failure still stops the Colab session', { skip: skipNoColabCli },
   const rows = logRows(f);
   assert.equal(rows.at(-1).argv[0], 'stop');
   assert.equal(rows.filter(row => row.argv[0] === 'exec').length, 2);
+});
+
+test('trainer and stop failures both reach the CLI with an actionable manual stop command', { skip: skipNoColabCli }, t => {
+  const f = fixture(t);
+  f.env.FAKE_COLAB_FAIL_TASK = 'validity';
+  f.env.FAKE_COLAB_FAIL_STOP = '1';
+  const result = run(f, ['--session', 'session-563']);
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /trainer-failed/);
+  assert.match(result.stderr, /injected-stop-failure/);
+  assert.match(result.stderr, /session id: session-563/i);
+  assert.match(result.stderr, /colab stop -s session-563/);
+  assert.equal(logRows(f).at(-1).argv.join(' '), 'stop -s session-563');
 });
 
 test('allow-listed input symlinks cannot redirect private raw data to the Colab bundle', t => {

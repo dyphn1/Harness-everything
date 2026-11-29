@@ -21,6 +21,7 @@ const PUBLIC_FILES = [
   'benchmarks/fixtures/system-one-intent-holdout.json',
 ];
 const REQUIRED_STAGE_FILES = ['harness-routing-v1.safetensors', 'harness-routing-v1.json', 'val-scores.jsonl', 'train-report.json'];
+const PUBLISH_STAGE_FILES = [...REQUIRED_STAGE_FILES, 'calibration.json'];
 const REUSE_FILES = [...REQUIRED_STAGE_FILES, 'calibration.json', 'resource-guard.json'];
 const USAGE = 'Usage: node scripts/system-one-colab.js --data-dir <private-cycle-dir> --version <id> [--gpu T4|L4|A100] [--session <name>] [--colab <bin>]';
 
@@ -52,6 +53,16 @@ function completeStage(dir) {
   return guard.exitCode === 0 && !guard.killedForLimit && !guard.monitorFailed;
 }
 
+function writeJsonAtomic(file, value) {
+  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${crypto.randomUUID()}.tmp`);
+  try {
+    writeJson(temporary, value);
+    fs.renameSync(temporary, file);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+}
+
 function outputTail(result) {
   return `${result.stdout || ''}${result.stderr || ''}`.trim().split(/\r?\n/).slice(-20).join('\n');
 }
@@ -65,7 +76,7 @@ function command(bin, args, { ignoreStatus = false } = {}) {
   return result;
 }
 
-function remoteRunner({ version, task, device }) {
+function remoteRunner({ version, task, device, invocationId, expectedManifestSha256 }) {
   const trainer = '/content/scripts/system-one-train.py';
   const source = task === 'validity' ? '/content/training/v1-validity' : '/content/training/v1';
   const output = `/content/runs/${version}/${task}`;
@@ -73,7 +84,7 @@ function remoteRunner({ version, task, device }) {
     ? '/content/benchmarks/fixtures/system-one-intent-holdout.json'
     : '/content/benchmarks/fixtures/system-one-holdout.json';
   const holdoutArgs = task === 'validity' ? '' : `, '--holdout', ${JSON.stringify(holdout)}`;
-  return `import hashlib, json, pathlib, subprocess, sys\nROOT = pathlib.Path('/content')\nVERSION = ${JSON.stringify(version)}\nTASK = ${JSON.stringify(task)}\nDEVICE = ${JSON.stringify(device)}\nmanifest = json.loads((ROOT / 'bundle-manifest.json').read_text(encoding='utf-8'))\nfor item in manifest['files']:\n    target = ROOT / item['path']\n    digest = hashlib.sha256(target.read_bytes()).hexdigest()\n    if digest != item['sha256']:\n        raise SystemExit('bundle-manifest-mismatch')\nresult = subprocess.run([sys.executable, ${JSON.stringify(trainer)}, '--data-dir', ${JSON.stringify(source)}, '--out', ${JSON.stringify(output)}, '--task', TASK, '--threads', '4', '--device', DEVICE${holdoutArgs}])\nif result.returncode != 0:\n    raise SystemExit('remote-training-failed')\nout = pathlib.Path(${JSON.stringify(output)})\nfiles = ${JSON.stringify(REQUIRED_STAGE_FILES)}\nif not all((out / name).is_file() for name in files):\n    raise SystemExit('remote-training-failed')\nstatus = {'schemaVersion': 1, 'ok': True, 'task': TASK, 'version': VERSION, 'files': {name: hashlib.sha256((out / name).read_bytes()).hexdigest() for name in files}}\n(out / 'remote-status.json').write_text(json.dumps(status), encoding='utf-8')\n`;
+  return `import hashlib, json, pathlib, subprocess, sys\nROOT = pathlib.Path('/content')\nVERSION = ${JSON.stringify(version)}\nTASK = ${JSON.stringify(task)}\nDEVICE = ${JSON.stringify(device)}\nINVOCATION_ID = ${JSON.stringify(invocationId)}\nEXPECTED_MANIFEST_SHA256 = ${JSON.stringify(expectedManifestSha256)}\nmanifest_bytes = (ROOT / 'bundle-manifest.json').read_bytes()\nif hashlib.sha256(manifest_bytes).hexdigest() != EXPECTED_MANIFEST_SHA256:\n    raise SystemExit('bundle-manifest-mismatch')\nmanifest = json.loads(manifest_bytes.decode('utf-8'))\nfor item in manifest['files']:\n    target = ROOT / item['path']\n    digest = hashlib.sha256(target.read_bytes()).hexdigest()\n    if digest != item['sha256']:\n        raise SystemExit('bundle-manifest-mismatch')\nresult = subprocess.run([sys.executable, ${JSON.stringify(trainer)}, '--data-dir', ${JSON.stringify(source)}, '--out', ${JSON.stringify(output)}, '--task', TASK, '--threads', '4', '--device', DEVICE${holdoutArgs}])\nif result.returncode != 0:\n    raise SystemExit('remote-training-failed')\nout = pathlib.Path(${JSON.stringify(output)})\nfiles = ${JSON.stringify(REQUIRED_STAGE_FILES)}\nif not all((out / name).is_file() for name in files):\n    raise SystemExit('remote-training-failed')\nstatus = {'schemaVersion': 1, 'ok': True, 'task': TASK, 'version': VERSION, 'invocationId': INVOCATION_ID, 'manifestSha256': EXPECTED_MANIFEST_SHA256, 'files': {name: hashlib.sha256((out / name).read_bytes()).hexdigest() for name in files}}\n(out / 'remote-status.json').write_text(json.dumps(status), encoding='utf-8')\n`;
 }
 
 function prepareRunner(files, version) {
@@ -105,6 +116,7 @@ function main(argv) {
     process.stdout.write(`${JSON.stringify({ version, trained: 0, skipped: TASKS.length, session: null })}\n`);
     return;
   }
+  const invocationId = crypto.randomUUID();
 
   const localFiles = new Map();
   for (const file of DATA_FILES) {
@@ -120,11 +132,12 @@ function main(argv) {
     const local = localFiles.get(file);
     return { path: file, sha256: sha256(local) };
   }) };
-  const manifestDigest = crypto.createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
+  const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const manifestDigest = crypto.createHash('sha256').update(manifestBytes).digest('hex');
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-colab-'));
   const manifestFile = path.join(tempDir, 'bundle-manifest.json');
   const runnerFile = path.join(tempDir, 'runner.py');
-  fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+  fs.writeFileSync(manifestFile, manifestBytes, { mode: 0o600 });
   let interrupted = null;
   const signalHandlers = {};
   let failure = null;
@@ -147,49 +160,63 @@ function main(argv) {
     }
     runColab(['upload', '-s', session, manifestFile, '/content/bundle-manifest.json']);
     for (const task of tasks) {
-      fs.writeFileSync(runnerFile, remoteRunner({ version, task, device }), { mode: 0o600 });
+      fs.writeFileSync(runnerFile, remoteRunner({ version, task, device, invocationId, expectedManifestSha256: manifestDigest }), { mode: 0o600 });
       const execution = runColab(['exec', '-s', session, '-f', runnerFile], { ignoreStatus: true });
       const out = stageDirs[task];
-      fs.mkdirSync(out, { recursive: true, mode: 0o700 });
-      const statusFile = path.join(tempDir, `${task}-remote-status.json`);
+      const parent = path.dirname(out);
+      fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
+      const staging = fs.mkdtempSync(path.join(parent, `.${task}-colab-stage-`));
+      fs.chmodSync(staging, 0o700);
       try {
-        runColab(['download', '-s', session, `/content/runs/${version}/${task}/remote-status.json`, statusFile]);
-      } catch (error) {
-        throw new Error(`remote-status-missing: ${error.message}\n${outputTail(execution)}`);
-      }
-      let status;
-      try { status = JSON.parse(fs.readFileSync(statusFile, 'utf8')); }
-      catch { throw new Error(`remote-status-missing: invalid status JSON\n${outputTail(execution)}`); }
-      if (status?.ok !== true) throw new Error(`remote-training-failed: ${status?.reason || 'trainer did not complete'}\n${outputTail(execution)}`);
-      if (status.schemaVersion !== 1 || status.task !== task || status.version !== version) {
-        throw new Error(`remote-training-failed: status identity mismatch\n${outputTail(execution)}`);
-      }
-      if (!status.files || typeof status.files !== 'object') {
-        throw new Error(`remote-status-missing: stage file hashes missing\n${outputTail(execution)}`);
-      }
-      for (const file of REQUIRED_STAGE_FILES) {
-        const local = path.join(out, file);
+        const statusFile = path.join(tempDir, `${task}-remote-status.json`);
         try {
-          runColab(['download', '-s', session, `/content/runs/${version}/${task}/${file}`, local]);
+          runColab(['download', '-s', session, `/content/runs/${version}/${task}/remote-status.json`, statusFile]);
         } catch (error) {
-          throw new Error(`remote-training-failed: missing ${task}/${file}\n${error.message}\n${outputTail(execution)}`);
+          throw new Error(`remote-status-missing: ${error.message}\n${outputTail(execution)}`);
         }
-        if (!/^[a-f0-9]{64}$/.test(status.files[file] || '') || sha256(local) !== status.files[file]) {
-          throw new Error(`stage-hash-mismatch: ${task}/${file}\n${outputTail(execution)}`);
+        let status;
+        try { status = JSON.parse(fs.readFileSync(statusFile, 'utf8')); }
+        catch { throw new Error(`remote-status-missing: invalid status JSON\n${outputTail(execution)}`); }
+        if (status?.ok !== true) throw new Error(`remote-training-failed: ${status?.reason || 'trainer did not complete'}\n${outputTail(execution)}`);
+        if (status.schemaVersion !== 1 || status.task !== task || status.version !== version
+          || status.invocationId !== invocationId || status.manifestSha256 !== manifestDigest) {
+          throw new Error(`remote-training-failed: status identity mismatch\n${outputTail(execution)}`);
         }
+        if (!status.files || typeof status.files !== 'object') {
+          throw new Error(`remote-status-missing: stage file hashes missing\n${outputTail(execution)}`);
+        }
+        for (const file of REQUIRED_STAGE_FILES) {
+          const local = path.join(staging, file);
+          try {
+            runColab(['download', '-s', session, `/content/runs/${version}/${task}/${file}`, local]);
+          } catch (error) {
+            throw new Error(`remote-training-failed: missing ${task}/${file}\n${error.message}\n${outputTail(execution)}`);
+          }
+          if (!/^[a-f0-9]{64}$/.test(status.files[file] || '') || sha256(local) !== status.files[file]) {
+            throw new Error(`stage-hash-mismatch: ${task}/${file}\n${outputTail(execution)}`);
+          }
+        }
+        const guard = { schemaVersion: 1, exitCode: 0, killedForLimit: false, monitorFailed: false,
+          createdAt: new Date().toISOString(), remote: { provider: 'colab', gpu: gpu || null, session } };
+        runNode(calibrator, [path.join(staging, 'val-scores.jsonl'), path.join(staging, 'calibration.json'), '--task', task,
+          '--catalog', path.join(staging, 'train-report.json')]);
+        fs.mkdirSync(out, { recursive: true, mode: 0o700 });
+        fs.rmSync(path.join(out, 'resource-guard.json'), { force: true });
+        for (const file of PUBLISH_STAGE_FILES) fs.renameSync(path.join(staging, file), path.join(out, file));
+        writeJsonAtomic(path.join(out, 'resource-guard.json'), guard);
+        if (interrupted) throw new Error(`interrupted by ${interrupted}`);
+      } finally {
+        fs.rmSync(staging, { recursive: true, force: true });
       }
-      const guard = { schemaVersion: 1, exitCode: 0, killedForLimit: false, monitorFailed: false,
-        createdAt: new Date().toISOString(), remote: { provider: 'colab', gpu: gpu || null, session } };
-      writeJson(path.join(out, 'resource-guard.json'), guard);
-      runNode(calibrator, [path.join(out, 'val-scores.jsonl'), path.join(out, 'calibration.json'), '--task', task,
-        '--catalog', path.join(out, 'train-report.json')]);
-      if (interrupted) throw new Error(`interrupted by ${interrupted}`);
     }
   } catch (error) {
     failure = error;
   } finally {
     try { command(colab, ['stop', '-s', session]); }
-    catch (error) { if (!failure) failure = error; }
+    catch (error) {
+      const cleanup = `Colab stop failed: ${error.message}\nSession ID: ${session}\nManual stop command: colab stop -s ${session}`;
+      failure = failure ? new Error(`${failure.message}\n${cleanup}`) : new Error(cleanup);
+    }
     fs.rmSync(tempDir, { recursive: true, force: true });
     for (const signal of ['SIGINT', 'SIGTERM']) {
       process.removeListener(signal, signalHandlers[signal]);
