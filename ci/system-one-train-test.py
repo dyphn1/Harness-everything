@@ -12,6 +12,32 @@ trainer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(trainer)
 assert 'torch' not in sys.modules, 'importing the trainer must not import torch'
 
+device_cases = [
+    ('cpu', False, 'cpu'),
+    ('cpu', True, 'cpu'),
+    ('auto', True, 'cuda'),
+    ('auto', False, 'cpu'),
+    ('cuda', True, 'cuda'),
+]
+for requested, cuda_available, expected in device_cases:
+    assert trainer.resolve_device(requested, cuda_available) == expected, (requested, cuda_available)
+try:
+    trainer.resolve_device('cuda', False)
+    raise AssertionError('cuda without an available device must fail')
+except ValueError as exc:
+    assert 'CUDA' in str(exc) and 'unavailable' in str(exc), exc
+try:
+    trainer.resolve_device('unknown', False)
+    raise AssertionError('unknown device must fail')
+except ValueError:
+    pass
+try:
+    trainer.main(['--data-dir', 'unused', '--out', 'unused', '--device', 'unknown'])
+    raise AssertionError('argparse must reject an unknown device')
+except SystemExit as exc:
+    assert exc.code == 2, exc.code
+print('PASS device resolution: cpu, auto, cuda availability and invalid choices')
+
 tier_catalog = trainer.catalog_for('tier')
 intent_catalog = trainer.catalog_for('intent')
 validity_catalog = trainer.catalog_for('validity')

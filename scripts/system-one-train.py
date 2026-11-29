@@ -120,13 +120,33 @@ def make_batches(lengths, token_budget, n_options, option_tokens):
     return batches
 
 
+def resolve_device(requested, cuda_available):
+    """Resolve a requested training device without importing torch."""
+    if requested == 'cpu':
+        return 'cpu'
+    if requested == 'auto':
+        return 'cuda' if cuda_available else 'cpu'
+    if requested == 'cuda':
+        if cuda_available:
+            return 'cuda'
+        raise ValueError('CUDA was requested but is unavailable')
+    raise ValueError(f'unknown device: {requested!r}')
+
+
 def train(args):
     import torch
     from cua_s1.model import ChoiceExample, make_system, save_checkpoint
 
+    try:
+        device = resolve_device(args.device, torch.cuda.is_available())
+    except ValueError as exc:
+        raise SystemExit(f'error: {exc}') from None
     random.seed(args.seed)
     torch.manual_seed(args.seed)
-    torch.set_num_threads(max(1, args.threads))
+    if device == 'cuda':
+        torch.cuda.manual_seed_all(args.seed)
+    else:
+        torch.set_num_threads(max(1, args.threads))
     data_dir = Path(args.data_dir)
     catalog = catalog_for(args.task, args.holdout)
     labels_file = ('labels-intent-scores.jsonl' if args.target == 'scores' else 'labels-intent.jsonl') \
@@ -136,7 +156,10 @@ def train(args):
     split = {name: [e for e in examples if e['split'] == name] for name in ('train', 'validation')}
     config = {'encoder': 'tinyx', 'width': 128, 'rank': 128, 'layers': 2, 'heads': 4, 'dropout': 0.1,
               'context_tokens': args.context_tokens, 'option_tokens': OPTION_TOKENS}
-    model, collator = make_system(config, 'cpu')
+    model, collator = make_system(config, device)
+
+    def collate(rows):
+        return {name: tensor.to(device) for name, tensor in collator(rows).items()}
 
     def to_examples(rows):
         examples = []
@@ -160,9 +183,9 @@ def train(args):
         nll, correct, probs = 0.0, 0, [None] * len(val_x)
         with torch.inference_mode():
             for batch in val_batches:
-                tensors = collator([val_x[i] for i in batch])
+                tensors = collate([val_x[i] for i in batch])
                 logits = model(tensors)
-                targets = val_targets[batch]
+                targets = val_targets[batch].to(device)
                 nll += torch.nn.functional.binary_cross_entropy_with_logits(logits, targets, reduction='sum').item()
                 p = logits.sigmoid()
                 correct += ((p >= 0.5) == targets.bool()).all(dim=-1).sum().item()
@@ -179,8 +202,9 @@ def train(args):
         total = 0.0
         for b in order:
             batch = train_batches[b]
-            tensors = collator([train_x[i] for i in batch])
-            loss = torch.nn.functional.binary_cross_entropy_with_logits(model(tensors), train_targets[batch])
+            tensors = collate([train_x[i] for i in batch])
+            targets = train_targets[batch].to(device)
+            loss = torch.nn.functional.binary_cross_entropy_with_logits(model(tensors), targets)
             optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -191,7 +215,7 @@ def train(args):
         print(json.dumps(history[-1]), flush=True)
         if best is None or metrics['nll'] < best['metrics']['nll']:
             best = {'epoch': epoch, 'metrics': metrics, 'scores': probs,
-                    'state': {k: v.detach().clone() for k, v in model.state_dict().items()}}
+                    'state': {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}}
 
     model.load_state_dict(best['state'])
     out = Path(args.out)
@@ -199,7 +223,8 @@ def train(args):
     datasets = {name: sha256_file(data_dir / name) for name in ('prompts.jsonl', labels_file)}
     metadata = {'domain': 'harness-routing-v1', 'bestEpoch': best['epoch'], 'validation': best['metrics'],
                 'datasets': datasets, 'seed': args.seed, 'catalog': [o['id'] for o in catalog],
-                'task': args.task, 'target': args.target, 'loss': 'binary_cross_entropy'}
+                'task': args.task, 'target': args.target, 'loss': 'binary_cross_entropy',
+                'device': device, 'torch': torch.__version__}
     save_checkpoint(out / 'harness-routing-v1.safetensors', model, config, metadata)
     with (out / 'val-scores.jsonl').open('w', encoding='utf-8') as fh:
         for row, scores in zip(split['validation'], best['scores']):
@@ -207,7 +232,7 @@ def train(args):
     counts = {name: len(rows) for name, rows in split.items()}
     report = {'schemaVersion': 1, 'config': config, 'counts': counts, 'bestEpoch': best['epoch'], 'history': history,
               'datasets': datasets, 'seed': args.seed, 'task': args.task, 'target': args.target,
-              'catalog': [o['id'] for o in catalog]}
+              'catalog': [o['id'] for o in catalog], 'device': device, 'torch': torch.__version__}
     (out / 'train-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({'counts': counts, 'bestEpoch': best['epoch'], 'validation': best['metrics']}))
 
@@ -221,6 +246,8 @@ def main(argv=None):
     parser.add_argument('--lr', type=float, default=1e-3)
     parser.add_argument('--seed', type=int, default=7)
     parser.add_argument('--threads', type=int, default=4)
+    parser.add_argument('--device', choices=['cpu', 'cuda', 'auto'], default='cpu',
+                        help='training device (auto selects CUDA when available)')
     parser.add_argument('--context-tokens', type=int, default=1024)
     parser.add_argument('--token-budget', type=int, default=TOKEN_BUDGET,
                         help='whole-forward-pass tokens per batch (prompt plus every option)')
