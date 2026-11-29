@@ -1,0 +1,167 @@
+#!/usr/bin/env node
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { REPO, dataPath, writeJson, runNode, assertPrivateDataDir, parseFlags, flag, required } = require('./system-one-cycle/common');
+const { TASKS } = require('./system-one-cycle/train');
+const { validateVersion } = require('./system-one-cycle/package');
+const { PINS } = require('../harness-everything/scripts/system-one/install');
+
+const DATA_FILES = [
+  'training/v1/prompts.jsonl', 'training/v1/labels.jsonl', 'training/v1/labels-intent.jsonl',
+  'training/v1-validity/prompts.jsonl', 'training/v1-validity/labels.jsonl',
+];
+const PUBLIC_FILES = [
+  'scripts/system-one-train.py',
+  'benchmarks/fixtures/system-one-holdout.json',
+  'benchmarks/fixtures/system-one-intent-holdout.json',
+];
+const REQUIRED_STAGE_FILES = ['harness-routing-v1.safetensors', 'harness-routing-v1.json', 'val-scores.jsonl', 'train-report.json'];
+const REUSE_FILES = [...REQUIRED_STAGE_FILES, 'calibration.json', 'resource-guard.json'];
+const USAGE = 'Usage: node scripts/system-one-colab.js --data-dir <private-cycle-dir> --version <id> [--gpu T4|L4|A100] [--session <name>] [--colab <bin>]';
+
+function sha256(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function allowListedFile(root, relative, optional = false) {
+  let current = root;
+  const parts = relative.split('/');
+  for (let index = 0; index < parts.length; index++) {
+    current = path.join(current, parts[index]);
+    let stat;
+    try { stat = fs.lstatSync(current); }
+    catch (error) {
+      if (optional && error.code === 'ENOENT') return null;
+      throw new Error(`missing training input ${relative}`);
+    }
+    if (stat.isSymbolicLink() || (index === parts.length - 1 ? !stat.isFile() : !stat.isDirectory())) {
+      throw new Error(`invalid allow-listed file ${relative}`);
+    }
+  }
+  return current;
+}
+
+function completeStage(dir) {
+  if (!REUSE_FILES.every(file => fs.existsSync(path.join(dir, file)))) return false;
+  const guard = JSON.parse(fs.readFileSync(path.join(dir, 'resource-guard.json'), 'utf8'));
+  return guard.exitCode === 0 && !guard.killedForLimit && !guard.monitorFailed;
+}
+
+function command(bin, args) {
+  const result = spawnSync(bin, args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  if (result.error || result.status !== 0) throw new Error(`colab ${args[0]} failed`);
+}
+
+function remoteRunner({ version, task, device }) {
+  const trainer = '/content/scripts/system-one-train.py';
+  const source = task === 'validity' ? '/content/training/v1-validity' : '/content/training/v1';
+  const output = `/content/runs/${version}/${task}`;
+  const holdout = task === 'intent'
+    ? '/content/benchmarks/fixtures/system-one-intent-holdout.json'
+    : '/content/benchmarks/fixtures/system-one-holdout.json';
+  const holdoutArgs = task === 'validity' ? '' : `, '--holdout', ${JSON.stringify(holdout)}`;
+  return `import hashlib, json, pathlib, subprocess, sys\nROOT = pathlib.Path('/content')\nVERSION = ${JSON.stringify(version)}\nTASK = ${JSON.stringify(task)}\nDEVICE = ${JSON.stringify(device)}\nmanifest = json.loads((ROOT / 'bundle-manifest.json').read_text(encoding='utf-8'))\nfor item in manifest['files']:\n    target = ROOT / item['path']\n    digest = hashlib.sha256(target.read_bytes()).hexdigest()\n    if digest != item['sha256']:\n        raise SystemExit('bundle-manifest-mismatch')\nsubprocess.run([sys.executable, ${JSON.stringify(trainer)}, '--data-dir', ${JSON.stringify(source)}, '--out', ${JSON.stringify(output)}, '--task', TASK, '--threads', '4', '--device', DEVICE${holdoutArgs}], check=True)\n`;
+}
+
+function main(argv) {
+  const flags = parseFlags(argv);
+  if (flag(flags, 'help') === true) { process.stdout.write(`${USAGE}\n`); return; }
+  const allowedFlags = new Set(['data-dir', 'version', 'gpu', 'session', 'colab']);
+  for (const key of Object.keys(flags)) if (!allowedFlags.has(key)) throw new Error(`unknown option --${key}`);
+  const dataDir = assertPrivateDataDir(path.resolve(required(flags, 'data-dir')));
+  const version = validateVersion(required(flags, 'version'));
+  const gpu = flag(flags, 'gpu');
+  if (gpu !== undefined && !['T4', 'L4', 'A100'].includes(gpu)) throw new Error('--gpu must be T4, L4, or A100');
+  const device = gpu ? 'cuda' : 'cpu';
+  const session = flag(flags, 'session', `system-one-${version}-${process.pid}`);
+  if (typeof session !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(session)) throw new Error('--session must be a safe session name');
+  const colab = flag(flags, 'colab', process.env.COLAB_BIN || 'colab');
+  if (typeof colab !== 'string' || !colab.trim()) throw new Error('--colab must name a binary');
+  const calibrator = path.join(REPO, 'scripts', 'system-one-calibrate.js');
+  const stageDirs = Object.fromEntries(TASKS.map(task => [task, dataPath(dataDir, 'training', 'runs', version, task)]));
+  const tasks = TASKS.filter(task => !completeStage(stageDirs[task]));
+  if (!tasks.length) {
+    process.stdout.write(`${JSON.stringify({ version, trained: 0, skipped: TASKS.length, session: null })}\n`);
+    return;
+  }
+
+  const localFiles = new Map();
+  for (const file of DATA_FILES) {
+    const local = allowListedFile(dataDir, file, true);
+    if (local) localFiles.set(file, local);
+  }
+  const requiredInputs = ['training/v1/prompts.jsonl', 'training/v1/labels.jsonl', 'training/v1/labels-intent.jsonl',
+    'training/v1-validity/prompts.jsonl', 'training/v1-validity/labels.jsonl'];
+  for (const file of requiredInputs) if (!localFiles.has(file)) throw new Error(`missing training input ${file}`);
+  for (const file of PUBLIC_FILES) localFiles.set(file, allowListedFile(REPO, file));
+  const files = [...localFiles.keys()];
+  const manifest = { schemaVersion: 1, files: files.map(file => {
+    const local = localFiles.get(file);
+    return { path: file, sha256: sha256(local) };
+  }) };
+  const manifestDigest = crypto.createHash('sha256').update(JSON.stringify(manifest)).digest('hex');
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-colab-'));
+  const manifestFile = path.join(tempDir, 'bundle-manifest.json');
+  const runnerFile = path.join(tempDir, 'runner.py');
+  fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+  let interrupted = null;
+  const signalHandlers = {};
+  let failure = null;
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    signalHandlers[signal] = () => { interrupted = signal; };
+    process.on(signal, signalHandlers[signal]);
+  }
+  const runColab = args => {
+    command(colab, args);
+    if (interrupted) throw new Error(`interrupted by ${interrupted}`);
+  };
+  try {
+    runColab(['new', '-s', session, ...(gpu ? ['--gpu', gpu] : [])]);
+    runColab(['install', '-s', session, PINS.cuaS1Spec]);
+    for (const file of files) {
+      runColab(['upload', '-s', session, localFiles.get(file), `/content/${file}`]);
+    }
+    runColab(['upload', '-s', session, manifestFile, '/content/bundle-manifest.json']);
+    for (const task of tasks) {
+      fs.writeFileSync(runnerFile, remoteRunner({ version, task, device }), { mode: 0o600 });
+      runColab(['exec', '-s', session, '-f', runnerFile]);
+      const out = stageDirs[task];
+      fs.mkdirSync(out, { recursive: true, mode: 0o700 });
+      for (const file of REQUIRED_STAGE_FILES) {
+        const local = path.join(out, file);
+        runColab(['download', '-s', session, `/content/runs/${version}/${task}/${file}`, local]);
+      }
+      const guard = { schemaVersion: 1, exitCode: 0, killedForLimit: false, monitorFailed: false,
+        createdAt: new Date().toISOString(), remote: { provider: 'colab', gpu: gpu || null, session } };
+      writeJson(path.join(out, 'resource-guard.json'), guard);
+      runNode(calibrator, [path.join(out, 'val-scores.jsonl'), path.join(out, 'calibration.json'), '--task', task,
+        '--catalog', path.join(out, 'train-report.json')]);
+      if (interrupted) throw new Error(`interrupted by ${interrupted}`);
+    }
+  } catch (error) {
+    failure = error;
+  } finally {
+    try { command(colab, ['stop', '-s', session]); }
+    catch (error) { if (!failure) failure = error; }
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.removeListener(signal, signalHandlers[signal]);
+    }
+  }
+  if (failure) throw failure;
+  const hashes = manifest.files.map(({ path: file, sha256: hash }) => ({ path: file, sha256: hash }));
+  process.stdout.write(`${JSON.stringify({ version, trained: tasks.length, skipped: TASKS.length - tasks.length,
+    gpu: gpu || null, device, session, uploaded: files.length + 1, manifestSha256: manifestDigest, files: hashes })}\n`);
+}
+
+if (require.main === module) {
+  try { main(process.argv.slice(2)); }
+  catch (error) { process.stderr.write(`system-one-colab: ${error.message}\n`); process.exitCode = 1; }
+}
+
+module.exports = { main, remoteRunner, completeStage };

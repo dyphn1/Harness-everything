@@ -36,6 +36,16 @@ flowchart LR
 
 ¹ Durations are planning estimates, not measurements from this checkout. Model latency and dataset size vary.
 
+## Train on Colab
+
+The owner can start the same ordered training stages on a Colab VM from the local private cycle directory:
+
+```sh
+node scripts/system-one-colab.js --data-dir "<private-cycle-dir>" --version <version-id> [--gpu T4|L4|A100]
+```
+
+CPU is the default. `--gpu` selects the Colab GPU and passes `--device cuda`; CUDA runs need not be bit-identical to CPU runs. The launcher uploads only the built `training/v1/` and `training/v1-validity/` trainer inputs, the public trainer, and the two public holdout catalogs. It sends a SHA-256 manifest and checks every uploaded file on the VM before each stage. Raw observations, relabels, adjudication, history, and private holdouts stay local. Each finished stage is downloaded and calibrated locally before the next task starts. Completed stages are reused on the next invocation, including after a later task fails; the VM is stopped on success and failure. Set `COLAB_BIN` or pass `--colab` to use a different CLI binary, and optionally pass `--session` to choose its session name.
+
 F6 extends per-stage manifest metadata with `referenceOnly`; it does not
 authorize an additional top-level `workflowPlan.systemOne` field. The routing
 guide records the separate H1b output enrichment and the unresolved output
