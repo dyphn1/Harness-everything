@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.4.0](https://github.com/dyphn1/Harness-everything/compare/v1.3.2...v1.4.0) (2026-11-29)
+
+### Features
+
+* **system-one:** add colab launcher for the train stage ([e7e45fd](https://github.com/dyphn1/Harness-everything/commit/e7e45fd47447259b608eedb56be5fc411f9a1cbb)), closes [#563](https://github.com/dyphn1/Harness-everything/issues/563)
+* **system-one:** add trainer device selection for gpu training ([a5bafd1](https://github.com/dyphn1/Harness-everything/commit/a5bafd1b5404dcd0510d81cc7b1d2f1efcb57244)), closes [#563](https://github.com/dyphn1/Harness-everything/issues/563)
+
+### Bug Fixes
+
+* **system-one:** lift colab exec silence limit for training stages ([573c451](https://github.com/dyphn1/Harness-everything/commit/573c4512c93ead714092bd0cc35205bb3118a035))
+* **system-one:** publish colab stages atomically and bind remote status ([47f29df](https://github.com/dyphn1/Harness-everything/commit/47f29dfc7b4f58f0a9a07bc115c55e8589b3425f)), closes [#563](https://github.com/dyphn1/Harness-everything/issues/563)
+* **system-one:** verify colab stage success from downloaded status ([8fd8baa](https://github.com/dyphn1/Harness-everything/commit/8fd8baa5d1d95c83bfba46588f20ce1d77050b39)), closes [#563](https://github.com/dyphn1/Harness-everything/issues/563)
+
 ## [1.3.2](https://github.com/dyphn1/Harness-everything/compare/v1.3.1...v1.3.2) (2026-11-28)
 
 ### Bug Fixes
