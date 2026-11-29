@@ -176,10 +176,12 @@ prompts written by an agent, not by the owner. VS Code terminal notifications
   `labels-intent.jsonl` rows and the fixed intent catalog; its hard target is multi-hot for
   `gold` plus `secondary`. With `--target scores`, each intent's value from
   `labels-intent-scores.jsonl` is its soft target.
-- **Optimization**: per-option binary cross-entropy with logits, AdamW, a fixed seed and CPU.
+- **Optimization**: per-option binary cross-entropy with logits, AdamW, a fixed seed and `--device {cpu,cuda,auto}` (default `cpu`).
   Validation applies sigmoid independently to each option; `val-scores.jsonl` stores rows as
   `{id, gold, scores: {option: probability}}`; option probabilities are independent and do
   not have to sum to one.
+  - `auto` selects CUDA when available; requesting unavailable CUDA exits with an error. The
+    resolved device and PyTorch version are recorded in checkpoint metadata and `train-report.json`.
   - The epoch with the lowest validation negative log-likelihood is kept.
   - The checkpoint metadata records the dataset hashes, the config and the validation metrics.
 - **Calibration**: `minConfidence` and `minMargin` are chosen on validation to maximize
