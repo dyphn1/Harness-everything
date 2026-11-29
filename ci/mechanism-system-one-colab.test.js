@@ -55,21 +55,28 @@ function remotePath(value) { return path.join(root, value.replace(/^\\/content\\
 if (a[0] === 'upload') {
   record();
   const source = a[3]; const target = remotePath(a[4]);
-  fs.mkdirSync(path.dirname(target), { recursive: true }); fs.copyFileSync(source, target);
+  if (!fs.existsSync(path.dirname(target))) { console.error('[colab] Upload failed: 500 Server Error'); process.exit(1); }
+  fs.copyFileSync(source, target);
   if (process.env.FAKE_COLAB_CORRUPT_UPLOAD === '1' && a[4].endsWith('training/v1/prompts.jsonl')) fs.appendFileSync(target, 'tampered\\n');
 } else if (a[0] === 'download') {
-  record(); if (process.env.FAKE_COLAB_FAIL_DOWNLOAD === a[3]) process.exit(23); fs.mkdirSync(path.dirname(a[4]), { recursive: true }); fs.copyFileSync(remotePath(a[3]), a[4]);
+  record(); if (process.env.FAKE_COLAB_FAIL_DOWNLOAD === a[3] || !fs.existsSync(remotePath(a[3]))) { console.error('[colab] Download failed: File or directory not found'); process.exit(1); } fs.mkdirSync(path.dirname(a[4]), { recursive: true }); fs.copyFileSync(remotePath(a[3]), a[4]);
 } else if (a[0] === 'exec') {
   const script = fs.readFileSync(a[4], 'utf8');
-  if (!script.includes('hashlib.sha256')) { record(); process.exit(24); }
+  if (script.includes('os.makedirs')) {
+    const remotePaths = JSON.parse(script.match(/PATHS = (\\[[^\\n]+\\])/)[1]);
+    record({ task: 'prepare' });
+    for (const item of remotePaths) fs.mkdirSync(remotePath(item), { recursive: true });
+    process.exit(0);
+  }
+  if (!script.includes('hashlib.sha256')) { record(); process.exit(0); }
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'bundle-manifest.json'), 'utf8'));
   for (const entry of manifest.files) {
     const actual = crypto.createHash('sha256').update(fs.readFileSync(remotePath('/content/' + entry.path))).digest('hex');
-    if (actual !== entry.sha256) { record({ task: script.match(/TASK = [\"']([^\"']+)/)?.[1] }); console.error('manifest-mismatch'); process.exit(21); }
+    if (actual !== entry.sha256) { record({ task: script.match(/TASK = [\"']([^\"']+)/)?.[1] }); console.error('manifest-mismatch'); process.exit(0); }
   }
   const task = script.match(/TASK = [\"']([^\"']+)/)?.[1];
   record({ task });
-  if (process.env.FAKE_COLAB_FAIL_TASK === task) { console.error('trainer-failed'); process.exit(22); }
+  if (process.env.FAKE_COLAB_FAIL_TASK === task) { console.error('trainer-failed'); process.exit(0); }
   const version = script.match(/VERSION = [\"']([^\"']+)/)?.[1];
   const holdout = task === 'intent' ? 'benchmarks/fixtures/system-one-intent-holdout.json' : 'benchmarks/fixtures/system-one-holdout.json';
   const catalog = task === 'validity' ? ['invalid'] : JSON.parse(fs.readFileSync(remotePath('/content/' + holdout), 'utf8')).cases[0].request.options.map(x => x.id).filter(id => task !== 'tier' || ['tier1','tier2','tier3'].includes(id));
@@ -77,6 +84,10 @@ if (a[0] === 'upload') {
   for (const file of ['harness-routing-v1.safetensors','harness-routing-v1.json']) fs.writeFileSync(path.join(out, file), '{}');
   fs.writeFileSync(path.join(out, 'val-scores.jsonl'), '');
   fs.writeFileSync(path.join(out, 'train-report.json'), JSON.stringify({ task, catalog }));
+  const files = ['harness-routing-v1.safetensors','harness-routing-v1.json','val-scores.jsonl','train-report.json'];
+  const status = { schemaVersion: 1, ok: true, task, version, files: Object.fromEntries(files.map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex')])) };
+  fs.writeFileSync(path.join(root, 'runs', version, task, 'remote-status.json'), JSON.stringify(status));
+  if (process.env.FAKE_COLAB_TAMPER_STAGE === task + '/harness-routing-v1.json') fs.appendFileSync(path.join(out, 'harness-routing-v1.json'), 'tampered');
 } else { record(); }
 `, { mode: 0o700 });
   const env = { ...process.env, FAKE_COLAB_ROOT: fakeRoot, FAKE_COLAB_LOG: log };
@@ -102,10 +113,13 @@ test('Colab launcher uploads only allow-listed data and produces stages trainCyc
   const uploads = rows.filter(row => row.argv[0] === 'upload');
   assert.deepEqual(uploads.map(row => row.argv[4].replace(/^\/content\//, '')).filter(remote => remote !== 'bundle-manifest.json').sort(), [...allowed].sort());
   assert.ok(uploads.every(row => !/observed|relabel-luna|adjudication|history/.test(row.argv[4])));
-  assert.equal(rows.filter(row => row.argv[0] === 'exec').length, 3);
-  const execIndices = rows.map((row, index) => row.argv[0] === 'exec' ? index : -1).filter(index => index >= 0);
+  assert.equal(rows.filter(row => row.argv[0] === 'exec').length, 4);
+  const execIndices = rows.map((row, index) => row.argv[0] === 'exec' && row.task !== 'prepare' ? index : -1).filter(index => index >= 0);
+  assert.ok(rows.findIndex(row => row.argv[0] === 'exec' && row.task === 'prepare') < rows.findIndex(row => row.argv[0] === 'upload'));
   for (let i = 0; i < execIndices.length - 1; i++) {
-    assert.equal(rows.slice(execIndices[i] + 1, execIndices[i + 1]).filter(row => row.argv[0] === 'download').length, 4);
+    const downloads = rows.slice(execIndices[i] + 1, execIndices[i + 1]).filter(row => row.argv[0] === 'download');
+    assert.equal(downloads.length, 5);
+    assert.match(downloads[0].argv[3], /remote-status\.json$/);
   }
   assert.equal(rows.at(-1).argv[0], 'stop');
   const skipped = await trainCycle({ dataDir: f.dataDir, version: 'synthetic-v1', run: () => { throw new Error('unexpected local training'); } });
@@ -124,27 +138,33 @@ test('manifest mismatch fails before training and still stops the session', t =>
   const result = run(f);
   assert.notEqual(result.status, 0);
   const rows = logRows(f);
-  assert.equal(rows.filter(row => row.argv[0] === 'exec').length, 1);
+  assert.equal(rows.filter(row => row.argv[0] === 'exec').length, 2);
   assert.equal(rows.at(-1).argv[0], 'stop');
   assert.equal(fs.existsSync(path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', 'validity', 'train-report.json')), false);
 });
 
-test('failed intent stage keeps validity and a rerun resumes at intent', t => {
+test('failed intent stage has no status, keeps validity and writes no intent guard', t => {
   const f = fixture(t);
   f.env.FAKE_COLAB_FAIL_TASK = 'intent';
   const failed = run(f);
   assert.notEqual(failed.status, 0);
-  let rows = logRows(f);
+  assert.match(failed.stderr, /remote-status-missing|remote-training-failed/);
+  assert.match(failed.stderr, /trainer-failed/);
+  const rows = logRows(f);
   assert.equal(rows.at(-1).argv[0], 'stop');
   assert.equal(fs.existsSync(path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', 'validity', 'train-report.json')), true);
   assert.equal(fs.existsSync(path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', 'intent', 'train-report.json')), false);
-  f.env.FAKE_COLAB_FAIL_TASK = '';
-  const resumed = run(f);
-  assert.equal(resumed.status, 0, resumed.stderr);
-  rows = logRows(f);
-  const execTasks = rows.filter(row => row.argv[0] === 'exec').map(row => row.task).filter(Boolean);
-  assert.ok(execTasks.slice(-2).every(task => task !== 'validity'));
-  assert.equal(rows.at(-1).argv[0], 'stop');
+  assert.equal(fs.existsSync(path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', 'intent', 'resource-guard.json')), false);
+});
+
+test('tampered downloaded stage file fails its remote hash check and stops the session', t => {
+  const f = fixture(t);
+  f.env.FAKE_COLAB_TAMPER_STAGE = 'validity/harness-routing-v1.json';
+  const result = run(f);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /stage-hash-mismatch/);
+  assert.equal(fs.existsSync(path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', 'validity', 'resource-guard.json')), false);
+  assert.equal(logRows(f).at(-1).argv[0], 'stop');
 });
 
 test('download failure still stops the Colab session', t => {
@@ -154,7 +174,7 @@ test('download failure still stops the Colab session', t => {
   assert.notEqual(result.status, 0);
   const rows = logRows(f);
   assert.equal(rows.at(-1).argv[0], 'stop');
-  assert.equal(rows.filter(row => row.argv[0] === 'exec').length, 1);
+  assert.equal(rows.filter(row => row.argv[0] === 'exec').length, 2);
 });
 
 test('allow-listed input symlinks cannot redirect private raw data to the Colab bundle', t => {
