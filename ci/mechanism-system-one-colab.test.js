@@ -9,6 +9,7 @@ const { test } = require('node:test');
 const { REPO } = require('../scripts/system-one-cycle/common');
 const { TASKS, trainCycle } = require('../scripts/system-one-cycle/train');
 
+const skipNoColabCli = process.platform === 'win32' && 'google-colab-cli supports Linux and macOS only';
 const launcher = path.join(REPO, 'scripts', 'system-one-colab.js');
 const allowed = [
   'training/v1/prompts.jsonl', 'training/v1/labels.jsonl', 'training/v1/labels-intent.jsonl',
@@ -105,7 +106,7 @@ function logRows(f) {
   return fs.readFileSync(f.log, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
 }
 
-test('Colab launcher uploads only allow-listed data and produces stages trainCycle reuses', async t => {
+test('Colab launcher uploads only allow-listed data and produces stages trainCycle reuses', { skip: skipNoColabCli }, async t => {
   const f = fixture(t);
   const result = run(f, ['--gpu', 'T4', '--session', 'fake-session']);
   assert.equal(result.status, 0, result.stderr);
@@ -132,7 +133,7 @@ test('Colab launcher uploads only allow-listed data and produces stages trainCyc
   assert.doesNotMatch(result.stdout, /synthetic"|PRIVATE-SENTINEL/);
 });
 
-test('manifest mismatch fails before training and still stops the session', t => {
+test('manifest mismatch fails before training and still stops the session', { skip: skipNoColabCli }, t => {
   const f = fixture(t);
   f.env.FAKE_COLAB_CORRUPT_UPLOAD = '1';
   const result = run(f);
@@ -143,7 +144,7 @@ test('manifest mismatch fails before training and still stops the session', t =>
   assert.equal(fs.existsSync(path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', 'validity', 'train-report.json')), false);
 });
 
-test('failed intent stage has no status, keeps validity and writes no intent guard', t => {
+test('failed intent stage has no status, keeps validity and writes no intent guard', { skip: skipNoColabCli }, t => {
   const f = fixture(t);
   f.env.FAKE_COLAB_FAIL_TASK = 'intent';
   const failed = run(f);
@@ -157,7 +158,7 @@ test('failed intent stage has no status, keeps validity and writes no intent gua
   assert.equal(fs.existsSync(path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', 'intent', 'resource-guard.json')), false);
 });
 
-test('tampered downloaded stage file fails its remote hash check and stops the session', t => {
+test('tampered downloaded stage file fails its remote hash check and stops the session', { skip: skipNoColabCli }, t => {
   const f = fixture(t);
   f.env.FAKE_COLAB_TAMPER_STAGE = 'validity/harness-routing-v1.json';
   const result = run(f);
@@ -167,7 +168,7 @@ test('tampered downloaded stage file fails its remote hash check and stops the s
   assert.equal(logRows(f).at(-1).argv[0], 'stop');
 });
 
-test('download failure still stops the Colab session', t => {
+test('download failure still stops the Colab session', { skip: skipNoColabCli }, t => {
   const f = fixture(t);
   f.env.FAKE_COLAB_FAIL_DOWNLOAD = '/content/runs/synthetic-v1/validity/harness-routing-v1.safetensors';
   const result = run(f);
