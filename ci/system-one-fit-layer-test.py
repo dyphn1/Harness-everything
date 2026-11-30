@@ -7,6 +7,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import sys
+
+sys.dont_write_bytecode = True  # keep __pycache__ out of the shipped tree (installer stale-tree check)
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts' / 'system-one-fit-layer.py'
 SPEC = importlib.util.spec_from_file_location('system_one_fit_layer', SCRIPT)

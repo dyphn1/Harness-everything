@@ -104,7 +104,7 @@ test('install verifies and privately copies a layer while stage hashes keep thei
     const active = readActive({ HARNESS_SYSTEM_ONE_HOME: home });
     const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
     const adapterDir = path.join(__dirname, '../harness-everything/scripts/system-one');
-    const probe = spawnSync(python, ['-c',
+    const probe = spawnSync(python, ['-B', '-c',
       "import sys; sys.path.insert(0,sys.argv[2]); import cua_adapter; b=cua_adapter.load_active_bundle(sys.argv[1], scorer_loader=lambda *_: (lambda _r: [], {})); print(b['fingerprint'])",
       path.join(home, 'active.json'), adapterDir], { encoding: 'utf8' });
     assert.equal(probe.status, 0, probe.stderr);
