@@ -20,7 +20,12 @@ import importlib.util
 # Load the sibling layer module by path: callers load this adapter by file location, so its directory is not on sys.path.
 _layer_spec = importlib.util.spec_from_file_location('harness_system_one_layer', Path(__file__).resolve().with_name('layer.py'))
 _layer = importlib.util.module_from_spec(_layer_spec)
-_layer_spec.loader.exec_module(_layer)
+_write_bytecode = sys.dont_write_bytecode
+sys.dont_write_bytecode = True  # never leave __pycache__ in the shipped tree (installer stale-tree check)
+try:
+    _layer_spec.loader.exec_module(_layer)
+finally:
+    sys.dont_write_bytecode = _write_bytecode
 apply_layer, load_layer = _layer.apply_layer, _layer.load_layer
 
 ACTIVE_STAGES = ('validity', 'intent', 'tier')
