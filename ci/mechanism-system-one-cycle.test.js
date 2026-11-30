@@ -10,7 +10,8 @@ const { buildDataset } = require('../scripts/system-one-cycle/build');
 const { collect } = require('../scripts/system-one-cycle/collect');
 const { judgeRows } = require('../scripts/system-one-cycle/judge');
 const { runGuarded, processTreeRssMb } = require('../scripts/system-one-cycle/train');
-const { buildVersion, trainerCatalogs } = require('../scripts/system-one-cycle/package');
+const { buildVersion, trainerCatalogs, digest } = require('../scripts/system-one-cycle/package');
+const { calibrate } = require('../scripts/system-one-calibrate');
 const install = require('../harness-everything/scripts/system-one/install');
 const provider = require('../harness-everything/scripts/system-one/provider');
 const router = require('../harness-everything/scripts/system-one/router');
@@ -605,6 +606,125 @@ function trainerThresholds(value = 0.5) {
   return Object.fromEntries(Object.entries(trainerCatalogs()).map(([task, options]) => [task,
     Object.fromEntries(options.map(id => [id, id === 'unclassified' ? null : value]))]));
 }
+
+test('calibrator consumes secondary labels from layered OOF rows', () => {
+  const result = calibrate([{ id: 'intent-oof', gold: 'primary', secondary: ['secondary'],
+    scores: { primary: 0.1, secondary: 0.9 } }], {
+    task: 'intent', catalogIds: ['primary', 'secondary'], minPrecision: 1,
+  });
+  assert.equal(result.options.secondary.feasible, true);
+  assert.equal(result.options.secondary.threshold, 0.9);
+});
+
+test('package preserves a verified layer and its thresholds through both buildVersion branches', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-package-layer-'));
+  try {
+    const version = 'synthetic-layer-v1';
+    const thresholds = trainerThresholds();
+    const runs = writePackageRuns(dir, version, thresholds);
+    const task = 'tier';
+    const stage = path.join(runs, task);
+    const layer = { schemaVersion: 1, kind: 'echl-h', stage: task, options: trainerCatalogs()[task],
+      temperature: 1, bias: null, alpha: 0, k: 15, ngrams: [3, 4, 5], maxChars: 2000, index: [],
+      fit: { candidate: 'H-temp', heldOutRows: 2, nll: 0.2, baseNll: 0.3, oof: true } };
+    const layerFile = path.join(stage, 'layer.json');
+    fs.writeFileSync(layerFile, `${JSON.stringify(layer)}\n`);
+    writeJsonl(path.join(stage, 'val-scores-layered.jsonl'), [
+      { id: 'validation-tier', gold: 'tier1', scores: { tier1: 0.8, tier2: 0.1, tier3: 0.1 } },
+    ]);
+    fs.writeFileSync(path.join(stage, 'calibration.json'), JSON.stringify({ task, thresholds: thresholds.tier }));
+    const outcome = { schemaVersion: 1, task, outcome: 'layer',
+      checkpointSha256: digest(path.join(stage, 'harness-routing-v1.safetensors')),
+      layerSha256: digest(layerFile), calibrationInput: 'val-scores-layered.jsonl',
+      calibrationInputSha256: digest(path.join(stage, 'val-scores-layered.jsonl')),
+      calibrationSha256: digest(path.join(stage, 'calibration.json')) };
+    fs.writeFileSync(path.join(stage, 'layer-outcome.json'), JSON.stringify(outcome));
+
+    const candidate = path.join(dir, 'training', 'candidates', version);
+    buildVersion({ dataDir: dir, version, sourceDir: runs, versionDir: candidate });
+    const firstManifest = JSON.parse(fs.readFileSync(path.join(candidate, 'manifest.json'), 'utf8'));
+    const firstLayer = path.join(candidate, firstManifest.stages.tier.layer);
+    assert.equal(firstManifest.stages.tier.layer, 'tier.layer.json');
+    assert.equal(firstManifest.stages.tier.layerSha256, digest(layerFile));
+    assert.deepEqual(fs.readFileSync(firstLayer), fs.readFileSync(layerFile));
+    assert.deepEqual(firstManifest.stages.tier.thresholds, thresholds.tier);
+
+    const repack = path.join(dir, 'training', 'versions', version);
+    buildVersion({ dataDir: dir, version, sourceDir: candidate, versionDir: repack });
+    const secondManifest = JSON.parse(fs.readFileSync(path.join(repack, 'manifest.json'), 'utf8'));
+    assert.equal(secondManifest.stages.tier.layerSha256, firstManifest.stages.tier.layerSha256);
+    assert.equal(secondManifest.stages.tier.layer, 'tier.layer.json');
+    assert.deepEqual(fs.readFileSync(path.join(repack, secondManifest.stages.tier.layer)), fs.readFileSync(firstLayer));
+    assert.deepEqual(secondManifest.stages.tier.thresholds, firstManifest.stages.tier.thresholds);
+
+    const curvesScript = path.join(root, 'scripts/system-one-curves.js');
+    const history = path.join(dir, 'history.jsonl');
+    const evaluation = path.join(repack, 'evaluation');
+    const validationFiles = {};
+    const holdoutFiles = {};
+    for (const [task, ids] of Object.entries(trainerCatalogs())) {
+      const scores = Object.fromEntries(ids.map((id, index) => [id, index === 0 ? 0.8 : 0.1 / Math.max(1, ids.length - 1)]));
+      const gold = task === 'validity' ? 'actionable' : ids[0];
+      validationFiles[task] = path.join(dir, `${task}-oof.jsonl`);
+      holdoutFiles[task] = path.join(dir, `${task}-holdout.jsonl`);
+      writeJsonl(validationFiles[task], [{ id: `${task}-val`, gold, scores }]);
+      writeJsonl(holdoutFiles[task], [{ id: `${task}-held-out`, gold, scores }]);
+    }
+    const curveArgs = ['--version', version, '--version-dir', repack];
+    for (const task of Object.keys(validationFiles)) {
+      curveArgs.push('--val-scores', `${task}=${validationFiles[task]}`,
+        '--holdout-scores', `${task}=${holdoutFiles[task]}`);
+    }
+    curveArgs.push('--history', history, '--out', evaluation);
+    const curvesRun = spawnSync(process.execPath, [curvesScript, ...curveArgs], { cwd: root, encoding: 'utf8' });
+    assert.equal(curvesRun.status, 0, curvesRun.stderr);
+    const curvesFile = path.join(evaluation, 'curves.json');
+    const curves = JSON.parse(fs.readFileSync(curvesFile, 'utf8'));
+    assert.match(curves.candidateDigest, /^[a-f0-9]{64}$/);
+    assert.equal(curves.scoreDigests.validation.tier, digest(validationFiles.tier));
+    assert.equal(curves.scoreDigests.holdout.tier, digest(holdoutFiles.tier));
+
+    const resumeArgs = [curvesScript, '--version', version, '--version-dir', repack,
+      '--history', history, '--out', evaluation, '--resume-curves', curvesFile];
+    for (const task of Object.keys(validationFiles)) resumeArgs.push('--val-scores', `${task}=${validationFiles[task]}`,
+      '--holdout-scores', `${task}=${holdoutFiles[task]}`);
+    const beforeHistory = fs.readFileSync(history, 'utf8');
+    const stableResume = spawnSync(process.execPath, resumeArgs, { cwd: root, encoding: 'utf8' });
+    assert.equal(stableResume.status, 0, stableResume.stderr);
+    assert.equal(fs.readFileSync(history, 'utf8'), beforeHistory, 'matching resume must preserve immutable history');
+    const originalTierScores = fs.readFileSync(validationFiles.tier);
+    writeJsonl(validationFiles.tier, [{ id: 'tier-val', gold: 'tier1', scores: { tier1: 0.7, tier2: 0.2, tier3: 0.1 } }]);
+    const changedScoresResume = spawnSync(process.execPath, resumeArgs, { cwd: root, encoding: 'utf8' });
+    assert.notEqual(changedScoresResume.status, 0, 'resumed evidence must be bound to its OOF score file');
+    assert.equal(fs.readFileSync(history, 'utf8'), beforeHistory, 'rejected score resume must leave history unchanged');
+    fs.writeFileSync(validationFiles.tier, originalTierScores);
+
+    const repackLayer = path.join(repack, secondManifest.stages.tier.layer);
+    const changedLayer = JSON.parse(fs.readFileSync(repackLayer, 'utf8'));
+    changedLayer.fit.nll += 0.01;
+    fs.writeFileSync(repackLayer, `${JSON.stringify(changedLayer)}\n`);
+    secondManifest.stages.tier.layerSha256 = digest(repackLayer);
+    fs.writeFileSync(path.join(repack, 'manifest.json'), JSON.stringify(secondManifest));
+    const resume = spawnSync(process.execPath, resumeArgs, { cwd: root, encoding: 'utf8' });
+    assert.notEqual(resume.status, 0, 'resumed evidence must not be reused after the candidate layer changes');
+    assert.equal(fs.readFileSync(history, 'utf8'), beforeHistory, 'rejected resume must not mutate immutable history');
+
+    const outcomeFile = path.join(stage, 'layer-outcome.json');
+    const validOutcome = fs.readFileSync(outcomeFile);
+    const staleOutcome = JSON.parse(validOutcome.toString('utf8'));
+    staleOutcome.calibrationSha256 = '0'.repeat(64);
+    fs.writeFileSync(outcomeFile, JSON.stringify(staleOutcome));
+    assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: runs,
+      versionDir: path.join(dir, 'training', 'versions', 'stale-calibration') }), /fit or calibration is stale/);
+    fs.writeFileSync(outcomeFile, validOutcome);
+
+    fs.writeFileSync(firstLayer, '{"partial":true}\n');
+    assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: candidate,
+      versionDir: path.join(dir, 'training', 'versions', 'stale-repack') }), /layer hash/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('package turns a null calibration threshold into 1 and carries referenceOnly through repackaging', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-package-null-'));

@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { REPO, dataPath, writeJson, runNode, assertPrivateDataDir, parseFlags, flag, required } = require('./system-one-cycle/common');
-const { TASKS } = require('./system-one-cycle/train');
+const { TASKS, fitLayerStage } = require('./system-one-cycle/train');
 const { validateVersion } = require('./system-one-cycle/package');
 const { PINS } = require('../harness-everything/scripts/system-one/install');
 
@@ -114,6 +114,7 @@ function main(argv) {
   const stageDirs = Object.fromEntries(TASKS.map(task => [task, dataPath(dataDir, 'training', 'runs', version, task)]));
   const tasks = TASKS.filter(task => !completeStage(stageDirs[task]));
   if (!tasks.length) {
+    for (const task of TASKS) fitLayerStage({ dataDir, runDir: stageDirs[task], task });
     process.stdout.write(`${JSON.stringify({ version, trained: 0, skipped: TASKS.length, session: null })}\n`);
     return;
   }
@@ -225,6 +226,7 @@ function main(argv) {
     }
   }
   if (failure) throw failure;
+  for (const task of TASKS) fitLayerStage({ dataDir, runDir: stageDirs[task], task });
   const hashes = manifest.files.map(({ path: file, sha256: hash }) => ({ path: file, sha256: hash }));
   process.stdout.write(`${JSON.stringify({ version, trained: tasks.length, skipped: TASKS.length - tasks.length,
     gpu: gpu || null, device, session, uploaded: files.length + 1, manifestSha256: manifestDigest, files: hashes })}\n`);

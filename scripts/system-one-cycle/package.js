@@ -46,6 +46,22 @@ function safeRelative(value) {
     && !value.split(/[\\/]/).some(part => part === '..' || part === '.');
 }
 
+function readLayer(source, task, options, expectedHash = null) {
+  const stat = fs.statSync(source);
+  if (!stat.isFile() || stat.size > 32 * 1024 * 1024) throw new Error(`${task} layer artifact is invalid`);
+  const actualHash = digest(source);
+  if (expectedHash && actualHash !== expectedHash) throw new Error(`${task} layer hash does not match its manifest`);
+  let layer;
+  try { layer = JSON.parse(fs.readFileSync(source, 'utf8')); }
+  catch { throw new Error(`${task} layer artifact is invalid`); }
+  if (layer.schemaVersion !== 1 || layer.kind !== 'echl-h' || layer.stage !== task
+      || !Array.isArray(layer.options) || layer.options.join('\0') !== options.join('\0')
+      || !Number.isFinite(layer.temperature) || layer.temperature <= 0
+      || !Number.isFinite(layer.alpha) || layer.alpha < 0 || layer.alpha > 1
+      || !layer.fit || layer.fit.oof !== true) throw new Error(`${task} layer fit is missing or stale`);
+  return actualHash;
+}
+
 function buildVersion({ dataDir, version, versionDir, sourceDir }) {
   validateVersion(version);
   const privateDir = assertPrivateDataDir(dataDir);
@@ -64,6 +80,8 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
     let options;
     let thresholds;
     let priorReferenceOnly = [];
+    let sourceLayer = null;
+    let layerHash = null;
     let targetWeights = `${task}.safetensors`;
     let targetConfig = `${task}.json`;
 
@@ -81,6 +99,13 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
       thresholds = { ...stage.thresholds };
       priorReferenceOnly = stage.referenceOnly ?? [];
       if (digest(sourceWeights) !== stage.sha256) throw new Error(`${task} checkpoint hash does not match its manifest`);
+      if (Object.hasOwn(stage, 'layer') || Object.hasOwn(stage, 'layerSha256')) {
+        if (!safeRelative(stage.layer) || !/^([a-f0-9]{64})$/.test(stage.layerSha256 || '')) {
+          throw new Error(`${task} candidate layer manifest is incomplete`);
+        }
+        sourceLayer = path.join(source, stage.layer);
+        layerHash = readLayer(sourceLayer, task, options, stage.layerSha256);
+      }
     } else {
       const runDir = path.join(source, task);
       sourceWeights = path.join(runDir, 'harness-routing-v1.safetensors');
@@ -88,6 +113,30 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
       const calibration = JSON.parse(fs.readFileSync(path.join(runDir, 'calibration.json'), 'utf8'));
       thresholds = calibration.thresholds;
       options = catalogs[task];
+      const outcomePath = path.join(runDir, 'layer-outcome.json');
+      const layerPath = path.join(runDir, 'layer.json');
+      if (fs.existsSync(outcomePath)) {
+        let outcome;
+        try { outcome = JSON.parse(fs.readFileSync(outcomePath, 'utf8')); }
+        catch { throw new Error(`${task} layer fit state is invalid`); }
+        if (outcome.schemaVersion !== 1 || outcome.task !== task) throw new Error(`${task} layer fit state is stale`);
+        const calibrationInput = outcome.outcome === 'layer' ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
+        if (outcome.calibrationInput !== calibrationInput
+            || outcome.calibrationInputSha256 !== digest(path.join(runDir, calibrationInput))
+            || outcome.calibrationSha256 !== digest(path.join(runDir, 'calibration.json'))
+            || outcome.checkpointSha256 !== digest(sourceWeights)) {
+          throw new Error(`${task} fit or calibration is stale`);
+        }
+        if (outcome.outcome === 'layer') {
+          if (!fs.existsSync(layerPath) || !fs.existsSync(path.join(runDir, 'val-scores-layered.jsonl')))
+            throw new Error(`${task} layer fit is incomplete or stale`);
+          if (outcome.layerSha256 !== digest(layerPath)) throw new Error(`${task} layer fit is stale`);
+          sourceLayer = layerPath;
+          layerHash = readLayer(sourceLayer, task, options);
+        } else if (outcome.outcome !== 'keep-base' || fs.existsSync(layerPath)) {
+          throw new Error(`${task} layer fit state is inconsistent`);
+        }
+      }
     }
     // Older packages omitted this non-selectable intent option; restore its metadata without retraining.
     if (task === 'intent' && options.includes('unclassified') && thresholds && typeof thresholds === 'object'
@@ -110,8 +159,17 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
     const targetConfigPath = path.join(target, targetConfig);
     if (path.resolve(sourceWeights) !== targetWeightsPath) copy(sourceWeights, targetWeightsPath);
     if (path.resolve(sourceConfig) !== targetConfigPath) copy(sourceConfig, targetConfigPath);
-    stages[task] = { weights: targetWeights, config: targetConfig, sha256: digest(targetWeightsPath),
+    const stageManifest = { weights: targetWeights, config: targetConfig, sha256: digest(targetWeightsPath),
       options: [...options], thresholds: finalThresholds, ...(referenceOnly.length ? { referenceOnly } : {}) };
+    if (sourceLayer) {
+      const targetLayer = `${task}.layer.json`;
+      const targetLayerPath = path.join(target, targetLayer);
+      if (path.resolve(sourceLayer) !== targetLayerPath) copy(sourceLayer, targetLayerPath);
+      if (digest(targetLayerPath) !== layerHash) throw new Error(`${task} layer copy did not preserve its hash`);
+      stageManifest.layer = targetLayer;
+      stageManifest.layerSha256 = layerHash;
+    }
+    stages[task] = stageManifest;
   }
 
   const sourceEvaluation = path.join(source, 'evaluation');
@@ -170,4 +228,4 @@ function publishVersion({ dataDir, version }) {
   return { version, publishedPath: target };
 }
 
-module.exports = { buildVersion, publishVersion, trainerCatalogs, validateVersion, digest, safeRelative };
+module.exports = { buildVersion, publishVersion, trainerCatalogs, validateVersion, digest, safeRelative, readLayer };
