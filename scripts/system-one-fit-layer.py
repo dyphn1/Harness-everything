@@ -79,6 +79,10 @@ def raw_scores(logits):
     return [1.0 / (1.0 + math.exp(-max(-80.0, min(80.0, value)))) for value in logits]
 
 
+def oof_score_space(candidate):
+    return 'h-transform-v2' if candidate != 'keep-base' else None
+
+
 def select_recipe(rows, logits_by_id, task, knn, layer_api, fit_parameters, neighbor_distributions=None):
     """Select temp/bias/alpha and keep-base using only the supplied rows."""
     if not rows:
@@ -136,7 +140,16 @@ def cross_fit(rows, logits_by_id, task, knn, layer_api, fit_parameters, neighbor
         for row in reserved:
             logits = logits_by_id[row['id']]
             if recipe['candidate'] == 'keep-base':
-                predictions[row['id']] = raw_scores(logits)
+                if task == 'validity':
+                    # Validity has one invalid logit; preserve its legacy single-score shape.
+                    predictions[row['id']] = raw_scores(logits)
+                else:
+                    # This is a fold-local normalized baseline, not the deployed no-layer path.
+                    # Keep its score space aligned with the H layer used by other folds.
+                    identity = {'temperature': 1.0, 'bias': None, 'alpha': 0.0}
+                    scores = _layered_scores(logits, row, task, identity, knn, layer_api,
+                                             (neighbor_distributions or {}).get(row['id']))
+                    predictions[row['id']] = scores
             else:
                 scores = _layered_scores(logits, row, task, recipe, knn, layer_api,
                                          (neighbor_distributions or {}).get(row['id']))
@@ -309,7 +322,8 @@ def fit_layer(run_dir, data_dir, task, holdout):
                'holdoutSha256': trainer.sha256_file(holdout),
                'validationIds': [row['id'] for row in rows], 'folds': recipes,
                'candidate': final['candidate'], 'temperature': final['temperature'], 'alpha': final['alpha'],
-               'baseNll': final['baseNll'], 'selectedNll': final['nll']}
+               'baseNll': final['baseNll'], 'selectedNll': final['nll'],
+               'oofScoreSpace': oof_score_space(final['candidate'])}
     if final['candidate'] == 'keep-base':
         for filename in ('layer.json', 'val-scores-layered.jsonl'):
             if (output / filename).exists() and filename != 'val-scores-layered.jsonl':

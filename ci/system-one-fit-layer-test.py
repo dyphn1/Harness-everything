@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 import sys
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True  # keep __pycache__ out of the shipped tree (installer stale-tree check)
 
@@ -90,6 +91,61 @@ class FitLayerTest(unittest.TestCase):
         self.assertEqual(fold_a['recipe'], fold_b['recipe'])
         for row_id in fold_a['reservedIds']:
             self.assertEqual(scores_a[row_id], scores_b[row_id])
+
+    def test_mixed_fold_baselines_share_h_normalization_for_tier_and_intent(self):
+        layer_api = FIT.load_layer_api()
+        for task in ('tier', 'intent'):
+            with self.subTest(task=task):
+                rows = []
+                for fold, labels in ((0, ['a', 'a']), (1, ['a', 'b'])):
+                    found = 0
+                    number = 0
+                    while found < len(labels):
+                        row_id = f'{task}-mixed-{fold}-{number}'
+                        number += 1
+                        if FIT.fold_for(row_id) != fold:
+                            continue
+                        label = labels[found]
+                        rows.append({'id': row_id, 'text': row_id, 'gold': label,
+                                     '_targets': [1.0 if option == label else 0.0 for option in ('a', 'b', 'c')]})
+                        found += 1
+                logits = {row['id']: [0.0, 0.0, 0.0] for row in rows}
+
+                def select_from_training(training, *_args, **_kwargs):
+                    # Select by the training fold identity only, never reserved-row labels.
+                    if len(training) == len(rows):
+                        return {'candidate': 'H-temp', 'temperature': 1.0, 'bias': None, 'alpha': 0.0}
+                    training_fold = FIT.fold_for(training[0]['id'])
+                    if training_fold == 1:
+                        return {'candidate': 'keep-base', 'temperature': 1.0, 'bias': None, 'alpha': 0.0}
+                    return {'candidate': 'H-temp', 'temperature': 1.0, 'bias': None, 'alpha': 0.0}
+
+                with patch.object(FIT, 'select_recipe', side_effect=select_from_training):
+                    recipes, scores = FIT.cross_fit(rows, logits, task, Knn(), layer_api, fake_fit)
+                by_reserved_fold = {FIT.fold_for(item['reservedIds'][0]): item['recipe']['candidate']
+                                    for item in recipes}
+                self.assertEqual(by_reserved_fold, {0: 'keep-base', 1: 'H-temp'})
+                with patch.object(FIT, 'select_recipe', side_effect=select_from_training):
+                    final = FIT.select_recipe(rows, logits, task, Knn(), layer_api, fake_fit)
+                self.assertEqual(final['candidate'], 'H-temp')
+                self.assertEqual(FIT.oof_score_space(final['candidate']), 'h-transform-v2')
+                self.assertIsNone(FIT.oof_score_space('keep-base'))
+                self.assertEqual(set(scores), {row['id'] for row in rows})
+                self.assertEqual(len(scores), len(rows))
+                self.assertTrue(all(len(score) == 3 and abs(sum(score) - 1.0) < 1e-12
+                                    for score in scores.values()))
+                self.assertTrue(all(score == [1 / 3, 1 / 3, 1 / 3] for score in scores.values()))
+
+                changed_reserved = [dict(row, gold='c', _targets=[0.0, 0.0, 1.0])
+                                    if FIT.fold_for(row['id']) == 0 else row for row in rows]
+                with patch.object(FIT, 'select_recipe', side_effect=select_from_training):
+                    changed_recipes, changed_scores = FIT.cross_fit(changed_reserved, logits, task, Knn(),
+                                                                     layer_api, fake_fit)
+                original = next(item for item in recipes if FIT.fold_for(item['reservedIds'][0]) == 0)
+                changed = next(item for item in changed_recipes if FIT.fold_for(item['reservedIds'][0]) == 0)
+                self.assertEqual(original, changed)
+                for row_id in original['reservedIds']:
+                    self.assertEqual(scores[row_id], changed_scores[row_id])
 
     def test_changing_other_fold_gold_can_change_the_reserved_fold_recipe(self):
         rows = rows_for_folds()
