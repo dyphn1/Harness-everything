@@ -29,7 +29,9 @@ function validateVersionManifest(manifest, expectedVersion) {
   for (const name of STAGES) {
     const stage = manifest.stages[name];
     const fields = ['weights', 'config', 'sha256', 'options', 'thresholds'];
-    if (!(exact(stage, fields) || exact(stage, [...fields, 'referenceOnly']))
+    if (!(exact(stage, fields) || exact(stage, [...fields, 'referenceOnly'])
+        || exact(stage, [...fields, 'layer', 'layerSha256'])
+        || exact(stage, [...fields, 'referenceOnly', 'layer', 'layerSha256']))
         || !safeRelative(stage.weights) || !safeRelative(stage.config) || !HASH.test(stage.sha256)
         || !Array.isArray(stage.options) || !stage.options.length
         || stage.options.some(id => typeof id !== 'string' || !SAFE_ID.test(id)
@@ -37,6 +39,11 @@ function validateVersionManifest(manifest, expectedVersion) {
         || new Set(stage.options).size !== stage.options.length || !exact(stage.thresholds, stage.options)
         || Object.values(stage.thresholds).some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)) {
       fail(`malformed ${name} stage`);
+    }
+    if ((Object.hasOwn(stage, 'layer') !== Object.hasOwn(stage, 'layerSha256'))
+        || (stage.layer !== undefined && (!safeRelative(stage.layer) || stage.layer.includes('/')
+          || !stage.layer.endsWith('.layer.json') || !HASH.test(stage.layerSha256)))) {
+      fail(`malformed ${name} layer`);
     }
     if (stage.weights.includes('/') || stage.config.includes('/')) fail(`${name} weights and config must be flat filenames`);
     if (Object.hasOwn(stage, 'referenceOnly')

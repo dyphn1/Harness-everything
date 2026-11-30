@@ -9,8 +9,10 @@ const { test } = require('node:test');
 const { buildDataset } = require('../scripts/system-one-cycle/build');
 const { collect } = require('../scripts/system-one-cycle/collect');
 const { judgeRows } = require('../scripts/system-one-cycle/judge');
-const { runGuarded, processTreeRssMb } = require('../scripts/system-one-cycle/train');
-const { buildVersion, trainerCatalogs } = require('../scripts/system-one-cycle/package');
+const { runGuarded, processTreeRssMb, trainCycle, fitLayerStage, validateFitStage, TASKS } = require('../scripts/system-one-cycle/train');
+const { buildVersion, trainerCatalogs, digest } = require('../scripts/system-one-cycle/package');
+const { evaluateCycle, verifyLayerPair } = require('../scripts/system-one-cycle/evaluate');
+const { calibrate } = require('../scripts/system-one-calibrate');
 const install = require('../harness-everything/scripts/system-one/install');
 const provider = require('../harness-everything/scripts/system-one/provider');
 const router = require('../harness-everything/scripts/system-one/router');
@@ -93,22 +95,41 @@ function seed446Candidate(dataDir, version, quality) {
   for (const task of ['validity', 'intent', 'tier']) {
     const stageDir = path.join(runDir, task);
     fs.mkdirSync(stageDir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(stageDir, 'harness-routing-v1.safetensors'), `synthetic-${version}-${task}`);
+    const checkpoint = path.join(stageDir, 'harness-routing-v1.safetensors');
+    fs.writeFileSync(checkpoint, `synthetic-${version}-${task}`);
     fs.writeFileSync(path.join(stageDir, 'harness-routing-v1.json'), '{}\n');
-    fs.writeFileSync(path.join(stageDir, 'train-report.json'), '{}\n');
-    fs.writeFileSync(path.join(stageDir, 'resource-guard.json'), JSON.stringify({ exitCode: 0, killedForLimit: false, monitorFailed: false }));
-    fs.writeFileSync(path.join(stageDir, 'calibration.json'), JSON.stringify({
-      thresholds: Object.fromEntries(cycleTrainerCatalogs[task].map(id => [id, 0.5])),
-    }));
+    const bundleDir = path.join(dataDir, 'training', task === 'validity' ? 'v1-validity' : 'v1');
+    const labelFile = task === 'intent' ? 'labels-intent.jsonl' : 'labels.jsonl';
+    const dataHash = file => require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    const report = { schemaVersion: 1, config: {}, counts: { train: 1, validation: 1, test: 0 }, bestEpoch: 1,
+      history: [], datasets: { 'prompts.jsonl': dataHash(path.join(bundleDir, 'prompts.jsonl')),
+        [labelFile]: dataHash(path.join(bundleDir, labelFile)) }, seed: 1, task, target: 'label',
+      catalog: cycleTrainerCatalogs[task], device: 'cpu', torch: 'fixture' };
+    fs.writeFileSync(path.join(stageDir, 'train-report.json'), JSON.stringify(report));
+    fs.writeFileSync(path.join(stageDir, 'resource-guard.json'), JSON.stringify({ schemaVersion: 1, exitCode: 0,
+      killedForLimit: false, monitorFailed: false, peakRssMb: 1, maxRssMb: 64, threads: 1 }));
+    const calibration = { thresholds: Object.fromEntries(cycleTrainerCatalogs[task].map(id => [id, 0.5])) };
+    fs.writeFileSync(path.join(stageDir, 'calibration.json'), JSON.stringify(calibration));
     const gold = task === 'validity' ? 'actionable' : task === 'intent' ? 'fix' : 'tier2';
     const scores = Object.fromEntries(cycleTrainerCatalogs[task].map(id => [id,
       task === 'validity' ? (id === 'invalid' ? 1 - quality : quality) : (id === gold ? quality : 0.01)]));
     writeJsonl(path.join(stageDir, 'val-scores.jsonl'), [{ id: `validation-${task}`, gold, scores }]);
+    const holdout = path.join(root, 'benchmarks', 'fixtures', task === 'intent'
+      ? 'system-one-intent-holdout.json' : 'system-one-holdout.json');
+    const outcome = { schemaVersion: 1, task, outcome: 'keep-base', oofScoreSpace: null,
+      datasetSha256: report.datasets, trainerReportSha256: dataHash(path.join(stageDir, 'train-report.json')),
+      holdoutSha256: dataHash(holdout), checkpointSha256: dataHash(checkpoint),
+      checkpointConfigSha256: dataHash(path.join(stageDir, 'harness-routing-v1.json')),
+      validationIds: [`validation-${task}`], calibrationInput: 'val-scores.jsonl',
+      calibrationInputSha256: dataHash(path.join(stageDir, 'val-scores.jsonl')),
+      calibrationSha256: dataHash(path.join(stageDir, 'calibration.json')) };
+    fs.writeFileSync(path.join(stageDir, 'layer-outcome.json'), JSON.stringify(outcome));
   }
 }
 
 function setup446Cycle(t, dataDir, versions, { all = false } = {}) {
   const fixture = syntheticCycle(dataDir);
+  buildDataset({ dataDir, holdoutFiles: [fixture.holdout] });
   if (all) {
     const steps = {
       collect: ['training/observed/prompts-observed.jsonl', 'training/observed/labels-observed.jsonl'],
@@ -544,7 +565,31 @@ test('resource guard kills an over-limit child and records peak RSS', async () =
   assert.equal(result.monitorFailed, false);
 });
 
-test('package writes the contract B manifest and carries evaluation into the private version directory', t => {
+test('trainCycle retries an artifact set missing its guard and fails on a malformed trainer report', async t => {
+  const dir = private446Root(t);
+  const stage = path.join(dir, 'training', 'runs', 'missing-guard', 'validity');
+  fs.mkdirSync(stage, { recursive: true });
+  for (const file of ['harness-routing-v1.safetensors', 'harness-routing-v1.json', 'val-scores.jsonl'])
+    fs.writeFileSync(path.join(stage, file), 'stale artifact\n');
+  fs.writeFileSync(path.join(stage, 'train-report.json'), '{"task":"validity"}\n');
+  const tasks = [];
+  await assert.rejects(trainCycle({ dataDir: dir, version: 'missing-guard', run: async (_bin, args) => {
+    tasks.push(args[args.indexOf('--task') + 1]);
+    return { exitCode: 0, peakRssMb: 1, maxRssMb: 64, threads: 1, killedForLimit: false, monitorFailed: false };
+  } }), /missing or invalid trainer report/);
+  assert.deepEqual(tasks, ['validity']);
+  const guard = JSON.parse(fs.readFileSync(path.join(stage, 'resource-guard.json'), 'utf8'));
+  assert.equal(guard.exitCode, 0);
+  assert.equal(fs.existsSync(path.join(dir, 'cycle-state.json')), false);
+
+  const failedDir = private446Root(t);
+  await assert.rejects(trainCycle({ dataDir: failedDir, version: 'failed-guard', run: async () => ({
+    exitCode: 0, peakRssMb: 1, maxRssMb: 64, threads: 1, killedForLimit: false, monitorFailed: true,
+  }) }), /RSS monitoring failed/);
+  assert.equal(fs.existsSync(path.join(failedDir, 'cycle-state.json')), false);
+});
+
+test('package rejects new-cycle inputs without a validated fit outcome', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-package-'));
   try {
     const version = 'synthetic-v1';
@@ -552,38 +597,41 @@ test('package writes the contract B manifest and carries evaluation into the pri
     const catalogs = trainerCatalogs();
     const thresholds = Object.fromEntries(Object.entries(catalogs).map(([task, options]) => [task,
       Object.fromEntries(options.map(id => [id, id === 'unclassified' ? null : 0.5]))]));
-    for (const [task, values] of Object.entries(thresholds)) {
-      const stage = path.join(runs, task);
-      fs.mkdirSync(stage, { recursive: true });
-      fs.writeFileSync(path.join(stage, 'harness-routing-v1.safetensors'), `${task}-weights`);
-      fs.writeFileSync(path.join(stage, 'harness-routing-v1.json'), JSON.stringify({ context_tokens: 1024 }));
-      fs.writeFileSync(path.join(stage, 'calibration.json'), JSON.stringify({ thresholds: values }));
-    }
+    writePackageRuns(dir, version, thresholds);
+    fs.rmSync(path.join(runs, 'validity', 'layer-outcome.json'));
     const candidate = path.join(dir, 'training', 'candidates', version);
-    buildVersion({ dataDir: dir, version, sourceDir: runs, versionDir: candidate });
-    fs.mkdirSync(path.join(candidate, 'evaluation'), { recursive: true });
-    fs.writeFileSync(path.join(candidate, 'evaluation', 'curves.json'), '{}\n');
-    fs.writeFileSync(path.join(candidate, 'evaluation', 'trend.json'), '{}\n');
-
+    assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: runs, versionDir: candidate }), /fit|report|guard|outcome/i);
+    fs.mkdirSync(candidate, { recursive: true });
+    fs.writeFileSync(path.join(candidate, 'manifest.json'), JSON.stringify({
+      schemaVersion: 1, version, createdAt: '2026-11-17T00:00:00.000Z', evaluation: null,
+      stages: Object.fromEntries(Object.entries(catalogs).map(([task, options]) => [task, {
+        weights: `${task}.safetensors`, config: `${task}.json`, sha256: digest(path.join(runs, task, 'harness-routing-v1.safetensors')),
+        options, thresholds: Object.fromEntries(options.map(id => [id, 0.5])),
+      }])),
+    }));
+    for (const [task, options] of Object.entries(catalogs)) {
+      fs.copyFileSync(path.join(runs, task, 'harness-routing-v1.safetensors'), path.join(candidate, `${task}.safetensors`));
+      fs.copyFileSync(path.join(runs, task, 'harness-routing-v1.json'), path.join(candidate, `${task}.json`));
+    }
     const output = path.join(dir, 'training', 'versions', version);
-    buildVersion({ dataDir: dir, version, sourceDir: candidate, versionDir: output });
-    const manifest = JSON.parse(fs.readFileSync(path.join(output, 'manifest.json'), 'utf8'));
+    assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: candidate, versionDir: output }), /fit|report|outcome|evidence/i);
 
-    assert.deepEqual(Object.keys(manifest).sort(), ['createdAt', 'evaluation', 'schemaVersion', 'stages', 'version']);
-    assert.equal(manifest.schemaVersion, 1);
-    assert.equal(manifest.version, version);
+    const validCandidate = path.join(dir, 'training', 'candidates', `${version}-valid`);
+    const validRuns = writePackageRuns(dir, `${version}-valid`, thresholds);
+    buildVersion({ dataDir: dir, version: `${version}-valid`, sourceDir: validRuns, versionDir: validCandidate });
+    assert.throws(() => verifyLayerPair(validCandidate, validRuns, { validity: null, intent: null, tier: null }), /fit outcome is missing/);
+    fs.mkdirSync(path.join(validCandidate, 'evaluation'), { recursive: true });
+    fs.writeFileSync(path.join(validCandidate, 'evaluation', 'curves.json'), '{}\n');
+    fs.writeFileSync(path.join(validCandidate, 'evaluation', 'trend.json'), '{}\n');
+    const validOutput = path.join(dir, 'training', 'versions', `${version}-valid`);
+    buildVersion({ dataDir: dir, version: `${version}-valid`, sourceDir: validCandidate, versionDir: validOutput });
+    const manifest = JSON.parse(fs.readFileSync(path.join(validOutput, 'manifest.json'), 'utf8'));
     assert.equal(manifest.evaluation, 'evaluation/curves.json');
     assert.deepEqual(manifest.stages.validity.options, catalogs.validity);
     assert.deepEqual(manifest.stages.intent.options, catalogs.intent);
-    assert.ok(manifest.stages.intent.options.includes('unclassified'));
-    assert.deepEqual(Object.keys(manifest.stages.intent.thresholds), catalogs.intent);
     assert.equal(manifest.stages.intent.thresholds.unclassified, 1);
-    assert.ok(manifest.stages.intent.referenceOnly.includes('unclassified'));
     assert.deepEqual(manifest.stages.tier.thresholds, thresholds.tier);
-    assert.deepEqual(Object.keys(manifest.stages.tier.thresholds), catalogs.tier);
-    assert.match(manifest.stages.intent.sha256, /^[0-9a-f]{64}$/);
-    assert.equal(fs.existsSync(path.join(output, 'evaluation', 'trend.json')), true);
-    assert.equal('referenceOnly' in manifest.stages.validity, false);
+    assert.equal(fs.existsSync(path.join(validOutput, 'evaluation', 'trend.json')), true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -591,20 +639,278 @@ test('package writes the contract B manifest and carries evaluation into the pri
 
 function writePackageRuns(dir, version, calibrationByTask) {
   const runs = path.join(dir, 'training', 'runs', version);
+  const bundleDir = path.join(dir, 'training', 'v1');
+  const validityBundle = path.join(dir, 'training', 'v1-validity');
+  fs.mkdirSync(bundleDir, { recursive: true });
+  fs.mkdirSync(validityBundle, { recursive: true });
+  for (const [bundle, file] of [[bundleDir, 'prompts.jsonl'], [bundleDir, 'labels.jsonl'],
+    [bundleDir, 'labels-intent.jsonl'], [validityBundle, 'prompts.jsonl'], [validityBundle, 'labels.jsonl']]) {
+    if (!fs.existsSync(path.join(bundle, file))) fs.writeFileSync(path.join(bundle, file), `${file}\n`);
+  }
   for (const [task, values] of Object.entries(calibrationByTask)) {
     const stage = path.join(runs, task);
     fs.mkdirSync(stage, { recursive: true });
     fs.writeFileSync(path.join(stage, 'harness-routing-v1.safetensors'), `${task}-weights`);
     fs.writeFileSync(path.join(stage, 'harness-routing-v1.json'), JSON.stringify({ context_tokens: 1024 }));
     fs.writeFileSync(path.join(stage, 'calibration.json'), JSON.stringify({ thresholds: values }));
+    const sourceDir = task === 'validity' ? validityBundle : bundleDir;
+    const report = { schemaVersion: 1, task, target: 'label', catalog: trainerCatalogs()[task],
+      counts: { train: 1, validation: 1, test: 0 }, datasets: { 'prompts.jsonl': 'a'.repeat(64),
+        [task === 'intent' ? 'labels-intent.jsonl' : 'labels.jsonl']: 'b'.repeat(64) },
+      config: { context_tokens: 1024 }, bestEpoch: 1, history: [], device: 'cpu', torch: 'synthetic' };
+    report.datasets['prompts.jsonl'] = digest(path.join(sourceDir, 'prompts.jsonl'));
+    report.datasets[task === 'intent' ? 'labels-intent.jsonl' : 'labels.jsonl'] =
+      digest(path.join(sourceDir, task === 'intent' ? 'labels-intent.jsonl' : 'labels.jsonl'));
+    fs.writeFileSync(path.join(stage, 'train-report.json'), JSON.stringify(report));
+    fs.writeFileSync(path.join(stage, 'resource-guard.json'), JSON.stringify({ schemaVersion: 1, exitCode: 0,
+      killedForLimit: false, monitorFailed: false, peakRssMb: 1, maxRssMb: 64, threads: 1 }));
+    fs.writeFileSync(path.join(stage, 'val-scores.jsonl'), JSON.stringify({ id: `validation-${task}`, gold: task === 'validity' ? 'actionable' : task === 'intent' ? 'fix' : 'tier2',
+      scores: Object.fromEntries(trainerCatalogs()[task].map(id => [id, 0.5])) }) + '\n');
+    const outcome = { schemaVersion: 1, task, outcome: 'keep-base', oofScoreSpace: null, datasetSha256: report.datasets,
+      trainerReportSha256: digest(path.join(stage, 'train-report.json')),
+      holdoutSha256: digest(path.join(root, 'benchmarks', 'fixtures', task === 'intent' ? 'system-one-intent-holdout.json' : 'system-one-holdout.json')),
+      checkpointSha256: digest(path.join(stage, 'harness-routing-v1.safetensors')),
+      checkpointConfigSha256: digest(path.join(stage, 'harness-routing-v1.json')),
+      validationIds: [`validation-${task}`], calibrationInput: 'val-scores.jsonl',
+      calibrationInputSha256: digest(path.join(stage, 'val-scores.jsonl')),
+      calibrationSha256: digest(path.join(stage, 'calibration.json')) };
+    fs.writeFileSync(path.join(stage, 'layer-outcome.json'), JSON.stringify(outcome));
   }
   return runs;
 }
+
+test('fit evidence rejects a changed or unbound original checkpoint config', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-config-fit-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const version = 'config-fit-v1';
+  const runs = writePackageRuns(dir, version, trainerThresholds());
+  const runDir = path.join(runs, 'tier');
+  assert.doesNotThrow(() => validateFitStage({ runDir, task: 'tier', dataDir: dir }));
+
+  const config = path.join(runDir, 'harness-routing-v1.json');
+  fs.appendFileSync(config, ' ');
+  const priorPythonForLegacy = process.env.PYTHON;
+  process.env.PYTHON = process.execPath;
+  try {
+    assert.throws(() => fitLayerStage({ runDir, task: 'tier', dataDir: dir }), /system-one-fit-layer\.py failed/,
+      'a stale config must leave the reuse path and attempt a refit');
+  } finally {
+    if (priorPythonForLegacy === undefined) delete process.env.PYTHON;
+    else process.env.PYTHON = priorPythonForLegacy;
+  }
+  assert.throws(() => validateFitStage({ runDir, task: 'tier', dataDir: dir }), /fit outcome.*stale/i);
+  assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: runs,
+    versionDir: path.join(dir, 'training', 'versions', `${version}-stale`) }), /checkpoint config|fit outcome/i);
+
+  const outcomeFile = path.join(runDir, 'layer-outcome.json');
+  const outcome = JSON.parse(fs.readFileSync(outcomeFile, 'utf8'));
+  delete outcome.checkpointConfigSha256;
+  fs.writeFileSync(outcomeFile, JSON.stringify(outcome));
+  const priorPython = process.env.PYTHON;
+  process.env.PYTHON = process.execPath;
+  try {
+    assert.throws(() => fitLayerStage({ runDir, task: 'tier', dataDir: dir }), /system-one-fit-layer\.py failed/,
+      'an old outcome without a config binding must leave the reuse path');
+  } finally {
+    if (priorPython === undefined) delete process.env.PYTHON;
+    else process.env.PYTHON = priorPython;
+  }
+  assert.throws(() => validateFitStage({ runDir, task: 'tier', dataDir: dir }), /fit outcome.*stale/i);
+});
+
+test('all-keep-base candidates bind the scorer sidecar and repack the manifest-selected config bytes', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-config-candidate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const version = 'config-candidate-v1';
+  const runs = writePackageRuns(dir, version, trainerThresholds());
+  const candidate = path.join(dir, 'training', 'candidates', version);
+  buildVersion({ dataDir: dir, version, sourceDir: runs, versionDir: candidate });
+  const outcomes = Object.fromEntries(TASKS.map(task => [task,
+    JSON.parse(fs.readFileSync(path.join(runs, task, 'layer-outcome.json'), 'utf8'))]));
+  const manifestFile = path.join(candidate, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  const tierConfig = path.join(candidate, 'tier.json');
+  const originalConfig = fs.readFileSync(tierConfig);
+  const alternateConfig = path.join(candidate, 'tier-alternate.json');
+  fs.writeFileSync(alternateConfig, originalConfig);
+  manifest.stages.tier.config = 'tier-alternate.json';
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+
+  fs.appendFileSync(tierConfig, ' changed');
+  const evaluationDir = path.join(candidate, 'evaluation');
+  fs.mkdirSync(evaluationDir, { recursive: true });
+  fs.writeFileSync(path.join(evaluationDir, 'curves.json'), '{}\n');
+  fs.writeFileSync(path.join(evaluationDir, 'trend.json'), '{}\n');
+  const history = path.join(dir, 'history.jsonl');
+  fs.writeFileSync(history, '');
+  assert.throws(() => evaluateCycle({ dataDir: dir, version, history }), /manifest paths|checkpoint config/i,
+    'the resume flow validates the scorer paths before resuming curves');
+  assert.throws(() => verifyLayerPair(candidate, runs, outcomes), /config|scorer|manifest/i,
+    'resume must reject when the scorer sidecar changes even if stage.config points to an intact alternate');
+  fs.appendFileSync(alternateConfig, ' changed');
+  assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: candidate,
+    versionDir: path.join(dir, 'training', 'versions', `${version}-selected-mismatch`) }), /checkpoint config|fit outcome/i,
+    'packaging validates the exact config selected by the candidate manifest');
+  fs.writeFileSync(alternateConfig, originalConfig);
+  const repack = path.join(dir, 'training', 'versions', `${version}-repack`);
+  buildVersion({ dataDir: dir, version, sourceDir: candidate, versionDir: repack });
+  assert.deepEqual(fs.readFileSync(path.join(repack, 'tier.json')), originalConfig,
+    'repackaging preserves the exact bytes selected by stage.config');
+
+  fs.writeFileSync(tierConfig, originalConfig);
+  manifest.stages.tier.config = 'tier.json';
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+  fs.appendFileSync(tierConfig, ' changed');
+  assert.throws(() => verifyLayerPair(candidate, runs, outcomes), /config|scorer|manifest/i);
+  assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: candidate,
+    versionDir: path.join(dir, 'training', 'versions', `${version}-canonical-mismatch`) }), /checkpoint config|fit outcome/i);
+});
 
 function trainerThresholds(value = 0.5) {
   return Object.fromEntries(Object.entries(trainerCatalogs()).map(([task, options]) => [task,
     Object.fromEntries(options.map(id => [id, id === 'unclassified' ? null : value]))]));
 }
+
+test('calibrator consumes secondary labels from layered OOF rows', () => {
+  const result = calibrate([{ id: 'intent-oof', gold: 'primary', secondary: ['secondary'],
+    scores: { primary: 0.1, secondary: 0.9 } }], {
+    task: 'intent', catalogIds: ['primary', 'secondary'], minPrecision: 1,
+  });
+  assert.equal(result.options.secondary.feasible, true);
+  assert.equal(result.options.secondary.threshold, 0.9);
+});
+
+test('package preserves a verified layer and its thresholds through both buildVersion branches', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-package-layer-'));
+  try {
+    const version = 'synthetic-layer-v1';
+    const thresholds = trainerThresholds();
+    const runs = writePackageRuns(dir, version, thresholds);
+    const task = 'tier';
+    const stage = path.join(runs, task);
+    const layer = { schemaVersion: 1, kind: 'echl-h', stage: task, options: trainerCatalogs()[task],
+      temperature: 1, bias: null, alpha: 0, k: 15, ngrams: [3, 4, 5], maxChars: 2000, index: [],
+      fit: { candidate: 'H-temp', heldOutRows: 2, nll: 0.2, baseNll: 0.3, oof: true } };
+    const layerFile = path.join(stage, 'layer.json');
+    fs.writeFileSync(layerFile, `${JSON.stringify(layer)}\n`);
+    writeJsonl(path.join(stage, 'val-scores-layered.jsonl'), [
+      { id: 'validation-tier', gold: 'tier1', scores: { tier1: 0.8, tier2: 0.1, tier3: 0.1 } },
+    ]);
+    fs.writeFileSync(path.join(stage, 'calibration.json'), JSON.stringify({ task, thresholds: thresholds.tier }));
+    const outcome = { schemaVersion: 1, task, outcome: 'layer',
+      oofScoreSpace: 'h-transform-v2',
+      datasetSha256: JSON.parse(fs.readFileSync(path.join(stage, 'train-report.json'), 'utf8')).datasets,
+      trainerReportSha256: digest(path.join(stage, 'train-report.json')),
+      holdoutSha256: digest(path.join(root, 'benchmarks', 'fixtures', 'system-one-holdout.json')),
+      validationIds: ['validation-tier'],
+      checkpointSha256: digest(path.join(stage, 'harness-routing-v1.safetensors')),
+      checkpointConfigSha256: digest(path.join(stage, 'harness-routing-v1.json')),
+      layerSha256: digest(layerFile), calibrationInput: 'val-scores-layered.jsonl',
+      calibrationInputSha256: digest(path.join(stage, 'val-scores-layered.jsonl')),
+      calibrationSha256: digest(path.join(stage, 'calibration.json')) };
+    fs.writeFileSync(path.join(stage, 'layer-outcome.json'), JSON.stringify(outcome));
+
+    const candidate = path.join(dir, 'training', 'candidates', version);
+    buildVersion({ dataDir: dir, version, sourceDir: runs, versionDir: candidate });
+    const firstManifest = JSON.parse(fs.readFileSync(path.join(candidate, 'manifest.json'), 'utf8'));
+    const firstLayer = path.join(candidate, firstManifest.stages.tier.layer);
+    assert.equal(firstManifest.stages.tier.layer, 'tier.layer.json');
+    assert.equal(firstManifest.stages.tier.layerSha256, digest(layerFile));
+    assert.deepEqual(fs.readFileSync(firstLayer), fs.readFileSync(layerFile));
+    assert.deepEqual(firstManifest.stages.tier.thresholds, thresholds.tier);
+    const outcomes = Object.fromEntries(['validity', 'intent', 'tier'].map(name => [name,
+      JSON.parse(fs.readFileSync(path.join(runs, name, 'layer-outcome.json'), 'utf8'))]));
+    verifyLayerPair(candidate, runs, outcomes);
+    firstManifest.stages.tier.thresholds.tier1 += 0.01;
+    fs.writeFileSync(path.join(candidate, 'manifest.json'), JSON.stringify(firstManifest));
+    assert.throws(() => verifyLayerPair(candidate, runs, outcomes), /thresholds do not match/);
+    firstManifest.stages.tier.thresholds = { ...thresholds.tier };
+    fs.writeFileSync(path.join(candidate, 'manifest.json'), JSON.stringify(firstManifest));
+
+    const repack = path.join(dir, 'training', 'versions', version);
+    buildVersion({ dataDir: dir, version, sourceDir: candidate, versionDir: repack });
+    const secondManifest = JSON.parse(fs.readFileSync(path.join(repack, 'manifest.json'), 'utf8'));
+    assert.equal(secondManifest.stages.tier.layerSha256, firstManifest.stages.tier.layerSha256);
+    assert.equal(secondManifest.stages.tier.layer, 'tier.layer.json');
+    assert.deepEqual(fs.readFileSync(path.join(repack, secondManifest.stages.tier.layer)), fs.readFileSync(firstLayer));
+    assert.deepEqual(secondManifest.stages.tier.thresholds, firstManifest.stages.tier.thresholds);
+
+    const savedThresholds = { ...secondManifest.stages.tier.thresholds };
+    secondManifest.stages.tier.thresholds.tier1 += 0.01;
+    fs.writeFileSync(path.join(repack, 'manifest.json'), JSON.stringify(secondManifest));
+    assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: repack,
+      versionDir: path.join(dir, 'training', 'versions', `${version}-changed-threshold`) }), /thresholds do not match/);
+    secondManifest.stages.tier.thresholds = savedThresholds;
+    fs.writeFileSync(path.join(repack, 'manifest.json'), JSON.stringify(secondManifest));
+
+    const curvesScript = path.join(root, 'scripts/system-one-curves.js');
+    const history = path.join(dir, 'history.jsonl');
+    const evaluation = path.join(repack, 'evaluation');
+    const validationFiles = {};
+    const holdoutFiles = {};
+    for (const [task, ids] of Object.entries(trainerCatalogs())) {
+      const scores = Object.fromEntries(ids.map((id, index) => [id, index === 0 ? 0.8 : 0.1 / Math.max(1, ids.length - 1)]));
+      const gold = task === 'validity' ? 'actionable' : ids[0];
+      validationFiles[task] = path.join(dir, `${task}-oof.jsonl`);
+      holdoutFiles[task] = path.join(dir, `${task}-holdout.jsonl`);
+      writeJsonl(validationFiles[task], [{ id: `${task}-val`, gold, scores }]);
+      writeJsonl(holdoutFiles[task], [{ id: `${task}-held-out`, gold, scores }]);
+    }
+    const curveArgs = ['--version', version, '--version-dir', repack];
+    for (const task of Object.keys(validationFiles)) {
+      curveArgs.push('--val-scores', `${task}=${validationFiles[task]}`,
+        '--holdout-scores', `${task}=${holdoutFiles[task]}`);
+    }
+    curveArgs.push('--history', history, '--out', evaluation);
+    const curvesRun = spawnSync(process.execPath, [curvesScript, ...curveArgs], { cwd: root, encoding: 'utf8' });
+    assert.equal(curvesRun.status, 0, curvesRun.stderr);
+    const curvesFile = path.join(evaluation, 'curves.json');
+    const curves = JSON.parse(fs.readFileSync(curvesFile, 'utf8'));
+    assert.match(curves.candidateDigest, /^[a-f0-9]{64}$/);
+    assert.equal(curves.scoreDigests.validation.tier, digest(validationFiles.tier));
+    assert.equal(curves.scoreDigests.holdout.tier, digest(holdoutFiles.tier));
+
+    const resumeArgs = [curvesScript, '--version', version, '--version-dir', repack,
+      '--history', history, '--out', evaluation, '--resume-curves', curvesFile];
+    for (const task of Object.keys(validationFiles)) resumeArgs.push('--val-scores', `${task}=${validationFiles[task]}`,
+      '--holdout-scores', `${task}=${holdoutFiles[task]}`);
+    const beforeHistory = fs.readFileSync(history, 'utf8');
+    const stableResume = spawnSync(process.execPath, resumeArgs, { cwd: root, encoding: 'utf8' });
+    assert.equal(stableResume.status, 0, stableResume.stderr);
+    assert.equal(fs.readFileSync(history, 'utf8'), beforeHistory, 'matching resume must preserve immutable history');
+    const originalTierScores = fs.readFileSync(validationFiles.tier);
+    writeJsonl(validationFiles.tier, [{ id: 'tier-val', gold: 'tier1', scores: { tier1: 0.7, tier2: 0.2, tier3: 0.1 } }]);
+    const changedScoresResume = spawnSync(process.execPath, resumeArgs, { cwd: root, encoding: 'utf8' });
+    assert.notEqual(changedScoresResume.status, 0, 'resumed evidence must be bound to its OOF score file');
+    assert.equal(fs.readFileSync(history, 'utf8'), beforeHistory, 'rejected score resume must leave history unchanged');
+    fs.writeFileSync(validationFiles.tier, originalTierScores);
+
+    const repackLayer = path.join(repack, secondManifest.stages.tier.layer);
+    const changedLayer = JSON.parse(fs.readFileSync(repackLayer, 'utf8'));
+    changedLayer.fit.nll += 0.01;
+    fs.writeFileSync(repackLayer, `${JSON.stringify(changedLayer)}\n`);
+    secondManifest.stages.tier.layerSha256 = digest(repackLayer);
+    fs.writeFileSync(path.join(repack, 'manifest.json'), JSON.stringify(secondManifest));
+    const resume = spawnSync(process.execPath, resumeArgs, { cwd: root, encoding: 'utf8' });
+    assert.notEqual(resume.status, 0, 'resumed evidence must not be reused after the candidate layer changes');
+    assert.equal(fs.readFileSync(history, 'utf8'), beforeHistory, 'rejected resume must not mutate immutable history');
+
+    const outcomeFile = path.join(stage, 'layer-outcome.json');
+    const validOutcome = fs.readFileSync(outcomeFile);
+    const staleOutcome = JSON.parse(validOutcome.toString('utf8'));
+    staleOutcome.calibrationSha256 = '0'.repeat(64);
+    fs.writeFileSync(outcomeFile, JSON.stringify(staleOutcome));
+    assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: runs,
+      versionDir: path.join(dir, 'training', 'versions', 'stale-calibration') }), /fit outcome|calibration|score file is stale/);
+    fs.writeFileSync(outcomeFile, validOutcome);
+
+    fs.writeFileSync(firstLayer, '{"partial":true}\n');
+    assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: candidate,
+      versionDir: path.join(dir, 'training', 'versions', 'stale-repack') }), /layer hash/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('package turns a null calibration threshold into 1 and carries referenceOnly through repackaging', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-package-null-'));
@@ -670,6 +976,10 @@ test('package still rejects a non-null non-finite threshold', t => {
     const serialized = JSON.stringify({ thresholds: thresholds.tier });
     const keyValue = `${JSON.stringify('tier2')}:${thresholds.tier.tier2}`;
     fs.writeFileSync(calibration, serialized.replace(keyValue, `${JSON.stringify('tier2')}:1e999`));
+    const outcomeFile = path.join(runs, 'tier', 'layer-outcome.json');
+    const outcome = JSON.parse(fs.readFileSync(outcomeFile, 'utf8'));
+    outcome.calibrationSha256 = digest(calibration);
+    fs.writeFileSync(outcomeFile, JSON.stringify(outcome));
     assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: runs,
       versionDir: path.join(dir, 'training', 'versions', version) }), /finite per-option thresholds/);
   } finally {

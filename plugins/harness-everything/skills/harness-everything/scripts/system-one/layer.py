@@ -1,0 +1,178 @@
+"""Shared System One H-layer scoring primitives (stdlib only)."""
+from collections import Counter
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+
+MAX_LAYER_BYTES = 32 * 1024 * 1024
+_TOP_KEYS = {'schemaVersion', 'kind', 'stage', 'options', 'temperature', 'bias',
+             'alpha', 'k', 'ngrams', 'maxChars', 'index', 'fit'}
+
+
+def _finite_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _positive_int(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _format_error():
+    raise ValueError('checkpoint-format')
+
+
+def _width(stage, options):
+    if stage not in ('validity', 'intent', 'tier') or not isinstance(options, list) or not options:
+        _format_error()
+    return 1 if stage == 'validity' else len(options)
+
+
+def grams(text, ngrams=(3, 4, 5), max_chars=2000):
+    """Return experiment-order L2-normalized character gram counts."""
+    if not isinstance(text, str):
+        _format_error()
+    # Keep insertion order identical to the experiment: n ascending, then offset ascending.
+    counts = Counter()
+    padded = ' ' + text.lower()[:max_chars] + ' '
+    for n in ngrams:
+        for i in range(len(padded) - n + 1):
+            counts[padded[i:i + n]] += 1
+    norm = math.sqrt(sum(value * value for value in counts.values())) or 1.0
+    return {gram: value / norm for gram, value in counts.items()}
+
+
+class KnnIndex:
+    def __init__(self, rows, stage, k=15, ngrams=(3, 4, 5), max_chars=2000):
+        self.stage, self.k = stage, k
+        self.ngrams, self.max_chars = tuple(ngrams), max_chars
+        self.rows = rows
+        self.vectors = [grams(row['text'], self.ngrams, self.max_chars) for row in rows]
+        self.postings = {}
+        for row_id, vector in enumerate(self.vectors):
+            for gram, weight in vector.items():
+                self.postings.setdefault(gram, []).append((row_id, weight))
+
+    def _similarities(self, text):
+        scores = Counter()
+        for gram, weight in grams(text, self.ngrams, self.max_chars).items():
+            for row_id, other_weight in self.postings.get(gram, ()):
+                scores[row_id] += weight * other_weight
+        return scores
+
+    def maxsim(self, text):
+        scores = self._similarities(text)
+        return max(scores.values()) if scores else 0.0
+
+    def dist(self, text, width):
+        if not _positive_int(width):
+            _format_error()
+        result = [0.0] * width
+        for row_id, similarity in self._similarities(text).most_common(self.k):
+            target = self.rows[row_id]['target']
+            vector = [1 - target[0], target[0]] if self.stage == 'validity' else target
+            total = sum(vector) or 1.0
+            for i in range(width):
+                result[i] += similarity * vector[i] / total
+        total = sum(result)
+        return [value / total for value in result] if total else [1 / width] * width
+
+
+def transform(logits, stage, temperature=1.0, bias=None):
+    """Scale raw model logits and reproduce ECHL probabilities."""
+    if stage not in ('validity', 'intent', 'tier') or not logits or any(not _finite_number(v) for v in logits):
+        _format_error()
+    if not _finite_number(temperature) or temperature <= 0 or (
+            bias is not None and (not isinstance(bias, list) or len(bias) != len(logits)
+                                  or any(not _finite_number(v) for v in bias))):
+        _format_error()
+    values = []
+    for i, value in enumerate(logits):
+        z = value / temperature + (bias[i] if bias is not None else 0.0)
+        p = 1 / (1 + math.exp(-z)) if z >= 0 else math.exp(z) / (1 + math.exp(z))
+        values.append(p)
+    if stage == 'validity':
+        if len(values) != 1:
+            _format_error()
+        return [1 - values[0], values[0]]
+    total = max(sum(values), 1e-9)
+    return [value / total for value in values]
+
+
+def blend(q, d, alpha):
+    if not _finite_number(alpha) or not 0 <= alpha <= 1 or len(q) != len(d):
+        _format_error()
+    return [(1 - alpha) * base + alpha * neighbor for base, neighbor in zip(q, d)]
+
+
+def _validate_layer(layer, stage, options):
+    width = _width(stage, options)
+    if (not isinstance(layer, dict) or set(layer) != _TOP_KEYS
+            or not isinstance(layer.get('schemaVersion'), int) or isinstance(layer['schemaVersion'], bool)
+            or layer['schemaVersion'] != 1 or layer.get('kind') != 'echl-h'
+            or layer.get('stage') != stage or layer.get('options') != options
+            or not _finite_number(layer.get('temperature')) or layer['temperature'] <= 0
+            or not _finite_number(layer.get('alpha')) or not 0 <= layer['alpha'] <= 1
+            or not _positive_int(layer.get('k')) or not isinstance(layer.get('ngrams'), list)
+            or not layer['ngrams'] or any(not _positive_int(n) for n in layer['ngrams'])
+            or not _positive_int(layer.get('maxChars')) or not isinstance(layer.get('index'), list)
+            or not isinstance(layer.get('fit'), dict)):
+        _format_error()
+    fit = layer['fit']
+    if (set(fit) != {'candidate', 'heldOutRows', 'nll', 'baseNll', 'oof'}
+            or not isinstance(fit['candidate'], str) or not fit['candidate']
+            or not _positive_int(fit['heldOutRows']) or not _finite_number(fit['nll'])
+            or not _finite_number(fit['baseNll']) or not isinstance(fit['oof'], bool)):
+        _format_error()
+    bias = layer.get('bias')
+    if bias is not None and (not isinstance(bias, list) or len(bias) != width
+                             or any(not _finite_number(value) for value in bias)):
+        _format_error()
+    for row in layer['index']:
+        if (not isinstance(row, dict) or set(row) != {'text', 'target'}
+                or not isinstance(row['text'], str) or not isinstance(row['target'], list)
+                or len(row['target']) != width or any(not _finite_number(value) for value in row['target'])):
+            _format_error()
+    if layer['alpha'] > 0 and not layer['index']:
+        # An empty index is harmless; the reference returns a uniform neighbor distribution.
+        pass
+    return layer
+
+
+def load_layer(path, expected_sha256, stage, options):
+    file = Path(path)
+    try:
+        with file.open('rb') as handle:
+            if os.fstat(handle.fileno()).st_size > MAX_LAYER_BYTES:
+                _format_error()
+            raw = handle.read(MAX_LAYER_BYTES + 1)
+        if len(raw) > MAX_LAYER_BYTES:
+            _format_error()
+    except (OSError, ValueError):
+        _format_error()
+    if hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise ValueError('artifact-hash')
+    try:
+        layer = json.loads(raw.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        _format_error()
+    layer = _validate_layer(layer, stage, options)
+    if layer['alpha'] > 0:  # index at load time (resident startup), never inside a request deadline
+        layer['_knn'] = KnnIndex(layer['index'], stage, layer['k'], layer['ngrams'], layer['maxChars'])
+    return layer
+
+
+def apply_layer(layer, logits, text):
+    stage = layer['stage']
+    expected_width = 1 if stage == 'validity' else len(layer['options'])
+    if len(logits) != expected_width:
+        _format_error()
+    q = transform(logits, stage, layer['temperature'], layer['bias'])
+    if layer['alpha'] > 0:
+        # Build the inverted index once per loaded layer; rebuilding it per request costs ~1 s on a 2,000-row index.
+        index = layer.get('_knn')
+        if index is None:
+            index = layer['_knn'] = KnnIndex(layer['index'], stage, layer['k'], layer['ngrams'], layer['maxChars'])
+        q = blend(q, index.dist(text, len(q)), layer['alpha'])
+    return [q[1]] if stage == 'validity' else q

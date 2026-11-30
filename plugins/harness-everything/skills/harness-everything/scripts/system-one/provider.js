@@ -20,6 +20,7 @@ const inRange = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v 
 const LIVE_STAGES = STAGES;
 const SAFE_ID = /^[a-z0-9._-]{1,80}$/;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
+const MAX_LAYER_BYTES = 32 * 1024 * 1024;
 // secondaryThreshold is optional and belongs to intent checkpoints (docs/system-one-intent.md#scoring).
 const validAcceptance = a => (exact(a, ['minConfidence', 'minMargin']) || (exact(a, ['minConfidence', 'minMargin', 'secondaryThreshold']) && inRange(a.secondaryThreshold, 0.05, 0.5)))
   && inRange(a.minConfidence, 0.5, 0.99) && inRange(a.minMargin, 0, 0.9);
@@ -158,10 +159,19 @@ function readActive(env = process.env) {
       const weightsPath = readableFile(dir, stage.weights, '.safetensors');
       const configPath = readableFile(dir, stage.config, '.json');
       if (!weightsPath || !configPath || sha256(fs.readFileSync(weightsPath)) !== stage.sha256) return null;
+      let layerPath;
+      if (stage.layer !== undefined) {
+        layerPath = readableFile(dir, stage.layer, '.json');
+        if (!layerPath || !stage.layer.endsWith('.layer.json') || fs.statSync(layerPath).size > MAX_LAYER_BYTES
+          || sha256(fs.readFileSync(layerPath)) !== stage.layerSha256) return null;
+      }
       loadedStages[stageName] = { ...stage, referenceOnly: stage.referenceOnly ?? [], weightsPath, configPath,
-        configSha256: sha256(fs.readFileSync(configPath)) };
+        ...(layerPath ? { layerPath } : {}), configSha256: sha256(fs.readFileSync(configPath)) };
     }
-    const fingerprint = sha256(`${pointer.version}\0${dir}\0${LIVE_STAGES.map(stage => `${stage}\0${loadedStages[stage].sha256}\0${loadedStages[stage].configSha256}`).join('\0')}`);
+    const fingerprint = sha256(`${pointer.version}\0${dir}\0${LIVE_STAGES.map(stage => {
+      const entry = loadedStages[stage];
+      return `${stage}\0${entry.sha256}\0${entry.configSha256}${entry.layerSha256 ? `\0${entry.layerSha256}` : ''}`;
+    }).join('\0')}`);
     const python = env.HARNESS_SYSTEM_ONE_PYTHON || env.PYTHON || path.join(home, 'venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
     return { home, pointerPath, pointer, version: pointer.version, dir, manifest, stages: loadedStages,
       fingerprint, python, sha256: loadedStages.tier.sha256.slice(0, 16) };

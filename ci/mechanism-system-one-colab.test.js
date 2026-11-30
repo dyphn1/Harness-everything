@@ -14,6 +14,8 @@ const { remoteRunner } = require('../scripts/system-one-colab');
 const skipNoColabCli = process.platform === 'win32' && 'google-colab-cli supports Linux and macOS only';
 const launcher = path.join(REPO, 'scripts', 'system-one-colab.js');
 const cycleCli = path.join(REPO, 'scripts', 'system-one-cycle.js');
+const fitter = path.join(REPO, 'scripts', 'system-one-fit-layer.py');
+const fitterFixture = path.join(__dirname, 'fixtures', 'system-one-colab-fit-layer-sitecustomize.py');
 const allowed = [
   'training/v1/prompts.jsonl', 'training/v1/labels.jsonl', 'training/v1/labels-intent.jsonl',
   'training/v1-validity/prompts.jsonl', 'training/v1-validity/labels.jsonl',
@@ -44,6 +46,13 @@ function fixture(t) {
   }
   const fakeRoot = path.join(root, 'fake-colab');
   const log = path.join(root, 'colab.jsonl');
+  const fitterDir = path.join(root, 'python-fixture');
+  const fitterLog = path.join(root, 'fit-layer.jsonl');
+  fs.mkdirSync(fitterDir, { recursive: true, mode: 0o700 });
+  const fitterSource = fs.readFileSync(fitterFixture, 'utf8').replace(
+    "'schemaVersion': 1, 'task': task, 'outcome': 'layer', 'datasetSha256': datasets,",
+    "'schemaVersion': 1, 'task': task, 'outcome': 'layer', 'oofScoreSpace': 'h-transform-v2', 'datasetSha256': datasets,");
+  fs.writeFileSync(path.join(fitterDir, 'sitecustomize.py'), fitterSource, { mode: 0o600 });
   const bin = path.join(root, 'colab');
   fs.writeFileSync(bin, `#!/usr/bin/env node
 'use strict';
@@ -103,7 +112,14 @@ if (a[0] === 'upload') {
   const validationGold = catalog[0];
   fs.writeFileSync(path.join(out, 'val-scores.jsonl'), JSON.stringify({ id: 'synthetic-validation', gold: validationGold,
     scores: Object.fromEntries(catalog.map(id => [id, id === validationGold ? 0.99 : 0.01])) }) + '\\n');
-  fs.writeFileSync(path.join(out, 'train-report.json'), process.env.FAKE_COLAB_BAD_CATALOG === task ? '{' : JSON.stringify({ task, catalog }));
+  const labelFile = task === 'intent' ? 'labels-intent.jsonl' : 'labels.jsonl';
+  const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const trainReport = { schemaVersion: 1, task, target: 'label', catalog, config: {},
+    counts: { train: 1, validation: 1, test: 0 }, bestEpoch: 1, history: [], device: 'cpu', torch: 'fixture', datasets: {
+    'prompts.jsonl': sha256(remotePath('training/' + (task === 'validity' ? 'v1-validity' : 'v1') + '/prompts.jsonl')),
+    [labelFile]: sha256(remotePath('training/' + (task === 'validity' ? 'v1-validity' : 'v1') + '/' + labelFile)),
+  } };
+  fs.writeFileSync(path.join(out, 'train-report.json'), process.env.FAKE_COLAB_BAD_CATALOG === task ? '{' : JSON.stringify(trainReport));
   const files = ['harness-routing-v1.safetensors','harness-routing-v1.json','val-scores.jsonl','train-report.json'];
   const status = { schemaVersion: 1, ok: true, task, version, invocationId,
     manifestSha256: process.env.FAKE_COLAB_STATUS_MANIFEST_SHA256 || expectedManifestSha256,
@@ -116,9 +132,17 @@ if (a[0] === 'upload') {
 } else { record(); }
 `, { mode: 0o700 });
   const env = { ...process.env, FAKE_COLAB_ROOT: fakeRoot, FAKE_COLAB_LOG: log };
+  env.PYTHON = process.platform === 'win32' ? 'python' : 'python3';
+  env.PYTHONPATH = fitterDir;
+  env.PYTHONNOUSERSITE = '1';
+  env.PYTHONDONTWRITEBYTECODE = '1';
+  env.S1_COLAB_FIT_LAYER_FIXTURE = '1';
+  env.S1_COLAB_FIT_LAYER_SCRIPT = fitter;
+  env.S1_COLAB_FIT_LAYER_LOG = fitterLog;
+  delete env.PYTHONHOME;
   delete env.HARNESS_SYSTEM_ONE_MODE;
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  return { dataDir, fakeRoot, log, bin, env };
+  return { dataDir, fakeRoot, log, fitterLog, bin, env };
 }
 
 function run(f, extra = []) {
@@ -132,6 +156,27 @@ function logRows(f) {
 
 function stageDir(f, task) {
   return path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', task);
+}
+
+function assertLayerOutcome(f, task) {
+  const stage = stageDir(f, task);
+  const outcome = JSON.parse(fs.readFileSync(path.join(stage, 'layer-outcome.json'), 'utf8'));
+  assert.equal(outcome.task, task);
+  assert.equal(outcome.outcome, 'layer');
+  assert.equal(outcome.oofScoreSpace, 'h-transform-v2');
+  assert.equal(outcome.checkpointConfigSha256,
+    crypto.createHash('sha256').update(fs.readFileSync(path.join(stage, 'harness-routing-v1.json'))).digest('hex'));
+  assert.equal(outcome.calibrationInput, 'val-scores-layered.jsonl');
+  assert.equal(outcome.calibrationInputSha256,
+    crypto.createHash('sha256').update(fs.readFileSync(path.join(stage, 'val-scores-layered.jsonl'))).digest('hex'));
+  assert.equal(outcome.calibrationSha256,
+    crypto.createHash('sha256').update(fs.readFileSync(path.join(stage, 'calibration.json'))).digest('hex'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(stage, 'layer.json'), 'utf8')).stage, task);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(stage, 'calibration.json'), 'utf8')).task, task);
+}
+
+function fitLayerCalls(f) {
+  return fs.readFileSync(f.fitterLog, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse);
 }
 
 async function assertIntentRetryReachesTrainCycle(f) {
@@ -195,7 +240,8 @@ if sys.argv and os.path.realpath(sys.argv[0]) == os.path.realpath(_SCORE_SCRIPT)
     sys.stderr.flush()
     os._exit(0)
 `);
-  const env = { ...f.env, PYTHON: process.env.PYTHON || 'python3', PYTHONPATH: scorerDir,
+  fs.appendFileSync(path.join(scorerDir, 'sitecustomize.py'), `\n${fs.readFileSync(fitterFixture, 'utf8')}`);
+  const env = { ...f.env, PYTHON: f.env.PYTHON, PYTHONPATH: scorerDir,
     PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1' };
   const history = path.join(path.dirname(f.bin), 'synthetic-history.jsonl');
   for (const step of ['evaluate', 'package']) {
@@ -236,14 +282,46 @@ test('Colab launcher uploads only allow-listed data and produces stages trainCyc
     const status = JSON.parse(fs.readFileSync(path.join(f.fakeRoot, 'runs', 'synthetic-v1', task, 'remote-status.json'), 'utf8'));
     assert.match(status.invocationId, /^[0-9a-f-]{36}$/);
     assert.equal(status.manifestSha256, manifestUpload.uploadedManifestSha256);
+    assertLayerOutcome(f, task);
   }
+  assert.deepEqual(fitLayerCalls(f).map(row => row.task), TASKS);
   const skipped = await trainCycle({ dataDir: f.dataDir, version: 'synthetic-v1', run: () => { throw new Error('unexpected local training'); } });
   assert.equal(skipped.skipped, 3);
   for (const task of TASKS) {
     const stage = path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', task);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(stage, 'resource-guard.json'), 'utf8')).remote,
-      { provider: 'colab', gpu: 'T4', session: 'fake-session' });
+    const remote = JSON.parse(fs.readFileSync(path.join(stage, 'resource-guard.json'), 'utf8')).remote;
+    assert.equal(remote.provider, 'colab');
+    assert.equal(remote.gpu, 'T4');
+    assert.equal(remote.session, 'fake-session');
+    assert.match(remote.invocationId, /^[a-f0-9-]{36}$/);
+    assert.match(remote.manifestSha256, /^[a-f0-9]{64}$/);
+    assert.deepEqual(Object.keys(remote.files).sort(), ['harness-routing-v1.json', 'harness-routing-v1.safetensors', 'train-report.json', 'val-scores.jsonl']);
   }
+  const priorColabCalls = logRows(f).length;
+  for (const task of TASKS) {
+    const outcomeFile = path.join(stageDir(f, task), 'layer-outcome.json');
+    const stale = JSON.parse(fs.readFileSync(outcomeFile, 'utf8'));
+    delete stale.oofScoreSpace;
+    fs.writeFileSync(outcomeFile, JSON.stringify(stale));
+  }
+  fs.writeFileSync(f.fitterLog, '');
+  const reused = run(f, ['--session', 'fake-session']);
+  assert.equal(reused.status, 0, reused.stderr);
+  assert.match(reused.stdout, /"trained":0,"skipped":3/);
+  assert.equal(logRows(f).length, priorColabCalls, 'complete stages should reuse without contacting Colab');
+  assert.deepEqual(fitLayerCalls(f).map(row => row.task), TASKS);
+  for (const task of TASKS) assertLayerOutcome(f, task);
+  const intentOutcomeFile = path.join(stageDir(f, 'intent'), 'layer-outcome.json');
+  const intentOutcome = JSON.parse(fs.readFileSync(intentOutcomeFile, 'utf8'));
+  intentOutcome.checkpointConfigSha256 = '0'.repeat(64);
+  fs.writeFileSync(intentOutcomeFile, JSON.stringify(intentOutcome));
+  fs.writeFileSync(f.fitterLog, '');
+  const refitted = run(f, ['--session', 'fake-session']);
+  assert.equal(refitted.status, 0, refitted.stderr);
+  assert.match(refitted.stdout, /"trained":0,"skipped":3/);
+  assert.equal(logRows(f).length, priorColabCalls, 'a stale local fit digest must not contact Colab again');
+  assert.deepEqual(fitLayerCalls(f).map(row => row.task), ['intent'], 'a digest mismatch refits through the shared local fitter');
+  assertLayerOutcome(f, 'intent');
   assert.doesNotMatch(result.stdout, /synthetic"|PRIVATE-SENTINEL/);
 });
 

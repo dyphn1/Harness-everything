@@ -1,6 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -161,6 +162,90 @@ test('458 rejects a recorded version in a fresh cycle before writing artifacts',
   const after = fs.readFileSync(f.history);
   assert.deepEqual(after.subarray(0, history.length), history);
   assert.deepEqual(after.toString().trimEnd().split('\n').map(line => JSON.parse(line).version), ['v0', 'v1', 'v2']);
+});
+
+test('unlayered evaluations keep the legacy curves record fields', t => {
+  const f = fixture(t);
+  const { curves } = f.run({ val: validityRows([['invalid', 0.8], ['actionable', 0.2]]) });
+  assert.deepEqual(Object.keys(curves).sort(), ['createdAt', 'floor', 'schemaVersion', 'stages', 'version'].sort());
+});
+
+function layeredResumeFixture(t) {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-s1-layered-curves-')));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const versionDir = path.join(dir, 'version');
+  const out = path.join(dir, 'out');
+  const history = path.join(dir, 'history.jsonl');
+  fs.mkdirSync(versionDir);
+  const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+  const stages = {};
+  for (const [name, options] of Object.entries({ validity: ['invalid'], intent: ['fix'], tier: ['tier1'] })) {
+    const weights = `${name}.bin`;
+    const config = `${name}.json`;
+    fs.writeFileSync(path.join(versionDir, weights), `${name}-weights`);
+    fs.writeFileSync(path.join(versionDir, config), '{}\n');
+    stages[name] = { weights, config, sha256: hash(fs.readFileSync(path.join(versionDir, weights))), options,
+      thresholds: Object.fromEntries(options.map(option => [option, 0.5])) };
+  }
+  const layerBytes = Buffer.from('layer-v1');
+  const layerPath = path.join(versionDir, 'validity.layer.json');
+  fs.writeFileSync(layerPath, layerBytes);
+  Object.assign(stages.validity, { layer: 'validity.layer.json', layerSha256: hash(layerBytes) });
+  fs.writeFileSync(path.join(versionDir, 'manifest.json'), JSON.stringify({ schemaVersion: 1, version: 'v1',
+    createdAt: '2026-11-14T00:00:00.000Z', stages, evaluation: null }));
+  const valRows = {
+    validity: validityRows([['invalid', 0.8], ['actionable', 0.2]]),
+    intent: [{ id: 'iv0', gold: ['fix'], scores: { fix: 0.8 } }],
+    tier: [{ id: 'tv0', gold: 'tier1', scores: { tier1: 0.8 } }],
+  };
+  const holdoutRows = {
+    validity: validityRows([['invalid', 0.7], ['actionable', 0.3]]).map((row, i) => ({ ...row, id: `hv${i}` })),
+    intent: [{ id: 'ih0', gold: ['fix'], scores: { fix: 0.7 } }],
+    tier: [{ id: 'th0', gold: 'tier1', scores: { tier1: 0.7 } }],
+  };
+  const valFiles = {};
+  const holdoutFiles = {};
+  for (const name of Object.keys(stages)) {
+    valFiles[name] = path.join(dir, `${name}-val.jsonl`);
+    holdoutFiles[name] = path.join(dir, `${name}-holdout.jsonl`);
+    fs.writeFileSync(valFiles[name], `${valRows[name].map(row => JSON.stringify(row)).join('\n')}\n`);
+    fs.writeFileSync(holdoutFiles[name], `${holdoutRows[name].map(row => JSON.stringify(row)).join('\n')}\n`);
+  }
+  const baseArgs = [cli, '--version', 'v1', '--version-dir', versionDir, '--history', history, '--out', out];
+  for (const name of Object.keys(stages)) {
+    baseArgs.push('--val-scores', `${name}=${valFiles[name]}`);
+    baseArgs.push('--holdout-scores', `${name}=${holdoutFiles[name]}`);
+  }
+  const initial = spawnSync(process.execPath, baseArgs, { cwd: root, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir } });
+  assert.equal(initial.status, 0, initial.stderr);
+  const resume = () => spawnSync(process.execPath, [cli, '--version', 'v1', '--version-dir', versionDir,
+    '--history', history, '--out', out, '--resume-curves', path.join(out, 'curves.json'),
+    ...Object.keys(stages).flatMap(name => ['--val-scores', `${name}=${valFiles[name]}`, '--holdout-scores', `${name}=${holdoutFiles[name]}`])],
+  { cwd: root, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir } });
+  return { valFile: valFiles.validity, layerPath, resume };
+}
+
+test('layered resume rejects score files that differ from the saved evaluation', t => {
+  const { valFile, resume } = layeredResumeFixture(t);
+  fs.writeFileSync(valFile, `${JSON.stringify({ id: 'changed', gold: 'invalid', scores: { invalid: 0.8 } })}\n`);
+  const result = resume();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /invalid arguments, manifest, history, or score input/);
+});
+
+test('layered resume accepts the original score files and candidate', t => {
+  const { resume } = layeredResumeFixture(t);
+  const result = resume();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), { resumed: true, version: 'v1' });
+});
+
+test('layered resume rejects a layer whose bytes changed after evaluation', t => {
+  const { layerPath, resume } = layeredResumeFixture(t);
+  fs.writeFileSync(layerPath, 'tampered layer');
+  const result = resume();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /invalid arguments, manifest, history, or score input/);
 });
 
 test('446 H2: empty, LF, and CRLF histories append readable rows without rewriting prior bytes', t => {

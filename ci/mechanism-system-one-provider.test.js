@@ -35,6 +35,8 @@ test('S1-P03 trusted manifest validation', () => {
 });
 test('S1-P04 Python artifact validation and byte-limit rejection without ML dependency', () => {
   const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const layer = spawnSync(python, [path.join(__dirname, 'system-one-layer-test.py')], { encoding: 'utf8' });
+  assert.equal(layer.status, 0, layer.stderr || String(layer.error));
   const result = spawnSync(python, [path.join(__dirname, 'system-one-adapter-test.py')], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || String(result.error));
   assert.match(result.stderr, /OK/);

@@ -78,6 +78,53 @@ test('S1-I02 install rejects a tampered stage hash before copying any version', 
   } finally { remove(root, home); }
 });
 
+test('install verifies and privately copies a layer while stage hashes keep their legacy meaning', () => {
+  const root = tempDir('harness-s1-layer-repo-'); const home = tempDir('harness-s1-layer-home-');
+  try {
+    const source = makeRepo(root, 'v1', '.safetensors');
+    const manifestFile = path.join(source, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    const bytes = Buffer.from(JSON.stringify({
+      schemaVersion: 1, kind: 'echl-h', stage: 'tier', options: ['tier-a', 'tier-b'],
+      temperature: 1, bias: null, alpha: 0, k: 1, ngrams: [3], maxChars: 2000, index: [],
+      fit: { candidate: 'H-temp', heldOutRows: 1, nll: 0.1, baseNll: 0.2, oof: true },
+    }));
+    fs.writeFileSync(path.join(source, 'tier.layer.json'), bytes);
+    manifest.stages.tier.layer = 'tier.layer.json';
+    manifest.stages.tier.layerSha256 = sha(bytes);
+    fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+    const installed = install.installVersion(root, 'v1', home);
+    const copied = path.join(installed.dir, 'tier.layer.json');
+    assert.deepEqual(fs.readFileSync(copied), bytes);
+    if (process.platform !== 'win32') assert.equal(fs.statSync(copied).mode & 0o777, 0o600);
+    install.activate('v1', home);
+    const hashes = install.status(home).active;
+    assert.deepEqual(Object.keys(hashes.hashes).sort(), [...stages].sort());
+    assert.equal(hashes.hashes.tier, manifest.stages.tier.sha256);
+    const active = readActive({ HARNESS_SYSTEM_ONE_HOME: home });
+    const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+    const adapterDir = path.join(__dirname, '../harness-everything/scripts/system-one');
+    const probe = spawnSync(python, ['-B', '-c',
+      "import sys; sys.path.insert(0,sys.argv[2]); import cua_adapter; b=cua_adapter.load_active_bundle(sys.argv[1], scorer_loader=lambda *_: (lambda _r: [], {})); print(b['fingerprint'])",
+      path.join(home, 'active.json'), adapterDir], { encoding: 'utf8' });
+    assert.equal(probe.status, 0, probe.stderr);
+    assert.equal(probe.stdout.trim(), active.fingerprint);
+
+    fs.writeFileSync(path.join(source, 'tier.layer.json'), 'tampered');
+    const invalidHome = tempDir('harness-s1-layer-invalid-');
+    try {
+      assert.throws(() => install.installVersion(root, 'v1', invalidHome), /artifact-hash/);
+      assert.equal(fs.existsSync(path.join(invalidHome, 'versions', 'v1')), false);
+      const layerFd = fs.openSync(path.join(source, 'tier.layer.json'), 'w');
+      fs.ftruncateSync(layerFd, 32 * 1024 * 1024 + 1);
+      fs.closeSync(layerFd);
+      manifest.stages.tier.layerSha256 = 'a'.repeat(64);
+      fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+      assert.throws(() => install.installVersion(root, 'v1', invalidHome), /checkpoint-format/);
+    } finally { remove(invalidHome); }
+  } finally { remove(root, home); }
+});
+
 test('install accepts referenceOnly only when its option threshold is one', () => {
   const root = tempDir('harness-s1-reference-only-'); const home = tempDir('harness-s1-reference-home-');
   try {
