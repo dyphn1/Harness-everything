@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { REPO, dataPath, writeJson, assertPrivateDataDir } = require('./common');
-const { TASKS } = require('./train');
+const { TASKS, validateFitStage } = require('./train');
 const { validateVersionManifest } = require('../../harness-everything/scripts/system-one/manifest');
 
 function trainerCatalogs() {
@@ -39,6 +39,19 @@ function copy(source, target) {
   fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
   fs.copyFileSync(source, target);
   if (process.platform !== 'win32') fs.chmodSync(target, 0o600);
+}
+
+function validatePackagedFitEvidence(runDir, stage, task, checkpointPath, options, dataDir) {
+  const evidence = validateFitStage({ runDir, task, checkpointPath, dataDir });
+  const legacyOptions = task === 'intent' ? options.filter(id => id !== 'unclassified') : options;
+  if (evidence.report.catalog.join('\0') !== options.join('\0')
+      || (stage.options.join('\0') !== options.join('\0') && stage.options.join('\0') !== legacyOptions.join('\0')))
+    throw new Error(`${task} candidate fit evidence is stale`);
+  const thresholds = Object.fromEntries(stage.options.map(id => [id,
+    evidence.calibration.thresholds[id] === null ? 1 : evidence.calibration.thresholds[id]]));
+  if (JSON.stringify(thresholds) !== JSON.stringify(stage.thresholds))
+    throw new Error(`${task} candidate thresholds do not match their bound calibration`);
+  return evidence;
 }
 
 function safeRelative(value) {
@@ -99,12 +112,15 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
       thresholds = { ...stage.thresholds };
       priorReferenceOnly = stage.referenceOnly ?? [];
       if (digest(sourceWeights) !== stage.sha256) throw new Error(`${task} checkpoint hash does not match its manifest`);
-      if (Object.hasOwn(stage, 'layer') || Object.hasOwn(stage, 'layerSha256')) {
-        if (!safeRelative(stage.layer) || !/^([a-f0-9]{64})$/.test(stage.layerSha256 || '')) {
-          throw new Error(`${task} candidate layer manifest is incomplete`);
-        }
+      const runDir = path.join(dataPath(privateDir, 'training', 'runs', version), task);
+      const evidence = validatePackagedFitEvidence(runDir, stage, task, sourceWeights, options, privateDir);
+      if (evidence.outcome.outcome === 'layer') {
+        if (!stage.layer || stage.layerSha256 !== evidence.outcome.layerSha256)
+          throw new Error(`${task} candidate layer does not match its fit evidence`);
         sourceLayer = path.join(source, stage.layer);
         layerHash = readLayer(sourceLayer, task, options, stage.layerSha256);
+      } else if (stage.layer || evidence.outcome.outcome !== 'keep-base') {
+        throw new Error(`${task} candidate fit outcome is inconsistent`);
       }
     } else {
       const runDir = path.join(source, task);
@@ -113,29 +129,12 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
       const calibration = JSON.parse(fs.readFileSync(path.join(runDir, 'calibration.json'), 'utf8'));
       thresholds = calibration.thresholds;
       options = catalogs[task];
-      const outcomePath = path.join(runDir, 'layer-outcome.json');
-      const layerPath = path.join(runDir, 'layer.json');
-      if (fs.existsSync(outcomePath)) {
-        let outcome;
-        try { outcome = JSON.parse(fs.readFileSync(outcomePath, 'utf8')); }
-        catch { throw new Error(`${task} layer fit state is invalid`); }
-        if (outcome.schemaVersion !== 1 || outcome.task !== task) throw new Error(`${task} layer fit state is stale`);
-        const calibrationInput = outcome.outcome === 'layer' ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
-        if (outcome.calibrationInput !== calibrationInput
-            || outcome.calibrationInputSha256 !== digest(path.join(runDir, calibrationInput))
-            || outcome.calibrationSha256 !== digest(path.join(runDir, 'calibration.json'))
-            || outcome.checkpointSha256 !== digest(sourceWeights)) {
-          throw new Error(`${task} fit or calibration is stale`);
-        }
-        if (outcome.outcome === 'layer') {
-          if (!fs.existsSync(layerPath) || !fs.existsSync(path.join(runDir, 'val-scores-layered.jsonl')))
-            throw new Error(`${task} layer fit is incomplete or stale`);
-          if (outcome.layerSha256 !== digest(layerPath)) throw new Error(`${task} layer fit is stale`);
-          sourceLayer = layerPath;
-          layerHash = readLayer(sourceLayer, task, options);
-        } else if (outcome.outcome !== 'keep-base' || fs.existsSync(layerPath)) {
-          throw new Error(`${task} layer fit state is inconsistent`);
-        }
+      const evidence = validateFitStage({ runDir, task, dataDir: privateDir });
+      if (evidence.report.catalog.join('\0') !== options.join('\0'))
+        throw new Error(`${task} trainer report catalog does not match the package`);
+      if (evidence.outcome.outcome === 'layer') {
+        sourceLayer = path.join(runDir, 'layer.json');
+        layerHash = readLayer(sourceLayer, task, options, evidence.outcome.layerSha256);
       }
     }
     // Older packages omitted this non-selectable intent option; restore its metadata without retraining.
@@ -168,7 +167,7 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
       if (digest(targetLayerPath) !== layerHash) throw new Error(`${task} layer copy did not preserve its hash`);
       stageManifest.layer = targetLayer;
       stageManifest.layerSha256 = layerHash;
-    }
+    } else fs.rmSync(path.join(target, `${task}.layer.json`), { force: true });
     stages[task] = stageManifest;
   }
 
