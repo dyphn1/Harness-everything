@@ -49,7 +49,10 @@ function fixture(t) {
   const fitterDir = path.join(root, 'python-fixture');
   const fitterLog = path.join(root, 'fit-layer.jsonl');
   fs.mkdirSync(fitterDir, { recursive: true, mode: 0o700 });
-  fs.copyFileSync(fitterFixture, path.join(fitterDir, 'sitecustomize.py'));
+  const fitterSource = fs.readFileSync(fitterFixture, 'utf8').replace(
+    "'schemaVersion': 1, 'task': task, 'outcome': 'layer', 'datasetSha256': datasets,",
+    "'schemaVersion': 1, 'task': task, 'outcome': 'layer', 'oofScoreSpace': 'h-transform-v2', 'datasetSha256': datasets,");
+  fs.writeFileSync(path.join(fitterDir, 'sitecustomize.py'), fitterSource, { mode: 0o600 });
   const bin = path.join(root, 'colab');
   fs.writeFileSync(bin, `#!/usr/bin/env node
 'use strict';
@@ -111,7 +114,8 @@ if (a[0] === 'upload') {
     scores: Object.fromEntries(catalog.map(id => [id, id === validationGold ? 0.99 : 0.01])) }) + '\\n');
   const labelFile = task === 'intent' ? 'labels-intent.jsonl' : 'labels.jsonl';
   const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-  const trainReport = { task, catalog, counts: { validation: 1 }, datasets: {
+  const trainReport = { schemaVersion: 1, task, target: 'label', catalog, config: {},
+    counts: { train: 1, validation: 1, test: 0 }, bestEpoch: 1, history: [], device: 'cpu', torch: 'fixture', datasets: {
     'prompts.jsonl': sha256(remotePath('training/' + (task === 'validity' ? 'v1-validity' : 'v1') + '/prompts.jsonl')),
     [labelFile]: sha256(remotePath('training/' + (task === 'validity' ? 'v1-validity' : 'v1') + '/' + labelFile)),
   } };
@@ -159,6 +163,7 @@ function assertLayerOutcome(f, task) {
   const outcome = JSON.parse(fs.readFileSync(path.join(stage, 'layer-outcome.json'), 'utf8'));
   assert.equal(outcome.task, task);
   assert.equal(outcome.outcome, 'layer');
+  assert.equal(outcome.oofScoreSpace, 'h-transform-v2');
   assert.equal(outcome.calibrationInput, 'val-scores-layered.jsonl');
   assert.equal(outcome.calibrationInputSha256,
     crypto.createHash('sha256').update(fs.readFileSync(path.join(stage, 'val-scores-layered.jsonl'))).digest('hex'));
@@ -282,11 +287,21 @@ test('Colab launcher uploads only allow-listed data and produces stages trainCyc
   assert.equal(skipped.skipped, 3);
   for (const task of TASKS) {
     const stage = path.join(f.dataDir, 'training', 'runs', 'synthetic-v1', task);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(stage, 'resource-guard.json'), 'utf8')).remote,
-      { provider: 'colab', gpu: 'T4', session: 'fake-session' });
+    const remote = JSON.parse(fs.readFileSync(path.join(stage, 'resource-guard.json'), 'utf8')).remote;
+    assert.equal(remote.provider, 'colab');
+    assert.equal(remote.gpu, 'T4');
+    assert.equal(remote.session, 'fake-session');
+    assert.match(remote.invocationId, /^[a-f0-9-]{36}$/);
+    assert.match(remote.manifestSha256, /^[a-f0-9]{64}$/);
+    assert.deepEqual(Object.keys(remote.files).sort(), ['harness-routing-v1.json', 'harness-routing-v1.safetensors', 'train-report.json', 'val-scores.jsonl']);
   }
   const priorColabCalls = logRows(f).length;
-  for (const task of TASKS) fs.rmSync(path.join(stageDir(f, task), 'layer-outcome.json'));
+  for (const task of TASKS) {
+    const outcomeFile = path.join(stageDir(f, task), 'layer-outcome.json');
+    const stale = JSON.parse(fs.readFileSync(outcomeFile, 'utf8'));
+    delete stale.oofScoreSpace;
+    fs.writeFileSync(outcomeFile, JSON.stringify(stale));
+  }
   fs.writeFileSync(f.fitterLog, '');
   const reused = run(f, ['--session', 'fake-session']);
   assert.equal(reused.status, 0, reused.stderr);

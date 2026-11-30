@@ -97,12 +97,125 @@ function pythonExecutable() {
   return process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 }
 
-function hasTrainerReport(runDir, task) {
+function sha256(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function reportLabelFile(task, target) {
+  return task === 'intent' && target === 'scores' ? 'labels-intent-scores.jsonl'
+    : task === 'intent' ? 'labels-intent.jsonl' : 'labels.jsonl';
+}
+
+function readTrainerReport(runDir, task) {
   try {
     const report = JSON.parse(fs.readFileSync(path.join(runDir, 'train-report.json'), 'utf8'));
-    return report.task === task && Array.isArray(report.catalog) && Number.isInteger(report.counts?.validation)
-      && report.datasets && typeof report.datasets['prompts.jsonl'] === 'string';
+    const datasets = report.datasets;
+    return report.schemaVersion === 1 && report.task === task
+      && (report.target === 'label' || (task === 'intent' && report.target === 'scores'))
+      && Array.isArray(report.catalog) && report.catalog.length > 0
+      && report.catalog.every(id => typeof id === 'string' && id.length > 0)
+      && new Set(report.catalog).size === report.catalog.length
+      && Number.isInteger(report.counts?.validation) && report.counts.validation > 0
+      && Number.isInteger(report.counts?.train) && report.counts.train > 0
+      && datasets && typeof datasets === 'object' && !Array.isArray(datasets)
+      && Object.keys(datasets).sort().join(',') === ['prompts.jsonl', reportLabelFile(task, report.target)].sort().join(',')
+      && Object.values(datasets).every(hash => /^[a-f0-9]{64}$/.test(hash))
+      && report.config && typeof report.config === 'object' && !Array.isArray(report.config)
+      && Number.isInteger(report.bestEpoch) && report.bestEpoch > 0
+      && Array.isArray(report.history) && typeof report.device === 'string' && typeof report.torch === 'string'
+      ? report : null;
+  } catch { return null; }
+}
+
+function hasTrainerReport(runDir, task) {
+  return Boolean(readTrainerReport(runDir, task));
+}
+
+function successfulGuard(runDir) {
+  try {
+    const guard = JSON.parse(fs.readFileSync(path.join(runDir, 'resource-guard.json'), 'utf8'));
+    if (guard.schemaVersion !== 1 || guard.exitCode !== 0 || guard.killedForLimit || guard.monitorFailed) return false;
+    if (guard.remote === undefined) return Number.isFinite(guard.peakRssMb) && guard.peakRssMb >= 0
+      && Number.isFinite(guard.maxRssMb) && guard.maxRssMb > 0 && Number.isInteger(guard.threads) && guard.threads > 0;
+    const remote = guard.remote;
+    if (remote?.provider !== 'colab' || typeof remote.session !== 'string' || !remote.session.length
+        || !(remote.gpu === null || ['T4', 'L4', 'A100'].includes(remote.gpu))
+        || typeof remote.invocationId !== 'string' || !/^[a-f0-9-]{36}$/.test(remote.invocationId)
+        || !/^[a-f0-9]{64}$/.test(remote.manifestSha256 || '') || !remote.files || typeof remote.files !== 'object') return false;
+    const required = ['harness-routing-v1.safetensors', 'harness-routing-v1.json', 'val-scores.jsonl', 'train-report.json'];
+    return required.every(file => /^[a-f0-9]{64}$/.test(remote.files[file] || '')
+      && fs.existsSync(path.join(runDir, file)) && remote.files[file] === sha256(path.join(runDir, file)));
   } catch { return false; }
+}
+
+function validateFitStage({ runDir, task, dataDir, checkpointPath }) {
+  const report = readTrainerReport(runDir, task);
+  if (!report) throw new Error(`${task} trainer report is missing or invalid`);
+  if (!successfulGuard(runDir)) {
+    let detail = 'missing, failed, or lacks verified remote provenance';
+    try {
+      const guard = JSON.parse(fs.readFileSync(path.join(runDir, 'resource-guard.json'), 'utf8'));
+      if (guard.remote?.files) detail = `remote file hash mismatch: ${Object.entries(guard.remote.files)
+        .filter(([name, value]) => !fs.existsSync(path.join(runDir, name)) || sha256(path.join(runDir, name)) !== value)
+        .map(([name]) => name).join(', ')}`;
+    } catch { /* retain generic guard diagnostic */ }
+    throw new Error(`${task} training guard is ${detail}`);
+  }
+  const files = Object.fromEntries(Object.entries(report.datasets).map(([name, expected]) => {
+    const file = dataDir && path.join(dataDir, 'training', task === 'validity' ? 'v1-validity' : 'v1', name);
+    if (file && (!fs.existsSync(file) || sha256(file) !== expected)) throw new Error(`${task} trainer dataset provenance is stale`);
+    return [name, expected];
+  }));
+  const outcomePath = path.join(runDir, 'layer-outcome.json');
+  const calibrationPath = path.join(runDir, 'calibration.json');
+  let outcome;
+  let calibration;
+  try {
+    outcome = JSON.parse(fs.readFileSync(outcomePath, 'utf8'));
+    calibration = JSON.parse(fs.readFileSync(calibrationPath, 'utf8'));
+  } catch { throw new Error(`${task} fit outcome or calibration is missing or invalid`); }
+  const checkpoint = checkpointPath || path.join(runDir, 'harness-routing-v1.safetensors');
+  const input = outcome.outcome === 'layer' ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
+  const scorePath = path.join(runDir, input);
+  const holdoutPath = path.join(REPO, 'benchmarks', 'fixtures', HOLDOUTS[task]);
+  const hash = file => fs.existsSync(file) ? sha256(file) : null;
+  if (outcome.schemaVersion !== 1 || outcome.task !== task || !['layer', 'keep-base'].includes(outcome.outcome)
+      || JSON.stringify(outcome.datasetSha256) !== JSON.stringify(files)
+      || outcome.trainerReportSha256 !== hash(path.join(runDir, 'train-report.json'))
+      || outcome.holdoutSha256 !== hash(holdoutPath)
+      || outcome.checkpointSha256 !== hash(checkpoint)
+      || outcome.calibrationInput !== input || outcome.calibrationInputSha256 !== hash(scorePath)
+      || outcome.calibrationSha256 !== hash(calibrationPath)) {
+    throw new Error(`${task} fit outcome, checkpoint, calibration, or selected score file is stale`);
+  }
+  if (!calibration.thresholds || Object.keys(calibration.thresholds).sort().join('\0') !== [...report.catalog].sort().join('\0')
+      || Object.values(calibration.thresholds).some(value => value !== null && (!Number.isFinite(value) || value < 0 || value > 1))) {
+    throw new Error(`${task} calibration has no finite per-option thresholds matching the trainer catalog`);
+  }
+  let rows;
+  try { rows = fs.readFileSync(scorePath, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)); }
+  catch { throw new Error(`${task} selected score file is invalid`); }
+  const ids = rows.map(row => row.id);
+  if (!rows.length || ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length
+      || !Array.isArray(outcome.validationIds) || outcome.validationIds.length !== ids.length
+      || [...outcome.validationIds].sort().join('\0') !== [...ids].sort().join('\0')
+      || rows.some(row => typeof row.gold !== 'string' || !row.scores
+        || Object.keys(row.scores).sort().join('\0') !== [...report.catalog].sort().join('\0')
+        || Object.values(row.scores).some(value => !Number.isFinite(value)))) {
+    throw new Error(`${task} selected score file does not match the fit outcome`);
+  }
+  if (outcome.outcome === 'layer') {
+    const layerPath = path.join(runDir, 'layer.json');
+    if (outcome.oofScoreSpace !== 'h-transform-v2' || outcome.layerSha256 !== hash(layerPath))
+      throw new Error(`${task} layered fit is stale or lacks corrected OOF score-space evidence`);
+    const layer = JSON.parse(fs.readFileSync(layerPath, 'utf8'));
+    if (layer.stage !== task || layer.kind !== 'echl-h' || layer.fit?.oof !== true
+        || layer.options?.join('\0') !== report.catalog.join('\0')) throw new Error(`${task} layer does not match fit outcome`);
+  } else if (outcome.oofScoreSpace !== null || fs.existsSync(path.join(runDir, 'layer.json'))
+      || outcome.calibrationInput !== 'val-scores.jsonl') {
+    throw new Error(`${task} keep-base fit outcome is inconsistent`);
+  }
+  return { report, outcome, calibration, scorePath };
 }
 
 function fitLayerStage({ dataDir, runDir, task }) {
@@ -115,14 +228,15 @@ function fitLayerStage({ dataDir, runDir, task }) {
   if (fs.existsSync(outcomeFile)) {
     try {
       const outcome = JSON.parse(fs.readFileSync(outcomeFile, 'utf8'));
-      const report = JSON.parse(fs.readFileSync(path.join(runDir, 'train-report.json'), 'utf8'));
-      const labelFile = task === 'intent' && report.target === 'scores' ? 'labels-intent-scores.jsonl'
-        : task === 'intent' ? 'labels-intent.jsonl' : 'labels.jsonl';
+      const report = readTrainerReport(runDir, task);
+      if (!report) throw new Error('invalid trainer report');
+      const labelFile = reportLabelFile(task, report.target);
       const datasets = Object.fromEntries(['prompts.jsonl', labelFile].map(file => [file, sha256(path.join(bundle, file))]));
       const holdout = path.join(REPO, 'benchmarks', 'fixtures', HOLDOUTS[task]);
       const input = outcome.outcome === 'layer' ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
       const layerPath = path.join(runDir, 'layer.json');
       const current = outcome.schemaVersion === 1 && outcome.task === task && ['layer', 'keep-base'].includes(outcome.outcome)
+        && (outcome.outcome === 'layer' ? outcome.oofScoreSpace === 'h-transform-v2' : outcome.oofScoreSpace === null)
         && JSON.stringify(outcome.datasetSha256) === JSON.stringify(datasets)
         && outcome.trainerReportSha256 === sha256(path.join(runDir, 'train-report.json'))
         && outcome.holdoutSha256 === sha256(holdout)
@@ -131,7 +245,10 @@ function fitLayerStage({ dataDir, runDir, task }) {
         && outcome.calibrationSha256 === sha256(path.join(runDir, 'calibration.json'))
         && (outcome.outcome === 'layer' ? fs.existsSync(layerPath) && outcome.layerSha256 === sha256(layerPath)
           : !fs.existsSync(layerPath));
-      if (current) return outcome;
+      if (current) {
+        validateFitStage({ runDir, task, dataDir });
+        return outcome;
+      }
     } catch { /* Refit incomplete or stale stage artifacts below. */ }
   }
   const result = spawnSync(pythonExecutable(), [fitter, '--run-dir', runDir, '--data-dir', bundle,
@@ -149,7 +266,12 @@ function fitLayerStage({ dataDir, runDir, task }) {
   outcome.calibrationInput = scores;
   outcome.calibrationInputSha256 = sha256(path.join(runDir, scores));
   outcome.calibrationSha256 = sha256(path.join(runDir, 'calibration.json'));
+  if (outcome.outcome === 'layer' && outcome.oofScoreSpace !== 'h-transform-v2')
+    throw new Error(`layer fit for ${task} does not prove corrected OOF score space`);
+  if (outcome.outcome === 'keep-base' && outcome.oofScoreSpace !== null)
+    throw new Error(`layer fit for ${task} has an invalid keep-base score-space marker`);
   writeJson(outcomeFile, outcome);
+  validateFitStage({ runDir, task, dataDir });
   return outcome;
 }
 
@@ -168,9 +290,7 @@ async function trainCycle({ dataDir, version, threads = 4, maxRssMb = 6144, run 
     const guardFile = path.join(out, 'resource-guard.json');
     let trainedThisTask = false;
     if (requiredFiles.every(file => fs.existsSync(path.join(out, file)))) {
-      const hasGuard = fs.existsSync(guardFile);
-      const priorGuard = hasGuard ? JSON.parse(fs.readFileSync(guardFile, 'utf8')) : null;
-      if (!hasGuard || (priorGuard.exitCode === 0 && !priorGuard.killedForLimit && !priorGuard.monitorFailed)) {
+      if (successfulGuard(out) && hasTrainerReport(out, task)) {
         skipped++;
       } else trainedThisTask = true;
     } else trainedThisTask = true;
@@ -183,9 +303,12 @@ async function trainCycle({ dataDir, version, threads = 4, maxRssMb = 6144, run 
       if (result.killedForLimit) throw new Error(`training ${task} exceeded the ${maxRssMb} MB RSS limit`);
       if (result.monitorFailed) throw new Error(`training ${task} RSS monitoring failed`);
       if (result.exitCode !== 0) throw new Error(`training ${task} failed`);
+      if (!hasTrainerReport(out, task)) throw new Error(`training ${task} produced a missing or invalid trainer report`);
       trained++;
     }
-    const outcome = hasTrainerReport(out, task) ? fitLayerStage({ dataDir: privateDir, runDir: out, task }) : null;
+    if (!hasTrainerReport(out, task)) throw new Error(`training ${task} has no valid trainer report`);
+    const outcome = fitLayerStage({ dataDir: privateDir, runDir: out, task });
+    validateFitStage({ runDir: out, task, dataDir: privateDir });
     if (fs.existsSync(guardFile)) outputs.push(`training/runs/${version}/${task}/resource-guard.json`);
     if (outcome) {
       outputs.push(`training/runs/${version}/${task}/calibration.json`, `training/runs/${version}/${task}/layer-outcome.json`);
@@ -196,4 +319,5 @@ async function trainCycle({ dataDir, version, threads = 4, maxRssMb = 6144, run 
   return { trained, skipped, threads, maxRssMb, outputs };
 }
 
-module.exports = { runGuarded, processTreeRssMb, trainCycle, fitLayerStage, hasTrainerReport, TASKS, HOLDOUTS };
+module.exports = { runGuarded, processTreeRssMb, trainCycle, fitLayerStage, hasTrainerReport, successfulGuard,
+  validateFitStage, TASKS, HOLDOUTS };

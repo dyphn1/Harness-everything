@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { REPO, dataPath, writeJson, runNode, assertPrivateDataDir, parseFlags, flag, required } = require('./system-one-cycle/common');
-const { TASKS, fitLayerStage } = require('./system-one-cycle/train');
+const { TASKS, fitLayerStage, successfulGuard, hasTrainerReport } = require('./system-one-cycle/train');
 const { validateVersion } = require('./system-one-cycle/package');
 const { PINS } = require('../harness-everything/scripts/system-one/install');
 
@@ -50,8 +50,7 @@ function allowListedFile(root, relative, optional = false) {
 
 function completeStage(dir) {
   if (!REUSE_FILES.every(file => fs.existsSync(path.join(dir, file)))) return false;
-  const guard = JSON.parse(fs.readFileSync(path.join(dir, 'resource-guard.json'), 'utf8'));
-  return guard.exitCode === 0 && !guard.killedForLimit && !guard.monitorFailed;
+  return successfulGuard(dir) && hasTrainerReport(dir, path.basename(dir));
 }
 
 function writeJsonAtomic(file, value) {
@@ -200,7 +199,8 @@ function main(argv) {
           }
         }
         const guard = { schemaVersion: 1, exitCode: 0, killedForLimit: false, monitorFailed: false,
-          createdAt: new Date().toISOString(), remote: { provider: 'colab', gpu: gpu || null, session } };
+          createdAt: new Date().toISOString(), remote: { provider: 'colab', gpu: gpu || null, session,
+            invocationId, manifestSha256: manifestDigest, files: status.files } };
         runNode(calibrator, [path.join(staging, 'val-scores.jsonl'), path.join(staging, 'calibration.json'), '--task', task,
           '--catalog', path.join(staging, 'train-report.json')]);
         fs.mkdirSync(out, { recursive: true, mode: 0o700 });
