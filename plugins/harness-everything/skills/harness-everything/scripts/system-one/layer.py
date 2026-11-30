@@ -157,7 +157,10 @@ def load_layer(path, expected_sha256, stage, options):
         layer = json.loads(raw.decode('utf-8'))
     except (UnicodeDecodeError, json.JSONDecodeError):
         _format_error()
-    return _validate_layer(layer, stage, options)
+    layer = _validate_layer(layer, stage, options)
+    if layer['alpha'] > 0:  # index at load time (resident startup), never inside a request deadline
+        layer['_knn'] = KnnIndex(layer['index'], stage, layer['k'], layer['ngrams'], layer['maxChars'])
+    return layer
 
 
 def apply_layer(layer, logits, text):
@@ -167,6 +170,9 @@ def apply_layer(layer, logits, text):
         _format_error()
     q = transform(logits, stage, layer['temperature'], layer['bias'])
     if layer['alpha'] > 0:
-        index = KnnIndex(layer['index'], stage, layer['k'], layer['ngrams'], layer['maxChars'])
+        # Build the inverted index once per loaded layer; rebuilding it per request costs ~1 s on a 2,000-row index.
+        index = layer.get('_knn')
+        if index is None:
+            index = layer['_knn'] = KnnIndex(layer['index'], stage, layer['k'], layer['ngrams'], layer['maxChars'])
         q = blend(q, index.dist(text, len(q)), layer['alpha'])
     return [q[1]] if stage == 'validity' else q

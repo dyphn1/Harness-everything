@@ -70,6 +70,18 @@ class LayerTest(unittest.TestCase):
         data = self.valid('validity', alpha=1.0, index=[{'text': 'bad request', 'target': [0.8]}])
         self.assertEqual(layer.apply_layer(data, [0.0], 'bad request'), [0.8])
 
+    def test_load_builds_the_knn_index_once_and_requests_reuse_it(self):
+        index = [{'text': 'fix the login test', 'target': [1.0, 0.0]}, {'text': 'plan the release', 'target': [0.0, 1.0]}]
+        with tempfile.TemporaryDirectory() as temp:
+            file = Path(temp) / 'tier.layer.json'
+            payload = json.dumps(self.valid(alpha=0.5, index=index)).encode()
+            file.write_bytes(payload)
+            loaded = layer.load_layer(file, hashlib.sha256(payload).hexdigest(), 'tier', ['a', 'b'])
+        built = loaded['_knn']
+        reference = layer.apply_layer(dict(self.valid(alpha=0.5, index=index)), [0.2, -0.1], 'fix the login')
+        self.assertEqual(layer.apply_layer(loaded, [0.2, -0.1], 'fix the login'), reference)
+        self.assertIs(loaded['_knn'], built)
+
     def test_load_checks_hash_then_schema_and_stage_option_order(self):
         with tempfile.TemporaryDirectory() as temp:
             file = Path(temp) / 'tier.layer.json'
