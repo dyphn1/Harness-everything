@@ -16,6 +16,7 @@ const fail = () => { throw new TypeError('invalid-system-one-curves-input'); };
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isText = value => typeof value === 'string' && value.trim().length > 0;
 const isProbability = value => Number.isFinite(value) && value >= 0 && value <= 1;
+const hasLayeredStages = manifest => Object.values(manifest.stages).some(entry => Object.hasOwn(entry, 'layer'));
 
 function readJsonl(file) {
   let lines;
@@ -28,11 +29,13 @@ function readManifest(dir, version) {
   let manifest;
   try { manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')); } catch (_) { fail(); }
   try { validateVersionManifest(manifest, version); } catch (_) { fail(); }
+  const layered = hasLayeredStages(manifest);
   for (const entry of Object.values(manifest.stages)) {
     const weights = path.join(dir, entry.weights);
     const config = path.join(dir, entry.config);
-    if (!fs.existsSync(weights) || !fs.existsSync(config)
-        || crypto.createHash('sha256').update(fs.readFileSync(weights)).digest('hex') !== entry.sha256) fail();
+    if (!fs.existsSync(weights) || !fs.existsSync(config)) fail();
+    if (layered && Object.hasOwn(entry, 'layer')
+        && crypto.createHash('sha256').update(fs.readFileSync(weights)).digest('hex') !== entry.sha256) fail();
     if (Object.hasOwn(entry, 'layer') || Object.hasOwn(entry, 'layerSha256')) {
       if (!isText(entry.layer) || !/^[a-f0-9]{64}$/.test(entry.layerSha256 || '')) fail();
       const layerPath = path.join(dir, entry.layer);
@@ -269,10 +272,6 @@ function readHistory(file) {
 
 function validateCurveRecord(curves) {
   if (!isObject(curves) || curves.schemaVersion !== 1 || !isText(curves.version) || !isText(curves.createdAt)
-    || (curves.candidateDigest !== undefined && !/^[a-f0-9]{64}$/.test(curves.candidateDigest))
-    || (curves.scoreDigests !== undefined && (!isObject(curves.scoreDigests)
-      || !['validation', 'holdout'].every(key => isObject(curves.scoreDigests[key])
-        && Object.values(curves.scoreDigests[key]).every(value => /^[a-f0-9]{64}$/.test(value)))))
     || !isObject(curves.stages) || !Object.keys(curves.stages).length
     || !isObject(curves.floor) || typeof curves.floor.oldHoldoutRegression !== 'boolean'
     || !isObject(curves.floor.detail) || !isObject(curves.floor.detail.stages)
@@ -319,11 +318,9 @@ function validateSavedCurves(curves, version, manifest, digest, expectedScores) 
   validateCurveRecord(curves);
   if (curves.version !== version || Object.keys(curves.stages).length !== Object.keys(manifest.stages).length
     || Object.keys(curves.stages).some(stage => !Object.hasOwn(manifest.stages, stage))) fail();
-  const layered = Object.values(manifest.stages).some(stage => Object.hasOwn(stage, 'layer'));
-  if ((layered && curves.candidateDigest !== digest) || (curves.candidateDigest !== undefined && curves.candidateDigest !== digest)) fail();
+  const layered = hasLayeredStages(manifest);
+  if (layered && curves.candidateDigest !== digest) fail();
   if (layered && (!expectedScores || !isDeepStrictEqual(curves.scoreDigests, expectedScores))) fail();
-  if (curves.scoreDigests !== undefined && expectedScores
-      && !isDeepStrictEqual(curves.scoreDigests, expectedScores)) fail();
 }
 
 function validateSavedTrend(trend, version) {
@@ -446,7 +443,9 @@ function run(argv) {
   const args = parseArgs(argv);
   args.history = assertPrivateHistoryFile(args.history);
   const manifest = readManifest(args.versionDir, args.version);
-  const digest = candidateDigest(args.versionDir, manifest);
+  const layered = hasLayeredStages(manifest);
+  if (args.resumeCurves && !layered && (args.val.length || args.holdout.length)) fail();
+  const digest = layered ? candidateDigest(args.versionDir, manifest) : null;
   if (args.resumeCurves) {
     const valFiles = stageFiles(args, 'val');
     const holdoutFiles = stageFiles(args, 'holdout');
@@ -455,8 +454,7 @@ function run(argv) {
       curves = JSON.parse(fs.readFileSync(args.resumeCurves, 'utf8'));
       trend = JSON.parse(fs.readFileSync(path.join(args.out, 'trend.json'), 'utf8'));
     } catch (_) { fail(); }
-    const layered = Object.values(manifest.stages).some(stage => Object.hasOwn(stage, 'layer'));
-    const expectedScores = Object.keys(valFiles).length && Object.keys(holdoutFiles).length
+    const expectedScores = layered && Object.keys(valFiles).length && Object.keys(holdoutFiles).length
       ? { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } : null;
     if (layered && (!expectedScores || !isDeepStrictEqual(Object.keys(valFiles).sort(), Object.keys(holdoutFiles).sort()))) fail();
     validateSavedCurves(curves, args.version, manifest, digest, expectedScores);
@@ -489,8 +487,9 @@ function run(argv) {
   const history = readHistory(args.history);
   if (history.some(row => row.version === args.version)) throw new TypeError(VERSION_ALREADY_RECORDED);
   const floor = assessFloor(Object.keys(holdoutMetrics).length ? holdoutMetrics : null, history);
-  const curves = { schemaVersion: 1, version: args.version, createdAt: new Date().toISOString(), candidateDigest: digest,
-    scoreDigests: { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) }, stages, floor };
+  const curves = { schemaVersion: 1, version: args.version, createdAt: new Date().toISOString(),
+    ...(layered ? { candidateDigest: digest,
+      scoreDigests: { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } } : {}), stages, floor };
   validateBaselineReferences(curves, history);
   const trend = decideTrend(curves, history, floor);
   fs.mkdirSync(args.out, { recursive: true });

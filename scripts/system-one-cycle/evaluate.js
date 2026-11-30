@@ -74,10 +74,12 @@ function evaluateCycle({ dataDir, version, history: historyOption }) {
     const candidate = verifyLayerPair(versionDir, source, outcomes);
     const resumeArgs = [curvesScript, '--version', version, '--version-dir', versionDir,
       '--history', history, '--out', evaluationDir, '--resume-curves', curvesFile];
-    for (const task of TASKS) {
-      const validation = candidate.stages[task].layer ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
-      resumeArgs.push('--val-scores', `${task}=${path.join(source, task, validation)}`);
-      resumeArgs.push('--holdout-scores', `${task}=${path.join(evaluationDir, `${task}-holdout-scores.jsonl`)}`);
+    if (Object.values(candidate.stages).some(stage => stage.layer)) {
+      for (const task of TASKS) {
+        const validation = candidate.stages[task].layer ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
+        resumeArgs.push('--val-scores', `${task}=${path.join(source, task, validation)}`);
+        resumeArgs.push('--holdout-scores', `${task}=${path.join(evaluationDir, `${task}-holdout-scores.jsonl`)}`);
+      }
     }
     runProcess(process.execPath, resumeArgs);
     const manifestFile = path.join(versionDir, 'manifest.json');
