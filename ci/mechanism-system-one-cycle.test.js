@@ -9,9 +9,9 @@ const { test } = require('node:test');
 const { buildDataset } = require('../scripts/system-one-cycle/build');
 const { collect } = require('../scripts/system-one-cycle/collect');
 const { judgeRows } = require('../scripts/system-one-cycle/judge');
-const { runGuarded, processTreeRssMb, trainCycle } = require('../scripts/system-one-cycle/train');
+const { runGuarded, processTreeRssMb, trainCycle, fitLayerStage, validateFitStage, TASKS } = require('../scripts/system-one-cycle/train');
 const { buildVersion, trainerCatalogs, digest } = require('../scripts/system-one-cycle/package');
-const { verifyLayerPair } = require('../scripts/system-one-cycle/evaluate');
+const { evaluateCycle, verifyLayerPair } = require('../scripts/system-one-cycle/evaluate');
 const { calibrate } = require('../scripts/system-one-calibrate');
 const install = require('../harness-everything/scripts/system-one/install');
 const provider = require('../harness-everything/scripts/system-one/provider');
@@ -119,6 +119,7 @@ function seed446Candidate(dataDir, version, quality) {
     const outcome = { schemaVersion: 1, task, outcome: 'keep-base', oofScoreSpace: null,
       datasetSha256: report.datasets, trainerReportSha256: dataHash(path.join(stageDir, 'train-report.json')),
       holdoutSha256: dataHash(holdout), checkpointSha256: dataHash(checkpoint),
+      checkpointConfigSha256: dataHash(path.join(stageDir, 'harness-routing-v1.json')),
       validationIds: [`validation-${task}`], calibrationInput: 'val-scores.jsonl',
       calibrationInputSha256: dataHash(path.join(stageDir, 'val-scores.jsonl')),
       calibrationSha256: dataHash(path.join(stageDir, 'calibration.json')) };
@@ -669,6 +670,7 @@ function writePackageRuns(dir, version, calibrationByTask) {
       trainerReportSha256: digest(path.join(stage, 'train-report.json')),
       holdoutSha256: digest(path.join(root, 'benchmarks', 'fixtures', task === 'intent' ? 'system-one-intent-holdout.json' : 'system-one-holdout.json')),
       checkpointSha256: digest(path.join(stage, 'harness-routing-v1.safetensors')),
+      checkpointConfigSha256: digest(path.join(stage, 'harness-routing-v1.json')),
       validationIds: [`validation-${task}`], calibrationInput: 'val-scores.jsonl',
       calibrationInputSha256: digest(path.join(stage, 'val-scores.jsonl')),
       calibrationSha256: digest(path.join(stage, 'calibration.json')) };
@@ -676,6 +678,93 @@ function writePackageRuns(dir, version, calibrationByTask) {
   }
   return runs;
 }
+
+test('fit evidence rejects a changed or unbound original checkpoint config', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-config-fit-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const version = 'config-fit-v1';
+  const runs = writePackageRuns(dir, version, trainerThresholds());
+  const runDir = path.join(runs, 'tier');
+  assert.doesNotThrow(() => validateFitStage({ runDir, task: 'tier', dataDir: dir }));
+
+  const config = path.join(runDir, 'harness-routing-v1.json');
+  fs.appendFileSync(config, ' ');
+  const priorPythonForLegacy = process.env.PYTHON;
+  process.env.PYTHON = process.execPath;
+  try {
+    assert.throws(() => fitLayerStage({ runDir, task: 'tier', dataDir: dir }), /system-one-fit-layer\.py failed/,
+      'a stale config must leave the reuse path and attempt a refit');
+  } finally {
+    if (priorPythonForLegacy === undefined) delete process.env.PYTHON;
+    else process.env.PYTHON = priorPythonForLegacy;
+  }
+  assert.throws(() => validateFitStage({ runDir, task: 'tier', dataDir: dir }), /fit outcome.*stale/i);
+  assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: runs,
+    versionDir: path.join(dir, 'training', 'versions', `${version}-stale`) }), /checkpoint config|fit outcome/i);
+
+  const outcomeFile = path.join(runDir, 'layer-outcome.json');
+  const outcome = JSON.parse(fs.readFileSync(outcomeFile, 'utf8'));
+  delete outcome.checkpointConfigSha256;
+  fs.writeFileSync(outcomeFile, JSON.stringify(outcome));
+  const priorPython = process.env.PYTHON;
+  process.env.PYTHON = process.execPath;
+  try {
+    assert.throws(() => fitLayerStage({ runDir, task: 'tier', dataDir: dir }), /system-one-fit-layer\.py failed/,
+      'an old outcome without a config binding must leave the reuse path');
+  } finally {
+    if (priorPython === undefined) delete process.env.PYTHON;
+    else process.env.PYTHON = priorPython;
+  }
+  assert.throws(() => validateFitStage({ runDir, task: 'tier', dataDir: dir }), /fit outcome.*stale/i);
+});
+
+test('all-keep-base candidates bind the scorer sidecar and repack the manifest-selected config bytes', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-cycle-config-candidate-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const version = 'config-candidate-v1';
+  const runs = writePackageRuns(dir, version, trainerThresholds());
+  const candidate = path.join(dir, 'training', 'candidates', version);
+  buildVersion({ dataDir: dir, version, sourceDir: runs, versionDir: candidate });
+  const outcomes = Object.fromEntries(TASKS.map(task => [task,
+    JSON.parse(fs.readFileSync(path.join(runs, task, 'layer-outcome.json'), 'utf8'))]));
+  const manifestFile = path.join(candidate, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  const tierConfig = path.join(candidate, 'tier.json');
+  const originalConfig = fs.readFileSync(tierConfig);
+  const alternateConfig = path.join(candidate, 'tier-alternate.json');
+  fs.writeFileSync(alternateConfig, originalConfig);
+  manifest.stages.tier.config = 'tier-alternate.json';
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+
+  fs.appendFileSync(tierConfig, ' changed');
+  const evaluationDir = path.join(candidate, 'evaluation');
+  fs.mkdirSync(evaluationDir, { recursive: true });
+  fs.writeFileSync(path.join(evaluationDir, 'curves.json'), '{}\n');
+  fs.writeFileSync(path.join(evaluationDir, 'trend.json'), '{}\n');
+  const history = path.join(dir, 'history.jsonl');
+  fs.writeFileSync(history, '');
+  assert.throws(() => evaluateCycle({ dataDir: dir, version, history }), /manifest paths|checkpoint config/i,
+    'the resume flow validates the scorer paths before resuming curves');
+  assert.throws(() => verifyLayerPair(candidate, runs, outcomes), /config|scorer|manifest/i,
+    'resume must reject when the scorer sidecar changes even if stage.config points to an intact alternate');
+  fs.appendFileSync(alternateConfig, ' changed');
+  assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: candidate,
+    versionDir: path.join(dir, 'training', 'versions', `${version}-selected-mismatch`) }), /checkpoint config|fit outcome/i,
+    'packaging validates the exact config selected by the candidate manifest');
+  fs.writeFileSync(alternateConfig, originalConfig);
+  const repack = path.join(dir, 'training', 'versions', `${version}-repack`);
+  buildVersion({ dataDir: dir, version, sourceDir: candidate, versionDir: repack });
+  assert.deepEqual(fs.readFileSync(path.join(repack, 'tier.json')), originalConfig,
+    'repackaging preserves the exact bytes selected by stage.config');
+
+  fs.writeFileSync(tierConfig, originalConfig);
+  manifest.stages.tier.config = 'tier.json';
+  fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+  fs.appendFileSync(tierConfig, ' changed');
+  assert.throws(() => verifyLayerPair(candidate, runs, outcomes), /config|scorer|manifest/i);
+  assert.throws(() => buildVersion({ dataDir: dir, version, sourceDir: candidate,
+    versionDir: path.join(dir, 'training', 'versions', `${version}-canonical-mismatch`) }), /checkpoint config|fit outcome/i);
+});
 
 function trainerThresholds(value = 0.5) {
   return Object.fromEntries(Object.entries(trainerCatalogs()).map(([task, options]) => [task,
@@ -715,6 +804,7 @@ test('package preserves a verified layer and its thresholds through both buildVe
       holdoutSha256: digest(path.join(root, 'benchmarks', 'fixtures', 'system-one-holdout.json')),
       validationIds: ['validation-tier'],
       checkpointSha256: digest(path.join(stage, 'harness-routing-v1.safetensors')),
+      checkpointConfigSha256: digest(path.join(stage, 'harness-routing-v1.json')),
       layerSha256: digest(layerFile), calibrationInput: 'val-scores-layered.jsonl',
       calibrationInputSha256: digest(path.join(stage, 'val-scores-layered.jsonl')),
       calibrationSha256: digest(path.join(stage, 'calibration.json')) };

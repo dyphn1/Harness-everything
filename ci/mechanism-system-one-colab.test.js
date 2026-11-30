@@ -164,6 +164,8 @@ function assertLayerOutcome(f, task) {
   assert.equal(outcome.task, task);
   assert.equal(outcome.outcome, 'layer');
   assert.equal(outcome.oofScoreSpace, 'h-transform-v2');
+  assert.equal(outcome.checkpointConfigSha256,
+    crypto.createHash('sha256').update(fs.readFileSync(path.join(stage, 'harness-routing-v1.json'))).digest('hex'));
   assert.equal(outcome.calibrationInput, 'val-scores-layered.jsonl');
   assert.equal(outcome.calibrationInputSha256,
     crypto.createHash('sha256').update(fs.readFileSync(path.join(stage, 'val-scores-layered.jsonl'))).digest('hex'));
@@ -309,6 +311,17 @@ test('Colab launcher uploads only allow-listed data and produces stages trainCyc
   assert.equal(logRows(f).length, priorColabCalls, 'complete stages should reuse without contacting Colab');
   assert.deepEqual(fitLayerCalls(f).map(row => row.task), TASKS);
   for (const task of TASKS) assertLayerOutcome(f, task);
+  const intentOutcomeFile = path.join(stageDir(f, 'intent'), 'layer-outcome.json');
+  const intentOutcome = JSON.parse(fs.readFileSync(intentOutcomeFile, 'utf8'));
+  intentOutcome.checkpointConfigSha256 = '0'.repeat(64);
+  fs.writeFileSync(intentOutcomeFile, JSON.stringify(intentOutcome));
+  fs.writeFileSync(f.fitterLog, '');
+  const refitted = run(f, ['--session', 'fake-session']);
+  assert.equal(refitted.status, 0, refitted.stderr);
+  assert.match(refitted.stdout, /"trained":0,"skipped":3/);
+  assert.equal(logRows(f).length, priorColabCalls, 'a stale local fit digest must not contact Colab again');
+  assert.deepEqual(fitLayerCalls(f).map(row => row.task), ['intent'], 'a digest mismatch refits through the shared local fitter');
+  assertLayerOutcome(f, 'intent');
   assert.doesNotMatch(result.stdout, /synthetic"|PRIVATE-SENTINEL/);
 });
 

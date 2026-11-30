@@ -206,7 +206,9 @@ def load_data(data_dir, run_dir, task, holdout, trainer):
     data_dir = Path(data_dir)
     run_dir = Path(run_dir)
     report = json.loads((run_dir / 'train-report.json').read_text(encoding='utf-8'))
-    checkpoint = json.loads((run_dir / 'harness-routing-v1.json').read_text(encoding='utf-8'))
+    config_bytes = (run_dir / 'harness-routing-v1.json').read_bytes()
+    checkpoint_config_sha256 = hashlib.sha256(config_bytes).hexdigest()
+    checkpoint = json.loads(config_bytes)
     if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get('config'), dict) \
             or not isinstance(checkpoint.get('metadata'), dict):
         raise ValueError('checkpoint-metadata-mismatch')
@@ -262,7 +264,7 @@ def load_data(data_dir, run_dir, task, holdout, trainer):
     index = build_index(prompts, labels, task, catalog, trainer, target)
     if any(not math.isfinite(float(value)) for item in index for value in item['target']):
         raise ValueError('index-target-invalid')
-    return report, checkpoint['config'], catalog, validation, index, score_by_id
+    return report, checkpoint['config'], catalog, validation, index, score_by_id, checkpoint_config_sha256
 
 
 def infer_logits(run_dir, rows, catalog, config):
@@ -300,8 +302,11 @@ def write_private(file, text):
 def fit_layer(run_dir, data_dir, task, holdout):
     trainer = load_module('system_one_train', REPO / 'scripts/system-one-train.py')
     layer_api = load_layer_api()
-    report, config, catalog, rows, index, trainer_scores = load_data(data_dir, run_dir, task, holdout, trainer)
+    report, config, catalog, rows, index, trainer_scores, checkpoint_config_sha256 = load_data(
+        data_dir, run_dir, task, holdout, trainer)
     logits_by_id = infer_logits(run_dir, rows, catalog, config)
+    if trainer.sha256_file(Path(run_dir) / 'harness-routing-v1.json') != checkpoint_config_sha256:
+        raise ValueError('checkpoint-config-changed-during-fit')
     base = {row['id']: layer_api.transform(logits_by_id[row['id']], task) for row in rows}
     trainer_base = {}
     for row in rows:
@@ -318,6 +323,7 @@ def fit_layer(run_dir, data_dir, task, holdout):
     write_private(output / 'val-scores-layered.jsonl', ''.join(json.dumps(row, separators=(',', ':')) + '\n' for row in output_rows))
     outcome = {'schemaVersion': 1, 'task': task, 'datasetSha256': report['datasets'],
                'checkpointSha256': trainer.sha256_file(output / 'harness-routing-v1.safetensors'),
+               'checkpointConfigSha256': checkpoint_config_sha256,
                'trainerReportSha256': trainer.sha256_file(output / 'train-report.json'),
                'holdoutSha256': trainer.sha256_file(holdout),
                'validationIds': [row['id'] for row in rows], 'folds': recipes,
