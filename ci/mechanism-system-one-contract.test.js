@@ -2,13 +2,43 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createRequest, validateRequest, validateResponse, decide } = require('../harness-everything/scripts/system-one/contract');
+const { validateVersionManifest } = require('../harness-everything/scripts/system-one/manifest');
 const options = [{ id: 'tier1', text: 'Bounded edit' }, { id: 'tier3', text: 'Architecture' }];
+const hash = 'a'.repeat(64);
+function versionManifest() {
+  const stages = {};
+  for (const stage of ['validity', 'intent', 'tier']) stages[stage] = {
+    weights: stage + '.safetensors', config: stage + '.json', sha256: hash,
+    options: ['a', 'b'], thresholds: { a: 0.5, b: 0.6 },
+  };
+  return { schemaVersion: 1, version: 'v1', createdAt: '2026-11-14T00:00:00Z', stages, evaluation: null };
+}
 const request = () => createRequest('tier', '修正 typo', options);
 function response(req, p = [0.95, 0.05]) {
   return { schemaVersion: 1, requestHash: req.requestHash, catalogHash: req.catalogHash,
     model: { id: 'test', revision: 'test-v1', domain: 'harness-routing-v1' },
     scores: req.options.map((o, i) => ({ id: o.id, probability: p[i] })) };
 }
+test('version manifest permits paired layer metadata and rejects incomplete or malformed layers', () => {
+  const legacy = versionManifest();
+  assert.equal(validateVersionManifest(legacy), legacy);
+  const layered = versionManifest();
+  layered.stages.tier.layer = 'tier.layer.json';
+  layered.stages.tier.layerSha256 = hash;
+  assert.equal(validateVersionManifest(layered), layered);
+  for (const mutate of [
+    manifest => { delete manifest.stages.tier.layerSha256; },
+    manifest => { manifest.stages.tier.layer = '../tier.layer.json'; },
+    manifest => { manifest.stages.tier.layer = 'tier.json'; },
+    manifest => { manifest.stages.tier.layerSha256 = 'bad'; },
+  ]) {
+    const malformed = versionManifest();
+    malformed.stages.tier.layer = 'tier.layer.json';
+    malformed.stages.tier.layerSha256 = hash;
+    mutate(malformed);
+    assert.throws(() => validateVersionManifest(malformed));
+  }
+});
 test('S1-C01 complete response, no mutation and repeatability', () => {
   const req = request(); const res = response(req); const before = JSON.stringify({ req, res });
   assert.deepEqual(decide(req, res), { status: 'accepted', reason: 'scored', selectedId: 'tier1', confidence: 0.95, margin: 0.8999999999999999, model: res.model });

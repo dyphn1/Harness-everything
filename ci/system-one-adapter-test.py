@@ -17,6 +17,7 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in the source tree that packaging copies
 path = Path(__file__).resolve().parents[1] / 'harness-everything/scripts/system-one/cua_adapter.py'
+sys.path.insert(0, str(path.parent))
 spec = importlib.util.spec_from_file_location('adapter', path)
 adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
@@ -74,6 +75,86 @@ class RequestSocket:
 
 
 class AdapterTests(unittest.TestCase):
+    def test_active_layer_is_verified_and_passed_to_the_scorer_without_changing_legacy_shape(self):
+        with tempfile.TemporaryDirectory() as root:
+            pointer = write_active_fixture(root)
+            version_dir = pointer.parent / 'v1'
+            manifest_path = version_dir / 'manifest.json'
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+            stage = manifest['stages']['tier']
+            payload = {
+                'schemaVersion': 1, 'kind': 'echl-h', 'stage': 'tier', 'options': ACTIVE_OPTIONS['tier'],
+                'temperature': 1.0, 'bias': None, 'alpha': 1.0, 'k': 1, 'ngrams': [3], 'maxChars': 2000,
+                'index': [{'text': 'fixture prompt', 'target': [0.0, 1.0, 0.0]}],
+                'fit': {'candidate': 'H-knn', 'heldOutRows': 1, 'nll': 0.1, 'baseNll': 0.2, 'oof': True},
+            }
+            layer_path = version_dir / 'tier.layer.json'
+            raw = json.dumps(payload).encode()
+            layer_path.write_bytes(raw)
+            stage.update({'layer': layer_path.name, 'layerSha256': hashlib.sha256(raw).hexdigest()})
+            manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+            loaded = []
+
+            def fake_loader(weights, stage_manifest):
+                loaded.append(stage_manifest)
+                return (lambda _request: []), {'context_tokens': 8, 'option_tokens': 8}
+
+            bundle = adapter.load_active_bundle(pointer, scorer_loader=fake_loader)
+            self.assertEqual(loaded[-1]['layerPath'], str(layer_path))
+            self.assertEqual(bundle['scorers']['tier']['layer']['stage'], 'tier')
+            self.assertFalse(bundle['scorers']['validity'].get('layer'))
+            raw = layer_path.read_bytes() + b' '
+            layer_path.write_bytes(raw)
+            self.assertFalse(adapter._active_unchanged(bundle, bundle['stamp']))
+            with self.assertRaisesRegex(ValueError, 'artifact-hash'):
+                adapter.load_active_bundle(pointer, scorer_loader=fake_loader)
+
+    def test_scorer_applies_layer_to_raw_logits(self):
+        class Logits:
+            def __getitem__(self, _index):
+                class Row:
+                    def tolist(self):
+                        return [0.0, 0.0, 0.0]
+                return Row()
+
+            def sigmoid(self):
+                raise AssertionError('layer requires raw logits')
+
+        class FakeModel:
+            def __call__(self, _batch):
+                return Logits()
+
+        torch = ModuleType('torch')
+        torch.set_num_threads = lambda _count: None
+        torch.use_deterministic_algorithms = lambda _enabled: None
+        torch.inference_mode = nullcontext
+        cua_s1 = ModuleType('cua_s1')
+        model = ModuleType('cua_s1.model')
+        model.ChoiceExample = lambda **values: values
+        model.load_checkpoint = lambda _weights, _device: (FakeModel(), lambda examples: examples, {})
+        with tempfile.TemporaryDirectory() as root:
+            weights = Path(root) / 'unused.safetensors'
+            weights.with_suffix('.json').write_text(json.dumps({'metadata': {
+                'domain': 'harness-routing-v1', 'task': 'tier', 'loss': 'binary_cross_entropy',
+            }}), encoding='utf-8')
+            layer_value = {
+                'schemaVersion': 1, 'kind': 'echl-h', 'stage': 'tier', 'options': ['a', 'b', 'c'],
+                'temperature': 1.0, 'bias': None, 'alpha': 1.0, 'k': 1, 'ngrams': [3], 'maxChars': 2000,
+                'index': [{'text': 'fixture', 'target': [0.0, 1.0, 0.0]}],
+                'fit': {'candidate': 'H-knn', 'heldOutRows': 1, 'nll': 0.1, 'baseNll': 0.2, 'oof': True},
+            }
+            layer_path = Path(root) / 'tier.layer.json'
+            raw = json.dumps(layer_value).encode()
+            layer_path.write_bytes(raw)
+            manifest = {'modelId': 'fixture-v1', 'domain': 'harness-routing-v1',
+                        'layerPath': str(layer_path), 'layerSha256': hashlib.sha256(raw).hexdigest(),
+                        'options': ['a', 'b', 'c']}
+            with patch.dict(sys.modules, {'torch': torch, 'cua_s1': cua_s1, 'cua_s1.model': model}):
+                score, _config = adapter.load_scorer(weights, manifest)
+                result = score({'task': 'tier', 'context': 'fixture', 'options': [
+                    {'text': 'one'}, {'text': 'two'}, {'text': 'three'}]})
+            self.assertEqual(result, [0.0, 1.0, 0.0])
+
     def test_active_pointer_loads_all_stage_checkpoints_from_separate_files(self):
         with tempfile.TemporaryDirectory() as root:
             pointer = write_active_fixture(root)
@@ -87,6 +168,11 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(bundle['version'], 'v1')
             self.assertEqual(list(bundle['scorers']), ['validity', 'intent', 'tier'])
             self.assertEqual(bundle['scorers']['intent']['referenceOnly'], ['fix'])
+            legacy_parts = ['v1', str(pointer.parent / 'v1')]
+            for stage in adapter.ACTIVE_STAGES:
+                entry = bundle['scorers'][stage]
+                legacy_parts.extend((stage, entry['sha256'], entry['manifest']['configSha256']))
+            self.assertEqual(bundle['fingerprint'], hashlib.sha256('\0'.join(legacy_parts).encode()).hexdigest())
             self.assertEqual(loaded, [(f'{stage}-weights.safetensors', f'{stage}-config.json') for stage in ('validity', 'intent', 'tier')])
 
     def test_active_manifest_uses_shared_reference_only_validation(self):

@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const install = require('../harness-everything/scripts/system-one/install');
 const resident = require('../harness-everything/scripts/system-one/resident');
 const provider = require('../harness-everything/scripts/system-one/provider');
 const { createRequest, decide } = require('../harness-everything/scripts/system-one/contract');
@@ -105,6 +106,74 @@ test('S1-RS01 manifest transport fields and digest-bound file names', () => {
     assert.equal(files.lock, path.join(f.dir, `system-one-resident-${digest}.starting`));
     assert.notEqual(resident.stateFiles({ ...f.manifest, revision: 'v2' }, f.manifestPath).state, files.state);
   } finally { cleanup(f); }
+});
+
+test('active resident identity includes a verified layer and preserves the legacy identity', async () => {
+  function version(home, withLayer) {
+    const versionDir = path.join(home, 'versions', 'v1');
+    fs.mkdirSync(versionDir, { recursive: true });
+    const stages = {};
+    for (const stage of ['validity', 'intent', 'tier']) {
+      const options = stage === 'validity' ? ['invalid'] : stage === 'tier' ? ['tier1', 'tier2', 'tier3'] : ['fix'];
+      const weights = Buffer.from(stage + '-weights');
+      const config = Buffer.from(JSON.stringify({ metadata: { domain: 'harness-routing-v1', task: stage, loss: 'binary_cross_entropy' } }));
+      fs.writeFileSync(path.join(versionDir, stage + '.safetensors'), weights);
+      fs.writeFileSync(path.join(versionDir, stage + '.json'), config);
+      stages[stage] = { weights: stage + '.safetensors', config: stage + '.json',
+        sha256: createHash('sha256').update(weights).digest('hex'),
+        options, thresholds: Object.fromEntries(options.map(id => [id, 0.5])) };
+      if (stage === 'tier' && withLayer) {
+        const layerBytes = Buffer.from(JSON.stringify({ schemaVersion: 1, kind: 'echl-h', stage, options,
+          temperature: 1, bias: null, alpha: 0, k: 1, ngrams: [3], maxChars: 2000, index: [],
+          fit: { candidate: 'H-temp', heldOutRows: 1, nll: 0.1, baseNll: 0.2, oof: true } }));
+        fs.writeFileSync(path.join(versionDir, 'tier.layer.json'), layerBytes);
+        stages[stage].layer = 'tier.layer.json';
+        stages[stage].layerSha256 = createHash('sha256').update(layerBytes).digest('hex');
+      }
+    }
+    fs.writeFileSync(path.join(versionDir, 'manifest.json'), JSON.stringify({ schemaVersion: 1, version: 'v1',
+      createdAt: '2026-11-14T00:00:00Z', stages, evaluation: null }));
+    fs.writeFileSync(path.join(home, 'active.json'), JSON.stringify({ schemaVersion: 1, version: 'v1',
+      dir: versionDir, previous: null, activatedAt: '2026-11-14T00:00:00Z' }));
+    return versionDir;
+  }
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-s1-active-layer-'));
+  try {
+    const legacyDir = version(home, false);
+    const legacy = provider.readActive({ HARNESS_SYSTEM_ONE_HOME: home });
+    const legacyInput = ['v1', legacyDir];
+    for (const stage of ['validity', 'intent', 'tier']) {
+      const entry = legacy.stages[stage];
+      legacyInput.push(stage, entry.sha256, entry.configSha256);
+    }
+    assert.equal(legacy.fingerprint, createHash('sha256').update(legacyInput.join('\0')).digest('hex'));
+    const layerDir = version(home, true);
+    const layered = provider.readActive({ HARNESS_SYSTEM_ONE_HOME: home });
+    assert.ok(layered.stages.tier.layerPath.endsWith('tier.layer.json'));
+    assert.notEqual(layered.fingerprint, legacy.fingerprint);
+    assert.notEqual(resident.activeStateFiles(layered).state, resident.activeStateFiles(legacy).state);
+    const request = createRequest('tier', 'fix a typo in README', TIER_OPTIONS);
+    const argsPath = path.join(home, 'active-start-args.json');
+    const result = await resident.scoreActiveStage(layered, 'tier', request, {
+      command: () => [process.execPath, ['-e', "require('node:fs').writeFileSync(process.argv[1], JSON.stringify(process.argv.slice(2)))", argsPath]],
+    });
+    assert.equal(result.reason, 'provider-starting');
+    const deadline = Date.now() + 2000;
+    while (!fs.existsSync(argsPath) && Date.now() < deadline) sleep(10);
+    const startupArgs = JSON.parse(fs.readFileSync(argsPath, 'utf8'));
+    assert.equal(startupArgs[0], layered.pointerPath);
+    assert.equal(startupArgs.at(-1), layered.fingerprint);
+    const badPath = path.join(layerDir, 'tier.layer.json');
+    const largeFd = fs.openSync(badPath, 'w');
+    fs.ftruncateSync(largeFd, 32 * 1024 * 1024 + 1);
+    fs.closeSync(largeFd);
+    assert.equal(provider.readActive({ HARNESS_SYSTEM_ONE_HOME: home }), null);
+    fs.writeFileSync(badPath, 'tampered');
+    assert.equal(provider.readActive({ HARNESS_SYSTEM_ONE_HOME: home }), null);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('S1-RS02 cold start never blocks, spawns once, then serves warm repeatable scores', () => {
