@@ -10,6 +10,7 @@ example a tier case with no tier) is skipped and counted in the printed `skipped
 import argparse
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -51,6 +52,23 @@ def trained_catalog(weights, task, holdout):
     return [{'id': option_id, 'text': texts[option_id]} for option_id in ids]
 
 
+def layer_for(weights, task, options):
+    manifest = json.loads((Path(weights).parent / 'manifest.json').read_text(encoding='utf-8'))
+    stage = manifest['stages'][task]
+    has_layer = 'layer' in stage
+    has_hash = 'layerSha256' in stage
+    if has_layer != has_hash:
+        raise ValueError('layer manifest is incomplete')
+    if not has_layer:
+        return None
+    layer_path = Path(weights).parent / stage['layer']
+    module_path = Path(__file__).resolve().parents[2] / 'harness-everything' / 'scripts' / 'system-one' / 'layer.py'
+    spec = importlib.util.spec_from_file_location('system_one_layer', module_path)
+    layer_api = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(layer_api)
+    return layer_api, layer_api.load_layer(layer_path, stage['layerSha256'], task, options)
+
+
 def eligible(case, task, ids):
     """A case is scored when its gold label is a catalog id; validity always scores."""
     if task == 'validity':
@@ -78,6 +96,7 @@ def main():
     catalog = trained_catalog(args.weights, args.task, args.holdout)
     ids = {option['id'] for option in catalog}
     options = tuple(option['text'] for option in catalog)
+    layer = layer_for(args.weights, args.task, [option['id'] for option in catalog])
 
     corpus = json.loads(Path(args.holdout).read_text(encoding='utf-8'))
     cases = [case for case in corpus.get('cases', []) if case.get('split') == 'holdout']
@@ -95,8 +114,10 @@ def main():
                 if not isinstance(request.get('context'), str):
                     raise ValueError('holdout case has no request.context')
                 examples.append(ChoiceExample(context=request['context'], options=options, label=0))
-            scores = model(collator(examples)).sigmoid().tolist()
-            for case, values in zip(batch, scores, strict=True):
+            logits = model(collator(examples)).float().tolist()
+            for case, values in zip(batch, logits, strict=True):
+                values = layer[0].apply_layer(layer[1], values, case['request']['context']) if layer else \
+                    [1.0 / (1.0 + math.exp(-max(-80.0, min(80.0, value)))) for value in values]
                 gold = ('invalid' if case['gold'] is None else 'actionable') if args.task == 'validity' else case['gold']
                 rows.append({'id': case['id'], 'gold': gold, 'scores': {option['id']: value for option, value in zip(catalog, values, strict=True)}})
 

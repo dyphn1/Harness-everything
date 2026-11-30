@@ -1,11 +1,12 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { REPO, dataPath, writeJson, assertPrivateDataDir, assertPrivateHistoryFile } = require('./common');
 const { buildVersion } = require('./package');
-const { TASKS } = require('./train');
+const { TASKS, fitLayerStage, hasTrainerReport } = require('./train');
 const { validateVersionManifest } = require('../../harness-everything/scripts/system-one/manifest');
 
 const HOLDOUTS = { validity: 'system-one-holdout.json', tier: 'system-one-holdout.json', intent: 'system-one-intent-holdout.json' };
@@ -29,6 +30,30 @@ function recordEvaluation(manifestFile, version) {
   return manifest;
 }
 
+function verifyLayerPair(versionDir, sourceDir, outcomes) {
+  const manifestFile = path.join(versionDir, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  validateVersionManifest(manifest);
+  const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  for (const task of TASKS) {
+    const entry = manifest.stages[task];
+    const outcome = outcomes[task];
+    if (!outcome) {
+      if (entry.layer) throw new Error(`${task} candidate layer fit is missing`);
+      continue;
+    }
+    if (outcome.outcome === 'layer') {
+      if (!entry.layer || entry.layerSha256 !== digest(path.join(sourceDir, task, 'layer.json'))
+          || entry.layerSha256 !== outcome.layerSha256 || entry.sha256 !== outcome.checkpointSha256) {
+        throw new Error(`${task} candidate layer does not match its fit`);
+      }
+    } else if (entry.layer || outcome.outcome !== 'keep-base') {
+      throw new Error(`${task} candidate layer fit is missing or inconsistent`);
+    }
+  }
+  return manifest;
+}
+
 function evaluateCycle({ dataDir, version, history: historyOption }) {
   const privateDir = assertPrivateDataDir(dataDir);
   const history = assertPrivateHistoryFile(historyOption === undefined
@@ -40,15 +65,28 @@ function evaluateCycle({ dataDir, version, history: historyOption }) {
   const trendFile = path.join(evaluationDir, 'trend.json');
   const curvesScript = path.join(REPO, 'scripts', 'system-one-curves.js');
   if (!fs.existsSync(curvesScript)) throw new Error('contract C curves CLI is not available in this checkout');
+  const outcomes = Object.fromEntries(TASKS.map(task => {
+    const runDir = path.join(source, task);
+    const hasFitInputs = hasTrainerReport(runDir, task);
+    return [task, hasFitInputs ? fitLayerStage({ dataDir: privateDir, runDir, task }) : null];
+  }));
   if (fs.existsSync(curvesFile) && fs.existsSync(trendFile)) {
-    runProcess(process.execPath, [curvesScript, '--version', version, '--version-dir', versionDir,
-      '--history', history, '--out', evaluationDir, '--resume-curves', curvesFile]);
+    const candidate = verifyLayerPair(versionDir, source, outcomes);
+    const resumeArgs = [curvesScript, '--version', version, '--version-dir', versionDir,
+      '--history', history, '--out', evaluationDir, '--resume-curves', curvesFile];
+    for (const task of TASKS) {
+      const validation = candidate.stages[task].layer ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
+      resumeArgs.push('--val-scores', `${task}=${path.join(source, task, validation)}`);
+      resumeArgs.push('--holdout-scores', `${task}=${path.join(evaluationDir, `${task}-holdout-scores.jsonl`)}`);
+    }
+    runProcess(process.execPath, resumeArgs);
     const manifestFile = path.join(versionDir, 'manifest.json');
     recordEvaluation(manifestFile, version);
     const trend = JSON.parse(fs.readFileSync(trendFile, 'utf8'));
     return { version, verdict: trend.verdict, compared: trend.compared.length, resumed: true };
   }
   buildVersion({ dataDir: privateDir, version, sourceDir: source, versionDir });
+  const candidate = verifyLayerPair(versionDir, source, outcomes);
 
   fs.mkdirSync(evaluationDir, { recursive: true, mode: 0o700 });
   const scoreScript = path.join(__dirname, 'score.py');
@@ -58,7 +96,8 @@ function evaluateCycle({ dataDir, version, history: historyOption }) {
     const heldOut = path.join(holdoutDir, HOLDOUTS[task]);
     const scores = path.join(evaluationDir, `${task}-holdout-scores.jsonl`);
     runProcess(pythonExecutable(), [scoreScript, '--weights', path.join(versionDir, `${task}.safetensors`), '--holdout', heldOut, '--task', task, '--out', scores]);
-    curvesArgs.push('--val-scores', `${task}=${path.join(source, task, 'val-scores.jsonl')}`);
+    const validation = candidate.stages[task].layer ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
+    curvesArgs.push('--val-scores', `${task}=${path.join(source, task, validation)}`);
     curvesArgs.push('--holdout-scores', `${task}=${scores}`);
   }
   curvesArgs.push('--history', history, '--out', evaluationDir);
@@ -70,4 +109,4 @@ function evaluateCycle({ dataDir, version, history: historyOption }) {
   return { version, verdict: trend.verdict, compared: trend.compared.length };
 }
 
-module.exports = { evaluateCycle, HOLDOUTS };
+module.exports = { evaluateCycle, HOLDOUTS, verifyLayerPair };
