@@ -15,6 +15,14 @@ import tempfile
 import threading
 import time
 
+import importlib.util
+
+# Load the sibling layer module by path: callers load this adapter by file location, so its directory is not on sys.path.
+_layer_spec = importlib.util.spec_from_file_location('harness_system_one_layer', Path(__file__).resolve().with_name('layer.py'))
+_layer = importlib.util.module_from_spec(_layer_spec)
+_layer_spec.loader.exec_module(_layer)
+apply_layer, load_layer = _layer.apply_layer, _layer.load_layer
+
 ACTIVE_STAGES = ('validity', 'intent', 'tier')
 LEGACY_ROUTING_METADATA = frozenset(('domain', 'bestEpoch', 'validation', 'datasets', 'seed', 'catalog'))
 
@@ -97,6 +105,12 @@ def load_scorer(weights, manifest):
         example = ChoiceExample(context=request['context'], options=tuple(o['text'] for o in request['options']), label=0)
         with torch.inference_mode():
             logits = model(collator([example]))
+            if 'layerPath' in manifest:
+                raw = logits[0].tolist()
+                fitted = manifest.get('_loadedLayer')
+                if fitted is None:
+                    fitted = load_layer(manifest['layerPath'], manifest['layerSha256'], task, manifest['options'])
+                return apply_layer(fitted, raw, request['context'])
             return (logits.softmax(-1) if semantics == 'categorical' else logits.sigmoid())[0].tolist()
     score.score_semantics = semantics
     score.training_task = task
@@ -147,6 +161,8 @@ def _active_fingerprint(version, directory, scorers):
     for stage in ACTIVE_STAGES:
         entry = scorers[stage]
         values.extend((stage, entry['sha256'], entry['manifest']['configSha256']))
+        if entry.get('layerSha256'):
+            values.append(entry['layerSha256'])
     return hashlib.sha256('\0'.join(values).encode('utf-8')).hexdigest()
 
 
@@ -154,6 +170,8 @@ def _active_stamp(bundle):
     paths = [Path(bundle['activePath']), Path(bundle['manifestPath'])]
     for stage in ACTIVE_STAGES:
         paths.extend((bundle['scorers'][stage]['weights'], bundle['scorers'][stage]['configPath']))
+        if bundle['scorers'][stage].get('layerPath'):
+            paths.append(bundle['scorers'][stage]['layerPath'])
     return [(file.stat().st_size, file.stat().st_mtime_ns) for file in paths]
 
 
@@ -195,6 +213,14 @@ def load_active_bundle(active_path, expected_fingerprint=None, scorer_loader=Non
         config_path = _active_artifact(directory, entry['config'], '.json')
         if hashlib.sha256(weights.read_bytes()).hexdigest() != entry['sha256']:
             raise ValueError('artifact-hash')
+        layer_path = None
+        if entry.get('layer') is not None:
+            layer_path = _active_artifact(directory, entry['layer'], '.json')
+            if not entry['layer'].endswith('.layer.json'):
+                raise ValueError('checkpoint-format')
+            layer_value = load_layer(layer_path, entry['layerSha256'], stage, entry['options'])
+        else:
+            layer_value = None
         stage_manifest = {
             'checkpoint': str(weights),
             'config': str(config_path),
@@ -204,11 +230,15 @@ def load_active_bundle(active_path, expected_fingerprint=None, scorer_loader=Non
             'revision': pointer['version'],
             'domain': 'harness-routing-v1',
         }
+        if layer_path is not None:
+            stage_manifest.update({'layerPath': str(layer_path), 'layerSha256': entry['layerSha256'],
+                                   'options': entry['options'], '_loadedLayer': layer_value})
         score, config = loader(weights, stage_manifest)
         if scorer_loader is None and (score.score_semantics != 'independent' or score.training_task != stage):
             raise ValueError('active-stage')
         scorers[stage] = {**entry, 'manifest': stage_manifest, 'score': score, 'config': config,
-                          'weights': weights, 'configPath': config_path}
+                          'weights': weights, 'configPath': config_path,
+                          **({'layerPath': layer_path, 'layer': layer_value} if layer_path is not None else {})}
     fingerprint = _active_fingerprint(pointer['version'], pointer['dir'], scorers)
     if expected_fingerprint is not None and fingerprint != expected_fingerprint:
         raise ValueError('active-changed')

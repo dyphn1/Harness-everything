@@ -164,6 +164,14 @@ function readCheckpoint(dir, version) {
     const config = resolveManifestFile(root, record.config);
     if (hash(fs.readFileSync(weights.path)) !== record.sha256) throw new Error(`checkpoint-hash-mismatch: ${stage}`);
     files.set(weights.relative, weights); files.set(config.relative, config);
+    if (record.layer !== undefined) {
+      const layer = resolveManifestFile(root, record.layer);
+      if (!record.layer.endsWith('.layer.json') || fs.statSync(layer.path).size > 32 * 1024 * 1024) {
+        throw new Error('checkpoint-format');
+      }
+      if (hash(fs.readFileSync(layer.path)) !== record.layerSha256) throw new Error('artifact-hash');
+      files.set(layer.relative, { ...layer, private: true });
+    }
   }
   if (manifest.evaluation !== null) {
     const evaluation = resolveManifestFile(root, manifest.evaluation);
@@ -191,6 +199,7 @@ function installVersion(source, version, dir = defaultDir()) {
         return fs.existsSync(other) && fs.readFileSync(file.path).equals(fs.readFileSync(other));
       });
       if (!same) throw new Error(`version-conflict: ${version} is already installed with different files`);
+      for (const file of existing.files) if (file.private) fs.chmodSync(file.path, 0o600);
       return { version, dir: target, status: 'already-installed' };
     }
     const staging = fs.mkdtempSync(path.join(versions, `.${version}.`));
@@ -200,6 +209,7 @@ function installVersion(source, version, dir = defaultDir()) {
         const dest = path.join(staging, relative);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
         fs.copyFileSync(file.path, dest, fs.constants.COPYFILE_EXCL);
+        if (file.private) fs.chmodSync(dest, 0o600);
       }
       fs.renameSync(staging, target);
     } catch (error) {

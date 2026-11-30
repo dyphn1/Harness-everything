@@ -15,7 +15,13 @@ import tempfile
 import threading
 import time
 
-from layer import apply_layer, load_layer
+import importlib.util
+
+# Load the sibling layer module by path: callers load this adapter by file location, so its directory is not on sys.path.
+_layer_spec = importlib.util.spec_from_file_location('harness_system_one_layer', Path(__file__).resolve().with_name('layer.py'))
+_layer = importlib.util.module_from_spec(_layer_spec)
+_layer_spec.loader.exec_module(_layer)
+apply_layer, load_layer = _layer.apply_layer, _layer.load_layer
 
 ACTIVE_STAGES = ('validity', 'intent', 'tier')
 LEGACY_ROUTING_METADATA = frozenset(('domain', 'bestEpoch', 'validation', 'datasets', 'seed', 'catalog'))
