@@ -4,6 +4,7 @@ import importlib.util
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -59,7 +60,7 @@ def rows_for_folds():
             number += 1
             if FIT.fold_for(row_id) != fold:
                 continue
-            rows.append({'id': row_id, 'text': row_id, 'gold': 'a', 'options': ['a', 'b']})
+            rows.append({'id': row_id, 'text': row_id, 'gold': 'a', 'options': ['a', 'b'], '_targets': [1.0, 0.0]})
     return rows
 
 
@@ -110,14 +111,15 @@ class FitLayerTest(unittest.TestCase):
                 row_id = f'validity-{fold}-{number}'
                 number += 1
                 if FIT.fold_for(row_id) == fold:
-                    rows.append({'id': row_id, 'text': row_id, 'gold': 'invalid', 'options': ['invalid']})
+                    rows.append({'id': row_id, 'text': row_id, 'gold': 'invalid', '_trainer_gold': 'invalid',
+                                 'options': ['invalid'], '_targets': [1.0]})
         logits = {row['id']: [0.0] for row in rows}
         _recipes, predictions = FIT.cross_fit(rows, logits, 'validity', Knn(), LayerApi, fake_fit)
         self.assertTrue(all(len(scores) == 1 for scores in predictions.values()))
         self.assertEqual(FIT.score_rows(rows, ['invalid'], 'validity', predictions)[0]['scores'].keys(), {'invalid'})
 
     def test_alpha_is_selected_inside_the_candidate_comparison(self):
-        row = {'id': 'wrong-base', 'text': 'synthetic', 'gold': 'b', 'options': ['a', 'b']}
+        row = {'id': 'wrong-base', 'text': 'synthetic', 'gold': 'b', 'options': ['a', 'b'], '_targets': [0.0, 1.0]}
 
         class Neighbor:
             @staticmethod
@@ -130,7 +132,7 @@ class FitLayerTest(unittest.TestCase):
         self.assertEqual(recipe['alpha'], 1.0)
 
     def test_keep_base_is_an_explicit_selection_result(self):
-        row = {'id': 'base', 'text': 'synthetic', 'gold': 'a', 'options': ['a', 'b']}
+        row = {'id': 'base', 'text': 'synthetic', 'gold': 'a', 'options': ['a', 'b'], '_targets': [1.0, 0.0]}
         recipe = FIT.select_recipe([row], {row['id']: [0.0, 0.0]}, 'tier', Knn(), LayerApi,
                                    lambda *_args: (1.0, None))
         self.assertEqual(recipe['candidate'], 'keep-base')
@@ -149,6 +151,10 @@ class FitLayerTest(unittest.TestCase):
             @staticmethod
             def build_targets(row, catalog, task, _target):
                 return [float(option == row['gold']) for option in catalog]
+
+            @staticmethod
+            def target_gold(row, _task):
+                return row['gold']
 
         prompts = [{'id': 'train', 'text': 'train prompt', 'split': 'train'},
                    {'id': 'validation', 'text': 'validation prompt', 'split': 'validation'}]
@@ -179,7 +185,7 @@ class FitLayerTest(unittest.TestCase):
             (run / 'harness-routing-v1.json').write_text(json.dumps(checkpoint), encoding='utf-8')
             (run / 'val-scores.jsonl').write_text(json.dumps({'id': 'validation-row', 'gold': options[0],
                 'scores': {option: 1 / len(options) for option in options}}) + '\n', encoding='utf-8')
-            loaded_report, _, _, validation, index = FIT.load_data(bundle, run, 'tier',
+            loaded_report, _, _, validation, index, _scores = FIT.load_data(bundle, run, 'tier',
                 Path(__file__).resolve().parents[1] / 'benchmarks/fixtures/system-one-holdout.json', trainer)
             self.assertEqual(loaded_report, report)
             self.assertEqual([row['id'] for row in validation], ['validation-row'])
@@ -192,7 +198,7 @@ class FitLayerTest(unittest.TestCase):
                     Path(__file__).resolve().parents[1] / 'benchmarks/fixtures/system-one-holdout.json', trainer)
 
     def test_intent_oof_rows_preserve_secondary_positives(self):
-        source = [{'id': 'intent-1', 'gold': 'primary', 'secondary': ['secondary']}]
+        source = [{'id': 'intent-1', 'gold': 'primary', '_trainer_gold': 'primary', 'secondary': ['secondary']}]
         result = FIT.score_rows(source, ['primary', 'secondary'], 'intent', {'intent-1': [0.8, 0.2]})
         self.assertEqual(result[0]['secondary'], ['secondary'])
 
@@ -216,6 +222,70 @@ class FitLayerTest(unittest.TestCase):
             (directory / 'manifest.json').write_text(json.dumps({'stages': {'tier': stage}}), encoding='utf-8')
             layer_api, loaded = SCORE.layer_for(weights, 'tier', options)
             self.assertEqual(layer_api.apply_layer(loaded, [0.0, 0.0], 'abc'), [1.0, 0.0])
+
+    def test_trainer_targets_drive_real_shaped_gold_and_calibrator_rows(self):
+        trainer = FIT.load_module('system_one_fit_layer_real_shape_trainer', FIT.REPO / 'scripts/system-one-train.py')
+        holdout = Path(__file__).resolve().parents[1] / 'benchmarks/fixtures/system-one-holdout.json'
+        validity_catalog = trainer.catalog_for('validity', holdout)
+        raw = [
+            {'id': 'valid-null', 'text': 'invalid example', 'gold': None, 'options': ['invalid']},
+            {'id': 'valid-tier', 'text': 'actionable example', 'gold': 'tier2', 'options': ['invalid']},
+        ]
+        validity = [FIT.trainer_targets(row, 'validity', validity_catalog, trainer) for row in raw]
+        self.assertEqual([row['_trainer_gold'] for row in validity], ['invalid', 'actionable'])
+        self.assertEqual([FIT.positives(row, 'validity') for row in validity], [(1,), (0,)])
+        layered = FIT.score_rows(validity, ['invalid'], 'validity', {'valid-null': [0.95], 'valid-tier': [0.05]})
+        self.assertEqual([row['gold'] for row in layered], ['invalid', 'actionable'])
+        with tempfile.TemporaryDirectory(prefix='system-one-layer-calibrate-') as temporary:
+            input_file, output_file = Path(temporary) / 'layered.jsonl', Path(temporary) / 'calibration.json'
+            input_file.write_text(''.join(json.dumps(row) + '\n' for row in layered), encoding='utf-8')
+            result = subprocess.run(['node', str(FIT.REPO / 'scripts/system-one-calibrate.js'), str(input_file),
+                                     str(output_file), '--task', 'validity'], capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(output_file.read_text(encoding='utf-8'))['rows'], 2)
+
+        intent_catalog = trainer.catalog_for('intent', holdout)
+        intent_ids = [item['id'] for item in intent_catalog]
+        intent = FIT.trainer_targets({'id': 'intent-secondary', 'text': 'intent', 'gold': intent_ids[0],
+            'secondary': [intent_ids[1]], 'options': intent_ids}, 'intent', intent_catalog, trainer)
+        self.assertEqual(FIT.positives(intent, 'intent'), (0, 1))
+        tier_catalog = trainer.catalog_for('tier', holdout)
+        tier_ids = [item['id'] for item in tier_catalog]
+        tier = FIT.trainer_targets({'id': 'tier-row', 'text': 'tier', 'gold': 'tier2', 'options': tier_ids},
+            'tier', tier_catalog, trainer)
+        self.assertEqual(FIT.positives(tier, 'tier'), (1,))
+
+    def test_base_nll_guard_rejects_trainer_mismatch(self):
+        FIT.assert_base_nll_matches(0.1291, 0.1290)
+        with self.assertRaisesRegex(ValueError, 'base-nll-mismatch'):
+            FIT.assert_base_nll_matches(4.81, 0.129)
+
+    def test_precomputed_knn_distributions_preserve_fit_outputs(self):
+        rows = rows_for_folds()
+        logits = {row['id']: [0.0, 0.0] for row in rows}
+
+        class CountingKnn:
+            def __init__(self):
+                self.calls = 0
+
+            def dist(self, text, width):
+                self.calls += 1
+                return [1 / width] * width
+
+        uncached_knn = CountingKnn()
+        old_recipes, old_predictions = FIT.cross_fit(rows, logits, 'tier', uncached_knn, LayerApi, fake_fit)
+        old_final = FIT.select_recipe(rows, logits, 'tier', uncached_knn, LayerApi, fake_fit)
+        cached_knn = CountingKnn()
+        distributions = FIT.precompute_knn(rows, 'tier', cached_knn, logits)
+        new_recipes, new_predictions = FIT.cross_fit(rows, logits, 'tier', cached_knn, LayerApi, fake_fit,
+                                                    distributions)
+        new_final = FIT.select_recipe(rows, logits, 'tier', cached_knn, LayerApi, fake_fit, distributions)
+        self.assertEqual((new_recipes, new_predictions), (old_recipes, old_predictions))
+        self.assertEqual(new_final, old_final)
+        self.assertGreater(uncached_knn.calls, len(rows))
+        self.assertEqual(cached_knn.calls, len(rows))
+        with self.assertRaisesRegex(ValueError, 'base-nll-mismatch'):
+            FIT.assert_base_nll_matches(0.129, 0.129 + 0.0011)
 
 
 if __name__ == '__main__':
