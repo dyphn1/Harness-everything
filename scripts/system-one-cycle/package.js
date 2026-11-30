@@ -41,8 +41,8 @@ function copy(source, target) {
   if (process.platform !== 'win32') fs.chmodSync(target, 0o600);
 }
 
-function validatePackagedFitEvidence(runDir, stage, task, checkpointPath, options, dataDir) {
-  const evidence = validateFitStage({ runDir, task, checkpointPath, dataDir });
+function validatePackagedFitEvidence(runDir, stage, task, checkpointPath, checkpointConfigPath, options, dataDir) {
+  const evidence = validateFitStage({ runDir, task, checkpointPath, checkpointConfigPath, dataDir });
   const legacyOptions = task === 'intent' ? options.filter(id => id !== 'unclassified') : options;
   if (evidence.report.catalog.join('\0') !== options.join('\0')
       || (stage.options.join('\0') !== options.join('\0') && stage.options.join('\0') !== legacyOptions.join('\0')))
@@ -113,7 +113,7 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
       priorReferenceOnly = stage.referenceOnly ?? [];
       if (digest(sourceWeights) !== stage.sha256) throw new Error(`${task} checkpoint hash does not match its manifest`);
       const runDir = path.join(dataPath(privateDir, 'training', 'runs', version), task);
-      const evidence = validatePackagedFitEvidence(runDir, stage, task, sourceWeights, options, privateDir);
+      const evidence = validatePackagedFitEvidence(runDir, stage, task, sourceWeights, sourceConfig, options, privateDir);
       if (evidence.outcome.outcome === 'layer') {
         if (!stage.layer || stage.layerSha256 !== evidence.outcome.layerSha256)
           throw new Error(`${task} candidate layer does not match its fit evidence`);
@@ -129,7 +129,8 @@ function buildVersion({ dataDir, version, versionDir, sourceDir }) {
       const calibration = JSON.parse(fs.readFileSync(path.join(runDir, 'calibration.json'), 'utf8'));
       thresholds = calibration.thresholds;
       options = catalogs[task];
-      const evidence = validateFitStage({ runDir, task, dataDir: privateDir });
+      const evidence = validateFitStage({ runDir, task, dataDir: privateDir,
+        checkpointPath: sourceWeights, checkpointConfigPath: sourceConfig });
       if (evidence.report.catalog.join('\0') !== options.join('\0'))
         throw new Error(`${task} trainer report catalog does not match the package`);
       if (evidence.outcome.outcome === 'layer') {

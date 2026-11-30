@@ -244,9 +244,10 @@ class FitLayerTest(unittest.TestCase):
             (run / 'harness-routing-v1.json').write_text(json.dumps(checkpoint), encoding='utf-8')
             (run / 'val-scores.jsonl').write_text(json.dumps({'id': 'validation-row', 'gold': options[0],
                 'scores': {option: 1 / len(options) for option in options}}) + '\n', encoding='utf-8')
-            loaded_report, _, _, validation, index, _scores = FIT.load_data(bundle, run, 'tier',
+            loaded_report, _, _, validation, index, _scores, config_hash = FIT.load_data(bundle, run, 'tier',
                 Path(__file__).resolve().parents[1] / 'benchmarks/fixtures/system-one-holdout.json', trainer)
             self.assertEqual(loaded_report, report)
+            self.assertEqual(config_hash, hashlib.sha256((run / 'harness-routing-v1.json').read_bytes()).hexdigest())
             self.assertEqual([row['id'] for row in validation], ['validation-row'])
             self.assertEqual([row['text'] for row in index], ['train-only prompt'])
 
@@ -255,6 +256,25 @@ class FitLayerTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'checkpoint-metadata-mismatch'):
                 FIT.load_data(bundle, run, 'tier',
                     Path(__file__).resolve().parents[1] / 'benchmarks/fixtures/system-one-holdout.json', trainer)
+
+    def test_fit_fails_if_checkpoint_config_changes_during_inference(self):
+        with tempfile.TemporaryDirectory(prefix='system-one-layer-config-race-') as temporary:
+            run = Path(temporary)
+            config = run / 'harness-routing-v1.json'
+            original = b'{"config":{},"metadata":{}}\n'
+            config.write_bytes(original)
+            trainer = type('Trainer', (), {'sha256_file': staticmethod(lambda file: hashlib.sha256(Path(file).read_bytes()).hexdigest())})
+
+            def inference(*_args):
+                config.write_bytes(b'{"config":{"changed":true},"metadata":{}}\n')
+                return {}
+
+            with patch.object(FIT, 'load_module', return_value=trainer), \
+                    patch.object(FIT, 'load_layer_api', return_value=object()), \
+                    patch.object(FIT, 'load_data', return_value=({}, {}, [], [], [], {}, hashlib.sha256(original).hexdigest())), \
+                    patch.object(FIT, 'infer_logits', side_effect=inference):
+                with self.assertRaisesRegex(ValueError, 'checkpoint-config-changed-during-fit'):
+                    FIT.fit_layer(run, run, 'tier', run / 'holdout.json')
 
     def test_intent_oof_rows_preserve_secondary_positives(self):
         source = [{'id': 'intent-1', 'gold': 'primary', '_trainer_gold': 'primary', 'secondary': ['secondary']}]

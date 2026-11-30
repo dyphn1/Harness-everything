@@ -39,6 +39,8 @@ function verifyLayerPair(versionDir, sourceDir, outcomes) {
     const entry = manifest.stages[task];
     const outcome = outcomes[task];
     if (!outcome) throw new Error(`${task} candidate fit outcome is missing`);
+    if (entry.weights !== `${task}.safetensors` || entry.config !== `${task}.json`)
+      throw new Error(`${task} candidate manifest paths do not match the scorer checkpoint files`);
     const runDir = path.join(sourceDir, task);
     const calibration = JSON.parse(fs.readFileSync(path.join(runDir, 'calibration.json'), 'utf8'));
     const expectedThresholds = Object.fromEntries(entry.options.map(id => [id,
@@ -47,6 +49,9 @@ function verifyLayerPair(versionDir, sourceDir, outcomes) {
       throw new Error(`${task} candidate thresholds do not match the current validated calibration`);
     if (entry.sha256 !== outcome.checkpointSha256)
       throw new Error(`${task} candidate checkpoint does not match its fit outcome`);
+    if (!/^[a-f0-9]{64}$/.test(outcome.checkpointConfigSha256 || '')
+        || digest(path.join(versionDir, entry.config)) !== outcome.checkpointConfigSha256)
+      throw new Error(`${task} candidate checkpoint config does not match its fit outcome`);
     if (outcome.outcome === 'layer') {
       if (!entry.layer || entry.layerSha256 !== digest(path.join(sourceDir, task, 'layer.json'))
           || entry.layerSha256 !== outcome.layerSha256 || entry.sha256 !== outcome.checkpointSha256) {

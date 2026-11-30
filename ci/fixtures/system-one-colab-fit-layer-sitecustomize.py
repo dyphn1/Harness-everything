@@ -52,7 +52,8 @@ if (_FITTER and sys.argv and os.path.normcase(os.path.realpath(sys.argv[0]))
         }, separators=(',', ':')) + '\n', encoding='utf-8')
         outcome = {
             'schemaVersion': 1, 'task': task, 'outcome': 'layer', 'datasetSha256': datasets,
-            'checkpointSha256': digest(checkpoint_path), 'trainerReportSha256': digest(report_path),
+            'checkpointSha256': digest(checkpoint_path), 'checkpointConfigSha256': digest(run_dir / 'harness-routing-v1.json'),
+            'trainerReportSha256': digest(report_path),
             'holdoutSha256': digest(values['--holdout']), 'validationIds': [row['id'] for row in validation],
             'folds': [], 'candidate': 'H-temp', 'temperature': 1, 'alpha': 0,
             'baseNll': 0.3, 'selectedNll': 0.2, 'layerSha256': digest(layer_path),

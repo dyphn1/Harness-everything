@@ -148,7 +148,7 @@ function successfulGuard(runDir) {
   } catch { return false; }
 }
 
-function validateFitStage({ runDir, task, dataDir, checkpointPath }) {
+function validateFitStage({ runDir, task, dataDir, checkpointPath, checkpointConfigPath }) {
   const report = readTrainerReport(runDir, task);
   if (!report) throw new Error(`${task} trainer report is missing or invalid`);
   if (!successfulGuard(runDir)) {
@@ -175,6 +175,7 @@ function validateFitStage({ runDir, task, dataDir, checkpointPath }) {
     calibration = JSON.parse(fs.readFileSync(calibrationPath, 'utf8'));
   } catch { throw new Error(`${task} fit outcome or calibration is missing or invalid`); }
   const checkpoint = checkpointPath || path.join(runDir, 'harness-routing-v1.safetensors');
+  const checkpointConfig = checkpointConfigPath || path.join(runDir, 'harness-routing-v1.json');
   const input = outcome.outcome === 'layer' ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
   const scorePath = path.join(runDir, input);
   const holdoutPath = path.join(REPO, 'benchmarks', 'fixtures', HOLDOUTS[task]);
@@ -184,6 +185,8 @@ function validateFitStage({ runDir, task, dataDir, checkpointPath }) {
       || outcome.trainerReportSha256 !== hash(path.join(runDir, 'train-report.json'))
       || outcome.holdoutSha256 !== hash(holdoutPath)
       || outcome.checkpointSha256 !== hash(checkpoint)
+      || !/^[a-f0-9]{64}$/.test(outcome.checkpointConfigSha256 || '')
+      || outcome.checkpointConfigSha256 !== hash(checkpointConfig)
       || outcome.calibrationInput !== input || outcome.calibrationInputSha256 !== hash(scorePath)
       || outcome.calibrationSha256 !== hash(calibrationPath)) {
     throw new Error(`${task} fit outcome, checkpoint, calibration, or selected score file is stale`);
@@ -241,6 +244,8 @@ function fitLayerStage({ dataDir, runDir, task }) {
         && outcome.trainerReportSha256 === sha256(path.join(runDir, 'train-report.json'))
         && outcome.holdoutSha256 === sha256(holdout)
         && outcome.checkpointSha256 === sha256(path.join(runDir, 'harness-routing-v1.safetensors'))
+        && /^[a-f0-9]{64}$/.test(outcome.checkpointConfigSha256 || '')
+        && outcome.checkpointConfigSha256 === sha256(path.join(runDir, 'harness-routing-v1.json'))
         && outcome.calibrationInput === input && outcome.calibrationInputSha256 === sha256(path.join(runDir, input))
         && outcome.calibrationSha256 === sha256(path.join(runDir, 'calibration.json'))
         && (outcome.outcome === 'layer' ? fs.existsSync(layerPath) && outcome.layerSha256 === sha256(layerPath)
