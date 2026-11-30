@@ -31,13 +31,21 @@ def fold_for(row_id):
     return int(hashlib.sha256(row_id.encode('utf-8')).hexdigest(), 16) % 2
 
 
+def trainer_targets(row, task, catalog, trainer, target='label', gold_row=None):
+    """Attach the trainer's gold and target vector to one row for every fit consumer."""
+    truth = gold_row if gold_row is not None else row
+    result = {**row, '_targets': trainer.build_targets(row, catalog, task, target),
+              '_trainer_gold': trainer.target_gold(truth, task)}
+    if task == 'intent' and truth.get('secondary'):
+        result['secondary'] = truth['secondary']
+    return result
+
+
 def positives(row, task):
+    targets = row['_targets']
     if task == 'validity':
-        return (1,) if row['gold'] == 'invalid' else (0,)
-    gold = row['gold'] if isinstance(row['gold'], list) else [row['gold']]
-    if row.get('secondary'):
-        gold += row['secondary']
-    return tuple(sorted({row['options'].index(item) for item in gold}))
+        return (1,) if targets[0] > 0 else (0,)
+    return tuple(index for index, value in enumerate(targets) if value > 0)
 
 
 def row_nll(rows, predictions, task):
@@ -50,18 +58,28 @@ def row_nll(rows, predictions, task):
     return loss / len(rows)
 
 
-def _layered_scores(logits, row, task, recipe, knn, layer_api):
+def _layered_scores(logits, row, task, recipe, knn, layer_api, neighbor_distribution=None):
     q = layer_api.transform(logits, task, recipe['temperature'], recipe['bias'])
     if recipe['alpha']:
-        q = layer_api.blend(q, knn.dist(row['text'], len(q)), recipe['alpha'])
+        distribution = neighbor_distribution if neighbor_distribution is not None else knn.dist(row['text'], len(q))
+        q = layer_api.blend(q, distribution, recipe['alpha'])
     return q
+
+
+def precompute_knn(rows, task, knn, logits_by_id):
+    return {row['id']: knn.dist(row['text'], len(logits_by_id[row['id']]) + (task == 'validity')) for row in rows}
+
+
+def assert_base_nll_matches(fitter_nll, trainer_nll):
+    if not math.isfinite(fitter_nll) or not math.isfinite(trainer_nll) or abs(fitter_nll - trainer_nll) > 1e-3:
+        raise ValueError(f'base-nll-mismatch: fitter={fitter_nll:.6f} trainer={trainer_nll:.6f} tolerance=0.001')
 
 
 def raw_scores(logits):
     return [1.0 / (1.0 + math.exp(-max(-80.0, min(80.0, value)))) for value in logits]
 
 
-def select_recipe(rows, logits_by_id, task, knn, layer_api, fit_parameters):
+def select_recipe(rows, logits_by_id, task, knn, layer_api, fit_parameters, neighbor_distributions=None):
     """Select temp/bias/alpha and keep-base using only the supplied rows."""
     if not rows:
         raise ValueError('empty-fold')
@@ -80,7 +98,8 @@ def select_recipe(rows, logits_by_id, task, knn, layer_api, fit_parameters):
             chosen = None
             for alpha in ALPHAS:
                 trial = {**recipe, 'alpha': alpha}
-                q = {row['id']: _layered_scores(logits_by_id[row['id']], row, task, trial, knn, layer_api)
+                q = {row['id']: _layered_scores(logits_by_id[row['id']], row, task, trial, knn, layer_api,
+                                                  (neighbor_distributions or {}).get(row['id']))
                      for row in rows}
                 nll = row_nll(rows, q, task)
                 if chosen is None or nll < chosen['nll']:
@@ -88,7 +107,8 @@ def select_recipe(rows, logits_by_id, task, knn, layer_api, fit_parameters):
             recipe = chosen['recipe']
             nll = chosen['nll']
         else:
-            q = {row['id']: _layered_scores(logits_by_id[row['id']], row, task, recipe, knn, layer_api)
+            q = {row['id']: _layered_scores(logits_by_id[row['id']], row, task, recipe, knn, layer_api,
+                                              (neighbor_distributions or {}).get(row['id']))
                  for row in rows}
             nll = row_nll(rows, q, task)
         if best is None or nll < best['nll']:
@@ -99,7 +119,7 @@ def select_recipe(rows, logits_by_id, task, knn, layer_api, fit_parameters):
     return {**best['recipe'], 'nll': best['nll'], 'baseNll': base_nll}
 
 
-def cross_fit(rows, logits_by_id, task, knn, layer_api, fit_parameters):
+def cross_fit(rows, logits_by_id, task, knn, layer_api, fit_parameters, neighbor_distributions=None):
     ids = [row['id'] for row in rows]
     if not rows or len(ids) != len(set(ids)) or set(ids) != set(logits_by_id):
         raise ValueError('validation-ids-mismatch')
@@ -111,14 +131,15 @@ def cross_fit(rows, logits_by_id, task, knn, layer_api, fit_parameters):
     for reserved in folds:
         reserved_ids = {row['id'] for row in reserved}
         training = [row for row in rows if row['id'] not in reserved_ids]
-        recipe = select_recipe(training, logits_by_id, task, knn, layer_api, fit_parameters)
+        recipe = select_recipe(training, logits_by_id, task, knn, layer_api, fit_parameters, neighbor_distributions)
         recipes.append({'reservedIds': [row['id'] for row in reserved], 'recipe': recipe})
         for row in reserved:
             logits = logits_by_id[row['id']]
             if recipe['candidate'] == 'keep-base':
                 predictions[row['id']] = raw_scores(logits)
             else:
-                scores = _layered_scores(logits, row, task, recipe, knn, layer_api)
+                scores = _layered_scores(logits, row, task, recipe, knn, layer_api,
+                                         (neighbor_distributions or {}).get(row['id']))
                 predictions[row['id']] = [scores[1]] if task == 'validity' else scores
     if set(predictions) != set(ids) or len(predictions) != len(rows):
         raise ValueError('validation-ids-mismatch')
@@ -131,14 +152,14 @@ def build_index(prompts, labels, task, catalog, trainer, target='label'):
     for row in joined:
         if row.get('split') != 'train':
             continue
-        index.append({'text': row['text'], 'target': trainer.build_targets(row, catalog, task, target)})
+        index.append({'text': row['text'], 'target': trainer_targets(row, task, catalog, trainer, target)['_targets']})
     return index
 
 
 def score_rows(rows, options, task, predictions):
     result = []
     for row in rows:
-        record = {'id': row['id'], 'gold': row['gold'],
+        record = {'id': row['id'], 'gold': row['_trainer_gold'],
                   'scores': {option: float(value) for option, value in zip(options, predictions[row['id']], strict=True)}}
         if task == 'intent' and row.get('secondary'):
             record['secondary'] = row['secondary']
@@ -214,16 +235,13 @@ def load_data(data_dir, run_dir, task, holdout, trainer):
         if truth is None:
             raise ValueError('validation-label-mismatch')
         score = score_by_id[row['id']]
-        if score.get('gold') != trainer.target_gold(truth, task):
+        targeted = trainer_targets(row, task, catalog, trainer, target, truth)
+        if score.get('gold') != targeted['_trainer_gold']:
             raise ValueError('validation-label-mismatch')
         if list(score.get('scores', {})) != options:
             raise ValueError('validation-catalog-mismatch')
-        if task == 'intent':
-            row['gold'] = truth['gold']
-            if truth.get('secondary'):
-                row['secondary'] = truth['secondary']
+        row.update(targeted)
     for row in validation:
-        row['_targets'] = trainer.build_targets(row, catalog, task, target)
         row['options'] = options
     train_rows = [row for row in joined if row.get('split') == 'train']
     if not train_rows or set(row['id'] for row in train_rows) & set(validation_ids):
@@ -231,7 +249,7 @@ def load_data(data_dir, run_dir, task, holdout, trainer):
     index = build_index(prompts, labels, task, catalog, trainer, target)
     if any(not math.isfinite(float(value)) for item in index for value in item['target']):
         raise ValueError('index-target-invalid')
-    return report, checkpoint['config'], catalog, validation, index
+    return report, checkpoint['config'], catalog, validation, index, score_by_id
 
 
 def infer_logits(run_dir, rows, catalog, config):
@@ -269,11 +287,19 @@ def write_private(file, text):
 def fit_layer(run_dir, data_dir, task, holdout):
     trainer = load_module('system_one_train', REPO / 'scripts/system-one-train.py')
     layer_api = load_layer_api()
-    report, config, catalog, rows, index = load_data(data_dir, run_dir, task, holdout, trainer)
+    report, config, catalog, rows, index, trainer_scores = load_data(data_dir, run_dir, task, holdout, trainer)
     logits_by_id = infer_logits(run_dir, rows, catalog, config)
+    base = {row['id']: layer_api.transform(logits_by_id[row['id']], task) for row in rows}
+    trainer_base = {}
+    for row in rows:
+        values = [float(trainer_scores[row['id']]['scores'][option]) for option in report['catalog']]
+        trainer_base[row['id']] = [1.0 - values[0], values[0]] if task == 'validity' else \
+            [value / (sum(values) or 1.0) for value in values]
+    assert_base_nll_matches(row_nll(rows, base, task), row_nll(rows, trainer_base, task))
     knn = layer_api.KnnIndex(index, task)
-    recipes, oof = cross_fit(rows, logits_by_id, task, knn, layer_api, fit_temp_bias)
-    final = select_recipe(rows, logits_by_id, task, knn, layer_api, fit_temp_bias)
+    neighbor_distributions = precompute_knn(rows, task, knn, logits_by_id)
+    recipes, oof = cross_fit(rows, logits_by_id, task, knn, layer_api, fit_temp_bias, neighbor_distributions)
+    final = select_recipe(rows, logits_by_id, task, knn, layer_api, fit_temp_bias, neighbor_distributions)
     output_rows = score_rows(rows, report['catalog'], task, oof)
     output = Path(run_dir)
     write_private(output / 'val-scores-layered.jsonl', ''.join(json.dumps(row, separators=(',', ':')) + '\n' for row in output_rows))
