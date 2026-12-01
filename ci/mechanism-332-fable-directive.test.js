@@ -5,9 +5,14 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const ROUTER = path.join(ROOT, 'harness-everything', 'scripts', 'kernel-router.js');
+const PACKAGED_ROUTER = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js');
+const ROUTERS = [
+  ['source', ROUTER],
+  ['packaged', PACKAGED_ROUTER],
+];
 
-function route(prompt) {
-  const result = spawnSync(process.execPath, [ROUTER], {
+function route(prompt, router = ROUTER) {
+  const result = spawnSync(process.execPath, [router], {
     cwd: ROOT,
     encoding: 'utf8',
     input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt }),
@@ -176,5 +181,96 @@ assert.ok(laterProfile.routerOutput.includes('REQUESTED FABLE PROFILE: sonnet'))
 const quotedSeparator = route('Use “fable; use fable on opus” as an example');
 assert.notEqual(quotedSeparator.strategy, 'fable-staged');
 assert.ok(!quotedSeparator.reasonCodes.includes('explicit-strategy-request'));
+
+const quotedFableExamples = [
+  '用「fable; use fable on opus」當例子說明',
+  '使用「fable; use fable on opus」作為範例',
+  '用『fable; use fable on opus』當例子說明',
+  'Use 「fable; use fable on opus」 as an example',
+  'Use 《fable; use fable on opus》 as an example',
+];
+const polarityCases = [
+  {
+    prompt: '不要改用 fable 重構整個 repository architecture',
+    tier: 'tier3',
+    strategy: 'iterative-single',
+  },
+  {
+    prompt: 'Do not switch to fable; redesign the architecture across the repository',
+    tier: 'tier3',
+    strategy: 'iterative-single',
+  },
+];
+const contradictionCases = [
+  '不要改用 fable；改用 fable-staged 做這個任務',
+  '改用 fable-staged 做這個任務；不要改用 fable',
+  'Do not switch to fable; use fable-staged for this task',
+  'Use fable-staged for this task; do not switch to fable',
+  'Do not use fable; use fable-staged for this task',
+];
+
+for (const [name, router] of ROUTERS) {
+  const quotedProhibitionWithOuterRequest = route('用「不要使用 fable」當例子說明；改用 fable-staged 重構整個 repository architecture', router);
+  assert.equal(quotedProhibitionWithOuterRequest.strategy, 'fable-staged', `${name}: quoted prohibition is data and the real outer request selects Fable`);
+  assert.ok(quotedProhibitionWithOuterRequest.reasonCodes.includes('explicit-strategy-request'), `${name}: outer request is explicit`);
+  assert.notEqual(quotedProhibitionWithOuterRequest.fallback.disposition, 'blocked', `${name}: quoted prohibition does not conflict with the outer request`);
+
+  const quoteBoundaryDoesNotJoin = route('Do not "example" fable; use fable-staged for this task', router);
+  assert.equal(quoteBoundaryDoesNotJoin.strategy, 'fable-staged', `${name}: excluding a quote does not join text into a false prohibition`);
+  assert.notEqual(quoteBoundaryDoesNotJoin.fallback.disposition, 'blocked', `${name}: quote removal does not manufacture a conflict`);
+
+  const unquotedContradiction = route('不要使用 fable；改用 fable-staged 重構整個 repository architecture', router);
+  assert.equal(unquotedContradiction.fallback.disposition, 'blocked', `${name}: unquoted prohibition still conflicts`);
+  assert.ok(unquotedContradiction.reasonCodes.includes('explicit-request-conflicts-with-prohibition'), `${name}: unquoted conflict is recorded`);
+
+  for (const prompt of quotedFableExamples) {
+    const plan = route(prompt, router);
+    assert.ok(!String(plan.strategy).startsWith('fable-'), `${name}: ${prompt}: quoted text selects no Fable strategy`);
+    assert.ok(!plan.reasonCodes.includes('explicit-strategy-request'), `${name}: ${prompt}: quoted text is not an explicit request`);
+    assert.ok(!plan.routerOutput.includes('REQUESTED FABLE PROFILE'), `${name}: ${prompt}: quoted profile is not requested`);
+  }
+
+  const quotedAndUnquoted = route('Use 「fable; use fable on opus」 as an example; use fable-staged for this task', router);
+  assert.equal(quotedAndUnquoted.strategy, 'fable-staged', `${name}: unquoted directive still selects Fable`);
+  assert.ok(quotedAndUnquoted.reasonCodes.includes('explicit-strategy-request'), `${name}: unquoted directive is explicit`);
+  assert.ok(!quotedAndUnquoted.routerOutput.includes('REQUESTED FABLE PROFILE'), `${name}: quoted profile stays data`);
+
+  for (const verb of ['use', 'run', 'enter', 'switch to']) {
+    const affirmative = route(`${verb} fable for this task`, router);
+    assert.equal(affirmative.strategy, 'fable-staged', `${name}: ${verb} is an affirmative directive`);
+    assert.ok(affirmative.reasonCodes.includes('explicit-strategy-request'), `${name}: ${verb} is recorded as explicit`);
+    const prohibited = route(`Do not ${verb} fable; redesign the repository architecture`, router);
+    assert.equal(prohibited.strategy, 'iterative-single', `${name}: do not ${verb} fable downgrades the topology`);
+    assert.ok(prohibited.reasonCodes.includes('user-prohibited-fable'), `${name}: do not ${verb} fable is a prohibition`);
+  }
+
+  for (const verb of ['使用', '用', '啟用', '進入', '執行', '改用']) {
+    const affirmative = route(`${verb} fable 做這個任務`, router);
+    assert.equal(affirmative.strategy, 'fable-staged', `${name}: ${verb} is an affirmative directive`);
+    assert.ok(affirmative.reasonCodes.includes('explicit-strategy-request'), `${name}: ${verb} is recorded as explicit`);
+    const prohibited = route(`不要${verb} fable 重構整個 repository architecture`, router);
+    assert.equal(prohibited.strategy, 'iterative-single', `${name}: 不要${verb} fable downgrades the topology`);
+    assert.ok(prohibited.reasonCodes.includes('user-prohibited-fable'), `${name}: 不要${verb} fable is a prohibition`);
+  }
+
+  for (const { prompt, tier, strategy } of polarityCases) {
+    const plan = route(prompt, router);
+    assert.equal(plan.tier, tier, `${name}: ${prompt}: structural tier remains`);
+    assert.equal(plan.strategy, strategy, `${name}: ${prompt}: prohibition selects a single-agent topology`);
+    assert.ok(plan.reasonCodes.includes('user-prohibited-fable'), `${name}: ${prompt}: prohibition is recorded`);
+  }
+
+  for (const prompt of contradictionCases) {
+    const plan = route(prompt, router);
+    assert.equal(plan.fallback.disposition, 'blocked', `${name}: ${prompt}: contradiction is blocked`);
+    assert.ok(plan.reasonCodes.includes('explicit-request-conflicts-with-prohibition'), `${name}: ${prompt}: conflict is recorded`);
+  }
+
+  const existingChineseControl = route('不要使用 fable 重構整個 repository architecture', router);
+  assert.equal(existingChineseControl.strategy, 'iterative-single', `${name}: existing prohibition control downgrades`);
+  assert.ok(existingChineseControl.reasonCodes.includes('user-prohibited-fable'));
+  const quotedControl = route('Use “fable; use fable on opus” as an example', router);
+  assert.ok(!String(quotedControl.strategy).startsWith('fable-'), `${name}: paired curly-quote control stays non-Fable`);
+}
 
 console.log('PASS: #332 Fable directive real-entry controls');
