@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.5.0](https://github.com/dyphn1/Harness-everything/compare/v1.4.0...v1.5.0) (2026-12-01)
+
+### Features
+
+* **system-one:** [#567](https://github.com/dyphn1/Harness-everything/issues/567) pipeline fits the h layer with out-of-fold calibration and packages it ([35903ee](https://github.com/dyphn1/Harness-everything/commit/35903ee566630f412d2258dc62ca3a1b93acb305))
+* **system-one:** [#567](https://github.com/dyphn1/Harness-everything/issues/567) runtime verifies and applies the per-stage echl h layer ([2294159](https://github.com/dyphn1/Harness-everything/commit/2294159499810471794b46a28eea9352c60b2d79))
+
+### Bug Fixes
+
+* **system-one:** a new-cycle stage completes only with a validated fit outcome ([ac802b7](https://github.com/dyphn1/Harness-everything/commit/ac802b7fc70a5d740608b1f4af91fdd80c56ed44))
+* **system-one:** bind the checkpoint config bytes to the fit evidence ([9cd2b4d](https://github.com/dyphn1/Harness-everything/commit/9cd2b4de762ccdf3827575cadcfbb9308a962257))
+* **system-one:** fitter reads labels through the trainer and guards base nll parity ([46a1fce](https://github.com/dyphn1/Harness-everything/commit/46a1fce5964bb40d962f41b9b715c2cb28170eca))
+* **system-one:** keep the unlayered curves contract while checking layered provenance ([2a4a9ee](https://github.com/dyphn1/Harness-everything/commit/2a4a9eedec2d188e42d6155f82f8c18173c643a1))
+* **system-one:** layered oof calibration uses one h score space ([50b6360](https://github.com/dyphn1/Harness-everything/commit/50b63600200157d0c646bc8b2f636a8b077aff2b))
+* **system-one:** load the layer module by path so file-loaded adapters import it ([457c60a](https://github.com/dyphn1/Harness-everything/commit/457c60a2174d716a59add1ebc765996815604949))
+* **system-one:** load the layer module without writing bytecode into the shipped tree ([476542e](https://github.com/dyphn1/Harness-everything/commit/476542e799207f73d36df513502cd584ec9126fc))
+
+### Performance Improvements
+
+* **system-one:** build the layer knn index once at load, not per request ([73f54db](https://github.com/dyphn1/Harness-everything/commit/73f54dbf78816d3a2e63c958675c5eb567a8b291))
+
 ## [1.4.0](https://github.com/dyphn1/Harness-everything/compare/v1.3.2...v1.4.0) (2026-11-29)
 
 ### Features
