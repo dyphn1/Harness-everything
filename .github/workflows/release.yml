@@ -16,7 +16,7 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
-  id-token: write
+  id-token: none
 
 jobs:
   # Release publication waits for the full CI matrix and document governance.
@@ -29,6 +29,12 @@ jobs:
   release:
     needs: [gate, doc-governance]
     runs-on: ubuntu-latest
+    # Only the release job may request npm's publishing identity.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
     steps:
       - name: Checkout full release history
         uses: actions/checkout@v7
