@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.5.3](https://github.com/dyphn1/Harness-everything/compare/v1.5.2...v1.5.3) (2026-12-01)
+
+### Bug Fixes
+
+* **dispatch:** report cache-inclusive token budgets ([b8667c7](https://github.com/dyphn1/Harness-everything/commit/b8667c733958f8ec3e3763f1c77aa0721cb16db9)), closes [#466](https://github.com/dyphn1/Harness-everything/issues/466)
+
 ## [1.5.2](https://github.com/dyphn1/Harness-everything/compare/v1.5.1...v1.5.2) (2026-12-01)
 
 ### Bug Fixes
