@@ -5,6 +5,7 @@ class: lossy-cleanup
 title: "A worker told to drop CHANGELOG entries 'already listed' removed human-written notes that were only similar to generated lines"
 sites:
   - CHANGELOG.md
+  - "worker worktree cleanup (rm -rf .w)"
 violates: "Coordinator lossless check for content cleanup: every removed `* ` line must still exist verbatim."
 scope: in
 status: lesson
@@ -32,6 +33,15 @@ episodes:
         change: null
         review: coordinator
         result: "Removing merged worktrees with `git worktree remove` also deleted their git-excluded `.s1-work/` directories, which held four worker reports (D1, D2, H1, H3); only H2's report had been copied out. Full worker transcripts survived in the coordinator's packet logs and PR comments carry the summaries, so no evidence was lost, but the report files were. Lesson: copy excluded report directories to the packet store before removing a worktree"
+  - episode: 567-w3-worktree-rm-rf-dot-w
+    feature: "#567 H-layer W3 worktree cleanup"
+    date: 2026-11-29
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: coordinator
+        result: "`rm -rf .w` inside a worker worktree deleted a W3 report before it was copied out; retained C8 raw output was the only backup. Direct repeat of `448-456-worktree-remove-report-loss` (deleting git-excluded report directories before copying them to the packet store)."
 ---
 
 ## Cue
@@ -53,3 +63,4 @@ A second shape in the same class: disposal instead of fuzzy dedup. Removing merg
 ## Evidence
 
 - PR #423, issue #415 (CHANGELOG consolidation, 2026-11-10).
+- #567 (2026-11-29): `rm -rf .w` in a worker worktree deleted a W3 report before copy-out; retained C8 raw output was the only backup.

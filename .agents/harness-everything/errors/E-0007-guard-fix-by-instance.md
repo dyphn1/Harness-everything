@@ -10,6 +10,10 @@ sites:
   - harness-everything/scripts/system-one/provider.js
   - scripts/system-one-cycle/score.py
   - scripts/system-one-curves.js
+  - scripts/system-one-colab.js
+  - scripts/system-one-cycle/evaluate.js
+  - ci/mechanism-system-one-colab.test.js
+  - ci/mechanism-system-one-curves.test.js
 violates: "Advisor answer 18 section 1: \"an explicit task/requirement input intersecting it blocks the exclusion\" (only genuine inputs, not identity metadata, may block); and \"Broad/unknown selectors that may intersect are not evidence of disjointness.\" The record covers both false positives and false negatives in this input class."
 scope: in
 status: mechanism
@@ -146,6 +150,19 @@ episodes:
         change: "PR #559 commits `3b8b3710`, `000dbb16`, `0e488da1`"
         review: unknown
         result: "Remaining lexicon classes are tracked in #558 as owner-accepted known exceptions; no closing review is recorded, so the episode stays open."
+  - episode: 569-h-layer-consumer-inventory-gap
+    feature: "#567/#569 H-layer pipeline consumer suites (PR #569)"
+    date: 2026-11-30
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "PR #569 test runs after `35903ee5`"
+        result: "The pipeline commit (`35903ee5`) modified `scripts/system-one-colab.js`, `scripts/system-one-curves.js`, and `scripts/system-one-cycle/evaluate.js` without listing downstream consumer suites in the implementation packet: `ci/mechanism-system-one-colab.test.js` broke without a controlled layer fitter, and `ci/mechanism-system-one-curves.test.js` broke on the unlayered curves contract."
+      - round: 1
+        change: "Commits `41cab101` (controlled layer fitter fixture for colab launcher tests) and `2a4a9eed` (restore unlayered curves contract while enforcing layered provenance)"
+        review: "colab + curves mechanism suites and PR #569 merge (`64412f6d`)"
+        result: "Consumer suites and both unlayered/layered contracts pass; episode closed."
 ---
 
 ## Cue
@@ -181,3 +198,4 @@ Episode 552 adds: when the decision is a lexicon — prefixes, verbs, quote glyp
 - PR #494 (2026-11-20): inventory gaps fixed in `535c7ba6`, `b28c0c24`.
 - #553 (2026-11-27, E1 retirement): the advisor's round-5 plan missed the H1 qualification and preparation replays, surfaced at G1; advisor answer 6 and packet T1e (`0 DONE`). Packet D1's write-set missed the lifecycle doc tied to `ci/mechanism-2ax-doc-lifecycle.test.js`. Re-violation of the retirement-inventory lesson from episode 394-retirement-inventory.
 - #332 / #558 / PR #559 (2026-11-28): three consecutive #332 review rounds found unlisted negations, a verb that was both a stripped prefix and the only verb, then missing CJK quote glyphs; commits `3b8b3710`, `000dbb16`, `0e488da1`. Remaining classes tracked in #558.
+- #567 / PR #569 (2026-11-30): pipeline commit `35903ee5` omitted consumer suites from its packet inventory, breaking `ci/mechanism-system-one-colab.test.js` and the unlayered contract in `ci/mechanism-system-one-curves.test.js`; fixed in `41cab101` and `2a4a9eed`.
