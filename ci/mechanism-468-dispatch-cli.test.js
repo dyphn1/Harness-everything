@@ -43,6 +43,7 @@ const reports = path.join(fixtureRoot, 'reports with spaces');
 const runnerBin = path.join(fixtureRoot, 'runner bin');
 const openCodeOnlyBin = path.join(fixtureRoot, 'opencode only bin');
 const rawOverridePreload = path.join(fixtureRoot, 'raw-override.cjs');
+const usagePreload = path.join(fixtureRoot, 'usage-preload.cjs');
 const admissionPreload = path.join(fixtureRoot, 'admission-preload.cjs');
 const agyStubScript = path.join(fixtureRoot, 'agy-stub.cjs');
 const agyWinPreload = path.join(fixtureRoot, 'agy-win-preload.cjs');
@@ -251,6 +252,7 @@ function cliEnv(testCase, config = {}) {
     DISPATCH_FIXTURE_EXECUTION: config.execution || 'done',
   };
   const preloads = [];
+  preloads.push(`--require "${usagePreload.replace(/\\/g, '/')}"`);
   if (process.platform === 'win32') preloads.push(`--require "${agyWinPreload.replace(/\\/g, '/')}"`);
   if (config.rawOverride !== undefined) {
     env.DISPATCH_FIXTURE_RAW_OVERRIDE = config.rawOverride;
@@ -404,6 +406,7 @@ function runSuccessAndArgvMatch(runner, requestedModel = runner === 'codex' ? 'f
   const result = jsonResponse(cli([...args, '--json'], testCase, config), 0, 'DONE');
   assert.equal(result.runner, runner);
   assert.equal(result.model, model);
+  assert.ok(result.usage && Number.isSafeInteger(result.usage.totalTokens), 'successful structured runner telemetry is reported');
   assert.equal(fs.existsSync(testCase.scratch), true);
   assert.equal(fs.readFileSync(result.evidence.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
   const actualEvents = events(testCase);
@@ -458,6 +461,42 @@ if (
   };
 }
 `);
+fs.writeFileSync(usagePreload, `'use strict';
+const path = require('node:path');
+const originalWrite = process.stdout.write.bind(process.stdout);
+const script = path.basename(process.argv[1] || '');
+const runner = script === 'exec' ? 'codex' : script === 'run' ? 'opencode' : script === path.basename(${JSON.stringify(agyStubScript)}) ? 'agy' : null;
+const args = process.argv.slice(2);
+const phase = args.includes('Reply with the single word READY') ? 'readiness' : 'execution';
+if (runner && phase === 'execution') {
+  const structured = runner === 'codex' ? args.includes('--json') : runner === 'opencode' ? args.includes('--format') : args.includes('--output-format');
+  const option = runner === 'codex' ? null : args[args.indexOf(runner === 'opencode' ? '--format' : '--output-format') + 1];
+  if (structured && (runner === 'codex' || option === (runner === 'opencode' ? 'json' : 'json'))) {
+    const supplied = process.env.DISPATCH_FIXTURE_USAGE;
+    let source = null;
+    try { source = supplied ? JSON.parse(supplied) : null; } catch {}
+    process.stdout.write = function (chunk, ...rest) {
+      if (!String(chunk).includes('fixture child output')) return originalWrite(chunk, ...rest);
+      if (supplied === 'missing') return originalWrite('', ...rest);
+      if (typeof supplied === 'string' && supplied.startsWith('prose ')) return originalWrite(supplied.slice(6) + '\\n', ...rest);
+      if (runner === 'codex') {
+        const usage = source || { input_tokens: 10, cached_input_tokens: 8, output_tokens: 4 };
+        return originalWrite(JSON.stringify({ type: 'turn.completed', usage }) + '\\n', ...rest);
+      }
+      if (runner === 'opencode') {
+        const totals = source?.totals || [21, 14];
+        const lines = totals.map((total, index) => {
+          const cacheWrite = source?.cacheWrite || 0;
+          return JSON.stringify({ type: 'step_finish', part: { id: 'fixture-step-' + index, reason: index === totals.length - 1 ? 'stop' : 'tool-calls', type: 'step-finish', tokens: { total, input: 1, output: 1, reasoning: 0, cache: { read: Math.max(0, total - 2 - cacheWrite), write: cacheWrite } } } });
+        });
+        return originalWrite(lines.join('\\n') + '\\n', ...rest);
+      }
+      const usage = source || { input_tokens: 10, output_tokens: 2, thinking_tokens: 1, cache_read_tokens: 8, total_tokens: 12 };
+      return originalWrite(JSON.stringify({ status: 'SUCCESS', response: '', usage }) + '\\n', ...rest);
+    };
+  }
+}
+`);
 fs.writeFileSync(admissionPreload, `'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -502,6 +541,58 @@ fs.mkdirSync(path.join(fixtureRoot, `${path.basename(worktree)}-sibling`));
 fs.symlinkSync(repositoryParent, symlinkedParent, process.platform === 'win32' ? 'junction' : 'dir');
 
 try {
+  check('468 token usage counts cached input once and marks only totals strictly above 30M', () => {
+    const runUsage = (telemetry, label) => {
+      const testCase = makeCase(`usage ${label}`);
+      const usageText = typeof telemetry === 'string' ? telemetry : JSON.stringify(telemetry);
+      const result = jsonResponse(cli([...argsFor(testCase, 'codex'), '--json'], testCase, { extraEnv: { DISPATCH_FIXTURE_USAGE: usageText } }), 0, 'DONE');
+      return { testCase, result };
+    };
+    assert.deepEqual(runUsage({ input_tokens: 29_999_999, cached_input_tokens: 12_000_000, output_tokens: 0 }, 'below').result.usage, { totalTokens: 29_999_999 });
+    assert.deepEqual(runUsage({ input_tokens: 30_000_000, cached_input_tokens: 15_000_000, output_tokens: 0 }, 'exact').result.usage, { totalTokens: 30_000_000 });
+    const above = runUsage({ input_tokens: 30_000_000, cached_input_tokens: 10_000_000, output_tokens: 1 }, 'above');
+    assert.deepEqual(above.result.usage, { totalTokens: 30_000_001, mark: 'OVER-BUDGET' });
+    assert.equal(runUsage('prose tokens used: 30000001', 'unknown').result.usage, null);
+    assert.equal(runUsage('missing', 'missing').result.usage, null);
+    assert.equal(runUsage({ input_tokens: 0, cached_input_tokens: 0, output_tokens: 0 }, 'codex default fallback').result.usage, null);
+    assert.equal(events(above.testCase).length, 2, 'the advisory must not change lifecycle calls');
+  });
+
+  check('468 structured usage controls: Codex, OpenCode, malformed and prose telemetry', () => {
+    const codex = makeCase('Codex cache-inclusive usage');
+    assert.deepEqual(jsonResponse(cli([...argsFor(codex, 'codex'), '--json'], codex, { extraEnv: { DISPATCH_FIXTURE_USAGE: JSON.stringify({ input_tokens: 10, cached_input_tokens: 8, output_tokens: 4 }) } }), 0, 'DONE').usage, { totalTokens: 14 });
+    const opencode = makeCase('OpenCode cache-inclusive usage');
+    assert.deepEqual(jsonResponse(cli([...argsFor(opencode, 'opencode'), '--json'], opencode, { extraEnv: { DISPATCH_FIXTURE_USAGE: JSON.stringify({ totals: [21, 14] }) } }), 0, 'DONE').usage, { totalTokens: 35 });
+    const opencodeCacheWrite = makeCase('OpenCode cache-write usage unknown');
+    assert.equal(jsonResponse(cli([...argsFor(opencodeCacheWrite, 'opencode'), '--json'], opencodeCacheWrite, { extraEnv: { DISPATCH_FIXTURE_USAGE: JSON.stringify({ totals: [21], cacheWrite: 3 }) } }), 0, 'DONE').usage, null);
+    const malformed = makeCase('malformed usage');
+    assert.equal(jsonResponse(cli([...argsFor(malformed, 'codex'), '--json'], malformed, { extraEnv: { DISPATCH_FIXTURE_USAGE: '{"input_tokens":"30M"}' } }), 0, 'DONE').usage, null);
+    const prose = makeCase('prose usage');
+    assert.equal(jsonResponse(cli([...argsFor(prose, 'opencode'), '--json'], prose, { extraEnv: { DISPATCH_FIXTURE_USAGE: 'prose tokens used: 30000001' } }), 0, 'DONE').usage, null);
+  });
+
+  check('468 human DONE prints the cache-inclusive total without changing exit or report status', () => {
+    const testCase = makeCase('human token usage');
+    const result = cli(argsFor(testCase, 'codex'), testCase, { extraEnv: { DISPATCH_FIXTURE_USAGE: JSON.stringify({ input_tokens: 10, cached_input_tokens: 8, output_tokens: 4 }) } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /total tokens incl\. cache: 14/);
+    assert.ok(fs.readFileSync(testCase.report, 'utf8').endsWith('STATUS: DONE\n'));
+  });
+  check('468 completed telemetry is retained when a valid BLOCKED report is delivered', () => {
+    const telemetry = { input_tokens: 30_000_000, cached_input_tokens: 12_000_000, output_tokens: 1 };
+    const doneCase = makeCase('done report with same usage');
+    const done = jsonResponse(cli([...argsFor(doneCase, 'codex'), '--json'], doneCase, {
+      extraEnv: { DISPATCH_FIXTURE_USAGE: JSON.stringify(telemetry) },
+    }), 0, 'DONE');
+    const testCase = makeCase('blocked report with usage');
+    const response = jsonResponse(cli([...argsFor(testCase, 'codex'), '--json'], testCase, {
+      execution: 'blocked',
+      extraEnv: { DISPATCH_FIXTURE_USAGE: JSON.stringify(telemetry) },
+    }), 17, 'WORKER_BLOCKED');
+    assert.deepEqual(done.usage, { totalTokens: 30_000_001, mark: 'OVER-BUDGET' });
+    assert.deepEqual(response.usage, done.usage);
+    assert.match(response.message, /valid BLOCKED report/);
+  });
   check('HELP human and JSON', () => {
     const testCase = makeCase('help');
     const human = cli(['--help'], testCase);
@@ -758,6 +849,7 @@ try {
     check(`${runner} execution failure -> RUN_FAILED with no retry/fallback`, () => {
       const testCase = makeCase(`${runner} run failed`);
       const response = jsonResponse(cli([...argsFor(testCase, runner), '--json'], testCase, { execution: 'exit-failure' }), 15, 'RUN_FAILED');
+      assert.equal(response.usage, null, 'failed telemetry is unknown');
       const actualEvents = events(testCase);
       assert.equal(actualEvents.length, 2);
       assert.ok(actualEvents.every(event => event.runner === runner));
@@ -767,9 +859,10 @@ try {
 
     check(`${runner} execution timeout -> RUN_TIMEOUT and child exited`, () => {
       const testCase = makeCase(`${runner} run timeout`);
-      jsonResponse(cli([...argsFor(testCase, runner), '--json'], testCase, {
+      const response = jsonResponse(cli([...argsFor(testCase, runner), '--json'], testCase, {
         execution: 'timeout', testTimeoutMs: 300, outerTimeoutMs: 5000,
       }), 15, 'RUN_TIMEOUT');
+      assert.equal(response.usage, null, 'interrupted telemetry is unknown');
       const actualEvents = events(testCase);
       assert.equal(actualEvents.length, 2);
       assert.ok(actualEvents.every(event => event.runner === runner));
@@ -1395,7 +1488,7 @@ try {
       '--report', testCase.reportRel,
     ];
   }
-  function assertAgyArgv(argv, model, prompt, timeoutSeconds) {
+  function assertAgyArgv(argv, model, prompt, timeoutSeconds, structured = false) {
     assert.deepEqual(argv, [
       '-p', prompt,
       '--model', model,
@@ -1403,6 +1496,7 @@ try {
       '--sandbox',
       '--settings', agySettings,
       '--print-timeout', `${timeoutSeconds}s`,
+      ...(structured ? ['--output-format', 'json'] : []),
     ]);
   }
   function assertAgyEvent(event, testCase, phase, model = 'gemini-4-neon-medium') {
@@ -1414,7 +1508,7 @@ try {
     const expectedPrompt = phase === 'readiness'
       ? 'Reply with the single word READY'
       : `Execute the packet at ${testCase.packetRel} and write the complete report to ${testCase.reportRel}. Use only paths relative to the current directory.`;
-    assertAgyArgv(event.args, model, expectedPrompt, phase === 'readiness' ? 120 : 2700);
+    assertAgyArgv(event.args, model, expectedPrompt, phase === 'readiness' ? 120 : 2700, phase === 'execution');
     if (phase === 'execution') {
       assert.equal(expectedPrompt.includes(worktree), false, 'agy prompt must use cwd-relative paths');
     }
@@ -1430,7 +1524,7 @@ try {
     assertSameCanonicalPath(dryRun.cwd, worktree);
     assert.equal(dryRun.argv[0], 'agy');
     const expectedPrompt = `Execute the packet at ${testCase.packetRel} and write the complete report to ${testCase.reportRel}. Use only paths relative to the current directory.`;
-    assertAgyArgv(dryRun.argv.slice(1), 'gemini-4-neon-medium', expectedPrompt, 2700);
+    assertAgyArgv(dryRun.argv.slice(1), 'gemini-4-neon-medium', expectedPrompt, 2700, true);
     assertNoRunner(testCase);
     assertNoScratchOrReport(testCase);
 
@@ -1439,6 +1533,7 @@ try {
     assert.equal(response.runner, 'agy');
     assert.equal(response.model, 'gemini-4-neon-medium');
     assert.equal(response.sandbox, 'requested');
+    assert.deepEqual(response.usage, { totalTokens: 12 });
     assert.equal(fs.readFileSync(response.evidence.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
     const actualEvents = events(testCase);
     assert.equal(actualEvents.length, 2, 'one readiness and one execution');
