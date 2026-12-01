@@ -120,10 +120,20 @@ def _validate_layer(layer, stage, options):
             or not isinstance(layer.get('fit'), dict)):
         _format_error()
     fit = layer['fit']
-    if (set(fit) != {'candidate', 'heldOutRows', 'nll', 'baseNll', 'oof'}
+    legacy_fit_keys = {'candidate', 'heldOutRows', 'nll', 'baseNll', 'oof'}
+    evidence_keys = {'fitNll', 'fitNllSource', 'baseFitNll', 'baseFitNllSource', 'oofNll', 'oofNllSource'}
+    if (set(fit) not in (legacy_fit_keys, legacy_fit_keys | evidence_keys)
             or not isinstance(fit['candidate'], str) or not fit['candidate']
             or not _positive_int(fit['heldOutRows']) or not _finite_number(fit['nll'])
             or not _finite_number(fit['baseNll']) or not isinstance(fit['oof'], bool)):
+        _format_error()
+    if evidence_keys.issubset(fit) and (
+            not _finite_number(fit['fitNll']) or fit['fitNll'] != fit['nll']
+            or fit['fitNllSource'] != 'full-validation-recipe-selection'
+            or not _finite_number(fit['baseFitNll']) or fit['baseFitNll'] != fit['baseNll']
+            or fit['baseFitNllSource'] != 'full-validation-base-scores'
+            or not _finite_number(fit['oofNll'])
+            or fit['oofNllSource'] != 'two-fold-cross-fit-validation'):
         _format_error()
     bias = layer.get('bias')
     if bias is not None and (not isinstance(bias, list) or len(bias) != width

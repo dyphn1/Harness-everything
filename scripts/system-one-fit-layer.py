@@ -58,6 +58,14 @@ def row_nll(rows, predictions, task):
     return loss / len(rows)
 
 
+def nll_evidence(selected, rows, oof_predictions, task):
+    """Name recipe-selection loss separately from cross-fit validation loss."""
+    return {'fitNll': selected['nll'], 'fitNllSource': 'full-validation-recipe-selection',
+            'baseFitNll': selected['baseNll'], 'baseFitNllSource': 'full-validation-base-scores',
+            'oofNll': row_nll(rows, oof_predictions, task),
+            'oofNllSource': 'two-fold-cross-fit-validation'}
+
+
 def _layered_scores(logits, row, task, recipe, knn, layer_api, neighbor_distribution=None):
     q = layer_api.transform(logits, task, recipe['temperature'], recipe['bias'])
     if recipe['alpha']:
@@ -318,6 +326,7 @@ def fit_layer(run_dir, data_dir, task, holdout):
     neighbor_distributions = precompute_knn(rows, task, knn, logits_by_id)
     recipes, oof = cross_fit(rows, logits_by_id, task, knn, layer_api, fit_temp_bias, neighbor_distributions)
     final = select_recipe(rows, logits_by_id, task, knn, layer_api, fit_temp_bias, neighbor_distributions)
+    evidence = nll_evidence(final, rows, oof, task)
     output_rows = score_rows(rows, report['catalog'], task, oof)
     output = Path(run_dir)
     write_private(output / 'val-scores-layered.jsonl', ''.join(json.dumps(row, separators=(',', ':')) + '\n' for row in output_rows))
@@ -329,6 +338,7 @@ def fit_layer(run_dir, data_dir, task, holdout):
                'validationIds': [row['id'] for row in rows], 'folds': recipes,
                'candidate': final['candidate'], 'temperature': final['temperature'], 'alpha': final['alpha'],
                'baseNll': final['baseNll'], 'selectedNll': final['nll'],
+               **evidence,
                'oofScoreSpace': oof_score_space(final['candidate'])}
     if final['candidate'] == 'keep-base':
         for filename in ('layer.json', 'val-scores-layered.jsonl'):
@@ -341,7 +351,7 @@ def fit_layer(run_dir, data_dir, task, holdout):
              'temperature': final['temperature'], 'bias': final['bias'], 'alpha': final['alpha'],
              'k': 15, 'ngrams': [3, 4, 5], 'maxChars': 2000, 'index': index,
              'fit': {'candidate': final['candidate'], 'heldOutRows': len(rows), 'nll': final['nll'],
-                     'baseNll': final['baseNll'], 'oof': True}}
+                     'baseNll': final['baseNll'], 'oof': True, **evidence}}
     write_private(output / 'layer.json', json.dumps(layer, separators=(',', ':')) + '\n')
     outcome['outcome'] = 'layer'
     outcome['layerSha256'] = trainer.sha256_file(output / 'layer.json')
