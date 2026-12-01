@@ -32,6 +32,15 @@ episodes:
         change: "Coordinator salvaged the three diffs instead of re-dispatching fresh: it re-ran the affected suites and controls itself. This is a recorded deviation from the re-dispatch rule."
         review: "stage-1 independent review covers P2b; no review is stated for T2-S and T2-P"
         result: "PR #556 merged as `7e7a2cfb`"
+  - episode: 438-audit-one-shot-overrun
+    feature: "#438 30-day usage audit"
+    date: unknown
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "#438 usage audit, finding 4"
+        result: "The audit recorded a one-shot that ran 155 minutes and used 151M tokens. The exact packet, dispatch date, original scope and recovery are unknown."
 ---
 
 ## Cue
@@ -53,6 +62,8 @@ Effort matters too. Test-move and test-edit packets run on gpt-6-luna at effort 
 - PR #448 (D1 packet, about 60 minutes).
 - The 45-minute one-shot threshold was set 2026-11-13 (coordinator packet-store evidence; no PR or commit carries it).
 - #553 (2026-11-27/28, PR #556 merged as `7e7a2cfb`): `RUN_TIMEOUT` on xhigh test-move packets P2b, T2-S and T2-P; same-shape high packets T3-Capture and G3fix finished `0 DONE`; the three diffs were salvaged by the coordinator.
+
+- [#438 finding 4](https://github.com/dyphn1/Harness-everything/issues/438) records an earlier one-shot overrun. The audit does not establish that the later 45-minute threshold applied at dispatch. [#466](https://github.com/dyphn1/Harness-everything/issues/466#issuecomment-7312014880) tracks the remaining budget feedback separately.
 
 ## Classification note
 
