@@ -67,6 +67,56 @@ test('S1-I01 local install copies the manifest-shaped checkpoint without activat
   } finally { remove(root, home); }
 });
 
+test('443 R4: cycle, publish, install, manifest and both runtimes agree on version IDs', t => {
+  const root = tempDir('harness-s1-version-repo-');
+  const home = tempDir('harness-s1-version-home-');
+  t.after(() => remove(root, home));
+  const { validateVersion, publishVersion } = require('../scripts/system-one-cycle/package');
+  const adapterDir = path.dirname(script);
+  const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const activeFile = path.join(home, 'active.json');
+  const loadAdapter = () => spawnSync(python, ['-B', '-c',
+    "import sys; sys.path.insert(0,sys.argv[2]); import cua_adapter; b=cua_adapter.load_active_bundle(sys.argv[1], scorer_loader=lambda *_: (lambda _r: [], {})); print(b['version'])",
+    activeFile, adapterDir], { encoding: 'utf8' });
+  const env = { ...process.env, HARNESS_SYSTEM_ONE_HOME: home };
+  const version = 's1-2026-12';
+  const source = makeRepo(root, version, '.safetensors');
+  const manifestFile = path.join(source, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  const installed = install.installVersion(root, version, home);
+  const pointer = install.activate(version, home);
+  assert.equal(validateVersion(version), version);
+  assert.equal(validateVersionManifest(manifest).version, version);
+  assert.equal(readActive(env)?.version, version);
+  const live = loadAdapter();
+  assert.equal(live.status, 0, live.stderr);
+  assert.equal(live.stdout.trim(), version);
+  assert.equal(validateVersion('v' + '1'.repeat(79)).length, 80);
+
+  for (const invalid of ['S1-2026-12', 'v' + '1'.repeat(80), '', '../model', 'a/b', 'a\\b', '.hidden', 'v1\n']) {
+    const witness = JSON.stringify(invalid);
+    assert.throws(() => validateVersion(invalid), /invalid --version/, witness);
+    assert.throws(() => publishVersion({ dataDir: root, version: invalid }), /invalid --version/, witness);
+    assert.throws(() => install.installVersion(root, invalid, home), /invalid-version/, witness);
+    assert.throws(() => install.activate(invalid, home), /invalid-version/, witness);
+    assert.throws(() => validateVersionManifest({ ...manifest, version: invalid }), /invalid-manifest/, witness);
+    assert.deepEqual(JSON.parse(fs.readFileSync(activeFile)), pointer, witness);
+
+    // A previous version does not participate in manifest validation.
+    for (const field of ['previous', 'version']) {
+      fs.writeFileSync(activeFile, JSON.stringify({ ...pointer, [field]: invalid }));
+      assert.throws(() => install.readActive(home), /invalid-active-pointer/, witness);
+      assert.equal(readActive(env), null, witness);
+      const rejected = loadAdapter();
+      assert.equal(rejected.error, undefined);
+      assert.equal(rejected.status, 1, witness);
+      assert.match(rejected.stderr, /ValueError: active-pointer/, witness);
+    }
+    fs.writeFileSync(activeFile, JSON.stringify(pointer));
+  }
+  assert.equal(readActive(env)?.dir, installed.dir);
+});
+
 test('S1-I02 install rejects a tampered stage hash before copying any version', () => {
   const root = tempDir('harness-s1-repo-'); const home = tempDir('harness-s1-home-');
   try {

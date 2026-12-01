@@ -7,7 +7,7 @@ const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { PINNED_CUA_S1_REVISION } = require('./provider');
-const { STAGES, validateVersionManifest } = require('./manifest');
+const { STAGES, validVersion, validateVersionManifest } = require('./manifest');
 
 const PINS = Object.freeze({
   cuaS1Revision: PINNED_CUA_S1_REVISION,
@@ -23,10 +23,6 @@ const versionDir = (dir, version) => path.join(path.resolve(dir), 'versions', ve
 const activePath = dir => path.join(path.resolve(dir), 'active.json');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-function validVersion(version) {
-  return typeof version === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(version)
-    && version !== '.' && version !== '..';
-}
 function assertVersion(version) {
   if (!validVersion(version)) throw new Error('invalid-version: use a single safe version id');
 }

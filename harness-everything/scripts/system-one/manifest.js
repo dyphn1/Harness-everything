@@ -6,10 +6,14 @@ const path = require('node:path');
 const STAGES = ['validity', 'intent', 'tier'];
 const SAFE_ID = /^[a-z0-9._-]{1,80}$/;
 const HASH = /^[a-f0-9]{64}$/;
-const VERSION = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const VERSION = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 const SAFE_PATH_PART = /^[A-Za-z0-9._-]+$/;
 const exact = (value, keys) => value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+
+function validVersion(version) {
+  return typeof version === 'string' && VERSION.test(version);
+}
 
 function safeRelative(value) {
   return typeof value === 'string' && value.length > 0 && !value.includes('\\')
@@ -20,7 +24,7 @@ function safeRelative(value) {
 function validateVersionManifest(manifest, expectedVersion) {
   const fail = detail => { throw new TypeError(`invalid-manifest: ${detail}`); };
   if (!exact(manifest, ['schemaVersion', 'version', 'createdAt', 'stages', 'evaluation'])
-      || manifest.schemaVersion !== 1 || typeof manifest.version !== 'string' || !VERSION.test(manifest.version)
+      || manifest.schemaVersion !== 1 || !validVersion(manifest.version)
       || (expectedVersion !== undefined && manifest.version !== expectedVersion)
       || typeof manifest.createdAt !== 'string' || !Number.isFinite(Date.parse(manifest.createdAt))
       || !exact(manifest.stages, STAGES)
@@ -63,4 +67,4 @@ if (require.main === module) {
   } catch (_) { process.exitCode = 1; }
 }
 
-module.exports = { STAGES, validateVersionManifest };
+module.exports = { STAGES, validVersion, validateVersionManifest };

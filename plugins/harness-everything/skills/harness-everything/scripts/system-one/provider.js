@@ -5,7 +5,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { createRequest, validateRequest, validateResponse } = require('./contract');
-const { STAGES, validateVersionManifest } = require('./manifest');
+const { STAGES, validVersion, validateVersionManifest } = require('./manifest');
 // Upstream cua_s1 source revision documented in docs/system-one-routing.md.
 const PINNED_CUA_S1_REVISION = 'b7f7e2d8714609853a29c7d049140bc46aec0954';
 const ADAPTER = path.join(__dirname, 'cua_adapter.py');
@@ -18,7 +18,6 @@ const adapterName = value => typeof value === 'string' && /^[a-z][a-z0-9_-]{0,63
 // Thresholds calibrated on validation for this checkpoint (docs/system-one-training.md).
 const inRange = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const LIVE_STAGES = STAGES;
-const SAFE_ID = /^[a-z0-9._-]{1,80}$/;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const MAX_LAYER_BYTES = 32 * 1024 * 1024;
 // secondaryThreshold is optional and belongs to intent checkpoints (docs/system-one-intent.md#scoring).
@@ -141,9 +140,9 @@ function readActive(env = process.env) {
     if (!pointerStat.isFile() || pointerStat.isSymbolicLink() || pointerStat.size > 65536) return null;
     const pointer = JSON.parse(fs.readFileSync(pointerPath, 'utf8'));
     if (!exact(pointer, ['schemaVersion', 'version', 'dir', 'previous', 'activatedAt']) || pointer.schemaVersion !== 1
-      || typeof pointer.version !== 'string' || !SAFE_ID.test(pointer.version)
+      || !validVersion(pointer.version)
       || typeof pointer.dir !== 'string' || !path.isAbsolute(pointer.dir)
-      || !(pointer.previous === null || (typeof pointer.previous === 'string' && SAFE_ID.test(pointer.previous)))
+      || !(pointer.previous === null || validVersion(pointer.previous))
       || typeof pointer.activatedAt !== 'string' || !Number.isFinite(Date.parse(pointer.activatedAt))) return null;
     const dir = pointer.dir;
     const dirStat = fs.lstatSync(dir);

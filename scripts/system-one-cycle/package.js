@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { REPO, dataPath, writeJson, assertPrivateDataDir } = require('./common');
 const { TASKS, validateFitStage } = require('./train');
-const { validateVersionManifest } = require('../../harness-everything/scripts/system-one/manifest');
+const { validVersion, validateVersionManifest } = require('../../harness-everything/scripts/system-one/manifest');
 
 function trainerCatalogs() {
   const trainer = path.join(REPO, 'scripts', 'system-one-train.py');
@@ -27,7 +27,7 @@ function trainerCatalogs() {
 }
 
 function validateVersion(version) {
-  if (typeof version !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(version)) throw new Error('invalid --version');
+  if (!validVersion(version)) throw new Error('invalid --version');
   return version;
 }
 
