@@ -1,0 +1,362 @@
+{
+  "counts": {
+    "records": 40,
+    "comparableRecords": 40,
+    "linkedRecords": 24,
+    "candidates": 491,
+    "unmatchedCandidates": 454
+  },
+  "rates": {
+    "recallAll": 0.6,
+    "recallComparable": 0.6,
+    "unmatchedShare": 0.924643584521385
+  },
+  "metricNote": "Path overlap is a proxy and may link distinct lessons. Both recall rates are path-linked proxies: recall (all) = linked records / all records; recall (comparable) = linked records / comparable records.",
+  "nonComparable": [],
+  "linked": [
+    {
+      "id": "E-0001",
+      "candidateIds": [
+        "0d8fb6a7bf45e78c3c95",
+        "0e8d483036fcef2b2c3f",
+        "18a16e2b5104bf2842b1",
+        "19299b495f3060b2a1b5",
+        "568326771769a0e66283",
+        "beeb0fa4e47a37509580",
+        "cec582a68ebe2662f2ec",
+        "dad0319518f75287882e",
+        "f5083ff96b52ea5cf7fe"
+      ]
+    },
+    {
+      "id": "E-0004",
+      "candidateIds": [
+        "f29059c6f169a975ab0c"
+      ]
+    },
+    {
+      "id": "E-0005",
+      "candidateIds": [
+        "50ffd71f8ff5182e630b",
+        "9da2bae6b84ba193e58b",
+        "beeb0fa4e47a37509580",
+        "dad0319518f75287882e"
+      ]
+    },
+    {
+      "id": "E-0006",
+      "candidateIds": [
+        "568326771769a0e66283",
+        "dad0319518f75287882e"
+      ]
+    },
+    {
+      "id": "E-0007",
+      "candidateIds": [
+        "0e8d483036fcef2b2c3f",
+        "18a16e2b5104bf2842b1",
+        "19299b495f3060b2a1b5",
+        "c984088a317ec58c3de8",
+        "cec582a68ebe2662f2ec"
+      ]
+    },
+    {
+      "id": "E-0008",
+      "candidateIds": [
+        "478a08b6ba1dc1cf50d1",
+        "bb265ffb9623ec0c0c9b"
+      ]
+    },
+    {
+      "id": "E-0010",
+      "candidateIds": [
+        "dad0319518f75287882e",
+        "f59dbcbe74b09d1e0b83"
+      ]
+    },
+    {
+      "id": "E-0011",
+      "candidateIds": [
+        "45d051e778e4a8dd8708",
+        "bb265ffb9623ec0c0c9b",
+        "e61a37c27572f5069b29"
+      ]
+    },
+    {
+      "id": "E-0014",
+      "candidateIds": [
+        "66f2334c65ca13a1899b"
+      ]
+    },
+    {
+      "id": "E-0015",
+      "candidateIds": [
+        "6f2e567c16cebeef896b"
+      ]
+    },
+    {
+      "id": "E-0017",
+      "candidateIds": [
+        "0d8fb6a7bf45e78c3c95",
+        "18923aff28a428349b6e"
+      ]
+    },
+    {
+      "id": "E-0018",
+      "candidateIds": [
+        "6d6e5944548fb0a96f50",
+        "ea22454abf935abdce79"
+      ]
+    },
+    {
+      "id": "E-0019",
+      "candidateIds": [
+        "69914bbebe41099cc716"
+      ]
+    },
+    {
+      "id": "E-0021",
+      "candidateIds": [
+        "8d81d2f7975d9a52cb38",
+        "aa89e5143ab82b6916d4"
+      ]
+    },
+    {
+      "id": "E-0025",
+      "candidateIds": [
+        "62cfa74becdfe79f89b5",
+        "8afe795a6a7d81c18d15"
+      ]
+    },
+    {
+      "id": "E-0026",
+      "candidateIds": [
+        "66f2334c65ca13a1899b"
+      ]
+    },
+    {
+      "id": "E-0027",
+      "candidateIds": [
+        "78ce8199ae9a54ce3a89",
+        "9160683c3b0e52c21e10"
+      ]
+    },
+    {
+      "id": "E-0028",
+      "candidateIds": [
+        "769ae9a677bb8cb8e5c7",
+        "9160683c3b0e52c21e10"
+      ]
+    },
+    {
+      "id": "E-0029",
+      "candidateIds": [
+        "568326771769a0e66283"
+      ]
+    },
+    {
+      "id": "E-0030",
+      "candidateIds": [
+        "78ce8199ae9a54ce3a89"
+      ]
+    },
+    {
+      "id": "E-0033",
+      "candidateIds": [
+        "8e9585a2d2ddb90bb769"
+      ]
+    },
+    {
+      "id": "E-0035",
+      "candidateIds": [
+        "386a78eb2d1d0e58841d"
+      ]
+    },
+    {
+      "id": "E-0039",
+      "candidateIds": [
+        "055836a9c30358b7503c",
+        "2e48cfde98f29907f3d1",
+        "8f27b2886d3afaeca0bd"
+      ]
+    },
+    {
+      "id": "E-0040",
+      "candidateIds": [
+        "1bb5aa9a88d4e590ff82"
+      ]
+    }
+  ],
+  "unlinked": [
+    "E-0002",
+    "E-0003",
+    "E-0009",
+    "E-0012",
+    "E-0013",
+    "E-0016",
+    "E-0020",
+    "E-0022",
+    "E-0023",
+    "E-0024",
+    "E-0031",
+    "E-0032",
+    "E-0034",
+    "E-0036",
+    "E-0037",
+    "E-0038"
+  ],
+  "sharedPathHits": [
+    {
+      "site": "CHANGELOG.md",
+      "recordIds": [
+        "E-0014",
+        "E-0026"
+      ],
+      "candidateIds": [
+        "66f2334c65ca13a1899b"
+      ]
+    },
+    {
+      "site": "ci/mechanism-468-dispatch-cli.test.js",
+      "recordIds": [
+        "E-0027",
+        "E-0028"
+      ],
+      "candidateIds": [
+        "9160683c3b0e52c21e10"
+      ]
+    },
+    {
+      "site": "ci/mechanism-e1-dependency-artifact-scope.test.js",
+      "recordIds": [
+        "E-0008",
+        "E-0011"
+      ],
+      "candidateIds": [
+        "bb265ffb9623ec0c0c9b"
+      ]
+    },
+    {
+      "site": "harness-everything/scripts/system-one/provider.js",
+      "recordIds": [
+        "E-0001",
+        "E-0007"
+      ],
+      "candidateIds": [
+        "cec582a68ebe2662f2ec"
+      ]
+    },
+    {
+      "site": "hooks/scripts/lib/doc-reconciliation-pilot.js",
+      "recordIds": [
+        "E-0001",
+        "E-0005"
+      ],
+      "candidateIds": [
+        "beeb0fa4e47a37509580"
+      ]
+    },
+    {
+      "site": "hooks/scripts/lib/doc-reconciliation-provider.js",
+      "recordIds": [
+        "E-0001",
+        "E-0005",
+        "E-0006",
+        "E-0010"
+      ],
+      "candidateIds": [
+        "dad0319518f75287882e"
+      ]
+    },
+    {
+      "site": "opencode-plugin/index.mjs",
+      "recordIds": [
+        "E-0001",
+        "E-0006",
+        "E-0029"
+      ],
+      "candidateIds": [
+        "568326771769a0e66283"
+      ]
+    },
+    {
+      "site": "scripts/dispatch.js",
+      "recordIds": [
+        "E-0027",
+        "E-0030"
+      ],
+      "candidateIds": [
+        "78ce8199ae9a54ce3a89"
+      ]
+    },
+    {
+      "site": "scripts/system-one-curves.js",
+      "recordIds": [
+        "E-0001",
+        "E-0007"
+      ],
+      "candidateIds": [
+        "0e8d483036fcef2b2c3f"
+      ]
+    },
+    {
+      "site": "scripts/system-one-cycle/package.js",
+      "recordIds": [
+        "E-0001",
+        "E-0007"
+      ],
+      "candidateIds": [
+        "18a16e2b5104bf2842b1"
+      ]
+    },
+    {
+      "site": "scripts/system-one-cycle/score.py",
+      "recordIds": [
+        "E-0001",
+        "E-0007"
+      ],
+      "candidateIds": [
+        "19299b495f3060b2a1b5"
+      ]
+    },
+    {
+      "site": "scripts/system-one-train.py",
+      "recordIds": [
+        "E-0001",
+        "E-0017"
+      ],
+      "candidateIds": [
+        "0d8fb6a7bf45e78c3c95"
+      ]
+    }
+  ],
+  "labelled": {
+    "schemaVersion": 1,
+    "reportSha256": "b70289fa09c00402b7ce211a18f2e338fba078ac545d75ced98f8142e527a6c0",
+    "repoSha": "d0fba682ad062ca294e10a3d1c6b6392e39f52ce",
+    "counts": {
+      "labelled": 30,
+      "decided": 30,
+      "truePositiveExisting": 4,
+      "truePositiveNew": 3,
+      "falsePositive": 23,
+      "uncertain": 0,
+      "unlabelled": 461
+    },
+    "rates": {
+      "coverage": 0.06109979633401222,
+      "precision": 0.23333333333333334,
+      "falsePositiveShare": 0.7666666666666667,
+      "falseLinkShare": 0.8888888888888888
+    },
+    "pathLinkAudit": {
+      "totalPathPairs": 52,
+      "auditedPairs": 18,
+      "truePairs": 2,
+      "falsePairs": 16,
+      "uncertainPairs": 0,
+      "unlabelledPairs": 34,
+      "falseLinkShare": 0.8888888888888888
+    }
+  }
+}

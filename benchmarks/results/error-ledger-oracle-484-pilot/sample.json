@@ -1,0 +1,215 @@
+{
+  "seed": 484,
+  "method": "proportional largest-remainder allocation per link group (15 path-linked, 15 unmatched); deterministic SHA-256(seed:stratum:candidateId) ranking within each stratum",
+  "reportPath": "candidates.json",
+  "reportSha256": "b70289fa09c00402b7ce211a18f2e338fba078ac545d75ced98f8142e527a6c0",
+  "populationTotal": 491,
+  "sampleTotal": 30,
+  "strata": [
+    {
+      "stratum": "path-linked × git",
+      "population": 33,
+      "sampled": 13
+    },
+    {
+      "stratum": "path-linked × doc",
+      "population": 4,
+      "sampled": 2
+    },
+    {
+      "stratum": "unmatched × git",
+      "population": 357,
+      "sampled": 12
+    },
+    {
+      "stratum": "unmatched × doc",
+      "population": 97,
+      "sampled": 3
+    }
+  ],
+  "selected": [
+    {
+      "candidateId": "45d051e778e4a8dd8708",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0011"
+      ]
+    },
+    {
+      "candidateId": "478a08b6ba1dc1cf50d1",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0008"
+      ]
+    },
+    {
+      "candidateId": "62cfa74becdfe79f89b5",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0025"
+      ]
+    },
+    {
+      "candidateId": "69914bbebe41099cc716",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0019"
+      ]
+    },
+    {
+      "candidateId": "6d6e5944548fb0a96f50",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0018"
+      ]
+    },
+    {
+      "candidateId": "6f2e567c16cebeef896b",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0015"
+      ]
+    },
+    {
+      "candidateId": "78ce8199ae9a54ce3a89",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0027",
+        "E-0030"
+      ]
+    },
+    {
+      "candidateId": "8e9585a2d2ddb90bb769",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0033"
+      ]
+    },
+    {
+      "candidateId": "9160683c3b0e52c21e10",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0027",
+        "E-0028"
+      ]
+    },
+    {
+      "candidateId": "aa89e5143ab82b6916d4",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0021"
+      ]
+    },
+    {
+      "candidateId": "beeb0fa4e47a37509580",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0001",
+        "E-0005"
+      ]
+    },
+    {
+      "candidateId": "c984088a317ec58c3de8",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0007"
+      ]
+    },
+    {
+      "candidateId": "e61a37c27572f5069b29",
+      "stratum": "path-linked × git",
+      "linkedRecords": [
+        "E-0011"
+      ]
+    },
+    {
+      "candidateId": "50ffd71f8ff5182e630b",
+      "stratum": "path-linked × doc",
+      "linkedRecords": [
+        "E-0005"
+      ]
+    },
+    {
+      "candidateId": "9da2bae6b84ba193e58b",
+      "stratum": "path-linked × doc",
+      "linkedRecords": [
+        "E-0005"
+      ]
+    },
+    {
+      "candidateId": "0c8f33d06ee587e50f40",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "1d2dcb41e9c9effe0153",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "4793e1ba321f1eaf61fc",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "4ed3a55659580a9cfacc",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "58867ac2fb868297d2ee",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "642fb0dce2c044d55dec",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "6f597dd3781996ac7163",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "6f7c48d023be8ad0c2a1",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "89a06536ca2df52ae75a",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "c51c52ee604590858cd3",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "d7f7d99b6733c0040302",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "f8bc9347d5d53dee97f2",
+      "stratum": "unmatched × git",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "9120f29cf0711398d4af",
+      "stratum": "unmatched × doc",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "b6311421eb778e728eb3",
+      "stratum": "unmatched × doc",
+      "linkedRecords": []
+    },
+    {
+      "candidateId": "e2a835a2fe9918dc86f1",
+      "stratum": "unmatched × doc",
+      "linkedRecords": []
+    }
+  ]
+}

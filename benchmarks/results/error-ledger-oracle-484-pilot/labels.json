@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "reportSha256": "b70289fa09c00402b7ce211a18f2e338fba078ac545d75ced98f8142e527a6c0",
+  "repoSha": "d0fba682ad062ca294e10a3d1c6b6392e39f52ce",
+  "labels": [
+    {
+      "candidateId": "45d051e778e4a8dd8708",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "478a08b6ba1dc1cf50d1",
+      "outcome": "true-positive-existing",
+      "linkedRecordId": "E-0008"
+    },
+    {
+      "candidateId": "62cfa74becdfe79f89b5",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "69914bbebe41099cc716",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "6d6e5944548fb0a96f50",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "6f2e567c16cebeef896b",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "78ce8199ae9a54ce3a89",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "8e9585a2d2ddb90bb769",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "9160683c3b0e52c21e10",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "aa89e5143ab82b6916d4",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "beeb0fa4e47a37509580",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "c984088a317ec58c3de8",
+      "outcome": "true-positive-existing",
+      "linkedRecordId": "E-0007"
+    },
+    {
+      "candidateId": "e61a37c27572f5069b29",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "50ffd71f8ff5182e630b",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "9da2bae6b84ba193e58b",
+      "outcome": "true-positive-existing",
+      "linkedRecordId": "E-0001"
+    },
+    {
+      "candidateId": "0c8f33d06ee587e50f40",
+      "outcome": "true-positive-new"
+    },
+    {
+      "candidateId": "1d2dcb41e9c9effe0153",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "4793e1ba321f1eaf61fc",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "4ed3a55659580a9cfacc",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "58867ac2fb868297d2ee",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "642fb0dce2c044d55dec",
+      "outcome": "true-positive-new"
+    },
+    {
+      "candidateId": "6f597dd3781996ac7163",
+      "outcome": "true-positive-existing",
+      "linkedRecordId": "E-0004"
+    },
+    {
+      "candidateId": "6f7c48d023be8ad0c2a1",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "89a06536ca2df52ae75a",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "c51c52ee604590858cd3",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "d7f7d99b6733c0040302",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "f8bc9347d5d53dee97f2",
+      "outcome": "true-positive-new"
+    },
+    {
+      "candidateId": "9120f29cf0711398d4af",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "b6311421eb778e728eb3",
+      "outcome": "false-positive"
+    },
+    {
+      "candidateId": "e2a835a2fe9918dc86f1",
+      "outcome": "false-positive"
+    }
+  ]
+}
