@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.5.2](https://github.com/dyphn1/Harness-everything/compare/v1.5.1...v1.5.2) (2026-12-01)
+
+### Bug Fixes
+
+* **reports:** reject padded finalized status lines ([1b4963c](https://github.com/dyphn1/Harness-everything/commit/1b4963c6ee2b3ec8c4f9b8237c720a6339e56202)), closes [#542](https://github.com/dyphn1/Harness-everything/issues/542)
+* **router:** honor fable quote boundaries and negation ([bdd4e44](https://github.com/dyphn1/Harness-everything/commit/bdd4e44d62becc104385b72ab5f2ba4baedd9f72)), closes [#558](https://github.com/dyphn1/Harness-everything/issues/558)
+
 ## [1.5.1](https://github.com/dyphn1/Harness-everything/compare/v1.5.0...v1.5.1) (2026-12-01)
 
 ### Bug Fixes
