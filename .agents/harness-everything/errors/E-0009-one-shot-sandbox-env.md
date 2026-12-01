@@ -279,3 +279,18 @@ The default free runners `opencode/glm-5.3-flash-free` (deprecated) and `nvidia/
 - #498 packets P498-A/P498-F (2026-11-25): sandbox fast-gate loopback EPERM again; coordinator re-ran it outside the sandbox, 5 PASS / 0 FAIL in both cases.
 - PR #559 / #552 (2026-11-28): an empty-array `"${a[@]}"` under `set -u` in macOS bash 3.2 stopped two of three parallel streams (16 arms) while the waiter exited 0; fixed with the `${a[@]+"${a[@]}"}` form and rerun.
 - PR #559 / #552 (2026-11-28): a stray `cat > <file>` with no heredoc blocked a coordinator shell line for the full 2-minute tool timeout and skipped two `gh issue comment` calls; reran without it and with `< /dev/null` on `gh`.
+
+## Adjudication 2026-11-28 (#441)
+
+The single `mechanism_ref` field cannot state a scope alongside the reference, so aggregate `mechanism_ref` remains `null` and `status` remains `lesson` rather than implying global closure of E-0009.
+
+| Scope | Adjudication | Reference / Evidence |
+|---|---|---|
+| Managed C8 dispatch | **Scoped write-off** (Option A approved) | Implementation `scripts/dispatch.js`, test `ci/mechanism-468-dispatch-cli.test.js`; 0/51 stdin hangs (in-repo TMPDIR, sandboxed `verify:all` EPERM/timeouts), 0/18 agy headless permission denials, 1 readiness rejection (ponytail) recovered on next attempt. |
+| Coordinator shell | **Not written off** (open remainder) | Recurrent zsh list errors, Bash 3.2 empty-array `set -u` waiter exit 0 dropping 16/24 arms (false success), coordinator stdin waits; no invocation denominator. |
+| Manual launchers / other sandbox boundaries | **Not written off; inconclusive** | Uncovered paths and insufficient evidence (workflow-state writes, paired-run `.git/index` EPERM, deferred worker network refusal #466 d/e). |
+
+- **Governance:** historical episodes preserved; no schema, counter, or hook changes; no mandatory additional 20-packet window; `#466` keeps daily dispatch ownership; `#441` remains open for the named unresolved boundaries.
+- **References:**
+  - Owner approval: https://github.com/dyphn1/Harness-everything/issues/441#issuecomment-7239395925
+  - Convergence analysis & evidence: https://github.com/dyphn1/Harness-everything/issues/441#issuecomment-7237066003
