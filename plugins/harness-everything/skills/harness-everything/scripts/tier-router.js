@@ -146,20 +146,33 @@ const FABLE_STRATEGIES = [
   ['fable-parallel', /\bfable[- ]parallel\b|\bparallel fable\b/i],
   ['fable-staged', /\bfable[- ]staged\b|\bstaged fable\b/i],
 ];
-const FABLE_PROHIBITION = /\b(?:no|without|do\s+not|don't|never|cannot|can't|not)\s+(?:use\s+)?fable(?:[- ]mode)?\b|(?:不要|不需要|無需|無須|不必|毋須|不用|別|勿|請勿|避免|停止|不)\s*(?:使用|用|啟用|進入|執行)?\s*fable(?:[- ]mode)?/i;
+const FABLE_DIRECTIVE_VERBS = {
+  english: '(?:use|run|enter|switch\\s+to)',
+  chinese: '(?:使用|用|啟用|進入|執行|改用)',
+};
+const FABLE_PROHIBITION = new RegExp(
+  `\\b(?:no|without|do\\s+not|don't|never|cannot|can't|not)\\s+(?:(?:${FABLE_DIRECTIVE_VERBS.english})\\s+)?fable(?:[- ]mode)?\\b|(?:不要|不需要|無需|無須|不必|毋須|不用|別|勿|請勿|避免|停止|不)\\s*(?:(?:${FABLE_DIRECTIVE_VERBS.chinese})\\s*)?fable(?:[- ]mode)?`,
+  'i',
+);
 const FABLE_REQUEST_PREFIX = /^(?:(?:please|let's|now|could\s+you(?:\s+please)?|would\s+you(?:\s+please)?)\s+|(?:請|幫我|麻煩)\s*)*/i;
-const FABLE_REQUEST_VERB = /^(?:use|run|enter)\s+fable(?:[- ]mode)?\b|^(?:使用|用|啟用|進入|執行|改用)\s*fable(?:[- ]mode)?/i;
-const FABLE_NAMED_REQUEST = /^(?:use|run|enter|改用)\s+(fable[- ](?:multi[- ]agent[- ]workspace|parallel|staged))\b/i;
-const FABLE_PROFILE_REQUEST = /^(?:use|run|enter|改用)\s+fable(?:[- ]mode)?\s+(?:on|with)\s+(haiku|sonnet|sonnect|opus)\b/i;
+const FABLE_REQUEST_VERB = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english})\\s+fable(?:[- ]mode)?\\b|^(?:${FABLE_DIRECTIVE_VERBS.chinese})\\s*fable(?:[- ]mode)?`, 'i');
+const FABLE_NAMED_REQUEST = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english}|改用)\\s+(fable[- ](?:multi[- ]agent[- ]workspace|parallel|staged))\\b`, 'i');
+const FABLE_PROFILE_REQUEST = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english}|改用)\\s+fable(?:[- ]mode)?\\s+(?:on|with)\\s+(haiku|sonnet|sonnect|opus)\\b`, 'i');
+const FABLE_QUOTE_PAIRS = new Map([
+  ['"', '"'], ['`', '`'], ["'", "'"], ['“', '”'], ['‘', '’'],
+  ['「', '」'], ['『', '』'], ['《', '》'],
+]);
 
 function splitFableDirectiveClauses(prompt) {
   const text = String(prompt || '');
   const parts = [];
   let part = '';
+  let unquotedPart = '';
   let quote = null;
   const push = () => {
-    if (part.trim()) parts.push(part.trim());
+    if (part.trim()) parts.push({ text: part.trim(), unquotedText: unquotedPart.trim() });
     part = '';
+    unquotedPart = '';
   };
   const wordSeparators = /^(?:and\s+then|and|then|also|plus|afterwards|additionally|but|並且|並|以及|接著|然後|另外)/iu;
 
@@ -170,10 +183,11 @@ function splitFableDirectiveClauses(prompt) {
       part += char;
       continue;
     }
-    if (char === '"' || char === '`' || char === '“' || char === '‘' ||
-        (char === "'" && !/[\p{L}\p{N}]/u.test(text[i - 1] || '') && /[\p{L}\p{N}]/u.test(text[i + 1] || ''))) {
-      quote = char === '“' ? '”' : char === '‘' ? '’' : char;
+    if (FABLE_QUOTE_PAIRS.has(char) &&
+        (char !== "'" || (!/[\p{L}\p{N}]/u.test(text[i - 1] || '') && /[\p{L}\p{N}]/u.test(text[i + 1] || '')))) {
+      quote = FABLE_QUOTE_PAIRS.get(char);
       part += char;
+      unquotedPart += '\u0000';
       continue;
     }
     if (/[;!?？！,，；。、…]/u.test(char) || (char === '.' && (i + 1 === text.length || /\s/u.test(text[i + 1])))) {
@@ -188,6 +202,7 @@ function splitFableDirectiveClauses(prompt) {
       continue;
     }
     part += char;
+    unquotedPart += char;
   }
   push();
   return parts;
@@ -215,8 +230,8 @@ function detectFableDirective(prompt) {
   let strategy = null;
   let profile = null;
   let prohibited = false;
-  for (const clause of clauses) {
-    const negated = FABLE_PROHIBITION.test(clause);
+  for (const { text: clause, unquotedText } of clauses) {
+    const negated = FABLE_PROHIBITION.test(unquotedText);
     if (negated) prohibited = true;
     if (negated || strategy) continue;
     const request = detectFableRequest(clause);
@@ -226,8 +241,8 @@ function detectFableDirective(prompt) {
     }
   }
   if (!strategy) {
-    const linkedContinuations = clauses.slice(0, -1).flatMap((clause, index) => {
-      if (!isFableProfileLookup(clause, false) || !/^run\s+it\b/i.test(clauses[index + 1])) return [];
+    const linkedContinuations = clauses.slice(0, -1).flatMap(({ text: clause }, index) => {
+      if (!isFableProfileLookup(clause, false) || !/^run\s+it\b/i.test(clauses[index + 1].text)) return [];
       const matches = clause.match(new RegExp(FABLE_PROFILE_INVOCATION.source, 'gi')) || [];
       return matches.length === 1 ? [detectFableModel(clause)] : [];
     });
