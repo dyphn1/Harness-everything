@@ -33,6 +33,13 @@ function recordEvaluation(manifestFile, version) {
   return manifest;
 }
 
+function fitEvidenceMatches(layerFit, outcome) {
+  const keys = ['fitNll', 'fitNllSource', 'baseFitNll', 'baseFitNllSource', 'oofNll', 'oofNllSource'];
+  const hasOutcomeEvidence = keys.some(key => Object.hasOwn(outcome, key));
+  if (!hasOutcomeEvidence) return true;
+  return keys.every(key => Object.hasOwn(layerFit, key) && layerFit[key] === outcome[key]);
+}
+
 function verifyLayerPair(versionDir, sourceDir, outcomes) {
   const manifestFile = path.join(versionDir, 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
@@ -62,6 +69,8 @@ function verifyLayerPair(versionDir, sourceDir, outcomes) {
           || entry.layerSha256 !== outcome.layerSha256 || entry.sha256 !== outcome.checkpointSha256) {
         throw new Error(`${task} candidate layer does not match its fit`);
       }
+      const layer = JSON.parse(fs.readFileSync(path.join(sourceDir, task, 'layer.json'), 'utf8'));
+      if (!fitEvidenceMatches(layer.fit || {}, outcome)) throw new Error(`${task} candidate NLL evidence does not match its fit`);
     } else if (entry.layer || outcome.outcome !== 'keep-base') {
       throw new Error(`${task} candidate layer fit is missing or inconsistent`);
     }
@@ -124,4 +133,4 @@ function evaluateCycle({ dataDir, version, history: historyOption }) {
   return { version, verdict: trend.verdict, compared: trend.compared.length };
 }
 
-module.exports = { evaluateCycle, HOLDOUTS, verifyLayerPair };
+module.exports = { evaluateCycle, fitEvidenceMatches, HOLDOUTS, verifyLayerPair };

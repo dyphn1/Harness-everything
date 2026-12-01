@@ -314,7 +314,7 @@ function assertVersionReusable(history, curves) {
   return existing;
 }
 
-function validateSavedCurves(curves, version, manifest, digest, expectedScores, requireCycleEvidence) {
+function validateSavedCurves(curves, version, versionDir, manifest, digest, expectedScores, requireCycleEvidence) {
   validateCurveRecord(curves);
   if (curves.version !== version || Object.keys(curves.stages).length !== Object.keys(manifest.stages).length
     || Object.keys(curves.stages).some(stage => !Object.hasOwn(manifest.stages, stage))) fail();
@@ -329,6 +329,38 @@ function validateSavedCurves(curves, version, manifest, digest, expectedScores, 
       && (!expectedScores || !isDeepStrictEqual(curves.scoreDigests, expectedScores))) {
     throw new TypeError('saved-score-evaluation-evidence-is-stale');
   }
+  const expectedFitEvidence = layerFitEvidence(manifest, versionDir);
+  if ((Object.keys(expectedFitEvidence).length || Object.hasOwn(curves, 'fitEvidence'))
+      && !isDeepStrictEqual(curves.fitEvidence || {}, expectedFitEvidence)) fail();
+  const expectedSources = { validation: Object.fromEntries(Object.keys(curves.stages).map(stage => [stage,
+    manifest.stages[stage].layer ? 'cross-fit-validation-scores' : 'validation-scores'])),
+  holdout: Object.keys(curves.floor.detail.stages).length ? 'independent-holdout-scores' : null };
+  if (Object.hasOwn(curves, 'evaluationSources')
+      && !isDeepStrictEqual(curves.evaluationSources, expectedSources)) fail();
+  for (const [stage, metrics] of Object.entries(curves.stages)) {
+    if (Object.hasOwn(metrics, 'logLossSource') && metrics.logLossSource !== expectedSources.validation[stage]) fail();
+  }
+}
+
+function layerFitEvidence(manifest, versionDir) {
+  const evidence = {};
+  for (const [stage, entry] of Object.entries(manifest.stages)) {
+    if (!entry.layer) continue;
+    let fit;
+    try { fit = JSON.parse(fs.readFileSync(path.join(versionDir, entry.layer), 'utf8')).fit; }
+    catch (_) { continue; } // Preserve legacy history records whose layer bytes are opaque here.
+    const keys = ['fitNll', 'fitNllSource', 'baseFitNll', 'baseFitNllSource', 'oofNll', 'oofNllSource'];
+    if (keys.every(key => !Object.hasOwn(fit || {}, key))) continue;
+    if (!fit || !Number.isFinite(fit.fitNll) || fit.fitNllSource !== 'full-validation-recipe-selection'
+        || !Number.isFinite(fit.baseFitNll) || fit.baseFitNllSource !== 'full-validation-base-scores'
+        || !Number.isFinite(fit.oofNll) || fit.oofNllSource !== 'two-fold-cross-fit-validation') fail();
+    evidence[stage] = {
+      fitNll: { value: fit.fitNll, source: fit.fitNllSource },
+      baseFitNll: { value: fit.baseFitNll, source: fit.baseFitNllSource },
+      oofNll: { value: fit.oofNll, source: fit.oofNllSource },
+    };
+  }
+  return evidence;
 }
 
 function validateSavedTrend(trend, version) {
@@ -471,7 +503,7 @@ function run(argv) {
     const expectedScores = bindsEvidence && Object.keys(valFiles).length && Object.keys(holdoutFiles).length
       ? { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } : null;
     if (bindsEvidence && (!expectedScores || !isDeepStrictEqual(Object.keys(valFiles).sort(), Object.keys(holdoutFiles).sort()))) fail();
-    validateSavedCurves(curves, args.version, manifest, digest, expectedScores, args.cycleEvidence);
+    validateSavedCurves(curves, args.version, args.versionDir, manifest, digest, expectedScores, args.cycleEvidence);
     validateSavedTrend(trend, args.version);
     const history = readHistory(args.history);
     validateBaselineReferences(curves, history);
@@ -490,6 +522,7 @@ function run(argv) {
     const valRows = readRows(file, stage, entry.options);
     const referenceOnly = entry.referenceOnly ?? [];
     stages[stage] = scoreRows(valRows, stage, entry.options, referenceOnly);
+    stages[stage].logLossSource = entry.layer ? 'cross-fit-validation-scores' : 'validation-scores';
     if (holdoutFiles[stage]) {
       const holdoutRows = readRows(holdoutFiles[stage], stage, entry.options);
       const valIds = new Set(valRows.map(row => row.id));
@@ -501,10 +534,15 @@ function run(argv) {
   const history = readHistory(args.history);
   if (history.some(row => row.version === args.version)) throw new TypeError(VERSION_ALREADY_RECORDED);
   const floor = assessFloor(Object.keys(holdoutMetrics).length ? holdoutMetrics : null, history);
+  const fitEvidence = layerFitEvidence(manifest, args.versionDir);
   const curves = { schemaVersion: 1, version: args.version, createdAt: new Date().toISOString(),
     ...(args.cycleEvidence ? { cycleEvidenceVersion: 1 } : {}),
     ...(bindsEvidence ? { candidateDigest: digest,
-      scoreDigests: { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } } : {}), stages, floor };
+      scoreDigests: { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } } : {}),
+    ...(bindsEvidence ? { evaluationSources: { validation: Object.fromEntries(Object.keys(stages).map(stage => [stage,
+      stages[stage].logLossSource])),
+    holdout: Object.keys(holdoutFiles).length ? 'independent-holdout-scores' : null } } : {}),
+    ...(Object.keys(fitEvidence).length ? { fitEvidence } : {}), stages, floor };
   validateBaselineReferences(curves, history);
   const trend = decideTrend(curves, history, floor);
   fs.mkdirSync(args.out, { recursive: true });
@@ -514,11 +552,14 @@ function run(argv) {
   const summary = Object.fromEntries(Object.entries(stages).map(([stage, value]) => [stage, {
     rows: readJsonl(valFiles[stage]).length,
     logLoss: value.logLoss,
+    logLossSource: value.logLossSource,
     brier: value.brier,
     ece: value.ece,
     coverageAccuracyAuc: coverageAccuracyAuc(value.coverageCurve),
+    ...(fitEvidence[stage] ? { fitEvidence: fitEvidence[stage] } : {}),
   }]));
-  console.log(JSON.stringify({ rows: Object.values(summary).reduce((sum, item) => sum + item.rows, 0), stages: summary }));
+  console.log(JSON.stringify({ rows: Object.values(summary).reduce((sum, item) => sum + item.rows, 0),
+    evaluationSources: curves.evaluationSources, stages: summary }));
   return { curves, trend };
 }
 
@@ -532,4 +573,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { coverageAccuracyAuc, run, scoreRows };
+module.exports = { coverageAccuracyAuc, layerFitEvidence, run, scoreRows };
