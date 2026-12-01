@@ -211,7 +211,8 @@ function layeredResumeFixture(t) {
     fs.writeFileSync(valFiles[name], `${valRows[name].map(row => JSON.stringify(row)).join('\n')}\n`);
     fs.writeFileSync(holdoutFiles[name], `${holdoutRows[name].map(row => JSON.stringify(row)).join('\n')}\n`);
   }
-  const baseArgs = [cli, '--version', 'v1', '--version-dir', versionDir, '--history', history, '--out', out];
+  const baseArgs = [cli, '--version', 'v1', '--version-dir', versionDir, '--history', history, '--out', out,
+    '--cycle-evidence'];
   for (const name of Object.keys(stages)) {
     baseArgs.push('--val-scores', `${name}=${valFiles[name]}`);
     baseArgs.push('--holdout-scores', `${name}=${holdoutFiles[name]}`);
@@ -219,10 +220,10 @@ function layeredResumeFixture(t) {
   const initial = spawnSync(process.execPath, baseArgs, { cwd: root, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir } });
   assert.equal(initial.status, 0, initial.stderr);
   const resume = () => spawnSync(process.execPath, [cli, '--version', 'v1', '--version-dir', versionDir,
-    '--history', history, '--out', out, '--resume-curves', path.join(out, 'curves.json'),
+    '--history', history, '--out', out, '--resume-curves', path.join(out, 'curves.json'), '--cycle-evidence',
     ...Object.keys(stages).flatMap(name => ['--val-scores', `${name}=${valFiles[name]}`, '--holdout-scores', `${name}=${holdoutFiles[name]}`])],
   { cwd: root, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir } });
-  return { valFile: valFiles.validity, layerPath, resume };
+  return { valFile: valFiles.validity, layerPath, versionDir, out, resume };
 }
 
 test('layered resume rejects score files that differ from the saved evaluation', t => {
@@ -230,14 +231,19 @@ test('layered resume rejects score files that differ from the saved evaluation',
   fs.writeFileSync(valFile, `${JSON.stringify({ id: 'changed', gold: 'invalid', scores: { invalid: 0.8 } })}\n`);
   const result = resume();
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /invalid arguments, manifest, history, or score input/);
+  assert.match(result.stderr, /saved-score-evaluation-evidence-is-stale/);
 });
 
 test('layered resume accepts the original score files and candidate', t => {
-  const { resume } = layeredResumeFixture(t);
+  const { resume, out } = layeredResumeFixture(t);
   const result = resume();
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), { resumed: true, version: 'v1' });
+  const curves = JSON.parse(fs.readFileSync(path.join(out, 'curves.json'), 'utf8'));
+  assert.equal(curves.cycleEvidenceVersion, 1);
+  assert.match(curves.candidateDigest, /^[a-f0-9]{64}$/);
+  assert.deepEqual(Object.keys(curves.scoreDigests.validation).sort(), ['intent', 'tier', 'validity']);
+  assert.deepEqual(Object.keys(curves.scoreDigests.holdout).sort(), ['intent', 'tier', 'validity']);
 });
 
 test('layered resume rejects a layer whose bytes changed after evaluation', t => {

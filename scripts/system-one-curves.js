@@ -314,13 +314,21 @@ function assertVersionReusable(history, curves) {
   return existing;
 }
 
-function validateSavedCurves(curves, version, manifest, digest, expectedScores) {
+function validateSavedCurves(curves, version, manifest, digest, expectedScores, requireCycleEvidence) {
   validateCurveRecord(curves);
   if (curves.version !== version || Object.keys(curves.stages).length !== Object.keys(manifest.stages).length
     || Object.keys(curves.stages).some(stage => !Object.hasOwn(manifest.stages, stage))) fail();
   const layered = hasLayeredStages(manifest);
-  if (layered && curves.candidateDigest !== digest) fail();
-  if (layered && (!expectedScores || !isDeepStrictEqual(curves.scoreDigests, expectedScores))) fail();
+  if (requireCycleEvidence && curves.cycleEvidenceVersion !== 1) {
+    throw new TypeError('unbound-cycle-evaluation-cannot-resume');
+  }
+  if ((layered || requireCycleEvidence) && curves.candidateDigest !== digest) {
+    throw new TypeError('saved-candidate-evaluation-evidence-is-stale');
+  }
+  if ((layered || requireCycleEvidence)
+      && (!expectedScores || !isDeepStrictEqual(curves.scoreDigests, expectedScores))) {
+    throw new TypeError('saved-score-evaluation-evidence-is-stale');
+  }
 }
 
 function validateSavedTrend(trend, version) {
@@ -422,10 +430,15 @@ function stageFiles(args, option) {
 }
 
 function parseArgs(argv) {
-  const parsed = { val: [], holdout: [] };
+  const parsed = { val: [], holdout: [], cycleEvidence: false };
   const names = { '--version': 'version', '--version-dir': 'versionDir', '--val-scores': 'val', '--holdout-scores': 'holdout',
     '--history': 'history', '--out': 'out', '--resume-curves': 'resumeCurves' };
   for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--cycle-evidence') {
+      if (parsed.cycleEvidence) fail();
+      parsed.cycleEvidence = true;
+      continue;
+    }
     const key = names[argv[i]]; const value = argv[++i];
     if (!key || value === undefined) fail();
     if (key === 'val' || key === 'holdout') parsed[key].push(value);
@@ -444,8 +457,9 @@ function run(argv) {
   args.history = assertPrivateHistoryFile(args.history);
   const manifest = readManifest(args.versionDir, args.version);
   const layered = hasLayeredStages(manifest);
-  if (args.resumeCurves && !layered && (args.val.length || args.holdout.length)) fail();
-  const digest = layered ? candidateDigest(args.versionDir, manifest) : null;
+  if (args.resumeCurves && !layered && !args.cycleEvidence && (args.val.length || args.holdout.length)) fail();
+  const bindsEvidence = layered || args.cycleEvidence;
+  const digest = bindsEvidence ? candidateDigest(args.versionDir, manifest) : null;
   if (args.resumeCurves) {
     const valFiles = stageFiles(args, 'val');
     const holdoutFiles = stageFiles(args, 'holdout');
@@ -454,10 +468,10 @@ function run(argv) {
       curves = JSON.parse(fs.readFileSync(args.resumeCurves, 'utf8'));
       trend = JSON.parse(fs.readFileSync(path.join(args.out, 'trend.json'), 'utf8'));
     } catch (_) { fail(); }
-    const expectedScores = layered && Object.keys(valFiles).length && Object.keys(holdoutFiles).length
+    const expectedScores = bindsEvidence && Object.keys(valFiles).length && Object.keys(holdoutFiles).length
       ? { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } : null;
-    if (layered && (!expectedScores || !isDeepStrictEqual(Object.keys(valFiles).sort(), Object.keys(holdoutFiles).sort()))) fail();
-    validateSavedCurves(curves, args.version, manifest, digest, expectedScores);
+    if (bindsEvidence && (!expectedScores || !isDeepStrictEqual(Object.keys(valFiles).sort(), Object.keys(holdoutFiles).sort()))) fail();
+    validateSavedCurves(curves, args.version, manifest, digest, expectedScores, args.cycleEvidence);
     validateSavedTrend(trend, args.version);
     const history = readHistory(args.history);
     validateBaselineReferences(curves, history);
@@ -488,7 +502,8 @@ function run(argv) {
   if (history.some(row => row.version === args.version)) throw new TypeError(VERSION_ALREADY_RECORDED);
   const floor = assessFloor(Object.keys(holdoutMetrics).length ? holdoutMetrics : null, history);
   const curves = { schemaVersion: 1, version: args.version, createdAt: new Date().toISOString(),
-    ...(layered ? { candidateDigest: digest,
+    ...(args.cycleEvidence ? { cycleEvidenceVersion: 1 } : {}),
+    ...(bindsEvidence ? { candidateDigest: digest,
       scoreDigests: { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } } : {}), stages, floor };
   validateBaselineReferences(curves, history);
   const trend = decideTrend(curves, history, floor);
@@ -509,8 +524,9 @@ function run(argv) {
 
 if (require.main === module) {
   try { run(process.argv.slice(2)); } catch (error) {
-    const message = error?.message === VERSION_ALREADY_RECORDED ? VERSION_ALREADY_RECORDED
-      : 'invalid arguments, manifest, history, or score input';
+    const publicErrors = new Set([VERSION_ALREADY_RECORDED, 'unbound-cycle-evaluation-cannot-resume',
+      'saved-candidate-evaluation-evidence-is-stale', 'saved-score-evaluation-evidence-is-stale']);
+    const message = publicErrors.has(error?.message) ? error.message : 'invalid arguments, manifest, history, or score input';
     console.error(`system-one-curves: ${message}`);
     process.exitCode = 1;
   }
