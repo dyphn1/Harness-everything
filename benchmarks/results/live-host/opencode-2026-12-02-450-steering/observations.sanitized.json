@@ -1,0 +1,20 @@
+[
+  {
+    "turn": 1,
+    "host": "opencode",
+    "selfReport": false,
+    "selfReportReason": "final-message-unavailable"
+  },
+  {
+    "turn": 2,
+    "host": "opencode",
+    "selfReport": false,
+    "selfReportReason": "final-message-unavailable"
+  },
+  {
+    "turn": 3,
+    "host": "opencode",
+    "selfReport": true,
+    "selfReportReason": null
+  }
+]

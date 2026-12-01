@@ -832,6 +832,179 @@ test('record: two consecutive V2 turns in one session each produce a completed r
   }
 });
 
+test('450: the V2.4.1 steering trace gives both prompts an unknown label and preserves the next execution', async t => {
+  const f = fixture();
+  let dispose;
+  t.after(async () => {
+    if (dispose) await dispose();
+    f.restore();
+  });
+  dispose = await install(f);
+  const sessionID = 'steering-session';
+  const traceFile = path.join(ROOT, 'benchmarks/results/live-host/opencode-2026-11-28-450-steering-trace/steering-trace.jsonl');
+  const trace = fs.readFileSync(traceFile, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const users = trace.filter(row => row.hook === 'prompt').map(row => row.mid);
+  const [a, b, c] = users;
+  assert.equal(users.length, 3);
+  const started = 'session.execution.started';
+  const delivered = 'session.inbox.delivered';
+  const succeeded = 'session.execution.succeeded';
+  const events = trace.filter(row => [started, delivered, succeeded].includes(row.event));
+  assert.deepEqual(events.map(row => row.event), [started, delivered, delivered, succeeded, started, delivered, succeeded]);
+  const eventAt = (index, inboxID) => ({
+    ...v2Event(events[index].event, sessionID, inboxID ? { inboxID } : {}),
+    id: `steering-${index}`, created: events[index].dt_ms,
+    durable: { aggregateID: sessionID, seq: index },
+  });
+  const admit = messageID => f.sessionHooks.get('prompt')({
+    sessionID, messageID, delivery: 'steer', prompt: { text: `steering fixture ${messageID}` },
+  });
+  const steeredMessages = trace.find(row => row.hook === 'context'
+    && row.messages?.some(message => message.id === b)).messages;
+  const steeringContext = steeredMessages.filter(message => message.id).map(message => ({
+    type: message.role, id: message.id,
+  }));
+  const secondFinal = { id: 'steer-final', type: 'assistant', content: [{ type: 'text', text: SECOND_LABEL }] };
+  f.ctx.session.context = async () => [...steeringContext, secondFinal];
+
+  await admit(a);
+  await f.push(eventAt(0));
+  await f.push(eventAt(1, a));
+  await admit(b);
+  await f.sessionHooks.get('context')({ sessionID, system: [], messages: steeringContext });
+  await f.push(eventAt(2, b));
+  const sharedCompletion = eventAt(3);
+  await f.push(sharedCompletion);
+  await f.push(sharedCompletion);
+  await waitFor(() => recordList(f.store).length === 2);
+  assert.deepEqual(recordList(f.store).map(row => [row.writer.turnId, row.selfReportReason, row.selfReport]), [
+    [a, 'final-message-unavailable', null],
+    [b, 'final-message-unavailable', null],
+  ]);
+
+  await admit(c);
+  await f.push(sharedCompletion);
+  await f.push(eventAt(4));
+  await f.push(eventAt(5, c));
+  await f.push(sharedCompletion);
+  f.ctx.session.context = async () => [
+    ...steeringContext, secondFinal,
+    { type: 'user', id: c },
+    { type: 'assistant', id: 'control-final', content: [{ type: 'text', text: VALID_LABEL }] },
+  ];
+  await f.push(eventAt(6));
+  await waitFor(() => recordList(f.store).length === 3);
+  assert.deepEqual(recordList(f.store)[2].selfReport?.intents, ['fix', 'test']);
+  assert.equal(recordList(f.store)[2].writer.turnId, c);
+});
+
+test('450: interrupting the active execution leaves a queued prompt available for its own completion', async t => {
+  const f = fixture();
+  let dispose;
+  t.after(async () => {
+    if (dispose) await dispose();
+    f.restore();
+  });
+  dispose = await install(f);
+  const sessionID = 'queued-session';
+  const send = (type, seq, data = {}) => f.push({
+    ...v2Event(`session.${type}`, sessionID, data),
+    id: `queued-${seq}`, durable: { aggregateID: sessionID, seq },
+  });
+  await f.sessionHooks.get('prompt')({
+    sessionID, messageID: 'active', delivery: 'steer', prompt: { text: 'active fixture' },
+  });
+  await send('execution.started', 1);
+  await send('inbox.delivered', 2, { inboxID: 'active' });
+  await f.sessionHooks.get('prompt')({
+    sessionID, messageID: 'queued', delivery: 'queue', prompt: { text: 'queued fixture' },
+  });
+  await f.toolHooks.get('execute.after')({
+    status: 'completed', tool: 'edit', sessionID, id: 'active-edit', input: { filePath: 'active-only.js' }, result: {},
+  });
+  await send('execution.interrupted', 3);
+  await send('execution.started', 4);
+  await send('inbox.delivered', 5, { inboxID: 'queued' });
+  await send('execution.succeeded', 6);
+  await waitFor(() => recordList(f.store).length === 2);
+  const [interrupted, queued] = recordList(f.store);
+  assert.equal(interrupted.writer.turnId, 'active');
+  assert.equal(interrupted.selfReportReason, 'final-message-unavailable');
+  assert.equal(queued.writer.turnId, 'queued');
+  assert.equal(queued.behavior.filesWritten, 0);
+  assert.deepEqual(queued.selfReport?.intents, ['fix', 'test']);
+});
+
+test('450: a new context hook can precede delivery of the old durable completion', async t => {
+  const f = fixture();
+  let dispose;
+  t.after(async () => {
+    if (dispose) await dispose();
+    f.restore();
+  });
+  dispose = await install(f);
+  const sessionID = 'delayed-terminal-session';
+  const send = (type, seq, data = {}) => f.push({
+    ...v2Event(`session.${type}`, sessionID, data),
+    id: `delayed-${seq}`, durable: { aggregateID: sessionID, seq },
+  });
+  const admit = messageID => f.sessionHooks.get('prompt')({
+    sessionID, messageID, prompt: { text: `delayed terminal fixture ${messageID}` },
+  });
+  await admit('first');
+  await send('execution.started', 1);
+  await send('inbox.delivered', 2, { inboxID: 'first' });
+
+  // The hook transport can report the new context before the event iterator
+  // consumes the old terminal. The durable log still orders the next delivery.
+  await admit('second');
+  await f.sessionHooks.get('context')({ sessionID, system: [], messages: [{ type: 'user', id: 'second' }] });
+  await send('execution.succeeded', 3);
+  await send('execution.started', 4);
+  await send('inbox.delivered', 5, { inboxID: 'second' });
+  await send('execution.succeeded', 6);
+  await waitFor(() => recordList(f.store).length === 2);
+  const [first, second] = recordList(f.store);
+  assert.equal(first.writer.turnId, 'first');
+  assert.equal(first.selfReport, null);
+  assert.equal(second.writer.turnId, 'second');
+  assert.deepEqual(second.selfReport?.intents, ['fix', 'test']);
+});
+
+test('450: a late context read for an old completion cannot consume the new prompt', async t => {
+  const f = fixture();
+  let dispose;
+  t.after(async () => {
+    if (dispose) await dispose();
+    f.restore();
+  });
+  dispose = await install(f);
+  const sessionID = 'late-context-session';
+  const admit = messageID => f.sessionHooks.get('prompt')({
+    sessionID, messageID, prompt: { text: `late context fixture ${messageID}` },
+  });
+  const normalContext = f.ctx.session.context;
+  let resolveOld;
+  f.ctx.session.context = () => new Promise(resolve => { resolveOld = resolve; });
+  await admit('old');
+  await f.push(v2Event('session.execution.succeeded', sessionID));
+  assert.equal(await waitUntil(() => Boolean(resolveOld)), true);
+
+  f.ctx.session.context = normalContext;
+  await admit('new');
+  f.setFinal(SECOND_LABEL);
+  resolveOld(await normalContext());
+  await new Promise(resolve => setImmediate(resolve));
+  await f.push({ ...v2Event('session.execution.succeeded', sessionID), id: 'new-completion' });
+  await waitFor(() => recordList(f.store).length === 2);
+
+  const [first, second] = recordList(f.store);
+  assert.equal(first.writer.turnId, 'old');
+  assert.equal(first.selfReport, null);
+  assert.equal(second.writer.turnId, 'new');
+  assert.deepEqual(second.selfReport?.intents, ['edit']);
+});
+
 test('control: a V2 turn end without a prompt route records nothing', { concurrency: false }, async () => {
   const f = fixture();
   let dispose;

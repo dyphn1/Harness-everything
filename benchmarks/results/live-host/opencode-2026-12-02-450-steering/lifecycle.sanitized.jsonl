@@ -1,0 +1,14 @@
+{"dt_ms":0,"hook":"prompt","sid":"s1","mid":"m2","deliveryValue":"steer"}
+{"dt_ms":6,"event":"session.inbox.enqueued","sid":"s1","mid":"m2","seq":1,"dataKeys":["sessionID","inboxID","item"]}
+{"dt_ms":39,"event":"session.execution.started","sid":"s1","seq":2,"dataKeys":["sessionID"]}
+{"dt_ms":43,"event":"session.inbox.delivered","sid":"s1","mid":"m2","seq":4,"dataKeys":["sessionID","inboxID"]}
+{"dt_ms":144,"event":"session.tool.called","sid":"s1","seq":11,"dataKeys":["sessionID","assistantMessageID","id","input","executed"]}
+{"dt_ms":477,"hook":"prompt","sid":"s1","mid":"m4","deliveryValue":"steer"}
+{"dt_ms":481,"event":"session.inbox.enqueued","sid":"s1","mid":"m4","seq":13,"dataKeys":["sessionID","inboxID","item"]}
+{"dt_ms":12443,"event":"session.inbox.delivered","sid":"s1","mid":"m4","seq":16,"dataKeys":["sessionID","inboxID"]}
+{"dt_ms":12483,"event":"session.execution.succeeded","sid":"s1","seq":23,"dataKeys":["sessionID"]}
+{"dt_ms":12748,"hook":"prompt","sid":"s1","mid":"m6","deliveryValue":"steer"}
+{"dt_ms":12752,"event":"session.inbox.enqueued","sid":"s1","mid":"m6","seq":24,"dataKeys":["sessionID","inboxID","item"]}
+{"dt_ms":12774,"event":"session.execution.started","sid":"s1","seq":25,"dataKeys":["sessionID"]}
+{"dt_ms":12774,"event":"session.inbox.delivered","sid":"s1","mid":"m6","seq":26,"dataKeys":["sessionID","inboxID"]}
+{"dt_ms":12824,"event":"session.execution.succeeded","sid":"s1","seq":33,"dataKeys":["sessionID"]}

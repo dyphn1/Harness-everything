@@ -257,22 +257,24 @@ function runKernelRouter(payload, signal, unavailable) {
   })
 }
 
+const contextRole = message => message?.info?.role || message?.info?.type || message?.role || message?.type
+const contextMessageID = message => message?.info?.id ?? message?.id
+
 function assistantTextForCurrentTurn(messages, userMessageID) {
   const items = Array.isArray(messages) ? messages : Array.isArray(messages?.data) ? messages.data : []
-  const role = message => message?.info?.role || message?.info?.type || message?.role || message?.type
-  const messageID = message => message?.info?.id ?? message?.id
   let lastUser = userMessageID
-    ? items.findIndex(message => messageID(message) === userMessageID && role(message) === "user")
+    ? items.findIndex(message => contextMessageID(message) === userMessageID && contextRole(message) === "user")
     : -1
   if (!userMessageID) {
     for (let i = items.length - 1; i >= 0; i--) {
-      if (role(items[i]) === "user") { lastUser = i; break }
+      if (contextRole(items[i]) === "user") { lastUser = i; break }
     }
   }
   if (lastUser < 0) return null
-  for (let i = items.length - 1; i > lastUser; i--) {
+  const nextUser = items.findIndex((message, i) => i > lastUser && contextRole(message) === "user")
+  for (let i = (nextUser === -1 ? items.length : nextUser) - 1; i > lastUser; i--) {
     const message = items[i]
-    if (role(message) !== "assistant") continue
+    if (contextRole(message) !== "assistant") continue
     const parts = Array.isArray(message.parts) ? message.parts : Array.isArray(message.content) ? message.content : []
     const text = parts
       .filter(part => part?.type === "text" && typeof part.text === "string")
@@ -308,28 +310,31 @@ function observeOpenCodeTool(event, workspace) {
   } catch { /* turn observation is always fail-open */ }
 }
 
-async function observeOpenCodeCompletion(sessionID, ctx, promptRoutes, signal) {
-  const prompt = promptRoutes.get(sessionID)
-  promptRoutes.delete(sessionID)
-  if (!prompt?.workspace || signal?.aborted) return
+function finishPromptObservation(sessionID, prompt, lastMessage = null) {
+  if (!prompt?.observing) return
+  // The collector has one pending observation per session. Close this prompt
+  // before admitting its replacement, and invalidate any outstanding read.
+  prompt.observing = false
   try {
-    const observations = systemOneObservations()
-    if (!observations || !observations.enabled()) return
-    let lastMessage = null
-    const context = await awaitAbortableHostRead(() => ctx.session.context({ sessionID }), signal)
-    if (context.status === "aborted" || signal?.aborted) return
-    if (context.status === "resolved") lastMessage = assistantTextForCurrentTurn(context.value, prompt?.messageID)
-    const payload = {
+    systemOneObservations().handle({
       hook_event_name: "Stop",
       host: "opencode",
       session_id: sessionID,
-      ...(prompt?.messageID ? { turn_id: prompt.messageID } : {}),
+      ...(prompt.messageID ? { turn_id: prompt.messageID } : {}),
       cwd: prompt.workspace,
       ...(lastMessage === null ? {} : { last_assistant_message: lastMessage }),
-    }
-    if (signal?.aborted) return
-    observations.handle(payload)
+    })
   } catch { /* turn observation is always fail-open */ }
+}
+
+async function observeOpenCodeCompletion(sessionID, ctx, prompt, signal) {
+  if (!prompt.observing || signal.aborted) return
+  const context = await awaitAbortableHostRead(() => ctx.session.context({ sessionID }), signal)
+  if (context.status === "aborted" || signal.aborted || !prompt.observing) return
+  const lastMessage = context.status === "resolved"
+    ? assistantTextForCurrentTurn(context.value, prompt.messageID)
+    : null
+  finishPromptObservation(sessionID, prompt, lastMessage)
 }
 
 function awaitAbortableHostRead(read, signal) {
@@ -1065,6 +1070,7 @@ export default {
   async setup(ctx) {
     const events = new AbortController()
     const promptRoutes = new Map()
+    const observationExecutions = new Map()
     const sessionBindings = new Map()
     const sessionOwners = new Map()
     const pendingLedgerLessons = new Map()
@@ -1227,9 +1233,10 @@ export default {
             await previous.routerPromise
             return
           }
+          const priorObservation = previous?.observing ? previous : previous?.priorObservation
           invalidatedSessions.delete(event.sessionID)
           const prompt = { messageID, text: event.prompt.text, routerOutput: null, routerPromise: null,
-            workspace: null, hooks: null, status: "pending" }
+            workspace: null, hooks: null, status: "pending", observing: false, completionReceived: false, priorObservation }
           promptRoutes.set(event.sessionID, prompt)
           prompt.routerPromise = (previous?.routerPromise || Promise.resolve())
             .catch(() => null)
@@ -1247,12 +1254,15 @@ export default {
               if (events.signal.aborted || promptRoutes.get(event.sessionID) !== prompt) return
               bindSessionWorkspace(event.sessionID, prompt.workspace, prompt.hooks)
               prompt.status = "resolved"
+              finishPromptObservation(event.sessionID, prompt.priorObservation)
+              prompt.priorObservation = null
               try {
                 if (events.signal.aborted) return
                 const observations = systemOneObservations()
                 if (observations && observations.enabled()) {
                   observations.handle({ hook_event_name: "UserPromptSubmit", host: "opencode", session_id: event.sessionID,
                     ...(prompt.messageID ? { turn_id: prompt.messageID } : {}), cwd: prompt.workspace, prompt: event.prompt.text })
+                  prompt.observing = true
                 }
               } catch { /* turn observation is always fail-open */ }
               if (events.signal.aborted) return
@@ -1267,7 +1277,8 @@ export default {
     })
     await ctx.session.hook("context", event => {
       if (events.signal.aborted) return
-      const output = promptRoutes.get(event?.sessionID)?.routerOutput
+      const prompt = promptRoutes.get(event?.sessionID)
+      const output = !prompt?.completionReceived && prompt?.routerOutput
       if (output && (!event.kind || event.kind === "primary") && Array.isArray(event.system)
         && !event.system.some(part => part && part.text === output)) event.system.push({ type: "text", text: output })
       deliverLedgerLessons(event)
@@ -1294,6 +1305,8 @@ export default {
       return trackPending(async () => {
         if (events.signal.aborted) return
         const prompt = promptRoutes.get(event?.sessionID)
+        const execution = observationExecutions.get(event?.sessionID)
+        const ownsToolObservation = !execution || (execution.active && !execution.shared && execution.prompt === prompt)
         const binding = await bindingForSession(event?.sessionID)
         if (events.signal.aborted || !binding?.workspace) return
         retryLedgerReleases()
@@ -1320,11 +1333,55 @@ export default {
               output: failureOutput },
           })
         }
-        if (prompt?.status === "resolved" && prompt.workspace) observeOpenCodeTool(event, prompt.workspace)
+        if (ownsToolObservation && prompt?.observing && promptRoutes.get(event.sessionID) === prompt) {
+          observeOpenCodeTool(event, prompt.workspace)
+        }
         if (!binding.hooks) return
         return binding.hooks["tool.execute.after"](toolEventInput(event), { args: event.input })
       })
     })
+
+    const observeExecution = (sessionID, prompt, raw, succeeded) => {
+      if (invalidatedSessions.has(sessionID)) return
+      const execution = observationExecutions.get(sessionID)
+      const seq = Number.isSafeInteger(raw.durable?.seq) ? raw.durable.seq : null
+      // OpenCode V2 terminal events carry a session ID and a durable sequence.
+      // A replay from before the current start cannot finish its prompt.
+      if (seq !== null && execution?.seq != null && seq <= execution.seq) return
+      if (raw.type === "session.execution.started") {
+        observationExecutions.set(sessionID, {
+          seq, active: true, prompt: seq === null ? prompt : null, firstDelivery: null, shared: false,
+        })
+        return
+      }
+      if (raw.type === "session.inbox.delivered") {
+        const inboxID = raw.data.inboxID
+        if (!execution?.active || typeof inboxID !== "string" || !inboxID) return
+        // The host uses the user prompt's message ID as its inbox ID.
+        // Delivery and terminal events share the same ordered session log.
+        if (inboxID === prompt?.messageID) execution.prompt = prompt
+        if (execution.firstDelivery && execution.firstDelivery !== inboxID) execution.shared = true
+        execution.firstDelivery ??= inboxID
+        execution.seq = seq ?? execution.seq
+        return
+      }
+
+      const target = execution ? execution.prompt : seq === null ? prompt : null
+      if (execution || seq !== null) {
+        observationExecutions.set(sessionID, { seq: seq ?? execution.seq, active: false, prompt: null })
+      }
+      if (!target || target !== prompt || target.status !== "resolved" || target.completionReceived) return
+      target.completionReceived = true
+      if (!succeeded || execution?.shared || !target.observing) {
+        finishPromptObservation(sessionID, target)
+        promptRoutes.delete(sessionID)
+        return
+      }
+      trackPending(async () => {
+        try { await observeOpenCodeCompletion(sessionID, ctx, target, events.signal) }
+        finally { if (promptRoutes.get(sessionID) === target) promptRoutes.delete(sessionID) }
+      })
+    }
 
     trackPending(async () => {
       try {
@@ -1334,21 +1391,28 @@ export default {
           // completes with session.execution.succeeded; V2 sends no session.idle.
           const sessionID = raw.data && raw.data.sessionID
           const turnEnded = raw.type === "session.execution.succeeded"
-          const lifecycleEvent = ["session.created", "session.deleted"].includes(raw.type)
-          if ((!turnEnded && !lifecycleEvent) || typeof sessionID !== "string" || !sessionID) continue
+          const unsuccessful = raw.type === "session.execution.interrupted" || raw.type === "session.execution.failed"
+          const started = raw.type === "session.execution.started"
+          const delivered = raw.type === "session.inbox.delivered"
+          const lifecycleEvent = raw.type === "session.created" || raw.type === "session.deleted"
+          if (typeof sessionID !== "string" || !sessionID) continue
+
+          const prompt = promptRoutes.get(sessionID)
+          if (started || delivered || turnEnded || unsuccessful) observeExecution(sessionID, prompt, raw, turnEnded)
+
+          if (!turnEnded && !lifecycleEvent) continue
           retryLedgerReleases()
           if (raw.type === "session.deleted") invalidatedSessions.add(sessionID)
           else if (raw.type === "session.created") invalidatedSessions.delete(sessionID)
-          if (raw.type === "session.created" || raw.type === "session.deleted") {
+          if (lifecycleEvent) {
             releaseSessionLedger(sessionID)
+            finishPromptObservation(sessionID, prompt?.priorObservation)
+            finishPromptObservation(sessionID, prompt)
             promptRoutes.delete(sessionID)
-          }
-          const prompt = promptRoutes.get(sessionID)
-          if (turnEnded && prompt?.status === "resolved") {
-            trackPending(() => observeOpenCodeCompletion(sessionID, ctx, promptRoutes, events.signal))
+            observationExecutions.delete(sessionID)
           }
           let bindings
-          if (raw.type === "session.created" || raw.type === "session.deleted") {
+          if (lifecycleEvent) {
             bindings = [...(sessionOwners.get(sessionID) || [])]
             if (!bindings.length && !invalidatedSessions.has(sessionID)) {
               const binding = await bindingForSession(sessionID)
@@ -1362,14 +1426,13 @@ export default {
             type: turnEnded ? "session.idle" : raw.type,
             properties: { ...raw, ...(isRecord(raw.properties) ? raw.properties : {}), sessionID },
           }
-          const cleanupDelivery = raw.type === "session.created" || raw.type === "session.deleted"
           const delivery = trackPending(() => Promise.allSettled(bindings.filter(binding => binding?.hooks?.event)
             .map(binding => Promise.resolve().then(() => {
-              if (events.signal.aborted && !cleanupDelivery) return
+              if (events.signal.aborted && !lifecycleEvent) return
               return binding.hooks.event({ event })
             }))))
           if (!turnEnded) await delivery
-          if (raw.type === "session.created" || raw.type === "session.deleted") {
+          if (lifecycleEvent) {
             promptRoutes.delete(sessionID)
             sessionBindings.delete(sessionID)
             sessionOwners.delete(sessionID)
