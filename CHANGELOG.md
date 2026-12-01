@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.5.1](https://github.com/dyphn1/Harness-everything/compare/v1.5.0...v1.5.1) (2026-12-01)
+
+### Bug Fixes
+
+* **system-one:** bind resume evidence for every new-cycle candidate ([fb39d9b](https://github.com/dyphn1/Harness-everything/commit/fb39d9bdbdbc2a68ebf92ee7064c878ae4d0a2ab)), closes [#572](https://github.com/dyphn1/Harness-everything/issues/572)
+* **system-one:** label fit, oof and holdout nll by source ([46f7c5f](https://github.com/dyphn1/Harness-everything/commit/46f7c5faa0bff64e7c28ba9e45c18571b3547350)), closes [#571](https://github.com/dyphn1/Harness-everything/issues/571)
+* **system-one:** run the layer fitter under the rss guard ([e4c2a2c](https://github.com/dyphn1/Harness-everything/commit/e4c2a2c48a4db028781e8b8219485042933f794e)), closes [#571](https://github.com/dyphn1/Harness-everything/issues/571)
+
 ## [1.5.0](https://github.com/dyphn1/Harness-everything/compare/v1.4.0...v1.5.0) (2026-12-01)
 
 ### Features
