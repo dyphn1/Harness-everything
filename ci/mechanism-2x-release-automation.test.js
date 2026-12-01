@@ -14,6 +14,23 @@ assert.deepStrictEqual(config.branches, ['main']);
 assert.ok(config.branches.every(branch => typeof branch === 'string'), 'release branches must not declare prerelease channels');
 assert.strictEqual(config.tagFormat, 'v${version}');
 
+// The npm release must authenticate through the trusted workflow identity only.
+const releaseWorkflow = require('js-yaml').load(fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8'));
+const releaseJob = releaseWorkflow.jobs.release;
+assert.strictEqual(releaseWorkflow.permissions['id-token'], 'none', 'non-publishing jobs must not inherit OIDC permission');
+assert.strictEqual(releaseJob.permissions['id-token'], 'write', 'publish job must have OIDC permission');
+const setupNode = releaseJob.steps.find(step => step.uses && step.uses.startsWith('actions/setup-node@'));
+assert.ok(setupNode, 'release Node setup is required');
+assert.strictEqual(setupNode.with['package-manager-cache'], false, 'release build must not use dependency caching');
+assert.ok(!Object.hasOwn(setupNode.with, 'registry-url'), 'setup-node must not create a token-based npmrc for semantic-release');
+const publish = releaseJob.steps.find(step => step.run && step.run.includes('npx --no-install semantic-release'));
+assert.ok(publish, 'semantic-release publish step is required');
+for (const key of ['NPM_TOKEN', 'NODE_AUTH_TOKEN']) {
+  assert.ok(!Object.hasOwn(publish.env || {}, key), `publish must not inject ${key}`);
+  assert.ok(!Object.hasOwn(releaseJob.env || {}, key), `release job must not inject ${key}`);
+  assert.ok(!Object.hasOwn(releaseWorkflow.env || {}, key), `release workflow must not inject ${key}`);
+}
+
 const analyzer = config.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === '@semantic-release/commit-analyzer');
 assert.ok(analyzer, 'commit analyzer configuration missing');
 const rules = new Map(analyzer[1].releaseRules.filter(rule => rule.type).map(rule => [rule.type, rule.release]));
