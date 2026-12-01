@@ -14,8 +14,8 @@ sites:
   - F4-T12 report
 violates: "End every report with `STATUS: DONE` or `STATUS: BLOCKED: <reason>`."
 scope: in
-status: lesson
-mechanism_ref: null
+status: mechanism
+mechanism_ref: ci/mechanism-report-writer.test.js
 episodes:
   - episode: 325-f4-report-status
     feature: "#325 F4 credited reconciliation (PR #358)"
@@ -198,3 +198,15 @@ Treatment: replace hand-written terminal lines with a script that writes and che
 - PR #499 review (2026-11-21): a quoted label in the body made the writer reject a valid review.
 - #498 packet P498-F (2026-11-25): two trailing spaces on the raw STATUS line blocked `--from-codex-output`.
 - PR #559 / #332 (2026-11-28): a Codex final message had the label immediately before `STATUS: DONE`; C8 returned `16 REPORT_INVALID`, the coordinator stripped the label and reran the writer, and later packets forbade label lines so G4/F2 passed. Resets the #441 E-0002 20-packet window.
+
+## Adjudication 2026-11-28 (#441)
+
+- **Scope:** managed report path (`scripts/report-writer.js`, invoked by `scripts/dispatch.js`; mechanism test `ci/mechanism-report-writer.test.js`).
+- **Verdict:** **converging** (owner-approved bounded write-off; #441 remains open for uncovered paths).
+- **Evidence:** G3-552 observed 1/47 managed report-stage opportunities rejected fail-closed by C8 (`16 REPORT_INVALID`), repaired via `scripts/report-writer.js` with suites rerun; F2/G4 passed as positive controls; Codex raw path passed 12/13 direct. Earlier prose-only denominator is unknown, so no quantified before/after error-rate reduction or zero-recurrence proof is claimed.
+- **Excluded:** manual reports bypassing `scripts/report-writer.js` and its check are explicitly excluded from this write-off.
+- **Still observed:** Codex label-before-STATUS and quoted-label residuals remain under observation (#542).
+- **Governance:** historical episodes preserved; no schema, counter, or hook changes; no mandatory additional 20-packet window; `#466` retains daily dispatch ownership.
+- **References:**
+  - Owner approval: https://github.com/dyphn1/Harness-everything/issues/441#issuecomment-7239395925
+  - Convergence analysis & evidence: https://github.com/dyphn1/Harness-everything/issues/441#issuecomment-7237066003
