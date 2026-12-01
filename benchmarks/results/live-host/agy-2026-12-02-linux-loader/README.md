@@ -15,6 +15,7 @@ Commands below use a disposable profile and a local checkout.
 | Command or check | Observed result |
 | --- | --- |
 | `agy plugin validate --json ./plugins/harness-everything` | Validation succeeded. The host selected `.antigravity-plugin/plugin.json` and found 28 skills, one rule and one hook. It reported two warnings for the other hosts' `hooks/hooks.json` and `plugin.json` plus a no-logo note. |
+| `agy plugin validate --strict --json ./plugins/harness-everything` | Exit 1 with those two warnings. |
 | `agy plugin install <checkout>/plugins/harness-everything` | The CLI installed the package under `<profile>/.gemini/config/plugins/harness-everything`. The installed root `hooks.json` was byte-identical to the source. |
 | `agy plugin list --json` | The installed plugin appeared enabled at version 1.5.3 with the `harness-everything` hook and `AGENTS.md` rule. The separate clean profile listed zero global plugins. |
 
