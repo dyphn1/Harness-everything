@@ -93,6 +93,18 @@ function runGuarded(command, args, { maxRssMb = 6144, threads = 4, pollMs = 500,
   });
 }
 
+function runGuardedSync(command, args, options) {
+  const script = `const { runGuarded } = require(${JSON.stringify(__filename)});
+runGuarded(process.argv[1], JSON.parse(process.argv[2]), JSON.parse(process.argv[3])).then(
+  result => process.stdout.write(JSON.stringify(result)),
+  error => { process.stderr.write(error.message); process.exitCode = 1; });`;
+  const result = spawnSync(process.execPath, ['-e', script, command, JSON.stringify(args), JSON.stringify(options)], {
+    cwd: REPO, encoding: 'utf8', windowsHide: true,
+  });
+  if (result.error || result.status !== 0) throw new Error(`resource guard failed${result.status === null ? '' : ` (${result.status})`}`);
+  return JSON.parse(result.stdout);
+}
+
 function pythonExecutable() {
   return process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 }
@@ -173,7 +185,7 @@ function validateFitStage({ runDir, task, dataDir, checkpointPath, checkpointCon
   try {
     outcome = JSON.parse(fs.readFileSync(outcomePath, 'utf8'));
     calibration = JSON.parse(fs.readFileSync(calibrationPath, 'utf8'));
-  } catch { throw new Error(`${task} fit outcome or calibration is missing or invalid`); }
+  } catch { throw new Error(`${task} fit outcome or calibration is missing, invalid, or stale`); }
   const checkpoint = checkpointPath || path.join(runDir, 'harness-routing-v1.safetensors');
   const checkpointConfig = checkpointConfigPath || path.join(runDir, 'harness-routing-v1.json');
   const input = outcome.outcome === 'layer' ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
@@ -221,7 +233,7 @@ function validateFitStage({ runDir, task, dataDir, checkpointPath, checkpointCon
   return { report, outcome, calibration, scorePath };
 }
 
-function fitLayerStage({ dataDir, runDir, task }) {
+function fitLayerStage({ dataDir, runDir, task, run, maxRssMb = 6144, threads = 4, pollMs = 500, rssReader }) {
   const fitter = path.join(REPO, 'scripts', 'system-one-fit-layer.py');
   const calibrator = path.join(REPO, 'scripts', 'system-one-calibrate.js');
   const bundle = dataPath(dataDir, 'training', task === 'validity' ? 'v1-validity' : 'v1');
@@ -256,28 +268,58 @@ function fitLayerStage({ dataDir, runDir, task }) {
       }
     } catch { /* Refit incomplete or stale stage artifacts below. */ }
   }
-  const result = spawnSync(pythonExecutable(), [fitter, '--run-dir', runDir, '--data-dir', bundle,
-    '--task', task, '--holdout', holdout], { cwd: REPO, stdio: 'ignore', windowsHide: true });
-  if (result.error || result.status !== 0) throw new Error(`system-one-fit-layer.py failed${result.status === null ? '' : ` (${result.status})`}`);
-  const outcome = JSON.parse(fs.readFileSync(outcomeFile, 'utf8'));
-  if (!['layer', 'keep-base'].includes(outcome.outcome)) throw new Error(`layer fit for ${task} has no explicit outcome`);
-  const scores = outcome.outcome === 'layer' ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
-  if (outcome.outcome === 'layer' && (!fs.existsSync(path.join(runDir, 'layer.json'))
-      || !fs.existsSync(path.join(runDir, scores)))) throw new Error(`layer fit for ${task} is incomplete`);
-  runNode(calibrator, [path.join(runDir, scores), path.join(runDir, 'calibration.json'), '--task', task,
-    '--catalog', path.join(runDir, 'train-report.json')]);
-  if (outcome.outcome === 'layer' && (!fs.existsSync(path.join(runDir, 'layer.json'))
-      || !fs.existsSync(path.join(runDir, 'val-scores-layered.jsonl')))) throw new Error(`layer fit for ${task} is incomplete`);
-  outcome.calibrationInput = scores;
-  outcome.calibrationInputSha256 = sha256(path.join(runDir, scores));
-  outcome.calibrationSha256 = sha256(path.join(runDir, 'calibration.json'));
-  if (outcome.outcome === 'layer' && outcome.oofScoreSpace !== 'h-transform-v2')
-    throw new Error(`layer fit for ${task} does not prove corrected OOF score space`);
-  if (outcome.outcome === 'keep-base' && outcome.oofScoreSpace !== null)
-    throw new Error(`layer fit for ${task} has an invalid keep-base score-space marker`);
-  writeJson(outcomeFile, outcome);
-  validateFitStage({ runDir, task, dataDir });
-  return outcome;
+  const finishFit = () => {
+    const outcome = JSON.parse(fs.readFileSync(outcomeFile, 'utf8'));
+    if (!['layer', 'keep-base'].includes(outcome.outcome)) throw new Error(`layer fit for ${task} has no explicit outcome`);
+    const scores = outcome.outcome === 'layer' ? 'val-scores-layered.jsonl' : 'val-scores.jsonl';
+    if (outcome.outcome === 'layer' && (!fs.existsSync(path.join(runDir, 'layer.json'))
+        || !fs.existsSync(path.join(runDir, scores)))) throw new Error(`layer fit for ${task} is incomplete`);
+    runNode(calibrator, [path.join(runDir, scores), path.join(runDir, 'calibration.json'), '--task', task,
+      '--catalog', path.join(runDir, 'train-report.json')]);
+    if (outcome.outcome === 'layer' && (!fs.existsSync(path.join(runDir, 'layer.json'))
+        || !fs.existsSync(path.join(runDir, 'val-scores-layered.jsonl')))) throw new Error(`layer fit for ${task} is incomplete`);
+    outcome.calibrationInput = scores;
+    outcome.calibrationInputSha256 = sha256(path.join(runDir, scores));
+    outcome.calibrationSha256 = sha256(path.join(runDir, 'calibration.json'));
+    if (outcome.outcome === 'layer' && outcome.oofScoreSpace !== 'h-transform-v2')
+      throw new Error(`layer fit for ${task} does not prove corrected OOF score space`);
+    if (outcome.outcome === 'keep-base' && outcome.oofScoreSpace !== null)
+      throw new Error(`layer fit for ${task} has an invalid keep-base score-space marker`);
+    writeJson(outcomeFile, outcome);
+    validateFitStage({ runDir, task, dataDir });
+    return outcome;
+  };
+
+  const removeOutcome = () => fs.rmSync(outcomeFile, { force: true });
+  const discardFailedFit = () => writeJson(outcomeFile, { schemaVersion: 0, task, failedFit: true });
+  const completeGuardedFit = result => {
+    if (result.killedForLimit) {
+      discardFailedFit();
+      throw new Error(`layer fit for ${task} exceeded the ${maxRssMb} MB RSS limit`);
+    }
+    if (result.monitorFailed) {
+      discardFailedFit();
+      throw new Error(`system-one-fit-layer.py failed (RSS monitoring failed)`);
+    }
+    if (result.exitCode !== 0) {
+      discardFailedFit();
+      throw new Error(`system-one-fit-layer.py failed${result.exitCode === null ? '' : ` (${result.exitCode})`}`);
+    }
+    try { return finishFit(); }
+    catch (error) { discardFailedFit(); throw error; }
+  };
+  removeOutcome();
+  let guarded;
+  try {
+    guarded = (run || runGuardedSync)(pythonExecutable(), [fitter, '--run-dir', runDir, '--data-dir', bundle,
+      '--task', task, '--holdout', holdout], { maxRssMb, threads, pollMs, rssReader });
+  } catch (error) {
+    discardFailedFit();
+    throw error;
+  }
+  if (guarded && typeof guarded.then === 'function')
+    return guarded.then(completeGuardedFit, error => { discardFailedFit(); throw error; });
+  return completeGuardedFit(guarded);
 }
 
 async function trainCycle({ dataDir, version, threads = 4, maxRssMb = 6144, run = runGuarded }) {
@@ -312,7 +354,7 @@ async function trainCycle({ dataDir, version, threads = 4, maxRssMb = 6144, run 
       trained++;
     }
     if (!hasTrainerReport(out, task)) throw new Error(`training ${task} has no valid trainer report`);
-    const outcome = fitLayerStage({ dataDir: privateDir, runDir: out, task });
+    const outcome = await fitLayerStage({ dataDir: privateDir, runDir: out, task, run, threads, maxRssMb });
     validateFitStage({ runDir: out, task, dataDir: privateDir });
     if (fs.existsSync(guardFile)) outputs.push(`training/runs/${version}/${task}/resource-guard.json`);
     if (outcome) {
