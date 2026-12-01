@@ -205,6 +205,18 @@ test('441-A accepts trailing ASCII spaces or tabs on raw Codex STATUS and writes
   assert.deepEqual(fs.readFileSync(output), Buffer.from('Summary\nSTATUS: DONE\n'));
   assertOk(run(['check', '--file', output]));
 
+  // Raw Codex input remains normalized for both outcomes and padding forms.
+  for (const [rawStatus, status, reason, expected] of [
+    ['STATUS: DONE  ', 'DONE', null, 'STATUS: DONE'],
+    ['STATUS: BLOCKED: verification unavailable\t', 'BLOCKED', 'verification unavailable', 'STATUS: BLOCKED: verification unavailable'],
+  ]) {
+    fs.writeFileSync(raw, `Summary\n${rawStatus}\n`);
+    const args = writeArgs(output, status, ['--from-codex-output', raw], ...(reason ? ['--reason', reason] : []));
+    assertOk(run(args));
+    assert.deepEqual(fs.readFileSync(output), Buffer.from(`Summary\n${expected}\n`));
+    assertOk(run(['check', '--file', output]));
+  }
+
   // Padded STATUS: BLOCKED followed by a blank line and an EOF host label.
   const labeledRaw = Buffer.from(`Summary\nSTATUS: BLOCKED: verification unavailable \t\n\n${VALID_LABEL}\n`);
   fs.writeFileSync(raw, labeledRaw);
@@ -371,6 +383,11 @@ test('check accepts one terminal status with LF or CRLF and rejects other contro
   for (const invalid of [
     'Summary',
     'Summary\nSTATUS: DONE  ',
+    'Summary\nSTATUS: DONE\t',
+    'Summary\nSTATUS: BLOCKED: reason  ',
+    'Summary\nSTATUS: BLOCKED: reason\t',
+    'Summary\nSTATUS: BLOCKED:  reason',
+    'Summary\nSTATUS: BLOCKED: reason ',
     'Summary\n STATUS: DONE',
     'Summary\nSTATUS: DONE\n\n',
     'Summary\nSTATUS: DONE\ntrailing',
