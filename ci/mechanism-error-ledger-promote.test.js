@@ -129,10 +129,11 @@ function writeApproval(value, file = path.join(TMP, 'approval.json')) {
   return file;
 }
 
-function invoke(target, report, approval, harness = ROOT, extraEnv = {}) {
+function invoke(target, report, approval, harness = ROOT, extraEnv = {}, preload = null) {
   const env = { ...process.env, ...extraEnv };
   delete env.HARNESS_SYSTEM_ONE_MODE;
   return childProcess.spawnSync(process.execPath, [
+    ...(preload ? ['-r', preload] : []),
     SCRIPT, '--target', target, '--report', report,
     '--approval', approval, '--harness', harness, '--json'
   ], { cwd: ROOT, encoding: 'utf8', env });
@@ -220,6 +221,83 @@ function makeSyncHarness(name, afterWrite, duringRollback = '') {
   const harness = makeHarness(name, source);
   addFakeYaml(harness);
   return harness;
+}
+
+function writeRollbackIdentityPreload(fixture, file, { site, mismatch, previousIndex }) {
+  const indexFile = path.join(fixture.errorsDir, 'index.jsonl');
+  const recordFile = path.join(fixture.errorsDir, 'E-0002-parser-edge-case.md');
+  const finalIndexStat = previousIndex ? 4 : 3;
+  write(file, `
+    'use strict';
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const indexKey = path.resolve(${JSON.stringify(indexFile)});
+    const recordKey = path.resolve(${JSON.stringify(recordFile)});
+    const large = 2n ** 60n;
+    const mismatch = ${JSON.stringify(mismatch)};
+    const site = ${JSON.stringify(site)};
+    const finalIndexStat = ${finalIndexStat};
+    const originalLstat = fs.lstatSync;
+    const originalOpen = fs.openSync;
+    const originalFstat = fs.fstatSync;
+    const indexFds = new Set();
+    const recordFds = new Set();
+    let indexStatCount = 0;
+    let pendingIndexIno = large;
+    fs.lstatSync = function (file, options) {
+      const result = originalLstat.call(this, file, options);
+      const key = path.resolve(String(file));
+      if (options && options.bigint && key === indexKey) {
+        indexStatCount++;
+        pendingIndexIno = large + (site.startsWith('index-') && mismatch && indexStatCount === finalIndexStat ? 1n : 0n);
+        result.dev = large;
+        result.ino = pendingIndexIno;
+      } else if (options && options.bigint && key === recordKey) {
+        result.dev = large;
+        result.ino = large + (site === 'new-record' && mismatch ? 1n : 0n);
+      }
+      return result;
+    };
+    fs.openSync = function (file, ...args) {
+      const fd = originalOpen.call(this, file, ...args);
+      const key = path.resolve(String(file));
+      if (key === indexKey) indexFds.add(fd);
+      if (key === recordKey) recordFds.add(fd);
+      return fd;
+    };
+    fs.fstatSync = function (fd, options) {
+      const result = originalFstat.call(this, fd, options);
+      if (options && options.bigint && indexFds.has(fd)) {
+        result.dev = large;
+        result.ino = pendingIndexIno;
+      } else if (options && options.bigint && recordFds.has(fd)) {
+        result.dev = large;
+        result.ino = large;
+      }
+      return result;
+    };
+  `);
+  return { indexFile, recordFile };
+}
+
+function replaceAfterWrite(site, replacementCopy) {
+  const errorsDir = "path.join(args[args.indexOf('--root') + 1], '.agents', 'harness-everything', 'errors')";
+  if (site === 'new-record') {
+    return [
+      `  const file = path.join(${errorsDir}, 'E-0002-parser-edge-case.md');`,
+      '  const temporary = `${file}.replacement`;',
+      "  fs.writeFileSync(temporary, Buffer.concat([fs.readFileSync(file), Buffer.from('\\n<!-- replacement record -->\\n')]));",
+      `  fs.copyFileSync(temporary, ${JSON.stringify(replacementCopy)});`,
+      '  fs.renameSync(temporary, file);'
+    ].join('\n');
+  }
+  return [
+    `  const file = path.join(${errorsDir}, 'index.jsonl');`,
+    '  const temporary = `${file}.replacement`;',
+    `  fs.copyFileSync(file, ${JSON.stringify(replacementCopy)});`,
+    '  fs.copyFileSync(file, temporary);',
+    '  fs.renameSync(temporary, file);'
+  ].join('\n');
 }
 
 try {
@@ -404,6 +482,49 @@ try {
   assert.deepEqual(snapshot(syncFailure.errorsDir), beforeFailure,
     `rollback recognizes its own replacement, removes the new record, and restores prior index bytes: ${syncFailureResult.error}`);
   assert.equal(runSync(syncFailure.root).status, 0, 'the target index remains current after rollback');
+
+  assert.equal(Number(2n ** 60n), Number((2n ** 60n) + 1n),
+    'rollback fixture IDs must be distinct bigint values that collide as Number');
+  function checkRollbackIdentity(site, mismatch) {
+    const fixture = seedFixture();
+    const indexFile = path.join(fixture.errorsDir, 'index.jsonl');
+    const previousIndex = site !== 'index-missing';
+    if (!previousIndex) fs.unlinkSync(indexFile);
+    const before = snapshot(fixture.errorsDir);
+    const replacementCopy = path.join(TMP, `rollback-${site}-${mismatch ? 'mismatch' : 'match'}.replacement`);
+    const harness = makeSyncHarness(`rollback-${site}-${mismatch ? 'mismatch' : 'match'}-harness`,
+      replaceAfterWrite(site, replacementCopy));
+    const preload = path.join(TMP, `rollback-${site}-${mismatch ? 'mismatch' : 'match'}.cjs`);
+    const { recordFile } = writeRollbackIdentityPreload(fixture, preload, { site, mismatch, previousIndex });
+    const result = resultFor(invoke(fixture.root, fixture.report, fixture.approval, harness, {}, preload), 1);
+    assert.equal(result.ok, false, 'the injected final check fails after successful publication');
+
+    const after = snapshot(fixture.errorsDir);
+    if (mismatch && site.startsWith('index-')) {
+      assert.match(result.error, site === 'index-missing'
+        ? /index changed before the owned replacement could be removed/
+        : /index changed before the owned replacement could be restored/);
+      assert.equal(fs.existsSync(recordFile), false, 'matched record identity lets rollback remove its own record');
+      assert.deepEqual(fs.readFileSync(indexFile), fs.readFileSync(replacementCopy),
+        'mismatched index identity preserves the replacement index bytes');
+      assert.notDeepEqual(after, before, 'the refusal remains visible as a recovery state');
+    } else if (mismatch) {
+      assert.match(result.error, /new record was replaced by another writer/);
+      assert.deepEqual(fs.readFileSync(recordFile), fs.readFileSync(replacementCopy),
+        'mismatched record identity preserves the replacement record bytes');
+      assert.deepEqual(fs.readFileSync(indexFile), Buffer.from(before['index.jsonl'], 'base64'),
+        'the independent matched index identity restores the prior index');
+      assert.notDeepEqual(after, before, 'the preserved replacement record remains visible');
+    } else {
+      assert.match(result.error, /injected final check failure; ledger restored to its pre-promotion state/);
+      assert.deepEqual(after, before, 'matched bigint identities allow the same rollback branch to complete');
+    }
+  }
+
+  for (const site of ['index-missing', 'index-existing', 'new-record']) {
+    checkRollbackIdentity(site, true);
+    checkRollbackIdentity(site, false);
+  }
 
   const rollbackContention = seedFixture();
   const secondCandidate = rollbackContention.reportJson.candidates.find(candidate =>
