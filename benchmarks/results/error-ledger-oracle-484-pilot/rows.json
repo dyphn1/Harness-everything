@@ -1,0 +1,648 @@
+[
+  {
+    "candidateId": "45d051e778e4a8dd8708",
+    "stratum": "path-linked × git",
+    "summary": "Repeated fixes on reconciliation-s2a/harness.js (s2a pins, binary records, Windows POSIX mode bits)",
+    "pathLinkedRecords": [
+      "E-0011"
+    ],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "`E-0011` (`E-0011-windows-short-path-test-oracle.md:86`) explicitly notes `harness.js` was not changed for 8.3 short paths; the 3 commits (sampled commit evidence) are unrelated s2a updates plus one POSIX mode-bit fix (`f1a9fb50`). Approved draft outcome retained.",
+    "commitShas": [
+      "475fcfc26cf4c16a6ed5af40bc55c09281fe98c0",
+      "5e48a9119b511d60c23cccdbd06ca3f865d82d83",
+      "f1a9fb50e055e9ce21782d1ede96b926f08ff486"
+    ],
+    "candidateSites": [
+      "ci/fixtures/doc-obligations/reconciliation-s2a/harness.js"
+    ]
+  },
+  {
+    "candidateId": "478a08b6ba1dc1cf50d1",
+    "stratum": "path-linked × git",
+    "summary": "Repeated fixes on mechanism-e1-derived-regenerate.test.js adding production producer and end-to-end checker stdout",
+    "pathLinkedRecords": [
+      "E-0008"
+    ],
+    "draftOutcome": "true-positive-existing",
+    "linkedRecordId": "E-0008",
+    "finalOutcome": "true-positive-existing",
+    "adjudication": "draft-approved",
+    "reason": "Commit `c30b20ba` (sampled commit evidence) directly implements `E-0008` episode 1 round 1 (`E-0008-fixture-not-real-input.md:7,14-26`), driving real checker stdout through `pilot.assess`. Approved draft outcome retained.",
+    "commitShas": [
+      "a070b6562f6d0c3931d014abfdb3a6f23aa3cfc9",
+      "c30b20ba6d5899805a6f6e6468fe68b04a71ef31"
+    ],
+    "candidateSites": [
+      "ci/mechanism-e1-derived-regenerate.test.js"
+    ]
+  },
+  {
+    "candidateId": "62cfa74becdfe79f89b5",
+    "stratum": "path-linked × git",
+    "summary": "Four disparate earlier fixes on ci/fable-mode-test.js (audit states, guardrails, nested skills, budget)",
+    "pathLinkedRecords": [
+      "E-0025"
+    ],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "`E-0025` (`E-0025-skill-token-trim-hits-locked-text.md:16-32`) is PR #476's SKILL.md trim hitting locked test text; these 4 earlier test commits (sampled commit evidence) are unrelated contract updates. Approved draft outcome retained.",
+    "commitShas": [
+      "2716be9feb3e6b986c0f5da884ed4a686b95791b",
+      "302efcd0433c75be10619dbad7aa2b925b57400f",
+      "aadfe349e6f9a6ce9623f9b408ad8c6d9958208e",
+      "d934d36cef17d5e0b30dfffd888cdab5d7c9a747"
+    ],
+    "candidateSites": [
+      "ci/fable-mode-test.js"
+    ]
+  },
+  {
+    "candidateId": "69914bbebe41099cc716",
+    "stratum": "path-linked × git",
+    "summary": "Twelve varied distribution/Codex/Claude CLI compatibility fixes on mechanism-2ao-plugin-sync.test.js",
+    "pathLinkedRecords": [
+      "E-0019"
+    ],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "`E-0019` (`E-0019-windows-cross-drive-relative-path.md:7,26`) cites this file only as the pre-existing good pattern; its 12 commits (sampled commit evidence) span unrelated CLI/distribution changes. Approved draft outcome retained.",
+    "commitShas": [
+      "048c5e40e0d4727700234c49e509fc6edfac4f01",
+      "07f0e5a815e779f5596d5c79d448b9ab383ee361",
+      "2e09915cff6c7cbf7cd10b08587df18264403a01",
+      "3f57b8b376bfd437c8cff6ddbe4ddbf036380198",
+      "b869cfbdb44172ee88ad6ae3f76e29c8da6e9da8",
+      "c5ee4e8c54dec758d77625913f1096aa281626a6",
+      "d29112e15ac255c5ded6fcf2aab3a21c710b3def",
+      "d6a48a6763bb564eb7df14334579003823242af7",
+      "d6de4938ddce7cd6139627ab567fbade526de6b7",
+      "d746871b7a39c10decc841e9982b27982271df1e",
+      "e00e665eeebf6d1f6fc0469eed435ec0562bc226",
+      "f634e6d84fd8d0751604efa1d9b8acd5e7d90b8b"
+    ],
+    "candidateSites": [
+      "ci/mechanism-2ao-plugin-sync.test.js"
+    ]
+  },
+  {
+    "candidateId": "6d6e5944548fb0a96f50",
+    "stratum": "path-linked × git",
+    "summary": "Eight router/Fable test fixes on ci/router-workflow-plan.test.js including #332 directive negations",
+    "pathLinkedRecords": [
+      "E-0018"
+    ],
+    "draftOutcome": "uncertain",
+    "finalOutcome": "false-positive",
+    "adjudication": "option-A-hub",
+    "originalUncertainReason": "None of the 8 commits (sampled commit evidence) matches path-linked `E-0018` (`E-0018-machine-state-leaks-into-tests.md:28-40`), but `000dbb16` belongs to `E-0007` (`E-0007-guard-fix-by-instance.md:146`) alongside 5 unrelated router fixes.",
+    "reason": "None of the 8 commits (sampled commit evidence) matches path-linked `E-0018` (`E-0018-machine-state-leaks-into-tests.md:28-40`), but `000dbb16` belongs to `E-0007` (`E-0007-guard-fix-by-instance.md:146`) alongside 5 unrelated router fixes. Owner-approved Option A: count this mixed-class file as a false positive for specific, classifiable-error identification while preserving the original uncertainty reason.",
+    "commitShas": [
+      "000dbb16c9d4bd74612ce00791bc76a7d3f1a7e3",
+      "032b52bba809237c4b891e44fc7ee7b082262ddb",
+      "08517e4469bab46042358df136446e2495144a7f",
+      "0d6fdac675a9225f9425fcb699444992032371a3",
+      "2716be9feb3e6b986c0f5da884ed4a686b95791b",
+      "32fee423e9af7416172bf146cb876f72d61e331e",
+      "562f067e97319aa7fc2e7145a55a24652c4499c0",
+      "fb27a4478890848038bec61d8c549ac9bc4eb4e6"
+    ],
+    "candidateSites": [
+      "ci/router-workflow-plan.test.js"
+    ]
+  },
+  {
+    "candidateId": "6f2e567c16cebeef896b",
+    "stratum": "path-linked × git",
+    "summary": "Thirteen unrelated CI workflow fixes on .github/workflows/ci.yml",
+    "pathLinkedRecords": [
+      "E-0015"
+    ],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "`E-0015` (`E-0015-ci-job-cancelled-on-stale-duration.md:7,14-22`) was a coordinator cancellation error with no `ci.yml` fix; these 13 commits (sampled commit evidence) are routine CI workflow maintenance. Approved draft outcome retained.",
+    "commitShas": [
+      "0ec04af3f4fc100eced3b464c7be919f31a8e969",
+      "25b0fc8c096592617142fbd4b5d8caff84344367",
+      "278ed6db33615459e877d2d02e2b12e51da185e0",
+      "31af03d02475e150210cc6b5ba0e5b90fea0163e",
+      "599ee43fd2f7a9369a6127348b42ff5dcd6352f1",
+      "6338f99a51e8a71198f0eac6a5268b9f96f16d15",
+      "75ef9833e4fcfb697c8323836f08eed3dfc7ff8d",
+      "7702d72289a8c7bafd719bc7d0f093eaebf09733",
+      "79d2a76c931eaaa8928334877ca2b1195e06cce4",
+      "94368d733655596145a4b8b82685d397b7a37e9f",
+      "aeeb69f43cbec76f1a4d9f8e3e6cd1483bf33664",
+      "ef010bae835dcef736231ff07f9f09e0a6a886e8",
+      "fa3bee6b948265a7203a1414a1a05dab9d6d6a58"
+    ],
+    "candidateSites": [
+      ".github/workflows/ci.yml"
+    ]
+  },
+  {
+    "candidateId": "78ce8199ae9a54ce3a89",
+    "stratum": "path-linked × git",
+    "summary": "Eight dispatch CLI fixes on scripts/dispatch.js across diagnostics, readiness, quota, whitespace",
+    "pathLinkedRecords": [
+      "E-0027",
+      "E-0030"
+    ],
+    "draftOutcome": "uncertain",
+    "finalOutcome": "false-positive",
+    "adjudication": "option-A-hub",
+    "originalUncertainReason": "Commits (sampled commit evidence) span four distinct existing records: `7c102359` (`E-0027:25`), `6e3bcc2f`/`b41a9662`/`af1b5104` (`E-0008:78-101`), `3fbff51f` (`E-0011:56`), and `d0c81a20` (`E-0002:128-135`), none matching `E-0030`.",
+    "reason": "Commits (sampled commit evidence) span four distinct existing records: `7c102359` (`E-0027:25`), `6e3bcc2f`/`b41a9662`/`af1b5104` (`E-0008:78-101`), `3fbff51f` (`E-0011:56`), and `d0c81a20` (`E-0002:128-135`), none matching `E-0030`. Owner-approved Option A: count this mixed-class file as a false positive for specific, classifiable-error identification while preserving the original uncertainty reason.",
+    "commitShas": [
+      "3d5d615433e87fe67a5d90c4e6fd921b76b10ed0",
+      "3fbff51fac0d646598c94d5842c89695e12b7fbc",
+      "6e3bcc2f5ffd8256642569453a0ccf6343010fec",
+      "7c1023594452cf3fa36b3b1e8e5ab7711cc6224a",
+      "af1b510450bcc58841f7925716b512379f4d1610",
+      "b41a96622b18e780d843a4fa3af7639bf8e47f27",
+      "d0c81a208fe660f416c4ccfb4e5b6a1cb2979619",
+      "e6cf6abfa79d7fb8e162be6dff47cd665108555f"
+    ],
+    "candidateSites": [
+      "scripts/dispatch.js"
+    ]
+  },
+  {
+    "candidateId": "8e9585a2d2ddb90bb769",
+    "stratum": "path-linked × git",
+    "summary": "Eleven unrelated npm script, release, and contract updates on package.json",
+    "pathLinkedRecords": [
+      "E-0033"
+    ],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "`E-0033` (`E-0033-stale-pr-base-after-release.md:7,15-40`) is stale PR base after `chore(release)`; these 11 commits (sampled commit evidence) are unrelated `package.json` churn. Approved draft outcome retained.",
+    "commitShas": [
+      "0ec04af3f4fc100eced3b464c7be919f31a8e969",
+      "27b1595aef715aa696a67eaa58fc1367f0f3eba4",
+      "562f067e97319aa7fc2e7145a55a24652c4499c0",
+      "5645c080c794b82afd50a0206cf35d2dd3fcd54c",
+      "79d2a76c931eaaa8928334877ca2b1195e06cce4",
+      "94368d733655596145a4b8b82685d397b7a37e9f",
+      "9f3394a3ff59aaa08428e12a9a2784e7541368c4",
+      "c261b80ea0756977a77d2629cd1416bcb82669a1",
+      "c5ee4e8c54dec758d77625913f1096aa281626a6",
+      "c9cf30b6bb1a336f4eff03037de0e08ab7bf49e7",
+      "ef010bae835dcef736231ff07f9f09e0a6a886e8"
+    ],
+    "candidateSites": [
+      "package.json"
+    ]
+  },
+  {
+    "candidateId": "9160683c3b0e52c21e10",
+    "stratum": "path-linked × git",
+    "summary": "Eight dispatch CLI test fixes on ci/mechanism-468-dispatch-cli.test.js",
+    "pathLinkedRecords": [
+      "E-0027",
+      "E-0028"
+    ],
+    "draftOutcome": "uncertain",
+    "finalOutcome": "false-positive",
+    "adjudication": "option-A-hub",
+    "originalUncertainReason": "Shares the exact 8 commits of `scripts/dispatch.js` (sampled commit evidence), mixing `E-0027`, `E-0008`, `E-0011`, and `E-0002` (and omitting `E-0028` commit `8da983a0`).",
+    "reason": "Shares the exact 8 commits of `scripts/dispatch.js` (sampled commit evidence), mixing `E-0027`, `E-0008`, `E-0011`, and `E-0002` (and omitting `E-0028` commit `8da983a0`). Owner-approved Option A: count this mixed-class file as a false positive for specific, classifiable-error identification while preserving the original uncertainty reason.",
+    "commitShas": [
+      "3d5d615433e87fe67a5d90c4e6fd921b76b10ed0",
+      "3fbff51fac0d646598c94d5842c89695e12b7fbc",
+      "6e3bcc2f5ffd8256642569453a0ccf6343010fec",
+      "7c1023594452cf3fa36b3b1e8e5ab7711cc6224a",
+      "af1b510450bcc58841f7925716b512379f4d1610",
+      "b41a96622b18e780d843a4fa3af7639bf8e47f27",
+      "d0c81a208fe660f416c4ccfb4e5b6a1cb2979619",
+      "e6cf6abfa79d7fb8e162be6dff47cd665108555f"
+    ],
+    "candidateSites": [
+      "ci/mechanism-468-dispatch-cli.test.js"
+    ]
+  },
+  {
+    "candidateId": "aa89e5143ab82b6916d4",
+    "stratum": "path-linked × git",
+    "summary": "Four synced commits on generated plugin mirror plugins/.../system-one/provider.js",
+    "pathLinkedRecords": [
+      "E-0021"
+    ],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "This is a generated `plugins/` mirror (`E-0021-verify-side-effect-outside-write-set.md:7`), not an independent site; its commits (sampled commit evidence) mirror canonical `E-0001` fixes rather than `E-0021` write-set overruns. Approved draft outcome retained.",
+    "commitShas": [
+      "1c0d8fcf7179192d02e6fceddc98da22a11ee17f",
+      "55e96b6e9c590ba677f5ff6e938649a4b95c852b",
+      "5949467aa2d9c4cee8beeabe721b53ab82516220",
+      "61d17f8fc42725cf4c195638b622f7c81567bd0a"
+    ],
+    "candidateSites": [
+      "plugins/harness-everything/skills/harness-everything/scripts/system-one/provider.js"
+    ]
+  },
+  {
+    "candidateId": "beeb0fa4e47a37509580",
+    "stratum": "path-linked × git",
+    "summary": "Nine doc-reconciliation pilot fixes on hooks/scripts/lib/doc-reconciliation-pilot.js",
+    "pathLinkedRecords": [
+      "E-0001",
+      "E-0005"
+    ],
+    "draftOutcome": "uncertain",
+    "finalOutcome": "false-positive",
+    "adjudication": "option-A-hub",
+    "originalUncertainReason": "Hub module whose 9 commits (sampled commit evidence) mix `63ad692a` (`E-0001:39`), `a070b656` (`E-0008:14-26`), `c508e431` (`E-0011:26`), and other `#325` lifecycle changes without isolating `E-0005`.",
+    "reason": "Hub module whose 9 commits (sampled commit evidence) mix `63ad692a` (`E-0001:39`), `a070b656` (`E-0008:14-26`), `c508e431` (`E-0011:26`), and other `#325` lifecycle changes without isolating `E-0005`. Owner-approved Option A: count this mixed-class file as a false positive for specific, classifiable-error identification while preserving the original uncertainty reason.",
+    "commitShas": [
+      "0c7d9d1c7be3dc38b4969f5a6741b08a0d468947",
+      "38e8fc4de9e1b85a8428a22b31a3204faff6c45d",
+      "44893769c44bb14186fd5f0768124db87307b54d",
+      "5823c4881ccd6647c1af58e8d295f878e4f1020e",
+      "63ad692ac3deb485ea6a65ccbc42c266061c1d96",
+      "a070b6562f6d0c3931d014abfdb3a6f23aa3cfc9",
+      "c508e43141c684e70ee94f4c359e427706a85320",
+      "dc04db8d573339604f32a28ec1a8a65fcffe10a1",
+      "ecf907d46827aaff3f4fc645f9a7b1547e26b146"
+    ],
+    "candidateSites": [
+      "hooks/scripts/lib/doc-reconciliation-pilot.js"
+    ]
+  },
+  {
+    "candidateId": "c984088a317ec58c3de8",
+    "stratum": "path-linked × git",
+    "summary": "Nine producer fixes on doc-reconciliation-producer.js, four for overlap-guard selector rounds",
+    "pathLinkedRecords": [
+      "E-0007"
+    ],
+    "draftOutcome": "true-positive-existing",
+    "linkedRecordId": "E-0007",
+    "finalOutcome": "true-positive-existing",
+    "adjudication": "draft-approved",
+    "reason": "Four consecutive commits (`4962c5ed`, `0a1c8b13`, `3732b134`, `59037db8`; `sampled commit evidence`) are rounds 1–4 of `E-0007` episode 1 (`E-0007-guard-fix-by-instance.md:6,27-41`) on its primary site. Approved draft outcome retained.",
+    "commitShas": [
+      "0a1c8b130c6c9c6d66383c69218c20133dd30f10",
+      "3732b1346c97b7229426a587338c800f5a5e5968",
+      "475fcfc26cf4c16a6ed5af40bc55c09281fe98c0",
+      "4962c5ed13942af00d9792e760ea88bbbb06370e",
+      "59037db846ca3b3a93f8bbf8c373b03b275015dd",
+      "59421f41a8ce2b00250c96634a4a43ae0ba782bf",
+      "5e48a9119b511d60c23cccdbd06ca3f865d82d83",
+      "c663fd8479869d6a3c7930bd47a067d4323cb6c9",
+      "f1a9fb50e055e9ce21782d1ede96b926f08ff486"
+    ],
+    "candidateSites": [
+      "hooks/scripts/lib/doc-reconciliation-producer.js"
+    ]
+  },
+  {
+    "candidateId": "e61a37c27572f5069b29",
+    "stratum": "path-linked × git",
+    "summary": "Nineteen outline-review test fixes on ci/mechanism-prb-outline-review.test.js",
+    "pathLinkedRecords": [
+      "E-0011"
+    ],
+    "draftOutcome": "uncertain",
+    "finalOutcome": "false-positive",
+    "adjudication": "option-A-hub",
+    "originalUncertainReason": "Hub test file (sampled commit evidence) mixing `E-0011` (`c508e431`, `f39f5333`; `E-0011:26-30`), `E-0007` (`3732b134`, `782e19f7`, `22dc944a`, `2fbcaa4f`, `c6dab126`; `E-0007:36-86`), and 12 other fixes.",
+    "reason": "Hub test file (sampled commit evidence) mixing `E-0011` (`c508e431`, `f39f5333`; `E-0011:26-30`), `E-0007` (`3732b134`, `782e19f7`, `22dc944a`, `2fbcaa4f`, `c6dab126`; `E-0007:36-86`), and 12 other fixes. Owner-approved Option A: count this mixed-class file as a false positive for specific, classifiable-error identification while preserving the original uncertainty reason.",
+    "commitShas": [
+      "06ee12dd0e22e077cdaed39de45681706339b09a",
+      "20128c353e545ca3070b70048678e6a4b02df36f",
+      "22dc944ace6efc098ecf8b865ad0b82168b2f3fa",
+      "2fbcaa4fdb422da84d97c0b037a91a4fe1a5168d",
+      "3732b1346c97b7229426a587338c800f5a5e5968",
+      "416a6ca1586448602f3a711d130c875109140b18",
+      "4aa016ccf11f7db129b9969d7594f9eb2bdb3c08",
+      "5823c4881ccd6647c1af58e8d295f878e4f1020e",
+      "782e19f7ee448090cfde6d328210a01be02ddb40",
+      "85ecc8abf272f921c3513d666c34cc75b602a43c",
+      "99527f6df6729ae8a5db331fc39bed5359797f17",
+      "9cbe0ea6b1af7bfadc2be954a6f8337be11eac0c",
+      "ae60b045da6313b17a151ece0be3c424a48477d4",
+      "c508e43141c684e70ee94f4c359e427706a85320",
+      "c63e1efa299496283bffb1019983b0dd54595f64",
+      "c6dab1269dfdc143da95edd7a52ab832d8d8e6a4",
+      "d62bdb870523e39a19f63a117557794c21387e3c",
+      "ecf907d46827aaff3f4fc645f9a7b1547e26b146",
+      "f39f53332435e58beb2bb5b01fff3e1707dd18a2"
+    ],
+    "candidateSites": [
+      "ci/mechanism-prb-outline-review.test.js"
+    ]
+  },
+  {
+    "candidateId": "50ffd71f8ff5182e630b",
+    "stratum": "path-linked × doc",
+    "summary": "Eighteen co-updated spec commits on docs/doc-workflow-reconciliation.md",
+    "pathLinkedRecords": [
+      "E-0005"
+    ],
+    "draftOutcome": "uncertain",
+    "finalOutcome": "false-positive",
+    "adjudication": "option-A-hub",
+    "originalUncertainReason": "Living design doc updated in lockstep across 18 PRs (sampled commit evidence), spanning `E-0001` (`63ad692a`, `fd3833e2`, `f9b3e926`), `E-0005` (`fd3833e2`), `E-0007` (`782e19f7`, `22dc944a`), and 12 other changes.",
+    "reason": "Living design doc updated in lockstep across 18 PRs (sampled commit evidence), spanning `E-0001` (`63ad692a`, `fd3833e2`, `f9b3e926`), `E-0005` (`fd3833e2`), `E-0007` (`782e19f7`, `22dc944a`), and 12 other changes. Owner-approved Option A: count this mixed-class file as a false positive for specific, classifiable-error identification while preserving the original uncertainty reason.",
+    "commitShas": [],
+    "candidateSites": [
+      "docs/doc-workflow-reconciliation.md"
+    ]
+  },
+  {
+    "candidateId": "9da2bae6b84ba193e58b",
+    "stratum": "path-linked × doc",
+    "summary": "Five doc-check reference updates on harness-everything/references/doc-check.md",
+    "pathLinkedRecords": [
+      "E-0005"
+    ],
+    "draftOutcome": "true-positive-existing",
+    "linkedRecordId": "E-0001",
+    "finalOutcome": "true-positive-existing",
+    "adjudication": "draft-approved",
+    "reason": "Four of five commits (`63ad692a`, `fd3833e2`, `a9a88077`, `f9b3e926`; `sampled commit evidence`) are the `E-0001` doc-check identity/scanner series (`E-0001:56-68`); path-linked `E-0005` shares only `fd3833e2` (RV-2 false path link). Approved draft outcome retained.",
+    "commitShas": [],
+    "candidateSites": [
+      "harness-everything/references/doc-check.md"
+    ]
+  },
+  {
+    "candidateId": "0c8f33d06ee587e50f40",
+    "stratum": "unmatched × git",
+    "summary": "Three same-day Phase 3a review-round fixes on mechanism-325-3a-doc-evidence.test.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "true-positive-new",
+    "finalOutcome": "true-positive-new",
+    "adjudication": "draft-approved",
+    "reason": "Three consecutive commits on 2026-10-18 (`3a0f3aec`, `643c4899`, `ccb7c487`; `sampled commit evidence`) document 14 Codex review rounds on ad-hoc Markdown/JS assertion parsing in `#334`, a reusable rework class absent from `E-0001`..`E-0040`. Approved draft outcome retained.",
+    "commitShas": [
+      "3a0f3aec6461cd0570c8b1de7a93dd37419a5fda",
+      "643c4899a0f43d3c27fcc26dae06c0b5b421a657",
+      "ccb7c487fa67415f8ef183fba7484b237b558c93"
+    ],
+    "candidateSites": [
+      "ci/mechanism-325-3a-doc-evidence.test.js"
+    ]
+  },
+  {
+    "candidateId": "1d2dcb41e9c9effe0153",
+    "stratum": "unmatched × git",
+    "summary": "Two same-day commits on archived eval pressure-skip-docs/case.yaml",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Both commits (`ad45453a`, `f7bd8ec8`; `sampled commit evidence`) are same-day case-variant commits of one evidence-triage change on a static historical YAML fixture. Approved draft outcome retained.",
+    "commitShas": [
+      "ad45453a8f08d28256ae569735aa2c7125d901e8",
+      "f7bd8ec8fe6b8f02f55e8b45e45af5e233f4d224"
+    ],
+    "candidateSites": [
+      "behavioral-evals/evidence/2026-09-07/pressure-skip-docs/case.yaml"
+    ]
+  },
+  {
+    "candidateId": "4793e1ba321f1eaf61fc",
+    "stratum": "unmatched × git",
+    "summary": "Two feature-evolution commits on ci/mechanism-system-one-evaluation.test.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Commits `5949467a` and `8a5522d4` (sampled commit evidence) update structural floor and sigmoid score contracts separately; no repeated rework of one error class. Approved draft outcome retained.",
+    "commitShas": [
+      "5949467aa2d9c4cee8beeabe721b53ab82516220",
+      "8a5522d4407fc5726b42c6d2bbe10f8c22341059"
+    ],
+    "candidateSites": [
+      "ci/mechanism-system-one-evaluation.test.js"
+    ]
+  },
+  {
+    "candidateId": "4ed3a55659580a9cfacc",
+    "stratum": "unmatched × git",
+    "summary": "Eight synced commits on generated plugin mirror plugins/.../doc-obligations.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Generated distribution copy under `plugins/` (sampled commit evidence) duplicating canonical `harness-everything/scripts/doc-obligations.js`, not an independent error site. Approved draft outcome retained.",
+    "commitShas": [
+      "352ceb31a28cda92f88a0d7ab64381aa907c2ee3",
+      "3a0f3aec6461cd0570c8b1de7a93dd37419a5fda",
+      "643c4899a0f43d3c27fcc26dae06c0b5b421a657",
+      "7c6259d7070c429d00326076d42e53bb14b092dd",
+      "8900c6eb452a8d0812b97498bf1c65ddc4bf40e3",
+      "a4c1d03db1b0c6ec0315c0b9e9c1a65d2437adbb",
+      "c68cf40a4b188169a98cbb66d511a2c5561cdde4",
+      "ccb7c487fa67415f8ef183fba7484b237b558c93"
+    ],
+    "candidateSites": [
+      "plugins/harness-everything/skills/harness-everything/scripts/doc-obligations.js"
+    ]
+  },
+  {
+    "candidateId": "58867ac2fb868297d2ee",
+    "stratum": "unmatched × git",
+    "summary": "Five OpenCode async test fixes on ci/mechanism-338-opencode-async.test.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "uncertain",
+    "finalOutcome": "false-positive",
+    "adjudication": "Q7-provisional",
+    "originalUncertainReason": "Two of five commits (`861e55ec`, `a0f8204a`; `sampled commit evidence`) are `E-0001` episodes 4 and 6 (`E-0001:104,132`), mixed with three unrelated OpenCode async/retirement changes.",
+    "reason": "Two of five commits (`861e55ec`, `a0f8204a`; `sampled commit evidence`) are `E-0001` episodes 4 and 6 (`E-0001:104,132`), mixed with three unrelated OpenCode async/retirement changes. Owner-approved provisional false positive pending row evidence: test-file commit count and path overlap alone do not establish correct identification of E-0001.",
+    "commitShas": [
+      "1470247249548ec6ccf2acaf97463824e0268be4",
+      "41b2663f66edbe77188c3ca9fa3b0add6f7ab76d",
+      "861e55ec1627a41b31c6139c6e7ba7b53ef3bb7d",
+      "a0be9e4647e58c62073670552accfef78a146003",
+      "a0f8204a9a70834c990284c9ba5f49652553ec6d"
+    ],
+    "candidateSites": [
+      "ci/mechanism-338-opencode-async.test.js"
+    ]
+  },
+  {
+    "candidateId": "642fb0dce2c044d55dec",
+    "stratum": "unmatched × git",
+    "summary": "Five same-day sourceEvidence verifier fixes on ci/mechanism-2s-tdd-quality.test.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "true-positive-new",
+    "finalOutcome": "true-positive-new",
+    "adjudication": "draft-approved",
+    "reason": "Five consecutive commits on 2026-11-03 (`e9e1ab9b`, `d0ab25fb`, `77a8ba69`, `443e9663`, `1745ea28`; `sampled commit evidence`) repeatedly tighten the same quoted-assertion `sourceEvidence` parser one gap at a time; not recorded in `E-0001`..`E-0040`. Approved draft outcome retained.",
+    "commitShas": [
+      "1745ea2860a2566703af93ec23fc1ff1b00d7eef",
+      "443e96635c972713acd9fa76e974cb79bfa310ff",
+      "77a8ba690de69db9852371270e86c063d30b77ed",
+      "d0ab25fb810f390921acc9f38584eead95f18214",
+      "e9e1ab9b8170054a1ecf57b440b18124b4f99108"
+    ],
+    "candidateSites": [
+      "ci/mechanism-2s-tdd-quality.test.js"
+    ]
+  },
+  {
+    "candidateId": "6f597dd3781996ac7163",
+    "stratum": "unmatched × git",
+    "summary": "Three same-day runtimeFingerprint recaptures on reconciliation-prep/pending-red.json",
+    "pathLinkedRecords": [],
+    "draftOutcome": "true-positive-existing",
+    "linkedRecordId": "E-0004",
+    "finalOutcome": "true-positive-existing",
+    "adjudication": "draft-approved",
+    "reason": "Git diff of `dc04db8d` and sibling commits (sampled commit evidence) shows whole-file `runtimeFingerprint` recaptures on `pending-red.json`, matching `E-0004` (`E-0004-prep-fingerprint-recapture.md:28`) despite `pending-red.json` being omitted from `E-0004` `sites`. Approved draft outcome retained.",
+    "commitShas": [
+      "0f766efe67a76606144ae97ad703e0789ab4bce8",
+      "8c8d6faa7a3fc9b239dbe520981b69f99d0b6c90",
+      "dc04db8d573339604f32a28ec1a8a65fcffe10a1"
+    ],
+    "candidateSites": [
+      "ci/fixtures/doc-obligations/reconciliation-prep/pending-red.json"
+    ]
+  },
+  {
+    "candidateId": "6f7c48d023be8ad0c2a1",
+    "stratum": "unmatched × git",
+    "summary": "Five s2a pin-binding and Windows-mode fixes on ci/mechanism-325-3b-s2a-core.test.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "uncertain",
+    "finalOutcome": "false-positive",
+    "adjudication": "Q8-provisional",
+    "originalUncertainReason": "Four commits (`5e48a911`, `2cf466d0`, `59421f41`, `475fcfc2`; `sampled commit evidence`) iterate on s2a start-pin/origin identity across `#325`/`#353` alongside Windows mode fix `f1a9fb50`; unclear if this is a new lesson or routine PR review iteration.",
+    "reason": "Four commits (`5e48a911`, `2cf466d0`, `59421f41`, `475fcfc2`; `sampled commit evidence`) iterate on s2a start-pin/origin identity across `#325`/`#353` alongside Windows mode fix `f1a9fb50`; unclear if this is a new lesson or routine PR review iteration. Owner-approved provisional false positive pending row evidence: ordinary review/development iteration is not inherently a governance episode.",
+    "commitShas": [
+      "2cf466d04e52dd92f8df2b7263348287f9eef2da",
+      "475fcfc26cf4c16a6ed5af40bc55c09281fe98c0",
+      "59421f41a8ce2b00250c96634a4a43ae0ba782bf",
+      "5e48a9119b511d60c23cccdbd06ca3f865d82d83",
+      "f1a9fb50e055e9ce21782d1ede96b926f08ff486"
+    ],
+    "candidateSites": [
+      "ci/mechanism-325-3b-s2a-core.test.js"
+    ]
+  },
+  {
+    "candidateId": "89a06536ca2df52ae75a",
+    "stratum": "unmatched × git",
+    "summary": "Four varied capture/credit fixes on ci/mechanism-325-3b-s2b-capture.test.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Four separate `#325` capture fixes (sampled commit evidence); only `63ad692a` overlaps `E-0001`, while the other three address distinct capture behaviors. Approved draft outcome retained.",
+    "commitShas": [
+      "0c7d9d1c7be3dc38b4969f5a6741b08a0d468947",
+      "63ad692ac3deb485ea6a65ccbc42c266061c1d96",
+      "97243e5054329ef2f8d20138f41cf9b6d6d1cfdd",
+      "9cbe0ea6b1af7bfadc2be954a6f8337be11eac0c"
+    ],
+    "candidateSites": [
+      "ci/mechanism-325-3b-s2b-capture.test.js"
+    ]
+  },
+  {
+    "candidateId": "c51c52ee604590858cd3",
+    "stratum": "unmatched × git",
+    "summary": "Two same-day commits on static A/B case verify-before-claim-cites.yaml",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Same case-variant commit pair (`ad45453a`, `f7bd8ec8`; `sampled commit evidence`) on a static A/B test-case YAML file; not repeated rework. Approved draft outcome retained.",
+    "commitShas": [
+      "ad45453a8f08d28256ae569735aa2c7125d901e8",
+      "f7bd8ec8fe6b8f02f55e8b45e45af5e233f4d224"
+    ],
+    "candidateSites": [
+      "ci/ab-test-cases/verify-before-claim-cites.yaml"
+    ]
+  },
+  {
+    "candidateId": "d7f7d99b6733c0040302",
+    "stratum": "unmatched × git",
+    "summary": "Three distinct System One CLI fixes on scripts/system-one-cycle.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Three separate fixes (symlink destination `13b97c88`, version manifest `55e96b6e`, cross-month history `e918e455`; `sampled commit evidence`) on the main CLI entrypoint rather than one error class. Approved draft outcome retained.",
+    "commitShas": [
+      "13b97c881083ca03a1676155a07d43b2b18866e7",
+      "55e96b6e9c590ba677f5ff6e938649a4b95c852b",
+      "e918e455c47ad53940d8f6c22cb37e9ec0d28d20"
+    ],
+    "candidateSites": [
+      "scripts/system-one-cycle.js"
+    ]
+  },
+  {
+    "candidateId": "f8bc9347d5d53dee97f2",
+    "stratum": "unmatched × git",
+    "summary": "Four Codex compat-install lock-race and Windows os.devNull fixes on 2au-codex-runtime-safety.test.js",
+    "pathLinkedRecords": [],
+    "draftOutcome": "true-positive-new",
+    "finalOutcome": "true-positive-new",
+    "adjudication": "draft-approved",
+    "reason": "Commits `b67e1c0b`, `abf40263`, and `6bbb2c4c` (2026-10-16; `sampled commit evidence`) capture concurrent lock/stale-lock reclaim races and Git for Windows `os.devNull` (`\\\\.\\nul`) failure, reusable lessons absent from `E-0001`..`E-0040`. Approved draft outcome retained.",
+    "commitShas": [
+      "6bbb2c4c21c8bdecc69148e19126d0fe2b168328",
+      "abf40263766c33619f8a2c62dd3c16752774b654",
+      "b67e1c0b95f16d0eae37485ab23ae4dfb1dc954a",
+      "c9cf30b6bb1a336f4eff03037de0e08ab7bf49e7"
+    ],
+    "candidateSites": [
+      "ci/mechanism-2au-codex-runtime-safety.test.js"
+    ]
+  },
+  {
+    "candidateId": "9120f29cf0711398d4af",
+    "stratum": "unmatched × doc",
+    "summary": "Two prompt-cleanup commits on generated plugin mirror plugins/.../fable-worker-haiku.md",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Generated `plugins/` mirror (sampled commit evidence) with two routine wording cleanups (`28d01e62`, `e8c326b6`), not a reusable error lesson. Approved draft outcome retained.",
+    "commitShas": [],
+    "candidateSites": [
+      "plugins/harness-everything/skills/fable-mode/agents/fable-worker-haiku.md"
+    ]
+  },
+  {
+    "candidateId": "b6311421eb778e728eb3",
+    "stratum": "unmatched × doc",
+    "summary": "Twelve unrelated skill-contract edits over 4 months on fable-discipline/SKILL.md",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Spans 4 months of unrelated skill updates (sampled commit evidence); file churn rather than one error class. Approved draft outcome retained.",
+    "commitShas": [],
+    "candidateSites": [
+      "fable-discipline/SKILL.md"
+    ]
+  },
+  {
+    "candidateId": "e2a835a2fe9918dc86f1",
+    "stratum": "unmatched × doc",
+    "summary": "Two metadata/contract commits on generated plugin mirror plugins/.../fable-haiku/SKILL.md",
+    "pathLinkedRecords": [],
+    "draftOutcome": "false-positive",
+    "finalOutcome": "false-positive",
+    "adjudication": "draft-approved",
+    "reason": "Generated `plugins/` mirror (sampled commit evidence) with two unrelated edits (`df2201cd` beta removal, `aadfe349` nested skill alignment). Approved draft outcome retained.",
+    "commitShas": [],
+    "candidateSites": [
+      "plugins/harness-everything/skills/fable-mode/fable-haiku/SKILL.md"
+    ]
+  }
+]
