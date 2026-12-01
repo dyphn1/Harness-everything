@@ -8,6 +8,8 @@ sites:
   - hooks/scripts/lib/doc-reconciliation-provider.js
   - "opencode-plugin/index.mjs (OpenCode V2 event loop and router runtime, #397)"
   - "PR #448 enforcement handler (V2 lifecycle event/session-id translation)"
+  - scripts/system-one-colab.js
+  - ci/mechanism-system-one-colab.test.js
 violates: "Advisor answer 13: \"Checks, final quality review, reconciliation and Stop | Execute and capture through the real host and shipped consumers.\""
 scope: in
 status: lesson
@@ -76,6 +78,19 @@ episodes:
         change: "Commit 5371ead2: translate the V2 lifecycle event and session id for the enforcement handler"
         review: unknown
         result: "Fixed on the branch. No closing review is recorded, so the episode stays open."
+  - episode: 564-colab-cli-host-protocol
+    feature: "#563/#564/#567 Colab CLI host protocol (PR #564, PR #569)"
+    date: 2026-11-29
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "real Colab run (`s1-2026-11-29`) and host protocol probing"
+        result: "Against `google-colab-cli` (0.8.0), `scripts/system-one-colab.js` (`e7e45fd4`) hit host-protocol mismatches: `colab exec` exits 0 even when the remote script fails, `colab upload` into missing remote directories returns HTTP 500, and `colab exec --timeout` counts kernel-silence seconds (default 30 s) so the silent trainer subprocess died with `TimeoutError` (`remote-status-missing`). Coordinator also noted `colab run` sends only the script."
+      - round: 1
+        change: "PR #564 `8fd8baa5` (pre-create remote dirs, verify stage from downloaded `remote-status.json` with SHA-256), `47f29dfc` (invocation-bound status and atomic publish), `573c4512` (`--timeout 3600` plus fake-CLI silence-timeout enforcement); PR #569 `ac802b7f` (bind remote file hashes into `resource-guard.json`)."
+        review: "colab mechanism tests and PR #564 (`43ccfdee`) / PR #569 (`64412f6d`) merges"
+        result: "Colab launcher and fake-CLI fixture match host protocol behavior; episode closed."
 ---
 
 ## Cue
@@ -101,3 +116,7 @@ Three host-shape findings after discovery: the router runtime under Bun, the V2 
 ## Episode 3 (2026-11-15, PR #448)
 
 The owner's round-2 review of PR #448 found the V2 lifecycle event and session id untranslated for the enforcement handler; fixed in `5371ead2`. Second owner round in this V2 class. The lesson above applies as written: translate the real host shapes at every consumer, including the enforcement handler.
+
+## Episode 4 (2026-11-29, PR #564 / PR #569)
+
+The initial Colab launcher (`e7e45fd4`) assumed standard CLI exit/upload/timeout semantics, while `google-colab-cli` exits 0 when a remote `exec` script fails, returns HTTP 500 when uploading into missing remote directories, aborts `exec` after 30 s of kernel silence (`--timeout`), and sends only the script on `colab run`. Fixed across `8fd8baa5`, `47f29dfc`, `573c4512` (PR #564, merged `43ccfdee`) and hardened in `ac802b7f` (PR #569, merged `64412f6d`), with fake-CLI silence enforcement in `ci/mechanism-system-one-colab.test.js`.

@@ -6,6 +6,8 @@ title: "Deterministic tests for live-path features used hand-built inputs and mi
 sites:
   - ci/mechanism-e1-derived-regenerate.test.js
   - ci/mechanism-e1-dependency-artifact-scope.test.js
+  - scripts/system-one-fit-layer.py
+  - ci/system-one-fit-layer-test.py
 violates: "Advisor answer 14 section 2: \"Assert that outcome, not only helper output or overall PASS.\""
 scope: in
 status: lesson
@@ -110,6 +112,19 @@ episodes:
         change: null
         review: "first live preflight"
         result: 'The F1/F2 paired-experiment harness had been verified only by `--dry-run` and canned-log mechanism tests. The first live preflight found 13 launcher defects: missing `spawnSync` import, inherited coordinator env, OpenCode version regex, OpenCode auth path, `copyFileSync` mode arg, Codex effort value sent with literal quotes, OpenCode plugin files written as `.mjs` which OpenCode ignores (#127), OpenCode nested usage shape, linked-worktree compat-hook refusal, commitlint diagnostics subset, protocol file breaking tree-clean, two cap sites, and Codex sandbox cannot write `.git`. Fixes landed in PR #559 (`f4df4d66`, `07b55c44`); episode closed.'
+  - episode: 569-fit-layer-trainer-gold-fixture
+    feature: "#567/#569 H-layer fitter validity gold mapping (PR #569)"
+    date: 2026-11-30
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "real validity run"
+        result: "`scripts/system-one-fit-layer.py` read `row['gold']` directly instead of the trainer's `target_gold` mapping (`tier1`/`tier2`/`tier3` to `actionable`), and `ci/system-one-fit-layer-test.py` used synthetic rows matching `row['gold']` directly. Deterministic tests passed, while the real validity run hit a base NLL mismatch (4.8097303 vs trainer 0.1287275) and failed calibration with `invalid-gold`."
+      - round: 1
+        change: "Commit `46a1fce5` (merged at `a1a43c81`): shared `trainer_targets` helper via `trainer.build_targets` and `trainer.target_gold`, base NLL parity guard (`assert_base_nll_matches`), and trainer-shaped validity/intent/tier fixtures."
+        review: "14 fitter unit tests + real validity run"
+        result: "Fitter base NLL matched trainer NLL within 1e-6, all layered rows carried trainer gold, calibrator succeeded, and PR #569 merged (`64412f6d`); episode closed."
 ---
 
 ## Cue
@@ -152,3 +167,4 @@ The C7 report said the pinned real-slice check passed. The coordinator re-ran it
 - PR #547 / #544 (2026-11-26): the D-agy quota matcher came from the remembered fixture-only shape, not a live trace; real agy 1.5.18 output missed it in both phases.
 - PR #551 / #544: `af1b5104` replaced it with the live two-line pair and committed sanitized live fixtures with provenance (`ci/fixtures/468-dispatch/agy-quota-*`, `ci/fixtures/468-dispatch/agy-quota-PROVENANCE.md`); independent review R544 found no findings.
 - #552 / PR #559 (2026-11-28): the F1/F2 paired harness was dry-run-only until its first live preflight found 13 launcher defects; fixes `f4df4d66`, `07b55c44`.
+- #567 / PR #569 (2026-11-30): `scripts/system-one-fit-layer.py` read raw `row['gold']` while `ci/system-one-fit-layer-test.py` used matching synthetic labels; caught on the real validity run (base NLL mismatch and `invalid-gold`) and fixed via `trainer_targets` + parity guard in `46a1fce5` (`a1a43c81`).

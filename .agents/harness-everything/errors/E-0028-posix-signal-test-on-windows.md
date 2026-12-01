@@ -6,6 +6,7 @@ title: "A test row that expects a process to die by signal ran on Windows, which
 sites:
   - ci/mechanism-468-dispatch-cli.test.js
   - ci/fixtures/468-dispatch/runner.js
+  - ci/mechanism-system-one-colab.test.js
 violates: "AGENTS.md: CI runs Node.js 24 on Ubuntu/Windows/macOS"
 scope: in
 status: open
@@ -37,6 +38,19 @@ episodes:
         change: "Skip that one case on win32 with a `shortcut:` comment (commit `5a0134ba`); the paired run is macOS-only evidence tooling"
         review: "hosted CI"
         result: "Windows job green; episode closed."
+  - episode: 564-colab-fake-cli-skip-windows
+    feature: "#563/#564 Colab launcher fake-CLI tests (PR #564)"
+    date: 2026-11-29
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "PR #564 Windows compatibility"
+        result: "New tests in `ci/mechanism-system-one-colab.test.js` spawned an extensionless POSIX shebang fake `colab` script directly; `google-colab-cli` supports Linux and macOS only and Windows cannot spawn the extensionless script directly."
+      - round: 1
+        change: "Commit `206e6f77`: gate fake colab launcher tests on `process.platform === 'win32'`"
+        review: "PR #564 merge (`43ccfdee`)"
+        result: "Skipped cleanly on Windows; episode closed."
 ---
 
 ## Cue
@@ -57,3 +71,4 @@ macOS and Linux passed locally; only the hosted Windows leg showed that a self-S
 
 - PR #493: hosted run 44843275644, fix `8da983a0`.
 - PR #559 / #552 (2026-11-28): the ledger-pairs fixture-hook accept case returned `accepted: false` on hosted Windows `self-regression` (run 46114230887); commit `5a0134ba` skips the case on win32 with a `shortcut:` comment.
+- PR #564 / #563 (2026-11-29): fake `colab` launcher tests in `ci/mechanism-system-one-colab.test.js` spawned a POSIX shebang CLI script; gated on `win32` in `206e6f77` (merged `43ccfdee`).
