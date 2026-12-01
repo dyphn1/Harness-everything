@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -12,6 +13,8 @@ const walk = require('acorn-walk');
 const ROOT = path.resolve(__dirname, '..');
 const REPORT_WRITER = path.join(ROOT, 'scripts', 'report-writer.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const PROMOTE = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'promote.js');
+const SCAN = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'scan.js');
 const LARGE = 2n ** 60n;
 
 function canonical(file) {
@@ -246,6 +249,197 @@ test('548 errors-sync detects a swapped index whose 64-bit ino collides as Numbe
   assert.match(swapCheck.stderr, /target index changed while it was being read/);
 });
 
+test('548 errors-sync refuses Number-colliding index identity at publication and preserves bytes', t => {
+  assert.equal(Number(LARGE), Number(LARGE + 1n), 'fixture IDs must collide when converted to Number');
+
+  const root = tempDir(t, 'harness-548-publication-');
+  const errorsDir = path.join(root, '.agents', 'harness-everything', 'errors');
+  fs.mkdirSync(errorsDir, { recursive: true });
+  fs.writeFileSync(path.join(errorsDir, 'E-0001-sample.md'), [
+    '---', 'id: E-0001', 'signature: sample-error', 'class: test', 'title: "Sample"',
+    'scope: in', 'status: open', '---', '', 'Body.', ''
+  ].join('\n'));
+  const initial = runNode([ERRORS_SYNC, '--root', root]);
+  assert.equal(initial.status, 0, initial.stderr || initial.stdout);
+  const indexFile = path.join(errorsDir, 'index.jsonl');
+  const originalBytes = fs.readFileSync(indexFile);
+
+  function publicationPreload(file, collide) {
+    return writeStatPreload(file, `
+      'use strict';
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const indexKey = path.resolve(${JSON.stringify(indexFile)});
+      const large = ${LARGE}n;
+      const collide = ${JSON.stringify(collide)};
+      const originalLstat = fs.lstatSync;
+      const originalOpen = fs.openSync;
+      const originalFstat = fs.fstatSync;
+      const indexFds = new Set();
+      let indexReads = 0;
+      fs.lstatSync = function (file, options) {
+        const result = originalLstat.call(this, file, options);
+        if (path.resolve(String(file)) === indexKey) {
+          indexReads++;
+          const ino = collide && indexReads >= 4 ? large + 1n : large;
+          const convert = value => options && options.bigint ? value : Number(value);
+          result.dev = convert(large);
+          result.ino = convert(ino);
+        }
+        return result;
+      };
+      fs.openSync = function (file, ...args) {
+        const fd = originalOpen.call(this, file, ...args);
+        if (path.resolve(String(file)) === indexKey) indexFds.add(fd);
+        return fd;
+      };
+      fs.fstatSync = function (fd, options) {
+        const result = originalFstat.call(this, fd, options);
+        if (indexFds.has(fd)) {
+          const convert = value => options && options.bigint ? value : Number(value);
+          result.dev = convert(large);
+          result.ino = convert(large);
+        }
+        return result;
+      };
+    `);
+  }
+
+  const collision = runNode([ERRORS_SYNC, '--root', root], {
+    preload: publicationPreload(path.join(root, 'preload-collision.cjs'), true)
+  });
+  assert.notEqual(collision.status, 0, 'distinct bigint IDs that collide as Number must refuse publication');
+  assert.match(collision.stderr, /target index changed before publication/);
+  assert.deepEqual(fs.readFileSync(indexFile), originalBytes, 'refusal preserves the prior index bytes');
+  assert.equal(fs.readdirSync(errorsDir).some(name => name.endsWith('.tmp')), false,
+    'refusal removes the unpublished temporary index');
+
+  const same = runNode([ERRORS_SYNC, '--root', root], {
+    preload: publicationPreload(path.join(root, 'preload-same.cjs'), false)
+  });
+  assert.equal(same.status, 0, `same-ID positive control failed: ${same.stderr || same.stdout}`);
+  assert.deepEqual(fs.readFileSync(indexFile), originalBytes, 'positive control publishes the expected index bytes');
+});
+
+test('548 promote refuses Number-colliding opened-index identity before changing the ledger', t => {
+  assert.equal(Number(LARGE), Number(LARGE + 1n), 'fixture IDs must collide when converted to Number');
+  const scratch = tempDir(t, 'harness-548-promote-');
+  const target = path.join(scratch, 'target');
+  const errorsDir = path.join(target, '.agents', 'harness-everything', 'errors');
+  fs.mkdirSync(errorsDir, { recursive: true });
+  fs.writeFileSync(path.join(errorsDir, 'E-0001-fixture.md'), [
+    '---', 'id: E-0001', 'signature: fixture', 'class: test', 'title: "Fixture"',
+    'scope: in', 'status: lesson', '---', '', 'A synthetic ledger record.', ''
+  ].join('\n'));
+  fs.mkdirSync(path.join(target, 'src'), { recursive: true });
+  const parser = path.join(target, 'src', 'parser.js');
+  fs.writeFileSync(parser, 'module.exports = value => value;\n');
+  function git(args, seconds = 0) {
+    const date = new Date(Date.parse('2024-01-02T03:04:05.000Z') + seconds * 1000).toISOString();
+    const result = spawnSync('git', ['-C', target, ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', HUSKY: '0',
+        GIT_AUTHOR_NAME: '548 Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+        GIT_COMMITTER_NAME: '548 Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+        GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }
+    });
+    assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`);
+  }
+  git(['init', '-q']);
+  git(['add', '-A']);
+  git(['commit', '-q', '-m', 'feat: seed parser fixture']);
+  fs.writeFileSync(parser, 'module.exports = value => value == null ? "" : value;\n');
+  git(['add', '-A']);
+  git(['commit', '-q', '-m', 'fix: preserve parser boundary'], 1);
+  fs.writeFileSync(parser, 'module.exports = value => String(value ?? "");\n');
+  git(['add', '-A']);
+  git(['commit', '-q', '-m', 'fix: handle parser edge case'], 2);
+
+  const sync = runNode([ERRORS_SYNC, '--root', target]);
+  assert.equal(sync.status, 0, sync.stderr || sync.stdout);
+  const indexFile = path.join(errorsDir, 'index.jsonl');
+  const scanDir = path.join(scratch, 'scan');
+  const scanned = runNode([SCAN, '--root', target, '--out', scanDir, '--no-memory', '--json']);
+  assert.equal(scanned.status, 0, `scanner failed: ${scanned.stderr || scanned.stdout}`);
+  const reportPayload = JSON.parse(scanned.stdout);
+  const reportFile = reportPayload.reportJson;
+  const reportBytes = fs.readFileSync(reportFile);
+  const report = JSON.parse(reportBytes.toString('utf8'));
+  const candidate = report.candidates.find(item => item.sites.includes('src/parser.js')
+    && item.sources.some(source => source.type === 'git'));
+  assert.ok(candidate, 'the real scanner found a durable Git candidate for the target fixture');
+  const approvalFile = path.join(scratch, 'approval.json');
+  fs.writeFileSync(approvalFile, JSON.stringify({
+    schemaVersion: 1,
+    candidateId: candidate.id,
+    reportSha256: crypto.createHash('sha256').update(reportBytes).digest('hex'),
+    targetRoot: fs.realpathSync.native(target),
+    approvedBy: 'fixture-owner',
+    approvedAt: '2026-11-30T12:00:00.000Z',
+    record: {
+      signature: 'parser-edge-case', class: 'test-coupling', title: 'Parser edge case regressed',
+      violates: 'The parser preserves the approved token boundary.', scope: 'in', status: 'lesson',
+      sites: ['src/parser.js'], sourcesNote: 'Synthetic durable source evidence for the collision witness.'
+    }
+  }, null, 2));
+  const before = Object.fromEntries(fs.readdirSync(errorsDir).sort().map(name => [
+    name, fs.readFileSync(path.join(errorsDir, name)).toString('base64')
+  ]));
+
+  function promotePreload(file, collide) {
+    return writeStatPreload(file, `
+      'use strict';
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const indexKey = path.resolve(${JSON.stringify(indexFile)});
+      const large = ${LARGE}n;
+      const collide = ${JSON.stringify(collide)};
+      const originalLstat = fs.lstatSync;
+      const originalOpen = fs.openSync;
+      const originalFstat = fs.fstatSync;
+      const indexFds = new Set();
+      fs.lstatSync = function (file, options) {
+        const result = originalLstat.call(this, file, options);
+        if (path.resolve(String(file)) === indexKey) {
+          const convert = value => options && options.bigint ? value : Number(value);
+          result.dev = convert(large);
+          result.ino = convert(large);
+        }
+        return result;
+      };
+      fs.openSync = function (file, ...args) {
+        const fd = originalOpen.call(this, file, ...args);
+        if (path.resolve(String(file)) === indexKey) indexFds.add(fd);
+        return fd;
+      };
+      fs.fstatSync = function (fd, options) {
+        const result = originalFstat.call(this, fd, options);
+        if (indexFds.has(fd)) {
+          const convert = value => options && options.bigint ? value : Number(value);
+          result.dev = convert(large);
+          result.ino = convert(collide ? large + 1n : large);
+        }
+        return result;
+      };
+    `);
+  }
+  function invoke(preload) {
+    return runNode([PROMOTE, '--target', target, '--report', reportFile, '--approval', approvalFile,
+      '--harness', ROOT, '--json'], { preload });
+  }
+  const refused = invoke(promotePreload(path.join(scratch, 'preload-collision.cjs'), true));
+  assert.notEqual(refused.status, 0, 'a distinct opened index ID must be refused');
+  assert.match(refused.stdout, /index changed while it was being read/);
+  const afterRefusal = Object.fromEntries(fs.readdirSync(errorsDir).sort().map(name => [
+    name, fs.readFileSync(path.join(errorsDir, name)).toString('base64')
+  ]));
+  assert.deepEqual(afterRefusal, before, 'refusal preserves all ledger names and bytes');
+
+  const accepted = invoke(promotePreload(path.join(scratch, 'preload-same.cjs'), false));
+  assert.equal(accepted.status, 0, `same-ID positive control failed: ${accepted.stderr || accepted.stdout}`);
+  assert.equal(JSON.parse(accepted.stdout).ok, true, 'same-ID control reaches successful promotion');
+});
+
 // --- Guard: every non-test JS `.ino` access must originate from a `{ bigint: true }` stat call ---
 
 const STAT_METHODS = new Set(['statSync', 'lstatSync', 'fstatSync']);
@@ -271,6 +465,14 @@ function isStatCall(node) {
     && STAT_METHODS.has(node.callee.property.name);
 }
 
+function inoPropertyName(node) {
+  if (!node.computed && node.property.type === 'Identifier') return node.property.name;
+  if (node.computed && node.property.type === 'Literal' && typeof node.property.value === 'string') {
+    return node.property.value;
+  }
+  return null;
+}
+
 function hasBigIntTrueOption(callNode) {
   const opts = callNode.arguments[1];
   if (!opts || opts.type !== 'ObjectExpression') return false;
@@ -294,7 +496,7 @@ function parseProgram(source, file) {
 }
 
 function findNonBigIntInoViolations(source, label) {
-  if (!source.includes('.ino')) return [];
+  if (!source.includes('.ino') && !/\bino\b/.test(source)) return [];
   const ast = parseProgram(source, label);
 
   // Collect function declarations and expressions by name, plus per-scope variable bindings.
@@ -347,6 +549,9 @@ function findNonBigIntInoViolations(source, label) {
     },
     VariableDeclarator(node, ancestors) {
       if (node.id.type !== 'Identifier') return;
+      if (node.init && (node.init.type === 'FunctionExpression' || node.init.type === 'ArrowFunctionExpression')) {
+        functions.set(node.id.name, node.init);
+      }
       const decl = ancestors[ancestors.length - 2];
       const scope = decl && decl.kind === 'var' ? enclosingFn(ancestors) : nearestScope(ancestors);
       recordBinding(scope, node.id.name, node.init || null);
@@ -411,8 +616,9 @@ function findNonBigIntInoViolations(source, label) {
       return verifyIdentifier(expr.name, scopeNode, fnNode, propPath, seen);
     }
 
-    if (expr.type === 'MemberExpression' && !expr.computed && expr.property.type === 'Identifier') {
-      return verifyExpr(expr.object, scopeNode, fnNode, [expr.property.name, ...propPath], seen);
+    if (expr.type === 'MemberExpression') {
+      const property = inoPropertyName(expr);
+      if (property) return verifyExpr(expr.object, scopeNode, fnNode, [property, ...propPath], seen);
     }
 
     if (expr.type === 'CallExpression' && expr.callee.type === 'Identifier') {
@@ -424,6 +630,9 @@ function findNonBigIntInoViolations(source, label) {
           if (ret.argument) returns.push({ arg: ret.argument, scope: nearestScope(ancestors) });
         },
       });
+      if (targetFn.type === 'ArrowFunctionExpression' && targetFn.body.type !== 'BlockStatement') {
+        returns.push({ arg: targetFn.body, scope: parentOf.get(targetFn) || ast });
+      }
       if (!returns.length) return { ok: false, reason: `${expr.callee.name}() has no return value` };
       let verifiedStat = false;
       for (const ret of returns) {
@@ -481,8 +690,19 @@ function findNonBigIntInoViolations(source, label) {
 
   const violations = [];
   walk.ancestor(ast, {
+    VariableDeclarator(node, ancestors) {
+      if (node.id.type !== 'ObjectPattern' || !node.init) return;
+      const hasIno = node.id.properties.some(property => property.type === 'Property'
+        && ((property.key.type === 'Identifier' && property.key.name === 'ino')
+          || (property.key.type === 'Literal' && property.key.value === 'ino')));
+      if (!hasIno) return;
+      const scopeNode = nearestScope(ancestors);
+      const fnNode = enclosingFn(ancestors);
+      const check = verifyExpr(node.init, scopeNode, fnNode, [], new Set());
+      if (!check.ok) violations.push(`${label}:${node.loc.start.line}: destructured ino from ${check.reason}`);
+    },
     MemberExpression(node, ancestors) {
-      if (node.computed || node.property.type !== 'Identifier' || node.property.name !== 'ino') return;
+      if (inoPropertyName(node) !== 'ino') return;
       const scopeNode = nearestScope(ancestors);
       const fnNode = enclosingFn(ancestors);
       const check = verifyExpr(node.object, scopeNode, fnNode, [], new Set());
@@ -506,14 +726,41 @@ test('548 guard: every non-test JS .ino access comes from a { bigint: true } sta
   `;
   const goodSample = `
     const fs = require('node:fs');
-    function same(a, b) {
+    const same = (a, b) => {
       const x = fs.statSync(a, { bigint: true });
       const y = fs.statSync(b, { bigint: true });
       return x.ino > 0n && x.dev === y.dev && x.ino === y.ino;
+    };
+  `;
+  const destructuredNumberSample = `
+    const fs = require('node:fs');
+    function same(a, b) {
+      const { ino: left } = fs.statSync(a);
+      const { ino: right } = fs.statSync(b);
+      return left === right;
     }
   `;
+  const computedNumberSample = `
+    const fs = require('node:fs');
+    function same(a, b) {
+      const left = fs.statSync(a);
+      const right = fs.statSync(b);
+      return left['ino'] === right['ino'];
+    }
+  `;
+  const arrowHelperSample = `
+    const fs = require('node:fs');
+    const stat = file => fs.statSync(file, { bigint: true });
+    const same = (a, b) => stat(a).ino === stat(b).ino;
+  `;
   assert.ok(findNonBigIntInoViolations(badSample, 'bad.js').length > 0, 'guard must fail on Number-ino comparison');
+  assert.ok(findNonBigIntInoViolations(destructuredNumberSample, 'destructured.js').length > 0,
+    'guard must fail on Number-ino reads through destructuring');
+  assert.ok(findNonBigIntInoViolations(computedNumberSample, 'computed.js').length > 0,
+    'guard must fail on Number-ino reads through computed access');
   assert.deepEqual(findNonBigIntInoViolations(goodSample, 'good.js'), [], 'guard must accept bigint-ino comparison');
+  assert.deepEqual(findNonBigIntInoViolations(arrowHelperSample, 'arrow-helper.js'), [],
+    'guard must trace a valid const arrow helper');
 
   const files = listNonTestJsFiles(ROOT).sort();
   const checkedWithIno = [];
