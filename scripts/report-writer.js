@@ -79,7 +79,7 @@ function splitLines(text) {
 function statusLineStatus(line) {
   if (line === 'STATUS: DONE') return 'STATUS: DONE';
   const blocked = /^STATUS: BLOCKED: (.+)$/.exec(line);
-  if (blocked && blocked[1].trim() !== '') return line;
+  if (blocked && blocked[1] !== '' && blocked[1] === blocked[1].trim()) return line;
   error('expected STATUS: DONE or STATUS: BLOCKED: <reason>');
 }
 
