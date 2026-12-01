@@ -402,7 +402,7 @@ function validateInput(options) {
 }
 
 function response(options, outcome, evidence = evidencePaths, input) {
-  const message = String(outcome.message || '').slice(0, 1000);
+  let message = String(outcome.message || '');
   const result = {
     ok: outcome.exitCode === 0,
     code: outcome.code,
@@ -421,6 +421,16 @@ function response(options, outcome, evidence = evidencePaths, input) {
       ? { pool: input.admission.pool, cap: input.admission.cap, slot: input.admission.slot }
       : { pool: input.admission.pool, cap: input.admission.cap };
   }
+  if (Object.hasOwn(outcome, 'usage')) {
+    result.usage = outcome.usage ?? null;
+    if (outcome.code === 'DONE') {
+      message += outcome.usage
+        ? `; total tokens incl. cache: ${outcome.usage.totalTokens}${outcome.usage.mark ? ` (${outcome.usage.mark})` : ''}`
+        : '; total tokens incl. cache: unknown';
+    }
+  } else if (input && Object.hasOwn(input, 'measuredUsage')) result.usage = input.measuredUsage;
+  else if (outcome.phase === 'execution') result.usage = null;
+  result.message = message.slice(0, 1000);
   if (outcome.argv) result.argv = outcome.argv;
   if (outcome.cwd) result.cwd = outcome.cwd;
   const paths = Object.fromEntries(Object.entries(evidence).filter(([, value]) => value && fs.existsSync(value)));
@@ -515,14 +525,83 @@ function runChild(command, args, worktree, scratch, logPath, timeout, appendLog 
   });
 }
 
-function runnerArgs(input, prompt, outputPath, timeoutMs = EXECUTION_TIMEOUT_MS) {
+function runnerArgs(input, prompt, outputPath, timeoutMs = EXECUTION_TIMEOUT_MS, structured = false) {
   if (input.runner === 'codex') {
-    return ['exec', '-m', input.model, ...(input.effort ? ['-c', `model_reasoning_effort="${input.effort}"`] : []), '-s', 'workspace-write', '-C', input.worktree, '-o', outputPath, prompt];
+    return ['exec', '-m', input.model, ...(input.effort ? ['-c', `model_reasoning_effort="${input.effort}"`] : []), '-s', 'workspace-write', '-C', input.worktree, '-o', outputPath, ...(structured ? ['--json'] : []), prompt];
   }
   if (input.runner === 'agy') {
-    return ['-p', prompt, '--model', input.model, '--mode', 'accept-edits', '--sandbox', '--settings', AGY_SETTINGS, '--print-timeout', `${Math.ceil(timeoutMs / 1000)}s`];
+    return ['-p', prompt, '--model', input.model, '--mode', 'accept-edits', '--sandbox', '--settings', AGY_SETTINGS, '--print-timeout', `${Math.ceil(timeoutMs / 1000)}s`, ...(structured ? ['--output-format', 'json'] : [])];
   }
-  return ['run', '--auto', '-m', input.model, prompt];
+  return ['run', '--auto', '-m', input.model, ...(structured ? ['--format', 'json'] : []), prompt];
+}
+
+function tokenCount(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function parseJsonLines(output) {
+  if (typeof output !== 'string' || !output.trim()) return null;
+  try {
+    return output.trim().split(/\r?\n/).map(line => JSON.parse(line));
+  } catch {
+    return null;
+  }
+}
+
+function codexTokenUsage(output) {
+  const events = parseJsonLines(output);
+  if (!events) return null;
+  const completed = events.filter(event => event?.type === 'turn.completed');
+  if (completed.length !== 1) return null;
+  const usage = completed[0].usage;
+  if (!tokenCount(usage?.input_tokens) || !tokenCount(usage?.cached_input_tokens) || !tokenCount(usage?.output_tokens)
+    || usage.cached_input_tokens > usage.input_tokens) return null;
+  if (usage.input_tokens === 0 && usage.cached_input_tokens === 0 && usage.output_tokens === 0) return null;
+  const totalTokens = usage.input_tokens + usage.output_tokens;
+  return tokenCount(totalTokens) ? totalTokens : null;
+}
+
+function openCodeTokenUsage(output) {
+  const events = parseJsonLines(output);
+  if (!events || !events.length) return null;
+  const steps = events.filter(event => event?.type === 'step_finish');
+  if (!steps.length || events.at(-1)?.type !== 'step_finish' || steps.at(-1)?.part?.reason !== 'stop') return null;
+  const ids = new Set();
+  let totalTokens = 0;
+  for (const event of steps) {
+    const part = event.part;
+    const usage = part?.tokens;
+    const cache = usage?.cache;
+    if (part?.type !== 'step-finish' || typeof part.id !== 'string' || !part.id || ids.has(part.id)
+      || !tokenCount(usage?.total) || !tokenCount(usage?.input) || !tokenCount(usage?.output)
+      || !tokenCount(usage?.reasoning) || !tokenCount(cache?.read) || !tokenCount(cache?.write)
+      || cache.write !== 0) return null;
+    if (usage.total !== usage.input + usage.output + usage.reasoning + cache.read) return null;
+    ids.add(part.id);
+    totalTokens += usage.total;
+    if (!tokenCount(totalTokens)) return null;
+  }
+  return totalTokens;
+}
+
+function agyTokenUsage(output) {
+  if (typeof output !== 'string' || !output.trim()) return null;
+  let envelope;
+  try { envelope = JSON.parse(output); } catch { return null; }
+  const usage = envelope?.usage;
+  if (envelope?.status !== 'SUCCESS' || !tokenCount(usage?.input_tokens) || !tokenCount(usage?.output_tokens)
+    || !tokenCount(usage?.thinking_tokens) || !tokenCount(usage?.cache_read_tokens) || !tokenCount(usage?.total_tokens)
+    || usage.thinking_tokens > usage.output_tokens || usage.cache_read_tokens > usage.input_tokens
+    || usage.total_tokens !== usage.input_tokens + usage.output_tokens) return null;
+  return usage.total_tokens;
+}
+
+function measuredTokenUsage(runner, output) {
+  const totalTokens = runner === 'codex' ? codexTokenUsage(output)
+    : runner === 'opencode' ? openCodeTokenUsage(output)
+      : runner === 'agy' ? agyTokenUsage(output) : null;
+  if (totalTokens === null) return null;
+  return { totalTokens, ...(totalTokens > 30_000_000 ? { mark: 'OVER-BUDGET' } : {}) };
 }
 
 const READINESS_DIAGNOSTICS = {
@@ -666,6 +745,7 @@ function retainAndClean(input, attempt, paths) {
 }
 
 async function execute(input, options) {
+  const responseInput = input;
   const managed = input.gates !== undefined;
   let reservation = null;
   if (managed) {
@@ -699,7 +779,7 @@ async function execute(input, options) {
     if (existsOrSymlink(input.report)) fail(16, 'REPORT_INVALID', 'report', 'report path was populated before execution; refusing stale delivery');
     const prompt = executionPrompt(input);
     const outputPath = input.runner === 'codex' ? paths.rawOutput : null;
-    const run = await runChild(input.runner, runnerArgs(input, prompt, outputPath, EXECUTION_TIMEOUT_MS), input.worktree, input.scratch, paths.runLog, EXECUTION_TIMEOUT_MS, false, reservation);
+    const run = await runChild(input.runner, runnerArgs(input, prompt, outputPath, EXECUTION_TIMEOUT_MS, true), input.worktree, input.scratch, paths.runLog, EXECUTION_TIMEOUT_MS, false, reservation);
     if (run.status !== 0) {
       if (input.runner === 'agy' && !existsOrSymlink(input.report)) {
         const diagnostic = agyQuotaDiagnostic(run);
@@ -708,6 +788,8 @@ async function execute(input, options) {
       const timedOut = run.error?.code === 'ETIMEDOUT';
       fail(15, timedOut ? 'RUN_TIMEOUT' : 'RUN_FAILED', 'execution', timedOut ? 'runner execution timed out' : `runner execution failed${run.error ? `: ${run.error.message}` : ''}`);
     }
+    input.measuredUsage = measuredTokenUsage(input.runner, run.stdout);
+    responseInput.measuredUsage = input.measuredUsage;
 
     if (input.runner === 'codex') {
       if (!fs.existsSync(paths.rawOutput) || existsOrSymlink(input.report)) fail(16, 'REPORT_INVALID', 'report', 'fresh Codex output or report path is missing');
@@ -733,6 +815,7 @@ async function execute(input, options) {
     code: 'DONE',
     phase: 'report',
     message: `Dispatch completed and the report is valid: ${input.report}`,
+    usage: input.measuredUsage,
   }, evidencePaths, input);
 }
 
@@ -758,7 +841,7 @@ async function main() {
         code: 'DRY_RUN_OK',
         phase: 'dry-run',
         message: `Validated ${input.runner} model ${input.model} for packet ${input.packet} in ${input.worktree}; scratch ${input.scratch}; report ${input.report}`,
-        argv: [input.runner, ...runnerArgs(input, executionPrompt(input), outputPath)],
+        argv: [input.runner, ...runnerArgs(input, executionPrompt(input), outputPath, EXECUTION_TIMEOUT_MS, true)],
         cwd: input.worktree,
       }, evidencePaths, input);
       return;
