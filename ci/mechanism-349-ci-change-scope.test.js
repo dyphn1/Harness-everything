@@ -12,7 +12,14 @@ const { classifyPaths, classifyChangeSet } = require('../scripts/ci-change-scope
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'ci-change-scope.js');
 const CHANGE_SCOPE_JOB = 'ci-change-scope';
+const SELF_REGRESSION_GATE = 'self-regression-gate';
 const SELF_REGRESSION_IF = "${{ !cancelled() && (needs.ci-change-scope.result != 'success' || needs.ci-change-scope.outputs.scope != 'docs-only') }}";
+const SELF_REGRESSION_GATE_RUN = [
+  "printf 'self-regression=%s\\nci-change-scope=%s scope=%s\\n' \"$SELF_REGRESSION_RESULT\" \"$CI_CHANGE_SCOPE_RESULT\" \"$CI_CHANGE_SCOPE\"",
+  "if [ \"$SELF_REGRESSION_RESULT\" = 'success' ]; then exit 0; fi",
+  "if [ \"$SELF_REGRESSION_RESULT\" = 'skipped' ] && [ \"$CI_CHANGE_SCOPE_RESULT\" = 'success' ] && [ \"$CI_CHANGE_SCOPE\" = 'docs-only' ]; then exit 0; fi",
+  'exit 1',
+].join('\n') + '\n';
 
 function nulPaths(paths) {
   return paths.length ? Buffer.from(`${paths.join('\0')}\0`) : Buffer.alloc(0);
@@ -46,6 +53,12 @@ function shouldRunSelfRegression(workflowCancelled, result, scope) {
   return !workflowCancelled && (result !== 'success' || scope !== 'docs-only');
 }
 
+function shouldPassSelfRegressionGate(selfRegressionResult, classifierResult, scope) {
+  return selfRegressionResult === 'success' || (
+    selfRegressionResult === 'skipped' && classifierResult === 'success' && scope === 'docs-only'
+  );
+}
+
 // Assert the intended scope-gating invariants against parsed workflow documents.
 // Taking documents (not git history or whole-file text) keeps unrelated CI edits
 // green and lets the oracle be replayed against mutated copies of the YAML.
@@ -53,8 +66,10 @@ function assertScopeGating({ ci, release, governance }) {
   const jobs = ci.jobs;
   const classifier = jobs[CHANGE_SCOPE_JOB];
   const selfRegression = jobs['self-regression'];
+  const selfRegressionGate = jobs[SELF_REGRESSION_GATE];
   assert.ok(classifier, 'the ci-change-scope job exists');
   assert.ok(selfRegression, 'the self-regression job exists');
+  assert.ok(selfRegressionGate, 'the self-regression aggregate gate exists');
 
   // Every dependency chain that could inherit the docs-only skip has a first
   // job that needs the classifier or self-regression.
@@ -62,6 +77,15 @@ function assertScopeGating({ ci, release, governance }) {
   // Match needs.job and needs['job'] references while skipping quoted strings.
   const needsReference = /'(?:[^']|'')*'|(?<![\w.-])needs\s*(?:\.\s*([\w-]+)|\[\s*'([\w-]+)'\s*\])/gi;
   for (const [jobId, job] of Object.entries(jobs)) {
+    if (jobId === SELF_REGRESSION_GATE) {
+      // The aggregate gate is the one named consumer allowed to depend on
+      // scope-gated jobs; its own condition must run it even after skips.
+      assert.deepEqual(job.needs, [CHANGE_SCOPE_JOB, 'self-regression']);
+      assert.equal(job.if, '${{ always() }}');
+      assert.equal(job['runs-on'], 'ubuntu-latest');
+      assert.ok(!String(job.if).includes('scope'), 'the aggregate gate itself is not scope-gated');
+      continue;
+    }
     if (scopeJobs.includes(jobId)) continue;
     const needs = Array.isArray(job.needs) ? job.needs : [job.needs];
     for (const scopeJob of scopeJobs) {
@@ -95,6 +119,15 @@ function assertScopeGating({ ci, release, governance }) {
   assert.equal(selfRegression.if, SELF_REGRESSION_IF, 'the full fallback predicate stays exact');
   assert.ok(selfRegression.if.includes('!cancelled()'), 'workflow cancellation must disable self-regression');
   assert.ok(!selfRegression.if.includes('always()'), 'always() keeps self-regression eligible during cancellation');
+
+  const gateStep = selfRegressionGate.steps?.find(step => step.name === 'Aggregate self-regression result');
+  assert.ok(gateStep, 'the aggregate gate makes one explicit decision');
+  assert.deepEqual(gateStep.env, {
+    SELF_REGRESSION_RESULT: '${{ needs.self-regression.result }}',
+    CI_CHANGE_SCOPE_RESULT: '${{ needs.ci-change-scope.result }}',
+    CI_CHANGE_SCOPE: '${{ needs.ci-change-scope.outputs.scope }}',
+  });
+  assert.equal(gateStep.run, SELF_REGRESSION_GATE_RUN, 'the shell gate implements the aggregate decision using env inputs');
 
   // The three-OS matrix stays complete.
   assert.equal(selfRegression.strategy['fail-fast'], false);
@@ -286,6 +319,22 @@ test('the workflow gates only self-regression and fails open on every uncertain 
   assert.equal(classifyChangeSet('push', 'a'.repeat(40), 'b'.repeat(40), { runGit: unusedGitForWorkflow }), 'full');
 });
 
+test('the aggregate status passes only for a successful matrix or a successful docs-only skip', () => {
+  const cases = [
+    ['successful matrix with code changes', 'success', 'success', 'code', true],
+    ['successful matrix when classifier is skipped on push', 'success', 'skipped', undefined, true],
+    ['skipped matrix after successful docs-only classification', 'skipped', 'success', 'docs-only', true],
+    ['skipped matrix after code classification', 'skipped', 'success', 'code', false],
+    ['skipped matrix when classifier is skipped', 'skipped', 'skipped', undefined, false],
+    ['skipped matrix when classifier fails', 'skipped', 'failure', undefined, false],
+    ['failed matrix', 'failure', 'success', 'docs-only', false],
+    ['cancelled matrix', 'cancelled', 'success', 'docs-only', false],
+  ];
+  for (const [label, matrix, classifier, scope, expected] of cases) {
+    assert.equal(shouldPassSelfRegressionGate(matrix, classifier, scope), expected, label);
+  }
+});
+
 test('the oracle accepts jobs with independent conditions and dependencies', () => {
   const workflows = readScopeWorkflows();
   const jobs = workflows.ci.jobs;
@@ -333,10 +382,29 @@ test('the oracle retains the existing scope-gating invariants', () => {
   }
 });
 
+test('the oracle rejects mutations that could make the aggregate required check skip or pass falsely', () => {
+  for (const [mutate, expected] of [
+    [({ ci }) => { delete ci.jobs[SELF_REGRESSION_GATE].if; }, /always\(\)/],
+    [({ ci }) => { ci.jobs[SELF_REGRESSION_GATE].needs = ['self-regression']; }, /deep-equal/],
+    [({ ci }) => {
+      ci.jobs[SELF_REGRESSION_GATE].steps.find(step => step.name === 'Aggregate self-regression result').run = [
+        "printf 'self-regression=%s\\nci-change-scope=%s scope=%s\\n' \"$SELF_REGRESSION_RESULT\" \"$CI_CHANGE_SCOPE_RESULT\" \"$CI_CHANGE_SCOPE\"",
+        "if [ \"$SELF_REGRESSION_RESULT\" = 'success' ]; then exit 0; fi",
+        "if [ \"$SELF_REGRESSION_RESULT\" = 'skipped' ]; then exit 0; fi",
+        'exit 1',
+      ].join('\n');
+    }, /implements the aggregate decision/],
+  ]) {
+    const workflows = readScopeWorkflows();
+    mutate(workflows);
+    assert.throws(() => assertScopeGating(workflows), expected);
+  }
+});
+
 function unusedGitForWorkflow() {
   throw new Error('the release caller is a push/dispatch, so no PR diff may authorize a skip');
 }
 
 // Exported so the in-report mutant harness can replay the same oracle against
 // parsed copies of the workflow documents without registering these tests.
-module.exports = { assertScopeGating };
+module.exports = { assertScopeGating, shouldPassSelfRegressionGate };

@@ -66,6 +66,22 @@ jobs:
       - name: Run focused mutation checks
         run: npm run test:mutations
 
+  self-regression-gate:
+    needs: [ci-change-scope, self-regression]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aggregate self-regression result
+        env:
+          SELF_REGRESSION_RESULT: ${{ needs.self-regression.result }}
+          CI_CHANGE_SCOPE_RESULT: ${{ needs.ci-change-scope.result }}
+          CI_CHANGE_SCOPE: ${{ needs.ci-change-scope.outputs.scope }}
+        run: |
+          printf 'self-regression=%s\nci-change-scope=%s scope=%s\n' "$SELF_REGRESSION_RESULT" "$CI_CHANGE_SCOPE_RESULT" "$CI_CHANGE_SCOPE"
+          if [ "$SELF_REGRESSION_RESULT" = 'success' ]; then exit 0; fi
+          if [ "$SELF_REGRESSION_RESULT" = 'skipped' ] && [ "$CI_CHANGE_SCOPE_RESULT" = 'success' ] && [ "$CI_CHANGE_SCOPE" = 'docs-only' ]; then exit 0; fi
+          exit 1
+
   # Pin the patched version: floating Node 24 already passed before #284.
   system-one-windows-node24-patched:
     runs-on: windows-latest

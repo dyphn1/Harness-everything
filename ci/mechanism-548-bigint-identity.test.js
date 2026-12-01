@@ -249,7 +249,7 @@ test('548 errors-sync detects a swapped index whose 64-bit ino collides as Numbe
 // --- Guard: every non-test JS `.ino` access must originate from a `{ bigint: true }` stat call ---
 
 const STAT_METHODS = new Set(['statSync', 'lstatSync', 'fstatSync']);
-const EXCLUDED_DIRS = new Set(['.git', '.w', 'node_modules', 'ci', 'evals', 'benchmarks', 'behavioral-evals']);
+const EXCLUDED_DIRS = new Set(['.git', '.worktrees', '.w', 'node_modules', 'ci', 'evals', 'benchmarks', 'behavioral-evals']);
 
 function listNonTestJsFiles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
