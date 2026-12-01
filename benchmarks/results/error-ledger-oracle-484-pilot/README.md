@@ -45,8 +45,7 @@ Run from the repository root with Node.js 24 and the repository dependencies ins
 ```sh
 TMP=$(mktemp -d)
 mkdir -p "$TMP/home" "$TMP/scan" "$TMP/ledger"
-node error-ledger-bootstrap/scripts/scan.js --root . --hide-ledger --no-memory --home "$TMP/home" --out "$TMP/scan" --json
-cp "$TMP/scan/candidates.json" "$TMP/candidates.json"
+cp benchmarks/results/error-ledger-oracle-484-pilot/candidates.json "$TMP/candidates.json"
 git archive d0fba682ad062ca294e10a3d1c6b6392e39f52ce .agents/harness-everything/errors | tar -x -C "$TMP/ledger"
 node scripts/error-ledger-oracle.js --report "$TMP/candidates.json" --ledger "$TMP/ledger/.agents/harness-everything/errors" --json --out "$TMP/oracle-nolabels.json"
 cp benchmarks/results/error-ledger-oracle-484-pilot/select.js "$TMP/select.js"
