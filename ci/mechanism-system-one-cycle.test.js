@@ -1282,6 +1282,79 @@ test('446 cross-cycle: resume keeps one immutable row, repairs a missing append,
   assert.doesNotMatch(conflict.stderr, /synthetic-|holdout-|validation-/);
 });
 
+test('new-cycle all-keep-base resume rejects candidate weights-only mutation before history changes', t => {
+  const tmp = private446Root(t);
+  const history = path.join(tmp, 'history.jsonl');
+  const fixture = setup446Cycle(t, path.join(tmp, 'cycle'), [{ version: 'v1', quality: 0.9 }]);
+  const initial = run446Cycle(fixture, 'v1', { history });
+  assert.equal(initial.status, 0, initial.stderr || initial.stdout);
+  const historyBefore = fs.readFileSync(history);
+  const candidate = path.join(fixture.dataDir, 'training', 'candidates', 'v1');
+  const manifestBefore = fs.readFileSync(path.join(candidate, 'manifest.json'));
+  const evaluationDir = path.join(candidate, 'evaluation');
+  const curvesFile = path.join(evaluationDir, 'curves.json');
+  const curves = JSON.parse(fs.readFileSync(curvesFile, 'utf8'));
+  assert.equal(curves.cycleEvidenceVersion, 1);
+  assert.match(curves.candidateDigest, /^[a-f0-9]{64}$/);
+  assert.deepEqual(Object.keys(curves.scoreDigests.validation).sort(), ['intent', 'tier', 'validity']);
+  assert.deepEqual(Object.keys(curves.scoreDigests.holdout).sort(), ['intent', 'tier', 'validity']);
+  const resume = run446Cycle(fixture, 'v1', { history });
+  assert.equal(resume.status, 0, resume.stderr || resume.stdout, 'positive control: unmodified candidate resumes');
+  assert.deepEqual(fs.readFileSync(history), historyBefore);
+
+  const source = path.join(fixture.dataDir, 'training', 'runs', 'v1');
+  const validationFile = path.join(source, 'validity', 'val-scores.jsonl');
+  const outcomeFile = path.join(source, 'validity', 'layer-outcome.json');
+  const validationBefore = fs.readFileSync(validationFile);
+  const outcomeBefore = fs.readFileSync(outcomeFile);
+  const changedRows = JSON.parse(validationBefore.toString('utf8'));
+  changedRows.scores.invalid = 0.37;
+  writeJsonl(validationFile, [changedRows]);
+  const outcome = JSON.parse(outcomeBefore.toString('utf8'));
+  outcome.calibrationInputSha256 = digest(validationFile);
+  fs.writeFileSync(outcomeFile, JSON.stringify(outcome));
+  const rejectedScore = run446Cycle(fixture, 'v1', { history });
+  assert.notEqual(rejectedScore.status, 0, 'changed fit-bound validation scores must reject resume');
+  assert.match(rejectedScore.stderr, /saved-score-evaluation-evidence-is-stale/);
+  assert.equal(fs.readFileSync(history).toString(), historyBefore.toString());
+  fs.writeFileSync(validationFile, validationBefore);
+  fs.writeFileSync(outcomeFile, outcomeBefore);
+
+  const holdoutFile = path.join(evaluationDir, 'validity-holdout-scores.jsonl');
+  const holdoutBefore = fs.readFileSync(holdoutFile);
+  const changedHoldout = JSON.parse(holdoutBefore.toString('utf8'));
+  changedHoldout.scores.invalid = 0.31;
+  writeJsonl(holdoutFile, [changedHoldout]);
+  fs.writeFileSync(history, '');
+  const rejectedHoldout = run446Cycle(fixture, 'v1', { history });
+  assert.notEqual(rejectedHoldout.status, 0, 'changed holdout scores must reject resume');
+  assert.match(rejectedHoldout.stderr, /saved-score-evaluation-evidence-is-stale/);
+  assert.equal(fs.readFileSync(history).toString(), '', 'rejected missing-append reconciliation leaves history unchanged');
+  fs.writeFileSync(history, historyBefore);
+  fs.writeFileSync(holdoutFile, holdoutBefore);
+
+  const curvesBefore = fs.readFileSync(curvesFile);
+  delete curves.cycleEvidenceVersion;
+  delete curves.candidateDigest;
+  delete curves.scoreDigests;
+  fs.writeFileSync(curvesFile, JSON.stringify(curves, null, 2) + '\n');
+  const rejectedUnbound = run446Cycle(fixture, 'v1', { history });
+  assert.notEqual(rejectedUnbound.status, 0, 'older unbound cycle evidence must reject resume');
+  assert.match(rejectedUnbound.stderr, /unbound-cycle-evaluation-cannot-resume/);
+  assert.equal(fs.readFileSync(history).toString(), historyBefore.toString());
+  fs.writeFileSync(curvesFile, curvesBefore);
+
+  const manifest = JSON.parse(manifestBefore.toString('utf8'));
+  fs.appendFileSync(path.join(candidate, manifest.stages.validity.weights), 'tampered');
+  assert.deepEqual(fs.readFileSync(path.join(candidate, 'manifest.json')), manifestBefore,
+    'the mutation changes candidate weights only; manifest bytes stay fixed');
+  const rejected = run446Cycle(fixture, 'v1', { history });
+  assert.notEqual(rejected.status, 0, 'weights-only mutation must reject resume');
+  assert.match(rejected.stderr, /candidate weights do not match its fit outcome/);
+  assert.equal(fs.readFileSync(history).toString(), historyBefore.toString(),
+    'rejected resume leaves immutable history byte-identical');
+});
+
 test('446 cross-cycle: default history remains local and explicit history validation fails closed', t => {
   const tmp = private446Root(t);
   const local = setup446Cycle(t, path.join(tmp, 'default-cycle'), [{ version: 'default-v0', quality: 0.9 }]);
