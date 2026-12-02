@@ -81,10 +81,10 @@ if (manifestHooks !== undefined) {
 }
 
 assert.ok(Array.isArray(manifest.skills) && manifest.skills.length > 0, 'Claude plugin must declare packaged skills');
-const sourceSkillNames = fs.readdirSync(ROOT, { withFileTypes: true })
+const sourceSkillNames = fs.readdirSync(projectRoot, { withFileTypes: true })
   .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') &&
     !['bin', 'docs', 'hooks', 'scripts', 'node_modules'].includes(entry.name) &&
-    fs.existsSync(path.join(ROOT, entry.name, 'SKILL.md')))
+    fs.existsSync(path.join(projectRoot, entry.name, 'SKILL.md')))
   .map(entry => entry.name).sort();
 assert.deepStrictEqual([...manifest.skills].sort(), sourceSkillNames.map(name => './' + name),
   'Claude manifest must match top-level source skills exactly');
