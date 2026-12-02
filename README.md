@@ -27,15 +27,24 @@ Harness follows a **minimal rails, maximum freedom** design: semantic workflow o
 ### Install from npm (Recommended)
 
 ```bash
-# Run the interactive/workspace installer via npx
+# POSIX shells / Git Bash: install and verify
 npx harness-everything install
+npx harness-everything verify-install
 
 # Or install globally and use the `harness` CLI
 npm install -g harness-everything
 harness install
+harness verify-install
 
 # Pin a specific release version
 npx harness-everything@<version> install
+```
+
+```powershell
+# Windows PowerShell (use .cmd shims rather than weakening ExecutionPolicy;
+# read Harness Markdown with UTF-8: Get-Content -Encoding UTF8 -Raw <path>)
+npx.cmd harness-everything install
+npx.cmd harness-everything verify-install
 ```
 
 ### Install from GitHub Source (Dev / Testing Only)
@@ -45,12 +54,12 @@ npx harness-everything@<version> install
 npx github:dyphn1/Harness-everything install
 npx github:dyphn1/Harness-everything plugin-sync
 
-# Windows PowerShell (use .cmd shims; read Markdown with UTF-8: Get-Content -Encoding UTF8 -Raw <path>)
+# Windows PowerShell (.cmd shims)
 npx.cmd github:dyphn1/Harness-everything install
 npx.cmd github:dyphn1/Harness-everything plugin-sync
 ```
 
-For Claude Code marketplace installation, run `/plugin marketplace add dyphn1/Harness-everything` and `/plugin install harness-everything`.
+For Claude Code marketplace installation, run `/plugin marketplace add dyphn1/Harness-everything` and `/plugin install harness-everything`. See [docs/platform-capabilities.md](docs/platform-capabilities.md) for per-host installer targets and [VERIFICATION.md](VERIFICATION.md) for verification checks.
 
 ### Uninstall & Clean Removal
 
@@ -63,6 +72,7 @@ npx github:dyphn1/Harness-everything uninstall --local --skills -y
 npx github:dyphn1/Harness-everything uninstall --global
 
 # Windows PowerShell
+npx.cmd harness-everything uninstall
 npx.cmd github:dyphn1/Harness-everything uninstall
 npx.cmd github:dyphn1/Harness-everything uninstall --local --skills -y
 npx.cmd github:dyphn1/Harness-everything uninstall --global

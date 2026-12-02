@@ -155,5 +155,25 @@ for (const rel of ['.claude/harness-everything', '.agents/harness-everything', '
   check(`no orphaned global ${rel}`, !fs.existsSync(path.join(home, rel)));
 }
 
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+for (const flag of ['--version', '-v', 'version']) {
+  const res = run([flag]);
+  check(
+    `CLI ${flag} exits 0 and outputs package.json#version`,
+    res.status === 0 && res.stdout.trim() === pkgVersion,
+    `status=${res.status}, stdout=${JSON.stringify(res.stdout)}, stderr=${JSON.stringify(res.stderr)}`
+  );
+}
+
+const helpRes = run(['--help']);
+check(
+  'CLI --help exits 0 and documents --version, -v, and version',
+  helpRes.status === 0 &&
+    helpRes.stdout.includes('--version') &&
+    helpRes.stdout.includes('-v') &&
+    /\bversion\b/.test(helpRes.stdout),
+  `status=${helpRes.status}, stdout=${JSON.stringify(helpRes.stdout)}`
+);
+
 cleanup();
 console.log('\nInstaller local + global round-trip: PASSED');

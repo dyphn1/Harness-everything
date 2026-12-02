@@ -33,10 +33,13 @@ Harness telemetry is a local operational evidence layer for invocation counts, c
 To improve Harness routing, System One observation hooks/plugins are **enabled by default** on supported hosts (Claude Code, Codex, and OpenCode V2) and record per-turn routing and outcome data locally:
 
 - **What is stored:**
-  - **Text store (`text/<sha256>.json`):** The user `prompt` and the `previous` assistant message (truncated to 2 KB). Email addresses and home-directory paths are redacted before storage.
-  - **Index (`observations-index.json`):** Hashed session/turn IDs, host, timestamp, router output/System One scores, behavior counts and categories (files written, distinct repositories written, files created, command classes, skills loaded/read, subagents started — never command text or file contents), and the turn's self-report label line.
+  - **Text store (`text/<sha256>.json`):** The user `prompt` and the `previous` assistant message (truncated to 2 KB). Email addresses and home-directory paths are redacted before storage; however, this redaction is **not** comprehensive secret, credential, token, or PII removal.
+  - **Session state:** Temporary text-bearing session state (the previous-message tail and an unfinished turn's prompt) is also stored locally until the turn completes or expires.
+  - **Index (`observations-index.json`):** Hashed session/turn IDs, host, timestamp, router output/System One scores, `scope.taskTerms` (normalized terms derived from the prompt for retrieval of similar past turns), behavior counts and categories (files written, distinct repositories written, files created, command classes, skills loaded/read, subagents started — never command text or file contents), and the turn's self-report label line.
 - **Location:** `~/.agents/harness-everything/system-one/observations/` (or `HARNESS_OBSERVATIONS_DIR` if set), outside every workspace (never written under `memories/repo`).
-- **Retention:** Text records expire **180 days** after capture (`validUntil`). Expired text blobs are deleted (when no active record references them) and skipped on read; non-text labels and behavior counts are kept.
+- **Retention & expiry:**
+  - **Text and text-bearing session state (180 days):** Text records (`text/<sha256>.json`) and text-bearing session state (previous-message tails and unfinished prompts) expire **180 days** after capture (`validUntil`). Finishing or recovering an old turn does not renew that deadline. Once expired, text blobs are deleted when no active record references them and are skipped on read by exporters and review tools.
+  - **Index and derived metadata (retained):** Expiration applies only to stored text; the index record in `observations-index.json` — including labels, behavior counts, metadata, and derived fields such as `scope.taskTerms` — is retained after text expiry.
 - **Network:** Nothing is uploaded and there is no remote collection. Records leave the machine only if you copy or export them yourself.
 - **Disable:** Set `HARNESS_OBSERVATIONS=off` in the environment passed to hooks/plugins. (On OpenCode V2, `HARNESS_OBSERVATIONS=off` disables observation capture while routing injection remains active.)
 

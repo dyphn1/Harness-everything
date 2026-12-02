@@ -365,6 +365,11 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+### CLI & Public Readiness (#591)
+
+* **cli:** add `--version`, `-v`, and `version` command output from `package.json` and align `--help` usage with registry-first `npx harness-everything` / `harness` commands.
+* **docs & community:** align `README.md`, `package.json`, policy docs (`SECURITY.md`, `PRIVACY.md`, `SUPPORT.md`, `TERMS.md`), `docs/README.md`, `ROADMAP.md`, and `.github/` templates with unified Harness Everything identity and evidence boundaries.
+
 ### System One external layer (ECHL arm H)
 
 * **system-one:** a version may now carry a per-stage `<stage>.layer.json` (temperature, per-option bias and a char-gram kNN blend over the train split) recorded in the manifest as `layer` + `layerSha256`. Install, activation, the provider and the resident verify it like the weights and include it in the active identity; versions without a layer score exactly as before. The cycle fits the layer on the trainer's validation split with two-fold out-of-fold selection, calibrates thresholds on the out-of-fold scores, and packages it (`scripts/system-one-fit-layer.py`). Training data and the kNN index stay private (#567).
