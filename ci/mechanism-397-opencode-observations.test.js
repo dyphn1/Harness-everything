@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
+const { v2Event } = require('./lib/opencode-v2-driver');
 const observations = require('../hooks/scripts/lib/observations');
 const exporter = require('../scripts/system-one-observations-export');
 const workspaceState = require('../scripts/lib/workspace');
@@ -20,15 +21,6 @@ const HEARTBEAT_POLL_MS = 10;
 const VALID_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["fix","test"],"workflow":"iterative-single","skills":["tdd"]} -->';
 const SECOND_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["edit"],"workflow":"iterative-single","skills":[]} -->';
 assert.ok(Number.isFinite(VERIFY_KILL_GRACE_MS), 'the verification runner exposes its process-group grace in source');
-
-// OpenCode 2.x events are flat: {id, created, type, durable, [location], data},
-// the session id lives at data.sessionID, and a completed turn ends with
-// session.execution.succeeded because V2 hosts do not send session.idle.
-let eventSequence = 0;
-function v2Event(type, sessionID, data = {}) {
-  const seq = ++eventSequence;
-  return { id: `evt-${seq}`, created: Date.now(), type, durable: { aggregateID: sessionID, seq, version: 1 }, data: { sessionID, ...data } };
-}
 
 function fixture(observationMode = 'on') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opencode-observations-'));

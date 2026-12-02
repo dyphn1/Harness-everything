@@ -27,8 +27,10 @@ const POLL_MS = 10;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // OpenCode 2.x events are flat: {id, created, type, durable, data:{sessionID,...}}.
+let eventSequence = 0;
 function v2Event(type, sessionID, data = {}) {
-  return { id: `evt-${type}-${sessionID}-${Date.now()}`, created: Date.now(), type, durable: true, data: { sessionID, ...data } };
+  const seq = ++eventSequence;
+  return { id: `evt-${seq}`, created: Date.now(), type, durable: { aggregateID: sessionID, seq, version: 1 }, data: { sessionID, ...data } };
 }
 
 async function createV2Driver(options = {}) {

@@ -172,12 +172,16 @@ test('V2 execute.after writes no E1 journal while ordinary telemetry, edit, obse
       const sessionId = `native-v2-unhooked-${label}`;
       const { sessionDir } = seedWorkflow(d.workspace, sessionId);
       const observationsDir = process.env.HARNESS_OBSERVATIONS_DIR;
+      const messageID = `turn-${label}`;
 
       await d.sessionHook('prompt')({
         sessionID: sessionId,
-        messageID: `turn-${label}`,
+        messageID,
         prompt: { text: 'update retry doc and verify' },
       });
+      d.emit('session.execution.started', sessionId);
+      d.emit('session.inbox.delivered', sessionId, { inboxID: messageID });
+      await d.settled({ quietMs: 0 });
 
       const skillEvent = { tool: 'skill', sessionID: sessionId, id: 'call-skill', messageID: 'msg-skill', input: { skill: 'tdd' } };
       await d.toolHook('execute.before')(skillEvent);
