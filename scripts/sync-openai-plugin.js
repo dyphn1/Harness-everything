@@ -4,9 +4,22 @@
 const fs = require('fs');
 const path = require('path');
 const { isPackagingNoise } = require('./lib/packaging-noise');
+const { getAvailableSkills } = require('./lib/skills');
 
 const ROOT = path.resolve(__dirname, '..');
-const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
+const manifestPath = path.join(ROOT, '.claude-plugin', 'plugin.json');
+const manifestText = fs.readFileSync(manifestPath, 'utf8');
+const manifest = JSON.parse(manifestText);
+
+// #590 P1 example: the curated release source tree, not the host manifest,
+// determines the skill set. This is packaging discovery, not runtime admission.
+const skills = getAvailableSkills(ROOT);
+for (const required of ['tdd', 'verification-loop', 'fable-mode', 'harness-everything']) {
+  if (!skills.includes(required)) throw new Error(`Required bundled skill missing: ${required}`);
+}
+manifest.skills = skills.map(name => `./${name}`);
+const nextManifest = JSON.stringify(manifest, null, 2) + '\n';
+if (manifestText !== nextManifest) fs.writeFileSync(manifestPath, nextManifest, 'utf8');
 const pluginSkillsRoot = path.join(ROOT, 'plugins', 'harness-everything', 'skills');
 const pluginRoot = path.join(ROOT, 'plugins', 'harness-everything');
 const pluginHooksRoot = path.join(pluginRoot, 'hooks');

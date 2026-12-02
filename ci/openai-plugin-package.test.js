@@ -132,7 +132,15 @@ const packagedSkillNames = fs.readdirSync(path.join(PLUGIN, 'skills'), { withFil
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
   .sort();
-assert.strictEqual(skillNames.length, 28, 'canonical suite should contain 28 skills');
+const sourceSkillNames = fs.readdirSync(ROOT, { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') &&
+    !['bin', 'docs', 'hooks', 'scripts', 'node_modules'].includes(entry.name) &&
+    fs.existsSync(path.join(ROOT, entry.name, 'SKILL.md')))
+  .map(entry => entry.name).sort();
+assert.deepStrictEqual(skillNames, sourceSkillNames, 'Claude manifest must match the canonical source skill set');
+for (const required of ['tdd', 'verification-loop', 'fable-mode', 'harness-everything']) {
+  assert.ok(skillNames.includes(required), `missing required bundled skill: ${required}`);
+}
 assert.deepStrictEqual(packagedSkillNames, skillNames, 'OpenAI package must contain exactly the canonical skill set');
 for (const entry of SOURCE_MANIFEST.skills) {
   const source = path.resolve(ROOT, entry);

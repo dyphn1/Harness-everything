@@ -22,10 +22,9 @@
     "./fable-mode/agents/fable-worker-sonnet.md"
   ],
   "skills": [
-    "./multi-agent-workspace",
     "./code-review",
-    "./error-ledger-bootstrap",
     "./environment-detection",
+    "./error-ledger-bootstrap",
     "./eval-harness",
     "./fable-discipline",
     "./fable-mode",
@@ -36,6 +35,7 @@
     "./harness-everything",
     "./improve-codebase-architecture",
     "./install-cognitive-os",
+    "./multi-agent-workspace",
     "./repo-docs",
     "./rewrite-commits",
     "./security-review",

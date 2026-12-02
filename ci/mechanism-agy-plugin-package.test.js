@@ -62,8 +62,16 @@ const packagedSkills = fs.readdirSync(path.join(PLUGIN, 'skills'), { withFileTyp
   .map(entry => entry.name)
   .sort();
 
-assert.strictEqual(expectedSkills.length, 28, 'canonical suite should contain 28 skills');
-assert.deepStrictEqual(packagedSkills, expectedSkills, 'AGY package must contain exactly the 28 canonical skills');
+const sourceSkillNames = fs.readdirSync(ROOT, { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') &&
+    !['bin', 'docs', 'hooks', 'scripts', 'node_modules'].includes(entry.name) &&
+    fs.existsSync(path.join(ROOT, entry.name, 'SKILL.md')))
+  .map(entry => entry.name).sort();
+assert.deepStrictEqual(expectedSkills, sourceSkillNames, 'Claude manifest must match the canonical source skill set');
+for (const required of ['tdd', 'verification-loop', 'fable-mode', 'harness-everything']) {
+  assert.ok(expectedSkills.includes(required), `missing required bundled skill: ${required}`);
+}
+assert.deepStrictEqual(packagedSkills, expectedSkills, 'AGY package must contain exactly the canonical skills');
 
 for (const skillName of packagedSkills) {
   const skillFile = path.join(PLUGIN, 'skills', skillName, 'SKILL.md');
@@ -73,4 +81,4 @@ for (const skillName of packagedSkills) {
   assert.ok(content.includes('## DO NOT USE FOR:'), `${skillName} must contain ## DO NOT USE FOR:`);
 }
 
-console.log('Antigravity (AGY) plugin package verified: manifest, rules, hooks parity, and 28 canonical skills in lockstep.');
+console.log(`Antigravity (AGY) plugin package verified: manifest, rules, hooks parity, and ${expectedSkills.length} canonical skills in lockstep.`);

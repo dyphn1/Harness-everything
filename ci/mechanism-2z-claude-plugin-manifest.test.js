@@ -81,6 +81,13 @@ if (manifestHooks !== undefined) {
 }
 
 assert.ok(Array.isArray(manifest.skills) && manifest.skills.length > 0, 'Claude plugin must declare packaged skills');
+const sourceSkillNames = fs.readdirSync(ROOT, { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') &&
+    !['bin', 'docs', 'hooks', 'scripts', 'node_modules'].includes(entry.name) &&
+    fs.existsSync(path.join(ROOT, entry.name, 'SKILL.md')))
+  .map(entry => entry.name).sort();
+assert.deepStrictEqual([...manifest.skills].sort(), sourceSkillNames.map(name => './' + name),
+  'Claude manifest must match top-level source skills exactly');
 assert.ok(manifest.skills.includes('./fable-mode'), 'Claude plugin must expose fable-mode as the public Fable entrypoint');
 for (const nestedRef of [
   './fable-mode/fable-opus',
