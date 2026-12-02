@@ -1343,14 +1343,15 @@ export default {
 
     const observeExecution = (sessionID, prompt, raw, succeeded) => {
       if (invalidatedSessions.has(sessionID)) return
+      // V2 execution and delivery events share a durable session log. Without
+      // its sequence, a terminal event cannot be bound to the current prompt.
+      const seq = raw.durable?.seq
+      if (!Number.isSafeInteger(seq)) return
       const execution = observationExecutions.get(sessionID)
-      const seq = Number.isSafeInteger(raw.durable?.seq) ? raw.durable.seq : null
-      // OpenCode V2 terminal events carry a session ID and a durable sequence.
-      // A replay from before the current start cannot finish its prompt.
-      if (seq !== null && execution?.seq != null && seq <= execution.seq) return
+      if (execution && seq <= execution.seq) return
       if (raw.type === "session.execution.started") {
         observationExecutions.set(sessionID, {
-          seq, active: true, prompt: seq === null ? prompt : null, firstDelivery: null, shared: false,
+          seq, active: true, prompt: null, firstDelivery: null, shared: false,
         })
         return
       }
@@ -1362,14 +1363,12 @@ export default {
         if (inboxID === prompt?.messageID) execution.prompt = prompt
         if (execution.firstDelivery && execution.firstDelivery !== inboxID) execution.shared = true
         execution.firstDelivery ??= inboxID
-        execution.seq = seq ?? execution.seq
+        execution.seq = seq
         return
       }
 
-      const target = execution ? execution.prompt : seq === null ? prompt : null
-      if (execution || seq !== null) {
-        observationExecutions.set(sessionID, { seq: seq ?? execution.seq, active: false, prompt: null })
-      }
+      const target = execution?.prompt
+      observationExecutions.set(sessionID, { seq, active: false, prompt: null })
       if (!target || target !== prompt || target.status !== "resolved" || target.completionReceived) return
       target.completionReceived = true
       if (!succeeded || execution?.shared || !target.observing) {

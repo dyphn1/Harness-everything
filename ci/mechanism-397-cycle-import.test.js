@@ -201,7 +201,11 @@ test('cycle collect imports production OpenCode captures into private prompt/lab
       const messageID = 'shared-turn';
       f.setTurn(messageID, turn.prompt, LABELS[index]);
       await f.sessionHooks.get('prompt')({ sessionID: turn.sessionID, messageID, prompt: { text: turn.prompt } });
-      f.push({ type: 'session.execution.succeeded', data: { sessionID: turn.sessionID } });
+      const sessionID = turn.sessionID;
+      const startSeq = index * 3;
+      f.push({ type: 'session.execution.started', durable: { aggregateID: sessionID, seq: startSeq }, data: { sessionID } });
+      f.push({ type: 'session.inbox.delivered', durable: { aggregateID: sessionID, seq: startSeq + 1 }, data: { sessionID, inboxID: messageID } });
+      f.push({ type: 'session.execution.succeeded', durable: { aggregateID: sessionID, seq: startSeq + 2 }, data: { sessionID } });
       await waitFor(() => recordList(f.store).length === index + 1);
     }
 
