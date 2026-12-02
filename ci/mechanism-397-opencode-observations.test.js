@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
+const { v2Event } = require('./lib/opencode-v2-driver');
 const observations = require('../hooks/scripts/lib/observations');
 const exporter = require('../scripts/system-one-observations-export');
 const workspaceState = require('../scripts/lib/workspace');
@@ -20,13 +21,6 @@ const HEARTBEAT_POLL_MS = 10;
 const VALID_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["fix","test"],"workflow":"iterative-single","skills":["tdd"]} -->';
 const SECOND_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["edit"],"workflow":"iterative-single","skills":[]} -->';
 assert.ok(Number.isFinite(VERIFY_KILL_GRACE_MS), 'the verification runner exposes its process-group grace in source');
-
-// OpenCode 2.x events are flat: {id, created, type, durable, [location], data},
-// the session id lives at data.sessionID, and a completed turn ends with
-// session.execution.succeeded because V2 hosts do not send session.idle.
-function v2Event(type, sessionID, data = {}) {
-  return { id: `evt-${type}-${sessionID}`, created: Date.now(), type, durable: true, data: { sessionID, ...data } };
-}
 
 function fixture(observationMode = 'on') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'opencode-observations-'));
@@ -131,8 +125,17 @@ function fixture(observationMode = 'on') {
     });
   };
 
+  const startExecution = (sessionID, inboxID) => {
+    push(v2Event('session.execution.started', sessionID));
+    return push(v2Event('session.inbox.delivered', sessionID, { inboxID }));
+  };
+
   return {
-    dir, workspace, store, ctx, sessionHooks, toolHooks, push,
+    dir, workspace, store, ctx, sessionHooks, toolHooks, push, startExecution,
+    completeTurn(sessionID, inboxID) {
+      startExecution(sessionID, inboxID);
+      return push(v2Event('session.execution.succeeded', sessionID));
+    },
     setFinal(text) { finalText = text; },
     setSessionLookup(lookup) { sessionLookup = lookup; },
     sessionLookupCount() { return sessionLookups; },
@@ -378,7 +381,7 @@ test('record: OpenCode prompt, tool and idle events append one host-tagged recor
     await f.toolHooks.get('execute.after')({
       status: 'completed', tool: 'edit', sessionID: 'record-session', id: 'call-1', input: { filePath: 'changed.js' }, result: {},
     });
-    f.push(v2Event('session.execution.succeeded', 'record-session'));
+    f.completeTurn('record-session', 'record-turn');
     await waitFor(() => recordList(f.store).length === 1);
     const [record] = recordList(f.store);
     assert.equal(record.host, 'opencode');
@@ -424,7 +427,7 @@ test('workspace: V2 prompt and observations bind to the session directory when s
     await f.toolHooks.get('execute.after')({
       status: 'completed', tool: 'edit', sessionID, id: 'cross-workspace-call', input: { filePath: 'changed.js' }, result: {},
     });
-    f.push(v2Event('session.execution.succeeded', sessionID));
+    f.completeTurn(sessionID, messageID);
     await waitFor(() => recordList(f.store).length === 1);
 
     const [record] = recordList(f.store);
@@ -481,7 +484,7 @@ test('workspace: session directory is used when setup provides no location', { c
     dispose = await install(f);
     const sessionID = 'session-without-setup-location';
     await f.sessionHooks.get('prompt')({ sessionID, messageID: 'without-setup-turn', prompt: { text: 'use the host session directory' } });
-    f.push(v2Event('session.execution.succeeded', sessionID));
+    f.completeTurn(sessionID, 'without-setup-turn');
     await waitFor(() => recordList(f.store).length === 1);
 
     const artifactPaths = [f.workspace, sessionWorkspace, serverWorkspace].map(workspace => routerArtifact(workspace, sessionID));
@@ -519,9 +522,9 @@ test('workspace: interleaved sessions keep their own router, tool and completion
         status: 'completed', tool: 'edit', sessionID, id: `call-${sessionID}`, input: { filePath: `${sessionID}.js` }, result: {},
       });
     }
-    f.push(v2Event('session.execution.succeeded', 'session-b'));
+    f.completeTurn('session-b', 'turn-b');
     await waitFor(() => recordList(f.store).length === 1);
-    f.push(v2Event('session.execution.succeeded', 'session-a'));
+    f.completeTurn('session-a', 'turn-a');
     await waitFor(() => recordList(f.store).length === 2);
 
     const bySession = Object.fromEntries(recordList(f.store).map(record => [record.writer.sessionId, record]));
@@ -687,7 +690,7 @@ test('malformed: invalid labels remain null with a reason and export counts are 
     dispose = await install(f);
     f.setFinal('Done.\n<!-- harness-label {"validity":"valid","tier":3,"skills_used":[]} -->');
     await f.sessionHooks.get('prompt')({ sessionID: 'malformed-opencode', messageID: 'bad-opencode', prompt: { text: 'record an invalid label' } });
-    f.push(v2Event('session.execution.succeeded', 'malformed-opencode'));
+    f.completeTurn('malformed-opencode', 'bad-opencode');
     await waitFor(() => recordList(f.store).length === 1);
     assert.equal(recordList(f.store)[0].selfReport, null);
     assert.equal(recordList(f.store)[0].selfReportReason, 'label-invalid');
@@ -723,7 +726,7 @@ test('opt-out: HARNESS_OBSERVATIONS=off disables capture while prompt routing st
     const context = { sessionID: 'optout-session', kind: 'primary', system: [], messages: [] };
     await f.sessionHooks.get('context')(context);
     assert.match(context.system.map(part => part.text || '').join('\n'), /=> ROUTER WORKFLOW PLAN/);
-    await f.push(v2Event('session.execution.succeeded', 'optout-session'));
+    await f.completeTurn('optout-session', 'optout-turn');
     assert.deepEqual(recordList(f.store), []);
   } finally {
     if (dispose) await dispose();
@@ -739,6 +742,7 @@ test('record: a V2 flat session.execution.succeeded after the prompt hook closes
     await f.sessionHooks.get('prompt')({ sessionID: 'v2-session', messageID: 'v2-turn-1', prompt: { text: 'close the observed v2 turn' } });
     // Witness stream: session.step.ended then session.execution.succeeded, flat
     // events with the session id at data.sessionID.
+    await f.startExecution('v2-session', 'v2-turn-1');
     f.push(v2Event('session.step.ended', 'v2-session', { assistantMessageID: 'assistant-message', finish: 'stop', rawFinish: 'stop', cost: 0, tokens: {} }));
     f.push(v2Event('session.execution.succeeded', 'v2-session'));
     await waitFor(() => recordList(f.store).length === 1);
@@ -769,6 +773,7 @@ test('record: V2 context uses the final text after tool steps and anchors it to 
       { id: 'idle', time: { created: 0 }, type: 'idle', outcome: 'success' },
     ];
     await f.sessionHooks.get('prompt')({ sessionID: 'v2-context', messageID: 'v2-context-turn', prompt: { text: 'record the final V2 message' } });
+    await f.startExecution('v2-context', 'v2-context-turn');
     f.push(v2Event('session.step.ended', 'v2-context', { assistantMessageID: 'final-assistant', finish: 'stop', rawFinish: 'stop', cost: 0, tokens: {} }));
     f.push(v2Event('session.execution.succeeded', 'v2-context'));
     await waitFor(() => recordList(f.store).length === 1);
@@ -796,7 +801,7 @@ test('control: V2 context never reuses an assistant label from before the prompt
       { id: 'idle', time: { created: 0 }, type: 'idle', outcome: 'success' },
     ];
     await f.sessionHooks.get('prompt')({ sessionID: 'v2-no-final', messageID: 'v2-no-final-turn', prompt: { text: 'do not reuse a previous label' } });
-    f.push(v2Event('session.execution.succeeded', 'v2-no-final'));
+    f.completeTurn('v2-no-final', 'v2-no-final-turn');
     await waitFor(() => recordList(f.store).length === 1);
 
     const [record] = recordList(f.store);
@@ -814,12 +819,12 @@ test('record: two consecutive V2 turns in one session each produce a completed r
   try {
     dispose = await install(f);
     await f.sessionHooks.get('prompt')({ sessionID: 'v2-multi', messageID: 'v2-multi-1', prompt: { text: 'first observed v2 turn' } });
-    f.push(v2Event('session.execution.succeeded', 'v2-multi'));
+    f.completeTurn('v2-multi', 'v2-multi-1');
     await waitFor(() => recordList(f.store).length === 1);
 
     await f.sessionHooks.get('prompt')({ sessionID: 'v2-multi', messageID: 'v2-multi-2', prompt: { text: 'second observed v2 turn' } });
     f.setFinal(SECOND_LABEL);
-    f.push(v2Event('session.execution.succeeded', 'v2-multi'));
+    f.completeTurn('v2-multi', 'v2-multi-2');
     await waitFor(() => recordList(f.store).length === 2);
 
     const records = recordList(f.store);
@@ -830,6 +835,235 @@ test('record: two consecutive V2 turns in one session each produce a completed r
     if (dispose) await dispose();
     f.restore();
   }
+});
+
+test('450: the V2.4.1 steering trace gives both prompts an unknown label and preserves the next execution', async t => {
+  const f = fixture();
+  let dispose;
+  t.after(async () => {
+    if (dispose) await dispose();
+    f.restore();
+  });
+  dispose = await install(f);
+  const sessionID = 'steering-session';
+  const traceFile = path.join(ROOT, 'benchmarks/results/live-host/opencode-2026-11-28-450-steering-trace/steering-trace.jsonl');
+  const trace = fs.readFileSync(traceFile, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const users = trace.filter(row => row.hook === 'prompt').map(row => row.mid);
+  const [a, b, c] = users;
+  assert.equal(users.length, 3);
+  const started = 'session.execution.started';
+  const delivered = 'session.inbox.delivered';
+  const succeeded = 'session.execution.succeeded';
+  const events = trace.filter(row => [started, delivered, succeeded].includes(row.event));
+  assert.deepEqual(events.map(row => row.event), [started, delivered, delivered, succeeded, started, delivered, succeeded]);
+  const eventAt = (index, inboxID) => ({
+    ...v2Event(events[index].event, sessionID, inboxID ? { inboxID } : {}),
+    id: `steering-${index}`, created: events[index].dt_ms,
+    durable: { aggregateID: sessionID, seq: index },
+  });
+  const admit = messageID => f.sessionHooks.get('prompt')({
+    sessionID, messageID, delivery: 'steer', prompt: { text: `steering fixture ${messageID}` },
+  });
+  const steeredMessages = trace.find(row => row.hook === 'context'
+    && row.messages?.some(message => message.id === b)).messages;
+  const steeringContext = steeredMessages.filter(message => message.id).map(message => ({
+    type: message.role, id: message.id,
+  }));
+  const secondFinal = { id: 'steer-final', type: 'assistant', content: [{ type: 'text', text: SECOND_LABEL }] };
+  f.ctx.session.context = async () => [...steeringContext, secondFinal];
+
+  await admit(a);
+  await f.push(eventAt(0));
+  await f.push(eventAt(1, a));
+  await admit(b);
+  await f.sessionHooks.get('context')({ sessionID, system: [], messages: steeringContext });
+  await f.push(eventAt(2, b));
+  const sharedCompletion = eventAt(3);
+  await f.push(sharedCompletion);
+  await f.push(sharedCompletion);
+  await waitFor(() => recordList(f.store).length === 2);
+  assert.deepEqual(recordList(f.store).map(row => [row.writer.turnId, row.selfReportReason, row.selfReport]), [
+    [a, 'final-message-unavailable', null],
+    [b, 'final-message-unavailable', null],
+  ]);
+
+  await admit(c);
+  await f.push(sharedCompletion);
+  await f.push(eventAt(4));
+  await f.push(eventAt(5, c));
+  await f.push(sharedCompletion);
+  f.ctx.session.context = async () => [
+    ...steeringContext, secondFinal,
+    { type: 'user', id: c },
+    { type: 'assistant', id: 'control-final', content: [{ type: 'text', text: VALID_LABEL }] },
+  ];
+  await f.push(eventAt(6));
+  await waitFor(() => recordList(f.store).length === 3);
+  assert.deepEqual(recordList(f.store)[2].selfReport?.intents, ['fix', 'test']);
+  assert.equal(recordList(f.store)[2].writer.turnId, c);
+});
+
+test('450: interrupting the active execution leaves a queued prompt available for its own completion', async t => {
+  const f = fixture();
+  let dispose;
+  t.after(async () => {
+    if (dispose) await dispose();
+    f.restore();
+  });
+  dispose = await install(f);
+  const sessionID = 'queued-session';
+  const send = (type, seq, data = {}) => f.push({
+    ...v2Event(`session.${type}`, sessionID, data),
+    id: `queued-${seq}`, durable: { aggregateID: sessionID, seq },
+  });
+  await f.sessionHooks.get('prompt')({
+    sessionID, messageID: 'active', delivery: 'steer', prompt: { text: 'active fixture' },
+  });
+  await send('execution.started', 1);
+  await send('inbox.delivered', 2, { inboxID: 'active' });
+  await f.sessionHooks.get('prompt')({
+    sessionID, messageID: 'queued', delivery: 'queue', prompt: { text: 'queued fixture' },
+  });
+  await f.toolHooks.get('execute.after')({
+    status: 'completed', tool: 'edit', sessionID, id: 'active-edit', input: { filePath: 'active-only.js' }, result: {},
+  });
+  await send('execution.interrupted', 3);
+  await send('execution.started', 4);
+  await send('inbox.delivered', 5, { inboxID: 'queued' });
+  await send('execution.succeeded', 6);
+  await waitFor(() => recordList(f.store).length === 2);
+  const [interrupted, queued] = recordList(f.store);
+  assert.equal(interrupted.writer.turnId, 'active');
+  assert.equal(interrupted.selfReportReason, 'final-message-unavailable');
+  assert.equal(queued.writer.turnId, 'queued');
+  assert.equal(queued.behavior.filesWritten, 0);
+  assert.deepEqual(queued.selfReport?.intents, ['fix', 'test']);
+});
+
+test('450: a new context hook can precede delivery of the old durable completion', async t => {
+  const f = fixture();
+  let dispose;
+  t.after(async () => {
+    if (dispose) await dispose();
+    f.restore();
+  });
+  dispose = await install(f);
+  const sessionID = 'delayed-terminal-session';
+  const send = (type, seq, data = {}) => f.push({
+    ...v2Event(`session.${type}`, sessionID, data),
+    id: `delayed-${seq}`, durable: { aggregateID: sessionID, seq },
+  });
+  const admit = messageID => f.sessionHooks.get('prompt')({
+    sessionID, messageID, prompt: { text: `delayed terminal fixture ${messageID}` },
+  });
+  await admit('first');
+  await send('execution.started', 1);
+  await send('inbox.delivered', 2, { inboxID: 'first' });
+
+  // The hook transport can report the new context before the event iterator
+  // consumes the old terminal. The durable log still orders the next delivery.
+  await admit('second');
+  await f.sessionHooks.get('context')({ sessionID, system: [], messages: [{ type: 'user', id: 'second' }] });
+  await send('execution.succeeded', 3);
+  await send('execution.started', 4);
+  await send('inbox.delivered', 5, { inboxID: 'second' });
+  await send('execution.succeeded', 6);
+  await waitFor(() => recordList(f.store).length === 2);
+  const [first, second] = recordList(f.store);
+  assert.equal(first.writer.turnId, 'first');
+  assert.equal(first.selfReport, null);
+  assert.equal(second.writer.turnId, 'second');
+  assert.deepEqual(second.selfReport?.intents, ['fix', 'test']);
+});
+
+test('450: a late context read for an old completion cannot consume the new prompt', async t => {
+  const f = fixture();
+  let dispose;
+  t.after(async () => {
+    if (dispose) await dispose();
+    f.restore();
+  });
+  dispose = await install(f);
+  const sessionID = 'late-context-session';
+  const admit = messageID => f.sessionHooks.get('prompt')({
+    sessionID, messageID, prompt: { text: `late context fixture ${messageID}` },
+  });
+  const normalContext = f.ctx.session.context;
+  let resolveOld;
+  f.ctx.session.context = () => new Promise(resolve => { resolveOld = resolve; });
+  await admit('old');
+  await f.completeTurn(sessionID, 'old');
+  assert.equal(await waitUntil(() => Boolean(resolveOld)), true);
+
+  f.ctx.session.context = normalContext;
+  await admit('new');
+  f.setFinal(SECOND_LABEL);
+  resolveOld(await normalContext());
+  await new Promise(resolve => setImmediate(resolve));
+  await f.completeTurn(sessionID, 'new');
+  await waitFor(() => recordList(f.store).length === 2);
+
+  const [first, second] = recordList(f.store);
+  assert.equal(first.writer.turnId, 'old');
+  assert.equal(first.selfReport, null);
+  assert.equal(second.writer.turnId, 'new');
+  assert.deepEqual(second.selfReport?.intents, ['edit']);
+});
+
+test('450: terminals without a durable sequence cannot consume the current prompt', async t => {
+  const f = fixture();
+  const dispose = await install(f);
+  t.after(async () => {
+    await dispose();
+    f.restore();
+  });
+  const sessionID = 'unsequenced-terminal';
+  const admit = messageID => f.sessionHooks.get('prompt')({
+    sessionID, messageID, prompt: { text: `terminal replay fixture ${messageID}` },
+  });
+  const send = (type, seq, data = {}) => f.push({
+    ...v2Event(type, sessionID, data),
+    id: `ordered-${seq}`, durable: { aggregateID: sessionID, seq, version: 1 },
+  });
+  const terminal = { ...v2Event('session.execution.succeeded', sessionID), durable: true };
+  const normalContext = f.ctx.session.context;
+  let contextReads = 0;
+  f.ctx.session.context = (...args) => {
+    contextReads++;
+    return normalContext(...args);
+  };
+
+  await admit('first');
+  await f.push(terminal);
+  assert.equal(contextReads, 0, 'a terminal-only event cannot read the prompt context');
+  assert.deepEqual(recordList(f.store), []);
+  await send('session.execution.started', 1);
+  await send('session.inbox.delivered', 2, { inboxID: 'first' });
+  await send('session.execution.succeeded', 3);
+  await waitFor(() => recordList(f.store).length === 1);
+
+  await admit('second');
+  const pending = path.join(f.store, 'sessions', `${observations.sha(sessionID, 32)}.json`);
+  const pendingBefore = fs.readFileSync(pending, 'utf8');
+  await f.push(terminal);
+  await send('session.execution.started', 4);
+  await send('session.inbox.delivered', 5, { inboxID: 'second' });
+  await f.push(terminal);
+  assert.equal(contextReads, 1, 'a replay cannot read the next prompt context');
+  assert.equal(recordList(f.store).length, 1);
+  assert.equal(fs.readFileSync(pending, 'utf8'), pendingBefore);
+  const context = { sessionID, system: [] };
+  f.sessionHooks.get('context')(context);
+  assert.ok(context.system.length > 0, 'the next prompt route is still injectable');
+
+  f.setFinal(SECOND_LABEL);
+  await send('session.execution.succeeded', 6);
+  await waitFor(() => recordList(f.store).length === 2);
+  assert.equal(contextReads, 2);
+  assert.deepEqual(recordList(f.store).map(record => [record.writer.turnId, record.selfReport?.intents]), [
+    ['first', ['fix', 'test']],
+    ['second', ['edit']],
+  ]);
 });
 
 test('control: a V2 turn end without a prompt route records nothing', { concurrency: false }, async () => {
@@ -852,15 +1086,17 @@ test('control: repeated V2 session.execution.succeeded events for one turn recor
   try {
     dispose = await install(f);
     await f.sessionHooks.get('prompt')({ sessionID: 'dedupe', messageID: 'dedupe-1', prompt: { text: 'dedupe the turn end' } });
-    const firstDone = f.push({ ...v2Event('session.execution.succeeded', 'dedupe'), id: 'evt-dedupe-1' });
-    const secondDone = f.push({ ...v2Event('session.execution.succeeded', 'dedupe'), id: 'evt-dedupe-2' });
+    await f.startExecution('dedupe', 'dedupe-1');
+    const terminal = v2Event('session.execution.succeeded', 'dedupe');
+    const firstDone = f.push(terminal);
+    const secondDone = f.push(terminal);
     await Promise.all([firstDone, secondDone]);
     await waitFor(() => recordList(f.store).some(record => record.writer.sessionId === 'dedupe'));
 
     // Positive control in the same fixture: a second session completes and
     // flushes the async observation path without duplicating the first turn.
     await f.sessionHooks.get('prompt')({ sessionID: 'dedupe-control', messageID: 'dedupe-control-1', prompt: { text: 'flush the observation path' } });
-    await f.push(v2Event('session.execution.succeeded', 'dedupe-control'));
+    await f.completeTurn('dedupe-control', 'dedupe-control-1');
     await waitFor(() => recordList(f.store).some(record => record.writer.sessionId === 'dedupe-control'));
 
     const dedupeRecords = recordList(f.store).filter(record => record.writer.sessionId === 'dedupe');
@@ -1897,7 +2133,7 @@ for (const outcome of ['resolved', 'rejected']) {
       await f.sessionHooks.get('prompt')({
         sessionID, messageID: 'd1-completion', prompt: { text: 'hold completion context across disposal' },
       });
-      completion = f.push(v2Event('session.execution.succeeded', sessionID));
+      completion = f.completeTurn(sessionID, 'd1-completion');
       assert.equal(await waitUntil(() => contextStarted), true, 'the completion observation is waiting on host context');
 
       disposing = dispose();
@@ -1947,7 +2183,7 @@ test('D2 disposal: pending completion context detaches before the host read sett
     await f.sessionHooks.get('prompt')({
       sessionID, messageID: 'd2-completion', prompt: { text: 'detach pending completion context on disposal' },
     });
-    completion = f.push(v2Event('session.execution.succeeded', sessionID));
+    completion = f.completeTurn(sessionID, 'd2-completion');
     assert.equal(await waitUntil(() => contextStarted), true, 'the real V2 observer entered the unresolved host read');
 
     disposing = dispose();
@@ -1999,7 +2235,7 @@ for (const outcome of ['throw', 'reject']) {
       await f.sessionHooks.get('prompt')({
         sessionID, messageID: `d2-${outcome}`, prompt: { text: 'context errors remain fail open while live' },
       });
-      completion = f.push(v2Event('session.execution.succeeded', sessionID));
+      completion = f.completeTurn(sessionID, `d2-${outcome}`);
       await waitFor(() => recordList(f.store).length === 1);
       await completion;
 

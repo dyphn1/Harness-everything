@@ -15,7 +15,7 @@ Statuses are intentionally explicit:
 - `Unsupported`: official host documentation explicitly rules out the capability.
 - `Unknown`: the capability or its current host behavior was not established.
 
-Codex, Antigravity (AGY), and OpenCode are `Partial` in `liveHostVerification`. The Codex artifact verifies user-hook compatibility capture for two consecutive turns on one Windows Codex CLI host; native plugin-hook mounting and other host/version combinations remain unverified. The AGY artifact covers global Desktop App `2.34.0` and `agy` CLI `1.5.15` (macOS), plus Windows Desktop and `agy` CLI `1.5.16` (`harness-everything` `1.0.1`), for plugin loading/validation and lifecycle hooks (including bounded 1-continuation `Stop` on Windows) under host-limited `PostToolUse` shell outcomes; IDE write tools, live `exitCode: 0` shell verification credit, live `model_stop`, and full project-scope isolation remain unverified. OpenCode supports the **V2 plugin API only** (OpenCode 1.x / V1 is unsupported): V2 live evidence covers one isolated `2.1.4` (macOS 26.6.2) long-lived server lifecycle trace (V2 default-export load, V2 tool hooks, V2 event envelope + `session.execution.succeeded`, and completion → verification → reminder delivery; standalone `opencode run` exits before verification finishes), earlier `2.1.3` macOS server-log load-only and `2.1.4` macOS workspace traces, and two isolated `2.4.1` (macOS 26.7.3) long-lived server runs establishing observation recording + idempotent training export (router/context injection indirectly observed via the model emitting the injected label contract, not a full injection trace) and mid-turn live steering delivery shape (witness-only for #450); ledger lessons, session create/delete reset, cancellation, global scope, npm-package install, and other versions/OSes remain unverified, while the retained OpenCode 1.18.31 (macOS) project-scope `.js` loading and edit/verification state artifact is historical/unsupported V1 evidence only. No fresh artifacts exist yet for the other surfaces, managed-workspace import, or public OpenAI approval.
+Codex, Antigravity (AGY), and OpenCode are `Partial` in `liveHostVerification`. The Codex artifact verifies user-hook compatibility capture for two consecutive turns on one Windows Codex CLI host; native plugin-hook mounting and other host/version combinations remain unverified. The AGY artifact covers global Desktop App `2.34.0` and `agy` CLI `1.5.15` (macOS), plus Windows Desktop and `agy` CLI `1.5.16` (`harness-everything` `1.0.1`), for plugin loading/validation and lifecycle hooks (including bounded 1-continuation `Stop` on Windows) under host-limited `PostToolUse` shell outcomes; IDE write tools, live `exitCode: 0` shell verification credit, live `model_stop`, and full project-scope isolation remain unverified. OpenCode supports the **V2 plugin API only** (OpenCode 1.x / V1 is unsupported): V2 live evidence covers one isolated `2.1.4` (macOS 26.6.2) long-lived server lifecycle trace (V2 default-export load, V2 tool hooks, V2 event envelope + `session.execution.succeeded`, and completion → verification → reminder delivery; standalone `opencode run` exits before verification finishes), earlier `2.1.3` macOS server-log load-only and `2.1.4` macOS workspace traces, and two isolated `2.4.1` (macOS 26.7.3) long-lived server runs establishing observation recording + idempotent training export (router/context injection indirectly observed via the model emitting the injected label contract, not a full injection trace) and mid-turn live steering delivery shape (pre-fix witness for #450). A [2.4.1 Linux steering recheck](../benchmarks/results/live-host/opencode-2026-12-02-450-steering/README.md) observed two explicit unknown dispositions for a shared execution and a valid sequential control; session create/delete reset, cancellation, global scope, npm-package install, and untested host/version combinations remain unverified, while the retained OpenCode 1.18.31 (macOS) project-scope `.js` loading and edit/verification state artifact is historical/unsupported V1 evidence only. No fresh artifacts exist yet for the other surfaces, managed-workspace import, or public OpenAI approval.
 
 ### Codex PR metadata action-gate boundary
 
@@ -264,8 +264,13 @@ coverage of every V2 release:
     control receives its own `execution.started` + `succeeded`). Witness-only for
     #450 observation overwrite/drop; no product fix this round.
 
-These observations establish bounded V2 lifecycle coverage on macOS,
-not full V2 lifecycle verification across all hooks or platforms. The adapter
+- **OpenCode 2.4.1 (Debian 13.7, 2026-12-02):** a
+  [steering recheck](../benchmarks/results/live-host/opencode-2026-12-02-450-steering/README.md)
+  used a real long-lived server with a scripted local model endpoint. Two
+  distinct delivered prompts shared one execution and each recorded
+  `final-message-unavailable`. The next execution recorded a valid label.
+
+The macOS and Linux traces cover the lifecycle paths described above. The adapter
 has deterministic V2 mechanism coverage (`ci/mechanism-2n-opencode-plugin.test.js`,
 V2 edit/verification/reminder/state shapes;
 `ci/mechanism-2p-opencode-v2-entrypoint.test.js`, V2-only export contract and
@@ -274,7 +279,7 @@ injection, fail-open router diagnostics on launch or runtime failure, turn
 capture, malformed-label export counts, and opt-out). Full router/context
 injection trace, ledger lessons, session create/delete reset, cancellation,
 and workspace mismatch handling remain mechanism evidence only; global scope,
-npm-package install, and other versions/OSes remain unverified.
+npm-package install, and untested host/version combinations remain unverified.
 
 **Historical / unsupported V1 evidence:** retained evidence from the retired V1
 era documents project-scope `.js` loading and edit/verification state on

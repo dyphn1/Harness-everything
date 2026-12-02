@@ -9,6 +9,7 @@ const { test } = require('node:test');
 const { collect } = require('../scripts/system-one-cycle/collect');
 const { importStore } = require('../scripts/system-one-observations-import-store');
 const observations = require('../hooks/scripts/lib/observations');
+const { v2Event } = require('./lib/opencode-v2-driver');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'opencode-plugin', 'index.mjs');
@@ -201,7 +202,10 @@ test('cycle collect imports production OpenCode captures into private prompt/lab
       const messageID = 'shared-turn';
       f.setTurn(messageID, turn.prompt, LABELS[index]);
       await f.sessionHooks.get('prompt')({ sessionID: turn.sessionID, messageID, prompt: { text: turn.prompt } });
-      f.push({ type: 'session.execution.succeeded', data: { sessionID: turn.sessionID } });
+      const sessionID = turn.sessionID;
+      f.push(v2Event('session.execution.started', sessionID));
+      f.push(v2Event('session.inbox.delivered', sessionID, { inboxID: messageID }));
+      f.push(v2Event('session.execution.succeeded', sessionID));
       await waitFor(() => recordList(f.store).length === index + 1);
     }
 
