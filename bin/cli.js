@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Harness OS CLI
- * Dispatches installation and self-regression testing
+ * Harness Everything CLI
+ * Behavior and orchestration runtime for AI coding agents
  */
 
 const { spawnSync } = require('child_process');
@@ -13,6 +13,11 @@ const command = args[0];
 
 if (!command || command === '--help' || command === '-h') {
   showHelp();
+  process.exit(0);
+}
+
+if (command === '--version' || command === '-v' || command === 'version') {
+  showVersion();
   process.exit(0);
 }
 
@@ -49,20 +54,35 @@ switch (command) {
     process.exit(1);
 }
 
+function showVersion() {
+  const pkgPath = path.resolve(__dirname, '..', 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  console.log(pkg.version);
+}
+
 function showHelp() {
   console.log(`
-Harness OS - AI Agent Operating System CLI
+Harness Everything - Behavior and Orchestration Runtime CLI
 
 Usage:
+  npx harness-everything <command> [options]
+  harness <command> [options]
+  npx.cmd harness-everything <command> [options]  # Windows PowerShell
+
+Examples:
+  npx harness-everything install
+  harness install
+  harness --version
+
+Dev/testing (GitHub source):
   npx github:dyphn1/Harness-everything <command> [options]
-  npx.cmd github:dyphn1/Harness-everything <command> [options]  # Windows PowerShell
 
 Windows PowerShell note:
   Use npx.cmd so restrictive ExecutionPolicy cannot redirect this command to npx.ps1.
   Harness does not require changing ExecutionPolicy.
   
 Commands:
-  install            Install Harness OS hooks & skills into the local repository
+  install            Install Harness Everything hooks & skills into the local repository
                      Options:
                        --claude      Install Claude Code hooks (.claude/settings.json)
                        --cursor      Install Cursor project rules (.cursorrules)
@@ -82,12 +102,12 @@ Commands:
                                      behavior silently on failure)
   add/skills/skill   Add/install modular skills into the local workspace
                      Usage:
-                       npx github:dyphn1/Harness-everything add [skill-names...]
+                       npx harness-everything add [skill-names...]
                        Options:
                          -g, --global      Install skills to home directory (~/.agents/skills)
                          --symlink/--copy  See 'install' above
                        (Runs interactively if no skill names are specified)
-  uninstall          Remove Harness OS hooks, advisory files & skills
+  uninstall          Remove Harness Everything hooks, advisory files & skills
                      Options:
                        --local       Remove from local workspace
                        -g, --global  Also remove from home directory (~/.agents, etc.)
@@ -122,8 +142,11 @@ Commands:
                      the explicit stand-in for a hard stop gate on platforms where
                      no equivalent hook is active - call it before declaring a task complete.
 
+  version            Show the CLI version
+
 Options:
   --help, -h         Show this help text
+  --version, -v      Show the CLI version
 `);
 }
 

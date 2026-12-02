@@ -1,0 +1,80 @@
+name: Platform Compatibility Report
+description: Report host compatibility, plugin loading, or hook behavior for a coding-agent platform
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        See [docs/platform-capabilities.md](https://github.com/dyphn1/Harness-everything/blob/main/docs/platform-capabilities.md) for current platform support boundaries and evidence levels. Redact all secrets, credentials, and private paths.
+  - type: dropdown
+    id: host
+    attributes:
+      label: Host
+      options:
+        - Claude Code
+        - Codex
+        - Antigravity / AGY
+        - OpenCode V2
+        - Cursor
+        - GitHub Copilot
+        - Continue.dev
+        - Hermes Agent
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: host_version
+    attributes:
+      label: Host version
+      placeholder: e.g. 2.4.1
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: e.g. macOS 15.3, Ubuntu 24.04, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: harness_version
+    attributes:
+      label: Harness version
+      description: Output of `harness --version` (or commit SHA).
+      placeholder: e.g. 1.5.4
+    validations:
+      required: true
+  - type: dropdown
+    id: integration_surface
+    attributes:
+      label: Integration surface
+      options:
+        - Native Hooks
+        - Native Plugin
+        - User Hooks
+        - Skills / Advisory
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Expected behavior
+      description: Expected skill discovery, plugin loading, or hook lifecycle behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: Actual behavior
+      description: Observed behavior on this host and version.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted evidence / trace
+      description: Sanitized session trace, hook payload, or CLI output establishing the observation.
+      render: text
+    validations:
+      required: true
