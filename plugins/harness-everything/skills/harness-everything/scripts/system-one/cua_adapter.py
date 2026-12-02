@@ -195,9 +195,9 @@ def load_active_bundle(active_path, expected_fingerprint=None, scorer_loader=Non
     pointer = json.loads(active_path.read_text(encoding='utf-8'))
     if (not isinstance(pointer, dict) or set(pointer) != {'schemaVersion', 'version', 'dir', 'previous', 'activatedAt'}
             or pointer.get('schemaVersion') != 1 or not isinstance(pointer.get('version'), str)
-            or not ID_PATTERN.fullmatch(pointer['version']) or not isinstance(pointer.get('dir'), str)
+            or not VERSION_PATTERN.fullmatch(pointer['version']) or not isinstance(pointer.get('dir'), str)
             or not Path(pointer['dir']).is_absolute()
-            or (pointer.get('previous') is not None and (not isinstance(pointer['previous'], str) or not ID_PATTERN.fullmatch(pointer['previous'])))
+            or (pointer.get('previous') is not None and (not isinstance(pointer['previous'], str) or not VERSION_PATTERN.fullmatch(pointer['previous'])))
             or not isinstance(pointer.get('activatedAt'), str)):
         raise ValueError('active-pointer')
     directory = Path(pointer['dir'])
@@ -260,6 +260,8 @@ MAX_CLIENTS = 64
 READ_DEADLINE_S = 1.0  # never longer than the Node client's 1000 ms call deadline
 STARTUP_REASONS = ('artifact-hash', 'checkpoint-format')
 ID_PATTERN = re.compile(r'[a-z0-9._-]{1,80}')
+# Version IDs match manifest.js; request tasks and options use ID_PATTERN.
+VERSION_PATTERN = re.compile(r'[a-z0-9][a-z0-9._-]{0,79}')
 HASH_PATTERN = re.compile(r'[0-9a-f]{64}')
 _USER_SID = []
 

@@ -18,7 +18,8 @@ flowchart LR
 - Use a fresh, private directory for this cycle, outside the Harness checkout. On POSIX hosts the scripts set directory permissions to `0700` and data files to `0600`; on Windows, use a user-private directory with a restrictive ACL.
 - For cross-month comparisons, choose one absolute private history file outside the checkout and every cycle directory, then pass the same `--history` path to each month's `evaluate` or `all` command. If omitted, history remains at `<private-cycle-dir>/training/history.jsonl` for compatibility and is cycle-local.
 - Set `--since` to the last completed collection boundary. `collect` requires this date and accepts an optional `--sessions` path for a non-default Codex session directory.
-- Pick a version id containing letters, numbers, dots, underscores, or hyphens. Reuse the same data directory and version id to resume; use a new directory for the next month.
+- Use a version ID of 1–80 characters starting with a lowercase ASCII letter or digit. Subsequent characters may include lowercase ASCII letters, digits, dots, underscores, and hyphens. Version IDs are used as written. Reuse the same data directory and version id to resume; use a new directory for the next month.
+- An existing active pointer with an invalid version ID requires manual recovery. Preserve that installation and its pointer, then install and activate a checkpoint published with a valid ID in a clean directory using `--dir`. Set `HARNESS_SYSTEM_ONE_HOME` to that directory for runtime use.
 - Replace the placeholders in the commands below with real paths, dates, and a version id.
 
 ## Steps
