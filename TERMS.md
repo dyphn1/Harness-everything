@@ -1,10 +1,10 @@
 # Terms of Use
 
-Harness Everything is open-source software distributed under the Apache License 2.0. Use, copying, modification, and distribution of the software are governed by the terms of the repository `LICENSE` file.
+**Harness Everything** (npm package `harness-everything`, CLI `harness`) is an open-source AI Agent Behavior and Orchestration Runtime (AI Agent Harness) distributed under the Apache License 2.0. Use, copying, modification, and distribution of the software are governed by the terms of the repository `LICENSE` file.
 
 ## No hosted service
 
-The project does not provide a hosted service or separate user account. The plugin packages skills and local hooks that run through the user's supported ChatGPT/Codex or coding-agent environment.
+The project does not provide a hosted service or separate user account. The runtime packages skills, routing, and local hooks/plugins that run through the user's supported coding-agent environment (such as Claude Code, OpenCode V2, Codex, or ChatGPT; only the public OpenAI Skills-only submission artifact in `submission/openai/` is skills-only without local lifecycle hooks).
 
 ## User responsibility
 
@@ -12,7 +12,7 @@ Harness workflows can guide an agent to inspect code, modify files, run commands
 
 ## Third-party platforms
 
-Use of ChatGPT, Codex, GitHub, package registries, external tools, or connected services remains subject to the applicable third-party terms. Harness Everything does not grant additional rights to those services and does not bypass their authorization or workspace controls.
+Use of Claude Code, OpenCode, Codex, ChatGPT, GitHub, package registries, external tools, or connected services remains subject to the applicable third-party terms. Harness Everything does not grant additional rights to those services and does not bypass their authorization or workspace controls.
 
 ## Warranty and liability
 

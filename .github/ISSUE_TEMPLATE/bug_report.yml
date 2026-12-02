@@ -1,0 +1,68 @@
+name: Bug Report
+description: Report a bug in Harness CLI, skills, hooks, or plugins
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not include secrets, credentials, private source, or personal data. For security vulnerabilities, see [SECURITY.md](https://github.com/dyphn1/Harness-everything/blob/main/SECURITY.md).
+  - type: input
+    id: harness_version
+    attributes:
+      label: Harness version
+      description: Output of `harness --version` (or commit SHA if running from source).
+      placeholder: e.g. 1.5.4
+    validations:
+      required: true
+  - type: input
+    id: host_version
+    attributes:
+      label: Host / IDE & version
+      description: Coding-agent host or IDE and its version.
+      placeholder: e.g. Claude Code 2.1.330, Codex CLI 0.162.1, AGY 2.34.0
+    validations:
+      required: true
+  - type: input
+    id: os_node
+    attributes:
+      label: OS & Node.js version
+      description: Operating system and `node --version` (Harness supports Node.js 22+; 24 is primary).
+      placeholder: e.g. macOS 15.3 / Node v24.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: integration_surface
+    attributes:
+      label: Integration surface
+      options:
+        - Native Hooks
+        - Native Plugin
+        - User Hooks
+        - Skills / Advisory
+        - CLI / Installer
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: repro_steps
+    attributes:
+      label: Reproduction steps
+      description: Smallest prompt, command, or workflow that reproduces the problem.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. actual behavior
+      description: What you expected to happen and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted logs / evidence
+      description: Relevant logs, hook output, or error messages with secrets and private data removed.
+      render: text

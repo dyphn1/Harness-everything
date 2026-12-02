@@ -1,7 +1,20 @@
 {
   "name": "harness-everything",
   "version": "1.5.4",
-  "description": "Harness OS: An Orchestrated Agent Operating System for AI-driven Development",
+  "description": "Harness Everything — behavior and orchestration runtime (AI Agent Harness) for AI coding agents.",
+  "keywords": [
+    "ai-agent",
+    "coding-agent",
+    "agent-harness",
+    "claude-code",
+    "codex",
+    "opencode",
+    "antigravity",
+    "skills",
+    "hooks",
+    "orchestration",
+    "workflow"
+  ],
   "main": "harness-everything/scripts/bootstrap.js",
   "bin": {
     "harness": "./bin/cli.js"
