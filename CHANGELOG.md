@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.5.4](https://github.com/dyphn1/Harness-everything/compare/v1.5.3...v1.5.4) (2026-12-02)
+
+### Bug Fixes
+
+* **system-one:** unify version ID validation ([678a84b](https://github.com/dyphn1/Harness-everything/commit/678a84b6315bdaecb738efa86d55a5c5773ea310))
+
 ## [1.5.3](https://github.com/dyphn1/Harness-everything/compare/v1.5.2...v1.5.3) (2026-12-01)
 
 ### Bug Fixes

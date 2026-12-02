@@ -1,7 +1,7 @@
 {
   "name": "harness-enforcement",
   "description": "Repository inventory for the opencode enforcement plugin and its standalone helper",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "runtime": "index.mjs",
   "hooks": {
     "verify": "hooks/verify.js"
