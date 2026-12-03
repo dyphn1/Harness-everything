@@ -121,9 +121,9 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: '22.0.0'
       - name: Install dependencies on minimum supported Node
-        run: npm ci
+        run: npm ci --engine-strict
       - name: Run representative regression suite on Node 22
         run: npm test
       - name: Verify installer contract on Node 22

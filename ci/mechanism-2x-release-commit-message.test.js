@@ -23,19 +23,20 @@ assert.ok(currentLines.every(line => line.length <= 100), 'release commit must r
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-release-commitlint-'));
 const currentFile = path.join(temp, 'current-message.txt');
-const legacyFile = path.join(temp, 'legacy-message.txt');
+const longReleaseFile = path.join(temp, 'long-release-message.txt');
+const invalidFile = path.join(temp, 'invalid-message.txt');
 const strictConfigFile = path.join(temp, 'commitlint.config.json');
-// Commitlint 21 skips SemVer release subjects, including those with [skip ci].
+// Disable default ignores only when testing release-message formatting rules.
 fs.writeFileSync(strictConfigFile, JSON.stringify({
   extends: [path.join(ROOT, 'commitlint.config.js')],
   defaultIgnores: false
 }));
 fs.writeFileSync(currentFile, `${currentMessage}\n`);
 
-// Commitlint permits long lines containing URLs. Use a plain release note to exercise the limit.
+// Unlike the historical notes in #115, this fixture has no URL that could exempt the line.
 const longReleaseNote = `* **behavioral-evals:** ${'x'.repeat(110)}`;
-const legacyMessage = `chore(release): 0.4.0 [skip ci]\n\n${longReleaseNote}\n`;
-fs.writeFileSync(legacyFile, legacyMessage);
+fs.writeFileSync(longReleaseFile, `${currentMessage}\n\n${longReleaseNote}\n`);
+fs.writeFileSync(invalidFile, 'fix: UPPERCASE SUBJECT\n');
 
 const commitlintPackageFile = require.resolve('@commitlint/cli/package.json');
 const commitlintPackage = JSON.parse(fs.readFileSync(commitlintPackageFile, 'utf8'));
@@ -45,26 +46,32 @@ const commitlintBin = typeof commitlintPackage.bin === 'string'
 assert.ok(commitlintBin, '@commitlint/cli must expose a commitlint executable');
 const commitlintCli = path.resolve(path.dirname(commitlintPackageFile), commitlintBin);
 
-function commitlint(file) {
-  return spawnSync(process.execPath, [commitlintCli, '--config', strictConfigFile, '--edit', file], {
+function commitlint(file, options = []) {
+  return spawnSync(process.execPath, [commitlintCli, '--edit', file, ...options], {
     cwd: ROOT,
     encoding: 'utf8'
   });
 }
 
-const currentResult = commitlint(currentFile);
-assert.strictEqual(
-  currentResult.status,
-  0,
-  `current semantic-release commit must pass commitlint:\n${currentResult.stdout}\n${currentResult.stderr}`
-);
+try {
+  const strictOptions = ['--config', strictConfigFile];
+  const productionResult = commitlint(currentFile);
+  assert.strictEqual(productionResult.status, 0,
+    `release commit must pass the repository config:\n${productionResult.stdout}\n${productionResult.stderr}`);
 
-const legacyResult = commitlint(legacyFile);
-assert.notStrictEqual(legacyResult.status, 0, 'legacy release-notes-in-commit behavior must fail commitlint');
-assert.match(
-  `${legacyResult.stdout}\n${legacyResult.stderr}`,
-  /body-max-line-length|footer-max-line-length/,
-  'negative control must fail the commitlint line-length rule'
-);
+  const strictResult = commitlint(currentFile, strictOptions);
+  assert.strictEqual(strictResult.status, 0,
+    `release commit must pass with default ignores disabled:\n${strictResult.stdout}\n${strictResult.stderr}`);
 
-console.log('Release commit contract verified: compact message passes commitlint and legacy release-note embedding is rejected.');
+  const longReleaseResult = commitlint(longReleaseFile, strictOptions);
+  assert.strictEqual(longReleaseResult.status, 1);
+  assert.match(`${longReleaseResult.stdout}\n${longReleaseResult.stderr}`, /body-max-line-length|footer-max-line-length/);
+
+  const invalidResult = commitlint(invalidFile);
+  assert.strictEqual(invalidResult.status, 1);
+  assert.match(`${invalidResult.stdout}\n${invalidResult.stderr}`, /subject-case/);
+
+  console.log('Release commit contract verified with repository and strict test configs.');
+} finally {
+  fs.rmSync(temp, { recursive: true, force: true });
+}
