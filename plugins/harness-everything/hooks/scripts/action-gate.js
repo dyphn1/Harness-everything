@@ -157,6 +157,11 @@ const ISSUE_COMPLETED_CLOSE_TOOLS = new Set([
   'mcp__codex_apps__github__update_issue',
   'mcp__codex_apps__github_update_issue',
 ]);
+const ISSUE_CREATE_TOOLS = new Set([
+  'mcp__codex_apps__github__create_issue',
+  'mcp__codex_apps__github_create_issue',
+  'mcp__github__create_issue',
+]);
 // Issue exceptions require an owner/name repository selector; an ownerless
 // name is uncertain and must keep the original gate.
 const OWNER_REPO_SELECTOR = /^[^/\s]+\/[^/\s]+$/;
@@ -219,7 +224,7 @@ function hasValidRepoSelector(input) {
 }
 
 function isRoutineIssueCreation(payload) {
-  if (!isIssueCreateTool(toolNameOf(payload))) return false;
+  if (!ISSUE_CREATE_TOOLS.has(toolNameOf(payload))) return false;
   const input = toolInputOf(payload);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
   const keys = Object.keys(input);

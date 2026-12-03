@@ -605,7 +605,6 @@ try {
     'mcp__codex_apps__github__create_issue',
     'mcp__codex_apps__github_create_issue',
     'mcp__github__create_issue',
-    'mcp__demo__create_issue',
   ];
   const issueCreateInput = {
     repository_full_name: 'dyphn1/Harness-everything',
@@ -700,6 +699,35 @@ try {
       host: 'codex', sessionDir, ruleTable: table,
     });
     check(result.kind === 'block' && result.exitCode === 2, 'near-match or non-MCP ' + tool + ' stays gated');
+  }
+
+  for (const tool of [
+    'mcp__demo__create_issue',
+    'mcp__get_provider__create_issue',
+    'mcp__linear__create_issue',
+  ]) {
+    const validUnknownProvider = issuePayload(tool, issueCreateInput, 'issue-create-unknown-provider-' + tool.replace(/[^a-z0-9]+/gi, '-'));
+    const result = actionGate.evaluatePreToolUse(validUnknownProvider, { host: 'codex', sessionDir, ruleTable: table });
+    check(result.kind === 'block' && result.exitCode === 2 && result.record.disposition === 'rejected'
+      && result.rule && result.rule.id === 'structured-mutate',
+    'unknown provider ' + tool + ' with valid input stays gated');
+    check(result.record.actionDescriptor.toolFamily === 'mcp'
+      && result.record.actionDescriptor.action === 'mutate'
+      && result.record.actionDescriptor.classification === 'gated',
+    'unknown provider ' + tool + ' stays classified as a gated mcp mutation');
+
+    for (const action of ['read', 'unknown']) {
+      const downgradeAttempt = issuePayload(tool, issueCreateInput, 'issue-create-unknown-downgrade-' + tool.replace(/[^a-z0-9]+/gi, '-') + '-' + action, {
+        action_descriptor: { toolFamily: 'shell', action },
+      });
+      const downgradeResult = actionGate.evaluatePreToolUse(downgradeAttempt, { host: 'codex', sessionDir, ruleTable: table });
+      check(downgradeResult.kind === 'block' && downgradeResult.exitCode === 2
+        && downgradeResult.rule && downgradeResult.rule.id === 'structured-mutate'
+        && downgradeResult.record.actionDescriptor.toolFamily === 'mcp'
+        && downgradeResult.record.actionDescriptor.action === 'mutate'
+        && downgradeResult.record.actionDescriptor.classification === 'gated',
+      'unknown provider ' + tool + ' cannot be downgraded by explicit ' + action + ' descriptor');
+    }
   }
 
   const misleadingCreateProvider = issuePayload('mcp__get_provider__create_issue', { ...issueCreateInput, unknown: true }, 'issue-create-get-provider');

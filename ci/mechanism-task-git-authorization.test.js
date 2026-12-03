@@ -151,9 +151,10 @@ try {
     assert.strictEqual(bad.status, 2, `${tool} with extra key must fail closed`);
     assert.match(bad.stderr, /structured-mutate/);
   }
-  for (const tool of ['mcp__demo__create_issues', 'mcp__demo__foo_create_issue', 'create_issue']) {
+  for (const tool of ['mcp__demo__create_issue', 'mcp__get_provider__create_issue', 'mcp__demo__create_issues', 'mcp__demo__foo_create_issue', 'create_issue']) {
     const blocked = run(payload(tool, { repository_full_name: 'acme/repo', title: 'Spoofed' }));
     assert.strictEqual(blocked.status, 2, `${tool} must remain a Codex block`);
+    assert.match(blocked.stderr, /structured-mutate/, `${tool} must remain a structured-mutate block`);
   }
 
   // Genuine mutations remain blocked, but the fixed-format approval protocol is retired.

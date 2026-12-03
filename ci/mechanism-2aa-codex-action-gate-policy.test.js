@@ -204,6 +204,22 @@ try {
       assert.strictEqual(post.record.executionOutcome, outcome);
       assert.strictEqual(post.record.commandHash, hash);
     }
+    for (const unknownTool of ['mcp__demo__create_issue', 'mcp__get_provider__create_issue']) {
+      const unknownCandidate = {
+        ...payload('', { toolUseId: `${gateName}-unknown-${unknownTool}`, turnId: 'issue-turn' }),
+        tool_name: unknownTool,
+        tool_input: {
+          repository_full_name: 'dyphn1/Harness-everything',
+          title: 'private unknown provider title',
+        },
+      };
+      const blocked = gate.evaluatePreToolUse(unknownCandidate, { host: 'codex', sessionDir, ruleTable: table });
+      assert.strictEqual(blocked.kind, 'block', `${gateName} ${unknownTool} must stay gated`);
+      assert.strictEqual(blocked.exitCode, 2);
+      assert.strictEqual(blocked.rule.id, 'structured-mutate');
+      assert.strictEqual(blocked.record.actionDescriptor.action, 'mutate');
+      assert.strictEqual(blocked.record.actionDescriptor.classification, 'gated');
+    }
   }
   const metadataEntry = preAdapter.processPayload({
     ...payload('', { toolUseId: 'metadata-entry' }),
