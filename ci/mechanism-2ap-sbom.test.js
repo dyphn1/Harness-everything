@@ -32,13 +32,13 @@ assert.ok(
   'GitHub Release must publish the generated SBOM as an asset'
 );
 
-const releaseWorkflow = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
-assert.match(releaseWorkflow, /uses:\s+actions\/upload-artifact@v4/,
-  'release workflow must retain the generated SBOM as an Actions artifact');
-assert.match(releaseWorkflow, /if:\s+\$\{\{\s*hashFiles\('sbom\.cdx\.json'\)\s*!=\s*''\s*\}\}/,
+const releaseWorkflow = require('js-yaml').load(fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8'));
+const sbomUpload = releaseWorkflow.jobs.release.steps.find(step =>
+  step.uses?.startsWith('actions/upload-artifact@') && step.with?.path === 'sbom.cdx.json'
+);
+assert.ok(sbomUpload, 'release workflow must retain the generated SBOM as an Actions artifact');
+assert.strictEqual(sbomUpload.if, "${{ hashFiles('sbom.cdx.json') != '' }}",
   'release workflow must skip artifact upload when semantic-release has no release');
-assert.match(releaseWorkflow, /path:\s+sbom\.cdx\.json/,
-  'release workflow artifact must point at the generated SBOM');
 
 const bom = buildBom(ROOT, {
   version: packageJson.version,
