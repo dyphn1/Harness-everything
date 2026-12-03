@@ -24,12 +24,16 @@ assert.ok(currentLines.every(line => line.length <= 100), 'release commit must r
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-release-commitlint-'));
 const currentFile = path.join(temp, 'current-message.txt');
 const legacyFile = path.join(temp, 'legacy-message.txt');
+const strictConfigFile = path.join(temp, 'commitlint.config.json');
+// Commitlint 21 skips SemVer release subjects, including those with [skip ci].
+fs.writeFileSync(strictConfigFile, JSON.stringify({
+  extends: [path.join(ROOT, 'commitlint.config.js')],
+  defaultIgnores: false
+}));
 fs.writeFileSync(currentFile, `${currentMessage}\n`);
 
-// Negative control: this reproduces the production failure from release run
-// 34970424994. Generated notes contain long Markdown links, so copying them
-// into the Git commit body violates body-max-line-length/footer constraints.
-const longReleaseNote = `* **behavioral-evals:** ${'x'.repeat(110)} ([90e36c2](https://github.com/dyphn1/Harness-everything/commit/90e36c2071fb5a71e16cdc99b1060cd3d699c43b)), closes #52`;
+// Commitlint permits long lines containing URLs. Use a plain release note to exercise the limit.
+const longReleaseNote = `* **behavioral-evals:** ${'x'.repeat(110)}`;
 const legacyMessage = `chore(release): 0.4.0 [skip ci]\n\n${longReleaseNote}\n`;
 fs.writeFileSync(legacyFile, legacyMessage);
 
@@ -42,7 +46,7 @@ assert.ok(commitlintBin, '@commitlint/cli must expose a commitlint executable');
 const commitlintCli = path.resolve(path.dirname(commitlintPackageFile), commitlintBin);
 
 function commitlint(file) {
-  return spawnSync(process.execPath, [commitlintCli, '--edit', file], {
+  return spawnSync(process.execPath, [commitlintCli, '--config', strictConfigFile, '--edit', file], {
     cwd: ROOT,
     encoding: 'utf8'
   });
@@ -60,7 +64,7 @@ assert.notStrictEqual(legacyResult.status, 0, 'legacy release-notes-in-commit be
 assert.match(
   `${legacyResult.stdout}\n${legacyResult.stderr}`,
   /body-max-line-length|footer-max-line-length/,
-  'negative control must fail for the same long-line class seen in production'
+  'negative control must fail the commitlint line-length rule'
 );
 
 console.log('Release commit contract verified: compact message passes commitlint and legacy release-note embedding is rejected.');
