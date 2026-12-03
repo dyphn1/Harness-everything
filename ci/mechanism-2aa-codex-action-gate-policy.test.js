@@ -174,6 +174,9 @@ try {
       ['mcp__codex_apps__github_update_issue', {
         repository_full_name: 'dyphn1/Harness-everything', issue_number: 502, state: 'closed', state_reason: 'completed',
       }, 'routine-issue-completed-close', 'failure'],
+      ['mcp__codex_apps__github__create_issue', {
+        repository_full_name: 'dyphn1/Harness-everything', title: 'private issue title fixture', body: 'private issue body fixture',
+      }, 'routine-issue-create', 'success'],
     ]) {
       const candidate = {
         ...payload('', { toolUseId: `${gateName}-${expectedRule}`, turnId: 'issue-turn' }),
@@ -194,6 +197,8 @@ try {
       assert.strictEqual(pre.record.commandHash, hash);
       assert.strictEqual(pre.record.actionDescriptor.payloadHash, hash);
       assert.ok(!JSON.stringify(pre.record).includes('private issue comment fixture'));
+      assert.ok(!JSON.stringify(pre.record).includes('private issue title fixture'));
+      assert.ok(!JSON.stringify(pre.record).includes('private issue body fixture'));
       const post = gate.finalizeExecution(candidate, outcome, { sessionDir });
       assert.strictEqual(post.record.disposition, 'executed');
       assert.strictEqual(post.record.executionOutcome, outcome);

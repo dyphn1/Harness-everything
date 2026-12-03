@@ -157,17 +157,81 @@ const ISSUE_COMPLETED_CLOSE_TOOLS = new Set([
   'mcp__codex_apps__github__update_issue',
   'mcp__codex_apps__github_update_issue',
 ]);
-// Both Issue exceptions require an owner/name repository selector; an ownerless
+// Issue exceptions require an owner/name repository selector; an ownerless
 // name is uncertain and must keep the original gate.
 const OWNER_REPO_SELECTOR = /^[^/\s]+\/[^/\s]+$/;
+const SINGLE_REPO_SEGMENT = /^[^/\s]+$/;
+const ISSUE_CREATE_ALLOWED_KEYS = new Set([
+  'repository_full_name',
+  'repo_full_name',
+  'owner',
+  'repo',
+  'title',
+  'body',
+  'labels',
+  'assignees',
+  'milestone',
+]);
+
+function isIssueCreateTool(name) {
+  const text = String(name || '');
+  if (text === 'mcp__codex_apps__github_create_issue') return true;
+  const segments = text.split('__');
+  return segments.length >= 3
+    && segments[0].toLowerCase() === 'mcp'
+    && segments.slice(1, -1).every(Boolean)
+    && segments[segments.length - 1] === 'create_issue';
+}
 
 function isRoutineIssueTool(name) {
-  return ISSUE_COMMENT_TOOLS.has(name) || ISSUE_COMPLETED_CLOSE_TOOLS.has(name);
+  return ISSUE_COMMENT_TOOLS.has(name) || ISSUE_COMPLETED_CLOSE_TOOLS.has(name) || isIssueCreateTool(name);
 }
 
 function hasExactKeys(input, expected) {
   const keys = Object.keys(input);
   return keys.length === expected.length && expected.every(key => Object.prototype.hasOwnProperty.call(input, key));
+}
+
+function isNonEmptyStringArray(value) {
+  return Array.isArray(value) && value.every(item => typeof item === 'string' && item.trim() !== '');
+}
+
+function hasValidRepoSelector(input) {
+  const hasRepositoryFullName = Object.prototype.hasOwnProperty.call(input, 'repository_full_name');
+  const hasRepoFullName = Object.prototype.hasOwnProperty.call(input, 'repo_full_name');
+  const hasOwner = Object.prototype.hasOwnProperty.call(input, 'owner');
+  const hasRepo = Object.prototype.hasOwnProperty.call(input, 'repo');
+
+  const selectorForms = (hasRepositoryFullName ? 1 : 0)
+    + (hasRepoFullName ? 1 : 0)
+    + ((hasOwner || hasRepo) ? 1 : 0);
+  if (selectorForms !== 1) return false;
+
+  if (hasRepositoryFullName) {
+    return typeof input.repository_full_name === 'string' && OWNER_REPO_SELECTOR.test(input.repository_full_name);
+  }
+  if (hasRepoFullName) {
+    return typeof input.repo_full_name === 'string' && OWNER_REPO_SELECTOR.test(input.repo_full_name);
+  }
+  return hasOwner && hasRepo
+    && typeof input.owner === 'string' && SINGLE_REPO_SEGMENT.test(input.owner)
+    && typeof input.repo === 'string' && SINGLE_REPO_SEGMENT.test(input.repo);
+}
+
+function isRoutineIssueCreation(payload) {
+  if (!isIssueCreateTool(toolNameOf(payload))) return false;
+  const input = toolInputOf(payload);
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
+  const keys = Object.keys(input);
+  if (!keys.every(key => ISSUE_CREATE_ALLOWED_KEYS.has(key))) return false;
+  if (!hasValidRepoSelector(input)) return false;
+  if (typeof input.title !== 'string' || input.title.trim() === '') return false;
+  if (Object.prototype.hasOwnProperty.call(input, 'body') && typeof input.body !== 'string') return false;
+  if (Object.prototype.hasOwnProperty.call(input, 'labels') && !isNonEmptyStringArray(input.labels)) return false;
+  if (Object.prototype.hasOwnProperty.call(input, 'assignees') && !isNonEmptyStringArray(input.assignees)) return false;
+  if (Object.prototype.hasOwnProperty.call(input, 'milestone')
+      && (!Number.isSafeInteger(input.milestone) || input.milestone <= 0)) return false;
+  return true;
 }
 
 function isRoutineIssueComment(payload) {
@@ -237,6 +301,16 @@ function structuredRule(payload, options = {}) {
       hostDeferred: true,
       hostDeferredId: 'routine-issue-completed-close',
       hostDeferredReason: 'Codex routine Issue completed-close operations defer to native task scope and permissions.',
+    };
+  }
+  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
+      && isRoutineIssueCreation(payload) && !(hint && hint.required)) {
+    return {
+      descriptor,
+      rule: null,
+      hostDeferred: true,
+      hostDeferredId: 'routine-issue-create',
+      hostDeferredReason: 'Codex routine Issue creation defers to native task scope and permissions.',
     };
   }
   if (descriptor.classification === 'gated') {
@@ -774,4 +848,5 @@ module.exports = {
   normalizeActionDescriptor,
   structuredRule,
   isRoutinePullRequestCreation,
+  isRoutineIssueCreation,
 };

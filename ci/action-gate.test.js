@@ -600,6 +600,164 @@ try {
   const issueStop = actionGate.rejectPendingAtStop(unexecutedIssue, { sessionDir });
   check(issueStop.rejected > 0 && readAudit(sessionDir, unexecutedIssue.tool_use_id).disposition === 'rejected', 'Stop rejects an unexecuted issue deferral');
 
+  // Codex routine Issue creation (host-deferred)
+  const issueCreateTools = [
+    'mcp__codex_apps__github__create_issue',
+    'mcp__codex_apps__github_create_issue',
+    'mcp__github__create_issue',
+    'mcp__demo__create_issue',
+  ];
+  const issueCreateInput = {
+    repository_full_name: 'dyphn1/Harness-everything',
+    title: 'Private fixture issue title',
+    body: 'Private fixture issue body',
+  };
+  for (const tool of issueCreateTools) {
+    const candidate = issuePayload(tool, issueCreateInput, 'issue-create-positive-' + issueCreateTools.indexOf(tool));
+    const result = actionGate.evaluatePreToolUse(candidate, { host: 'codex', sessionDir, ruleTable: table });
+    check(result.kind === 'allow' && result.exitCode === 0 && result.stdout === null, 'Issue create exact Codex MCP tool ' + tool + ' defers to host');
+    check(result.record && result.record.disposition === 'deferred-to-host' && result.record.matchedRule === 'routine-issue-create', 'Issue create records routine-issue-create host-deferred id');
+    const descriptor = result.descriptor || (result.record && result.record.actionDescriptor);
+    check(descriptor && descriptor.action === 'mutate' && descriptor.classification === 'gated', 'Issue create remains a gated mutation');
+    check(!Object.prototype.hasOwnProperty.call(result, 'permissionDecision'), 'Issue create emits no Harness permission decision');
+    check(!JSON.stringify(result.record).includes('Private fixture issue title') && !JSON.stringify(result.record).includes('Private fixture issue body'), 'Issue create audit does not persist raw title or body');
+  }
+  for (const [label, input] of [
+    ['repo_full_name selector', { repo_full_name: 'dyphn1/Harness-everything', title: 'Minimal title' }],
+    ['owner+repo selector', { owner: 'dyphn1', repo: 'Harness-everything', title: 'Owner repo title', body: '' }],
+    ['full optional fields', {
+      repository_full_name: 'dyphn1/Harness-everything',
+      title: 'Full fields title',
+      body: 'Issue body',
+      labels: ['bug', 'p2'],
+      assignees: ['dyphn1'],
+      milestone: 7,
+    }],
+    ['empty labels and assignees arrays', {
+      repository_full_name: 'dyphn1/Harness-everything',
+      title: 'Empty arrays title',
+      labels: [],
+      assignees: [],
+    }],
+  ]) {
+    const candidate = issuePayload(issueCreateTools[0], input, 'issue-create-shape-' + label.replace(/[^a-z0-9]+/gi, '-'));
+    const result = actionGate.evaluatePreToolUse(candidate, { host: 'codex', sessionDir, ruleTable: table });
+    check(result.kind === 'allow' && result.exitCode === 0 && result.record && result.record.matchedRule === 'routine-issue-create', 'Issue create accepts ' + label);
+  }
+
+  const issueCreateInvalidInputs = [
+    ['create null input', null],
+    ['create array input', []],
+    ['create empty input', {}],
+    ['create missing repo selector', { title: 'No repo' }],
+    ['create ownerless repository_full_name', { repository_full_name: 'repo-only', title: 'Ownerless' }],
+    ['create nested slash repository_full_name', { repository_full_name: 'a/b/c', title: 'Nested' }],
+    ['create ownerless repo_full_name', { repo_full_name: 'repo-only', title: 'Ownerless' }],
+    ['create owner without repo', { owner: 'dyphn1', title: 'Missing repo' }],
+    ['create repo without owner', { repo: 'Harness-everything', title: 'Missing owner' }],
+    ['create owner with slash', { owner: 'dyphn1/sub', repo: 'Harness-everything', title: 'Bad owner' }],
+    ['create conflicting selectors full+owner', { repository_full_name: 'dyphn1/Harness-everything', owner: 'dyphn1', repo: 'Harness-everything', title: 'Conflict' }],
+    ['create conflicting selectors full+repo_full_name', { repository_full_name: 'dyphn1/Harness-everything', repo_full_name: 'dyphn1/Harness-everything', title: 'Conflict' }],
+    ['create missing title', { repository_full_name: 'dyphn1/Harness-everything', body: 'No title' }],
+    ['create empty title', { repository_full_name: 'dyphn1/Harness-everything', title: '' }],
+    ['create whitespace title', { repository_full_name: 'dyphn1/Harness-everything', title: '   ' }],
+    ['create non-string title', { repository_full_name: 'dyphn1/Harness-everything', title: 123 }],
+    ['create null body', { ...issueCreateInput, body: null }],
+    ['create non-string body', { ...issueCreateInput, body: { text: 'obj' } }],
+    ['create non-array labels', { ...issueCreateInput, labels: 'bug' }],
+    ['create null labels', { ...issueCreateInput, labels: null }],
+    ['create empty string label', { ...issueCreateInput, labels: ['bug', ''] }],
+    ['create non-string label', { ...issueCreateInput, labels: [1] }],
+    ['create null assignees', { ...issueCreateInput, assignees: null }],
+    ['create whitespace assignee', { ...issueCreateInput, assignees: [' '] }],
+    ['create zero milestone', { ...issueCreateInput, milestone: 0 }],
+    ['create fractional milestone', { ...issueCreateInput, milestone: 1.5 }],
+    ['create string milestone', { ...issueCreateInput, milestone: '3' }],
+    ['create null milestone', { ...issueCreateInput, milestone: null }],
+    ['create extra state key', { ...issueCreateInput, state: 'closed' }],
+    ['create extra null unknown key', { ...issueCreateInput, unknown: null }],
+    ['create extra draft key', { ...issueCreateInput, draft: true }],
+    ['create input action_descriptor key', { ...issueCreateInput, action_descriptor: { action: 'delete' } }],
+  ];
+  for (const [name, input] of issueCreateInvalidInputs) {
+    const result = actionGate.evaluatePreToolUse(issuePayload(issueCreateTools[0], input, 'issue-create-invalid-' + name.replace(/[^a-z0-9]+/gi, '-')), {
+      host: 'codex', sessionDir, ruleTable: table,
+    });
+    check(result.kind === 'block' && result.exitCode === 2 && result.record.disposition === 'rejected', name + ' remains gated');
+  }
+
+  for (const tool of [
+    'create_issue',
+    'mcp__codex_apps__github__create_issues',
+    'mcp__codex_apps__github_create_issue_extra',
+    'mcp__demo__foo_create_issue',
+    'mcp__demo__create_issue_and_delete',
+    'mcp__demo__delete_create_issue',
+    'local__mcp__codex_apps__github_create_issue',
+    'mcp____create_issue',
+  ]) {
+    const result = actionGate.evaluatePreToolUse(issuePayload(tool, issueCreateInput, 'issue-create-spoof-' + tool.replace(/[^a-z0-9]+/gi, '-')), {
+      host: 'codex', sessionDir, ruleTable: table,
+    });
+    check(result.kind === 'block' && result.exitCode === 2, 'near-match or non-MCP ' + tool + ' stays gated');
+  }
+
+  const misleadingCreateProvider = issuePayload('mcp__get_provider__create_issue', { ...issueCreateInput, unknown: true }, 'issue-create-get-provider');
+  check(actionGate.evaluatePreToolUse(misleadingCreateProvider, { host: 'codex', sessionDir, ruleTable: table }).kind === 'block', 'provider namespace read token cannot downgrade exact create_issue mutation');
+
+  for (const action of ['delete', 'publish', 'deploy', 'send']) {
+    const candidate = issuePayload(issueCreateTools[0], issueCreateInput, 'issue-create-high-risk-' + action, {
+      action_descriptor: { toolFamily: 'shell', action },
+    });
+    const result = actionGate.evaluatePreToolUse(candidate, { host: 'codex', sessionDir, ruleTable: table });
+    check(result.kind === 'block' && result.exitCode === 2, 'create_issue explicit higher-risk ' + action + ' descriptor stays gated');
+    check(result.record.actionDescriptor.toolFamily === 'mcp', 'actual create_issue tool identity overrides a spoofed shell family');
+  }
+  for (const action of ['read', 'unknown']) {
+    const candidate = issuePayload(issueCreateTools[0], issueCreateInput, 'issue-create-downgrade-' + action, {
+      action_descriptor: { toolFamily: 'shell', action },
+    });
+    const result = actionGate.evaluatePreToolUse(candidate, { host: 'codex', sessionDir, ruleTable: table });
+    check(result.kind === 'allow' && result.record.matchedRule === 'routine-issue-create'
+      && result.record.actionDescriptor.toolFamily === 'mcp' && result.record.actionDescriptor.action === 'mutate',
+    'create_issue explicit ' + action + ' descriptor cannot downgrade the exact Issue creation mutation');
+    const blocked = issuePayload(issueCreateTools[0], { ...issueCreateInput, unknown: true }, 'issue-create-downgrade-blocked-' + action, {
+      action_descriptor: { toolFamily: 'shell', action },
+    });
+    check(actionGate.evaluatePreToolUse(blocked, { host: 'codex', sessionDir, ruleTable: table }).kind === 'block',
+      'create_issue explicit ' + action + ' descriptor cannot bypass invalid-input gate');
+  }
+
+  for (const host of ['claude', 'opencode', 'unknown']) {
+    const candidate = issuePayload(issueCreateTools[0], issueCreateInput, 'issue-create-host-' + host);
+    const result = actionGate.evaluatePreToolUse(candidate, { host, sessionDir, ruleTable: table });
+    check(result.rule && result.rule.id === 'structured-mutate', host + ' create_issue keeps its existing mutation gate');
+  }
+
+  for (let requiredAt = 0; requiredAt < 4; requiredAt++) {
+    const optionalHints = Object.assign({}, ...gateEnvelopes({ required: false }));
+    const hints = { ...optionalHints, ...gateEnvelopes({ required: true })[requiredAt] };
+    const candidate = issuePayload(issueCreateTools[0], issueCreateInput, 'issue-create-required-' + requiredAt, hints);
+    const result = actionGate.evaluatePreToolUse(candidate, { host: 'codex', sessionDir, ruleTable: table });
+    check(result.kind === 'block' && result.exitCode === 2 && result.record.disposition === 'rejected', 'required actionGate envelope ' + requiredAt + ' wins for issue create');
+  }
+
+  const issueCreateAuditOne = issuePayload(issueCreateTools[0], { ...issueCreateInput, title: 'Audit title one', body: 'Audit body one' }, 'issue-create-audit-one');
+  const issueCreateAuditTwo = issuePayload(issueCreateTools[1], { ...issueCreateInput, title: 'Audit title two', body: 'Audit body two' }, 'issue-create-audit-two');
+  const preCreateOne = actionGate.evaluatePreToolUse(issueCreateAuditOne, { host: 'codex', sessionDir, ruleTable: table });
+  const preCreateTwo = actionGate.evaluatePreToolUse(issueCreateAuditTwo, { host: 'codex', sessionDir, ruleTable: table });
+  check(preCreateOne.record.commandHash !== preCreateTwo.record.commandHash, 'different create_issue payloads have different audit hashes');
+  const postCreateOne = actionGate.finalizeExecution(issueCreateAuditOne, 'success', { sessionDir });
+  check(postCreateOne.record.disposition === 'executed' && postCreateOne.record.executionOutcome === 'success' && !postCreateOne.record.executionFailure, 'create_issue PostToolUse success is recorded');
+  const postCreateTwo = actionGate.finalizeExecution(issueCreateAuditTwo, 'failure', { sessionDir });
+  check(postCreateTwo.record.disposition === 'executed' && postCreateTwo.record.executionOutcome === 'failure' && postCreateTwo.record.executionFailure === true, 'create_issue PostToolUse failure is recorded');
+  const alteredCreate = { ...issueCreateAuditOne, tool_input: { ...issueCreateAuditOne.tool_input, title: 'Tampered after PreToolUse' } };
+  check(actionGate.finalizeExecution(alteredCreate, 'success', { sessionDir }).record.disposition === 'integrity-violation', 'changed create_issue payload cannot reuse a deferred audit record');
+  const unexecutedCreate = issuePayload(issueCreateTools[0], { ...issueCreateInput, title: 'Never executed issue' }, 'issue-create-unexecuted-stop');
+  actionGate.evaluatePreToolUse(unexecutedCreate, { host: 'codex', sessionDir, ruleTable: table });
+  const createStop = actionGate.rejectPendingAtStop(unexecutedCreate, { sessionDir });
+  check(createStop.rejected > 0 && readAudit(sessionDir, unexecutedCreate.tool_use_id).disposition === 'rejected', 'Stop rejects an unexecuted create_issue deferral');
+
 
 } catch (err) {
   console.error(err.stack || err.message);
