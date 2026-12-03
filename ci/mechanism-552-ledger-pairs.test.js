@@ -87,6 +87,8 @@ test('OpenCode context probe strips baseline fragment and passes treatment fragm
     fs.mkdirSync(out);
     installOpenCodeCarrierProbe(setup, out, arm);
     const pluginPath = path.join(setup.repo, '.opencode/plugins/zz-ledger-probe.js');
+    // Node 22.0.0 needs an explicit module type to import the OpenCode fixture.
+    fs.writeFileSync(path.join(path.dirname(pluginPath), 'package.json'), '{"type":"module"}\n');
     const { default: plugin } = await import(`${pathToFileURL(pluginPath).href}?arm=${arm}`);
     let contextHook;
     let toolHook;
