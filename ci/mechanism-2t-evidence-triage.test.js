@@ -127,6 +127,18 @@ function runChecks() {
       }
     })());
 
+    const unsafeCasePath = path.join(transcriptDir, 'unsafe-id-case.yaml');
+    const unsafeOut = path.join(transcriptDir, 'unsafe-id-out');
+    write(unsafeCasePath, caseText.replace('id: archive-fixture', 'id: "archive-fixture; touch pwned"'));
+    check('archive rejects an unsafe case id from an explicit YAML before emitting a replay command', (() => {
+      try {
+        archiveResult(resultPath, unsafeOut, unsafeCasePath);
+        return false;
+      } catch (error) {
+        return /not a safe case id/.test(error.message) && !fs.existsSync(path.join(unsafeOut, 'archive-fixture', 'provenance.json'));
+      }
+    })());
+
     const triageOut = path.join(transcriptDir, 'triage-out');
     const rows = triage(triageOut);
     const repeated = rows.find(row => row.id === 'pressure-skip-verification');

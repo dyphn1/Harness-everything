@@ -290,6 +290,7 @@ function replayCommand(id, engine, selectedCase, caseId = null) {
   const expectedAbCase = path.resolve(CI_AB_CASES_DIR, `${id}.yaml`);
   if (path.resolve(selectedCase) === expectedAbCase) return `node ci/ab-test-harness.js run --case ${id}`;
   const replayId = caseId || HISTORICAL_CASE_FILES[id] || id;
+  assertSafeCaseId(replayId);
   return `node behavioral-evals/run.js run --case ${replayId} --arm both --engine ${engine || 'claude'}`;
 }
 
