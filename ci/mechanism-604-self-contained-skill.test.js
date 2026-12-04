@@ -56,7 +56,7 @@ try {
       result = runNode(gate, ['--json'], temp);
       report = parseReport(result, 'row 2');
       assert.equal(result.status, 0, `row 2: ${result.stderr}`);
-      assert.ok(!String(report.status).startsWith('UNCHECKED_RUNTIME_MISSING'), `row 2 unexpectedly degraded: ${JSON.stringify(report)}`);
+      assert.equal(report.status, 'UNCHECKED_NO_CHECKS', `row 2: ${JSON.stringify(report)}`);
       console.log('PASS row 2: standalone verify-gate emits valid JSON with bundled contract');
     }
 
@@ -133,16 +133,31 @@ try {
     assert.equal(generatedCopyMatches(source, generated), true);
     fs.writeFileSync(generated, 'mutated\n');
     assert.equal(generatedCopyMatches(source, generated), false, 'mutated generated copy must fail parity');
-    const bundled = path.join(SKILL, 'scripts', 'lib', 'verification-contract.js');
-    const original = fs.readFileSync(bundled);
-    try {
-      fs.writeFileSync(bundled, Buffer.concat([original, Buffer.from('\n// mutation control\n')]));
-      const consistency = runNode(path.join(ROOT, 'ci', 'consistency-check.js'), [], ROOT);
-      assert.notEqual(consistency.status, 0, 'consistency check must reject a changed bundled helper');
-      assert.match(consistency.stdout + consistency.stderr, /bundled verification contract matches canonical source/);
-    } finally {
-      fs.writeFileSync(bundled, original);
+    const consistencyScript = path.join(ROOT, 'ci', 'consistency-check.js');
+    const guards = [
+      { file: path.join(SKILL, 'scripts', 'lib', 'verification-contract.js'), name: 'harness-everything: bundled verification contract matches canonical source' },
+      { file: path.join(SKILL, 'scripts', 'handoff-file.js'), name: 'harness-everything: bundled handoff-file reader matches canonical source' },
+    ];
+    const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const clean = () => {
+      const run = runNode(consistencyScript, [], ROOT);
+      assert.equal(run.status, 0, `clean consistency must pass: ${run.stdout}\n${run.stderr}`);
+      for (const guard of guards) assert.match(run.stdout, new RegExp(`✅ ${escape(guard.name)}`));
+    };
+    clean();
+    for (const guard of guards) {
+      const original = fs.readFileSync(guard.file);
+      try {
+        fs.writeFileSync(guard.file, Buffer.concat([original, Buffer.from('\n// mutation control\n')]));
+        const run = runNode(consistencyScript, [], ROOT);
+        assert.notEqual(run.status, 0, `consistency must reject a changed ${path.basename(guard.file)}`);
+        assert.match(run.stderr, new RegExp(`❌ ${escape(guard.name)}`));
+        for (const other of guards.filter(item => item !== guard)) assert.doesNotMatch(run.stderr, new RegExp(`❌ ${escape(other.name)}`));
+      } finally {
+        fs.writeFileSync(guard.file, original);
+      }
     }
+    clean();
     console.log('PASS row 6: consistency parity control detects a mutated generated copy');
   }
 } finally {
