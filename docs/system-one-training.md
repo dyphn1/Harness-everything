@@ -220,13 +220,12 @@ flowchart LR
   C --> P{Candidate no worse on all curves?}
   F --> P
   P -->|yes| Promote[Promote]
-  P -->|no, two consecutive declines| Rollback[Rollback]
   P -->|otherwise| Hold[Hold]
 ```
 
 Promotion requires the candidate to tie or improve the previous version on coverage-accuracy
 area, log loss and ECE, and a checked old-holdout floor with no regression. Missing holdout
-scores leave the floor unknown and block promotion. A rollback requires two consecutive
-history comparisons where the active trend is dominated across those same curves. The
-verdict is based on the whole curve; System One scores remain reference confidence, not
-absolute answers.
+scores leave the floor unknown and block promotion. History has no active-version identity,
+so the active trend is unknown and rollback advisories are withheld. Candidate comparison
+still uses the whole curve; System One scores remain reference confidence, not absolute
+answers.

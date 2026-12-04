@@ -47,10 +47,10 @@ node scripts/system-one-colab.js --data-dir "<private-cycle-dir>" --version <ver
 
 CPU is the default. `--gpu` selects the Colab GPU and passes `--device cuda`; CUDA runs need not be bit-identical to CPU runs. The launcher creates the remote bundle directories, then uploads only the built `training/v1/` and `training/v1-validity/` trainer inputs, the public trainer, and the two public holdout catalogs. It sends a SHA-256 manifest and checks every uploaded file on the VM before each stage. After training, the VM writes a status record with hashes for that stage's outputs; the launcher downloads the record first and verifies each downloaded file against it. Raw observations, relabels, adjudication, history, and private holdouts stay local. Each finished stage is downloaded and calibrated locally before the next task starts. Completed stages are reused on the next invocation, including after a later task fails. The launcher always attempts to stop the VM; if stopping fails, its diagnostic, the session ID, and a manual stop command are included in the CLI error. Set `COLAB_BIN` or pass `--colab` to use a different CLI binary, and optionally pass `--session` to choose its session name.
 
-F6 extends per-stage manifest metadata with `referenceOnly`; it does not
-authorize an additional top-level `workflowPlan.systemOne` field. The routing
-guide records the separate H1b output enrichment and the unresolved output
-shape discrepancy.
+F6 extends per-stage manifest metadata with `referenceOnly`; reference-only
+scores are surfaced through the router's reference diagnostics. The routing
+guide records the separate H1b output enrichment and the
+`workflowPlan.systemOne` contract shape.
 
 ## Run or resume the ordered path
 
@@ -68,7 +68,7 @@ node scripts/system-one-cycle.js all --until publish --data-dir "<private-cycle-
 - Cached resume is accepted only when the selected history reproduces its saved baseline, ordered predecessor comparisons, and verdict; incompatible history is rejected without changing history or saved artifacts.
 - Each stage keeps the first compatible historical holdout row as its floor baseline. Later rows record the baseline version and compare against that same row, including after partial recovery.
 - A supplied history path must resolve outside the repository and name a file. Malformed history fails visibly. On POSIX, newly created history directories and files use `0700` and `0600`; existing shared parent permissions are left alone. Windows ACLs remain the operator's responsibility.
-- The two-consecutive-cycle detector uses the latest three evaluation rows as its active-trend proxy. It does not identify the version currently installed; active-version rollback semantics remain with #443.
+- History has no bound active-version identity, so the active trend is reported as unknown and rollback advisories are withheld. Candidate-to-candidate curve comparisons and their existing verdicts remain available; active-version rollback semantics need an approved identity schema.
 
 For a synthetic integration check that does not read local session data or invoke model engines, prepare the earlier stage artifacts and completion entries under `.s1-work/`, then run:
 

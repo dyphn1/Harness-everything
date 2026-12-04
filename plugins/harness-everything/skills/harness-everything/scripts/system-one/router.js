@@ -59,7 +59,6 @@ function routeLive(input, result) {
     mode: 'live',
     inputEnrichment: { handoffFiles: Number.isSafeInteger(result.inputEnrichment?.handoffFiles)
       ? result.inputEnrichment.handoffFiles : 0 },
-    referenceOnly,
     validity: validityScores,
     intents,
     tier: tierScores,

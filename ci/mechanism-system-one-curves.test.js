@@ -99,6 +99,13 @@ test('better ranking with worse calibration does not auto-promote', t => {
     ['a', 0.95, 0.1], ['b', 0.1, 0.95], ['a', 0.95, 0.1], ['b', 0.95, 0.9],
   ]) });
   assert.equal(trend.verdict, 'hold');
+  assert.deepEqual(trend.compared, ['v0', 'v1']);
+  assert.deepEqual(trend.reasons.slice(0, 4), [
+    'tier coverage-accuracy AUC delta +0.250000 vs v0',
+    'tier log-loss delta -0.246765 vs v0',
+    'tier ECE delta +0.125000 vs v0',
+    'old-holdout floor unknown; promotion requires a checked floor',
+  ]);
   assert.ok(curves.stages.tier.ece > 0);
   assert.ok(trend.reasons.some(reason => reason.includes('coverage-accuracy AUC delta +')));
   assert.ok(trend.reasons.some(reason => reason.includes('ECE delta +')));
@@ -341,7 +348,7 @@ test('validity reference-only invalid keeps its established semantics (unchanged
   assert.deepEqual(curve[25], [0.25, 1, 0.5]);
 });
 
-test('active trend rolls back after two consecutive worsening cycles', t => {
+test('active trend remains unknown after two worsening candidate comparisons', t => {
   const f = fixture(t);
   const cycles = [
     validityRows([['invalid', 0.8], ['invalid', 0.8], ['actionable', 0.2], ['actionable', 0.2]]),
@@ -350,6 +357,22 @@ test('active trend rolls back after two consecutive worsening cycles', t => {
   ];
   cycles.forEach((val, i) => f.run({ version: `v${i}`, val }));
   const { trend } = f.run({ version: 'v3', val: cycles[2] });
-  assert.equal(trend.verdict, 'rollback');
-  assert.ok(trend.reasons.some(reason => reason.includes('two consecutive')));
+  assert.equal(trend.verdict, 'hold');
+  assert.ok(trend.reasons.some(reason => reason.includes('active trend is unknown')));
+  assert.ok(!trend.reasons.some(reason => reason.includes('two consecutive')));
+});
+
+test('active trend stays unknown when held candidate rows are unbound to active identity', t => {
+  const f = fixture(t);
+  const activeA = validityRows([['invalid', 0.8], ['invalid', 0.8], ['actionable', 0.2], ['actionable', 0.2]]);
+  const heldB = validityRows([['invalid', 0.9], ['invalid', 0.9], ['actionable', 0.9], ['actionable', 0.9]]);
+  const rejectedC = validityRows([['invalid', 0.6], ['invalid', 0.6], ['actionable', 0.9], ['actionable', 0.9]]);
+  f.run({ version: 'active-a', val: activeA });
+  assert.equal(f.run({ version: 'held-b', val: heldB }).trend.verdict, 'hold');
+  assert.equal(f.run({ version: 'rejected-c', val: rejectedC }).trend.verdict, 'hold');
+
+  const { trend } = f.run({ version: 'next', val: rejectedC });
+  assert.equal(trend.verdict, 'hold');
+  assert.ok(trend.reasons.some(reason => reason.includes('active trend is unknown')));
+  assert.ok(!trend.reasons.some(reason => reason.includes('active curve worsened')));
 });

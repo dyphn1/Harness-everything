@@ -289,22 +289,22 @@ fixed version, weight hash, mode, raw stage probabilities, and thresholded
 decision. Unscored stages are `null`. When System One has no active version, the
 field is omitted. User-visible routing text labels the highest stage options
 with their probabilities as reference confidence, never as a verdict; it does
-not print prompt text or artifact paths. Checkpoint activation is opt-in and the
-default mode remains `off`.
+not print prompt text or artifact paths. Reference-only scores are available in
+the existing `reference.referenceOnlyOptions` diagnostics, not as a public key
+in `workflowPlan.systemOne`. Checkpoint activation is opt-in and the default
+mode remains `off`.
 
 H1b separately authorized the handoff count enrichment at
 `inputEnrichment.handoffFiles`. F6 authorized `referenceOnly` as optional
-per-stage manifest metadata; it did not explicitly approve a new top-level
-`referenceOnly` output field. The current router includes both fields in
-`workflowPlan.systemOne`, so the top-level `referenceOnly` field remains an
-unresolved discrepancy against shared contract B. The seven-field contract
-shape is:
+per-stage manifest metadata. The `workflowPlan.systemOne` contract keeps the
+H1b enrichment and has no top-level `referenceOnly` field:
 
 ```json
 {
   "version": "<active version id>",
   "sha256": "<first 16 hex digits of tier weights hash>",
   "mode": "live",
+  "inputEnrichment": { "handoffFiles": 0 },
   "validity": { "invalid": 0.12 },
   "intents": {
     "explain": 0.1, "discuss": 0.12, "git": 0.1, "fix": 0.81,
@@ -315,6 +315,9 @@ shape is:
   "decision": { "validity": "actionable", "intents": ["fix"], "tier": "tier2" }
 }
 ```
+
+The separate reference diagnostic can include
+`referenceOnlyOptions: [{ "stage": "intent", "id": "unclassified", "probability": 0.99 }]`.
 
 `decision.validity` is `actionable`, `invalid`, or `abstain`. `decision.intents`
 contains up to three above-threshold IDs in probability order. `decision.tier` is

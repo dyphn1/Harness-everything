@@ -1228,8 +1228,9 @@ test('446 cross-cycle: four evaluations detect two worsening transitions across 
   }
 
   const { trend } = evaluation446(monthB.dataDir, 'v3');
-  assert.equal(trend.verdict, 'rollback');
-  assert.ok(trend.reasons.some(reason => reason.includes('two consecutive cycles (v0 → v1 → v2)')));
+  assert.equal(trend.verdict, 'hold');
+  assert.ok(trend.reasons.some(reason => reason.includes('active trend is unknown')));
+  assert.ok(!trend.reasons.some(reason => reason.includes('two consecutive cycles')));
   assert.deepEqual(rows446(history).map(row => row.version), ['v0', 'v1', 'v2', 'v3']);
 });
 
@@ -1510,7 +1511,7 @@ test('446 H2: rejects stale predecessor metrics and reordered trend rows before 
   for (const [fixture, version, quality] of [
     [monthA, 'v0', 0.9], [monthB, 'v1', 0.8], [monthB, 'v2', 0.7], [monthB, 'v3', 0.6],
   ]) assert.equal(run446Cycle(fixture, version, { history: originalHistory, quality, all: true }).status, 0);
-  assert.equal(evaluation446(monthB.dataDir, 'v3').trend.verdict, 'rollback');
+  assert.equal(evaluation446(monthB.dataDir, 'v3').trend.verdict, 'hold');
 
   const changedHistory = path.join(tmp, 'changed-prior-history.jsonl');
   const changedB = setup446Cycle(t, path.join(tmp, 'changed-b'), [
@@ -1528,7 +1529,7 @@ test('446 H2: rejects stale predecessor metrics and reordered trend rows before 
     path.join(monthB.dataDir, 'cycle-state.json'), monthB.callLog];
   const changedBefore = snapshot446(changedPaths);
   const changed = run446Cycle(monthB, 'v3', { history: changedHistory, quality: 0.6 });
-  assert.notEqual(changed.status, 0, 'same baseline with changed prior comparison rows must reject a stale rollback');
+  assert.notEqual(changed.status, 0, 'same baseline with changed prior comparison rows must reject stale saved trend output');
   assertSnapshot446(changedBefore);
   assert.equal(fs.readFileSync(changedHistory, 'utf8'), changedBytes);
 
