@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.6.3](https://github.com/dyphn1/Harness-everything/compare/v1.6.2...v1.6.3) (2026-12-04)
+
+### Bug Fixes
+
+* **harness-everything:** make the skill directory self-contained ([6dce0e8](https://github.com/dyphn1/Harness-everything/commit/6dce0e8066a8c56fdf5db1834715164db20d49b7)), closes [#604](https://github.com/dyphn1/Harness-everything/issues/604) [#604](https://github.com/dyphn1/Harness-everything/issues/604)
+
 ## [1.6.2](https://github.com/dyphn1/Harness-everything/compare/v1.6.1...v1.6.2) (2026-12-04)
 
 ### Bug Fixes
