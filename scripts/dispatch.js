@@ -431,13 +431,14 @@ function response(options, outcome, evidence = evidencePaths, input) {
   } else if (input && Object.hasOwn(input, 'measuredUsage')) result.usage = input.measuredUsage;
   else if (outcome.phase === 'execution') result.usage = null;
   result.message = message.slice(0, 1000);
+  const humanMessage = message.slice(0, 1000);
   if (outcome.argv) result.argv = outcome.argv;
   if (outcome.cwd) result.cwd = outcome.cwd;
   const paths = Object.fromEntries(Object.entries(evidence).filter(([, value]) => value && fs.existsSync(value)));
   if (Object.keys(paths).length) result.evidence = paths;
   if (options['--json']) process.stdout.write(`${JSON.stringify(result)}\n`);
-  else if (outcome.exitCode === 0) process.stdout.write(`${message}\n`);
-  else process.stderr.write(`dispatch: ${message}\n`);
+  else if (outcome.exitCode === 0) process.stdout.write(`${humanMessage}\n`);
+  else process.stderr.write(`dispatch: ${humanMessage}\n`);
   process.exitCode = outcome.exitCode;
 }
 
