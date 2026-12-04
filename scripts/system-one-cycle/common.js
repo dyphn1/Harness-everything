@@ -5,6 +5,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const REPO = path.resolve(__dirname, '../..');
+const { withHistoryLock } = require('./history-lock');
 const STEPS = ['collect', 'label', 'judge', 'build', 'train', 'evaluate', 'package', 'publish'];
 
 function readJsonl(file, optional = false) {
@@ -142,26 +143,35 @@ function assertPrivateHistoryFile(file) {
   return target;
 }
 
+// Multi-writer serialized append (#459). `text` is a string, or a callback called INSIDE the
+// exclusive history lock with the canonical history path to re-read/validate and return the text
+// to append (null/undefined/empty = no-op). Returns true when bytes were appended.
 function appendPrivateHistory(file, text) {
   const target = assertPrivateHistoryFile(file);
   fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
-  let separator = '';
-  try {
-    const fd = fs.openSync(assertPrivateHistoryFile(target), 'r');
-    try {
-      const size = fs.fstatSync(fd).size;
-      if (size) {
-        const lastByte = Buffer.alloc(1);
-        fs.readSync(fd, lastByte, 0, 1, size - 1);
-        if (lastByte[0] !== 0x0a) separator = '\n';
+  return withHistoryLock(target, () => {
+    const checked = assertPrivateHistoryFile(target);
+    const body = typeof text === 'function' ? text(checked) : text;
+    if (body === null || body === undefined || body === '') return false;
+    let separator = '';
+    if (fs.existsSync(checked)) {
+      const fd = fs.openSync(checked, 'r');
+      try {
+        const size = fs.fstatSync(fd).size;
+        if (size > 0) {
+          const lastByte = Buffer.alloc(1);
+          fs.readSync(fd, lastByte, 0, 1, size - 1);
+          if (lastByte[0] !== 0x0a) separator = '\n';
+        }
+      } finally {
+        fs.closeSync(fd);
       }
-    } finally {
-      fs.closeSync(fd);
     }
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
-  fs.appendFileSync(assertPrivateHistoryFile(target), `${separator}${text}`, { encoding: 'utf8', mode: 0o600 });
+    fs.appendFileSync(checked, `${separator}${body}`, { mode: 0o600 });
+    const syncFd = fs.openSync(checked, 'r+');
+    try { fs.fsyncSync(syncFd); } finally { fs.closeSync(syncFd); }
+    return true;
+  });
 }
 
 function resultSummary(step, details) {

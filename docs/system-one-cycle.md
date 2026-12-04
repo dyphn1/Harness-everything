@@ -70,6 +70,8 @@ node scripts/system-one-cycle.js all --until publish --data-dir "<private-cycle-
 - A supplied history path must resolve outside the repository and name a file. Malformed history fails visibly. On POSIX, newly created history directories and files use `0700` and `0600`; existing shared parent permissions are left alone. Windows ACLs remain the operator's responsibility.
 - History has no bound active-version identity, so the active trend is reported as unknown and rollback advisories are withheld. Candidate-to-candidate curve comparisons and their existing verdicts remain available; active-version rollback semantics need an approved identity schema.
 
+Concurrent cycles sharing one `--history` file are allowed under a **multi-writer serialized append** contract. History writes are serialized across processes by an exclusive-create lock file (`<history>.lock`) next to the history file: each writer re-reads history, validates duplicate versions and consistency, appends with a valid JSONL separator, fsyncs, and releases the lock in `finally`. Different versions both land cleanly; a losing writer for the same version exits nonzero without writing. If a prior writer dies leaving a stale lock whose owner PID is no longer alive, the next writer recovers it automatically; waiting on a live holder is bounded and fails with a clear timeout error.
+
 For a synthetic integration check that does not read local session data or invoke model engines, prepare the earlier stage artifacts and completion entries under `.s1-work/`, then run:
 
 ```sh
