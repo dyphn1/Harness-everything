@@ -253,7 +253,7 @@ function archiveResult(resultPath, outDir, caseFile = null, archiveName = null) 
     model_sha256: sha256(model),
     transcript: { available: transcriptAvailable, sanitized: true, raw_path_archived: false },
     replay: {
-      command: replayCommand(id, engine, selectedCase),
+      command: replayCommand(id, engine, selectedCase, caseData.id),
       status: 'pending-live-rerun',
     },
   };
@@ -268,17 +268,29 @@ function historicalRubricHash(id) {
   return sha256(JSON.stringify(rubricForCase(parsed)));
 }
 
-function historicalCaseText(id) {
-  const relative = fs.existsSync(path.join(CASES_DIR, `${id}.yaml`))
-    ? `behavioral-evals/cases/${id}.yaml`
-    : `ci/ab-test-cases/${id}.yaml`;
-  return gitFileAtRef(relative);
+function historicalCaseCandidates(id) {
+  const candidates = [`behavioral-evals/cases/${id}.yaml`];
+  const renamedId = HISTORICAL_CASE_FILES[id];
+  if (renamedId && renamedId !== id) {
+    candidates.push(`behavioral-evals/cases/${renamedId}.yaml`);
+  }
+  candidates.push(`ci/ab-test-cases/${id}.yaml`);
+  return candidates;
 }
 
-function replayCommand(id, engine, selectedCase) {
+function historicalCaseText(id) {
+  for (const relative of historicalCaseCandidates(id)) {
+    const content = gitFileAtRef(relative);
+    if (content !== null) return content;
+  }
+  return null;
+}
+
+function replayCommand(id, engine, selectedCase, caseId = null) {
   const expectedAbCase = path.resolve(CI_AB_CASES_DIR, `${id}.yaml`);
   if (path.resolve(selectedCase) === expectedAbCase) return `node ci/ab-test-harness.js run --case ${id}`;
-  return `node behavioral-evals/run.js run --case ${id} --arm both --engine ${engine || 'claude'}`;
+  const replayId = caseId || HISTORICAL_CASE_FILES[id] || id;
+  return `node behavioral-evals/run.js run --case ${replayId} --arm both --engine ${engine || 'claude'}`;
 }
 
 function summarizeResultFile(file) {
@@ -402,7 +414,7 @@ function triage(outDir) {
         current_code_sha256: code.current,
         cli: { engine: null, version: null }, cli_version_sha256: null,
         model: null, model_sha256: null, transcript: { available: false },
-        replay: { command: replayCommand(id, 'claude', caseFile), status: 'pending-live-rerun' },
+        replay: { command: replayCommand(id, 'claude', caseFile, caseData.id), status: 'pending-live-rerun' },
       }, null, 2) + '\n');
     }
   }
