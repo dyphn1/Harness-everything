@@ -266,7 +266,7 @@ Decision rests on. One line each.
 | `ci/mechanism-2a-rule-of-3.test.js` | Deterministic coverage of the existing Rule-of-3 mechanism. |
 | `ci/self-evolve-loop.test.js`, `ci/mechanism-379-self-evolve-workspace.test.js` | Deterministic coverage of the self-evolve loop (#141/#379). |
 | `evals/zoom-out/`, `evals/self-evolve/` | Routing evals for the two agent-initiated paths. |
-| `behavioral-evals/cases/baseline-error-handling.yaml`, `pressure-skip-error-handling.yaml`, `breaker-zoom-out-after-3.yaml`, `self-evolve-retrieval-recurrence.yaml` | Behavior cases covering error handling and retrieval recurrence. |
+| `behavioral-evals/cases/baseline-error-handling.yaml`, `pressure-skip-error-handling.yaml`, `zoom-out-first-failure-positive.yaml`, `self-evolve-retrieval-recurrence.yaml` | Behavior cases covering error handling and retrieval recurrence. |
 | `plugins/harness-everything/skills/zoom-out/`, `plugins/harness-everything/skills/self-evolve/`, `plugins/harness-everything/hooks/hooks.json` | Packaged copies that must stay consistent with canonical sources if delivery ships. |
 | `docs/workflows/harness-everything.md` | The cross-workflow contract: its re-plan checklist requires `zoom-out` completed after 3 same-signature failures before resuming — the mandatory reflection owner this delivery must not replace. |
 | `docs/workflow-runtime.md` | Declares the two intentionally separate hard boundaries: Rule of 3 (the third matching failure pauses mutation until a zoom-out reflection is written) and user/host permission approval; a repeated cycle requests another reflection, not a permanent lock. |

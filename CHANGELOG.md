@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.6.2](https://github.com/dyphn1/Harness-everything/compare/v1.6.1...v1.6.2) (2026-12-04)
+
+### Bug Fixes
+
+* **behavioral-evals:** keep historical evidence working after the case rename ([cdd2283](https://github.com/dyphn1/Harness-everything/commit/cdd22839ec2ebefaf3dc6bee82b128dd04d8a138)), closes [#605](https://github.com/dyphn1/Harness-everything/issues/605)
+* **behavioral-evals:** rename two cases to match their ids ([e2243ff](https://github.com/dyphn1/Harness-everything/commit/e2243fffe781f7dac3d0d115fea4aad89ff3e477)), closes [#605](https://github.com/dyphn1/Harness-everything/issues/605)
+* **behavioral-evals:** validate the replay case id before building the command ([0cb1a8e](https://github.com/dyphn1/Harness-everything/commit/0cb1a8e6db92fb79bf64a4bfc865222989ea16eb)), closes [#605](https://github.com/dyphn1/Harness-everything/issues/605)
+
 ## [1.6.1](https://github.com/dyphn1/Harness-everything/compare/v1.6.0...v1.6.1) (2026-12-04)
 
 ### Bug Fixes

@@ -104,6 +104,7 @@ runNode('issue #99 runtime correctness', path.join(projectRoot, 'ci', 'issue99-r
 console.log('\n[Phase 3] Skill Reference and Behavioral Case Checks...');
 runNode('skill reference check', path.join(projectRoot, 'ci', 'reference-check.js'));
 runNode('behavioral case validation', path.join(projectRoot, 'behavioral-evals', 'run.js'), ['validate']);
+runNode('behavioral case filename/id validation', path.join(projectRoot, 'behavioral-evals', 'case-validator.js'), ['validate']);
 console.log('\n[Phase 3b] Fable Model Mode Contract Tests...');
 const fableModeTestPath = path.join(projectRoot, 'ci', 'fable-mode-test.js');
 if (fs.existsSync(fableModeTestPath)) {
