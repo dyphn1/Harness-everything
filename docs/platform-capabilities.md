@@ -6,6 +6,8 @@ This is the repository-wide source of truth for current platform integration, in
 
 The matrix separates standalone Agent Skills from plugin support, bundled skills, lifecycle hooks, project/global scope, install/uninstall symmetry, assets/references, update/sync, and live-host verification. A package or deterministic mechanism test cannot be promoted to `Live verified` without a preserved real-host session, import report, or portal artifact.
 
+The bundled `harness-everything` entry skill includes a profile-driven dispatch CLI for Codex, AGY, and OpenCode, packet linting, and its report writer. An installed-skill fixture exercises explain, lint, and dispatch/report behavior without a Harness checkout on the dependency path; this is package/mechanism evidence only and does not establish live-host behavior. See [agent dispatch CLI](../harness-everything/references/agent-dispatch.md).
+
 Statuses are intentionally explicit:
 
 - `Supported`: official/native host support and a verified Harness path.

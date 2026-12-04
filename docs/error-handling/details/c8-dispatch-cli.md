@@ -9,6 +9,9 @@ npm run --silent dispatch -- --runner <codex|opencode|agy> --model <id> \
   --packet <path> --worktree <git-root> --scratch <absolute-external-path> \
   --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] \
   [--admission-policy <path>] [--dry-run] [--json]
+
+node scripts/dispatch.js explain <codex|opencode|agy> [--json]
+node scripts/dispatch.js lint --runner <codex|opencode|agy> --packet <path> [--json]
 ```
 
 `node scripts/dispatch.js` accepts the same options. `--help` prints this short synopsis. The coordinator supplies every value; packet and report paths may be relative to the worktree or absolute (for `agy`, both must resolve inside `--worktree` so the prompt passes cwd-relative worker paths only). The worktree must be an existing Git root. Scratch must be absolute and outside every Git repository/worktree. A pre-existing report path is rejected as invalid input.
@@ -181,6 +184,23 @@ In managed mode (`--assignment`), C8 requires `--admission-policy <path>` (resol
 | `22` | `ADMISSION_CAP_REACHED` | Selected admission pool is at cap; excess attempt refused before spawn (no queueing). |
 
 Admission bounds concurrency; a provider can still return quota exhaustion at concurrency one. Evidence: fixture rows R1–R10 in `ci/mechanism-468-dispatch-cli.test.js`.
+
+## Runner profiles, `explain`, and `lint` (#610)
+
+`scripts/runner-profiles.json` (`schemaVersion: 1`) is the single data source for per-runner limits and CLI facts (`codex`, `opencode`, `agy`): argv templates and settings, `sandboxed`, `network`, `writableRoots`, `cannotWrite`, `reportMode`, `pathRules`, `quotaShapes`, `concurrency`, and `notes`. `scripts/dispatch.js` reads runner membership, sandbox state, `agy` settings, and quota recognizers from this file.
+
+- **`node scripts/dispatch.js explain <runner> [--json]`:** prints the runner's profile (human text by default, JSON with `--json`; exits `0` on success, `2` on bad input).
+- **`node scripts/dispatch.js lint --runner <r> --packet <path> [--json]`:** checks a packet against the runner profile before dispatch and lists all findings at once (exits `0` clean, `1` findings, `2` bad input).
+
+| Rule code | Applies when | Checks |
+| --- | --- | --- |
+| `REPORT_SELF_WRITE` | `reportMode.workerWritesReport === false` (`codex`) | Packet tells the worker to write a report file (e.g. `.w/report.md`) or run `npm run report -- write` (negated instructions are excluded). |
+| `ABSOLUTE_PATH` | `pathRules.relativeOnly === true` (`agy`) | Packet contains POSIX or Windows absolute paths (URLs and relative paths are excluded). |
+| `PROTECTED_WRITE` | `cannotWrite` is non-empty (`codex`: `.agents/**`) | Packet write-set or write instructions target a protected path (read-only mentions are excluded). |
+| `NETWORK_REQUIRED` | `network === false` (`codex`, `agy`) | Packet asks for `gh` or network commands/access (negated instructions are excluded). |
+| `VERIFY_ALL_IN_SANDBOX` | `sandboxed === true` (`codex`, `agy`) | Packet requires running `verify:all` (negated or coordinator-delegated mentions are excluded). |
+
+Evidence: deterministic mechanism tests in `ci/mechanism-610-runner-profiles.test.js` (fixture layer; no live runner call).
 
 ## #466 boundary
 
