@@ -18,7 +18,7 @@ metadata:
 
 ## Invariants
 1. **Route (MUST)** — scope/tier plus selected/deferred topology.
-2. **Verify (MUST)** — objective evidence via `verify-gate.js --json`.
+2. **Verify (MUST)** — objective evidence via `verify-gate.js --json` (`UNCHECKED_RUNTIME_MISSING` ⇒ run project tests).
 3. **Loop awareness (MUST)** — reconsider assumptions when evidence shows stagnation; numeric iteration values MAY guide but never hard-stop.
 4. **Bind knowledge by step (MUST)** — ordered steps declare required/optional skills/references; only the active step's bindings load and resolve.
 5. **Surface status (MUST)** — non-trivial work renders `### 🚦 Harness Status` with bold `Current`, `Read / Evidence`, `Next`; `Risk / Blocked` optional.

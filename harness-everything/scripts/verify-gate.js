@@ -14,12 +14,34 @@ const { spawnSync } = require('child_process');
 
 function loadVerificationModel() {
   for (const candidate of [
+    path.resolve(__dirname, 'lib/verification-contract.js'),
     path.resolve(__dirname, '../../scripts/lib/verification-contract.js'),
     path.resolve(__dirname, '../../../scripts/lib/verification-contract.js'),
   ]) {
     if (fs.existsSync(candidate)) return require(candidate);
   }
-  throw new Error('verification-contract runtime is missing from this Harness distribution');
+  return null;
+}
+
+const jsonMode = process.argv.includes('--json');
+const cwd = path.resolve(process.cwd());
+const verificationModel = loadVerificationModel();
+if (!verificationModel) {
+  const report = {
+    status: 'UNCHECKED_RUNTIME_MISSING',
+    reason: 'verification-contract runtime is missing; run the project\'s own tests',
+    repoRoot: cwd,
+    roots: [],
+    checks: [],
+    candidates: [],
+  };
+  if (jsonMode) process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+  else {
+    console.log('Status: UNCHECKED_RUNTIME_MISSING');
+    console.log(report.reason);
+    console.log('No automated verification evidence was produced; run the project\'s own tests.');
+  }
+  process.exit(0);
 }
 
 const {
@@ -27,10 +49,8 @@ const {
   enumerateSubmoduleRoots,
   findGitRoot,
   readContract,
-} = loadVerificationModel();
+} = verificationModel;
 
-const jsonMode = process.argv.includes('--json');
-const cwd = path.resolve(process.cwd());
 const repoRoot = findGitRoot(cwd);
 
 function emptyReport(status, reason) {

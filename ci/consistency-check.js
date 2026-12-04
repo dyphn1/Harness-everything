@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const yaml = require('js-yaml');
 const { checkDisclosure } = require('./disclosure-check');
+const { generatedCopyMatches } = require('../scripts/lib/generated-copy-parity');
 
 const ROOT = path.resolve(__dirname, '..');
 let failures = 0;
@@ -58,6 +59,18 @@ function discoverSkills() {
 }
 const skills = discoverSkills();
 check(`Found ${skills.length} skills on disk`, skills.length >= 20, `Got ${skills.length}`);
+const canonicalVerificationContract = path.join(ROOT, 'scripts', 'lib', 'verification-contract.js');
+const bundledVerificationContract = path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'verification-contract.js');
+check(
+  'harness-everything: bundled verification contract matches canonical source',
+  generatedCopyMatches(canonicalVerificationContract, bundledVerificationContract),
+  'run npm run plugin:sync to regenerate harness-everything/scripts/lib/verification-contract.js',
+);
+check(
+  'harness-everything: bundled handoff-file reader matches canonical source',
+  generatedCopyMatches(path.join(ROOT, 'scripts', 'handoff-file.js'), path.join(ROOT, 'harness-everything', 'scripts', 'handoff-file.js')),
+  'run npm run plugin:sync to regenerate harness-everything/scripts/handoff-file.js',
+);
 
 // --- 1+2. Frontmatter & trigger sections --------------------------------
 for (const s of skills) {
