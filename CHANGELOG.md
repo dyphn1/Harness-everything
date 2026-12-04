@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.6.0](https://github.com/dyphn1/Harness-everything/compare/v1.5.4...v1.6.0) (2026-12-04)
+
+### Features
+
+* **repo:** professionalize public docs, CLI version flag, policies, and community templates ([#592](https://github.com/dyphn1/Harness-everything/issues/592)) ([0df4f90](https://github.com/dyphn1/Harness-everything/commit/0df4f900a9e1c021d7a69992fc80f07f6f0b7075)), closes [#591](https://github.com/dyphn1/Harness-everything/issues/591) [package.json#version](https://github.com/dyphn1/package.json/issues/version) [#591](https://github.com/dyphn1/Harness-everything/issues/591)
+
+### Bug Fixes
+
+* **action-gate:** defer scoped codex create_issue to host ([039aa50](https://github.com/dyphn1/Harness-everything/commit/039aa508be593a321bb666cb6cae4eb5c4e2aeee)), closes [#508](https://github.com/dyphn1/Harness-everything/issues/508)
+* **action-gate:** restrict codex create_issue deferral to confirmed github tools ([30e0393](https://github.com/dyphn1/Harness-everything/commit/30e03939594f55113db548364b5fa00bbe2c7d51)), closes [#508](https://github.com/dyphn1/Harness-everything/issues/508) [#603](https://github.com/dyphn1/Harness-everything/issues/603)
+* **opencode:** bind observations to delivered prompts ([fac4faa](https://github.com/dyphn1/Harness-everything/commit/fac4faa14dfda00dc731da06edf68ff2e5c02421))
+* **opencode:** require durable ordering for turn observations ([62c354a](https://github.com/dyphn1/Harness-everything/commit/62c354a056f01e02f0647678d2c69d7cfb404518))
+
 ## [1.5.4](https://github.com/dyphn1/Harness-everything/compare/v1.5.3...v1.5.4) (2026-12-02)
 
 ### Bug Fixes
