@@ -4,7 +4,7 @@ description: "Route software/project work through Harness: classify tier/topolog
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.5.4
+  version: 1.6.1
 ---
 
 # Harness Everything

@@ -185,14 +185,6 @@ function noWorse(deltas) {
   return deltas.auc >= -EPSILON && deltas.logLoss <= EPSILON && deltas.ece <= EPSILON;
 }
 
-function noBetter(deltas) {
-  return deltas.auc <= EPSILON && deltas.logLoss >= -EPSILON && deltas.ece >= -EPSILON;
-}
-
-function strictlyWorse(deltas) {
-  return deltas.auc < -EPSILON || deltas.logLoss > EPSILON || deltas.ece > EPSILON;
-}
-
 function fmt(value) {
   return `${value >= 0 ? '+' : ''}${value.toFixed(6)}`;
 }
@@ -394,21 +386,6 @@ function appendHistoryRow(file, history, curves) {
   appendPrivateHistory(file, `${JSON.stringify(curves)}\n`);
 }
 
-function worseningCycles(history, stages) {
-  if (history.length < 3) return null;
-  // shortcut: history has no active-version field, so its latest three records stand in for the active trend; upgrade when the shared schema records active identity.
-  const [older, previous, active] = history.slice(-3);
-  for (const stage of Object.keys(stages)) {
-    const a = older.stages?.[stage]; const b = previous.stages?.[stage]; const c = active.stages?.[stage];
-    if (!a?.coverageCurve || !b?.coverageCurve || !c?.coverageCurve) continue;
-    const first = metricDeltas(comparisonMetrics(b), comparisonMetrics(a));
-    const second = metricDeltas(comparisonMetrics(c), comparisonMetrics(b));
-    if (!noBetter(first) || !strictlyWorse(first) || !noBetter(second) || !strictlyWorse(second)) continue;
-    return { stage, first, second, versions: [older.version, previous.version, active.version] };
-  }
-  return null;
-}
-
 function decideTrend(candidate, history, floor) {
   const reasons = [];
   const previous = history.at(-1);
@@ -436,16 +413,11 @@ function decideTrend(candidate, history, floor) {
     reasons.push(`${stage} old-holdout ${noWorse(metrics.deltas) ? 'curve deltas' : 'regression'}: ${detail}`);
   }
   if (!floorAllowsPromotion && !floor.oldHoldoutRegression) reasons.push(`old-holdout floor ${floor.detail.status}; promotion requires a checked floor`);
-  if (candidateNoWorse && floorAllowsPromotion) return { compared: [...history.slice(-3).map(item => item.version), candidate.version], verdict: 'promote', reasons };
-
-  const worsening = worseningCycles(history, candidate.stages);
-  if (worsening) {
-    reasons.push(`${worsening.stage} active curve worsened across two consecutive cycles (${worsening.versions.join(' → ')}): `
-      + `coverage-accuracy AUC ${fmt(worsening.first.auc)}, ${fmt(worsening.second.auc)}; `
-      + `log-loss ${fmt(worsening.first.logLoss)}, ${fmt(worsening.second.logLoss)}; `
-      + `ECE ${fmt(worsening.first.ece)}, ${fmt(worsening.second.ece)}`);
-    return { compared: [...history.slice(-3).map(item => item.version), candidate.version], verdict: 'rollback', reasons };
+  if (candidateNoWorse && floorAllowsPromotion) {
+    reasons.push('active trend is unknown because history has no bound active identity; rollback advisory withheld');
+    return { compared: [...history.slice(-3).map(item => item.version), candidate.version], verdict: 'promote', reasons };
   }
+  reasons.push('active trend is unknown because history has no bound active identity; rollback advisory withheld');
   return { compared: [...history.slice(-3).map(item => item.version), candidate.version], verdict: 'hold', reasons };
 }
 

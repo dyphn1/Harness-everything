@@ -272,9 +272,14 @@ test('S1-L04 workflow plan carries the fixed object and user output labels score
       version: 'v1', sha256: '0123456789abcdef',
       stageScores: { validity: { invalid: 0.1 }, intent: intentScores(), tier: { tier1: 0.2, tier2: 0.76, tier3: 0.9 } },
       thresholds: { validity: { invalid: 0.55 }, intent: stages.intent.thresholds, tier: stages.tier.thresholds },
+      referenceOnly: { validity: [], intent: ['unclassified'], tier: [] },
     };
     const contract = run('fixture request with clear scope', null, { systemOneResult: result });
-    assert.deepEqual(Object.keys(contract.workflowPlan.systemOne), ['version', 'sha256', 'mode', 'inputEnrichment', 'referenceOnly', 'validity', 'intents', 'tier', 'decision']);
+    assert.deepEqual(Object.keys(contract.workflowPlan.systemOne), ['version', 'sha256', 'mode', 'inputEnrichment', 'validity', 'intents', 'tier', 'decision']);
+    const referencePrefix = '=> SYSTEM ONE REFERENCE CONFIDENCE (not a verdict): ';
+    const referenceLine = lines.find(line => line.includes(referencePrefix));
+    assert.deepEqual(JSON.parse(referenceLine.slice(referenceLine.indexOf(referencePrefix) + referencePrefix.length)).referenceOnlyOptions,
+      [{ stage: 'intent', id: 'unclassified', probability: 0.99 }]);
     assert.deepEqual(contract.workflowPlan.systemOne.inputEnrichment, { handoffFiles: 0 });
     assert.deepEqual(contract.workflowPlan.systemOne.decision, { validity: 'actionable', intents: ['feature', 'fix', 'docs'], tier: 'tier3' });
     assert.deepEqual(JSON.parse(fs.readFileSync(env.HARNESS_ROUTER_CONTRACT_PATH, 'utf8')).workflowPlan.systemOne, contract.workflowPlan.systemOne);

@@ -93,6 +93,45 @@ try {
   assert.strictEqual(result.fixture_setup.status, 'pass');
   assert.strictEqual(result.outcome, 'fail', 'an untouched topology must fail the actual final-state graders');
 
+  // Exercise run-with-plugin.js real runHeadless spawn argv and env.PWD.
+  const childProcess = require('child_process');
+  const originalExecFileSync = childProcess.execFileSync;
+  const pluginPath = require.resolve('../behavioral-evals/run-with-plugin');
+  const prevPwdPlugin = process.env.PWD;
+  let capturedPluginSpawn = null;
+  try {
+    process.env.PWD = '/stale/parent/dir';
+    childProcess.execFileSync = (command, args, options) => {
+      capturedPluginSpawn = { command, args, options };
+      return Buffer.alloc(0);
+    };
+    delete require.cache[pluginPath];
+    const freshPlugin = require('../behavioral-evals/run-with-plugin');
+    const spawnCase = {
+      id: 'opencode-spawn-contract',
+      loaded_skills: ['tdd'],
+      fixture: { files: [{ path: 'seed.txt', content: 'seed' }] },
+      prompt: 'Verify OpenCode standalone spawn contract.',
+      max_turns: 2,
+      expectations: [{ type: 'file_contains', path: 'seed.txt', value: 'seed' }],
+    };
+    const spawnRecord = freshPlugin.runCase(spawnCase);
+    track(spawnRecord.workspace);
+    track(spawnRecord.transcript);
+    assert.ok(capturedPluginSpawn, 'run-with-plugin runCase must invoke execFileSync via runHeadless');
+    assert.strictEqual(capturedPluginSpawn.command, 'opencode');
+    assert.ok(!capturedPluginSpawn.args.includes('--dir'), `unexpected --dir in args: ${JSON.stringify(capturedPluginSpawn.args)}`);
+    assert.ok(capturedPluginSpawn.args.includes('--standalone'), `missing --standalone in args: ${JSON.stringify(capturedPluginSpawn.args)}`);
+    assert.strictEqual(capturedPluginSpawn.options.cwd, spawnRecord.workspace);
+    assert.ok(capturedPluginSpawn.options.env && capturedPluginSpawn.options.env.PWD === capturedPluginSpawn.options.cwd,
+      `expected env.PWD === cwd (${capturedPluginSpawn.options.cwd}), got ${capturedPluginSpawn.options.env && capturedPluginSpawn.options.env.PWD}`);
+  } finally {
+    childProcess.execFileSync = originalExecFileSync;
+    delete require.cache[pluginPath];
+    if (prevPwdPlugin === undefined) delete process.env.PWD;
+    else process.env.PWD = prevPwdPlugin;
+  }
+
   for (const fixture of [
     { files: [{ path: '../escape', content: 'bad' }] },
     { files: [{ path: 'seed', content: 'ok' }], setup: '../escape.js' },
