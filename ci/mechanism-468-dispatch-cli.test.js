@@ -578,6 +578,29 @@ try {
     assert.match(result.stdout, /total tokens incl\. cache: 14/);
     assert.ok(fs.readFileSync(testCase.report, 'utf8').endsWith('STATUS: DONE\n'));
   });
+  check('466 human long diagnostic is capped while JSON and measured budget remain unchanged', () => {
+    const reason = 'x'.repeat(1200);
+    const telemetry = { input_tokens: 30_000_000, cached_input_tokens: 12_000_000, output_tokens: 1 };
+    const usage = { totalTokens: 30_000_001, mark: 'OVER-BUDGET' };
+
+    const humanCase = makeCase('human long diagnostic');
+    const human = cli([...argsFor(humanCase, 'codex')], humanCase, {
+      rawOverride: `Fixture blocked the packet.\nSTATUS: BLOCKED: ${reason}\n`,
+      extraEnv: { DISPATCH_FIXTURE_USAGE: JSON.stringify(telemetry) },
+    });
+    const diagnostic = `dispatch: worker delivered a valid BLOCKED report: ${reason}`;
+    assert.equal(human.status, 17, human.stdout);
+    assert.equal(human.stdout, '');
+    assert.equal(human.stderr.trimEnd(), `dispatch: ${diagnostic.slice('dispatch: '.length).slice(0, 1000)}`);
+
+    const jsonCase = makeCase('JSON long diagnostic');
+    const json = jsonResponse(cli([...argsFor(jsonCase, 'codex'), '--json'], jsonCase, {
+      rawOverride: `Fixture blocked the packet.\nSTATUS: BLOCKED: ${reason}\n`,
+      extraEnv: { DISPATCH_FIXTURE_USAGE: JSON.stringify(telemetry) },
+    }), 17, 'WORKER_BLOCKED');
+    assert.equal(json.message, diagnostic.slice('dispatch: '.length).slice(0, 1000));
+    assert.deepEqual(json.usage, usage);
+  });
   check('468 completed telemetry is retained when a valid BLOCKED report is delivered', () => {
     const telemetry = { input_tokens: 30_000_000, cached_input_tokens: 12_000_000, output_tokens: 1 };
     const doneCase = makeCase('done report with same usage');
