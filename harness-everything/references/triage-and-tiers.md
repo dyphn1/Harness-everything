@@ -32,6 +32,8 @@ flowchart TD
 
 Host skill selection is not proof that Harness routing already happened.
 
+Packet authors can inspect runner limits and lint packets before dispatch with the [agent dispatch CLI](agent-dispatch.md).
+
 ## 1. Minimal Kernel Contract
 
 The kernel protects lifecycle obligations without micromanaging model reasoning.

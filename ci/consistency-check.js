@@ -71,6 +71,11 @@ check(
   generatedCopyMatches(path.join(ROOT, 'scripts', 'handoff-file.js'), path.join(ROOT, 'harness-everything', 'scripts', 'handoff-file.js')),
   'run npm run plugin:sync to regenerate harness-everything/scripts/handoff-file.js',
 );
+check(
+  'harness-everything: bundled observation label validator matches canonical source',
+  generatedCopyMatches(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'), path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'observations.js')),
+  'run npm run plugin:sync to regenerate harness-everything/scripts/lib/observations.js',
+);
 
 // --- 1+2. Frontmatter & trigger sections --------------------------------
 for (const s of skills) {

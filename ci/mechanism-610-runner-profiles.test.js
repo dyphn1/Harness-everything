@@ -8,8 +8,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const DISPATCH = path.join(ROOT, 'scripts', 'dispatch.js');
-const PROFILES_PATH = path.join(ROOT, 'scripts', 'runner-profiles.json');
+const SKILL_SCRIPTS = path.join(ROOT, 'harness-everything', 'scripts');
+const DISPATCH = path.join(SKILL_SCRIPTS, 'dispatch.js');
+const PROFILES_PATH = path.join(SKILL_SCRIPTS, 'runner-profiles.json');
 const FIXTURE_DIR = path.join(__dirname, 'fixtures', '610-runner-profiles');
 const P443R5_FIXTURE = path.join(FIXTURE_DIR, 'P443R5.md');
 const P604_FIXTURE = path.join(FIXTURE_DIR, 'P604.md');
@@ -267,7 +268,7 @@ test('Row 6: mutating runner-profiles.json (agy settings) changes --dry-run argv
   const tmp = makeTempDir('610-mutate-r6-');
   try {
     const scriptsCopy = path.join(tmp, 'scripts');
-    fs.mkdirSync(scriptsCopy, { recursive: true });
+    fs.cpSync(SKILL_SCRIPTS, scriptsCopy, { recursive: true });
     const dispatchCopy = path.join(scriptsCopy, 'dispatch.js');
     const profilesCopy = path.join(scriptsCopy, 'runner-profiles.json');
     fs.copyFileSync(DISPATCH, dispatchCopy);
@@ -301,4 +302,54 @@ test('Row 6: mutating runner-profiles.json (agy settings) changes --dry-run argv
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('installed skill copy explains, lints, and completes dispatch through its bundled report writer', t => {
+  const dir = makeTempDir('610-installed-skill-');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const skill = path.join(dir, 'harness-everything');
+  fs.cpSync(path.join(ROOT, 'harness-everything'), skill, { recursive: true });
+  const dispatch = path.join(skill, 'scripts', 'dispatch.js');
+
+  for (const runner of ['codex', 'agy', 'opencode']) {
+    const explained = runNode(dispatch, ['explain', runner, '--json'], { cwd: dir });
+    assert.equal(explained.status, 0, explained.stderr || explained.stdout);
+    assert.equal(JSON.parse(explained.stdout).runner, runner);
+  }
+
+  const clean = path.join(dir, 'clean.md');
+  const rejected = path.join(dir, 'rejected.md');
+  fs.writeFileSync(clean, '# Clean packet\n- Do not run verify:all in the sandbox.\n');
+  fs.writeFileSync(rejected, '# Rejected packet\n- Edit .agents/private.md\n');
+  const cleanLint = runNode(dispatch, ['lint', '--runner', 'codex', '--packet', clean, '--json'], { cwd: dir });
+  assert.equal(cleanLint.status, 0, cleanLint.stderr || cleanLint.stdout);
+  const rejectedLint = runNode(dispatch, ['lint', '--runner', 'codex', '--packet', rejected, '--json'], { cwd: dir });
+  assert.equal(rejectedLint.status, 1, rejectedLint.stderr || rejectedLint.stdout);
+  assert.ok(JSON.parse(rejectedLint.stdout).findings.some(f => f.code === 'PROTECTED_WRITE'));
+
+  const worktree = path.join(dir, 'fixture-worktree');
+  fs.mkdirSync(worktree);
+  spawnSync('git', ['init', '--quiet', worktree], { encoding: 'utf8' });
+  fs.writeFileSync(path.join(worktree, 'packet.md'), '# Fixture packet\n');
+  const scratch = path.join(dir, 'scratch');
+  const report = path.join(worktree, 'report.md');
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  const fakeRunner = path.join(bin, process.platform === 'win32' ? 'codex.cmd' : 'codex');
+  const fakeScript = path.join(bin, 'fake-codex.js');
+  fs.writeFileSync(fakeScript, `const fs=require('node:fs');\nconst a=process.argv.slice(2);\nconst out=a[a.indexOf('-o')+1];\nif (a.includes('Reply with the single word READY')) fs.writeFileSync(out,'READY\\n');\nelse fs.writeFileSync(out,'Fixture report body\\nSTATUS: DONE\\n');\n`);
+  fs.writeFileSync(fakeRunner, process.platform === 'win32'
+    ? `@echo off\r\n"${process.execPath}" "${fakeScript}" %*\r\n`
+    : `#!/bin/sh\nexec "${process.execPath}" "${fakeScript}" "$@"\n`, { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, NODE_ENV: 'test', DISPATCH_TEST_TIMEOUT_MS: '5000' };
+  // Windows does not allow Node's spawn(..., shell:false) to launch .cmd fakes.
+  if (process.platform === 'win32') return;
+  const dispatched = runNode(dispatch, [
+    '--runner', 'codex', '--model', 'fixture/model', '--packet', 'packet.md', '--worktree', worktree,
+    '--scratch', scratch, '--report', 'report.md', '--json',
+  ], { cwd: dir, env });
+  assert.equal(dispatched.status, 0, dispatched.stderr || dispatched.stdout);
+  assert.match(fs.readFileSync(report, 'utf8'), /STATUS: DONE/);
+  const checked = runNode(path.join(skill, 'scripts', 'report-writer.js'), ['check', '--file', report], { cwd: dir });
+  assert.equal(checked.status, 0, checked.stderr || checked.stdout);
 });
