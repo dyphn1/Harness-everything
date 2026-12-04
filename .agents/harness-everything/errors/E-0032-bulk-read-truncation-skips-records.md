@@ -24,6 +24,15 @@ episodes:
         change: "Packets instruct workers to read E-*.md one file per read (or one by one if a bulk read truncates) and list every E-id opened in the report"
         review: unknown
         result: "Mitigation added to packet instructions; no closing review is recorded, so the episode stays open."
+  - episode: 1204b-stage-packets-bulk-read
+    feature: "#459/#440/#610 stage-1204b packets"
+    date: 2026-12-04
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator reading of P610a, P440, P440-fix, R440 and R610b reports and advisor answers"
+        result: "The stage packets said only 'read EVERY E-*.md' without the round-1 one-file-per-read instruction; five one-shot workers and the advisor bulk-read, hit truncation, and reported E-0032 again; R610b did not finish the individual reads."
 ---
 
 ## Cue
