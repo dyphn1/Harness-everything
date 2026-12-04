@@ -47,10 +47,10 @@ node scripts/system-one-colab.js --data-dir "<private-cycle-dir>" --version <ver
 
 CPU is the default. `--gpu` selects the Colab GPU and passes `--device cuda`; CUDA runs need not be bit-identical to CPU runs. The launcher creates the remote bundle directories, then uploads only the built `training/v1/` and `training/v1-validity/` trainer inputs, the public trainer, and the two public holdout catalogs. It sends a SHA-256 manifest and checks every uploaded file on the VM before each stage. After training, the VM writes a status record with hashes for that stage's outputs; the launcher downloads the record first and verifies each downloaded file against it. Raw observations, relabels, adjudication, history, and private holdouts stay local. Each finished stage is downloaded and calibrated locally before the next task starts. Completed stages are reused on the next invocation, including after a later task fails. The launcher always attempts to stop the VM; if stopping fails, its diagnostic, the session ID, and a manual stop command are included in the CLI error. Set `COLAB_BIN` or pass `--colab` to use a different CLI binary, and optionally pass `--session` to choose its session name.
 
-F6 extends per-stage manifest metadata with `referenceOnly`; it does not
-authorize an additional top-level `workflowPlan.systemOne` field. The routing
-guide records the separate H1b output enrichment and the unresolved output
-shape discrepancy.
+F6 extends per-stage manifest metadata with `referenceOnly`; reference-only
+scores are surfaced through the router's reference diagnostics. The routing
+guide records the separate H1b output enrichment and the
+`workflowPlan.systemOne` contract shape.
 
 ## Run or resume the ordered path
 
