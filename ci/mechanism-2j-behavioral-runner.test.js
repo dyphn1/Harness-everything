@@ -3,7 +3,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { buildEngineInvocation, buildWorkspace, runFixtureSetup, prepareWorkspace, summarizePairResults } = require('../behavioral-evals/run');
+const { buildEngineInvocation, buildWorkspace, runFixtureSetup, prepareWorkspace, summarizePairResults, runHeadless } = require('../behavioral-evals/run');
 
 console.log('\n[2j] Behavioral runner argv integrity...');
 const prompt = "Add punctuation stripping to slug.js, then run npm test. Do not truncate this request.";
@@ -178,5 +178,49 @@ helper.check(
     fixtureFailureSummary.completed_pairs === 0,
   JSON.stringify(fixtureFailureSummary)
 );
+
+const opencodeInvocation = buildEngineInvocation('opencode', prompt, 'C:/fixture with spaces', 16);
+helper.check(
+  '2j. opencode invocation omits --dir and passes --standalone',
+  !opencodeInvocation.args.includes('--dir') &&
+    opencodeInvocation.args.includes('--standalone') &&
+    !opencodeInvocation.args.includes('C:/fixture with spaces'),
+  JSON.stringify(opencodeInvocation.args)
+);
+
+const runParentDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-2j-opencode-'));
+const runWs = path.join(runParentDir, 'ws');
+fs.mkdirSync(runWs, { recursive: true });
+const prevPwd2j = process.env.PWD;
+const prevModel2j = process.env.BEHAVIORAL_MODEL;
+try {
+  process.env.PWD = '/stale/parent/dir';
+  delete process.env.BEHAVIORAL_MODEL;
+  let capturedRun = null;
+  if (typeof runHeadless === 'function') {
+    runHeadless(prompt, runWs, 16, 'opencode', 'baseline', (command, args, options) => {
+      capturedRun = { command, args, options };
+    });
+  }
+  helper.check(
+    '2j. runHeadless spawns opencode with --standalone, no --dir, cwd=ws, and env.PWD=cwd',
+    Boolean(
+      capturedRun &&
+      !capturedRun.args.includes('--dir') &&
+      capturedRun.args.includes('--standalone') &&
+      capturedRun.options &&
+      capturedRun.options.cwd === runWs &&
+      capturedRun.options.env &&
+      capturedRun.options.env.PWD === capturedRun.options.cwd
+    ),
+    capturedRun ? JSON.stringify({ args: capturedRun.args, cwd: capturedRun.options && capturedRun.options.cwd, pwd: capturedRun.options && capturedRun.options.env && capturedRun.options.env.PWD }) : 'runHeadless is not exported'
+  );
+} finally {
+  if (prevPwd2j === undefined) delete process.env.PWD;
+  else process.env.PWD = prevPwd2j;
+  if (prevModel2j === undefined) delete process.env.BEHAVIORAL_MODEL;
+  else process.env.BEHAVIORAL_MODEL = prevModel2j;
+  fs.rmSync(runParentDir, { recursive: true, force: true });
+}
 
 helper.finish();

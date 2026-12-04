@@ -172,15 +172,20 @@ function installHarnessWithPlugin(ws) {
 function runHeadless(prompt, ws, maxTurns) {
   const outPath = path.join(path.dirname(ws), path.basename(ws) + '.transcript.json');
   const model = process.env.BEHAVIORAL_MODEL;
-  const args = ['run', '--format', 'json', '--auto', '--dir', ws];
+  const args = ['run', '--format', 'json', '--auto', '--standalone'];
   if (model) args.push('-m', model);
   // Pass the prompt as one argv element; shell quoting corrupts prompts on
   // Windows and previously reduced full requests to fragments such as `Add.`.
   args.push(prompt);
   const outputFd = fs.openSync(outPath, 'w');
   try {
-    execFileSync('opencode', args,
-      { cwd: ws, stdio: ['ignore', outputFd, 'inherit'], timeout: 20 * 60 * 1000, windowsHide: true });
+    execFileSync('opencode', args, {
+      cwd: ws,
+      env: { ...process.env, PWD: ws },
+      stdio: ['ignore', outputFd, 'inherit'],
+      timeout: 20 * 60 * 1000,
+      windowsHide: true,
+    });
   } finally {
     fs.closeSync(outputFd);
   }

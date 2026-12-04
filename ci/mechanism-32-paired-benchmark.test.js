@@ -9,6 +9,7 @@ const {
   pairContract,
   prepareArmWorkspace,
   retrieveLesson,
+  runArm,
   summarizePairs,
   validateLessonCase,
   validatePairRecord,
@@ -383,6 +384,43 @@ try {
     '32. the predeclared practical threshold is retained in the summary decision contract',
     summary.decision.min_effect_pp === 10 && /predeclared/i.test(summary.decision.rule),
     JSON.stringify(summary.decision),
+  );
+
+  const opencodePairDir = helper.tempDir('.paired-opencode-spawn');
+  fs.mkdirSync(opencodePairDir, { recursive: true });
+  const prevPwd32 = process.env.PWD;
+  let capturedPairedSpawn = null;
+  try {
+    process.env.PWD = '/stale/parent/dir';
+    const spawnCase = {
+      id: 'paired-opencode-spawn',
+      discipline: 'tdd',
+      prompt: 'Verify paired-benchmark OpenCode standalone spawn.',
+      max_turns: 4,
+      fixture: { files: [{ path: 'probe.txt', content: 'baseline\n' }] },
+      expectations: [{ type: 'file_contains', path: 'probe.txt', value: 'baseline' }],
+    };
+    runArm(spawnCase, { effect_type: 'skill-text', engine: 'opencode', model: 'test/model' }, 'baseline', opencodePairDir, (command, args, options) => {
+      capturedPairedSpawn = { command, args, options };
+      return { status: 1, stdout: '', stderr: '' };
+    });
+  } finally {
+    if (prevPwd32 === undefined) delete process.env.PWD;
+    else process.env.PWD = prevPwd32;
+  }
+  helper.check(
+    '32. paired-benchmark spawns opencode with --standalone, no --dir, cwd=ws, and env.PWD=cwd',
+    Boolean(
+      capturedPairedSpawn &&
+      !capturedPairedSpawn.args.includes('--dir') &&
+      capturedPairedSpawn.args.includes('--standalone') &&
+      capturedPairedSpawn.options &&
+      capturedPairedSpawn.options.cwd &&
+      capturedPairedSpawn.options.env &&
+      capturedPairedSpawn.options.env.PWD === capturedPairedSpawn.options.cwd &&
+      capturedPairedSpawn.options.env.HARNESS_STATE_HOME
+    ),
+    capturedPairedSpawn ? JSON.stringify({ args: capturedPairedSpawn.args, cwd: capturedPairedSpawn.options && capturedPairedSpawn.options.cwd, pwd: capturedPairedSpawn.options && capturedPairedSpawn.options.env && capturedPairedSpawn.options.env.PWD }) : 'execute was not called',
   );
 
   helper.finish();

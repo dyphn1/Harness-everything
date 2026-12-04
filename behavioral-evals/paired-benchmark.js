@@ -312,7 +312,7 @@ function buildInvocation(engine, model, prompt, ws, maxTurns) {
   if (engine === 'opencode') {
     return resolveCliInvocation({
       command: 'opencode',
-      args: ['run', '--format', 'json', '--auto', '--dir', ws, '-m', model, prompt],
+      args: ['run', '--format', 'json', '--auto', '--standalone', '-m', model, prompt],
     });
   }
   if (engine === 'claude') {
@@ -433,7 +433,7 @@ function runArm(c, context, arm, pairDir, execute = spawnSync) {
   const started = Date.now();
   const result = execute(invocation.command, invocation.args, {
     cwd: prepared.ws,
-    env: { ...process.env, HARNESS_STATE_HOME: stateHome },
+    env: { ...process.env, HARNESS_STATE_HOME: stateHome, PWD: prepared.ws },
     encoding: 'utf8',
     timeout: context.engine === 'opencode' ? 20 * 60 * 1000 : 15 * 60 * 1000,
     maxBuffer: 64 * 1024 * 1024,
