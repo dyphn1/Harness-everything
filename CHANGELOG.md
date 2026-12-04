@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.6.1](https://github.com/dyphn1/Harness-everything/compare/v1.6.0...v1.6.1) (2026-12-04)
+
+### Bug Fixes
+
+* **behavioral-evals:** run opencode v2 arms standalone without --dir ([8a2e081](https://github.com/dyphn1/Harness-everything/commit/8a2e081b802041011b8920c8851aa65e79c8fdd0)), closes [#597](https://github.com/dyphn1/Harness-everything/issues/597)
+* **dispatch:** restore the human diagnostic length cap ([70d1f58](https://github.com/dyphn1/Harness-everything/commit/70d1f58b384891e399cf282d9fd0aa9da6882a79)), closes [#466](https://github.com/dyphn1/Harness-everything/issues/466)
+* **system-one:** expose reference-only options only through diagnostics ([eca770f](https://github.com/dyphn1/Harness-everything/commit/eca770f0579a2e73d12ec4ea7cc29122e00b6657)), closes [#443](https://github.com/dyphn1/Harness-everything/issues/443) [#443](https://github.com/dyphn1/Harness-everything/issues/443)
+* **system-one:** report the active trend as unknown without active identity ([62fce2c](https://github.com/dyphn1/Harness-everything/commit/62fce2cc4df85d7478603d47eac04db4b0bca08d)), closes [#443](https://github.com/dyphn1/Harness-everything/issues/443) [#443](https://github.com/dyphn1/Harness-everything/issues/443)
+
 ## [1.6.0](https://github.com/dyphn1/Harness-everything/compare/v1.5.4...v1.6.0) (2026-12-04)
 
 ### Features
