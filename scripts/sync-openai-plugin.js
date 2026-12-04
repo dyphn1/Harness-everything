@@ -48,6 +48,8 @@ syncTree(path.join(ROOT, 'scripts', 'lib', 'verification-contract.js'),
   path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'verification-contract.js'));
 syncTree(path.join(ROOT, 'scripts', 'handoff-file.js'),
   path.join(ROOT, 'harness-everything', 'scripts', 'handoff-file.js'));
+syncTree(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'),
+  path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'observations.js'));
 
 const expected = new Set();
 for (const entry of manifest.skills || []) {

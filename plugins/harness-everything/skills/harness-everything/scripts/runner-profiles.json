@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "runners": {
+    "codex": {
+      "sandboxed": true,
+      "network": false,
+      "argv": {
+        "command": "codex",
+        "subcommand": "exec",
+        "sandboxArgs": ["-s", "workspace-write"],
+        "structuredArgs": ["--json"],
+        "effortValues": ["low", "medium", "high", "xhigh"],
+        "effortTemplate": ["-c", "model_reasoning_effort=\"{effort}\""],
+        "template": [
+          "exec",
+          "-m",
+          "{model}",
+          "[-c model_reasoning_effort=\"{effort}\"]",
+          "-s",
+          "workspace-write",
+          "-C",
+          "{worktree}",
+          "-o",
+          "{outputPath}",
+          "[--json]",
+          "{prompt}"
+        ],
+        "stdin": "ignore"
+      },
+      "writableRoots": "worktree root (-s workspace-write) and external TMPDIR scratch; cannot write protected paths (.agents/**) or outside writable roots",
+      "cannotWrite": [
+        ".agents/**"
+      ],
+      "reportMode": {
+        "mode": "dispatch-writes",
+        "workerWritesReport": false,
+        "summary": "worker must not write the report file; dispatch captures -o output and writes/checks the report"
+      },
+      "pathRules": {
+        "relativeOnly": false,
+        "summary": "worktree-relative or absolute paths accepted; scratch must be absolute and outside every Git repository/worktree"
+      },
+      "quotaShapes": {
+        "stderrLines": [
+          {
+            "line": "ERROR: Provider request failed with HTTP 429: {\"status\":429,\"title\":\"Too Many Requests\"}",
+            "code": "RUNNER_RATE_LIMITED",
+            "message": "Reduce concurrency on the affected key or retry later."
+          },
+          {
+            "line": "ERROR: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go",
+            "code": "RUNNER_QUOTA",
+            "message": "Select an authorized runner or model with available quota."
+          }
+        ]
+      },
+      "concurrency": {
+        "maxPerKey": null,
+        "note": "bounded by account/plan quota and optional managed --admission-policy pool cap"
+      },
+      "notes": [
+        "Runs sandboxed (-s workspace-write): no loopback bind (do not require verify:all), no network/gh, cannot write .agents/**.",
+        "Worker must not write the report file or run npm run report -- write; dispatch captures codex exec -o output and runs report-writer.",
+        "A worktree under /tmp is not isolated (E-0035); place worktrees under the repo and keep TMPDIR scratch outside Git.",
+        "Stdin must be closed (stdio ignore / < /dev/null) so one-shot runs do not hang waiting for stdin (E-0009)."
+      ]
+    },
+    "opencode": {
+      "sandboxed": false,
+      "network": true,
+      "argv": {
+        "command": "opencode",
+        "subcommand": "run",
+        "baseArgs": ["--auto"],
+        "structuredArgs": ["--format", "json"],
+        "template": [
+          "run",
+          "--auto",
+          "-m",
+          "{model}",
+          "[--format json]",
+          "{prompt}"
+        ],
+        "stdin": "ignore"
+      },
+      "writableRoots": "unrestricted host filesystem (no sandbox); TMPDIR set to external scratch",
+      "cannotWrite": [],
+      "reportMode": {
+        "mode": "worker-writes",
+        "workerWritesReport": true,
+        "summary": "worker writes the report file directly; dispatch validates it with report-writer check"
+      },
+      "pathRules": {
+        "relativeOnly": false,
+        "summary": "worktree-relative or absolute paths accepted; scratch must be absolute and outside every Git repository/worktree"
+      },
+      "quotaShapes": {
+        "stderrLines": [
+          {
+            "line": "Error: Provider request failed with HTTP 429: {\"status\":429,\"title\":\"Too Many Requests\"}",
+            "code": "RUNNER_RATE_LIMITED",
+            "message": "Reduce concurrency on the affected key or retry later."
+          },
+          {
+            "line": "Error: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go",
+            "code": "RUNNER_QUOTA",
+            "message": "Select an authorized runner or model with available quota."
+          }
+        ]
+      },
+      "concurrency": {
+        "maxPerKey": 2,
+        "note": "max 2 concurrent workers per shared API key (E-0020); route a third worker to another runner"
+      },
+      "notes": [
+        "No sandbox: runs directly on the host filesystem with network access.",
+        "Needs --standalone for plugin checks so globally installed plugins do not shadow the candidate (E-0029).",
+        "Cap concurrent workers at 2 per shared API key (E-0020).",
+        "A worktree under /tmp is not isolated (E-0035); place worktrees under the repo and keep TMPDIR scratch outside Git.",
+        "Stdin must be closed (stdio ignore / < /dev/null) (E-0009)."
+      ]
+    },
+    "agy": {
+      "sandboxed": true,
+      "sandboxStatus": "requested",
+      "network": false,
+      "argv": {
+        "command": "agy",
+        "mode": "accept-edits",
+        "sandboxArgs": ["--sandbox"],
+        "settings": {
+          "permissions": {
+            "allow": [
+              "command(*)",
+              "read_file(*)"
+            ]
+          }
+        },
+        "structuredArgs": ["--output-format", "json"],
+        "template": [
+          "-p",
+          "{prompt}",
+          "--model",
+          "{model}",
+          "--mode",
+          "{mode}",
+          "--sandbox",
+          "--settings",
+          "{settings}",
+          "--print-timeout",
+          "{timeoutSeconds}s",
+          "[--output-format json]"
+        ],
+        "stdin": "ignore"
+      },
+      "writableRoots": "worktree root and external TMPDIR scratch (--sandbox requested); workspace boundary guard blocks writes outside workspace root",
+      "cannotWrite": [],
+      "reportMode": {
+        "mode": "worker-writes",
+        "workerWritesReport": true,
+        "summary": "worker writes the report file directly using a cwd-relative path inside --worktree; dispatch validates it with report-writer check"
+      },
+      "pathRules": {
+        "relativeOnly": true,
+        "summary": "relative paths only; absolute paths get rewritten (E-0031), and --packet/--report must resolve inside --worktree"
+      },
+      "quotaShapes": {
+        "exitCode": 3,
+        "errorLineRegex": "^error: (Third-party|Individual) quota reached\\.\\s+.+\\s+Resets in .+\\.$",
+        "envelopeLineRegex": "^AGY_ERROR: (\\{.*\\})$",
+        "envelopeStatus": "RESOURCE_EXHAUSTED",
+        "envelopeErrorCode": 429,
+        "code": "RUNNER_QUOTA",
+        "message": "Select an authorized runner or model with available quota."
+      },
+      "concurrency": {
+        "maxPerKey": null,
+        "note": "bounded by shared quota pool and optional managed --admission-policy pool cap"
+      },
+      "notes": [
+        "Requests --sandbox (conservative sandboxed profile: do not require verify:all; sandbox status is 'requested').",
+        "Relative paths only: absolute paths get rewritten (e.g. hyphen-to-dot in home dir, E-0031), tripping the workspace boundary guard.",
+        "Headless runs require --settings permissions allowlist so tools are not auto-denied (E-0009).",
+        "A worktree under /tmp is not isolated (E-0035); place worktrees under the repo and keep TMPDIR scratch outside Git.",
+        "Stdin must be closed (stdio ignore / < /dev/null) (E-0009)."
+      ]
+    }
+  }
+}
