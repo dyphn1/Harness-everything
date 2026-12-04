@@ -181,8 +181,8 @@ function runHeadless(prompt, cwd, engine) {
   const outPath = path.join(os.tmpdir(), `ab-test-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
   const outputFd = fs.openSync(outPath, 'w');
   try {
-    execFileSync('opencode', ['run', '-m', model, prompt, '--format', 'json', '--auto', '--dir', cwd],
-      { cwd, stdio: ['ignore', outputFd, 'inherit'], timeout: 10 * 60 * 1000, windowsHide: true });
+    execFileSync('opencode', ['run', '-m', model, prompt, '--format', 'json', '--auto', '--standalone'],
+      { cwd, env: { ...process.env, PWD: cwd }, stdio: ['ignore', outputFd, 'inherit'], timeout: 10 * 60 * 1000, windowsHide: true });
   } catch (err) {
     // Timeout or crash — return empty trace
     fs.rmSync(outPath, { force: true });

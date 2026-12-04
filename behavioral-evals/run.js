@@ -338,7 +338,7 @@ function installHarness(ws, loadedSkills) {
 
 function buildEngineInvocation(engine, prompt, ws, maxTurns, arm = 'treatment') {
   if (engine === 'opencode') {
-    const args = ['run', '--format', 'json', '--auto', '--dir', ws];
+    const args = ['run', '--format', 'json', '--auto', '--standalone'];
     const model = process.env.BEHAVIORAL_MODEL;
     if (model) args.push('-m', model);
     args.push(prompt);
@@ -401,7 +401,7 @@ function resolveCliInvocation(invocation) {
   return direct ? { command: direct, args: invocation.args.slice() } : invocation;
 }
 
-function runHeadless(prompt, ws, maxTurns, engine, arm) {
+function runHeadless(prompt, ws, maxTurns, engine, arm, execute = execFileSync) {
   // Keep the transcript OUTSIDE the workspace: grader artifacts must never
   // show up in git-status-based scope checks.
   const outPath = path.join(path.dirname(ws), path.basename(ws) + '.transcript.jsonl');
@@ -411,8 +411,9 @@ function runHeadless(prompt, ws, maxTurns, engine, arm) {
   try {
     // Pass the prompt as one argv element. A shell wrapper on Windows can
     // reinterpret spaces and punctuation, truncating prompts to `Add.`.
-    execFileSync(executable.command, executable.args, {
+    execute(executable.command, executable.args, {
       cwd: ws,
+      env: { ...process.env, PWD: ws },
       stdio: ['ignore', outputFd, 'inherit'],
       timeout: engine === 'opencode' ? 20 * 60 * 1000 : 15 * 60 * 1000,
       windowsHide: true,
@@ -1238,6 +1239,7 @@ module.exports = {
   buildEngineInvocation,
   buildWorkspace,
   runFixtureSetup,
+  runHeadless,
   prepareWorkspace,
   countToolCalls,
   extractAgentEvents,
