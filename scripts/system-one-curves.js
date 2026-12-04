@@ -7,6 +7,7 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const { STAGES, validateVersionManifest } = require('../harness-everything/scripts/system-one/manifest');
 const { assertPrivateHistoryFile, appendPrivateHistory } = require('./system-one-cycle/common');
+const { LOCK_TIMEOUT_MESSAGE } = require('./system-one-cycle/history-lock');
 
 const STAGE_SET = new Set(STAGES);
 const EPSILON = 1e-12;
@@ -381,9 +382,13 @@ function validateResumeDecision(curves, trend, history) {
   if (!isDeepStrictEqual(curves.floor, floor) || !isDeepStrictEqual(trend, decideTrend(curves, predecessor, floor))) fail();
 }
 
-function appendHistoryRow(file, history, curves) {
-  if (assertVersionReusable(history, curves)) return;
-  appendPrivateHistory(file, `${JSON.stringify(curves)}\n`);
+// Multi-writer serialized append (#459): re-read history, run duplicate/consistency validation
+// inside the exclusive history lock, then append when a row is returned.
+function appendHistoryRow(file, prepareRow) {
+  return appendPrivateHistory(file, historyFile => {
+    const row = prepareRow(readHistory(historyFile));
+    return row ? `${JSON.stringify(row)}\n` : null;
+  });
 }
 
 function decideTrend(candidate, history, floor) {
@@ -477,10 +482,12 @@ function run(argv) {
     if (bindsEvidence && (!expectedScores || !isDeepStrictEqual(Object.keys(valFiles).sort(), Object.keys(holdoutFiles).sort()))) fail();
     validateSavedCurves(curves, args.version, args.versionDir, manifest, digest, expectedScores, args.cycleEvidence);
     validateSavedTrend(trend, args.version);
-    const history = readHistory(args.history);
-    validateBaselineReferences(curves, history);
-    validateResumeDecision(curves, trend, history);
-    appendHistoryRow(args.history, history, curves);
+    appendHistoryRow(args.history, history => {
+      validateBaselineReferences(curves, history);
+      validateResumeDecision(curves, trend, history);
+      const existing = assertVersionReusable(history, curves);
+      return existing ? null : curves;
+    });
     console.log(JSON.stringify({ resumed: true, version: args.version }));
     return { curves, trend };
   }
@@ -503,24 +510,26 @@ function run(argv) {
     }
   }
   if (Object.keys(holdoutFiles).length && Object.keys(holdoutFiles).length !== Object.keys(valFiles).length) fail();
-  const history = readHistory(args.history);
-  if (history.some(row => row.version === args.version)) throw new TypeError(VERSION_ALREADY_RECORDED);
-  const floor = assessFloor(Object.keys(holdoutMetrics).length ? holdoutMetrics : null, history);
   const fitEvidence = layerFitEvidence(manifest, args.versionDir);
-  const curves = { schemaVersion: 1, version: args.version, createdAt: new Date().toISOString(),
-    ...(args.cycleEvidence ? { cycleEvidenceVersion: 1 } : {}),
-    ...(bindsEvidence ? { candidateDigest: digest,
-      scoreDigests: { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } } : {}),
-    ...(bindsEvidence ? { evaluationSources: { validation: Object.fromEntries(Object.keys(stages).map(stage => [stage,
-      stages[stage].logLossSource])),
-    holdout: Object.keys(holdoutFiles).length ? 'independent-holdout-scores' : null } } : {}),
-    ...(Object.keys(fitEvidence).length ? { fitEvidence } : {}), stages, floor };
-  validateBaselineReferences(curves, history);
-  const trend = decideTrend(curves, history, floor);
-  fs.mkdirSync(args.out, { recursive: true });
-  fs.writeFileSync(path.join(args.out, 'curves.json'), `${JSON.stringify(curves, null, 2)}\n`);
-  fs.writeFileSync(path.join(args.out, 'trend.json'), `${JSON.stringify(trend, null, 2)}\n`);
-  appendHistoryRow(args.history, history, curves);
+  let curves; let trend;
+  appendHistoryRow(args.history, history => {
+    if (history.some(row => row.version === args.version)) throw new TypeError(VERSION_ALREADY_RECORDED);
+    const floor = assessFloor(Object.keys(holdoutMetrics).length ? holdoutMetrics : null, history);
+    curves = { schemaVersion: 1, version: args.version, createdAt: new Date().toISOString(),
+      ...(args.cycleEvidence ? { cycleEvidenceVersion: 1 } : {}),
+      ...(bindsEvidence ? { candidateDigest: digest,
+        scoreDigests: { validation: scoreDigests(valFiles), holdout: scoreDigests(holdoutFiles) } } : {}),
+      ...(bindsEvidence ? { evaluationSources: { validation: Object.fromEntries(Object.keys(stages).map(stage => [stage,
+        stages[stage].logLossSource])),
+      holdout: Object.keys(holdoutFiles).length ? 'independent-holdout-scores' : null } } : {}),
+      ...(Object.keys(fitEvidence).length ? { fitEvidence } : {}), stages, floor };
+    validateBaselineReferences(curves, history);
+    trend = decideTrend(curves, history, floor);
+    fs.mkdirSync(args.out, { recursive: true });
+    fs.writeFileSync(path.join(args.out, 'curves.json'), `${JSON.stringify(curves, null, 2)}\n`);
+    fs.writeFileSync(path.join(args.out, 'trend.json'), `${JSON.stringify(trend, null, 2)}\n`);
+    return curves;
+  });
   const summary = Object.fromEntries(Object.entries(stages).map(([stage, value]) => [stage, {
     rows: readJsonl(valFiles[stage]).length,
     logLoss: value.logLoss,
@@ -538,7 +547,7 @@ function run(argv) {
 if (require.main === module) {
   try { run(process.argv.slice(2)); } catch (error) {
     const publicErrors = new Set([VERSION_ALREADY_RECORDED, 'unbound-cycle-evaluation-cannot-resume',
-      'saved-candidate-evaluation-evidence-is-stale', 'saved-score-evaluation-evidence-is-stale']);
+      'saved-candidate-evaluation-evidence-is-stale', 'saved-score-evaluation-evidence-is-stale', LOCK_TIMEOUT_MESSAGE]);
     const message = publicErrors.has(error?.message) ? error.message : 'invalid arguments, manifest, history, or score input';
     console.error(`system-one-curves: ${message}`);
     process.exitCode = 1;
