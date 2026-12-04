@@ -6,6 +6,7 @@ const path = require('node:path');
 const MAX_PATHS = 3;
 const MAX_FILE_BYTES = 1024 * 1024;
 const HANDOFF_READER_PATHS = [
+  path.resolve(__dirname, '../handoff-file.js'),
   path.resolve(__dirname, '../../../scripts/handoff-file.js'),
   path.resolve(__dirname, '../../../../scripts/handoff-file.js'),
 ];

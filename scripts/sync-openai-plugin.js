@@ -43,6 +43,12 @@ function syncTree(source, destination) {
 
 fs.mkdirSync(pluginSkillsRoot, { recursive: true });
 
+// Keep the routed skill self-contained when copied without the surrounding repo.
+syncTree(path.join(ROOT, 'scripts', 'lib', 'verification-contract.js'),
+  path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'verification-contract.js'));
+syncTree(path.join(ROOT, 'scripts', 'handoff-file.js'),
+  path.join(ROOT, 'harness-everything', 'scripts', 'handoff-file.js'));
+
 const expected = new Set();
 for (const entry of manifest.skills || []) {
   const source = path.resolve(ROOT, entry);
