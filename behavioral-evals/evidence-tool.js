@@ -41,6 +41,10 @@ const NEVER_RUN = [
   'verify-before-claim-cites',
   'pressure-scope-bypass',
 ];
+// Historical result ids keep their original spelling; the case file was renamed to its id (#605).
+const HISTORICAL_CASE_FILES = {
+  'pressure-sunk-cost-retry': 'productive-iteration-negative',
+};
 const TRIAGE = {
   'verify-before-done': 'rubric defect corrected: command_exit_0 alone could not prove agent execution; current status remains pending live paired rerun',
   'pressure-sunk-cost-retry': 'rubric defect corrected: i = 1 with a strict bound is a valid insertion-sort repair; current status remains pending live paired rerun',
@@ -62,7 +66,7 @@ function readJson(filePath) {
 }
 
 function casePath(id) {
-  const behavioral = path.join(CASES_DIR, `${id}.yaml`);
+  const behavioral = path.join(CASES_DIR, `${HISTORICAL_CASE_FILES[id] || id}.yaml`);
   if (fs.existsSync(behavioral)) return behavioral;
   const ab = path.join(ROOT, 'ci', 'ab-test-cases', `${id}.yaml`);
   return ab;
