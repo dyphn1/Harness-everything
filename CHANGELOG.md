@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.7.0](https://github.com/dyphn1/Harness-everything/compare/v1.6.3...v1.7.0) (2026-12-04)
+
+### Features
+
+* **dispatch:** read runner limits from a profile file, add explain and lint ([de2dd04](https://github.com/dyphn1/Harness-everything/commit/de2dd0483fb9a94ea9071e30a600681f161e8550)), closes [#610](https://github.com/dyphn1/Harness-everything/issues/610)
+* **dispatch:** ship the runner-limits cli inside the entry skill ([effe277](https://github.com/dyphn1/Harness-everything/commit/effe277002d70a2270a1ec9c89ebc1a9eefa378a)), closes [#610](https://github.com/dyphn1/Harness-everything/issues/610) [#610](https://github.com/dyphn1/Harness-everything/issues/610)
+* **workflow:** report every stage-spec gap in one pass with unavailable fields ([1188182](https://github.com/dyphn1/Harness-everything/commit/1188182bc322717ff6c7174f92cf45e9f5d22879)), closes [#437](https://github.com/dyphn1/Harness-everything/issues/437) [#590](https://github.com/dyphn1/Harness-everything/issues/590) [#440](https://github.com/dyphn1/Harness-everything/issues/440) [#437](https://github.com/dyphn1/Harness-everything/issues/437)
+
+### Bug Fixes
+
+* **system-one:** serialize shared history appends across processes ([bb700f2](https://github.com/dyphn1/Harness-everything/commit/bb700f2e750d021198e469e2517fe45c48ecd704)), closes [#459](https://github.com/dyphn1/Harness-everything/issues/459) [#459](https://github.com/dyphn1/Harness-everything/issues/459)
+* **workflow:** check parallel overlap on validated write-set paths only ([fe4b9c1](https://github.com/dyphn1/Harness-everything/commit/fe4b9c1b9ce17295d9c251000498e537e4e26661)), closes [#440](https://github.com/dyphn1/Harness-everything/issues/440)
+
 ## [1.6.3](https://github.com/dyphn1/Harness-everything/compare/v1.6.2...v1.6.3) (2026-12-04)
 
 ### Bug Fixes
