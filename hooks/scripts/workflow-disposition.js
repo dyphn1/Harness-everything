@@ -87,6 +87,14 @@ function consumer() {
   throw new Error('Fable consumer unavailable');
 }
 
+function stageSpec() {
+  for (const relative of ['../../harness-everything/scripts/stage-spec.js', '../../skills/harness-everything/scripts/stage-spec.js']) {
+    const file = path.resolve(__dirname, relative);
+    if (fs.existsSync(file)) return require(file);
+  }
+  throw new Error('shared stage-spec validator is unavailable');
+}
+
 function stageBindingDisposition(context, args) {
   if (!String(context.workflow.strategy || '').startsWith('fable-')) throw new Error('stage bindings are only available on Fable workflows');
   if (context.workflow.state !== 'running') throw new Error('start the selected Fable workflow before resolving stage bindings');
@@ -166,6 +174,7 @@ function main() {
   if (!sessionId) throw new Error('no active Harness session; pass --session-id explicitly');
   const context = loadWorkflow({ session_id: sessionId });
   const { workflow } = context;
+  let stageSpecResult = null;
   if (!workflow || !OPEN_STATES.has(workflow.state)) throw new Error('no unresolved workflow contract exists for this session');
 
   if (args.command === 'plan') {
@@ -214,14 +223,17 @@ function main() {
     }
 
     const stages = readJson(path.join(context.sessionDir, 'workflow-stages.json'));
-    if (!Array.isArray(stages) || !stages.length) throw new Error('write a non-empty workflow-stages.json stage array at the session path first');
-    if (stages.some(stage => !stage.checkCommand || !stage.passCondition)) throw new Error('every required stage needs an objective checkCommand and passCondition');
-    if (plan.verification?.independent && !stages.some(stage => stage.agent === 'fable-verifier' && stage.writeSet?.length === 0 &&
-        stages.filter(other => other !== stage).every(other => stage.dependsOn?.includes(other.stageId)))) {
-      throw new Error('independent verification requires a read-only fable-verifier stage depending on all other stages');
+    stageSpecResult = stageSpec().validateStageSpec(stages, {
+      ...workflow,
+      workflowPlan: plan,
+      suggestedSkills: workflow.suggestedSkills,
+    });
+    if (!stageSpecResult.ok) {
+      const example = '[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node harness-everything/scripts/verify-gate.js --json","passCondition":"exit 0"}]';
+      throw new Error(`invalid workflow-stages.json: ${stageSpecResult.errors.map(error => error.message).join('; ')}. Minimal valid stage example: ${example}`);
     }
     const run = consumer().prepareRun({
-      routerContract: { workflowPlan: plan }, stages, workspaceRoot: context.root,
+      routerContract: { workflowPlan: plan }, stages: stageSpecResult.stages, workspaceRoot: context.root,
       sessionId, workflowId: workflow.workflowId,
     });
     activatePlan(workflow, plan);
@@ -322,6 +334,7 @@ function main() {
   process.stdout.write(JSON.stringify({
     state: workflow.state, workflowId: workflow.workflowId, runId: workflow.runId,
     revision: workflow.revision, escapes: workflow.escapes,
+    ...(stageSpecResult ? { unavailable: stageSpecResult.unavailable, derived: stageSpecResult.derived } : {}),
     activeStages: match && String(workflow.strategy || '').startsWith('fable-') ? consumer().activeStageBindings(match.runRoot, workflow.escapes) : undefined,
   }) + '\n');
 }
