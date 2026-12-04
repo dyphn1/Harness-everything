@@ -13,6 +13,14 @@ const FABLE_STRATEGIES = new Set([
   'fable-multi-agent-workspace',
 ]);
 
+function sharedStageSpec() {
+  for (const relative of ['../../harness-everything/scripts/stage-spec.js', '../harness-everything/scripts/stage-spec.js', '../../skills/harness-everything/scripts/stage-spec.js']) {
+    const file = path.resolve(__dirname, relative);
+    if (fs.existsSync(file)) return require(file);
+  }
+  throw new Error('shared stage-spec validator is unavailable');
+}
+
 function canonicalPath(value) {
   const resolved = path.resolve(value || process.cwd());
   try { return fs.realpathSync(resolved); } catch (_) { return resolved; }
@@ -168,9 +176,6 @@ function readJson(filePath) {
 function normalizeStage(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('stage must be an object');
   const stageId = sanitizeId(raw.stageId, 'stageId');
-  if (typeof raw.goal !== 'string' || !raw.goal.trim()) throw new Error(`${stageId}: goal is required`);
-  if (typeof raw.agent !== 'string' || !raw.agent.trim()) throw new Error(`${stageId}: agent is required`);
-  if (typeof raw.task !== 'string' || !raw.task.trim()) throw new Error(`${stageId}: task is required`);
   if (!Array.isArray(raw.dependsOn)) throw new Error(`${stageId}: dependsOn must be an array (use [] for a root stage)`);
   if (!Array.isArray(raw.writeSet)) throw new Error(`${stageId}: writeSet must be an array (use [] for read-only)`);
 
@@ -185,9 +190,9 @@ function normalizeStage(raw) {
 
   return {
     stageId,
-    goal: raw.goal.trim(),
-    agent: raw.agent.trim(),
-    task: raw.task.trim(),
+    goal: typeof raw.goal === 'string' && raw.goal.trim() ? raw.goal.trim() : null,
+    agent: typeof raw.agent === 'string' && raw.agent.trim() ? raw.agent.trim() : null,
+    task: typeof raw.task === 'string' && raw.task.trim() ? raw.task.trim() : null,
     inputs: Array.isArray(raw.inputs) ? raw.inputs : [],
     expectedOutputs: Array.isArray(raw.expectedOutputs) ? raw.expectedOutputs : [],
     outputPath: raw.outputPath === undefined ? null : raw.outputPath,
@@ -203,33 +208,10 @@ function normalizeStage(raw) {
   };
 }
 
-function validateStageGraph(stages) {
-  const normalized = stages.map(normalizeStage);
-  const byId = new Map();
-  for (const stage of normalized) {
-    if (byId.has(stage.stageId)) throw new Error(`duplicate stageId: ${stage.stageId}`);
-    byId.set(stage.stageId, stage);
-  }
-
-  for (const stage of normalized) {
-    for (const dependency of stage.dependsOn) {
-      if (dependency === stage.stageId) throw new Error(`${stage.stageId}: stage cannot depend on itself`);
-      if (!byId.has(dependency)) throw new Error(`${stage.stageId}: unresolved dependency ${dependency}`);
-    }
-  }
-
-  const visiting = new Set();
-  const visited = new Set();
-  function visit(stageId) {
-    if (visiting.has(stageId)) throw new Error(`cyclic stage dependency detected at ${stageId}`);
-    if (visited.has(stageId)) return;
-    visiting.add(stageId);
-    for (const dependency of byId.get(stageId).dependsOn) visit(dependency);
-    visiting.delete(stageId);
-    visited.add(stageId);
-  }
-  for (const stage of normalized) visit(stage.stageId);
-  return normalized;
+function validateStageGraph(stages, ctx = {}) {
+  const result = sharedStageSpec().validateStageSpec(stages, ctx);
+  if (!result.ok) throw new Error(JSON.stringify({ ok: result.ok, errors: result.errors, unavailable: result.unavailable, derived: result.derived }));
+  return result.stages.map(normalizeStage);
 }
 
 function pathScopesOverlap(left, right) {
@@ -312,7 +294,7 @@ function atomicWriteJson(filePath, value) {
 
 function prepareRun({ routerContract, stages, workspaceRoot, runId, sessionId = null, workflowId = null }) {
   const plan = validateRouterPlan(routerContract);
-  const normalizedStages = validateStageGraph(stages || []);
+  const normalizedStages = validateStageGraph(stages || [], { strategy: plan.strategy, parallelism: plan.parallelism });
   if (normalizedStages.length === 0) throw new Error('at least one stage contract is required');
 
   const planId = derivePlanId(routerContract);
