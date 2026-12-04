@@ -6,19 +6,38 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const REPORT_WRITER = path.join(__dirname, 'report-writer.js');
-const USAGE = 'Usage: dispatch --runner <codex|opencode|agy> --model <id> --packet <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]';
+const RUNNER_PROFILES_PATH = path.join(__dirname, 'runner-profiles.json');
+const USAGE = [
+  'Usage: dispatch --runner <codex|opencode|agy> --model <id> --packet <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]',
+  '       dispatch explain <codex|opencode|agy> [--json]',
+  '       dispatch lint --runner <codex|opencode|agy> --packet <path> [--json]',
+].join('\n');
 const VALUE_OPTIONS = new Set(['--runner', '--model', '--packet', '--worktree', '--scratch', '--report', '--effort', '--assignment', '--admission-policy']);
 const POOL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-const SUPPORTED_RUNNERS = new Set(['codex', 'opencode', 'agy']);
-const CODEX_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh']);
-const AGY_SETTINGS = '{"permissions":{"allow":["command(*)","read_file(*)"]}}';
+
+function loadRunnerProfiles() {
+  const parsed = JSON.parse(fs.readFileSync(RUNNER_PROFILES_PATH, 'utf8'));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schemaVersion !== 1 || !parsed.runners || typeof parsed.runners !== 'object' || Array.isArray(parsed.runners)) {
+    throw new Error('runner-profiles.json must be an object with schemaVersion 1 and a runners map');
+  }
+  return parsed;
+}
+
+const RUNNER_PROFILES_DATA = loadRunnerProfiles();
+const RUNNER_PROFILES = RUNNER_PROFILES_DATA.runners;
+const SUPPORTED_RUNNERS = new Set(Object.keys(RUNNER_PROFILES));
+const CODEX_EFFORTS = new Set(RUNNER_PROFILES.codex.argv.effortValues);
+const AGY_SETTINGS = typeof RUNNER_PROFILES.agy.argv.settings === 'string'
+  ? RUNNER_PROFILES.agy.argv.settings
+  : JSON.stringify(RUNNER_PROFILES.agy.argv.settings);
 const READINESS_TIMEOUT_MS = 120000;
 const EXECUTION_TIMEOUT_MS = 2700000;
 // I544: one diagnostic-pair recognizer shared by readiness and execution. The captured `error:` line
 // and its `AGY_ERROR` JSON companion must both be present, valid and describe the same supported pool.
 // Advice text, reset value and redacted identifier are deliberately not pinned.
-const AGY_QUOTA_ERROR_LINE = /^error: (Third-party|Individual) quota reached\.\s+.+\s+Resets in .+\.$/;
-const AGY_ERROR_LINE = /^AGY_ERROR: (\{.*\})$/;
+const AGY_QUOTA_SHAPE = RUNNER_PROFILES.agy.quotaShapes;
+const AGY_QUOTA_ERROR_LINE = new RegExp(AGY_QUOTA_SHAPE.errorLineRegex);
+const AGY_ERROR_LINE = new RegExp(AGY_QUOTA_SHAPE.envelopeLineRegex);
 
 // #466 D-gate. Managed mode is entered only by --assignment <sidecar JSON>. C8 owns admission
 // (one runner-profile decision + this registry); the assignment owns which actor runs each gate.
@@ -43,10 +62,9 @@ function isFocusedNodeTest(id) {
   return segments.at(-1).length > 3;
 }
 
-// The single runner-profile decision: codex runs `-s workspace-write` and agy requests `--sandbox`
-// (not treated as an unsandboxed loopback-capable profile). Only opencode is unsandboxed.
+// The single runner-profile decision read from scripts/runner-profiles.json.
 function runnerProfile(runner) {
-  return { sandboxed: runner === 'codex' || runner === 'agy' };
+  return { sandboxed: Boolean(RUNNER_PROFILES[runner]?.sandboxed) };
 }
 
 function gateRequirement(id) {
@@ -367,11 +385,13 @@ function worktreeRelativePath(worktree, target, label) {
 function validateInput(options) {
   const runner = options['--runner'];
   const model = options['--model'];
-  if (!['codex', 'opencode', 'agy'].includes(runner)) fail(10, 'INVALID_INPUT', 'input', '--runner must be codex, opencode, or agy');
+  if (!SUPPORTED_RUNNERS.has(runner)) fail(10, 'INVALID_INPUT', 'input', '--runner must be codex, opencode, or agy');
+  const profile = RUNNER_PROFILES[runner];
   if (!model || !model.trim()) fail(10, 'INVALID_INPUT', 'input', '--model must be a nonempty id');
   const effort = options['--effort'];
-  if (effort !== undefined && runner !== 'codex') fail(10, 'INVALID_INPUT', 'input', '--effort is only supported for codex');
-  if (effort !== undefined && !CODEX_EFFORTS.has(effort)) fail(10, 'INVALID_INPUT', 'input', '--effort must be low, medium, high, or xhigh');
+  const allowedEfforts = Array.isArray(profile.argv?.effortValues) ? new Set(profile.argv.effortValues) : null;
+  if (effort !== undefined && !allowedEfforts) fail(10, 'INVALID_INPUT', 'input', '--effort is only supported for codex');
+  if (effort !== undefined && !allowedEfforts.has(effort)) fail(10, 'INVALID_INPUT', 'input', '--effort must be low, medium, high, or xhigh');
   for (const flag of ['--packet', '--worktree', '--scratch', '--report']) {
     if (!options[flag]) fail(10, 'INVALID_INPUT', 'input', `missing required option: ${flag}`);
   }
@@ -388,8 +408,9 @@ function validateInput(options) {
     fail(10, 'INVALID_INPUT', 'input', '--report parent directory must already exist');
   }
   if (existsOrSymlink(report)) fail(10, 'INVALID_INPUT', 'input', '--report already exists; choose a fresh report path');
-  const packetRelative = runner === 'agy' ? worktreeRelativePath(worktree, packet, '--packet') : undefined;
-  const reportRelative = runner === 'agy' ? worktreeRelativePath(worktree, report, '--report') : undefined;
+  const relativeOnly = Boolean(profile.pathRules?.relativeOnly);
+  const packetRelative = relativeOnly ? worktreeRelativePath(worktree, packet, '--packet') : undefined;
+  const reportRelative = relativeOnly ? worktreeRelativePath(worktree, report, '--report') : undefined;
   const scratch = validateScratch(options['--scratch']);
   const trimmedModel = model.trim();
   const managed = options['--assignment'] !== undefined;
@@ -411,10 +432,12 @@ function response(options, outcome, evidence = evidencePaths, input) {
   };
   const runner = input?.runner ?? options['--runner'];
   const model = input?.model ?? options['--model'];
-  if (runner === 'codex' || runner === 'opencode' || runner === 'agy') result.runner = runner;
+  if (SUPPORTED_RUNNERS.has(runner)) result.runner = runner;
   if (model) result.model = model;
   if (input?.effort) result.effort = input.effort;
-  if (runner === 'agy') result.sandbox = 'requested';
+  if (SUPPORTED_RUNNERS.has(runner) && RUNNER_PROFILES[runner].sandboxStatus) {
+    result.sandbox = RUNNER_PROFILES[runner].sandboxStatus;
+  }
   if (input?.gates) result.gates = input.gates;
   if (input?.admission) {
     result.admission = input.admission.slot !== undefined
@@ -527,13 +550,40 @@ function runChild(command, args, worktree, scratch, logPath, timeout, appendLog 
 }
 
 function runnerArgs(input, prompt, outputPath, timeoutMs = EXECUTION_TIMEOUT_MS, structured = false) {
+  const spec = RUNNER_PROFILES[input.runner].argv;
   if (input.runner === 'codex') {
-    return ['exec', '-m', input.model, ...(input.effort ? ['-c', `model_reasoning_effort="${input.effort}"`] : []), '-s', 'workspace-write', '-C', input.worktree, '-o', outputPath, ...(structured ? ['--json'] : []), prompt];
+    const effortArgs = input.effort
+      ? (spec.effortTemplate || ['-c', 'model_reasoning_effort="{effort}"']).map(arg => arg.replace('{effort}', input.effort))
+      : [];
+    return [
+      spec.subcommand,
+      '-m', input.model,
+      ...effortArgs,
+      ...(spec.sandboxArgs || []),
+      '-C', input.worktree,
+      '-o', outputPath,
+      ...(structured ? (spec.structuredArgs || []) : []),
+      prompt,
+    ];
   }
   if (input.runner === 'agy') {
-    return ['-p', prompt, '--model', input.model, '--mode', 'accept-edits', '--sandbox', '--settings', AGY_SETTINGS, '--print-timeout', `${Math.ceil(timeoutMs / 1000)}s`, ...(structured ? ['--output-format', 'json'] : [])];
+    return [
+      '-p', prompt,
+      '--model', input.model,
+      '--mode', spec.mode,
+      ...(spec.sandboxArgs || []),
+      '--settings', AGY_SETTINGS,
+      '--print-timeout', `${Math.ceil(timeoutMs / 1000)}s`,
+      ...(structured ? (spec.structuredArgs || []) : []),
+    ];
   }
-  return ['run', '--auto', '-m', input.model, ...(structured ? ['--format', 'json'] : []), prompt];
+  return [
+    spec.subcommand,
+    ...(spec.baseArgs || []),
+    '-m', input.model,
+    ...(structured ? (spec.structuredArgs || []) : []),
+    prompt,
+  ];
 }
 
 function tokenCount(value) {
@@ -605,16 +655,11 @@ function measuredTokenUsage(runner, output) {
   return { totalTokens, ...(totalTokens > 30_000_000 ? { mark: 'OVER-BUDGET' } : {}) };
 }
 
-const READINESS_DIAGNOSTICS = {
-  codex: [
-    { line: 'ERROR: Provider request failed with HTTP 429: {"status":429,"title":"Too Many Requests"}', code: 'RUNNER_RATE_LIMITED', message: 'Reduce concurrency on the affected key or retry later.' },
-    { line: 'ERROR: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go', code: 'RUNNER_QUOTA', message: 'Select an authorized runner or model with available quota.' },
-  ],
-  opencode: [
-    { line: 'Error: Provider request failed with HTTP 429: {"status":429,"title":"Too Many Requests"}', code: 'RUNNER_RATE_LIMITED', message: 'Reduce concurrency on the affected key or retry later.' },
-    { line: 'Error: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go', code: 'RUNNER_QUOTA', message: 'Select an authorized runner or model with available quota.' },
-  ],
-};
+const READINESS_DIAGNOSTICS = Object.fromEntries(
+  Object.entries(RUNNER_PROFILES)
+    .filter(([, profile]) => Array.isArray(profile.quotaShapes?.stderrLines))
+    .map(([name, profile]) => [name, profile.quotaShapes.stderrLines]),
+);
 
 // A Harness host appends one hidden turn-label line to every final message (docs/routing.md).
 function withoutHostLabel(text) {
@@ -636,7 +681,7 @@ function stripAnsi(text) {
 }
 
 function agyQuotaDiagnostic(result) {
-  if (result.status !== 3 || result.signal || result.error) return null;
+  if (result.status !== AGY_QUOTA_SHAPE.exitCode || result.signal || result.error) return null;
   const lines = stripAnsi(result.stderr).split(/\r?\n/);
   const errors = lines.filter(line => AGY_QUOTA_ERROR_LINE.test(line));
   const envelopes = lines.filter(line => line.startsWith('AGY_ERROR:'));
@@ -648,9 +693,9 @@ function agyQuotaDiagnostic(result) {
   } catch {
     return null;
   }
-  if (!isPlainObject(payload) || payload.status !== 'RESOURCE_EXHAUSTED' || payload.error_code !== 429) return null;
+  if (!isPlainObject(payload) || payload.status !== AGY_QUOTA_SHAPE.envelopeStatus || payload.error_code !== AGY_QUOTA_SHAPE.envelopeErrorCode) return null;
   if (typeof payload.short_error !== 'string' || !payload.short_error.includes(`${pool} quota reached.`)) return null;
-  return { code: 'RUNNER_QUOTA', message: 'Select an authorized runner or model with available quota.' };
+  return { code: AGY_QUOTA_SHAPE.code, message: AGY_QUOTA_SHAPE.message };
 }
 
 function readinessDiagnostic(runner, result) {
@@ -820,8 +865,360 @@ async function execute(input, options) {
   }, evidencePaths, input);
 }
 
+function formatExplainHuman(runner, profile) {
+  const lines = [
+    `Runner profile: ${runner} (schemaVersion ${RUNNER_PROFILES_DATA.schemaVersion})`,
+    `Sandboxed: ${profile.sandboxed ? 'yes' : 'no'}${profile.sandboxStatus ? ` (${profile.sandboxStatus})` : ''}`,
+    `Network: ${profile.network ? 'yes' : 'no'}`,
+    `Command: ${profile.argv.command} ${(profile.argv.template || []).join(' ')}`,
+    `Stdin: ${profile.argv.stdin}`,
+    `Writable roots: ${profile.writableRoots}`,
+    `Cannot write: ${profile.cannotWrite.length ? profile.cannotWrite.join(', ') : '(none)'}`,
+    `Report mode: ${profile.reportMode.mode} — ${profile.reportMode.summary}`,
+    `Path rules: ${profile.pathRules.relativeOnly ? 'relative-only' : 'relative-or-absolute'} — ${profile.pathRules.summary}`,
+    `Concurrency: ${profile.concurrency.maxPerKey !== null ? `max ${profile.concurrency.maxPerKey} per key` : 'unbounded by fixed constant'} — ${profile.concurrency.note}`,
+  ];
+  if (Array.isArray(profile.quotaShapes?.stderrLines)) {
+    lines.push('Quota shapes:');
+    for (const shape of profile.quotaShapes.stderrLines) {
+      lines.push(`  - [${shape.code}] ${shape.line}`);
+    }
+  } else if (profile.quotaShapes?.errorLineRegex) {
+    lines.push('Quota shapes:');
+    lines.push(`  - [${profile.quotaShapes.code}] exit ${profile.quotaShapes.exitCode}, error regex: ${profile.quotaShapes.errorLineRegex}`);
+    lines.push(`  - envelope regex: ${profile.quotaShapes.envelopeLineRegex} (status=${profile.quotaShapes.envelopeStatus}, error_code=${profile.quotaShapes.envelopeErrorCode})`);
+  }
+  if (Array.isArray(profile.notes) && profile.notes.length) {
+    lines.push('Notes:');
+    for (const note of profile.notes) lines.push(`  - ${note}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function emitSubcommandError(subcommand, jsonMode, message) {
+  if (jsonMode) {
+    process.stdout.write(`${JSON.stringify({ ok: false, code: 'INVALID_INPUT', phase: subcommand, message })}\n`);
+  } else {
+    process.stderr.write(`dispatch ${subcommand}: ${message}\n`);
+  }
+  process.exitCode = 2;
+}
+
+function runExplain(args) {
+  let jsonMode = false;
+  let helpMode = false;
+  let runner = null;
+  for (const arg of args) {
+    if (arg === '--json') {
+      if (jsonMode) return emitSubcommandError('explain', true, 'duplicate option: --json');
+      jsonMode = true;
+    } else if (arg === '--help') {
+      helpMode = true;
+    } else if (arg.startsWith('--')) {
+      return emitSubcommandError('explain', args.includes('--json'), `unknown option: ${arg}`);
+    } else if (runner === null) {
+      runner = arg;
+    } else {
+      return emitSubcommandError('explain', args.includes('--json'), `unexpected argument: ${arg}`);
+    }
+  }
+  if (helpMode) {
+    const usage = 'Usage: dispatch explain <codex|opencode|agy> [--json]';
+    if (jsonMode) process.stdout.write(`${JSON.stringify({ ok: true, code: 'HELP', phase: 'explain', message: usage })}\n`);
+    else process.stdout.write(`${usage}\n`);
+    process.exitCode = 0;
+    return;
+  }
+  if (!runner) return emitSubcommandError('explain', jsonMode, 'missing required runner argument (<codex|opencode|agy>)');
+  if (!SUPPORTED_RUNNERS.has(runner)) {
+    return emitSubcommandError('explain', jsonMode, `unknown runner "${runner}"; expected one of: ${[...SUPPORTED_RUNNERS].join(', ')}`);
+  }
+  const profile = RUNNER_PROFILES[runner];
+  if (jsonMode) {
+    process.stdout.write(`${JSON.stringify({ schemaVersion: RUNNER_PROFILES_DATA.schemaVersion, runner, ...profile }, null, 2)}\n`);
+  } else {
+    process.stdout.write(formatExplainHuman(runner, profile));
+  }
+  process.exitCode = 0;
+}
+
+const CLAUSE_NEGATION = /\b(?:do\s+not|don't|never|must\s+not|mustn't|should\s+not|shouldn't|cannot|can't|no|not|without|skip|avoid|forbid(?:den)?|prohibit(?:ed)?|disallow(?:ed)?|exclud(?:e|ing|ed)|omit(?:ted)?|absent)\b/i;
+const COORDINATOR_DELEGATION = /\b(?:coordinator\s+(?:runs?|will\s+run|executes?|handles?)|(?:run|executed|handled)\s+by\s+(?:the\s+)?coordinator|outside\s+the\s+sandbox)\b/i;
+const REPORT_CLI_WRITE_RE = /\b(?:npm\s+run\s+(?:--silent\s+)?report\s+--\s+write|(?:node\s+)?(?:scripts\/)?report-writer\.js\s+write)\b/i;
+const REPORT_FILE_WRITE_RE = /\b(?:write|save|create|output|emit|put|redirect|append|overwrite|generate)\b[^\n()]*?(?:\.w\/[\w./-]*report[\w.-]*\.md|\breport\.md\b|\breport\s+file\b)/i;
+const REPORT_PATH_RE = /(?:\.w\/[\w./-]*report[\w.-]*\.md|\breport\.md\b)/i;
+const VERIFY_ALL_RE = /\b(?:verify:all|scripts\/verify-all\.js)\b/i;
+const NETWORK_CMD_RE = /\b(?:gh\s+(?:pr|issue|run|api|release|repo|auth|gist|workflow|search)\b|(?:curl|wget)\s+\S|git\s+(?:fetch|pull|push)\b|git\s+clone\s+https?:\/\/|npm\s+(?:ci|install|publish)\b|pip3?\s+install\b)/i;
+const NETWORK_PHRASE_RE = /\b(?:run|use|call|invoke|execute|require[sd]?|needs?)\b[^,\n()]*?\b(?:gh\b|network(?:\s+access)?)\b/i;
+const WRITE_VERB_RE = /\b(?:edit|write|modify|update|create|delete|remove|touch|change|add|append|overwrite|mutate|regenerate|sync)\b/i;
+const POSIX_KNOWN_ABS_RE = /(?:^|[\s`'"(=,\[:])(\/(?:Users|home|tmp|var|etc|opt|usr|private|mnt|Volumes|root|srv|workspace)\b(?:\/[^\s`'"<>|),;]*)*)/;
+const POSIX_MULTI_ABS_RE = /(?:^|[\s`'"(=,\[:])(\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?:\/[^\s`'"<>|),;]*)*)/;
+const WIN_ABS_RE = /(?:^|[\s`'"(=,\[:])([A-Za-z]:[\\\/][^\s`'"<>|),;]+)/;
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function splitClauses(text) {
+  return text.split(/(?:\.(?:\s+|$)|[;—]|\s+-\s+|\(|\))/).filter(Boolean);
+}
+
+function prefixNegated(clause, matchIndex) {
+  return CLAUSE_NEGATION.test(clause.slice(0, matchIndex));
+}
+
+function stripUrlsAndTags(text) {
+  return text
+    .replace(/[a-z][a-z0-9+.-]*:\/\/[^\s`'"<>)]+/gi, ' ')
+    .replace(/<\/?[a-z][^>]*>/gi, ' ');
+}
+
+function findAbsolutePath(rawLine) {
+  const cleaned = stripUrlsAndTags(rawLine);
+  for (const regex of [POSIX_KNOWN_ABS_RE, POSIX_MULTI_ABS_RE, WIN_ABS_RE]) {
+    const match = regex.exec(cleaned);
+    if (match && match[1] && match[1] !== '/dev/null') return match[1];
+  }
+  return null;
+}
+
+function lintPacket(runner, packetText) {
+  const profile = RUNNER_PROFILES[runner];
+  const findings = [];
+  const lines = packetText.split(/\r?\n/);
+  const cannotWritePrefixes = (profile.cannotWrite || [])
+    .map(glob => glob.replace(/\*+$/, '').replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  let inWriteSet = false;
+  let inOutOfScope = false;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i];
+    const lineNo = i + 1;
+    const trimmed = rawLine.trim();
+    const headingMatch = /^#{1,6}\s+(.+)$/.exec(trimmed);
+    if (headingMatch) {
+      const title = headingMatch[1].trim();
+      inWriteSet = /^write[\s-]?set\b/i.test(title);
+      inOutOfScope = /^out\s+of\s+scope\b/i.test(title);
+      continue;
+    }
+    if (!trimmed) continue;
+
+    const lineOutOfScope = inOutOfScope || /^out\s+of\s+scope\s*:/i.test(trimmed);
+    const plain = rawLine.replace(/`/g, '');
+    const clauses = splitClauses(plain);
+    const excerpt = trimmed.slice(0, 160);
+
+    // 1. REPORT_SELF_WRITE (when runner profile forbids worker self-writing the report)
+    if (!lineOutOfScope && profile.reportMode && profile.reportMode.workerWritesReport === false) {
+      let reportHit = false;
+      for (const clause of clauses) {
+        const cliMatch = REPORT_CLI_WRITE_RE.exec(clause);
+        if (cliMatch && !prefixNegated(clause, cliMatch.index)) {
+          reportHit = true;
+          break;
+        }
+        const writeMatch = REPORT_FILE_WRITE_RE.exec(clause);
+        if (writeMatch && !prefixNegated(clause, writeMatch.index)) {
+          reportHit = true;
+          break;
+        }
+        if (inWriteSet) {
+          const pathMatch = REPORT_PATH_RE.exec(clause);
+          if (pathMatch && !prefixNegated(clause, pathMatch.index)) {
+            reportHit = true;
+            break;
+          }
+        }
+      }
+      if (reportHit) {
+        findings.push({
+          code: 'REPORT_SELF_WRITE',
+          line: lineNo,
+          excerpt,
+          message: `${runner} must not write the report file (${profile.reportMode.summary}).`,
+        });
+      }
+    }
+
+    // 2. ABSOLUTE_PATH (when runner profile requires relative paths only)
+    if (profile.pathRules?.relativeOnly) {
+      const absPath = findAbsolutePath(rawLine);
+      if (absPath) {
+        findings.push({
+          code: 'ABSOLUTE_PATH',
+          line: lineNo,
+          excerpt,
+          message: `${runner} requires relative paths only; found absolute path "${absPath}".`,
+        });
+      }
+    }
+
+    // 3. PROTECTED_WRITE (when runner profile declares cannotWrite paths)
+    if (!lineOutOfScope && cannotWritePrefixes.length) {
+      const writeSetInline = /^write[\s-]?set\s*:/i.test(trimmed);
+      for (const prefix of cannotWritePrefixes) {
+        const prefixRe = new RegExp(`(?:^|[\\s'"(,/])${escapeRegex(prefix)}(?:\\/|\\b)`, 'i');
+        let protectedHit = false;
+        for (const clause of clauses) {
+          const match = prefixRe.exec(clause);
+          if (!match) continue;
+          if (inWriteSet || writeSetInline) {
+            if (!prefixNegated(clause, match.index)) {
+              protectedHit = true;
+              break;
+            }
+          } else {
+            const before = clause.slice(0, match.index);
+            const verbMatch = WRITE_VERB_RE.exec(before);
+            if (verbMatch && !prefixNegated(clause, verbMatch.index)) {
+              protectedHit = true;
+              break;
+            }
+          }
+        }
+        if (protectedHit) {
+          findings.push({
+            code: 'PROTECTED_WRITE',
+            line: lineNo,
+            excerpt,
+            message: `${runner} cannot write protected path "${prefix}/" (cannotWrite: ${profile.cannotWrite.join(', ')}).`,
+          });
+          break;
+        }
+      }
+    }
+
+    // 4. NETWORK_REQUIRED (when runner profile has network: false)
+    if (!lineOutOfScope && profile.network === false) {
+      let networkHit = false;
+      for (const clause of clauses) {
+        const cmdMatch = NETWORK_CMD_RE.exec(clause);
+        if (cmdMatch && !prefixNegated(clause, cmdMatch.index)) {
+          networkHit = true;
+          break;
+        }
+        const phraseMatch = NETWORK_PHRASE_RE.exec(clause);
+        if (phraseMatch && !prefixNegated(clause, phraseMatch.index)) {
+          networkHit = true;
+          break;
+        }
+      }
+      if (networkHit) {
+        findings.push({
+          code: 'NETWORK_REQUIRED',
+          line: lineNo,
+          excerpt,
+          message: `${runner} runs without network access; remove gh/network requirements or run them from the coordinator.`,
+        });
+      }
+    }
+
+    // 5. VERIFY_ALL_IN_SANDBOX (when runner profile is sandboxed)
+    if (!lineOutOfScope && profile.sandboxed) {
+      let verifyAllHit = false;
+      for (const clause of clauses) {
+        const match = VERIFY_ALL_RE.exec(clause);
+        if (!match) continue;
+        if (prefixNegated(clause, match.index)) continue;
+        if (COORDINATOR_DELEGATION.test(clause)) continue;
+        verifyAllHit = true;
+        break;
+      }
+      if (verifyAllHit) {
+        findings.push({
+          code: 'VERIFY_ALL_IN_SANDBOX',
+          line: lineNo,
+          excerpt,
+          message: `${runner} runs sandboxed and cannot run verify:all (loopback EPERM / timeout); assign verify:all to the coordinator.`,
+        });
+      }
+    }
+  }
+
+  return findings;
+}
+
+function runLint(args) {
+  let jsonMode = false;
+  let helpMode = false;
+  let runner;
+  let packetArg;
+  const hasJson = args.includes('--json');
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--json') {
+      if (jsonMode) return emitSubcommandError('lint', true, 'duplicate option: --json');
+      jsonMode = true;
+    } else if (arg === '--help') {
+      helpMode = true;
+    } else if (arg === '--runner' || arg === '--packet') {
+      if ((arg === '--runner' && runner !== undefined) || (arg === '--packet' && packetArg !== undefined)) {
+        return emitSubcommandError('lint', hasJson, `duplicate option: ${arg}`);
+      }
+      const value = args[i + 1];
+      if (!value || value.startsWith('--')) return emitSubcommandError('lint', hasJson, `missing value for ${arg}`);
+      if (arg === '--runner') runner = value;
+      else packetArg = value;
+      i += 1;
+    } else {
+      return emitSubcommandError('lint', hasJson, `unknown option: ${arg}`);
+    }
+  }
+
+  if (helpMode) {
+    const usage = 'Usage: dispatch lint --runner <codex|opencode|agy> --packet <path> [--json]';
+    if (jsonMode) process.stdout.write(`${JSON.stringify({ ok: true, code: 'HELP', phase: 'lint', message: usage })}\n`);
+    else process.stdout.write(`${usage}\n`);
+    process.exitCode = 0;
+    return;
+  }
+
+  if (!runner) return emitSubcommandError('lint', jsonMode, 'missing required option: --runner');
+  if (!SUPPORTED_RUNNERS.has(runner)) {
+    return emitSubcommandError('lint', jsonMode, `unknown runner "${runner}"; expected one of: ${[...SUPPORTED_RUNNERS].join(', ')}`);
+  }
+  if (!packetArg) return emitSubcommandError('lint', jsonMode, 'missing required option: --packet');
+
+  const packetPath = path.resolve(packetArg);
+  let packetText;
+  try {
+    if (!fs.statSync(packetPath).isFile()) {
+      return emitSubcommandError('lint', jsonMode, `--packet must name an existing file: ${packetArg}`);
+    }
+    packetText = fs.readFileSync(packetPath, 'utf8');
+  } catch (cause) {
+    return emitSubcommandError('lint', jsonMode, `--packet cannot be read (${cause.code || 'error'}): ${packetArg}`);
+  }
+
+  const findings = lintPacket(runner, packetText);
+  if (jsonMode) {
+    process.stdout.write(`${JSON.stringify({ ok: findings.length === 0, runner, packet: packetArg, findings }, null, 2)}\n`);
+  } else if (findings.length === 0) {
+    process.stdout.write(`dispatch lint: OK (${runner}, 0 findings)\n`);
+  } else {
+    const lines = [`dispatch lint: ${findings.length} finding(s) for ${runner} in ${packetArg}:`];
+    for (const f of findings) {
+      lines.push(`  line ${f.line}: [${f.code}] ${f.message}`);
+    }
+    process.stdout.write(`${lines.join('\n')}\n`);
+  }
+  process.exitCode = findings.length === 0 ? 0 : 1;
+}
+
 async function main() {
   const argv = process.argv.slice(2);
+  if (argv[0] === 'explain') {
+    runExplain(argv.slice(1));
+    return;
+  }
+  if (argv[0] === 'lint') {
+    runLint(argv.slice(1));
+    return;
+  }
   const jsonRequested = argv.includes('--json');
   let options = { '--json': jsonRequested };
   let input;
