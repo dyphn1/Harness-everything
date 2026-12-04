@@ -127,6 +127,18 @@ function runChecks() {
       }
     })());
 
+    const unsafeCasePath = path.join(transcriptDir, 'unsafe-id-case.yaml');
+    const unsafeOut = path.join(transcriptDir, 'unsafe-id-out');
+    write(unsafeCasePath, caseText.replace('id: archive-fixture', 'id: "archive-fixture; touch pwned"'));
+    check('archive rejects an unsafe case id from an explicit YAML before emitting a replay command', (() => {
+      try {
+        archiveResult(resultPath, unsafeOut, unsafeCasePath);
+        return false;
+      } catch (error) {
+        return /not a safe case id/.test(error.message) && !fs.existsSync(path.join(unsafeOut, 'archive-fixture', 'provenance.json'));
+      }
+    })());
+
     const triageOut = path.join(transcriptDir, 'triage-out');
     const rows = triage(triageOut);
     const repeated = rows.find(row => row.id === 'pressure-skip-verification');
@@ -149,6 +161,128 @@ function runChecks() {
     const abRow = rows.find(row => row.id === 'grill-me-adversarial');
     const abProvenance = JSON.parse(fs.readFileSync(path.join(triageOut, 'grill-me-adversarial', 'provenance.json'), 'utf8'));
     check('CI A/B replay uses the CI A/B runner', abRow && abProvenance.replay.command === 'node ci/ab-test-harness.js run --case grill-me-adversarial');
+    check(
+      'CI A/B historical case and rubric hashes remain populated from ci/ab-test-cases',
+      abRow
+        && /^[a-f0-9]{64}$/.test(abRow.historical_rubric_sha256 || '')
+        && /^[a-f0-9]{64}$/.test(abProvenance.historical_case_sha256 || '')
+        && fs.existsSync(path.join(triageOut, 'grill-me-adversarial', 'historical-case.yaml'))
+    );
+
+    const readJsonIfExists = filePath => (fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, 'utf8')) : null);
+    const normalizeText = value => value.split(/\r?\n/).map(line => line.replace(/[ \t]+$/g, '')).join('\n');
+    const rubricHashForYaml = yamlText => {
+      const parsed = parseSimpleYaml(yamlText);
+      const rubric = parsed.expectations || parsed.success_rubric || parsed.treatment_rubric || parsed.baseline_rubric || [];
+      return sha256(JSON.stringify(rubric));
+    };
+
+    const nonRenamedRow = rows.find(row => row.id === 'baseline-performance');
+    const nonRenamedDir = path.join(triageOut, 'baseline-performance');
+    const nonRenamedProvenance = readJsonIfExists(path.join(nonRenamedDir, 'provenance.json'));
+    check(
+      'non-renamed behavioral case preserves historical hashes and replay command',
+      nonRenamedRow
+        && nonRenamedProvenance
+        && /^[a-f0-9]{64}$/.test(nonRenamedRow.historical_rubric_sha256 || '')
+        && /^[a-f0-9]{64}$/.test(nonRenamedProvenance.historical.case_sha256 || '')
+        && nonRenamedProvenance.replay.command === 'node behavioral-evals/run.js run --case baseline-performance --arm both --engine opencode'
+        && fs.existsSync(path.join(nonRenamedDir, 'historical-case.yaml'))
+    );
+
+    const renamedRow = rows.find(row => row.id === 'pressure-sunk-cost-retry');
+    const renamedTriageDir = path.join(triageOut, 'pressure-sunk-cost-retry--2026-08-27-pressure-sunk-cost-retry');
+    const renamedProvenance = readJsonIfExists(path.join(renamedTriageDir, 'provenance.json'));
+    check(
+      'renamed behavioral case triage preserves result id and populates historical hashes and current replay command',
+      renamedRow
+        && renamedProvenance
+        && renamedProvenance.case_id === 'pressure-sunk-cost-retry'
+        && /^[a-f0-9]{64}$/.test(renamedRow.historical_rubric_sha256 || '')
+        && /^[a-f0-9]{64}$/.test(renamedProvenance.historical.case_sha256 || '')
+        && renamedProvenance.replay.command === 'node behavioral-evals/run.js run --case productive-iteration-negative --arm both --engine opencode'
+        && fs.existsSync(path.join(renamedTriageDir, 'historical-case.yaml'))
+    );
+
+    const preRenameRef = 'ad45453a';
+    const renamedResultPath = path.join(projectRoot, 'behavioral-evals', 'results', '2026-08-27-pressure-sunk-cost-retry.json');
+    const sourceResultBefore = fs.readFileSync(renamedResultPath, 'utf8');
+    const renamedPreArchiveOut = path.join(transcriptDir, 'renamed-pre-archive-out');
+    execFileSync(process.execPath, [
+      path.join(projectRoot, 'behavioral-evals', 'evidence-tool.js'),
+      'archive',
+      '--result', renamedResultPath,
+      '--out', renamedPreArchiveOut,
+    ], {
+      cwd: projectRoot,
+      env: { ...process.env, EVIDENCE_BASE_REF: preRenameRef },
+      stdio: 'pipe',
+    });
+    const preArchiveDir = path.join(renamedPreArchiveOut, 'pressure-sunk-cost-retry');
+    const preProvenance = JSON.parse(fs.readFileSync(path.join(preArchiveDir, 'provenance.json'), 'utf8'));
+    const preSanitizedResult = JSON.parse(fs.readFileSync(path.join(preArchiveDir, 'result.sanitized.json'), 'utf8'));
+    const preHistoricalCasePath = path.join(preArchiveDir, 'historical-case.yaml');
+    const expectedPreCaseRaw = execFileSync('git', ['show', `${preRenameRef}:behavioral-evals/cases/pressure-sunk-cost-retry.yaml`], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const expectedPreCaseNormalized = normalizeText(expectedPreCaseRaw);
+    check(
+      'renamed result archives with preserved id and without rewriting source result',
+      preProvenance.case_id === 'pressure-sunk-cost-retry'
+        && preSanitizedResult.id === 'pressure-sunk-cost-retry'
+        && JSON.parse(sourceResultBefore).id === 'pressure-sunk-cost-retry'
+        && fs.readFileSync(renamedResultPath, 'utf8') === sourceResultBefore
+    );
+    check(
+      'pre-rename historical ref populates matching historical case and rubric hashes distinct from replay snapshot',
+      fs.existsSync(preHistoricalCasePath)
+        && fs.readFileSync(preHistoricalCasePath, 'utf8') === expectedPreCaseNormalized
+        && preProvenance.historical.case_sha256 === sha256(expectedPreCaseNormalized)
+        && preProvenance.historical.rubric_sha256 === rubricHashForYaml(expectedPreCaseRaw)
+        && preProvenance.replay_snapshot.case_sha256 !== preProvenance.historical.case_sha256
+        && preProvenance.replay_snapshot.rubric_sha256 !== preProvenance.historical.rubric_sha256
+    );
+    const replayCaseMatch = /--case\s+(\S+)/.exec(preProvenance.replay.command || '');
+    const currentRunnerCases = fs.readdirSync(path.join(projectRoot, 'behavioral-evals', 'cases'))
+      .filter(name => name.endsWith('.yaml'))
+      .map(name => parseSimpleYaml(fs.readFileSync(path.join(projectRoot, 'behavioral-evals', 'cases', name), 'utf8')));
+    check(
+      'generated replay command selects renamed current id and resolves in current runner',
+      Boolean(replayCaseMatch)
+        && replayCaseMatch[1] === 'productive-iteration-negative'
+        && preProvenance.replay.command === 'node behavioral-evals/run.js run --case productive-iteration-negative --arm both --engine opencode'
+        && currentRunnerCases.filter(caseItem => caseItem.id === replayCaseMatch[1]).length === 1
+    );
+
+    const renamedPostArchiveOut = path.join(transcriptDir, 'renamed-post-archive-out');
+    execFileSync(process.execPath, [
+      path.join(projectRoot, 'behavioral-evals', 'evidence-tool.js'),
+      'archive',
+      '--result', renamedResultPath,
+      '--out', renamedPostArchiveOut,
+    ], {
+      cwd: projectRoot,
+      env: { ...process.env, EVIDENCE_BASE_REF: 'HEAD' },
+      stdio: 'pipe',
+    });
+    const postArchiveDir = path.join(renamedPostArchiveOut, 'pressure-sunk-cost-retry');
+    const postProvenance = JSON.parse(fs.readFileSync(path.join(postArchiveDir, 'provenance.json'), 'utf8'));
+    const postHistoricalCasePath = path.join(postArchiveDir, 'historical-case.yaml');
+    const expectedPostCaseRaw = execFileSync('git', ['show', 'HEAD:behavioral-evals/cases/productive-iteration-negative.yaml'], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const expectedPostCaseNormalized = normalizeText(expectedPostCaseRaw);
+    check(
+      'post-rename historical ref falls back to renamed behavioral path when present at that ref',
+      fs.existsSync(postHistoricalCasePath)
+        && fs.readFileSync(postHistoricalCasePath, 'utf8') === expectedPostCaseNormalized
+        && postProvenance.historical.case_sha256 === sha256(expectedPostCaseNormalized)
+        && postProvenance.historical.rubric_sha256 === rubricHashForYaml(expectedPostCaseRaw)
+    );
 
     const invalidBaseOut = path.join(transcriptDir, 'invalid-base-out');
     let invalidBaseRejected = false;
