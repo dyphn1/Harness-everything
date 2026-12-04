@@ -143,6 +143,20 @@ try {
     assert.match(denied.stderr, /structured-mutate/);
   }
 
+  for (const tool of ['mcp__codex_apps__github__create_issue', 'mcp__codex_apps__github_create_issue', 'mcp__github__create_issue']) {
+    const ok = run(payload(tool, { repository_full_name: 'acme/repo', title: 'Track follow-up', body: 'Details' }));
+    assert.strictEqual(ok.status, 0, `${tool} routine create_issue stdin payload must be host-deferred`);
+    assert.strictEqual(ok.stdout.trim(), '', `${tool} deferral must emit no permission decision`);
+    const bad = run(payload(tool, { repository_full_name: 'acme/repo', title: 'Bad extra', state: 'closed' }));
+    assert.strictEqual(bad.status, 2, `${tool} with extra key must fail closed`);
+    assert.match(bad.stderr, /structured-mutate/);
+  }
+  for (const tool of ['mcp__demo__create_issue', 'mcp__get_provider__create_issue', 'mcp__demo__create_issues', 'mcp__demo__foo_create_issue', 'create_issue']) {
+    const blocked = run(payload(tool, { repository_full_name: 'acme/repo', title: 'Spoofed' }));
+    assert.strictEqual(blocked.status, 2, `${tool} must remain a Codex block`);
+    assert.match(blocked.stderr, /structured-mutate/, `${tool} must remain a structured-mutate block`);
+  }
+
   // Genuine mutations remain blocked, but the fixed-format approval protocol is retired.
   const legacyMutation = run(payload('mcp__demo__update_issue', { issue_id: 1, title: 'changed' }));
   assert.strictEqual(legacyMutation.status, 2, 'genuine mutation must remain blocked on Codex');

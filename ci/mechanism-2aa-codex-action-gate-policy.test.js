@@ -174,6 +174,9 @@ try {
       ['mcp__codex_apps__github_update_issue', {
         repository_full_name: 'dyphn1/Harness-everything', issue_number: 502, state: 'closed', state_reason: 'completed',
       }, 'routine-issue-completed-close', 'failure'],
+      ['mcp__codex_apps__github__create_issue', {
+        repository_full_name: 'dyphn1/Harness-everything', title: 'private issue title fixture', body: 'private issue body fixture',
+      }, 'routine-issue-create', 'success'],
     ]) {
       const candidate = {
         ...payload('', { toolUseId: `${gateName}-${expectedRule}`, turnId: 'issue-turn' }),
@@ -194,10 +197,28 @@ try {
       assert.strictEqual(pre.record.commandHash, hash);
       assert.strictEqual(pre.record.actionDescriptor.payloadHash, hash);
       assert.ok(!JSON.stringify(pre.record).includes('private issue comment fixture'));
+      assert.ok(!JSON.stringify(pre.record).includes('private issue title fixture'));
+      assert.ok(!JSON.stringify(pre.record).includes('private issue body fixture'));
       const post = gate.finalizeExecution(candidate, outcome, { sessionDir });
       assert.strictEqual(post.record.disposition, 'executed');
       assert.strictEqual(post.record.executionOutcome, outcome);
       assert.strictEqual(post.record.commandHash, hash);
+    }
+    for (const unknownTool of ['mcp__demo__create_issue', 'mcp__get_provider__create_issue']) {
+      const unknownCandidate = {
+        ...payload('', { toolUseId: `${gateName}-unknown-${unknownTool}`, turnId: 'issue-turn' }),
+        tool_name: unknownTool,
+        tool_input: {
+          repository_full_name: 'dyphn1/Harness-everything',
+          title: 'private unknown provider title',
+        },
+      };
+      const blocked = gate.evaluatePreToolUse(unknownCandidate, { host: 'codex', sessionDir, ruleTable: table });
+      assert.strictEqual(blocked.kind, 'block', `${gateName} ${unknownTool} must stay gated`);
+      assert.strictEqual(blocked.exitCode, 2);
+      assert.strictEqual(blocked.rule.id, 'structured-mutate');
+      assert.strictEqual(blocked.record.actionDescriptor.action, 'mutate');
+      assert.strictEqual(blocked.record.actionDescriptor.classification, 'gated');
     }
   }
   const metadataEntry = preAdapter.processPayload({
