@@ -11,7 +11,112 @@ const { prepareRun } = require(path.join(__dirname, '..', 'fable-mode', 'scripts
 
 const ROOT = path.resolve(__dirname, '..');
 const CLI = path.join(ROOT, 'harness-everything', 'scripts', 'stage-spec.js');
-const { deriveStageDefaults, validateStageSpec } = require(path.join(ROOT, 'harness-everything', 'scripts', 'stage-spec.js'));
+const STAGE_SPEC = process.env.STAGE_SPEC_PATH || path.join(ROOT, 'harness-everything', 'scripts', 'stage-spec.js');
+const CANONICAL_STAGE_SPEC = path.join(ROOT, 'harness-everything', 'scripts', 'stage-spec.js');
+const stageSpec = require(STAGE_SPEC);
+if (STAGE_SPEC !== CANONICAL_STAGE_SPEC) {
+  require.cache[require.resolve(CANONICAL_STAGE_SPEC)] = { exports: stageSpec };
+}
+const { deriveStageDefaults, validateStageSpec } = stageSpec;
+
+function parallelRouterContract(independent = false) {
+  const routerContract = buildRouterContract({
+    routingStatus: 'ok',
+    recommendedTier: 'Tier 3 (Macro Task)',
+    rationale: 'stage spec parallel validation fixture',
+    reasonCodes: ['macro-scope-signal'],
+    signals: { macroScope: true, dependentStages: true },
+  });
+  routerContract.workflowPlan.strategy = 'fable-parallel';
+  routerContract.workflowPlan.strategySelection = 'selected';
+  routerContract.workflowPlan.parallelism = { allowed: true };
+  routerContract.workflowPlan.verification = { independent };
+  return routerContract;
+}
+
+function stage(stageId, writeSet, dependsOn = []) {
+  return {
+    stageId,
+    goal: `goal ${stageId}`,
+    task: `task ${stageId}`,
+    agent: 'worker',
+    dependsOn,
+    writeSet,
+    passCondition: 'done',
+  };
+}
+
+function checkParallelCase(label, stages, expected, options = {}) {
+  const independent = Boolean(options.independent);
+  check(`${label}: validateStageSpec`, () => {
+    let result;
+    assert.doesNotThrow(() => { result = validateStageSpec(stages, { strategy: 'fable-parallel', parallelism: { allowed: true }, verification: { independent } }); });
+    assert.strictEqual(result.ok, expected.ok);
+    for (const field of expected.fields || []) assert(result.errors.some(error => error.field === field), `missing ${field} error: ${JSON.stringify(result.errors)}`);
+    if (expected.noOverlap) assert(!result.errors.some(error => /parallel write-set overlap/.test(error.message)), JSON.stringify(result.errors));
+    if (expected.overlap) assert(result.errors.some(error => /parallel write-set overlap/.test(error.message)), JSON.stringify(result.errors));
+  });
+
+  check(`${label}: parallel-enabled CLI fixture`, () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-spec-parallel-cli-'));
+    const previousStateHome = process.env.HARNESS_STATE_HOME;
+    const workspace = path.join(temp, 'workspace');
+    const stateHome = path.join(temp, 'state-home');
+    const sessionId = 'parallel-stage-spec-fixture';
+    fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
+    process.env.HARNESS_STATE_HOME = stateHome;
+    try {
+      const identity = require(path.join(ROOT, 'scripts', 'lib', 'workspace.js')).resolveWorkspaceIdentity({ cwd: workspace, session_id: sessionId });
+      const sessionDir = path.join(identity.stateDir, 'state', 'sessions', sessionId);
+      fs.mkdirSync(sessionDir, { recursive: true });
+      writeJson(path.join(sessionDir, 'workflow-run.json'), { strategy: 'fable-parallel', parallelism: { allowed: true }, verification: { independent } });
+      const stagesFile = path.join(temp, 'stages.json');
+      writeJson(stagesFile, stages);
+      const cliPath = process.env.STAGE_SPEC_CLI_PATH || CLI;
+      const result = spawnSync(process.execPath, [cliPath, '--stages-file', stagesFile, '--session-id', sessionId], {
+        cwd: workspace,
+        encoding: 'utf8',
+        env: { ...process.env, HARNESS_STATE_HOME: stateHome, HARNESS_WORKSPACE_ROOT: workspace },
+      });
+      const output = JSON.parse(result.stdout);
+      assert.strictEqual(result.status, expected.ok ? 0 : 2, result.stderr);
+      assert.strictEqual(output.ok, expected.ok);
+      for (const field of expected.fields || []) assert(output.errors.some(error => error.field === field), `missing ${field} error: ${JSON.stringify(output.errors)}`);
+      if (expected.noOverlap) assert(!output.errors.some(error => /parallel write-set overlap/.test(error.message)), JSON.stringify(output.errors));
+      if (expected.overlap) assert(output.errors.some(error => /parallel write-set overlap/.test(error.message)), JSON.stringify(output.errors));
+    } finally {
+      if (previousStateHome === undefined) delete process.env.HARNESS_STATE_HOME;
+      else process.env.HARNESS_STATE_HOME = previousStateHome;
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  check(`${label}: prepareRun`, () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-spec-parallel-run-'));
+    const workspace = path.join(temp, 'workspace');
+    const previousStateHome = process.env.HARNESS_STATE_HOME;
+    process.env.HARNESS_STATE_HOME = path.join(temp, 'state-home');
+    fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
+    try {
+      let error;
+      try {
+        prepareRun({ routerContract: parallelRouterContract(independent), stages, workspaceRoot: workspace, runId: `parallel-${label.replace(/[^a-z0-9]+/gi, '-')}` });
+      } catch (caught) { error = caught; }
+      if (expected.ok) assert.ifError(error);
+      else {
+        assert(error, 'expected prepareRun to reject the invalid specification');
+        const result = JSON.parse(error.message);
+        for (const field of expected.fields || []) assert(result.errors.some(item => item.field === field), `missing ${field} error: ${JSON.stringify(result.errors)}`);
+        if (expected.noOverlap) assert(!result.errors.some(item => /parallel write-set overlap/.test(item.message)), JSON.stringify(result.errors));
+        if (expected.overlap) assert(result.errors.some(item => /parallel write-set overlap/.test(item.message)), JSON.stringify(result.errors));
+      }
+    } finally {
+      if (previousStateHome === undefined) delete process.env.HARNESS_STATE_HOME;
+      else process.env.HARNESS_STATE_HOME = previousStateHome;
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+}
 
 function check(label, run) {
   try {
@@ -173,5 +278,41 @@ check('workflow start proceeds with unavailable goal and reports it', () => {
     fs.rmSync(temp, { recursive: true, force: true });
   }
 });
+
+checkParallelCase('row 1: null writeSet entry is reported without throwing', [
+  stage('a', [null]), stage('b', ['a']),
+], { ok: false, fields: ['writeSet[0]'], noOverlap: true });
+
+checkParallelCase('row 2: string writeSet is a field error without a bogus conflict', [
+  stage('a', 'src'), stage('b', ['s']),
+], { ok: false, fields: ['writeSet'], noOverlap: true });
+
+checkParallelCase('row 3: numeric writeSet is reported without throwing', [
+  stage('a', 5), stage('b', ['a']),
+], { ok: false, fields: ['writeSet'], noOverlap: true });
+
+checkParallelCase('row 4: normalized ./ path overlaps its parent', [
+  stage('a', ['./a/b']), stage('b', ['a']),
+], { ok: false, overlap: true });
+
+checkParallelCase('row 5: mixed invalid and valid entries report both problems', [
+  stage('a', [null, 'a/b']), stage('b', ['a']),
+], { ok: false, fields: ['writeSet[0]'], overlap: true });
+
+const invalidVerifier = stage('verifier', [], 5);
+invalidVerifier.agent = 'fable-verifier';
+checkParallelCase('row 6: non-array verifier dependsOn is a structured error', [
+  stage('a', []), invalidVerifier,
+], { ok: false, fields: ['dependsOn'] }, { independent: true });
+
+checkParallelCase('row 7 control: valid paths still overlap', [
+  stage('a', ['a/b']), stage('b', ['a']),
+], { ok: false, overlap: true });
+
+const validVerifier = stage('verifier', [], ['a']);
+validVerifier.agent = 'fable-verifier';
+checkParallelCase('row 7 control: verifier with array dependency passes', [
+  stage('a', []), validVerifier,
+], { ok: true }, { independent: true });
 
 console.log(`\n${process.exitCode ? 'FAIL' : 'PASS'}: #440 shared stage-spec (${process.exitCode ? 'one or more failures' : 'all assertions'})`);

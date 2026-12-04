@@ -100,6 +100,7 @@ function validateStageSpec(stages, ctx = {}) {
   if (!input.length) errors.push({ stageId: null, field: 'stages', message: 'stages must be a non-empty array' });
 
   const ids = new Map();
+  const validatedWriteSets = new Map();
   input.forEach((stage, index) => {
     const fallbackId = `stage-${index + 1}`;
     if (!stage || typeof stage !== 'object' || Array.isArray(stage)) {
@@ -111,6 +112,7 @@ function validateStageSpec(stages, ctx = {}) {
     if (!ID_PATTERN.test(stageId)) errors.push({ stageId, field: 'stageId', message: `${stageId}: stageId contains unsupported characters` });
     if (ids.has(stageId)) errors.push({ stageId, field: 'stageId', message: `duplicate stageId: ${stageId}` });
     else ids.set(stageId, stage);
+    const validWriteSet = [];
     if (!Array.isArray(stage.writeSet)) {
       errors.push({ stageId, field: 'writeSet', message: `${stageId}: writeSet must be an array` });
     } else {
@@ -122,9 +124,10 @@ function validateStageSpec(stages, ctx = {}) {
         const normalized = entry.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/g, '');
         if (normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized) || normalized.split('/').some(part => !part || part === '.' || part === '..') || /[*?\[\]]/.test(normalized)) {
           errors.push({ stageId, field: `writeSet[${entryIndex}]`, message: `${stageId}: invalid writeSet path: ${entry}` });
-        }
+        } else validWriteSet.push(normalized);
       });
     }
+    validatedWriteSets.set(stage, validWriteSet);
     if (!Array.isArray(stage.dependsOn)) errors.push({ stageId, field: 'dependsOn', message: `${stageId}: dependsOn must be an array` });
     else stage.dependsOn.forEach((dependency, dependencyIndex) => {
       if (typeof dependency !== 'string' || !ID_PATTERN.test(dependency)) {
@@ -182,7 +185,8 @@ function validateStageSpec(stages, ctx = {}) {
     const verifier = input.find(stage => stage && stage.agent === 'fable-verifier');
     if (verifier) {
       const expectedDependencies = [...ids.keys()].filter(id => id !== verifier.stageId);
-      if (!Array.isArray(verifier.writeSet) || verifier.writeSet.length !== 0 || expectedDependencies.some(id => !verifier.dependsOn?.includes(id))) {
+      const verifierDependencies = Array.isArray(verifier.dependsOn) ? verifier.dependsOn : [];
+      if (!Array.isArray(verifier.writeSet) || verifier.writeSet.length !== 0 || expectedDependencies.some(id => !verifierDependencies.includes(id))) {
         errors.push({ stageId: verifier.stageId || null, field: 'independentVerifier', message: 'independent verification requires a read-only fable-verifier stage depending on all other stages' });
       }
     }
@@ -225,11 +229,11 @@ function validateStageSpec(stages, ctx = {}) {
         const leftStage = input[i];
         const rightStage = input[j];
         if (!leftStage || !rightStage || level.get(leftStage.stageId) !== level.get(rightStage.stageId)) continue;
-        for (const left of leftStage.writeSet || []) for (const right of rightStage.writeSet || []) {
-          const a = left.replace(/\\/g, '/').replace(/\/$/, '');
-          const b = right.replace(/\\/g, '/').replace(/\/$/, '');
+        for (const left of validatedWriteSets.get(leftStage) || []) for (const right of validatedWriteSets.get(rightStage) || []) {
+          const a = left;
+          const b = right;
           if (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)) {
-            errors.push({ stageId: rightStage.stageId, field: 'writeSet', message: `parallel write-set overlap: ${leftStage.stageId}:${left} conflicts with ${rightStage.stageId}:${right}` });
+            errors.push({ stageId: rightStage.stageId, field: 'writeSet', message: `parallel write-set overlap: ${leftStage.stageId}:${a} conflicts with ${rightStage.stageId}:${b}` });
           }
         }
       }
