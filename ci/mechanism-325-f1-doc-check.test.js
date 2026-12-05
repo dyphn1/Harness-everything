@@ -3,8 +3,8 @@
 
 // F1 oc2 lock suite: the editor-lane doc-check contract, locked with one mechanism suite.
 //
-// Every case runs against both legs: the canonical harness-everything/scripts/doc-check.js and the packaged
-// plugins/harness-everything/skills/harness-everything/scripts/doc-check.js. The script is spawned as a subprocess with
+// Every case runs against both legs: the canonical to-spec/scripts/doc-check.js and the packaged
+// plugins/harness-everything/skills/harness-everything/scripts/doc-check.js (pending regeneration). The script is spawned as a subprocess with
 // cwd set to os.tmpdir(), so it must work from any cwd. Expected values come from
 // harness-everything/references/doc-check.md and the F1 packet table, never from a run of the script.
 // Exit 1 means at least one assertion FAILED.
@@ -20,7 +20,7 @@ const MODULE = 'doc-check.js';
 const LINT = 'doc-lifecycle.js';
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts') },
   { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
 ];
 
@@ -270,16 +270,17 @@ assertPerLeg('case-10:no-base-immutability-not-observed', leg => {
   same(out.lint.evidence.immutability, 'not-observed', 'lint.evidence.immutability');
 });
 
-// ---- Case 11: byte parity between the two script copies -------------------------------------------------------------
+// ---- Case 11: retained Core source/package parity while the to-spec leg awaits regeneration --------------------------
 
 function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
 {
-  const id = 'case-11:byte-parity-source-packaged';
+  const id = 'case-11:byte-parity-retained-core-packaged';
   try {
-    same(sha256(path.join(LEGS[1].dir, MODULE)), sha256(path.join(LEGS[0].dir, MODULE)), 'sha256(doc-check.js) source = packaged');
+    const retainedCore = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', MODULE);
+    same(sha256(path.join(LEGS[1].dir, MODULE)), sha256(retainedCore), 'sha256(doc-check.js) retained Core source = packaged');
     record('PASS', id, 'both');
   } catch (error) {
     record('FAIL', id, 'both', error.message.split('\n')[0]);
@@ -604,8 +605,11 @@ ${prdBody}`;
 })();
 
 assertPerLeg('case-28:sha256-prose-keeps-req-resolution-resolved', leg => {
-  const moduleFile = path.join(leg.dir, 'doc-obligations.js');
-  if (!fs.existsSync(moduleFile)) throw new Error(`module-missing: ${path.relative(ROOT, moduleFile)}`);
+  // Obligation derivation is owned by SO and has not moved yet; keep each leg on its
+  // existing Core artifact while the checker source leg moves to to-spec.
+  const moduleFile = leg.name === 'source'
+    ? path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'doc-obligations.js')
+    : path.join(leg.dir, 'doc-obligations.js');
   delete require.cache[require.resolve(moduleFile)];
   const { deriveDocFacts } = require(moduleFile);
   const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'ci', 'fixtures', 'doc-obligations', 'derive', 'config.json'), 'utf8'));

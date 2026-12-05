@@ -3,7 +3,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const helper = require('./test-helper');
-const { getRuntimeRoot } = require('../skills/workflow/harness-everything/scripts/project-docs-resolver');
+const { getRuntimeRoot } = require('../skills/documentation/to-spec/scripts/project-docs-resolver');
 
 console.log('\n[2o] State-home isolation: runtime state never scatters into cwd (issue #42)...');
 

@@ -8,7 +8,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'doc-lifecycle.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-lifecycle.js');
 const governanceGuardPath = path.join(__dirname, '..', 'scripts', 'doc-governance-guard.js');
 const REPOSITORY_ROOT = path.resolve(__dirname, '..');
 const P2_BASE_SHA = 'b733cadec17542b9ae30aabb50c1ba3481a58d74';
@@ -2321,7 +2321,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
 const RESOLVER_LEGS = [
   {
     name: 'source',
-    file: path.join(REPOSITORY_ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'project-docs-resolver.js')
+    file: path.join(REPOSITORY_ROOT, 'skills', 'documentation', 'to-spec', 'scripts', 'project-docs-resolver.js')
   },
   {
     name: 'packaged',

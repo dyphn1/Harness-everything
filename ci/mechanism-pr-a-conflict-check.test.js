@@ -2,8 +2,8 @@
 'use strict';
 
 // PR-A conflict-check CLI contract (T2-C #553: decoupled from E1 pilot/provider/adapter;
-// runs all surviving CLI, lifecycle collection, and 3a evidence waiver controls on both
-// source and packaged legs).
+// runs all surviving CLI, lifecycle collection, and 3a evidence waiver controls on the
+// retained Core source and packaged legs. The moved checker's evidence siblings are owned by SE/SO.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
