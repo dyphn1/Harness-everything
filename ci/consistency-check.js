@@ -59,22 +59,25 @@ function discoverSkills() {
 }
 const skills = discoverSkills();
 check(`Found ${skills.length} canonical skills on disk`, skills.length >= 20, `Got ${skills.length}`);
+const coreSkill = skills.find(skill => skill.id === 'harness-everything');
+if (!coreSkill) throw new Error('Missing canonical skill harness-everything');
+const coreDir = path.join(ROOT, coreSkill.dir);
 const canonicalVerificationContract = path.join(ROOT, 'scripts', 'lib', 'verification-contract.js');
-const bundledVerificationContract = path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'verification-contract.js');
+const bundledVerificationContract = path.join(coreDir, 'scripts', 'lib', 'verification-contract.js');
 check(
   'harness-everything: bundled verification contract matches canonical source',
   generatedCopyMatches(canonicalVerificationContract, bundledVerificationContract),
-  'run npm run plugin:sync to regenerate harness-everything/scripts/lib/verification-contract.js',
+  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/verification-contract.js',
 );
 check(
   'harness-everything: bundled handoff-file reader matches canonical source',
-  generatedCopyMatches(path.join(ROOT, 'scripts', 'handoff-file.js'), path.join(ROOT, 'harness-everything', 'scripts', 'handoff-file.js')),
-  'run npm run plugin:sync to regenerate harness-everything/scripts/handoff-file.js',
+  generatedCopyMatches(path.join(ROOT, 'scripts', 'handoff-file.js'), path.join(coreDir, 'scripts', 'handoff-file.js')),
+  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/handoff-file.js',
 );
 check(
   'harness-everything: bundled observation label validator matches canonical source',
-  generatedCopyMatches(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'), path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'observations.js')),
-  'run npm run plugin:sync to regenerate harness-everything/scripts/lib/observations.js',
+  generatedCopyMatches(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'), path.join(coreDir, 'scripts', 'lib', 'observations.js')),
+  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/observations.js',
 );
 
 // --- 1+2. Frontmatter & trigger sections --------------------------------

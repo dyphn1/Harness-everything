@@ -35,12 +35,13 @@ Every path a `SKILL.md` names is checked by `node <skills-repo-root>/ci/referenc
 | Form | Base | Checked? |
 | :--- | :--- | :--- |
 | `<this-skill-dir>/references/x.md`, `<this-skill-dir>/../x.md` | this skill's own directory | yes |
-| `<skills-repo-root>/skill-creator/SKILL.md` | another skill in this package | yes |
+| `<skills-repo-root>/skill-creator/SKILL.md` | the admitted `skill-creator` ID and its canonical directory | yes |
 | `<skills-repo-root>/hooks/x.js` | the root of this package | yes |
 | `<workspace>/anywhere/x.md` | a path in the USER's project | no - recorded as intentional |
 
 - **MUST** use one of the three markers. Bare `references/x.md`, `../x.md`, or `ci/x.js` is a hard failure, not a guess.
 - **MUST NOT** invent a new placeholder. An unrecognised one is a hard failure, not a skip - a typo like `<this_folder>/` would otherwise make every path in the file invisible to the gate. Register a genuinely new one in `<skills-repo-root>/ci/reference-check.js`.
+- `<skills-repo-root>/<id>/...` keeps a skill's logical ID; the checker resolves it through the source or flat inventory and checks the exact tail inside that skill directory. Package paths such as `<skills-repo-root>/hooks/...` stay package-root-relative.
 - Use `<workspace>/` for every user-project path. It always wins over any package rule.
 - Markers cost words, but explicit bases prevent a top-level directory from silently changing a path's meaning. Keep the top-level body short and put explanation in the workflow or references rung.
 - A bare filename with no directory (`CONTEXT.md`, `package.json`) is prose and stays unchecked. Give it a directory when you mean a specific file.

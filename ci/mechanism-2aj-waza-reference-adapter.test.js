@@ -160,7 +160,7 @@ check(badPlaceholder.category === 'local',
 
 const repoScopeLink = classifyReportedLink(ROOT, 'multi-agent-workspace', {
   source: 'workflows/01-init.md',
-  target: '../../README.md#supported-ai-ides--tools',
+  target: '../../../../README.md#supported-ai-ides--tools',
   reason: 'link escapes skill directory',
 });
 check(repoScopeLink.category === 'resolved-contract' && repoScopeLink.issue.resolved === 'README.md',
@@ -168,7 +168,7 @@ check(repoScopeLink.category === 'resolved-contract' && repoScopeLink.issue.reso
 
 const missingRepoScopeLink = classifyReportedLink(ROOT, 'multi-agent-workspace', {
   source: 'workflows/01-init.md',
-  target: '../../definitely-missing.md',
+  target: '../../../../definitely-missing.md',
   reason: 'link escapes skill directory',
 });
 check(missingRepoScopeLink.category === 'local',
