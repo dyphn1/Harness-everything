@@ -187,8 +187,16 @@ function missingBindingControl(leg) {
     `missing.${leg.id}.verification-reminder`, JSON.stringify(value.unresolved));
 }
 
-function fableStopControl(leg, correlated) {
-  const label = correlated ? 'fable-correlated' : 'fable-missing-run';
+function fableStopControl(leg, workspaceMode) {
+  const labels = {
+    matched: 'fable-correlated',
+    'missing-run': 'fable-missing-run',
+    'missing-workspace': 'fable-missing-workspace',
+    'wrong-workspace': 'fable-wrong-workspace',
+  };
+  const label = labels[workspaceMode];
+  const hasRun = workspaceMode !== 'missing-run';
+  const correlated = workspaceMode === 'matched';
   const plan = { strategySelection: 'selected', tier: 'tier3', strategy: 'fable-staged' };
   const requirements = [{ id: 'stage-work', summary: 'Implement the stage work', acceptance: 'The stage check passes' }];
   const scenario = createScenario(leg, label, plan, requirements);
@@ -196,7 +204,7 @@ function fableStopControl(leg, correlated) {
   const runId = `run-${label}-${leg.id}`;
   context.workflow.runId = runId;
   runtime.saveWorkflow(context);
-  if (correlated) {
+  if (hasRun) {
     const state = require(path.join(leg.hooks, 'lib', 'harness-state.js'));
     const stateRoot = state.getStateRoot(WORKSPACE);
     const runRoot = path.join(stateRoot, 'fable-runs', runId);
@@ -207,6 +215,9 @@ function fableStopControl(leg, correlated) {
     writeJson(path.join(runRoot, 'run.json'), {
       runId, workflowId: context.workflow.workflowId, sessionId: context.sessionId,
       strategy: 'fable-staged', createdAt: verifiedAt, planId, stageIds: [stageId],
+      ...(workspaceMode === 'missing-workspace' ? {} : {
+        workspaceRoot: workspaceMode === 'wrong-workspace' ? path.join(TEMP, 'other-workspace') : WORKSPACE,
+      }),
     });
     writeJson(path.join(runRoot, 'contracts', `${stageId}.json`), {
       stageId, runId, planId, sessionId: context.sessionId, status: 'pass', checkCommand,
@@ -228,8 +239,9 @@ function fableStopControl(leg, correlated) {
     check(value.state === 'satisfied' && value.unresolved.length === 0,
       `fable.${leg.id}.correlated-run-satisfies`, JSON.stringify(value));
   } else {
+    const control = workspaceMode === 'missing-run' ? 'missing-run' : `${workspaceMode}-is-rejected`;
     check(value.state === 'running' && value.unresolved.includes('correlated-run-missing'),
-      `fable.${leg.id}.missing-run-reminds`, JSON.stringify(value));
+      `fable.${leg.id}.${control}-reminds`, JSON.stringify(value));
   }
 }
 
@@ -305,8 +317,9 @@ try {
       completeOrdinaryWorkflow(leg, null, `legacy-${fixture.id}`, fixture);
     }
     missingBindingControl(leg);
-    fableStopControl(leg, false);
-    fableStopControl(leg, true);
+    for (const workspaceMode of ['missing-run', 'matched', 'missing-workspace', 'wrong-workspace']) {
+      fableStopControl(leg, workspaceMode);
+    }
     ordinaryStopStorageFailureControl(leg);
   }
 } catch (error) {

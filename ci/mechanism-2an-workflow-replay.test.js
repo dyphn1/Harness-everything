@@ -132,6 +132,18 @@ function record(status, id, detail) {
   console.log(`  ${status} ${id}${detail ? ` — ${detail}` : ''}`);
 }
 
+function normalizeArtifactLayout(value) {
+  if (Array.isArray(value)) return value.map(normalizeArtifactLayout);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeArtifactLayout(item)]));
+  }
+  if (typeof value === 'string') {
+    return value.replace(/skills\/workflow\/harness-everything\//g, '<core-skill>/')
+      .replace(/skills\/harness-everything\//g, '<core-skill>/');
+  }
+  return value;
+}
+
 function comparable(root) {
   const entries = Object.entries(root.actions).map(([id, action]) => [id, {
     exitCode: action.exitCode,
@@ -141,7 +153,7 @@ function comparable(root) {
     stderr: action.stderr,
     state: action.state,
   }]);
-  return fx.normalize(Object.fromEntries([...entries, ['$final', root.state]]));
+  return normalizeArtifactLayout(fx.normalize(Object.fromEntries([...entries, ['$final', root.state]])));
 }
 
 function checkInventory(corpus) {
@@ -198,6 +210,14 @@ function replayWorkflowCorpus(corpus) {
           continue;
         }
         roots[leg] = root;
+        if (item.id.startsWith('P07-fable-')) {
+          const coreDir = leg === 'source' ? 'skills/workflow/harness-everything' : 'skills/harness-everything';
+          const expectedPath = `node ${coreDir}/scripts/verify-gate.js --json`;
+          const example = root.actions.start.stderr || '';
+          record(example.includes(expectedPath) ? 'PASS' : 'FAIL',
+            `${item.id}.${mode}.layout-example [${leg}]`,
+            example.includes(expectedPath) ? '' : `expected ${expectedPath} in start diagnostic`);
+        }
         const faults = fx.infrastructureFaults(item, root, mode);
         if (faults.length) {
           record('INFRA', `${item.id}.${mode} [${leg}]`, faults.map(f => `${f.actionId}: ${f.message}`).join('; '));
