@@ -12,7 +12,6 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 let passed = 0;
 let failed = 0;
-let fixtureCounter = 0;
 
 function test(name, fn) {
   try {
@@ -42,10 +41,15 @@ function runGate(script) {
   };
 }
 
-function installFixture(source, label) {
-  const target = path.join(ROOT, `issue20-negative-${process.pid}-${++fixtureCounter}-${label}`);
+function installFixture(source, skillId) {
+  const target = path.join(ROOT, 'skills', 'learning', skillId);
   assert(!fs.existsSync(target), `refusing to overwrite existing path: ${target}`);
-  fs.cpSync(path.join(ROOT, source), target, { recursive: true });
+  try {
+    fs.cpSync(path.join(ROOT, source), target, { recursive: true });
+  } catch (error) {
+    fs.rmSync(target, { recursive: true, force: true });
+    throw error;
+  }
   return target;
 }
 
@@ -59,7 +63,7 @@ function expectGateFailure(name, script, fixtures, matcher) {
   test(name, () => {
     const targets = [];
     try {
-      for (const fixture of fixtures) targets.push(installFixture(fixture.source, fixture.label));
+      for (const fixture of fixtures) targets.push(installFixture(fixture.source, fixture.skillId));
       const result = runGate(script);
       assert(result.status !== 0, `${script} unexpectedly passed (exit ${result.status})`);
       assert(matcher.test(result.output), `${script} failed without the expected diagnostic:\n${result.output}`);
@@ -73,14 +77,14 @@ function expectGateFailure(name, script, fixtures, matcher) {
 expectGateFailure(
   'consistency-check rejects malformed frontmatter',
   'consistency-check.js',
-  [{ source: 'ci/fixtures/bad-frontmatter-colon', label: 'bad-frontmatter' }],
+  [{ source: 'ci/fixtures/bad-frontmatter-colon', label: 'bad-frontmatter', skillId: 'bad-frontmatter-colon' }],
   /frontmatter YAML syntax valid|YAMLException|unquoted colon/i
 );
 
 expectGateFailure(
   'consistency-check rejects a missing frontmatter delimiter',
   'consistency-check.js',
-  [{ source: 'eval-framework/fixtures/missing-delimiter', label: 'missing-delimiter' }],
+  [{ source: 'eval-framework/fixtures/missing-delimiter', label: 'missing-delimiter', skillId: 'missing-delimiter' }],
   /delimiter|frontmatter/i
 );
 
@@ -88,8 +92,8 @@ expectGateFailure(
   'description-collision rejects duplicate descriptions',
   'description-collision.js',
   [
-    { source: 'ci/fixtures/duplicate-description/skill-a', label: 'duplicate-a' },
-    { source: 'ci/fixtures/duplicate-description/skill-b', label: 'duplicate-b' },
+    { source: 'ci/fixtures/duplicate-description/skill-a', label: 'duplicate-a', skillId: 'duplicate-a' },
+    { source: 'ci/fixtures/duplicate-description/skill-b', label: 'duplicate-b', skillId: 'duplicate-b' },
   ],
   /COLLISION/i
 );
@@ -97,7 +101,7 @@ expectGateFailure(
 expectGateFailure(
   'consistency-check rejects an over-budget skill',
   'consistency-check.js',
-  [{ source: 'eval-framework/fixtures/over-budget-skill', label: 'over-budget' }],
+  [{ source: 'eval-framework/fixtures/over-budget-skill', label: 'over-budget', skillId: 'over-budget-skill' }],
   /exceeds hard limit|word count/i
 );
 

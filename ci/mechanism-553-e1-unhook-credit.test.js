@@ -12,6 +12,8 @@ const SWITCH = 'HARNESS_DOC_RECONCILIATION_PILOT';
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-553-e1-unhook-'));
 const WORKSPACE = path.join(TEMP, 'workspace');
 fs.mkdirSync(WORKSPACE, { recursive: true });
+const WORKSPACE_ALIAS = path.join(TEMP, 'workspace-alias');
+fs.symlinkSync(WORKSPACE, WORKSPACE_ALIAS, process.platform === 'win32' ? 'junction' : 'dir');
 const ORIGINAL_ENV = {
   stateHome: process.env.HARNESS_STATE_HOME,
   workspaceRoot: process.env.HARNESS_WORKSPACE_ROOT,
@@ -190,13 +192,14 @@ function missingBindingControl(leg) {
 function fableStopControl(leg, workspaceMode) {
   const labels = {
     matched: 'fable-correlated',
+    'symlink-workspace': 'fable-symlink-workspace',
     'missing-run': 'fable-missing-run',
     'missing-workspace': 'fable-missing-workspace',
     'wrong-workspace': 'fable-wrong-workspace',
   };
   const label = labels[workspaceMode];
   const hasRun = workspaceMode !== 'missing-run';
-  const correlated = workspaceMode === 'matched';
+  const correlated = workspaceMode === 'matched' || workspaceMode === 'symlink-workspace';
   const plan = { strategySelection: 'selected', tier: 'tier3', strategy: 'fable-staged' };
   const requirements = [{ id: 'stage-work', summary: 'Implement the stage work', acceptance: 'The stage check passes' }];
   const scenario = createScenario(leg, label, plan, requirements);
@@ -216,7 +219,8 @@ function fableStopControl(leg, workspaceMode) {
       runId, workflowId: context.workflow.workflowId, sessionId: context.sessionId,
       strategy: 'fable-staged', createdAt: verifiedAt, planId, stageIds: [stageId],
       ...(workspaceMode === 'missing-workspace' ? {} : {
-        workspaceRoot: workspaceMode === 'wrong-workspace' ? path.join(TEMP, 'other-workspace') : WORKSPACE,
+        workspaceRoot: workspaceMode === 'wrong-workspace' ? path.join(TEMP, 'other-workspace')
+          : workspaceMode === 'symlink-workspace' ? WORKSPACE_ALIAS : WORKSPACE,
       }),
     });
     writeJson(path.join(runRoot, 'contracts', `${stageId}.json`), {
@@ -317,7 +321,8 @@ try {
       completeOrdinaryWorkflow(leg, null, `legacy-${fixture.id}`, fixture);
     }
     missingBindingControl(leg);
-    for (const workspaceMode of ['missing-run', 'matched', 'missing-workspace', 'wrong-workspace']) {
+    for (const workspaceMode of ['missing-run', 'matched', 'symlink-workspace', 'missing-workspace', 'wrong-workspace']) {
+      if (leg.id === 'packaged' && workspaceMode === 'symlink-workspace') continue;
       fableStopControl(leg, workspaceMode);
     }
     ordinaryStopStorageFailureControl(leg);
