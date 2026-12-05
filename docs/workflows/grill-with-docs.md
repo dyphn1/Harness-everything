@@ -4,6 +4,8 @@
 
 Source of truth: `grill-with-docs/SKILL.md`.
 
+For editorial checks on governed documents, follow [to-spec's doc-check reference](../../skills/documentation/to-spec/references/doc-check.md), which documents the owning command and requires the `to-spec` skill.
+
 ## 1. Skill Behavior Workflow
 
 ```mermaid

@@ -8,7 +8,7 @@ status: accepted
 ## Decision
 
 - Each declared derived view in `derived` MUST be regenerated and must match its source when its inputs change (`derived-regenerate`).
-- Doc-skill craft guidance is shared from one place under `references/documentation/_shared/`, not copied into each skill.
+- Doc-skill craft guidance has canonical files under `skills/documentation/references/` and is materialized into each consuming skill's local `references/documentation/_shared/` path, with byte parity checked by the repository sync gates.
 
 ## Context
 
@@ -21,7 +21,7 @@ status: accepted
 
 ## Evidence
 
-- Implementation: [doc-obligations.js](../../skills/workflow/harness-everything/scripts/doc-obligations.js) (`derived-regenerate` capability at line 10), [writing-craft.md](../../skills/workflow/harness-everything/references/documentation/_shared/writing-craft.md), [maintenance.md](../../skills/workflow/harness-everything/references/documentation/_shared/maintenance.md).
+- Implementation: [doc-obligations.js](../../skills/documentation/to-spec/scripts/doc-obligations.js) (`derived-regenerate` capability at line 10), canonical [writing-craft.md](../../skills/documentation/references/writing-craft.md) and [maintenance.md](../../skills/documentation/references/maintenance.md). The four skill-local copies are generated consumers, not independent sources.
 - Tests: [mechanism-325-f3-derived-views.test.js](../../ci/mechanism-325-f3-derived-views.test.js), [mechanism-325-f2-doc-craft.test.js](../../ci/mechanism-325-f2-doc-craft.test.js).
 - Repo-wide gate, not row-specific: [reference-check.js](../../ci/reference-check.js).
 

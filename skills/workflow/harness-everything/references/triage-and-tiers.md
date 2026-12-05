@@ -60,7 +60,7 @@ Keyword/domain matches are normalized planning signals, not document selectors. 
 
 ### Governed-doc check
 
-An active `doc-change` step, or any edit to a file governed by `.agents/harness-everything/project-docs.json`, runs the editorial check in [doc-check.md](doc-check.md): lifecycle lint plus local link targets. Its exit code is ordinary command evidence, not trusted document credit.
+An active `doc-change` step, or any edit to a file governed by `.agents/harness-everything/project-docs.json`, uses the to-spec editorial check documented at `<skills-repo-root>/to-spec/references/doc-check.md`: lifecycle lint plus local link targets. Its exit code is ordinary command evidence, not trusted document credit.
 
 ## 2. Routing Mechanism
 
