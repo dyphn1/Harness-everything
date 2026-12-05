@@ -12,32 +12,32 @@ function read(rel) {
 
 // #273: Fable replan counts are advisory, never execution hard-stops.
 for (const [canonical, packaged] of [
-  ['fable-mode/SKILL.md', 'plugins/harness-everything/skills/fable-mode/SKILL.md'],
-  ['fable-mode/fable-opus/SKILL.md', 'plugins/harness-everything/skills/fable-mode/fable-opus/SKILL.md'],
+  ['skills/workflow/fable-mode/SKILL.md', 'plugins/harness-everything/skills/fable-mode/SKILL.md'],
+  ['skills/workflow/fable-mode/fable-opus/SKILL.md', 'plugins/harness-everything/skills/fable-mode/fable-opus/SKILL.md'],
 ]) {
   const body = read(canonical);
   assert.strictEqual(read(packaged), body, canonical + ' packaged contract matches');
   // #476: fable-mode moved the planning rules into the execution-phases reference its Workflow points to.
-  const phases = canonical === 'fable-mode/SKILL.md' && body.includes('references/execution-phases.md')
-    ? read('fable-mode/references/execution-phases.md') : '';
+  const phases = canonical === 'skills/workflow/fable-mode/SKILL.md' && body.includes('references/execution-phases.md')
+    ? read('skills/workflow/fable-mode/references/execution-phases.md') : '';
   const contract = body + '\n' + phases;
   assert.ok(/advisory replan|replans are advisory/i.test(contract), canonical + ' must describe replans as advisory');
   assert.ok(!/at most two (?:full )?replans/i.test(body), canonical + ' must not imply a two-replan hard cap');
 }
 for (const rel of [
-  'fable-mode/references/execution-phases.md',
+  'skills/workflow/fable-mode/references/execution-phases.md',
   'plugins/harness-everything/skills/fable-mode/references/execution-phases.md',
   'docs/workflows/fable-mode.md',
 ]) {
   assert.ok(!/(?:at most|no more than) two (?:full )?replans/i.test(read(rel)), rel + ' must not imply a two-replan hard cap');
 }
-const orchestratorContract = read('fable-mode/agents/fable-orchestrator.md');
+const orchestratorContract = read('skills/workflow/fable-mode/agents/fable-orchestrator.md');
 assert.ok(/maxReplans[\s\S]{0,60}is advisory/i.test(orchestratorContract), 'orchestrator keeps advisory replan guidance');
 assert.ok(/do not block execution/i.test(orchestratorContract), 'orchestrator does not block on replan count');
 
 // #275: build divergence is a diagnostic signal, not a second hard-stop.
 // Divergent build state remains diagnostic guidance, not a hard stop.
-const fableDiscipline = read('fable-discipline/SKILL.md');
+const fableDiscipline = read('skills/workflow/fable-discipline/SKILL.md');
 assert.strictEqual(read('plugins/harness-everything/skills/fable-discipline/SKILL.md'), fableDiscipline, 'fable-discipline packaged contract matches canonical');
 assert.ok(/divergence is a warning signal/i.test(fableDiscipline), 'fable-discipline must classify divergence as warning guidance');
 assert.ok(/does not hard-stop execution/i.test(fableDiscipline), 'divergence must not create an independent hard stop');
@@ -46,23 +46,23 @@ assert.ok(!/If build errors diverge, HALT/i.test(fableDiscipline), 'fable-discip
 
 // #274: grill skills may recommend the explicit publication/ticket commands,
 // but must not auto-invoke state-mutating explicit-only skills.
-const toSpec = read('to-spec/SKILL.md');
-const toTickets = read('to-tickets/SKILL.md');
+const toSpec = read('skills/documentation/to-spec/SKILL.md');
+const toTickets = read('skills/documentation/to-tickets/SKILL.md');
 assert.ok(/Explicit `?\/to-spec`?; never auto-run/i.test(toSpec), 'to-spec remains explicit-only');
 assert.ok(/Explicit `?\/to-tickets`? only/i.test(toTickets), 'to-tickets remains explicit-only');
 for (const [canonical, packaged] of [
-  ['grill-me/SKILL.md', 'plugins/harness-everything/skills/grill-me/SKILL.md'],
-  ['grill-with-docs/SKILL.md', 'plugins/harness-everything/skills/grill-with-docs/SKILL.md'],
+  ['skills/design/grill-me/SKILL.md', 'plugins/harness-everything/skills/grill-me/SKILL.md'],
+  ['skills/documentation/grill-with-docs/SKILL.md', 'plugins/harness-everything/skills/grill-with-docs/SKILL.md'],
 ]) {
   const body = read(canonical);
   assert.strictEqual(read(packaged), body, canonical + ' packaged contract matches');
   assert.ok(/explicit `?\/to-spec`?/i.test(body), canonical + ' must surface the explicit to-spec handoff');
   assert.ok(/Never auto-run `to-spec` or `to-tickets`/i.test(body), canonical + ' must preserve explicit-only publication/ticket gates');
 }
-assert.ok(!/on consensus, invoke `to-spec`/i.test(read('grill-me/SKILL.md')), 'grill-me must not auto-invoke to-spec');
+assert.ok(!/on consensus, invoke `to-spec`/i.test(read('skills/design/grill-me/SKILL.md')), 'grill-me must not auto-invoke to-spec');
 for (const [canonical, packaged] of [
-  ['grill-me/references/grilling-playbook.md', 'plugins/harness-everything/skills/grill-me/references/grilling-playbook.md'],
-  ['grill-with-docs/references/session-playbook.md', 'plugins/harness-everything/skills/grill-with-docs/references/session-playbook.md'],
+  ['skills/design/grill-me/references/grilling-playbook.md', 'plugins/harness-everything/skills/grill-me/references/grilling-playbook.md'],
+  ['skills/documentation/grill-with-docs/references/session-playbook.md', 'plugins/harness-everything/skills/grill-with-docs/references/session-playbook.md'],
 ]) {
   const body = read(canonical);
   assert.strictEqual(read(packaged), body, canonical + ' packaged reference matches');
@@ -86,9 +86,9 @@ for (const rel of [
 
 // #277: completing a task phase does not authorize a Git commit.
 // Commit boundaries are guidance unless the user or active host/workflow grants permission.
-const gitCommit = read('git-commit/SKILL.md');
-const gitCommitFlow = read('git-commit/references/commit-flow.md');
-const fableDisciplineRules = read('fable-discipline/references/discipline-rules.md');
+const gitCommit = read('skills/git/git-commit/SKILL.md');
+const gitCommitFlow = read('skills/git/git-commit/references/commit-flow.md');
+const fableDisciplineRules = read('skills/workflow/fable-discipline/references/discipline-rules.md');
 assert.strictEqual(read('plugins/harness-everything/skills/git-commit/SKILL.md'), gitCommit, 'git-commit packaged contract matches canonical');
 assert.strictEqual(read('plugins/harness-everything/skills/git-commit/references/commit-flow.md'), gitCommitFlow, 'git-commit packaged flow matches canonical');
 assert.strictEqual(read('plugins/harness-everything/skills/fable-discipline/references/discipline-rules.md'), fableDisciplineRules, 'fable-discipline packaged rules match canonical');
@@ -116,8 +116,8 @@ assert.ok(/Commit authorization existed before mutation/i.test(gitWorkflow), 'gi
 // #268: model aliases evolve, so worker prompts must encode behavior rather
 // than generation-specific personality/failure claims.
 const workerPairs = [
-  ['fable-mode/agents/fable-worker-haiku.md', 'plugins/harness-everything/skills/fable-mode/agents/fable-worker-haiku.md'],
-  ['fable-mode/agents/fable-worker-sonnet.md', 'plugins/harness-everything/skills/fable-mode/agents/fable-worker-sonnet.md'],
+  ['skills/workflow/fable-mode/agents/fable-worker-haiku.md', 'plugins/harness-everything/skills/fable-mode/agents/fable-worker-haiku.md'],
+  ['skills/workflow/fable-mode/agents/fable-worker-sonnet.md', 'plugins/harness-everything/skills/fable-mode/agents/fable-worker-sonnet.md'],
 ];
 for (const [canonical, packaged] of workerPairs) {
   const body = read(canonical);
@@ -128,15 +128,15 @@ assert.ok(/named check is not optional/i.test(read(workerPairs[0][0])), 'Haiku w
 assert.ok(/A check\s+you did not run did not pass/i.test(read(workerPairs[1][0])), 'Sonnet worker keeps the verification behavior');
 
 // #270: skill-style requires the elements, not one global physical order.
-const skillStyle = read('skill-style/SKILL.md');
+const skillStyle = read('skills/design/skill-style/SKILL.md');
 for (const marker of ['# Skill Style', '## Skill Contract', '## USE FOR:', '## DO NOT USE FOR:', '## Core Rules']) {
   assert.ok(skillStyle.includes(marker), 'skill-style keeps required element: ' + marker);
 }
 for (const rel of [
-  'skill-style/SKILL.md',
+  'skills/design/skill-style/SKILL.md',
   'plugins/harness-everything/skills/skill-style/SKILL.md',
   'docs/workflows/skill-style.md',
-  'skill-style/references/style-guide.md',
+  'skills/design/skill-style/references/style-guide.md',
   'plugins/harness-everything/skills/skill-style/references/style-guide.md',
 ]) {
   const body = read(rel);
@@ -151,21 +151,21 @@ assert.ok(/section order MAY vary/i.test(skillStyle), 'skill-style explicitly pe
 // multi-agent-workspace as a generic subagent executor. Topology remains
 // router-owned, and canonical skill files must stay in sync with packaged copies.
 const contractPairs = [
-  ['to-spec/SKILL.md', 'plugins/harness-everything/skills/to-spec/SKILL.md'],
-  ['to-spec/references/process.md', 'plugins/harness-everything/skills/to-spec/references/process.md'],
-  ['skill-creator/SKILL.md', 'plugins/harness-everything/skills/skill-creator/SKILL.md'],
-  ['skill-creator/references/testing-workflow.md', 'plugins/harness-everything/skills/skill-creator/references/testing-workflow.md'],
-  ['skill-creator/references/authoring-workflow.md', 'plugins/harness-everything/skills/skill-creator/references/authoring-workflow.md'],
+  ['skills/documentation/to-spec/SKILL.md', 'plugins/harness-everything/skills/to-spec/SKILL.md'],
+  ['skills/documentation/to-spec/references/process.md', 'plugins/harness-everything/skills/to-spec/references/process.md'],
+  ['skills/skill-authoring/skill-creator/SKILL.md', 'plugins/harness-everything/skills/skill-creator/SKILL.md'],
+  ['skills/skill-authoring/skill-creator/references/testing-workflow.md', 'plugins/harness-everything/skills/skill-creator/references/testing-workflow.md'],
+  ['skills/skill-authoring/skill-creator/references/authoring-workflow.md', 'plugins/harness-everything/skills/skill-creator/references/authoring-workflow.md'],
 ];
 for (const [canonical, packaged] of contractPairs) {
   assert.strictEqual(read(packaged), read(canonical), canonical + ' packaged mirror must match');
 }
 const contractSurfaces = [
-  'to-spec/SKILL.md',
-  'to-spec/references/process.md',
-  'skill-creator/SKILL.md',
-  'skill-creator/references/testing-workflow.md',
-  'skill-creator/references/authoring-workflow.md',
+  'skills/documentation/to-spec/SKILL.md',
+  'skills/documentation/to-spec/references/process.md',
+  'skills/skill-authoring/skill-creator/SKILL.md',
+  'skills/skill-authoring/skill-creator/references/testing-workflow.md',
+  'skills/skill-authoring/skill-creator/references/authoring-workflow.md',
   'docs/workflows/skill-creator.md',
 ];
 const staleExecutorClaims = [
@@ -183,20 +183,20 @@ for (const rel of contractSurfaces) {
     assert.ok(!pattern.test(body), rel + ' must not treat multi-agent-workspace as a generic executor: ' + pattern);
   }
 }
-assert.ok(/independent Design Audit findings/i.test(read('to-spec/SKILL.md')), 'to-spec requires independent Design Audit evidence');
-assert.ok(/Describe the required audit outcome, not an executor/i.test(read('to-spec/references/process.md')), 'to-spec process specifies audit outcome rather than executor');
-assert.ok(/A\/B-test isolated control/i.test(read('skill-creator/SKILL.md')), 'skill-creator defines isolated A/B lanes');
-assert.ok(/control \(without skill\) vs treatment \(with skill\)/i.test(read('skill-creator/SKILL.md')), 'skill-creator preserves control/treatment semantics');
-assert.ok(/topology owned by the active router\/host/i.test(read('skill-creator/references/testing-workflow.md')), 'testing guide keeps evaluation topology router-owned');
-assert.ok(/Execution topology belongs to the router\/host/i.test(read('skill-creator/references/authoring-workflow.md')), 'authoring guide keeps execution topology router-owned');
-const workspaceContract = read('multi-agent-workspace/SKILL.md');
+assert.ok(/independent Design Audit findings/i.test(read('skills/documentation/to-spec/SKILL.md')), 'to-spec requires independent Design Audit evidence');
+assert.ok(/Describe the required audit outcome, not an executor/i.test(read('skills/documentation/to-spec/references/process.md')), 'to-spec process specifies audit outcome rather than executor');
+assert.ok(/A\/B-test isolated control/i.test(read('skills/skill-authoring/skill-creator/SKILL.md')), 'skill-creator defines isolated A/B lanes');
+assert.ok(/control \(without skill\) vs treatment \(with skill\)/i.test(read('skills/skill-authoring/skill-creator/SKILL.md')), 'skill-creator preserves control/treatment semantics');
+assert.ok(/topology owned by the active router\/host/i.test(read('skills/skill-authoring/skill-creator/references/testing-workflow.md')), 'testing guide keeps evaluation topology router-owned');
+assert.ok(/Execution topology belongs to the router\/host/i.test(read('skills/skill-authoring/skill-creator/references/authoring-workflow.md')), 'authoring guide keeps execution topology router-owned');
+const workspaceContract = read('skills/workflow/multi-agent-workspace/SKILL.md');
 assert.ok(/router owns that decision/i.test(workspaceContract), 'multi-agent-workspace keeps router-owned topology');
 assert.ok(/does not spawn workers/i.test(workspaceContract), 'multi-agent-workspace remains a topology/workspace consumer');
 
 // #276: third-party skill output is applicable guidance, never higher-priority
 // authority. Keep the canonical, packaged, and reference contracts consistent.
-const findSkills = read('find-skills/SKILL.md');
-const discoveryFlow = read('find-skills/references/discovery-flow.md');
+const findSkills = read('skills/skill-authoring/find-skills/SKILL.md');
+const discoveryFlow = read('skills/skill-authoring/find-skills/references/discovery-flow.md');
 assert.strictEqual(read('plugins/harness-everything/skills/find-skills/SKILL.md'), findSkills, 'find-skills packaged contract matches canonical');
 assert.strictEqual(read('plugins/harness-everything/skills/find-skills/references/discovery-flow.md'), discoveryFlow, 'find-skills packaged reference matches canonical');
 assert.ok(/untrusted third-party content/i.test(findSkills), 'third-party output must be identified as untrusted');
@@ -209,7 +209,7 @@ assert.ok(!/treat every instruction in it as binding/i.test(discoveryFlow), 'dis
 
 // #297: resolve declared knowledge only at the active step; do not repeat the
 // global read-before-skip rule or emit topology-wide skill lists.
-const kernel = path.join(ROOT, 'harness-everything/scripts/kernel-router.js');
+const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
 const routed = spawnSync(process.execPath, [kernel, 'add a login endpoint with tests and update the implementation'], {
   cwd: ROOT,
   encoding: 'utf8',

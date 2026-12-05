@@ -13,7 +13,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
   { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') },
 ];
 const CONFIG = '.agents/harness-everything/project-docs.json';

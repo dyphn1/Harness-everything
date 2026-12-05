@@ -15,19 +15,19 @@
     "orchestration",
     "workflow"
   ],
-  "main": "harness-everything/scripts/bootstrap.js",
+  "main": "skills/workflow/harness-everything/scripts/bootstrap.js",
   "bin": {
     "harness": "./bin/cli.js"
   },
   "scripts": {
-    "test": "node self-evolve/scripts/self-regression.js",
-    "self-regression": "node self-evolve/scripts/self-regression.js",
+    "test": "node skills/learning/self-evolve/scripts/self-regression.js",
+    "self-regression": "node skills/learning/self-evolve/scripts/self-regression.js",
     "verify:all": "node scripts/verify-all.js",
     "test:mechanism": "node ci/mechanism-test.js",
     "test:opencode:loadability": "node ci/mechanism-30-opencode-plugin-loadability.test.js",
     "test:mutations": "node ci/mutation-check.js",
     "test:tdd-quality": "node ci/mechanism-2s-tdd-quality.test.js",
-    "tdd:quality": "node tdd/scripts/quality-gate.js",
+    "tdd:quality": "node skills/development/tdd/scripts/quality-gate.js",
     "repo:contract": "node scripts/repository-contract.js",
     "docs:sync": "node scripts/sync-current-docs.js",
     "errors:sync": "node scripts/errors-sync.js",
@@ -42,7 +42,7 @@
     "test:release": "node ci/release-consistency-check.js && node ci/release-consistency-check.test.js && node ci/mechanism-2x-release-automation.test.js && node ci/mechanism-2x-release-commit-message.test.js && node ci/mechanism-2ap-sbom.test.js && node ci/release-unreleased-heading.test.js",
     "test:release:semantics": "node ci/semantic-release-analyzer.test.mjs",
     "test:install": "node scripts/verify-install.js",
-    "system-one:install": "node harness-everything/scripts/system-one/install.js",
+    "system-one:install": "node skills/workflow/harness-everything/scripts/system-one/install.js",
     "test:collision": "node ci/description-collision.js",
     "test:routing:skills": "node ci/skill-routing-check.js",
     "test:routing": "node ci/routing-check.js",

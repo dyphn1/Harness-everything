@@ -24,9 +24,9 @@ fs.mkdirSync(candidateDir, { recursive: true });
 fs.writeFileSync(path.join(candidateDir, `${candidateId}.json`), JSON.stringify(candidate));
 function layout(name, packaged = false, helper = true) {
   const root = path.join(temp, name);
-  const scripts = path.join(root, packaged ? 'skills/self-evolve/scripts' : 'self-evolve/scripts');
+  const scripts = path.join(root, packaged ? 'skills/self-evolve/scripts' : 'skills/learning/self-evolve/scripts');
   fs.mkdirSync(path.dirname(scripts), { recursive: true });
-  fs.cpSync(path.join(ROOT, 'self-evolve/scripts'), scripts, { recursive: true });
+  fs.cpSync(path.join(ROOT, 'skills/learning/self-evolve/scripts'), scripts, { recursive: true });
   if (packaged) {
     fs.mkdirSync(path.join(root, '.codex-plugin'), { recursive: true });
     fs.writeFileSync(path.join(root, '.codex-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything', skills: './skills/' }));

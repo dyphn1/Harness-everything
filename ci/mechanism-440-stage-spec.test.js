@@ -6,13 +6,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { buildRouterContract } = require(path.join(__dirname, '..', 'harness-everything', 'scripts', 'router-contract.js'));
-const { prepareRun } = require(path.join(__dirname, '..', 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+const { buildRouterContract } = require(path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'router-contract.js'));
+const { prepareRun } = require(path.join(__dirname, '..', 'skills', 'workflow', 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
 
 const ROOT = path.resolve(__dirname, '..');
-const CLI = path.join(ROOT, 'harness-everything', 'scripts', 'stage-spec.js');
-const STAGE_SPEC = process.env.STAGE_SPEC_PATH || path.join(ROOT, 'harness-everything', 'scripts', 'stage-spec.js');
-const CANONICAL_STAGE_SPEC = path.join(ROOT, 'harness-everything', 'scripts', 'stage-spec.js');
+const CLI = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-spec.js');
+const STAGE_SPEC = process.env.STAGE_SPEC_PATH || path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-spec.js');
+const CANONICAL_STAGE_SPEC = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-spec.js');
 const stageSpec = require(STAGE_SPEC);
 if (STAGE_SPEC !== CANONICAL_STAGE_SPEC) {
   require.cache[require.resolve(CANONICAL_STAGE_SPEC)] = { exports: stageSpec };

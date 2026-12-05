@@ -39,7 +39,7 @@ try {
   assert(!fs.existsSync(child.home), 'runner must clean its temporary home');
   assert(!fs.existsSync(parentHome), 'runner must not write into inherited home');
   // Both entry points must use the same isolated spawn implementation.
-  const regression = fs.readFileSync(path.join(__dirname, '../self-evolve/scripts/self-regression.js'), 'utf8');
+  const regression = fs.readFileSync(path.join(__dirname, '../skills/learning/self-evolve/scripts/self-regression.js'), 'utf8');
   assert(regression.includes('spawnTestNode('));
   assert(!regression.includes("spawnSync('node'"));
   console.log('PASS mechanism child receives a temporary CODEX_HOME/HOME; shared self-regression isolation and cleanup verified');

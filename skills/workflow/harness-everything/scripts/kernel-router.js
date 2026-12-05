@@ -6,12 +6,23 @@ const fs = require('fs');
 const path = require('path');
 const core = require('./kernel-router-core');
 
+function coreArtifact() {
+  // The source checkout stores Core under skills/workflow/<id>; generated
+  // skill packages store it under skills/<id>. Select from this entry point's
+  // declared tree position, never by trying skill IDs in alternate roots.
+  const source = path.basename(path.resolve(__dirname, '../..')) === 'workflow';
+  const root = path.resolve(__dirname, source ? '../../../..' : '../../..');
+  return {
+    root,
+    fableScripts: path.join(root, 'skills', ...(source ? ['workflow'] : []), 'fable-mode', 'scripts'),
+  };
+}
+
 function loadRuntime() {
-  for (const prefix of ['../..', '../../..']) {
-    const candidate = path.resolve(__dirname, prefix, 'hooks/scripts/lib/workflow-runtime.js');
-    if (fs.existsSync(candidate)) return { runtime: require(candidate), hooksRoot: path.dirname(path.dirname(candidate)) };
-  }
-  throw new Error('workflow runtime unavailable in this installation');
+  const { root } = coreArtifact();
+  const candidate = path.join(root, 'hooks', 'scripts', 'lib', 'workflow-runtime.js');
+  if (fs.existsSync(candidate)) return { runtime: require(candidate), hooksRoot: path.dirname(path.dirname(candidate)) };
+  throw new Error(`workflow runtime unavailable from Core artifact root ${root}`);
 }
 
 function issueMemoryCapability(workflow) {
@@ -137,11 +148,9 @@ function activeExecutionFor(persisted, plan) {
       const runtime = require(path.join(persisted.hooksRoot, 'lib/workflow-runtime'));
       const match = runtime.matchingRun(persisted);
       if (!match) return { activeStages: [] };
-      for (const relative of ['../../fable-mode/scripts/workflow-plan-consumer.js', '../../skills/fable-mode/scripts/workflow-plan-consumer.js']) {
-        const file = path.resolve(__dirname, relative);
-        if (fs.existsSync(file)) return { activeStages: require(file).activeStageBindings(match.runRoot, persisted.workflow.escapes) };
-      }
-      return { activeStages: [] };
+      const file = path.join(coreArtifact().fableScripts, 'workflow-plan-consumer.js');
+      if (!fs.existsSync(file)) throw new Error(`Fable workflow consumer unavailable: ${file}`);
+      return { activeStages: require(file).activeStageBindings(match.runRoot, persisted.workflow.escapes) };
     }
     const obligations = require(path.join(persisted.hooksRoot, 'lib/workflow-obligations'));
     const loaded = obligations.loadObligationSet(persisted, plan);

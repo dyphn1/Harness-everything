@@ -61,7 +61,7 @@ const note = 'agent-authored recovery note\n';
 helper.writeState('rule-of-3-state.json', oldState);
 fs.writeFileSync(reportFile, note, 'utf8');
 helper.writeState('subagent-scope-state.json', { old: true });
-const bootstrap = spawnSync(process.execPath, [path.join(helper.root, 'harness-everything/scripts/bootstrap.js')], {
+const bootstrap = spawnSync(process.execPath, [path.join(helper.root, 'skills/workflow/harness-everything/scripts/bootstrap.js')], {
   cwd: helper.root,
   input: JSON.stringify({ hook_event_name: 'SessionStart', cwd: helper.root, session_id: helper.SESSION_ID }),
   encoding: 'utf8',

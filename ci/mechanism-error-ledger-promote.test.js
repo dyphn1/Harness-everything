@@ -8,12 +8,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { render } = require('../scripts/errors-sync');
-const { isWithin } = require('../error-ledger-bootstrap/scripts/promote');
+const { isWithin } = require('../skills/learning/error-ledger-bootstrap/scripts/promote');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCRIPT = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'promote.js');
+const SCRIPT = path.join(ROOT, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'promote.js');
 const SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
-const SCANNER = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'scan.js');
+const SCANNER = path.join(ROOT, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'scan.js');
 const ERRORS = path.join('.agents', 'harness-everything', 'errors');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'error ledger promote ')));
 const HOME = path.join(TMP, 'synthetic-home');

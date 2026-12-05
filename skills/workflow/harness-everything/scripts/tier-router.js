@@ -5,7 +5,11 @@ const {
   buildRouterContract,
   writeRouterContract,
 } = require('./router-contract');
-const { getHarnessRoot, requireWorkspace } = require('./runtime-paths');
+
+function coreRuntimeRoot() {
+  const source = path.basename(path.resolve(__dirname, '../..')) === 'workflow';
+  return path.resolve(__dirname, source ? '../../../..' : '../../..');
+}
 
 const DEFAULT_ROUTING_CONFIG = {
   tiers: { tier3: [], tier2: [] },
@@ -353,8 +357,9 @@ function plannerInputsFromContext(context, promptLower) {
 // active. Discovery is advisory and never breaks routing.
 function matchGeneratedSkillIds(promptLower, context) {
   try {
-    const generated = require(path.join(getHarnessRoot(), 'scripts', 'lib', 'generated-skills.js'));
-    const { getWorkspaceRoot } = requireWorkspace();
+    const root = coreRuntimeRoot();
+    const generated = require(path.join(root, 'scripts', 'lib', 'generated-skills.js'));
+    const { getWorkspaceRoot } = require(path.join(root, 'scripts', 'lib', 'workspace.js'));
     const skills = generated.readGeneratedSkills(getWorkspaceRoot(context));
     return { registered: skills.size, matched: generated.matchGeneratedSkills(promptLower, skills) };
   } catch (_) {
