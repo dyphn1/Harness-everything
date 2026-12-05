@@ -77,7 +77,7 @@ episodes:
       - round: 0
         change: null
         review: "hosted macOS self-regression, run 47513272201 at `07859710`"
-        result: "Five suites (2al, 590-bundled-binding, 590-provider-admission, 590-skill-location, 590-snapshot-root) compared `/var/...` with `/private/var/...` lexically. Local gates had passed because the coordinator TMPDIR was already canonical (`/private/tmp/...`), and Codex worker sandboxes cannot use the alias either. The alias also exposed a warm-process provider admission that accepted a deleted validator from `require.cache`."
+        result: "Five suites (2al, 590-bundled-binding, 590-provider-admission, 590-skill-location, 590-snapshot-root) compared `/var/...` with `/private/var/...` lexically. Local gates had passed because the coordinator TMPDIR was already a canonical path, and Codex worker sandboxes cannot use the alias either. The alias also exposed a warm-process provider admission that accepted a deleted validator from `require.cache`."
       - round: 1
         change: "r3b + coordinator `samePath` fix (`e092ed03`): physical-identity path assertions, `identity.artifactRoot` stays canonical, candidate-scoped fresh validator load"
         review: "coordinator suites under `TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)…` and canonical; fresh-clone verify:all --node22 15/0; rv-r3 review with a revert mutant"

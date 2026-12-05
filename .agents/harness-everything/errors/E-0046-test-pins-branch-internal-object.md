@@ -22,7 +22,7 @@ episodes:
         result: "`ci/mechanism-590-providers.test.js` compared CLI output with `git show e1f57812:<script>`. A filter-branch subject rewrite had dropped that object from the pushed history, so hosted checkouts failed; local clones still passed because old objects or sibling branches supplied it."
       - round: 1
         change: "fa1: fixed CLI contract assertions (match, out-of-set, malformed, non-repository) instead of `git show`"
-        review: "fa1 RED in a `--no-local --single-branch --no-tags` clone without the object, GREEN after; negative control (`ALLOWED`→`BROKEN`) fails"
+        review: "fa1 (`980e7ebc`) RED in a `--no-local --single-branch --no-tags` clone without the object, GREEN after; negative control (`ALLOWED`→`BROKEN`) fails"
         result: "episode closed; later fresh-clone gates on `07859710` and `e092ed03` passed."
 ---
 
@@ -42,4 +42,4 @@ On 2026-12-05 the #590 branch history was rewritten with filter-branch to fix co
 
 ## Evidence
 
-- `.worktrees/packets/stage-1205-590/advisor-answer-19.md` A1; `r-fa1-report.md` (RED in a candidate-only clone, GREEN after, mutant negative control).
+- Hosted run 47500920612 at `c23f9dd7`; fix `980e7ebc` (fa1); summary with RED/GREEN and negative control: https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800
