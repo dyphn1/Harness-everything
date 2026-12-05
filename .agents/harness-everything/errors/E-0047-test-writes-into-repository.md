@@ -35,10 +35,11 @@ On 2026-12-05 a round-4 fixture change made a shared helper write a stub Core `S
 
 ## Lesson
 
-- A helper that writes fixtures must never overwrite an existing file it did not create; write only into a temp root, or add only when absent.
+- Fixture setup writes only inside a test-owned fixture root (a temp directory the test created). Real repository and package roots are read-only for fixture setup: never write there, not even create-if-absent. A missing tracked file there must stay missing (or fail the test), never be synthesized.
+- `94a2aa5b` is the incident-specific fix (do not overwrite an existing Core). It is not a complete isolation guarantee: the helper still accepts the repository root and could create a missing Core there.
 - After running the touched suites, check `git status --short`; a dirty tracked file means a test writes into the checkout. Reviewer packets ask for this check.
 - A worker's "unexpected change to a file outside my write-set" is a finding to bisect before integration, not a handoff to ignore.
 
 ## Evidence
 
-- Fix `94a2aa5b`, merged in PR #617 (`a718670e`); described in https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7439058721
+- Incident-specific fix `94a2aa5b` (no overwrite of an existing Core), merged in PR #617 (`a718670e`); described in https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7439058721
