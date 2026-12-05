@@ -67,16 +67,47 @@ test('installer inventory follows source and flat layouts and rejects invalid so
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test('source installer admission ignores an untracked lookalike in the real source tree', () => {
+test('source installer admission uses its own index and ignores an untracked lookalike', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-tracked-'));
   try {
-    fs.copyFileSync(path.join(repoRoot, '.git'), path.join(root, '.git'));
-    fs.cpSync(path.join(repoRoot, 'skills'), path.join(root, 'skills'), { recursive: true });
+    const sourceEntries = skills.getSkillInventory(repoRoot, { layout: 'source' });
+    assert.ok(Array.isArray(sourceEntries), sourceEntries.errors?.map(error => error.message).join('; '));
+    for (const id of EXPECTED) {
+      const entry = sourceEntries.find(candidate => candidate.id === id);
+      assert.ok(entry, `expected source skill exists: ${id}`);
+      fs.cpSync(path.join(repoRoot, entry.dir), path.join(root, entry.dir), { recursive: true });
+    }
     fs.mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
     fs.writeFileSync(path.join(root, '.claude-plugin/plugin.json'), '{}\n');
+
+    const initialized = spawnSync('git', ['init', '--quiet'], { cwd: root, encoding: 'utf8' });
+    assert.equal(initialized.status, 0, initialized.stderr);
+    assert.ok(fs.statSync(path.join(root, '.git')).isDirectory(), 'fixture owns a normal Git directory');
+    const added = spawnSync('git', ['add', '--force', '--', 'skills'], {
+      cwd: root, encoding: 'utf8',
+    });
+    assert.equal(added.status, 0, added.stderr);
+
+    const indexed = () => spawnSync('git', ['ls-files', '--stage', '-z', '--', 'skills'], {
+      cwd: root, encoding: 'utf8',
+    });
+    const indexBefore = indexed();
+    assert.equal(indexBefore.status, 0, indexBefore.stderr);
+    const indexedIds = indexBefore.stdout.split('\0').filter(Boolean)
+      .map(record => record.slice(record.indexOf('\t') + 1))
+      .filter(file => file.split('/').length === 4 && file.endsWith('/SKILL.md'))
+      .map(file => path.basename(path.dirname(file))).sort();
+    assert.deepEqual(indexedIds, EXPECTED, 'fixture index contains the independently expected skills');
+    assert.deepEqual(skills.getAvailableSkills(root), EXPECTED, 'indexed skills are admitted');
+
     const untracked = path.join(root, 'skills/workflow/untracked-lookalike');
     fs.mkdirSync(untracked, { recursive: true });
     fs.writeFileSync(path.join(untracked, 'SKILL.md'), '---\nname: untracked-lookalike\ndescription: fixture\n---\n');
+    const indexAfter = indexed();
+    assert.equal(indexAfter.status, 0, indexAfter.stderr);
+    assert.equal(indexAfter.stdout, indexBefore.stdout, 'adding the lookalike does not change the fixture index');
+    assert.ok(skills.getSkillInventory(root, { layout: 'source' }).some(entry => entry.id === 'untracked-lookalike'),
+      'lookalike is a valid inventory candidate');
     assert.deepEqual(skills.getAvailableSkills(root), EXPECTED);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
