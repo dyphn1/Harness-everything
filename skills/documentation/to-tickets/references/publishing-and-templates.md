@@ -1,8 +1,8 @@
 # Storage Path Resolution & Publishing Detail (moved from SKILL.md)
 
-Before drafting, read `<skills-repo-root>/harness-everything/references/documentation/_shared/writing-craft.md`; for governed-doc events, follow `<skills-repo-root>/harness-everything/references/documentation/_shared/maintenance.md`.
+Before drafting, read `<this-skill-dir>/references/documentation/_shared/writing-craft.md`; for governed-doc events, follow `<this-skill-dir>/references/documentation/_shared/maintenance.md`.
 `<skills-repo-root>` is the package root. When the first path segment is an admitted skill ID, resolve that ID through the selected skill inventory and check the remaining path inside its canonical skill directory; infrastructure paths such as `hooks/` remain package-root-relative.
-If the harness-everything skill is not installed, say the shared reference is unavailable.
+If the `to-spec` skill is installed, its optional editorial configuration check is `<skills-repo-root>/to-spec/scripts/check-project-docs.js`. If `to-spec` is not installed, report the check as unavailable and continue with the workspace conventions below.
 
 ### 0. Resolve Storage Path & Framework (Gated Resolution Loop)
 
@@ -12,7 +12,7 @@ Follow the decision matrix below to determine where ticket artifacts must be pub
 flowchart TD
     Start[Receive /to-tickets Request] --> CheckScript{1. Node.js & Script Executable?}
     
-    CheckScript -- Yes --> RunCheck[Run check-project-docs.js check]
+    CheckScript -- Yes --> RunCheck[Run optional to-spec peer: check-project-docs.js check]
     RunCheck -- Exit 0 (Configured) --> PathConfig[Use Project Configured Path<br>e.g. docs/roadmaps/, tracker, or .scratch/]
     RunCheck -- Exit 1 (Unset) --> InspectRepo
     
