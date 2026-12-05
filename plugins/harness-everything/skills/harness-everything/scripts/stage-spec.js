@@ -244,16 +244,16 @@ function validateStageSpec(stages, ctx = {}) {
 
 function sessionContext(sessionId) {
   if (!sessionId) return {};
-  for (const relative of ['../../scripts/lib/workspace.js', '../../../scripts/lib/workspace.js']) {
-    const file = path.resolve(__dirname, relative);
-    if (!fs.existsSync(file)) continue;
-    const workspace = require(file);
-    const identity = workspace.resolveWorkspaceIdentity({ cwd: process.env.HARNESS_WORKSPACE_ROOT || process.cwd(), session_id: sessionId });
-    const directory = String(identity.sessionId || sessionId).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 128) || 'default';
-    const workflowFile = path.join(identity.stateDir, 'state', 'sessions', directory, 'workflow-run.json');
-    if (fs.existsSync(workflowFile)) {
-      try { return JSON.parse(fs.readFileSync(workflowFile, 'utf8')); } catch (_) { return {}; }
-    }
+  const source = path.basename(path.resolve(__dirname, '../..')) === 'workflow';
+  const root = path.resolve(__dirname, source ? '../../../..' : '../../..');
+  const file = path.join(root, 'scripts', 'lib', 'workspace.js');
+  if (!fs.existsSync(file)) throw new Error(`Workspace runtime unavailable from Core artifact root ${root}`);
+  const workspace = require(file);
+  const identity = workspace.resolveWorkspaceIdentity({ cwd: process.env.HARNESS_WORKSPACE_ROOT || process.cwd(), session_id: sessionId });
+  const directory = String(identity.sessionId || sessionId).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 128) || 'default';
+  const workflowFile = path.join(identity.stateDir, 'state', 'sessions', directory, 'workflow-run.json');
+  if (fs.existsSync(workflowFile)) {
+    try { return JSON.parse(fs.readFileSync(workflowFile, 'utf8')); } catch (_) { return {}; }
   }
   return {};
 }

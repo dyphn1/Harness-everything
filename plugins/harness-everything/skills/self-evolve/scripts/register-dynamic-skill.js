@@ -12,11 +12,11 @@ catch (error) {
 
 function loadManifestHelper() {
   const candidates = [
-    path.join(__dirname, '../../scripts/lib/manifest'),
-    path.join(__dirname, '../scripts/lib/manifest'),
-    path.join(__dirname, '../../../scripts/lib/manifest'),
+    path.join(__dirname, '../../../workflow/harness-everything/scripts/lib/manifest'),
+    path.join(__dirname, '../../../../scripts/lib/manifest'),
+    path.join(__dirname, '../../../../skills/workflow/harness-everything/scripts/lib/manifest'),
     path.join(workspaceRoot, 'scripts/lib/manifest'),
-    path.join(workspaceRoot, 'harness-everything/scripts/lib/manifest'),
+    path.join(workspaceRoot, 'skills/workflow/harness-everything/scripts/lib/manifest'),
   ];
   for (const cand of candidates) {
     try {

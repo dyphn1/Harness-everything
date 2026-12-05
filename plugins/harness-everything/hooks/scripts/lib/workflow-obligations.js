@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { atomicWriteJson, readJson } = require('./fable-contracts');
-const { resolveBinding, PACKAGED_BINDING_PATHS: BINDING_PATHS } = require('./binding-resolver');
+const { resolveBinding, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS } = require('./binding-resolver');
 
 const OBLIGATION_SCHEMA_VERSION = 1;
 const OBLIGATION_FILE = 'workflow-obligations.json';
@@ -334,16 +334,24 @@ function activeStepRecord(set) {
   return set.requirements.find(item => item.stepType && item.status !== 'pass') || null;
 }
 
-function activeStepSnapshot(set) {
+function activeStepSnapshot(set, workspaceRoot) {
   const step = activeStepRecord(set);
   if (!step) return null;
-  const visibleBinding = binding => ({
-    id: binding.id,
-    status: binding.status,
-    availability: binding.availability,
-    path: binding.path,
-    resolvedPath: binding.resolvedPath || null,
-  });
+  const visibleBinding = binding => {
+    if (binding.status !== 'loaded') return {
+      id: binding.id, status: binding.status, availability: binding.availability,
+      path: binding.path, resolvedPath: binding.resolvedPath || null,
+    };
+    const fresh = isBindingCurrent(binding, workspaceRoot);
+    const current = fresh ? null : resolveBinding(binding, workspaceRoot);
+    return {
+      id: binding.id,
+      status: fresh ? binding.status : 'pending',
+      availability: fresh ? binding.availability : current.availability,
+      path: binding.path,
+      resolvedPath: fresh ? binding.resolvedPath : null,
+    };
+  };
   return {
     id: step.id,
     order: step.order,
@@ -354,6 +362,33 @@ function activeStepSnapshot(set) {
     requiredBindings: step.requiredBindings.map(visibleBinding),
     optionalBindings: step.optionalBindings.map(visibleBinding),
   };
+}
+
+function refreshLoadedBindings(set, workspaceRoot) {
+  if (set.stepBindingsEnabled !== true) return false;
+  let stale = false;
+  for (const step of set.requirements) {
+    for (const binding of [...step.requiredBindings, ...step.optionalBindings]) {
+      if (binding.status !== 'loaded') continue;
+      if (isBindingCurrent(binding, workspaceRoot)) continue;
+      const current = resolveBinding(binding, workspaceRoot);
+      binding.status = 'pending';
+      binding.availability = current.availability;
+      binding.resolvedPath = null;
+      binding.evidence = null;
+      binding.reasonCode = 'binding-stale';
+      binding.updatedAt = new Date().toISOString();
+      if (step.status === 'pass') {
+        step.status = 'pending';
+        step.evidence = null;
+        step.reasonCode = 'binding-stale';
+        step.updatedAt = binding.updatedAt;
+      }
+      stale = true;
+    }
+  }
+  if (stale && set.phase === 'execution') set.activeStepId = activeStepRecord(set)?.id || null;
+  return stale;
 }
 
 function recordPlanning(context, requirementsJson, selectedPlan, requestedStrategy, evidence) {
@@ -489,6 +524,7 @@ function validateObligationSet(context, set, plan = context.workflow?.pendingPla
 function loadObligationSet(context, plan) {
   const set = readJson(obligationPath(context.sessionDir));
   const error = validateObligationSet(context, set, plan);
+  if (!error) refreshLoadedBindings(set, context.root);
   return { set: error ? null : set, error };
 }
 
@@ -580,7 +616,7 @@ function updateBinding(context, stepId, bindingId, disposition, options = {}) {
   binding.reasonCode = disposition === 'unavailable' ? String(options.reasonCode || 'binding-unavailable') : null;
   binding.updatedAt = new Date().toISOString();
   atomicWriteJson(obligationPath(context.sessionDir), loaded.set);
-  return { binding, activeStep: activeStepSnapshot(loaded.set) };
+  return { binding, activeStep: activeStepSnapshot(loaded.set, context.root) };
 }
 
 function syncTypedAggregateObligations(set) {
@@ -628,6 +664,7 @@ function updateStep(context, stepId, disposition, options = {}) {
   const reasonCode = String(options.reasonCode || '').trim() || null;
   if (disposition === 'blocked' && !reasonCode) throw new Error('--reason-code is required when blocking a step');
   if (disposition === 'pass') {
+    refreshLoadedBindings(loaded.set, context.root);
     const unresolvedRequired = step.requiredBindings.filter(binding => binding.status !== 'loaded');
     const unresolvedOptional = step.optionalBindings.filter(binding => !['loaded', 'not-needed'].includes(binding.status));
     if (unresolvedRequired.length || unresolvedOptional.length) {
@@ -642,7 +679,7 @@ function updateStep(context, stepId, disposition, options = {}) {
   syncTypedAggregateObligations(loaded.set);
   loaded.set.activeStepId = activeStepRecord(loaded.set)?.id || null;
   atomicWriteJson(obligationPath(context.sessionDir), loaded.set);
-  return { step, activeStep: activeStepSnapshot(loaded.set) };
+  return { step, activeStep: activeStepSnapshot(loaded.set, context.root) };
 }
 
 function unresolvedObligations(context) {
@@ -699,6 +736,7 @@ module.exports = {
   updateObligation,
   updateBinding,
   updateStep,
+  refreshLoadedBindings,
   activeStepSnapshot,
   unresolvedObligations,
 };
