@@ -1620,9 +1620,15 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     'skills/workflow/harness-everything/scripts/doc-check.js',
     'skills/workflow/harness-everything/scripts/doc-lifecycle.js',
     'skills/workflow/harness-everything/scripts/project-docs-resolver.js',
+    'skills/documentation/to-spec/scripts/doc-check.js',
+    'skills/documentation/to-spec/scripts/doc-lifecycle.js',
+    'skills/documentation/to-spec/scripts/project-docs-resolver.js',
     'plugins/harness-everything/skills/harness-everything/scripts/doc-check.js',
     'plugins/harness-everything/skills/harness-everything/scripts/doc-lifecycle.js',
     'plugins/harness-everything/skills/harness-everything/scripts/project-docs-resolver.js',
+    'plugins/harness-everything/skills/documentation/to-spec/scripts/doc-check.js',
+    'plugins/harness-everything/skills/documentation/to-spec/scripts/doc-lifecycle.js',
+    'plugins/harness-everything/skills/documentation/to-spec/scripts/project-docs-resolver.js',
     '.agents/harness-everything/project-docs.json',
     '.agents/harness-everything/document-inventory.json',
     '.agents/harness-everything/errors/README.md',
@@ -1646,6 +1652,11 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
   ];
   const frozenGuard = fs.readFileSync(governanceGuardPath);
   const frozenTest = fs.readFileSync(__filename);
+  const packagedDocumentationPaths = new Map([
+    ['plugins/harness-everything/skills/documentation/to-spec/scripts/doc-check.js', 'skills/documentation/to-spec/scripts/doc-check.js'],
+    ['plugins/harness-everything/skills/documentation/to-spec/scripts/doc-lifecycle.js', 'skills/documentation/to-spec/scripts/doc-lifecycle.js'],
+    ['plugins/harness-everything/skills/documentation/to-spec/scripts/project-docs-resolver.js', 'skills/documentation/to-spec/scripts/project-docs-resolver.js'],
+  ]);
   const frozenGuardPath = path.join(tempRoot, 'frozen-doc-governance-guard.js');
   const frozenTestPath = path.join(tempRoot, 'frozen-2ax-test.js');
   fs.writeFileSync(frozenGuardPath, frozenGuard);
@@ -1687,6 +1698,8 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     for (const relativePath of trustedPaths) {
       const bytes = relativePath === 'scripts/doc-governance-guard.js' ? frozenGuard
         : relativePath === 'ci/mechanism-2ax-doc-lifecycle.test.js' ? frozenTest
+          : packagedDocumentationPaths.has(relativePath)
+            ? fs.readFileSync(path.join(REPOSITORY_ROOT, ...packagedDocumentationPaths.get(relativePath).split('/')))
           : fs.readFileSync(path.join(REPOSITORY_ROOT, ...relativePath.split('/')));
       writeRelative(root, relativePath, bytes);
     }
@@ -2192,6 +2205,25 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
       assert.ok(result.report.policyPreservation.governed.missingOrChanged.length, 'removed baseline governed record remains visible');
     }
   }
+
+  const protectedGenerator = 'skills/documentation/to-spec/scripts/doc-lifecycle.js';
+  resetFixture(fixture);
+  fixtureGit(fixture.root, ['rm', '--quiet', '--', protectedGenerator]);
+  const deletedProtectedGenerator = commitFixture(fixture.root, 'delete protected documentation generator');
+  const deletedProtected = runFrozenGuard(fixture, fixture.base, deletedProtectedGenerator);
+  assert.strictEqual(deletedProtected.status, 2, 'deleting a protected generator requires review');
+  assert.ok(deletedProtected.report.trustSurface.changed.some(item => item.path === protectedGenerator && item.candidate === null));
+
+  resetFixture(fixture);
+  const protectedGeneratorOid = fixtureGit(fixture.root, ['hash-object', '-w', '--stdin'], Buffer.from('../outside-generator.js\n')).toString('ascii').trim();
+  fixtureGit(fixture.root, ['rm', '--quiet', '--', protectedGenerator]);
+  fixtureGit(fixture.root, ['add', '-A']);
+  fixtureGit(fixture.root, ['update-index', '--add', '--cacheinfo', `120000,${protectedGeneratorOid},${protectedGenerator}`]);
+  fixtureGit(fixture.root, ['commit', '--quiet', '-m', 'symlink protected documentation generator']);
+  const symlinkProtectedGenerator = fixtureGit(fixture.root, ['rev-parse', 'HEAD']).toString('ascii').trim();
+  const symlinkProtected = runFrozenGuard(fixture, fixture.base, symlinkProtectedGenerator);
+  assert.strictEqual(symlinkProtected.status, 2, 'symlinking a protected generator requires review');
+  assert.ok(symlinkProtected.report.trustSurface.changed.some(item => item.path === protectedGenerator && item.candidate && item.candidate.mode === '120000'));
 
   for (const relativePath of ['.agents/harness-everything/project-docs.json', '.agents/harness-everything/document-inventory.json']) {
     resetFixture(fixture);
