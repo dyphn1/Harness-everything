@@ -21,7 +21,7 @@ status: accepted
 
 ## Evidence
 
-- Implementation: [doc-lifecycle.js](../../skills/workflow/harness-everything/scripts/doc-lifecycle.js) (revision identity, approval, immutability and `immutable-revision-modified` diagnostics).
+- Implementation: [doc-lifecycle.js](../../skills/documentation/to-spec/scripts/doc-lifecycle.js) (revision identity, approval, immutability and `immutable-revision-modified` diagnostics).
 - Test: [mechanism-2ay-prd-revisions.test.js](../../ci/mechanism-2ay-prd-revisions.test.js). Its header cites the D6.9 contract section.
 
 ## Open gates
