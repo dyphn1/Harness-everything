@@ -107,13 +107,17 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   const families = {
     'harness-everything': 'workflow', 'fable-mode': 'workflow', 'multi-agent-workspace': 'workflow',
     'self-evolve': 'learning', 'error-ledger-bootstrap': 'learning', 'find-skills': 'skill-authoring',
-    'eval-harness': 'verification', 'security-review': 'verification',
+    'eval-harness': 'verification', 'security-review': 'verification', 'grill-with-docs': 'documentation',
+    'repo-docs': 'documentation', 'to-tickets': 'documentation',
     'verification-loop': 'verification', 'to-spec': 'documentation',
   };
   write(path.join(root, 'package.json'), JSON.stringify({ name: 'harness-everything', version: '0.0.0' }));
   write(path.join(root, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything', version: '0.0.0' }));
   write(path.join(root, 'AGENTS.md'), 'fixture\n');
   for (const [id, family] of Object.entries(families)) write(path.join(root, 'skills', family, id, 'SKILL.md'), `---\nname: ${id}\n---\n`);
+  for (const guide of ['maintenance', 'writing-craft']) {
+    copy(path.join(REPO, 'skills/documentation/references', `${guide}.md`), path.join(root, 'skills/documentation/references', `${guide}.md`));
+  }
   fs.mkdirSync(path.join(root, 'skills/workflow/fable-mode/agents'), { recursive: true });
   fs.cpSync(path.join(REPO, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
   const core = path.join(root, 'skills/workflow/harness-everything');
@@ -134,9 +138,16 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   ], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   const expected = fs.readFileSync(HELPER);
-  for (const id of Object.keys(families)) {
+  for (const id of ['harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve', 'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review', 'verification-loop', 'to-spec']) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'skills', families[id], id, 'scripts/lib/skill-root.js')), expected, `${id} canonical copy`);
     assert.deepEqual(fs.readFileSync(path.join(root, 'plugins/harness-everything/skills', id, 'scripts/lib/skill-root.js')), expected, `${id} plugin copy`);
+  }
+  for (const id of ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets']) {
+    for (const guide of ['maintenance', 'writing-craft']) {
+      const expectedGuide = fs.readFileSync(path.join(REPO, 'skills/documentation/references', `${guide}.md`));
+      assert.deepEqual(fs.readFileSync(path.join(root, 'skills/documentation', id, 'references/documentation/_shared', `${guide}.md`)), expectedGuide, `${id} canonical guide`);
+      assert.deepEqual(fs.readFileSync(path.join(root, 'plugins/harness-everything/skills', id, 'references/documentation/_shared', `${guide}.md`)), expectedGuide, `${id} plugin guide`);
+    }
   }
 });
 

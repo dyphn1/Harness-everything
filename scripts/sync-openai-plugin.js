@@ -71,6 +71,19 @@ function syncTree(source, destination) {
 
 fs.mkdirSync(pluginSkillsRoot, { recursive: true });
 
+const sharedGuideIds = ['maintenance', 'writing-craft'];
+const sharedGuideConsumers = ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'];
+for (const id of sharedGuideConsumers) {
+  const skill = inventory.find(entry => entry.id === id);
+  if (!skill) throw new Error(`Shared guide consumer is not registered: ${id}`);
+  for (const guide of sharedGuideIds) {
+    syncTree(
+      path.join(ROOT, 'skills/documentation/references', `${guide}.md`),
+      path.join(ROOT, skill.dir, 'references/documentation/_shared', `${guide}.md`),
+    );
+  }
+}
+
 const expected = new Set();
 for (const entry of inventory) {
   const source = path.join(ROOT, entry.dir);

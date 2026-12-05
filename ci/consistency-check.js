@@ -24,6 +24,8 @@ const MATERIALIZED_SKILL_ROOT_IDS = [
   'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review',
   'verification-loop', 'to-spec',
 ];
+const SHARED_GUIDE_IDS = ['maintenance', 'writing-craft'];
+const SHARED_GUIDE_CONSUMERS = ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'];
 
 const ROOT = path.resolve(__dirname, '..');
 let failures = 0;
@@ -35,6 +37,19 @@ function check(name, condition, detail) {
     if (detail) console.error(`   ${detail}`);
     failures++;
   }
+}
+
+function sharedGuideParityFailures(root) {
+  const canonicalRoot = path.join(root, 'skills/documentation/references');
+  return SHARED_GUIDE_CONSUMERS.flatMap(id => SHARED_GUIDE_IDS.flatMap(guide => {
+    const source = path.join(canonicalRoot, `${guide}.md`);
+    const sourceCopy = path.join(root, 'skills/documentation', id, 'references/documentation/_shared', `${guide}.md`);
+    const pluginCopy = path.join(root, 'plugins/harness-everything/skills', id, 'references/documentation/_shared', `${guide}.md`);
+    return [
+      ...(!generatedCopyMatches(source, sourceCopy) ? [`${id}/${guide}: source materialization is missing or stale`] : []),
+      ...(!generatedCopyMatches(source, pluginCopy) ? [`${id}/${guide}: plugin materialization is missing or stale`] : []),
+    ];
+  }));
 }
 
 // --- Collect skills from disk -------------------------------------------
@@ -106,6 +121,12 @@ check(
   materializedSkillRootCopies.length === MATERIALIZED_SKILL_ROOT_IDS.length * 2 &&
     materializedSkillRootCopies.every(file => generatedCopyMatches(canonicalSkillRoot, file)),
   'run npm run plugin:sync to materialize scripts/lib/skill-root.js for the listed skills',
+);
+const sharedGuideFailures = sharedGuideParityFailures(ROOT);
+check(
+  'shared editorial guides match canonical source in source and plugin skills',
+  sharedGuideFailures.length === 0,
+  sharedGuideFailures.join('; '),
 );
 
 // --- 1+2. Frontmatter & trigger sections --------------------------------
