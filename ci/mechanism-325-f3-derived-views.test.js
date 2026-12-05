@@ -5,7 +5,7 @@
 // `compare-derived` subcommand, per the A2 §1/§3/§4 spec frozen in the A2-advisor report:
 // expected values come from the spec table never from running code.
 //
-// D cases run per leg (canonical scripts / packaged mirror) on tmp workspaces with a space in
+// D cases run per leg (to-spec source / packaged mirror) on tmp workspaces with a space in
 // the name; P pins doc-check.js byte parity. D15 dogfoods the repo declaration.
 //
 // RED is expected until I2 lands: `compare-derived` is an unknown subcommand (exit 2, no JSON),
@@ -23,8 +23,11 @@ const MODULE = 'doc-check.js';
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const LEGS = [
   { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts') },
-  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
+  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts') }
 ];
+if (LEGS[1].dir !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')) {
+  throw new Error('packaged F3 leg must target the to-spec artifact');
+}
 
 let passed = 0;
 let failed = 0;
@@ -443,13 +446,15 @@ assertPerLeg('case-d13b:64-bit-file-identities-remain-distinct', leg => {
   });
 }
 
-// ---- P case: retained Core source/package parity while the to-spec leg awaits regeneration --------------------------
+// ---- P case: retained Core parity and current to-spec parity ------------------------------------------------------
 
 {
   const id = 'case-p1:retained-core-doc-check-byte-parity';
   try {
     const retainedCore = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', MODULE);
-    same(sha256(path.join(LEGS[1].dir, MODULE)), sha256(retainedCore), 'sha256 retained Core doc-check.js = packaged');
+    const packagedCore = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', MODULE);
+    same(sha256(packagedCore), sha256(retainedCore), 'sha256 retained Core doc-check.js = packaged');
+    same(sha256(path.join(LEGS[0].dir, MODULE)), sha256(path.join(LEGS[1].dir, MODULE)), 'sha256 to-spec doc-check.js = packaged');
     record('PASS', id, 'both');
   } catch (error) {
     record('FAIL', id, 'both', error.message.split('\n')[0]);
@@ -842,7 +847,7 @@ const T2C_SOURCE = 'docs/adr/EVID-001-verify-all-evidence.md';
 const T2C_VIEW = 'docs/governed-index.md';
 const T2C_GENERATORS = {
   source: 'node skills/documentation/to-spec/scripts/doc-lifecycle.js index --workspace . --config ' + CONFIG + ' --all',
-  packaged: 'node skills/workflow/harness-everything/scripts/doc-lifecycle.js index --workspace . --config ' + CONFIG + ' --all'
+  packaged: 'node skills/documentation/to-spec/scripts/doc-lifecycle.js index --workspace . --config ' + CONFIG + ' --all'
 };
 
 function t2cSha(bytes) {

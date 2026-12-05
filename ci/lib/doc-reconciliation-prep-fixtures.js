@@ -45,7 +45,7 @@ const DISTRIBUTIONS = Object.freeze({
     kernel: skillPath('harness-everything', 'scripts', 'kernel-router.js', { root: REPO_ROOT }),
     genericStopGate: path.join(REPO_ROOT, 'hooks', 'scripts', 'stop-gate.js'),
     stateHook: path.join(REPO_ROOT, 'hooks', 'scripts', 'state-persist.js'),
-    docCheck: skillPath('harness-everything', 'scripts', 'doc-check.js', { root: REPO_ROOT })
+    docCheck: skillPath('to-spec', 'scripts', 'doc-check.js', { root: REPO_ROOT })
   },
   packaged: {
     root: path.join(REPO_ROOT, 'plugins', 'harness-everything'),
@@ -54,7 +54,7 @@ const DISTRIBUTIONS = Object.freeze({
     kernel: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
     genericStopGate: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'stop-gate.js'),
     stateHook: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'state-persist.js'),
-    docCheck: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'doc-check.js')
+    docCheck: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-check.js')
   }
 });
 

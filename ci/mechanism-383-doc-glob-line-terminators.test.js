@@ -13,8 +13,11 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const LEGS = [
   path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts'),
-  path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts')
+  path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')
 ];
+if (LEGS[1] !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')) {
+  throw new Error('packaged glob leg must target the to-spec artifact');
+}
 let failures = 0;
 let checks = 0;
 function check(name, run) {
@@ -25,10 +28,7 @@ function check(name, run) {
 for (const [legIndex, dir] of LEGS.entries()) {
   const leg = legIndex === 0 ? 'source' : 'packaged';
   for (const name of ['doc-lifecycle', 'doc-obligations', 'doc-check']) {
-    const sourceDir = leg === 'source' && name === 'doc-obligations'
-      ? path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts')
-      : dir;
-    const source = fs.readFileSync(path.join(sourceDir, `${name}.js`), 'utf8');
+    const source = fs.readFileSync(path.join(dir, `${name}.js`), 'utf8');
     const declaration = source.match(/function globToRegExp\([^)]*\) \{[\s\S]*?\n\}/);
     assert.ok(declaration, `${name}: matcher declaration exists`);
     const matcher = vm.runInNewContext(`${declaration[0]}; globToRegExp`, {
@@ -77,10 +77,7 @@ for (const [legIndex, dir] of LEGS.entries()) {
         const lint = lifecycle.analyzeDocs(docs, config, { all: true });
         assert.ok(lint.diagnostics.some(item => item.path === relative && item.code === 'missing-status'), 'scoped malformed document is diagnosed');
 
-        const obligationsDir = leg === 'source'
-          ? path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts')
-          : dir;
-        const { deriveDocFacts, deriveDocObligations } = require(path.join(obligationsDir, 'doc-obligations'));
+        const { deriveDocFacts, deriveDocObligations } = require(path.join(dir, 'doc-obligations'));
         const derived = deriveDocFacts({
           base: { files: { [relative]: '---\nstatus: active\n---\nBefore\n' } },
           candidate: { files: { [relative]: '---\nstatus: active\n---\nAfter\n' } }, config

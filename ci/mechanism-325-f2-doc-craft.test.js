@@ -22,9 +22,12 @@ const ROOT = path.resolve(__dirname, '..');
 const MODULE = 'doc-check.js';
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const LEGS = [
-  { name: 'source', dir: path.join(skillDirOf('harness-everything'), 'scripts') },
-  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
+  { name: 'source', dir: path.join(skillDirOf('to-spec'), 'scripts') },
+  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts') }
 ];
+if (LEGS[1].dir !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')) {
+  throw new Error('packaged F2 leg must target the to-spec artifact');
+}
 
 let passed = 0;
 let failed = 0;
@@ -424,14 +427,14 @@ const C1_LEGS = [
   }
 }
 
-// C2: Core and to-spec doc-check references link both shared files in source and packaged layouts.
+// C2: the current to-spec doc-check references link both shared files in source and packaged layouts.
 {
   const id = 'case-c2:doc-check-links-shared-pair';
   const missing = [];
   try {
     const checkers = [
-      { name: 'harness-source', file: 'skills/workflow/harness-everything/references/doc-check.md', refs: 'skills/workflow/harness-everything/references/documentation/_shared' },
-      { name: 'harness-packaged', file: 'plugins/harness-everything/skills/harness-everything/references/doc-check.md', refs: 'plugins/harness-everything/skills/harness-everything/references/documentation/_shared' },
+      { name: 'legacy-core-source', file: 'skills/workflow/harness-everything/references/doc-check.md', refs: 'skills/workflow/harness-everything/references/documentation/_shared' },
+      { name: 'legacy-core-packaged', file: 'plugins/harness-everything/skills/harness-everything/references/doc-check.md', refs: 'plugins/harness-everything/skills/harness-everything/references/documentation/_shared' },
       { name: 'to-spec-source', file: 'skills/documentation/to-spec/references/doc-check.md', refs: 'skills/documentation/to-spec/references/documentation/_shared' },
       { name: 'to-spec-packaged', file: 'plugins/harness-everything/skills/to-spec/references/doc-check.md', refs: 'plugins/harness-everything/skills/to-spec/references/documentation/_shared' }
     ];
@@ -459,7 +462,10 @@ const C1_LEGS = [
   const id = 'case-p1:doc-check-byte-parity';
   try {
     const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-    same(digest(path.join(LEGS[1].dir, MODULE)), digest(path.join(LEGS[0].dir, MODULE)), 'sha256 doc-check.js source = packaged');
+    const coreSource = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', MODULE);
+    const corePackage = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', MODULE);
+    same(digest(path.join(LEGS[1].dir, MODULE)), digest(path.join(LEGS[0].dir, MODULE)), 'sha256 to-spec doc-check.js source = packaged');
+    same(digest(corePackage), digest(coreSource), 'sha256 retained Core doc-check.js source = packaged');
     record('PASS', id, 'both');
   } catch (error) {
     record('FAIL', id, 'both', error.message.split('\n')[0]);

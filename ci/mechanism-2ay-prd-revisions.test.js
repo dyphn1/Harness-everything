@@ -16,7 +16,10 @@ const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'doc-lifecycle.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-lifecycle.js');
+if (modulePath !== path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-lifecycle.js')) {
+  throw new Error('2ay lifecycle leg must target the to-spec source artifact');
+}
 const fixtureRoot = path.join(__dirname, 'fixtures', 'doc-lifecycle', 'prd-revisions');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(fixtureRoot, 'config.json'), 'utf8'));
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-2ay revisions-測試-'));
@@ -1823,8 +1826,8 @@ checkCase('2ay case 8. CRLF working copy retains LF Git-blob identity for a trus
   expectCode(baseLint(root, base).diagnostics, 'immutable-revision-modified');
 });
 
-checkCase('2ay case 8. isolated source, Claude, and Codex package trees agree on file-backed D6.9 behavior', () => {
-  const packagedRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything');
+checkCase('2ay case 8. isolated source, Claude, and Codex to-spec trees agree on file-backed D6.9 behavior', () => {
+  const packagedRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec');
   const sourceSkillRoot = path.dirname(path.dirname(modulePath));
   assert.ok(fs.existsSync(path.join(packagedRoot, 'scripts', 'doc-lifecycle.js')), 'Codex package lifecycle runtime exists');
   const claudeCopyRoot = path.join(tempRoot, 'isolated Claude plugin', 'harness-everything');
@@ -2524,9 +2527,9 @@ checkCase('2ay owner P1. graph diagnostic severity includes changed candidate pa
   assert.strictEqual(digestMismatch.severity, 'error', 'a changed parent candidate escalates the child diagnostic');
 });
 
-checkCase('2ay owner P1. source and packaged lifecycle implementations agree on the active-status rejection', () => {
+checkCase('2ay owner P1. source and packaged to-spec lifecycle implementations agree on the active-status rejection', () => {
   const sourceSkillRoot = path.dirname(path.dirname(modulePath));
-  const codexSkillRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything');
+  const codexSkillRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec');
   const claudeCopyRoot = path.join(tempRoot, 'owner P1 isolated Claude', 'harness-everything');
   const codexCopyRoot = path.join(tempRoot, 'owner P1 isolated Codex', 'harness-everything');
   fs.cpSync(sourceSkillRoot, claudeCopyRoot, { recursive: true });

@@ -13,9 +13,13 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
-  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts') },
+  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts') },
 ];
+if (LEGS[0].dir !== path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts')
+  || LEGS[1].dir !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')) {
+  throw new Error('PR-A conflict-check legs must target the to-spec source and package');
+}
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const CONFIG_TEXT = JSON.stringify({
   governed: [{ path: 'docs/current/**', role: 'reference' }],
