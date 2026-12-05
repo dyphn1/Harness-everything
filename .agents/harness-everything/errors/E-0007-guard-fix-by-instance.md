@@ -163,6 +163,31 @@ episodes:
         change: "Commits `41cab101` (controlled layer fitter fixture for colab launcher tests) and `2a4a9eed` (restore unlayered curves contract while enforcing layered provenance)"
         review: "colab + curves mechanism suites and PR #569 merge (`64412f6d`)"
         result: "Consumer suites and both unlayered/layered contracts pass; episode closed."
+  - episode: 1205-590-consumer-suites-and-selector-inventory
+    feature: "#590 topic layout stage-1205 (PR #617)"
+    date: 2026-12-05
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator full gates int7, int9, int11, int14 and the C4b re-run"
+        result: "Four implementation packets omitted consumer suites of the state they changed: C2 (binding identity) broke workflow-plan consumers and 2an replay parity; pv (release admission) broke 590-skill-location's minimal sync fixture; s1 (materialized guides) left waza orphans; the S0/sx1-ax reader inventories and the SO/SX1-derive split missed the T2-A packaged selector of doc-obligations.js, found only after SX2 deleted the Core file."
+      - round: 1
+        change: "fx2, fx3, fx4 test/admission fixes; advisor answer-10 §4 and answer-12 §2 made every later packet name the consumer suites and fixture-backed callers of its seam, plus `node scripts/waza-harness-check.js` for reference-file changes"
+        review: "rv-topic2 re-review (no finding) and final verify:all --node22 15/0 at 38685068"
+        result: "Local gates closed: all consumer suites green on the final tree; later S packets named their consumers and none regressed a suite outside their list."
+      - round: 2
+        change: "fx6 (PR #617 `c23f9dd7`): hosted eval coverage runs `ci/routing-check.js --require-waza` on the source inventory; routing-check no longer passes on an empty root scan; pilot host-hook resolves Core from `config.source`; `frozen-documents.json` restored byte-for-byte to base after C1 had rewritten its keys and content under unchanged hashes"
+        review: "hosted run 47498973350 (skill-quality, pilot-offline-evidence red), advisor answer-18 entry-point inventory, local routing 28/28 + pilot check.py replay 40 episodes / 621 hashes"
+        result: "Hosted-only jobs absent from verify:all held three more layout readers and one rewritten frozen artifact; the reader inventory must start from every hosted job entry point, and frozen evidence is never part of a path migration. Closing review = hosted CI on the fx6 head."
+      - round: 3
+        change: "fb3 (PR #617 round 2) made selected-artifact classification fail closed in `hooks/scripts/lib/binding-resolver.js` and `scripts/lib/skill-root.js`; its packet did not name `ci/mechanism-590-skill-root.test.js`"
+        review: "coordinator integration gate after fb3; fb3b executed baseline 1/13 red (damaged nearer flat package classified as `nested/scripts`)"
+        result: "fb3b fixed the shared helper and its 10 per-skill copies; skill-root 13/13 green."
+      - round: 4
+        change: "Round 3 of PR #617 (owner decision 12): r3a gave `ci/mechanism-codex-prompt-pass-through.test.js` named package markers plus a fail-closed negative row (`e092ed03`)"
+        review: "hosted run 47513272201 at `07859710` (all OS) and the coordinator fresh-clone gate; advisor answer-21 classified it as fixture lag behind fb3, test-only"
+        result: "The fb3 classification change left one more consumer suite (prompt pass-through) on unnamed `{}` markers; the router never ran. Same class: a packet that changes shared selection state must name every suite that stages a fixture for it."
 ---
 
 ## Cue
