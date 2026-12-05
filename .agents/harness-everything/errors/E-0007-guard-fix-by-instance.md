@@ -166,7 +166,7 @@ episodes:
   - episode: 1205-590-consumer-suites-and-selector-inventory
     feature: "#590 topic layout stage-1205 (PR #617)"
     date: 2026-12-05
-    closed: true
+    closed: false
     rounds:
       - round: 0
         change: null
@@ -175,7 +175,11 @@ episodes:
       - round: 1
         change: "fx2, fx3, fx4 test/admission fixes; advisor answer-10 §4 and answer-12 §2 made every later packet name the consumer suites and fixture-backed callers of its seam, plus `node scripts/waza-harness-check.js` for reference-file changes"
         review: "rv-topic2 re-review (no finding) and final verify:all --node22 15/0 at 38685068"
-        result: "Closed: all consumer suites green on the final tree; later S packets named their consumers and none regressed a suite outside their list."
+        result: "Local gates closed: all consumer suites green on the final tree; later S packets named their consumers and none regressed a suite outside their list."
+      - round: 2
+        change: "fx6 (PR #617 `c23f9dd7`): hosted eval coverage runs `ci/routing-check.js --require-waza` on the source inventory; routing-check no longer passes on an empty root scan; pilot host-hook resolves Core from `config.source`; `frozen-documents.json` restored byte-for-byte to base after C1 had rewritten its keys and content under unchanged hashes"
+        review: "hosted run 47498973350 (skill-quality, pilot-offline-evidence red), advisor answer-18 entry-point inventory, local routing 28/28 + pilot check.py replay 40 episodes / 621 hashes"
+        result: "Hosted-only jobs absent from verify:all held three more layout readers and one rewritten frozen artifact; the reader inventory must start from every hosted job entry point, and frozen evidence is never part of a path migration. Closing review = hosted CI on the fx6 head."
 ---
 
 ## Cue
