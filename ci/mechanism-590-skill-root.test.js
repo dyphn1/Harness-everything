@@ -50,6 +50,56 @@ test('flat skill path resolves inside a recognized generated package', () => {
   assert.deepEqual(resolve(caller), { kind: 'flat', root, id: 'example' });
 });
 
+test('nested marked flat package wins over its canonical skill ancestor', () => {
+  const source = makeSourceRepo(path.join(TEMP, 'nested-source'));
+  const root = path.join(source.skillDir, 'vendor', 'package');
+  write(path.join(root, 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+  const caller = path.join(root, 'skills/nested/scripts/x.js');
+  write(caller, '');
+  write(path.join(root, 'skills/nested/SKILL.md'), '---\nname: nested\n---\n');
+
+  // Positive control: the same marked flat layout resolves when it has no ancestor artifact.
+  const control = path.join(TEMP, 'nested-flat-control');
+  write(path.join(control, 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+  const controlCaller = path.join(control, 'skills/nested/scripts/x.js');
+  write(controlCaller, '');
+  write(path.join(control, 'skills/nested/SKILL.md'), '---\nname: nested\n---\n');
+  assert.deepEqual(resolve(controlCaller), { kind: 'flat', root: control, id: 'nested' });
+  assert.deepEqual(resolve(caller), { kind: 'flat', root, id: 'nested' });
+});
+
+test('damaged nearer flat packages fail in place instead of borrowing an ancestor', () => {
+  const source = makeSourceRepo(path.join(TEMP, 'nested-damaged-source'));
+  const root = path.join(source.skillDir, 'vendor', 'package');
+  write(path.join(root, 'plugin.json'), JSON.stringify({ name: 'other-package' }));
+  const caller = path.join(root, 'skills/nested/scripts/x.js');
+  write(caller, '');
+  write(path.join(root, 'skills/nested/SKILL.md'), '---\nname: nested\n---\n');
+  assert.deepEqual(resolve(caller), {
+    kind: 'invalid', root, family: null, id: 'nested',
+    reason: 'Recognized flat package has invalid Harness plugin metadata',
+  });
+
+  const missing = path.join(root, 'missing-dependency');
+  const missingCaller = path.join(missing, 'skills/missing/scripts/x.js');
+  write(path.join(missing, 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+  write(missingCaller, '');
+  assert.deepEqual(resolve(missingCaller), {
+    kind: 'invalid', root: missing, family: null, id: 'missing',
+    reason: 'Recognized flat package is missing its skill entry',
+  });
+});
+
+test('flat package under repository plugins resolves as flat', () => {
+  const source = makeSourceRepo(path.join(TEMP, 'plugins-source'));
+  const root = path.join(source.root, 'plugins/harness-everything');
+  write(path.join(root, 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+  const caller = path.join(root, 'skills/example/scripts/x.js');
+  write(caller, '');
+  write(path.join(root, 'skills/example/SKILL.md'), '---\nname: example\n---\n');
+  assert.deepEqual(resolve(caller), { kind: 'flat', root, id: 'example' });
+});
+
 test('copied skill stays standalone despite an unrelated checkout cwd', () => {
   const copied = path.join(TEMP, 'copy', 'self-evolve');
   const caller = path.join(copied, 'scripts/self-regression.js');
