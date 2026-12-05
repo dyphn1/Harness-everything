@@ -9,6 +9,15 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'plugins', 'harness-everything');
+const EXPECTED_SKILLS = [
+  'code-review', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
+  'fable-discipline', 'fable-mode', 'find-skills', 'git-commit', 'grill-me',
+  'grill-with-docs', 'harness-everything', 'improve-codebase-architecture',
+  'install-cognitive-os', 'multi-agent-workspace', 'repo-docs', 'rewrite-commits',
+  'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd',
+  'to-spec', 'to-tickets', 'todo-driven-workflow', 'using-git-worktrees',
+  'verification-loop', 'verify-before-claim', 'zoom-out',
+];
 const SOURCE_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
 const PLUGIN_MANIFEST = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.codex-plugin', 'plugin.json'), 'utf8'));
 const PORTABLE_MANIFEST = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
@@ -132,7 +141,7 @@ const packagedSkillNames = fs.readdirSync(path.join(PLUGIN, 'skills'), { withFil
   .filter(entry => entry.isDirectory())
   .map(entry => entry.name)
   .sort();
-assert.strictEqual(skillNames.length, 28, 'canonical suite should contain 28 skills');
+assert.deepStrictEqual(skillNames, EXPECTED_SKILLS, 'Claude source manifest must list the independently expected canonical IDs');
 assert.deepStrictEqual(packagedSkillNames, skillNames, 'OpenAI package must contain exactly the canonical skill set');
 for (const entry of SOURCE_MANIFEST.skills) {
   const source = path.resolve(ROOT, entry);
@@ -144,7 +153,7 @@ const packagedContractAudit = path.join(PLUGIN, 'contract-integrity', 'scripts',
 assert.ok(fs.existsSync(packagedContractAudit), 'OpenAI package must include shared contract-integrity runtime outside skills/');
 const packagedAuditSource = fs.readFileSync(packagedContractAudit, 'utf8');
 assert.match(packagedAuditSource, /skills\/tdd\/scripts\/quality-gate/, 'packaged contract audit must resolve #58 evaluator from packaged tdd skill');
-assert.doesNotMatch(packagedAuditSource, /\.\.\/\.\.\/tdd\/scripts\/quality-gate/, 'packaged contract audit must not retain canonical repo-only TDD import');
+assert.doesNotMatch(packagedAuditSource, /\.\.\/\.\.\/skills\/development\/tdd\/scripts\/quality-gate/, 'packaged contract audit must not retain canonical repo-only TDD import');
 const packagedAudit = require(packagedContractAudit);
 assert.strictEqual(typeof packagedAudit.runCli, 'function', 'packaged contract audit runtime must load and export runCli');
 

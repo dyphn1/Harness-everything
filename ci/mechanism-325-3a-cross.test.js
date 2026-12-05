@@ -5,9 +5,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
-const derivePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-obligations.js');
-const evidencePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-evidence.js');
+const derivePath = skillPath('to-spec', 'scripts', 'doc-obligations.js');
+const evidencePath = skillPath('to-spec', 'scripts', 'doc-evidence.js');
 const fixtureDir = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'config.json'), 'utf8'));
 const GUIDE = 'docs/reference/guide.md';

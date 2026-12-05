@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const { discoverSkills, extractCandidates } = require('./reference-check');
+const { getSkillInventory } = require('../scripts/lib/skills');
 const {
   harnessReachableReferenceFiles,
   classifyReportedLink,
@@ -22,6 +23,9 @@ function check(value, message) {
 }
 
 const skills = discoverSkills(ROOT);
+const inventory = getSkillInventory(ROOT, { layout: 'source' });
+if (!Array.isArray(inventory)) throw new Error(inventory.errors.map(error => error.message).join('; '));
+const skillDirs = new Map(inventory.map(skill => [skill.id, path.join(ROOT, skill.dir)]));
 check(skills.length >= 20, 'discovers the canonical Harness skill set');
 
 const invoked = [];
@@ -52,7 +56,7 @@ check(scoped.skills.length === skills.length && invoked.length === skills.length
 check(invoked.every((call, index) =>
   call.command === 'waza' &&
   call.args[0] === 'check' &&
-  call.args[1] === path.join(ROOT, skills[index]) &&
+  call.args[1] === skillDirs.get(skills[index]) &&
   call.args[2] === '--format' &&
   call.args[3] === 'json' &&
   call.cwd === ROOT),
@@ -61,7 +65,7 @@ check(invoked.every((call, index) =>
 let skillsWithPlaceholderReferences = 0;
 let totalResolved = 0;
 for (const skill of skills) {
-  const skillFile = path.join(ROOT, skill, 'SKILL.md');
+  const skillFile = path.join(skillDirs.get(skill), 'SKILL.md');
   const text = fs.readFileSync(skillFile, 'utf8');
   const directReferenceTargets = extractCandidates(text)
     .filter(value => /^<this-skill-dir>\/references\//.test(value))
@@ -76,7 +80,7 @@ for (const skill of skills) {
 
   const simulated = {
     name: skill,
-    path: path.join(ROOT, skill),
+    path: skillDirs.get(skill),
     ready: false,
     compliance: { level: 'High' },
     tokenBudget: { exceeded: false },
@@ -119,7 +123,7 @@ for (const [skill, expected] of Object.entries(nestedReferenceContract)) {
   }
   const normalized = normalizeSkillReport(ROOT, {
     name: skill,
-    path: path.join(ROOT, skill),
+    path: skillDirs.get(skill),
     ready: false,
     compliance: { level: 'High' },
     tokenBudget: { exceeded: false },
@@ -156,7 +160,7 @@ check(badPlaceholder.category === 'local',
 
 const repoScopeLink = classifyReportedLink(ROOT, 'multi-agent-workspace', {
   source: 'workflows/01-init.md',
-  target: '../../README.md#supported-ai-ides--tools',
+  target: '../../../../README.md#supported-ai-ides--tools',
   reason: 'link escapes skill directory',
 });
 check(repoScopeLink.category === 'resolved-contract' && repoScopeLink.issue.resolved === 'README.md',
@@ -164,7 +168,7 @@ check(repoScopeLink.category === 'resolved-contract' && repoScopeLink.issue.reso
 
 const missingRepoScopeLink = classifyReportedLink(ROOT, 'multi-agent-workspace', {
   source: 'workflows/01-init.md',
-  target: '../../definitely-missing.md',
+  target: '../../../../definitely-missing.md',
   reason: 'link escapes skill directory',
 });
 check(missingRepoScopeLink.category === 'local',

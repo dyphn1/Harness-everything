@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { getSkillInventory } = require('./lib/skills');
 
 const ROOT = path.resolve(__dirname, '..');
 const STABLE_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -65,16 +66,11 @@ function readJsonTargets(root) {
 }
 
 function canonicalSkillDirs(root) {
-  const manifestPath = path.join(root, '.claude-plugin', 'plugin.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  if (!Array.isArray(manifest.skills)) throw new Error('.claude-plugin/plugin.json missing skills array');
-  return manifest.skills.map(entry => {
-    const dir = path.resolve(root, entry);
-    const boundary = `${root}${path.sep}`;
-    if (dir !== root && !dir.startsWith(boundary)) throw new Error(`Skill path escapes repository: ${entry}`);
-    if (!fs.existsSync(path.join(dir, 'SKILL.md'))) throw new Error(`Skill path missing SKILL.md: ${entry}`);
-    return { entry, dir, rel: path.relative(root, dir).replace(/\\/g, '/') };
-  });
+  const inventory = getSkillInventory(root, { layout: 'source' });
+  if (!Array.isArray(inventory)) {
+    throw new Error(`Invalid source skill tree: ${inventory.errors.map(error => error.message).join('; ')}`);
+  }
+  return inventory.map(({ dir }) => ({ entry: `./${dir}`, dir: path.resolve(root, dir), rel: dir }));
 }
 
 function changedSkillDirs(root, base) {

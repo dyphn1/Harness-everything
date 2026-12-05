@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { fileURLToPath, pathToFileURL } = require('url');
-const { distributionTargets, prepareMutation } = require('./mutation-loader');
+const { distributionTargets, mutationSpec, prepareMutation } = require('./mutation-loader');
 
 const ROOT = path.resolve(__dirname, '..');
 const LOADER = path.join(__dirname, 'mutation-loader.js');
@@ -47,7 +47,7 @@ const LEGACY_CHECKS = [
     assertionId: `${LEGACY_CASES.evidenceTool}.archive-link-rejected`,
   },
   {
-    label: 'legacy migration boundaries', target: 'multi-agent-workspace/scripts/scaffold.js', mutantId: 'scaffold-migration',
+    label: 'legacy migration boundaries', target: mutationSpec('scaffold-migration').target, mutantId: 'scaffold-migration',
     test: 'ci/mechanism-2l-multi-agent-workspace.test.js', caseId: LEGACY_CASES.scaffold,
     assertionId: `${LEGACY_CASES.scaffold}.linked-legacy-source-rejected`,
   },
@@ -72,17 +72,17 @@ const LEGACY_CHECKS = [
     assertionId: `${LEGACY_CASES.workspace}.stable-unbound-workspace-key`,
   },
   {
-    label: 'worktree submodule reachability', target: 'using-git-worktrees/scripts/submodule-reachability.js', mutantId: 'submodule-reachability',
+    label: 'worktree submodule reachability', target: mutationSpec('submodule-reachability').target, mutantId: 'submodule-reachability',
     test: 'ci/mechanism-34-worktree-submodule-reachability.test.js', caseId: LEGACY_CASES.submodule,
     assertionId: `${LEGACY_CASES.submodule}.unpublished-submodule-commit-rejected`,
   },
   {
-    label: 'verification contract precedence', target: 'harness-everything/scripts/verify-gate.js', mutantId: 'verify-contract-precedence',
+    label: 'verification contract precedence', target: mutationSpec('verify-contract-precedence').target, mutantId: 'verify-contract-precedence',
     test: 'ci/mechanism-35-verification-contract.test.js', caseId: LEGACY_CASES.verifyGate,
     assertionId: `${LEGACY_CASES.verifyGate}.authoritative-contract-precedence`,
   },
   {
-    label: 'positive skill-eval relevance', target: 'harness-everything/scripts/tier-router.js', mutantId: 'knowledge-signal-matcher',
+    label: 'positive skill-eval relevance', target: mutationSpec('knowledge-signal-matcher').target, mutantId: 'knowledge-signal-matcher',
     test: 'ci/skill-routing-check.js', caseId: LEGACY_CASES.skillRouting,
     assertionId: `${LEGACY_CASES.skillRouting}.tdd-positive-relevance`,
   },

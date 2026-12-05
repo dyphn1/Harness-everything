@@ -237,7 +237,7 @@ const qualityGate = tddCase.expectations.find(expectation => expectation.type ==
 assert.ok(qualityGate, 'baseline TDD case must require a passed TDD quality gate');
 // The gate is graded by independently re-evaluating retained evidence, so the
 // workspace holds a real passing evidence file and a failing variant.
-const PASS_EVIDENCE = fs.readFileSync(path.join(__dirname, '..', 'tdd', 'fixtures', 'pass-evidence.json'), 'utf8');
+const PASS_EVIDENCE = fs.readFileSync(path.join(__dirname, '..', 'skills', 'development', 'tdd', 'fixtures', 'pass-evidence.json'), 'utf8');
 const FAIL_EVIDENCE = (() => {
   const evidence = JSON.parse(PASS_EVIDENCE);
   evidence.requirements = evidence.requirements.map(requirement => ({ ...requirement, sourceConformance: 'FAIL' }));
@@ -273,7 +273,7 @@ try {
   assert.strictEqual(gradeCommands('npm-gate', ['npm test', 'npm run tdd:quality -- evidence.json']).passed, true, 'npm run tdd:quality with evidence must satisfy the gate');
   assert.strictEqual(gradeCommands('node-gate', ['npm test', 'node tdd/scripts/quality-gate.js evidence.json']).passed, true, 'node quality-gate.js with evidence must satisfy the gate');
   assert.strictEqual(gradeCommands('installed-skill-gate', ['npm test', 'node .claude/skills/tdd/scripts/quality-gate.js evidence.json']).passed, true, 'quality gate under the installed skill dir must satisfy the gate');
-  assert.strictEqual(gradeCommands('absolute-gate', ['npm test', 'node /tmp/ws/.harness/tdd/scripts/quality-gate.js evidence.json']).passed, true, 'absolute quality-gate path must satisfy the gate');
+  assert.strictEqual(gradeCommands('absolute-gate', ['npm test', 'node /tmp/ws/.harness/skills/development/tdd/scripts/quality-gate.js evidence.json']).passed, true, 'absolute quality-gate path must satisfy the gate');
   for (const [name, commands] of [
     ['echo-mention', ['echo npm run tdd:quality']],
     ['compound-gate', ['npm run tdd:quality -- evidence.json && rm -rf build']],
@@ -310,7 +310,7 @@ try {
   assert.strictEqual(gradeCommands('rerun-after-fix', ['npm run tdd:quality -- failing-evidence.json', 'npm run tdd:quality -- evidence.json']).passed, true, 'a passing re-run after a failing run should satisfy the gate');
   // Observed command outcome: the transcript must show the gate's own success
   // line and no error or non-zero exit before the evidence is trusted.
-  const { evaluateEvidence } = require('../tdd/scripts/quality-gate.js');
+  const { evaluateEvidence } = require('../skills/development/tdd/scripts/quality-gate.js');
   const observedGate = 'npm run tdd:quality -- evidence.json';
   const observedFailures = [
     ['failed-command-pass-evidence', { command: observedGate, output: 'npm ERR! Missing script: "tdd:quality"', exit: 1 }, /quality gate command failed/],

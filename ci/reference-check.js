@@ -9,7 +9,7 @@
  * and <workspace>/ for the user's project:
  *
  *   <this-skill-dir>/references/x.md this skill's directory
- *   <skills-repo-root>/skill-creator/SKILL.md another skill in this package
+ *   <skills-repo-root>/skill-creator/SKILL.md another skill by its logical id
  *   <skills-repo-root>/hooks/x.js   the root of this package
  *   <workspace>/tasks/todo.md       the USER's project - never checked here
  *
@@ -23,6 +23,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const EXTENSIONS = '(?:md|mdx|js|json|yaml|yml|txt)';
@@ -40,17 +41,28 @@ const GENERIC_PLACEHOLDERS = new Set([
   'skill',            // any skill, as a pattern
   'kebab-case-name',  // a skill yet to be created
 ]);
-function discoverSkills(root) {
-  return fs.readdirSync(root, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && fs.existsSync(path.join(root, entry.name, 'SKILL.md')))
-    .map(entry => entry.name)
-    .sort();
+function getInventory(root, layout = 'source') {
+  const inventory = getSkillInventory(root, { layout });
+  if (!Array.isArray(inventory)) throw new Error(`Invalid canonical skill inventory: ${inventory.errors.map(error => error.message).join('; ')}`);
+  return inventory;
 }
 
-function discoverSkillDocuments(root, skillDirs = discoverSkills(root)) {
+function discoverSkills(root, layout = 'source') {
+  const inventory = getInventory(root, layout);
+  return inventory.map(record => record.id);
+}
+
+function normalizeSkills(root, skills, layout = 'source') {
+  const inventory = getInventory(root, layout);
+  if (skills === undefined) return inventory;
+  const byId = new Map(inventory.map(record => [record.id, record]));
+  return skills.map(skill => typeof skill === 'string' ? byId.get(skill) : skill).filter(Boolean);
+}
+
+function discoverSkillDocuments(root, skills, layout = 'source') {
   const documents = [];
-  for (const skillDir of skillDirs) {
-    const base = path.join(root, skillDir);
+  for (const skill of normalizeSkills(root, skills, layout)) {
+    const base = path.join(root, skill.dir);
     function walk(dir) {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
@@ -81,7 +93,12 @@ function extractCandidates(text) {
 //   { status: 'check',   target }  resolve on disk and fail if missing
 //   { status: 'skip' }             deliberately not a file in this repo
 //   { status: 'invalid', reason }  malformed - fail and say why
-function classifyReference(root, skillDir, reference) {
+function isWithin(base, target) {
+  const relative = path.relative(base, target);
+  return relative === '' || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep));
+}
+
+function classifyReference(root, skillDir, reference, { layout = 'source', inventory } = {}) {
   const ref = reference.replace(/\\/g, '/');
   const head = ref.match(/^<([^>/]+)>\//);
   if (head) {
@@ -90,7 +107,31 @@ function classifyReference(root, skillDir, reference) {
     const base = RESOLVABLE_PLACEHOLDERS[name];
     // Authoritative: the placeholder alone decides the base. Nothing below
     // this line may relocate it to the repo root.
-    if (base) return { status: 'check', target: path.resolve(base(root, skillDir), rest) };
+    if (base) {
+      let checkedInventory;
+      try { checkedInventory = inventory || getInventory(root, layout); }
+      catch (error) { return { status: 'invalid', reason: error.message }; }
+      const currentSkill = checkedInventory.find(record => record.dir === skillDir || record.id === skillDir);
+      let targetBase = base(root, currentSkill ? currentSkill.dir : skillDir);
+      let tail = rest;
+      if (name === 'skills-repo-root') {
+        const [first, ...remaining] = rest.split('/');
+        const admitted = checkedInventory.find(record => record.id === first);
+        if (admitted) {
+          if (!remaining.length || remaining.some(segment => !segment || segment === '.' || segment === '..')) {
+            return { status: 'invalid', reason: 'skill reference must name a non-escaping path inside the admitted skill directory' };
+          }
+          targetBase = path.join(root, admitted.dir);
+          tail = remaining.join('/');
+        }
+      }
+      const target = path.resolve(targetBase, tail);
+      const containmentBase = name === 'this-skill-dir' ? root : targetBase;
+      if (!isWithin(containmentBase, target)) {
+        return { status: 'invalid', reason: 'reference escapes its declared base' };
+      }
+      return { status: 'check', target };
+    }
     if (GENERIC_PLACEHOLDERS.has(name)) return { status: 'skip' };
     const known = Object.keys(RESOLVABLE_PLACEHOLDERS).map(k => '<' + k + '>/').join(' or ');
     return {
@@ -119,15 +160,16 @@ function resolveReference(root, skillDir, reference) {
   return result.status === 'check' ? result.target : null;
 }
 
-function checkSkillReferences(root, skillDirs = discoverSkills(root)) {
+function checkSkillReferences(root, skillDirs, { layout = 'source' } = {}) {
   const failures = [];
   let references = 0;
-  for (const document of discoverSkillDocuments(root, skillDirs)) {
+  const inventory = getInventory(root, layout);
+  for (const document of discoverSkillDocuments(root, skillDirs, layout)) {
     const skillDir = path.posix.dirname(document);
     const skillPath = path.join(root, document);
     const candidates = extractCandidates(fs.readFileSync(skillPath, 'utf8'));
     for (const reference of candidates) {
-      const result = classifyReference(root, skillDir, reference);
+      const result = classifyReference(root, skillDir, reference, { layout, inventory });
       if (result.status === 'skip') continue;
       references++;
       if (result.status === 'invalid') {
@@ -143,7 +185,9 @@ function checkSkillReferences(root, skillDirs = discoverSkills(root)) {
 function main() {
   const rootArg = process.argv.indexOf('--root');
   const root = rootArg === -1 ? DEFAULT_ROOT : path.resolve(process.argv[rootArg + 1]);
-  const result = checkSkillReferences(root);
+  const layoutArg = process.argv.indexOf('--layout');
+  const layout = layoutArg === -1 ? 'source' : process.argv[layoutArg + 1];
+  const result = checkSkillReferences(root, undefined, { layout });
   for (const failure of result.failures) {
     console.error(`FAIL ${failure.skill}/SKILL.md -> ${failure.reference} (missing ${failure.target})`);
   }

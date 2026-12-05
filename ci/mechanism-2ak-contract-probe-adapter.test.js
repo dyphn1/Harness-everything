@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const FIXTURE = path.join(ROOT, 'contract-integrity', 'fixtures', 'node-probe-project');
@@ -59,7 +60,7 @@ trace.probes = protectedReport.probes.filter(probe => probe.probeId === 'PROBE-0
   workspaceIsolation: probe.workspaceIsolation,
   failureClass: probe.failureClass,
 }));
-const tdd = json(path.join(ROOT, 'tdd', 'fixtures', 'pass-evidence.json'));
+const tdd = json(skillPath('tdd', 'fixtures', 'pass-evidence.json'));
 tdd.requirements[0].source.path = 'docs/specs/api.md';
 tdd.requirements[0].source.section = 'REQ-001';
 const integrated = evaluateTrace(trace, { tddEvidence: tdd });

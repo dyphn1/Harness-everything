@@ -5,9 +5,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const SKILL = path.join(ROOT, 'harness-everything');
+const SKILL = skillDirOf('harness-everything');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-skill-only-'));
 const onlyRow = process.env.HARNESS_604_ROW;
 
@@ -85,28 +86,49 @@ try {
       checks: [{ id: 'layout-control', run: 'node -e "process.exit(0)"', cwd: '.', timeoutSec: 10 }],
     }));
 
+    const sourceRoot = checkout;
+    fs.writeFileSync(path.join(sourceRoot, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
+    fs.mkdirSync(path.join(sourceRoot, '.claude-plugin'), { recursive: true });
+    fs.writeFileSync(path.join(sourceRoot, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+    assert.ok(fs.existsSync(path.join(sourceRoot, 'package.json')), 'source checkout marker must be at the checkout root');
+    assert.ok(fs.existsSync(path.join(sourceRoot, '.claude-plugin', 'plugin.json')), 'Claude plugin marker must be at the checkout root');
+
+    const claudeRoot = path.join(checkout, '.claude', 'plugins', 'harness-everything');
+    const claudeSkill = path.join(claudeRoot, 'skills', 'harness-everything');
+    const codexRoot = path.join(checkout, 'plugins', 'harness-everything');
+    fs.cpSync(path.join(ROOT, 'plugins', 'harness-everything'), codexRoot, { recursive: true });
+
     const layouts = [
-      path.join(checkout, 'harness-everything'),
-      path.join(checkout, '.claude', 'plugins', 'harness-everything', 'skills', 'harness-everything'),
-      path.join(checkout, 'plugins', 'harness-everything', 'skills', 'harness-everything'),
+      { name: 'source checkout', root: sourceRoot, skill: path.join(sourceRoot, 'skills', 'workflow', 'harness-everything'), flat: false },
+      { name: 'Claude flat package', root: claudeRoot, skill: claudeSkill, flat: true },
+      { name: 'generated Codex package', root: codexRoot, skill: path.join(codexRoot, 'skills', 'harness-everything'), flat: true },
     ];
-    for (const skill of layouts) {
-      copySkill(skill);
-      const pluginRoot = path.dirname(path.dirname(skill));
+    copySkill(layouts[0].skill);
+    fs.mkdirSync(claudeRoot, { recursive: true });
+    fs.writeFileSync(path.join(claudeRoot, 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+    assert.ok(fs.existsSync(path.join(claudeRoot, 'plugin.json')), 'Claude flat package marker must be at its package root');
+    copySkill(claudeSkill);
+
+    for (const layout of layouts) {
+      const { name, root: pluginRoot, skill, flat } = layout;
+      assert.ok(fs.existsSync(path.join(skill, 'SKILL.md')), `${name}: owning SKILL.md must exist in the selected root`);
+      if (flat) assert.ok(fs.existsSync(path.join(pluginRoot, 'plugin.json')), `${name}: flat package marker must exist at its root`);
       const externalLibrary = path.join(pluginRoot, 'scripts', 'lib');
       fs.mkdirSync(externalLibrary, { recursive: true });
-      fs.copyFileSync(
-        path.join(ROOT, 'scripts', 'lib', 'verification-contract.js'),
-        path.join(externalLibrary, 'verification-contract.js'),
-      );
+      if (!fs.existsSync(path.join(externalLibrary, 'verification-contract.js'))) {
+        fs.copyFileSync(
+          path.join(ROOT, 'scripts', 'lib', 'verification-contract.js'),
+          path.join(externalLibrary, 'verification-contract.js'),
+        );
+      }
       // Exercise the pre-bundle relative fallback in the plugin-layout legs.
-      if (skill !== layouts[0]) fs.rmSync(path.join(skill, 'scripts', 'lib', 'verification-contract.js'), { force: true });
+      if (flat) fs.rmSync(path.join(skill, 'scripts', 'lib', 'verification-contract.js'), { force: true });
       const result = runNode(path.join(skill, 'scripts', 'verify-gate.js'), ['--json'], checkout);
-      const report = parseReport(result, 'row 4');
-      assert.equal(result.status, 0, `row 4: ${result.stderr}`);
-      assert.equal(report.status, 'PASSED', `row 4: ${JSON.stringify(report)}`);
+      const report = parseReport(result, `row 4 ${name}`);
+      assert.equal(result.status, 0, `row 4 ${name}: ${result.stderr}`);
+      assert.equal(report.status, 'PASSED', `row 4 ${name}: ${JSON.stringify(report)}`);
     }
-    console.log('PASS row 4: checkout, Claude, and Codex layout controls pass');
+    console.log('PASS row 4: source, Claude, and generated Codex package layouts pass');
   }
 
   // Row 5: handoff-input resolves the generated sibling helper in a copied skill.

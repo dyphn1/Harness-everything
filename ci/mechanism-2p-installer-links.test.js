@@ -48,7 +48,7 @@ helper.check(
 helper.check(
   '2p. content is readable through the link and matches source',
   fs.existsSync(path.join(claudeSkillDir, 'SKILL.md')) &&
-    fs.readFileSync(path.join(claudeSkillDir, 'SKILL.md'), 'utf8') === fs.readFileSync(path.join(harnessSourceDir, 'tdd', 'SKILL.md'), 'utf8'),
+    fs.readFileSync(path.join(claudeSkillDir, 'SKILL.md'), 'utf8') === fs.readFileSync(path.join(harnessSourceDir, 'skills', 'development', 'tdd', 'SKILL.md'), 'utf8'),
   'linked SKILL.md content did not match source'
 );
 
@@ -166,7 +166,7 @@ helper.check(
   const legacyTarget = target('copilot', '.github');
   fs.mkdirSync(legacyTarget.path, { recursive: true });
   const legacyDir = path.join(legacyTarget.path, 'tdd');
-  skills.copyDir(path.join(harnessSourceDir, 'tdd'), legacyDir);
+  skills.copyDir(path.join(harnessSourceDir, 'skills', 'development', 'tdd'), legacyDir);
   manifest.recordSkillInstall(legacyTarget.manifestPath, '0.3.0', 'tdd', legacyDir); // no linkInfo - pre-#49 shape
 
   const entry = skills.getInstalledSkills(ws, home).find(s => s.dirPath === legacyDir);

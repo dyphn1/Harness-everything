@@ -613,7 +613,7 @@ function runCli(argv) {
   const outputIndex = args.indexOf('--output');
   const outputPath = outputIndex >= 0 ? args[outputIndex + 1] : null;
   if (!inputPath || (outputIndex >= 0 && !outputPath)) {
-    console.error('Usage: node tdd/scripts/quality-gate.js <evidence.json> [--output <report.json>]');
+    console.error('Usage: node skills/development/tdd/scripts/quality-gate.js <evidence.json> [--output <report.json>]');
     return 2;
   }
   let evidence;

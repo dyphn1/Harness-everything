@@ -22,9 +22,12 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
+const { resolveSkillRoot } = require('./lib/skill-root');
 let getStateHome;
 try {
-  ({ getStateHome } = require('../../scripts/lib/workspace'));
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') throw new Error('workspace runtime unavailable');
+  ({ getStateHome } = require(path.join(location.root, 'scripts/lib/workspace')));
 } catch (err) {
   getStateHome = () => path.join(os.homedir(), '.agents', 'harness-everything');
 }

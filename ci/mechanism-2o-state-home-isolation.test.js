@@ -3,7 +3,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const helper = require('./test-helper');
-const { getRuntimeRoot } = require('../multi-agent-workspace/scripts/project-docs-resolver');
+const { getRuntimeRoot } = require('../skills/documentation/to-spec/scripts/project-docs-resolver');
 
 console.log('\n[2o] State-home isolation: runtime state never scatters into cwd (issue #42)...');
 
@@ -85,7 +85,7 @@ fs.mkdirSync(nestedNoGit, { recursive: true });
 }
 
 {
-  const modelSelector = path.join(repoRoot, 'fable-mode', 'scripts', 'model-selector.js');
+  const modelSelector = path.join(repoRoot, 'skills', 'workflow', 'fable-mode', 'scripts', 'model-selector.js');
   const res = run(nestedNoGit, [
     modelSelector, '--requested', 'haiku', '--available', 'haiku,sonnet',
     '--available-agents', 'fable-worker-haiku', '--stage-brief', 'x', '--pass-condition', 'y',
@@ -111,7 +111,7 @@ const nestedInGit = path.join(gitFixture, 'packages', 'nested');
 fs.mkdirSync(nestedInGit, { recursive: true });
 
 {
-  const scaffold = path.join(repoRoot, 'multi-agent-workspace', 'scripts', 'scaffold.js');
+  const scaffold = path.join(repoRoot, 'skills', 'workflow', 'multi-agent-workspace', 'scripts', 'scaffold.js');
   const legacyDecision = path.join(gitFixture, '.harness', 'multi-agent', 'decisions');
   fs.mkdirSync(legacyDecision, { recursive: true });
   fs.writeFileSync(path.join(legacyDecision, 'default-authored.md'), 'migrated from repository-root default\n');

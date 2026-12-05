@@ -113,6 +113,7 @@ try {
   const fixtureCase = {
     id: 'workspace-shape',
     discipline: 'tdd',
+    loaded_skills: ['tdd'],
     fixture: { files: [{ path: 'probe.txt', content: 'baseline\n' }] },
   };
   const skillBaseline = prepareArmWorkspace(fixtureCase, 'skill-text', 'baseline', 'opencode');

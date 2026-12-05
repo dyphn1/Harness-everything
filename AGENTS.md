@@ -34,7 +34,7 @@ flowchart LR
 
 | Path | What it is |
 |---|---|
-| `<skill-name>/SKILL.md` | One canonical skill per top-level directory. Frontmatter: `name`, `description`, `metadata.author`, `metadata.version`. |
+| `skills/<family>/<id>/` | Canonical skill source, entered through `SKILL.md`; frontmatter: `name`, `description`, `metadata.author`, `metadata.version`. |
 | `hooks/` | Claude Code lifecycle hooks and shared mechanisms (circuit breaker, workflow/action/scope guards, stop gates). Not every host packages every hook. |
 | `harness-everything/scripts/` | Runtime: kernel/tier routing, workflow contract, verification, bootstrap, self-heal. |
 | `opencode-plugin/` | OpenCode V2 native plugin (OpenCode 1.x / V1 unsupported). Mechanism-tested, with partial live-host evidence (see the boundary below). |

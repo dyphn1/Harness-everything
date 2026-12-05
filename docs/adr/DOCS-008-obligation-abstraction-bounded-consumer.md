@@ -20,11 +20,11 @@ status: accepted
 
 ## Evidence
 
-- Implementation: [doc-reconciliation-core.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/hooks/scripts/lib/doc-reconciliation-core.js), [doc-obligations.js](../../harness-everything/scripts/doc-obligations.js) (the obligation table consumed by the doc path).
+- Historical implementation at the retired pilot's recorded revision: [doc-reconciliation-core.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/hooks/scripts/lib/doc-reconciliation-core.js) and [doc-obligations.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/skills/workflow/harness-everything/scripts/doc-obligations.js) (the obligation table consumed by the doc path). The current editorial checker and obligation tools are owned by `to-spec`; the E1 reconciliation consumer and its credit path were retired under #553.
 - Consumer tests (exercise `doc-reconciliation-core.js` consuming `deriveDocObligations`): [mechanism-325-3b-s2a-core.test.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/ci/mechanism-325-3b-s2a-core.test.js), [mechanism-325-3b-s2b-wiring.test.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/ci/mechanism-325-3b-s2b-wiring.test.js).
 - Fail-closed controls (not evidence of the consumer): [mechanism-325-3b-preparation.test.js](../../ci/mechanism-325-3b-preparation.test.js), [mechanism-325-3b-s1-review.test.js](../../ci/mechanism-325-3b-s1-review.test.js), [mechanism-341-opencode-lane.test.js](../../ci/mechanism-341-opencode-lane.test.js).
 
 ## Open gates
 
 - #320 OPEN. Its own promotion gate is unmet: H1–H4 paired-task evidence has not been collected.
-- Pilot gate (#341 E1) applies, see DOCS-006.
+- Historical pilot gate (#341 E1) was retired under #553; see DOCS-006 for its recorded design and evidence.

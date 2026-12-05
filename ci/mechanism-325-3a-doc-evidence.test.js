@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-evidence.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-evidence.js');
 const fixtureDir = path.join(__dirname, 'fixtures', 'doc-obligations', 'evidence');
 let checkDocObligations;
 try {
@@ -1172,8 +1172,8 @@ checkCase('325-3a S3 absent reqUpdates with a valid-looking waiver and matching 
 // T2-C (#553): surviving outline-confirmation evidence controls moved from
 // ci/mechanism-prb-outline-review.test.js (source + packaged legs).
 const EVIDENCE_LEGS = [
-  { name: 'source', modulePath: path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-evidence.js') },
-  { name: 'packaged', modulePath: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'doc-evidence.js') },
+  { name: 'source', modulePath: path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-evidence.js') },
+  { name: 'packaged', modulePath: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-evidence.js') },
 ];
 
 for (const leg of EVIDENCE_LEGS) {

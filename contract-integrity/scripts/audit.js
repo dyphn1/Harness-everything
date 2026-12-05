@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { evaluateEvidence } = require('../../tdd/scripts/quality-gate');
+const { evaluateEvidence } = require('../../skills/development/tdd/scripts/quality-gate');
 
 const VERSION = '1.0.0';
 const MODES = new Set(['audit', 'strict']);

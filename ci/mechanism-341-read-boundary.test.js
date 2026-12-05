@@ -17,6 +17,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { buildCase, runChecker } = require('./lib/doc-evidence-fixtures');
+const { skillPath } = require('./lib/skill-paths');
 
 const FIXTURE_DIR = path.join(__dirname, 'fixtures', 'doc-obligations', 'read-boundary');
 const corpus = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'cases.json'), 'utf8'));
@@ -35,8 +36,8 @@ expected.cases = { ...expected.cases, ...identityExpected.cases };
 
 // Explicit distributions. Each is loaded from its own path and must be a distinct file.
 const DISTRIBUTIONS = Object.freeze({
-  canonical: path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-evidence.js'),
-  packaged: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'doc-evidence.js')
+  canonical: skillPath('to-spec', 'scripts', 'doc-evidence.js'),
+  packaged: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-evidence.js')
 });
 
 const EVENT_FILE = process.env.HARNESS_ASSERTION_EVENT_FILE;

@@ -11,9 +11,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
+const { skillDirOf } = require('./lib/skill-paths');
 
-const sourceRoot = path.join(__dirname, '..', 'harness-everything', 'scripts');
-const packageRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts');
+const sourceRoot = path.join(skillDirOf('to-spec'), 'scripts');
+const packageRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts');
 const fixtureRoot = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 
 function loadModules(root) {

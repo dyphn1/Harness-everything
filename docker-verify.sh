@@ -72,7 +72,7 @@ fi
 # Bootstrap output verification (pipe {} explicitly - bootstrap.js reads a
 # session_id off stdin same as every other hook, and a bare invocation's
 # stdin isn't guaranteed to close on its own in a non-interactive shell)
-BOOTSTRAP_OUT=$(echo '{}' | node harness-everything/scripts/bootstrap.js)
+BOOTSTRAP_OUT=$(echo '{}' | node skills/workflow/harness-everything/scripts/bootstrap.js)
 if ! echo "$BOOTSTRAP_OUT" | grep -q "Harness OS - Handoff Checkpoint"; then
   echo "❌ FAIL: Bootstrap output did not show handoff checkpoint box"
   echo "$BOOTSTRAP_OUT"
@@ -82,7 +82,7 @@ echo "✅ PASS: State persistence correctly saved failure status."
 
 # Clean run to clear WAL
 echo '{"tool_name":"Bash","tool_response":{"stdout":"ok","exitCode":0}}' | node hooks/scripts/state-persist.js
-BOOTSTRAP_OUT_CLEAN=$(echo '{}' | node harness-everything/scripts/bootstrap.js)
+BOOTSTRAP_OUT_CLEAN=$(echo '{}' | node skills/workflow/harness-everything/scripts/bootstrap.js)
 if echo "$BOOTSTRAP_OUT_CLEAN" | grep -q "Harness OS - Handoff Checkpoint"; then
   echo "❌ FAIL: Bootstrap output still showed checkpoint box after clean run"
   exit 1
@@ -92,7 +92,7 @@ echo "✅ PASS: State persistence correctly cleared status on successful executi
 
 # 3d. Fact-audit reminder reaches agent via stdin JSON
 echo -e "\n---> Running 3d: Fact-audit reminder"
-ROUTER_OUT=$(echo '{"prompt":"what exit code does this hook use by default and is it documented"}' | node harness-everything/scripts/tier-router.js)
+ROUTER_OUT=$(echo '{"prompt":"what exit code does this hook use by default and is it documented"}' | node skills/workflow/harness-everything/scripts/tier-router.js)
 
 if ! echo "$ROUTER_OUT" | grep -q "FACT-AUDIT REMINDER"; then
   echo "❌ FAIL: tier-router did not output FACT-AUDIT REMINDER on stdin JSON"

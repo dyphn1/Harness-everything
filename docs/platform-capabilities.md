@@ -6,7 +6,7 @@ This is the repository-wide source of truth for current platform integration, in
 
 The matrix separates standalone Agent Skills from plugin support, bundled skills, lifecycle hooks, project/global scope, install/uninstall symmetry, assets/references, update/sync, and live-host verification. A package or deterministic mechanism test cannot be promoted to `Live verified` without a preserved real-host session, import report, or portal artifact.
 
-The bundled `harness-everything` entry skill includes a profile-driven dispatch CLI for Codex, AGY, and OpenCode, packet linting, and its report writer. An installed-skill fixture exercises explain, lint, and dispatch/report behavior without a Harness checkout on the dependency path; this is package/mechanism evidence only and does not establish live-host behavior. See [agent dispatch CLI](../harness-everything/references/agent-dispatch.md).
+The bundled `harness-everything` entry skill includes a profile-driven dispatch CLI for Codex, AGY, and OpenCode, packet linting, and its report writer. An installed-skill fixture exercises explain, lint, and dispatch/report behavior without a Harness checkout on the dependency path; this is package/mechanism evidence only and does not establish live-host behavior. See [agent dispatch CLI](../skills/workflow/harness-everything/references/agent-dispatch.md).
 
 Statuses are intentionally explicit:
 
@@ -43,7 +43,7 @@ Codex `SubagentStop` uses the documented JSON `systemMessage` field for a UI-onl
 warning when the scope audit detects a new violation. Each audit advances the
 Git status baseline and replaces `subagent-scope-last.json`. A later silent stop
 can therefore coexist with unresolved changes. The coordinator owns
-[scope reconciliation before accepting the result](../fable-mode/references/execution-phases.md#verification-and-handoff),
+[scope reconciliation before accepting the result](../skills/workflow/fable-mode/references/execution-phases.md#verification-and-handoff),
 even when the hook is silent. The source and package fixtures cover these
 behaviors. Windows host delivery remains to be verified.
 
@@ -82,11 +82,11 @@ upgrade any platform row's live-host status.
 
 ### Full-corpus conflict-check (mechanism only)
 
-The registered `doc-check check --conflict-assessment` mode runs document lifecycle lint across the full governed and legacy corpus and requires `--base` as an exact commit SHA. It emits `conflict-check` only when collection is complete and there are no lifecycle errors. Its event preserves the exact obligation scope separately from full-corpus paths and digests, config bytes and base commit, then checks those bindings against the workflow snapshot. The acceptance is limited to recorded and structural conflicts; prose contradictions remain with independent `quality-review`. Plain `check` never earns this credit, and OpenCode still refuses the capability. Deterministic mechanism coverage does not establish live-host behavior or change the platform matrix's live-verification status.
+The `doc-check check --conflict-assessment` command runs document lifecycle lint across the full governed and legacy corpus and requires `--base` as an exact commit SHA. Its ordinary result describes recorded and structural conflicts; prose contradictions remain with independent quality review. Historically, while the now-retired E1 pilot was active, a complete conflict-free result could produce a `conflict-check` event bound to obligation scope, corpus paths and digests, config bytes, base commit, and workflow snapshot. That workflow credit is retired under #553 and is no longer emitted. The mechanism tests do not establish live-host behavior or change the platform matrix's live-verification status.
 
 ### Self-evolve workspace resolution (mechanism only)
 
-Source and packaged plugin self-evolve entrypoints use installation-relative canonical workspace helpers and the same workspace/session state path. Missing helpers, unresolved identities, and unusable state paths fail explicitly; only absent candidate directories yield an empty list. The [resolver contract](../self-evolve/references/memory-resolution.md#workspace-helper-and-diagnostics) and source/package subprocess regressions establish deterministic mechanism coverage, not a live-host upgrade. Existing memory authorization remains required.
+Source and packaged plugin self-evolve entrypoints use installation-relative canonical workspace helpers and the same workspace/session state path. Missing helpers, unresolved identities, and unusable state paths fail explicitly; only absent candidate directories yield an empty list. The [resolver contract](../skills/learning/self-evolve/references/memory-resolution.md#workspace-helper-and-diagnostics) and source/package subprocess regressions establish deterministic mechanism coverage, not a live-host upgrade. Existing memory authorization remains required.
 
 ### Error-ledger lesson injection (mechanism only, #394)
 
@@ -329,11 +329,11 @@ until a Harness-trained checkpoint passes the rollout gates.
 Public Skills-only artifacts do not acquire lifecycle hooks from this feature.
 See [System One routing](system-one-routing.md) for limits, rollback and evidence.
 
-The editorial doc check (`harness-everything/scripts/doc-check.js`, F1) is reached by instruction only: the `SKILL.md` deep-dive line leads to `references/triage-and-tiers.md`, whose governed-doc section names `references/doc-check.md`, which holds the command. No `doc-change` step binding exists. Evidence is package and mechanism only. It adds no host enforcement, no Stop lock and no trusted document credit, and a non-empty `coverage.unsupported` marks the check as partial.
+The editorial doc check (`skills/documentation/to-spec/scripts/doc-check.js`, F1) is reached by instruction only: Core's `SKILL.md` deep-dive line leads to `references/triage-and-tiers.md`, whose governed-doc section points to the documentation peer's [`to-spec` doc-check reference](../skills/documentation/to-spec/references/doc-check.md), which holds the command. The check requires the `to-spec` skill. No `doc-change` step binding exists. Evidence is package and mechanism only. It adds no host enforcement, no Stop lock and no trusted document credit, and a non-empty `coverage.unsupported` marks the check as partial.
 
-`compare-derived` (`harness-everything/scripts/doc-check.js`, F3) compares a caller-captured generator output with a declared derived view, byte for byte. It runs no generator and writes no files. Its evidence is package and mechanism only: the generation status is caller-reported, and the output is ordinary command evidence. It is not trusted credit, and it makes no live-host claim.
+`compare-derived` (`skills/documentation/to-spec/scripts/doc-check.js`, F3) compares a caller-captured generator output with a declared derived view, byte for byte. It runs no generator and writes no files. Its evidence is package and mechanism only: the generation status is caller-reported, and the output is ordinary command evidence. It is not trusted credit, and it makes no live-host claim.
 
-**Historical (retired E1 pilot):** credited reconciliation for F4 (Claude Code only, pilot ON) was **implemented, with mechanism and package evidence and one live field-availability capture**. Credit works for `doc-lint` and `link-check` through a registered `doc-check` run, and for an independent `quality-review` with bound path digests. The capture under `benchmarks/results/live-host/claude-325-3b-s2b/` proves field availability on Claude Code 2.1.308 for one session. It is not live-host credit, and no live-host credit run exists yet. Deterministic mechanism tests (replay through the real hook entry points, with a CI-only qualification preloader) prove the chain.
+**Historical (retired E1 pilot):** credited reconciliation for F4 (Claude Code only, pilot ON) was **implemented, with mechanism and package evidence and one live field-availability capture**. While the pilot was active, credit applied to `doc-lint` and `link-check` through a registered `doc-check` run, and to an independent `quality-review` with bound path digests. The capture under `benchmarks/results/live-host/claude-325-3b-s2b/` proves field availability on Claude Code 2.1.308 for one session. It is not live-host credit; no live-host credit run existed for that capture. Deterministic mechanism tests (replay through the real hook entry points, with a CI-only qualification preloader) prove the chain. The pilot was retired under #553; this credit is not active.
 
 **Historical (retired E1 pilot):** PR-B added a dedicated `outline-confirmation` evidence lane for Claude captures with separate B/O/D checks, a coordinator-sealed pre-dispatch handoff, pinned-inventory row binding, and an independent exact-O review. A separate sanitized capture qualified the **observed Claude Code 2.1.312 run8 profile**, recorded at main baseline `1bd0f805031c5577a6e7f72a9bc5b41618b71fc1`. This remains retained field-mapping evidence, not runtime version enforcement or an E1 qualifying cycle. OpenCode, Codex and other Claude Code versions received no outline qualification. Missing or ambiguous capture stayed unresolved and host tools remained fail-open. The outline result did not replace the aggregate B→D MUST result or the existing exact-D `quality-review` contract.
 
@@ -355,7 +355,7 @@ stay in place. Issues
 The document controls below remain available and are unchanged by this retirement. Each is
 package/mechanism evidence only, grants no E1 credit and makes no live-host claim:
 
-- `doc-check` editorial check (F1, `harness-everything/scripts/doc-check.js`): instruction-only,
+- `doc-check` editorial check (F1, `skills/documentation/to-spec/scripts/doc-check.js`): instruction-only,
   no `doc-change` step binding, no host enforcement and no Stop lock; a non-empty
   `coverage.unsupported` marks it partial.
 - `compare-derived` (F3): byte-for-byte comparison of a caller-captured generator output with a

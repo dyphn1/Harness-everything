@@ -15,15 +15,15 @@ from read_metrics import collect_reads
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 PROTOCOL = json.loads((HERE / 'protocol.json').read_text())
-FABLE = ['fable-mode/SKILL.md', 'fable-mode/references/profile-lookup.md',
-         'fable-mode/references/model-matrix.md', 'fable-mode/CONTRACT-FORMAT.md',
-         'fable-mode/references/execution-phases.md',
-         'fable-mode/execution-guardrails/SKILL.md']
+FABLE = ['skills/workflow/fable-mode/SKILL.md', 'skills/workflow/fable-mode/references/profile-lookup.md',
+         'skills/workflow/fable-mode/references/model-matrix.md', 'skills/workflow/fable-mode/CONTRACT-FORMAT.md',
+         'skills/workflow/fable-mode/references/execution-phases.md',
+         'skills/workflow/fable-mode/execution-guardrails/SKILL.md']
 DOCUMENTS = {
     'profile-lookup': FABLE,
-    'quixbugs-find-in-sorted': ['tdd/SKILL.md', 'verification-loop/SKILL.md',
-                               'harness-everything/references/triage-and-tiers.md'],
-    'polyglot-simple-linked-list-staged': FABLE + ['tdd/SKILL.md', 'verification-loop/SKILL.md'],
+    'quixbugs-find-in-sorted': ['skills/development/tdd/SKILL.md', 'skills/verification/verification-loop/SKILL.md',
+                               'skills/workflow/harness-everything/references/triage-and-tiers.md'],
+    'polyglot-simple-linked-list-staged': FABLE + ['skills/development/tdd/SKILL.md', 'skills/verification/verification-loop/SKILL.md'],
 }
 PROMPTS = {
     'profile-lookup': "Explain what 'fable on sonnect' means; return only a small JSON selection record with requestedProfile, effectiveProfile, profileAlias, assignedRole, runtimeModel, runtimeEffort. No orchestration or delegation.",

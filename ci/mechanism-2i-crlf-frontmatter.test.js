@@ -19,6 +19,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
 const projectRoot = path.resolve(__dirname, '..');
 let tmpRoot = null;
@@ -34,15 +35,14 @@ function check(name, condition, detail) {
 }
 
 function listSkillMdFiles(dir) {
-  const out = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('.') || !entry.isDirectory()) continue;
-    const skillMd = path.join(dir, entry.name, 'SKILL.md');
-    if (fs.existsSync(skillMd)) out.push(skillMd);
-    const subDir = path.join(dir, entry.name);
-    for (const sub of fs.readdirSync(subDir, { withFileTypes: true })) {
-      if (!sub.isDirectory()) continue;
-      const nested = path.join(subDir, sub.name, 'SKILL.md');
+  const inventory = getSkillInventory(dir, { layout: 'source' });
+  if (!Array.isArray(inventory)) throw new Error(inventory.errors.map(error => error.message).join('; '));
+  const out = inventory.map(skill => path.join(dir, skill.dir, 'SKILL.md'));
+  for (const skill of inventory) {
+    const base = path.join(dir, skill.dir);
+    for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+      const nested = path.join(base, entry.name, 'SKILL.md');
       if (fs.existsSync(nested)) out.push(nested);
     }
   }
@@ -122,8 +122,8 @@ try {
   // (c) ...and must still be comparing REAL descriptions. Plant a duplicate:
   // if parsing regressed to empty strings, similarity would be NaN/0 and this
   // would silently pass — exactly the pre-fix failure mode.
-  const donor = path.join(tmpRoot, 'tdd', 'SKILL.md');
-  const target = path.join(tmpRoot, 'zoom-out', 'SKILL.md');
+  const donor = path.join(tmpRoot, 'skills', 'development', 'tdd', 'SKILL.md');
+  const target = path.join(tmpRoot, 'skills', 'learning', 'zoom-out', 'SKILL.md');
   setDescription(target, getDescription(donor));
   const collisionDup = runGate(tmpRoot, 'description-collision.js');
   if (!check(

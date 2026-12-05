@@ -1,13 +1,14 @@
 'use strict';
+const { skillPath } = require('../ci/lib/skill-paths');
 const { test } = require('node:test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
-const { createRequest } = require('../harness-everything/scripts/system-one/contract');
-const { TIER_OPTIONS } = require('../harness-everything/scripts/system-one/router');
-const { validateCorpus, evaluate } = require('../harness-everything/scripts/system-one/evaluate');
+const { createRequest } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
+const { TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/system-one/router'));
+const { validateCorpus, evaluate } = require(skillPath('harness-everything', 'scripts/system-one/evaluate'));
 const make = () => ({ schemaVersion: 1, cases: [
   { id: 'a', family: 'typo', split: 'holdout', language: 'en', source: 'human:fixture', reviewed: false, request: createRequest('tier', 'fix typo', TIER_OPTIONS), gold: 'tier1' },
   { id: 'b', family: 'unclear', split: 'holdout', language: 'zh-TW', source: 'human:fixture', reviewed: false, request: createRequest('tier', '看看這個', TIER_OPTIONS), gold: null },
@@ -47,8 +48,8 @@ test('S1-E10 sigmoid scores and holdout gates are reported without a rollout blo
 });
 
 test('F1 evaluator keeps single-winner vectors and independent relevance vectors distinct', () => {
-  const { gradeRelevance } = require('../harness-everything/scripts/system-one/evaluate');
-  const { INTENT_OPTIONS } = require('../harness-everything/scripts/system-one/catalogs');
+  const { gradeRelevance } = require(skillPath('harness-everything', 'scripts/system-one/evaluate'));
+  const { INTENT_OPTIONS } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
   assert.equal(evaluate(make(), records()).model.acceptedPrecision, 1);
 
   const labels = [...INTENT_OPTIONS.map(option => option.id).filter(id => id !== 'unclassified'), null];

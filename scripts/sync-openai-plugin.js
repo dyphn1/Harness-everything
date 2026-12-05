@@ -5,12 +5,40 @@ const fs = require('fs');
 const path = require('path');
 const { isPackagingNoise } = require('./lib/packaging-noise');
 
-const ROOT = path.resolve(__dirname, '..');
+const rootArg = process.argv.indexOf('--root');
+const ROOT = rootArg >= 0 ? path.resolve(process.argv[rootArg + 1]) : path.resolve(__dirname, '..');
+const skillTools = require('./lib/skills');
+let inventory;
+try {
+  inventory = skillTools.validateReleaseInventory(ROOT, {
+    requireEvals: fs.existsSync(path.join(ROOT, 'evals')),
+  });
+} catch (error) {
+  if (error.code !== 'ERR_PROVIDER_VALIDATOR_UNAVAILABLE') throw error;
+  console.error(error.message);
+  process.exitCode = 1;
+  return;
+}
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
+const fableSkill = inventory.find(entry => entry.id === 'fable-mode');
+if (!fableSkill) throw new Error('Invalid source skill tree: fable-mode is not registered');
+const fableAgentsDir = path.join(ROOT, fableSkill.dir, 'agents');
+const derivedAgents = fs.readdirSync(fableAgentsDir, { withFileTypes: true })
+  .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
+  .map(entry => `./${fableSkill.dir}/agents/${entry.name}`).sort();
+manifest.skills = inventory.map(entry => `./${entry.dir}`);
+manifest.agents = derivedAgents;
+fs.writeFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 const pluginSkillsRoot = path.join(ROOT, 'plugins', 'harness-everything', 'skills');
 const pluginRoot = path.join(ROOT, 'plugins', 'harness-everything');
 const pluginHooksRoot = path.join(pluginRoot, 'hooks');
 const sourceHooksScriptsRoot = path.join(ROOT, 'hooks', 'scripts');
+const MATERIALIZED_SKILL_ROOT_IDS = [
+  'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
+  'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review',
+  'verification-loop', 'to-spec',
+];
+const skillRootSource = path.join(ROOT, 'scripts/lib/skill-root.js');
 
 function normalizeText(file) {
   const bytes = fs.readFileSync(file);
@@ -43,20 +71,28 @@ function syncTree(source, destination) {
 
 fs.mkdirSync(pluginSkillsRoot, { recursive: true });
 
-// Keep the routed skill self-contained when copied without the surrounding repo.
-syncTree(path.join(ROOT, 'scripts', 'lib', 'verification-contract.js'),
-  path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'verification-contract.js'));
-syncTree(path.join(ROOT, 'scripts', 'handoff-file.js'),
-  path.join(ROOT, 'harness-everything', 'scripts', 'handoff-file.js'));
-syncTree(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'),
-  path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'observations.js'));
+const sharedGuideIds = ['maintenance', 'writing-craft'];
+const sharedGuideConsumers = ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'];
+for (const id of sharedGuideConsumers) {
+  const skill = inventory.find(entry => entry.id === id);
+  if (!skill) throw new Error(`Shared guide consumer is not registered: ${id}`);
+  for (const guide of sharedGuideIds) {
+    syncTree(
+      path.join(ROOT, 'skills/documentation/references', `${guide}.md`),
+      path.join(ROOT, skill.dir, 'references/documentation/_shared', `${guide}.md`),
+    );
+  }
+}
 
 const expected = new Set();
-for (const entry of manifest.skills || []) {
-  const source = path.resolve(ROOT, entry);
-  const name = path.basename(source);
+for (const entry of inventory) {
+  const source = path.join(ROOT, entry.dir);
+  const name = entry.id;
   const destination = path.join(pluginSkillsRoot, name);
   expected.add(name);
+  if (MATERIALIZED_SKILL_ROOT_IDS.includes(name)) {
+    syncTree(skillRootSource, path.join(source, 'scripts/lib/skill-root.js'));
+  }
   syncTree(source, destination);
   console.log(`synced ${name}`);
 }
@@ -93,9 +129,13 @@ syncTree(path.join(ROOT, 'contract-integrity', 'scripts', 'audit.js'), packageCo
 syncTree(path.join(ROOT, 'contract-integrity', 'scripts', 'node-probe-adapter.js'), path.join(packageContractRoot, 'scripts', 'node-probe-adapter.js'));
 syncTree(path.join(ROOT, 'contract-integrity', 'ADAPTERS.md'), path.join(packageContractRoot, 'ADAPTERS.md'));
 const contractAuditSource = fs.readFileSync(packageContractAudit, 'utf8');
+const sourceImport = "require('../../skills/development/tdd/scripts/quality-gate')";
+if (contractAuditSource.split(sourceImport).length - 1 !== 1) {
+  throw new Error(`Expected exactly one ${sourceImport} import to rewrite`);
+}
 fs.writeFileSync(
   packageContractAudit,
-  contractAuditSource.replace("require('../../tdd/scripts/quality-gate')", "require('../../skills/tdd/scripts/quality-gate')"),
+  contractAuditSource.replace(sourceImport, "require('../../skills/tdd/scripts/quality-gate')"),
   'utf8'
 );
 

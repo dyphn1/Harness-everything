@@ -5,7 +5,7 @@
 // `compare-derived` subcommand, per the A2 §1/§3/§4 spec frozen in the A2-advisor report:
 // expected values come from the spec table never from running code.
 //
-// D cases run per leg (canonical scripts / packaged mirror) on tmp workspaces with a space in
+// D cases run per leg (to-spec source / packaged mirror) on tmp workspaces with a space in
 // the name; P pins doc-check.js byte parity. D15 dogfoods the repo declaration.
 //
 // RED is expected until I2 lands: `compare-derived` is an unknown subcommand (exit 2, no JSON),
@@ -22,9 +22,12 @@ const ROOT = path.resolve(__dirname, '..');
 const MODULE = 'doc-check.js';
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'harness-everything', 'scripts') },
-  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
+  { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts') },
+  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts') }
 ];
+if (LEGS[1].dir !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')) {
+  throw new Error('packaged F3 leg must target the to-spec artifact');
+}
 
 let passed = 0;
 let failed = 0;
@@ -443,12 +446,12 @@ assertPerLeg('case-d13b:64-bit-file-identities-remain-distinct', leg => {
   });
 }
 
-// ---- P case: byte parity -------------------------------------------------------------------------------------------
+// ---- P case: current to-spec source/package parity ----------------------------------------------------------------
 
 {
-  const id = 'case-p1:doc-check-byte-parity';
+  const id = 'case-p1:retained-core-doc-check-byte-parity';
   try {
-    same(sha256(path.join(LEGS[1].dir, MODULE)), sha256(path.join(LEGS[0].dir, MODULE)), 'sha256 doc-check.js source = packaged');
+    same(sha256(path.join(LEGS[0].dir, MODULE)), sha256(path.join(LEGS[1].dir, MODULE)), 'sha256 to-spec doc-check.js = packaged');
     record('PASS', id, 'both');
   } catch (error) {
     record('FAIL', id, 'both', error.message.split('\n')[0]);
@@ -839,7 +842,10 @@ if (process.argv.includes('--mutation-probes')) {
 
 const T2C_SOURCE = 'docs/adr/EVID-001-verify-all-evidence.md';
 const T2C_VIEW = 'docs/governed-index.md';
-const T2C_GENERATOR = 'node harness-everything/scripts/doc-lifecycle.js index --workspace . --config ' + CONFIG + ' --all';
+const T2C_GENERATORS = {
+  source: 'node skills/documentation/to-spec/scripts/doc-lifecycle.js index --workspace . --config ' + CONFIG + ' --all',
+  packaged: 'node skills/documentation/to-spec/scripts/doc-lifecycle.js index --workspace . --config ' + CONFIG + ' --all'
+};
 
 function t2cSha(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
@@ -862,7 +868,7 @@ function t2cGenerateIndex(ws) {
   writeDoc(ws, T2C_VIEW, r.stdout);
 }
 
-function t2cDerivedFixture(leg, generator = T2C_GENERATOR) {
+function t2cDerivedFixture(leg, generator = T2C_GENERATORS[leg.name]) {
   const ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'f3-t2c-derived-')));
   tmpDirs.push(ws);
   const config = {
@@ -885,7 +891,7 @@ function t2cWholeSeamFixture(leg) {
   const config = {
     governed: [{ path: 'docs/adr/*.md', role: 'adr' }],
     domains: ['EVID'],
-    derived: [{ path: T2C_VIEW, generator: T2C_GENERATOR }]
+    derived: [{ path: T2C_VIEW, generator: T2C_GENERATORS[leg.name] }]
   };
   const source = (status, text) => `---\nid: EVID-001\nrole: adr\nstatus: ${status}\n---\n\n# EVID-001\n\n## Decision\n\n${text}\n`;
   writeDoc(ws, CONFIG, JSON.stringify(config, null, 2) + '\n');

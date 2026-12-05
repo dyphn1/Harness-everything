@@ -1,0 +1,276 @@
+#!/usr/bin/env node
+'use strict';
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const core = require('./kernel-router-core');
+const { resolveSkillRoot } = require('./lib/skill-root');
+
+function coreArtifact() {
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error(`Core runtime unavailable from skill installation (${location.reason || location.kind})`);
+  }
+  const source = location.kind === 'source';
+  return {
+    root: location.root,
+    fableScripts: path.join(location.root, 'skills', ...(source ? ['workflow'] : []), 'fable-mode', 'scripts'),
+  };
+}
+
+function loadRuntime() {
+  const { root } = coreArtifact();
+  const candidate = path.join(root, 'hooks', 'scripts', 'lib', 'workflow-runtime.js');
+  if (fs.existsSync(candidate)) return { runtime: require(candidate), hooksRoot: path.dirname(path.dirname(candidate)) };
+  throw new Error(`workflow runtime unavailable from Core artifact root ${root}`);
+}
+
+function issueMemoryCapability(workflow) {
+  if (!workflow || !workflow.workflowPlan || workflow.workflowPlan.memory?.write === 'none') {
+    if (workflow) delete workflow.memoryAuthorization;
+    return null;
+  }
+  const token = crypto.randomBytes(24).toString('base64url');
+  workflow.memoryAuthorization = {
+    schemaVersion: 1,
+    capabilityHash: crypto.createHash('sha256').update(token, 'utf8').digest('hex'),
+    writerRole: 'coordinator',
+    sessionId: workflow.sessionId,
+    workflowId: workflow.workflowId,
+    writeDisposition: workflow.workflowPlan.memory.write,
+    issuedAt: new Date().toISOString(),
+    usedAt: null,
+  };
+  return token;
+}
+
+function needsStepTypeRegistry(plan) {
+  return Boolean(
+    plan && plan.strategySelection === 'selected' &&
+    ['tier2', 'tier3'].includes(plan.tier) && plan.strategy &&
+    !String(plan.strategy).startsWith('fable-')
+  );
+}
+
+// Host-generated background-task notifications arrive as UserPromptSubmit
+// hook payloads but are not user input (#168). Routing them like prompts
+// replaces the workflow contract mid-turn (e.g. deferred -> a new Tier-2).
+// A prompt that is entirely a notification envelope must never create or
+// replace a workflow; the current contract is kept unchanged.
+function isHostNotificationPrompt(prompt) {
+  const text = String(prompt || '').trim();
+  if (!text) return false;
+  return /^<task-notification[\s>][\s\S]*<\/task-notification>\s*$/i.test(text);
+}
+
+function stepTypeIdsFor(hooksRoot) {
+  try {
+    return require(path.join(hooksRoot, 'lib/workflow-obligations')).stepTypeIds();
+  } catch {
+    return null;
+  }
+}
+
+function persistWorkflow(contract, payload, prompt) {
+  const plan = contract && contract.workflowPlan;
+  if (!payload || !(payload.session_id || payload.sessionId)) return null;
+  const { runtime, hooksRoot } = loadRuntime();
+  const context = runtime.loadWorkflow(payload);
+  const hasRetainedWorkflow = Boolean(context.workflow && runtime.OPEN_STATES.has(context.workflow.state));
+  const activePlan = hasRetainedWorkflow ? context.workflow.workflowPlan : plan;
+  if (needsStepTypeRegistry(activePlan)) {
+    try { require(path.join(hooksRoot, 'lib/workflow-obligations')).loadStepTypeRegistry(); }
+    catch (error) {
+      if (hasRetainedWorkflow) return { ...context, hooksRoot, retained: true, registryError: error };
+      throw error;
+    }
+  }
+  const { writeCurrentSession } = require(path.join(hooksRoot, 'lib/harness-state'));
+  writeCurrentSession(context.root, context.sessionId);
+  if (isHostNotificationPrompt(prompt)) {
+    return { ...context, hooksRoot, retained: true, hostNotification: true };
+  }
+  if (context.workflow && runtime.OPEN_STATES.has(context.workflow.state)) {
+    if (!context.workflow.workflowPlan) throw new Error('legacy unresolved workflow needs explicit migration; refusing to replace its obligations');
+    // Steering/status prompts cannot drop an unresolved execution contract.
+    // Stronger new work is retained as a pending route until explicit replan.
+    if (runtime.isMajorWorkflow(plan) && !runtime.isMajorWorkflow(context.workflow)) {
+      context.workflow.pendingPlan = plan;
+      context.workflow.planningWarning = 'stronger-route-suggested';
+    }
+    context.workflow.lastPromptHash = crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24);
+    const memoryCapability = issueMemoryCapability(context.workflow);
+    runtime.saveWorkflow(context);
+    return { ...context, hooksRoot, retained: true, memoryCapability };
+  }
+  const selected = plan.strategySelection === 'selected' && Boolean(plan.strategy);
+  const now = Date.now();
+  context.workflow = {
+    schemaVersion: 2,
+    workflowId: crypto.randomUUID(),
+    createdAt: new Date(now).toISOString(),
+    createdAtMs: now,
+    sessionId: context.sessionId,
+    promptHash: crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24),
+    tier: plan.tier,
+    strategy: plan.strategy,
+    strategySelection: plan.strategySelection,
+    requiredInvariants: plan.requiredInvariants || [],
+    suggestedSkills: plan.suggestedSkills || [],
+    verification: plan.verification,
+    mutationIsolation: plan.mutationIsolation || { required: false },
+    workflowPlan: plan,
+    taskShape: contract.taskShape || null,
+    state: selected ? 'pending' : 'deferred',
+    planningWarnings: plan.fallback?.disposition === 'none' ? [] : [...(plan.fallback?.reasonCodes || [])],
+    runId: null,
+    revision: 0,
+    escapes: [],
+    guidance: {
+      mode: 'semantic-contract',
+      reasoningPolicy: 'model-controls-how',
+      hardBoundaries: ['user-host-permission'],
+    },
+  };
+  if (selected && ['tier2', 'tier3'].includes(plan.tier)) {
+    const { initializePlanningContract } = require(path.join(hooksRoot, 'lib/workflow-obligations'));
+    initializePlanningContract(context, plan);
+  }
+  const memoryCapability = issueMemoryCapability(context.workflow);
+  runtime.saveWorkflow(context);
+  return { ...context, hooksRoot, retained: false, memoryCapability };
+}
+
+function activeExecutionFor(persisted, plan) {
+  if (!persisted?.workflow || !persisted.hooksRoot) return null;
+  try {
+    if (String(persisted.workflow.strategy || '').startsWith('fable-')) {
+      const runtime = require(path.join(persisted.hooksRoot, 'lib/workflow-runtime'));
+      const match = runtime.matchingRun(persisted);
+      if (!match) return { activeStages: [] };
+      const file = path.join(coreArtifact().fableScripts, 'workflow-plan-consumer.js');
+      if (!fs.existsSync(file)) throw new Error(`Fable workflow consumer unavailable: ${file}`);
+      return { activeStages: require(file).activeStageBindings(match.runRoot, persisted.workflow.escapes) };
+    }
+    const obligations = require(path.join(persisted.hooksRoot, 'lib/workflow-obligations'));
+    const loaded = obligations.loadObligationSet(persisted, plan);
+    return { activeStep: loaded.set ? obligations.activeStepSnapshot(loaded.set, persisted.root) : null };
+  } catch (error) {
+    return { error: error && error.message ? error.message : String(error) };
+  }
+}
+
+// Printed last so it is the nearest instruction when the turn ends (docs/system-one-observations.md#label-line).
+function printLabelContract() {
+  console.log('\n=> TURN LABEL LINE (MUST, EVERY TURN — short answers, lookups and trivial edits included):');
+  console.log('   - The last line of your final message MUST be one hidden label line with your own post-work judgement, not a copy of the router tier above:');
+  console.log('   - Use JSON null for workflow when the strategy is deferred or none was selected. Otherwise use the strategy id actually used.');
+  console.log('     <!-- harness-label {"v":1,"validity":"actionable|invalid","tier":"tier1|tier2|tier3|null","intents":["up to 3 of explain,discuss,git,fix,edit,feature,refactor,review,test,docs,plan,investigate"],"workflow":null,"skills":["skills used"]} -->');
+  console.log('   - invalid means the prompt cannot be understood from its own text and needs conversation context; agent-written dispatches and worker instructions are ordinary prompts.');
+  console.log('   - tier1: answer, lookup, status or git operation with no code change; tier2: bounded change; tier3: new feature, refactor, redefinition or cross-component work. Use a null tier only when validity is invalid.');
+  console.log('   - It is invisible in rendered Markdown and records local training data; it never gates routing.');
+}
+
+function run(raw) {
+  const promptArg = process.argv.slice(2).join(' ');
+  let payload = null;
+  if (raw.trim()) {
+    try { payload = JSON.parse(raw); } catch (_) { console.error('[Workflow Router] Invalid hook payload; lifecycle persistence unavailable.'); }
+  }
+  const prompt = promptArg || (typeof payload?.prompt === 'string' ? payload.prompt : '');
+  const hostNotification = isHostNotificationPrompt(prompt);
+  // Host-generated notifications are lifecycle events, not user-authored task
+  // input. Never feed their text into the router: when there is an active
+  // contract we retain it below; when there is none, the event is a no-op.
+  const result = hostNotification ? null : core.route(promptArg, raw || null);
+  let plan = result?.contract?.workflowPlan || null;
+  let persisted = null;
+  let failure = null;
+  try {
+    persisted = persistWorkflow(result?.contract || null, payload, prompt);
+    if (persisted?.retained && persisted.workflow) plan = persisted.workflow.workflowPlan;
+  } catch (error) { failure = error; }
+  if (hostNotification && !persisted?.workflow) {
+    console.log('\n=> Host notification: no active execution contract; ignored for routing.');
+    if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
+    printLabelContract();
+    return;
+  }
+  if (persisted?.retained && persisted.workflow) {
+    if (persisted.hostNotification) console.log('\n=> Host notification: routing unchanged; keeping the active execution contract.');
+    else console.log('\n=> Retaining unresolved workflow; showing its compact active contract.');
+    const activeExecution = persisted.registryError
+      ? { error: persisted.registryError.message || String(persisted.registryError) }
+      : activeExecutionFor(persisted, plan) || {};
+    const activeStep = activeExecution.activeStep || null;
+    const activeStages = activeExecution.activeStages || [];
+    core.printRetainedWorkflow(plan, persisted.workflow, activeStep, activeStages);
+    if (activeExecution.error) {
+      console.log('   - [Workflow Reminder] Active-step context unavailable: ' + activeExecution.error);
+    }
+    if (activeStep) {
+      const controller = path.join(persisted.hooksRoot, 'workflow-disposition.js');
+      console.log('   - Resolve only bindings for this active step, then pass this step with evidence.');
+      console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '; step: ' + activeStep.id + '.');
+      console.log('   - Resolve binding: node "' + controller + '" binding --session-id "' + persisted.sessionId + '" --step-id "' + activeStep.id + '" --binding-id "<active-binding-id>" --disposition <loaded|not-needed|unavailable> --evidence "<binding evidence>"');
+      console.log('   - Pass step: node "' + controller + '" step --session-id "' + persisted.sessionId + '" --step-id "' + activeStep.id + '" --disposition pass --evidence "<completion evidence>"');
+    } else if (activeStages.length) {
+      const controller = path.join(persisted.hooksRoot, 'workflow-disposition.js');
+      console.log('   - Resolve only declared bindings with stage-binding --stage-id <active-stage> --binding-id <binding> --disposition <loaded|not-needed|unavailable> --evidence <evidence>.');
+      console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '.');
+    }
+    printLabelContract();
+    if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
+    return;
+  }
+  if (result?.sanitized) console.log(result.sanitized);
+  if (result?.stderr) process.stderr.write(result.stderr);
+  core.printWorkflowPlan(plan);
+  core.printRoutingCheckpoint(plan);
+  core.printKernelContract(plan);
+  console.log('\n=> WORKFLOW SEMANTIC CONTRACT (NON-BLOCKING OBSERVATION):');
+  console.log('   - State: ' + (persisted?.workflow.state || (plan.strategy ? 'unpersisted' : 'deferred')));
+  console.log('   - Selected workflow: ' + (plan.strategy || 'deferred'));
+  if (plan.strategySelection === 'selected') {
+    console.log('   - Selected-topology required obligations are semantic MUSTs; implementation technique and local tactics MAY adapt.');
+    console.log('   - Before claiming completion, MUST resolve required workflow evidence and objective verification, or report an explicit blocked/degraded disposition.');
+    console.log('   - Tier 3 / Fable broad mutation MUST resolve isolation: verified linked worktree or explicit degraded fallback. Missing isolation is not a Harness lock.');
+    console.log('   - Escape is only for genuinely uncovered declared scope with evidence; it does not erase covered MUST obligations.');
+  }
+  if (persisted?.workflow) {
+    const controller = path.join(persisted.hooksRoot, 'workflow-disposition.js');
+    console.log('   - Workflow id: ' + persisted.workflow.workflowId);
+    console.log('   - Memory write disposition: ' + (persisted.workflow.workflowPlan.memory?.write || 'none'));
+    if (persisted.memoryCapability) console.log('   - Memory capability (single-use, workflow/session-bound): ' + persisted.memoryCapability);
+    console.log('   - Stage specification: ' + path.join(persisted.sessionDir, 'workflow-stages.json'));
+    if (plan.strategySelection === 'selected' && ['tier2', 'tier3'].includes(plan.tier)) {
+      console.log('   - Planning contract: ' + path.join(persisted.sessionDir, 'workflow-obligations.json'));
+      console.log('   - Requirements first: decompose intent into requirement fragments, then confirm the smallest sufficient workflow.');
+      const stepTypeIds = stepTypeIdsFor(persisted.hooksRoot);
+      console.log('   - Record ordered step types' + (stepTypeIds ? ' (' + stepTypeIds.join(', ') + ')' : '') + ' and their bindings before execution.');
+      console.log('   - Replace <step-type-id> with a registered type you choose explicitly; mixed docs+code work uses separate doc-change and behavior-change steps; keep the verification step.');
+      console.log('   - Record plan: node "' + controller + '" plan --session-id "' + persisted.sessionId + '" --requirements-json "[{\\"id\\":\\"req-1\\",\\"stepType\\":\\"<step-type-id>\\",\\"summary\\":\\"...\\",\\"acceptance\\":\\"...\\"},{\\"id\\":\\"req-verify\\",\\"stepType\\":\\"verification\\",\\"summary\\":\\"...\\",\\"acceptance\\":\\"...\\"}]" --strategy "' + plan.strategy + '" --evidence "<why this workflow fits>"');
+    }
+    console.log('   - Enter selected workflow after planning: node "' + controller + '" start --session-id "' + persisted.sessionId + '"');
+    console.log('   - Escape one declared stage: node "' + controller + '" escape --session-id "' + persisted.sessionId + '" --stage-id "<id>" --reason-code workflow-uncovered-scope --scope "<uncovered scope>" --evidence "<evidence>"');
+  } else {
+    console.log('   - Runtime state was not persisted; reminders may be less precise, but execution remains available.');
+  }
+  printLabelContract();
+  if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
+  if (result && result.status !== 0) console.error('[Workflow Reminder] router returned status ' + result.status + '; contract observation is degraded, not blocking.');
+}
+
+if (typeof module !== 'undefined') module.exports = { isHostNotificationPrompt, activeExecutionFor };
+
+if (process.argv.length > 2 || process.stdin.isTTY) run('');
+else {  let input = '';
+  let finished = false;
+  const finish = () => { if (finished) return; finished = true; clearTimeout(timeout); run(input); };
+  const timeout = setTimeout(finish, 500);
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', chunk => { input += chunk; });
+  process.stdin.on('end', finish);
+  process.stdin.on('error', finish);
+}

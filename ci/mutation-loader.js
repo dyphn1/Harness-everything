@@ -5,6 +5,7 @@ const fs = require('fs');
 const Module = require('module');
 const path = require('path');
 const vm = require('vm');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -12,8 +13,16 @@ function replacement(anchor, value) {
   return { anchor, replacement: value };
 }
 
-const DOC_EVIDENCE_CANONICAL = 'harness-everything/scripts/doc-evidence.js';
-const DOC_EVIDENCE_PACKAGED = 'plugins/harness-everything/skills/harness-everything/scripts/doc-evidence.js';
+function sourceSkillTarget(id, ...parts) {
+  return path.relative(ROOT, skillPath(id, ...parts)).split(path.sep).join('/');
+}
+
+function packagedSkillTarget(id, ...parts) {
+  return ['plugins/harness-everything/skills', id, ...parts].join('/');
+}
+
+const DOC_EVIDENCE_CANONICAL = sourceSkillTarget('to-spec', 'scripts', 'doc-evidence.js');
+const DOC_EVIDENCE_PACKAGED = packagedSkillTarget('to-spec', 'scripts', 'doc-evidence.js');
 
 function docEvidenceMutation(replacements) {
   return {
@@ -23,8 +32,8 @@ function docEvidenceMutation(replacements) {
   };
 }
 
-const DOC_EVIDENCE_CAPTURE_CANONICAL = 'harness-everything/scripts/doc-evidence-capture.js';
-const DOC_EVIDENCE_CAPTURE_PACKAGED = 'plugins/harness-everything/skills/harness-everything/scripts/doc-evidence-capture.js';
+const DOC_EVIDENCE_CAPTURE_CANONICAL = sourceSkillTarget('to-spec', 'scripts', 'doc-evidence-capture.js');
+const DOC_EVIDENCE_CAPTURE_PACKAGED = packagedSkillTarget('to-spec', 'scripts', 'doc-evidence-capture.js');
 
 // C3 checker-targeted mutants: the boundary checker is the mutated file (test/CI mechanism, not packaged runtime).
 const BOUNDARY_CHECKER = 'ci/lib/doc-evidence-boundary-check.js';
@@ -70,7 +79,7 @@ const MUTATIONS = {
     ],
   },
   'scaffold-migration': {
-    target: 'multi-agent-workspace/scripts/scaffold.js',
+    target: sourceSkillTarget('multi-agent-workspace', 'scripts', 'scaffold.js'),
     replacements: [replacement(
       '  assertContainedPath(workspaceRoot, legacyRoot);',
       '  // mutation: skip linked legacy-root validation'
@@ -105,21 +114,21 @@ const MUTATIONS = {
     )],
   },
   'submodule-reachability': {
-    target: 'using-git-worktrees/scripts/submodule-reachability.js',
+    target: sourceSkillTarget('using-git-worktrees', 'scripts', 'submodule-reachability.js'),
     replacements: [replacement(
       '    const externallyReachable = !linkedWorktree || reachableFromRemote || presentInPrimary;',
       '    const externallyReachable = true; // mutation: accept isolated worktree-only commits'
     )],
   },
   'verify-contract-precedence': {
-    target: 'harness-everything/scripts/verify-gate.js',
+    target: sourceSkillTarget('harness-everything', 'scripts', 'verify-gate.js'),
     replacements: [replacement(
       '  finalize(contract ? contractPlan(contract) : discoveredPlan());',
       '  finalize(discoveredPlan()); // mutation: ignore the authoritative project contract'
     )],
   },
   'knowledge-signal-matcher': {
-    target: 'harness-everything/scripts/tier-router.js',
+    target: sourceSkillTarget('harness-everything', 'scripts', 'tier-router.js'),
     replacements: [replacement(
       "    if (matched && typeof group.id === 'string') {",
       "    if (matched && typeof group.id === 'string' && group.id !== 'tdd-test') { // mutation: remove the tdd-test matcher"

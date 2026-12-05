@@ -42,7 +42,7 @@ const PLUGIN_DIRECTORY = dirname(fileURLToPath(import.meta.url))
 function findHarnessRoot(start = PLUGIN_DIRECTORY) {
   let directory = resolve(start)
   for (let depth = 0; depth < 8; depth++) {
-    if (existsSync(join(directory, "harness-everything", "scripts", "kernel-router.js"))
+    if (existsSync(join(directory, "skills", "workflow", "harness-everything", "scripts", "kernel-router.js"))
       && existsSync(join(directory, "hooks", "scripts", "lib", "observations.js"))) return directory
     const parent = dirname(directory)
     if (parent === directory) break
@@ -54,7 +54,7 @@ function findHarnessRoot(start = PLUGIN_DIRECTORY) {
 const HARNESS_ROOT = findHarnessRoot()
 const STOP_GATE_FILE = join(HARNESS_ROOT || resolve(PLUGIN_DIRECTORY, ".."), "hooks", "scripts", "workflow-stop-gate.js")
 const OBSERVATIONS_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "observations.js")
-const ROUTER_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "harness-everything", "scripts", "kernel-router.js")
+const ROUTER_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "skills", "workflow", "harness-everything", "scripts", "kernel-router.js")
 const LEDGER_MATCHER_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "ledger-match.js")
 const HARNESS_STATE_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "harness-state.js")
 const LOCAL_ERRORS_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "local-errors.js")

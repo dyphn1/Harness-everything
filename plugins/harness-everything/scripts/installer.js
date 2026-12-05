@@ -62,6 +62,10 @@ async function main() {
   const args = process.argv;
   const command = args[2] || 'install'; // 'install', 'add', 'skills', etc.
 
+  // Reject an invalid source registration before platform files, manifests or
+  // installed copies can be changed. Uninstall remains usable after removal.
+  if (command !== 'uninstall') skills.validateReleaseInventory(harnessSourceDir);
+
   const isInteractive = process.stdin.isTTY && process.stdout.isTTY;
   const hasClaudeFlag = args.includes('--claude');
   const hasCursorFlag = args.includes('--cursor');
@@ -231,8 +235,10 @@ async function main() {
   }
 
   // Ensure harness-everything is ALWAYS included in chosenSkills
-  if (!hasNoSkillsFlag && !chosenSkills.includes('harness-everything')) {
-    chosenSkills.push('harness-everything');
+  if (!hasNoSkillsFlag) {
+    for (const required of skills.REQUIRED_CORE_SKILLS) {
+      if (!chosenSkills.includes(required)) chosenSkills.push(required);
+    }
   }
 
   // If no targets selected at all, exit
@@ -286,7 +292,7 @@ async function main() {
 
     console.log(`\nInstalling Harness skills:`);
     const canonicalDir = skills.getCanonicalSkillsDir({ isGlobal, workspaceRoot, userHome });
-    skills.installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode });
+    skills.installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode, workspaceRoot, userHome });
 
     // Claude Code discovers named agents from .claude/agents/, not from a
     // nested skill directory. Keep the source copies in fable-mode for plugin

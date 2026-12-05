@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot } = require('./workspace-helper');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 let workspaceRoot;
 try { workspaceRoot = getWorkspaceRoot(); }
@@ -11,17 +12,12 @@ catch (error) {
 }
 
 function loadManifestHelper() {
-  const candidates = [
-    path.join(__dirname, '../../scripts/lib/manifest'),
-    path.join(__dirname, '../scripts/lib/manifest'),
-    path.join(__dirname, '../../../scripts/lib/manifest'),
-    path.join(workspaceRoot, 'scripts/lib/manifest'),
-    path.join(workspaceRoot, 'harness-everything/scripts/lib/manifest'),
-  ];
-  for (const cand of candidates) {
+  const location = resolveSkillRoot(__filename);
+  if (location.kind === 'source' || location.kind === 'flat') {
     try {
-      if (fs.existsSync(cand + '.js') || fs.existsSync(cand)) {
-        return require(cand);
+      const helper = require(path.join(location.root, 'scripts/lib/manifest'));
+      if (['getManifestPath', 'readManifest', 'writeManifest', 'recordGeneratedSkill'].every(name => typeof helper[name] === 'function')) {
+        return helper;
       }
     } catch (e) {}
   }

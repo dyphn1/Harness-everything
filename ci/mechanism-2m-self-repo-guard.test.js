@@ -3,12 +3,13 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const helper = require('./test-helper');
 const { isHarnessRepo } = require('../scripts/lib/workspace');
+const { skillPath } = require('./lib/skill-paths');
 
 console.log('\n[2m] Self-repo guard identifies the harness repo by identity, not path...');
 
 const root = helper.root;
-const bootstrap = path.join(root, 'harness-everything', 'scripts', 'bootstrap.js');
-const selfHeal = path.join(root, 'harness-everything', 'scripts', 'self-heal.js');
+const bootstrap = skillPath('harness-everything', 'scripts', 'bootstrap.js');
+const selfHeal = skillPath('harness-everything', 'scripts', 'self-heal.js');
 const sandbox = helper.tempDir('.mechanism-test-self-repo-guard');
 
 // Two fixture checkouts, both OUTSIDE the scripts' own directory tree. This is

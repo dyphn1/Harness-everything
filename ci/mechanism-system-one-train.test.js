@@ -1,4 +1,5 @@
 'use strict';
+const { skillPath } = require('../ci/lib/skill-paths');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { calibrate } = require('../scripts/system-one-calibrate');
-const { CATALOGS } = require('../harness-everything/scripts/system-one/catalogs');
+const { CATALOGS } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
 const root = path.resolve(__dirname, '..');
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 

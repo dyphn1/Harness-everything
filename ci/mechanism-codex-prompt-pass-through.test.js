@@ -12,6 +12,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE_HOOK = path.join(ROOT, 'hooks', 'scripts', 'codex-user-prompt.js');
+const SOURCE_SKILLS_LIB = path.join(ROOT, 'scripts', 'lib');
 
 let failed = 0;
 function check(condition, message) {
@@ -24,29 +25,49 @@ function check(condition, message) {
 check(fs.existsSync(SOURCE_HOOK), 'source codex-user-prompt.js exists');
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-codex-prompt-passthrough-'));
-const fixtureRoot = path.join(tempRoot, 'fixture');
-const hookDir = path.join(fixtureRoot, 'hooks', 'scripts');
-const routerDir = path.join(fixtureRoot, 'harness-everything', 'scripts');
-fs.mkdirSync(hookDir, { recursive: true });
-fs.mkdirSync(routerDir, { recursive: true });
-const fixtureHook = path.join(hookDir, 'codex-user-prompt.js');
-const stubRouter = path.join(routerDir, 'kernel-router.js');
-const markerFile = path.join(tempRoot, 'router-marker.txt');
-
-fs.copyFileSync(SOURCE_HOOK, fixtureHook);
-fs.writeFileSync(stubRouter, [
-  "'use strict';",
-  "let input = '';",
-  "process.stdin.setEncoding('utf8');",
-  "process.stdin.on('data', chunk => { input += chunk; });",
-  "process.stdin.on('end', () => {",
-  "  const fs = require('fs');",
-  "  fs.writeFileSync(process.env.STUB_ROUTER_MARKER, input, 'utf8');",
-  "  process.stdout.write('[Tier Routing Pre-check] STUB_ROUTER_MARKER');",
-  "  process.exit(0);",
-  "});",
-  "process.stdin.on('error', () => process.exit(0));",
-].join('\n'), 'utf8');
+function makeFixture(layout, withRouter = true, name = layout) {
+  const fixtureRoot = layout === 'flat'
+    ? path.join(tempRoot, 'plugins', 'harness-everything')
+    : path.join(tempRoot, name);
+  const hookDir = path.join(fixtureRoot, 'hooks', 'scripts');
+  const coreDir = layout === 'flat'
+    ? path.join(fixtureRoot, 'skills', 'harness-everything')
+    : path.join(fixtureRoot, 'skills', 'workflow', 'harness-everything');
+  const routerDir = path.join(coreDir, 'scripts');
+  const fixtureHook = path.join(hookDir, 'codex-user-prompt.js');
+  fs.mkdirSync(path.join(hookDir, 'lib'), { recursive: true });
+  fs.mkdirSync(path.join(fixtureRoot, 'scripts', 'lib'), { recursive: true });
+  fs.mkdirSync(routerDir, { recursive: true });
+  const pluginMarker = path.join(fixtureRoot, layout === 'flat' ? '.codex-plugin' : '.claude-plugin', 'plugin.json');
+  fs.mkdirSync(path.dirname(pluginMarker), { recursive: true });
+  fs.writeFileSync(pluginMarker, JSON.stringify({ name: 'harness-everything' }));
+  if (layout === 'source') {
+    fs.writeFileSync(path.join(fixtureRoot, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
+  }
+  if (layout === 'flat') {
+    fs.writeFileSync(path.join(fixtureRoot, 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+  }
+  fs.writeFileSync(path.join(coreDir, 'SKILL.md'), '---\nname: harness-everything\n---\nCore fixture.\n');
+  fs.copyFileSync(SOURCE_HOOK, fixtureHook);
+  fs.copyFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'), path.join(hookDir, 'lib', 'binding-resolver.js'));
+  for (const file of ['skills.js', 'manifest.js', 'packaging-noise.js', 'skill-root.js']) {
+    fs.copyFileSync(path.join(SOURCE_SKILLS_LIB, file), path.join(fixtureRoot, 'scripts', 'lib', file));
+  }
+  if (withRouter) fs.writeFileSync(path.join(routerDir, 'kernel-router.js'), [
+    "'use strict';",
+    "let input = '';",
+    "process.stdin.setEncoding('utf8');",
+    "process.stdin.on('data', chunk => { input += chunk; });",
+    "process.stdin.on('end', () => {",
+    "  const fs = require('fs');",
+    "  fs.writeFileSync(process.env.STUB_ROUTER_MARKER, input, 'utf8');",
+    "  process.stdout.write('[Tier Routing Pre-check] STUB_ROUTER_MARKER');",
+    "  process.exit(0);",
+    "});",
+    "process.stdin.on('error', () => process.exit(0));",
+  ].join('\n'), 'utf8');
+  return { fixtureRoot, fixtureHook };
+}
 
 const cases = [
   { name: 'normal user prompt', prompt: 'Please explain the router flow.' },
@@ -58,37 +79,87 @@ const cases = [
   { name: 'non-approval text', prompt: 'HARNESS APPROVE short' },
 ];
 
-for (const testCase of cases) {
-  const payload = {
-    hook_event_name: 'UserPromptSubmit',
-    session_id: 'passthrough-session',
-    prompt: testCase.prompt,
-  };
-  const inputText = JSON.stringify(payload);
-  try { fs.unlinkSync(markerFile); } catch (_) {}
+for (const layout of ['source', 'flat']) {
+  const { fixtureRoot, fixtureHook } = makeFixture(layout);
+  const markerFile = path.join(tempRoot, `router-marker-${layout}.txt`);
+  for (const testCase of cases) {
+    const payload = {
+      hook_event_name: 'UserPromptSubmit',
+      session_id: 'passthrough-session',
+      prompt: testCase.prompt,
+    };
+    const inputText = JSON.stringify(payload);
+    try { fs.unlinkSync(markerFile); } catch (_) {}
 
-  const result = spawnSync(process.execPath, [fixtureHook], {
-    cwd: fixtureRoot,
+    const result = spawnSync(process.execPath, [fixtureHook], {
+      cwd: fixtureRoot,
+      env: { ...process.env, STUB_ROUTER_MARKER: markerFile },
+      input: inputText,
+      encoding: 'utf8',
+      timeout: 20000,
+      maxBuffer: 1024 * 1024,
+    });
+
+    check(!result.error, `${layout} ${testCase.name}: hook spawns without error`);
+    check(result.status === 0, `${layout} ${testCase.name}: hook exits 0`);
+    check(fs.existsSync(markerFile), `${layout} ${testCase.name}: stub router was invoked`);
+    if (fs.existsSync(markerFile)) {
+      const marker = fs.readFileSync(markerFile, 'utf8');
+      check(marker === inputText, `${layout} ${testCase.name}: router received the original payload unchanged`);
+    }
+    check(typeof result.stdout === 'string' && result.stdout.trim().length > 0,
+      `${layout} ${testCase.name}: router output reaches the host`);
+    if (typeof result.stdout === 'string' && result.stdout.trim()) {
+      let output;
+      try { output = JSON.parse(result.stdout); }
+      catch (error) {
+        check(false, `${layout} ${testCase.name}: bracketed router output reaches the host as valid hook JSON (${error.message})`);
+      }
+      if (output) {
+        assert.deepStrictEqual(output, {
+          hookSpecificOutput: {
+            hookEventName: 'UserPromptSubmit',
+            additionalContext: '[Tier Routing Pre-check] STUB_ROUTER_MARKER',
+          },
+        }, `${layout} ${testCase.name}: bracketed router output reaches the host as valid hook JSON`);
+      }
+    }
+  }
+}
+
+// A source-shaped selected artifact with only its plugin marker invalid must
+// fail closed even though its router file is otherwise valid.
+{
+  const selected = makeFixture('source', true, 'selected-invalid-marker-source');
+  fs.writeFileSync(path.join(selected.fixtureRoot, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'other-package' }));
+  const markerFile = path.join(tempRoot, 'router-marker-invalid-selected.txt');
+  const input = JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'hello' });
+  const result = spawnSync(process.execPath, [selected.fixtureHook], {
+    cwd: selected.fixtureRoot,
     env: { ...process.env, STUB_ROUTER_MARKER: markerFile },
-    input: inputText,
+    input,
     encoding: 'utf8',
     timeout: 20000,
-    maxBuffer: 1024 * 1024,
   });
+  check(result.status === 0, 'invalid selected marker exits 0');
+  check(result.stdout === '', 'invalid selected marker preserves empty hook stdout');
+  check(!fs.existsSync(markerFile), 'invalid selected marker does not invoke neighboring router');
+}
 
-  check(!result.error, `${testCase.name}: hook spawns without error`);
-  check(result.status === 0, `${testCase.name}: hook exits 0`);
-  check(fs.existsSync(markerFile), `${testCase.name}: stub router was invoked`);
-  if (fs.existsSync(markerFile)) {
-    const marker = fs.readFileSync(markerFile, 'utf8');
-    check(marker === inputText, `${testCase.name}: router received the original payload unchanged`);
-  }
-  assert.deepStrictEqual(JSON.parse(result.stdout), {
-    hookSpecificOutput: {
-      hookEventName: 'UserPromptSubmit',
-      additionalContext: '[Tier Routing Pre-check] STUB_ROUTER_MARKER',
-    },
-  }, `${testCase.name}: bracketed router output reaches the host as valid hook JSON`);
+// A missing Core router in the selected artifact stays a no-op even when a
+// neighboring fixture artifact has a readable router.
+{
+  const source = makeFixture('source', true, 'neighbor-source');
+  const missing = makeFixture('source', false, 'selected-missing-source');
+  const input = JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'hello' });
+  const result = spawnSync(process.execPath, [source.fixtureHook], {
+    cwd: source.fixtureRoot,
+    env: { ...process.env, CLAUDE_PLUGIN_ROOT: missing.fixtureRoot },
+    input,
+    encoding: 'utf8',
+    timeout: 20000,
+  });
+  check(result.status === 0 && result.stdout === '', 'missing selected router preserves Codex no-op output without borrowing neighbor');
 }
 
 // Cleanup

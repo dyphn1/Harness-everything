@@ -265,7 +265,7 @@ test('inject: the documented OpenCode hooks deliver the kernel router output and
     assert.match(injected, /=> WORKFLOW STRATEGY: deferred/);
     assert.match(injected, /Use JSON null for workflow when the strategy is deferred/);
 
-    const expectedRun = spawnSync(process.execPath, [path.join(ROOT, 'harness-everything/scripts/kernel-router.js')], {
+    const expectedRun = spawnSync(process.execPath, [path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js')], {
       cwd: f.workspace,
       env: { ...process.env, HARNESS_STATE_HOME: path.join(f.dir, 'expected-state') },
       input: JSON.stringify({ host: 'opencode', session_id: 'expected-session', cwd: f.workspace, prompt: prompt.prompt.text }),
@@ -340,7 +340,7 @@ for (const reason of ['spawn-failed', 'runtime-failed', 'runtime-missing']) {
         fs.mkdirSync(path.dirname(plugin));
         fs.copyFileSync(PLUGIN, plugin);
         if (reason === 'runtime-failed') {
-          const router = path.join(f.dir, 'harness-everything/scripts/kernel-router.js');
+          const router = path.join(f.dir, 'skills/workflow/harness-everything/scripts/kernel-router.js');
           const observationsFile = path.join(f.dir, 'hooks/scripts/lib/observations.js');
           fs.mkdirSync(path.dirname(router), { recursive: true });
           fs.mkdirSync(path.dirname(observationsFile), { recursive: true });

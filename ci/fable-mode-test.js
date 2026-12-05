@@ -5,11 +5,11 @@ const fs = require('fs');
 const os = require('os');
 const { spawnSync } = require('child_process');
 const path = require('path');
-const { evaluateRuntimeFloor } = require('../fable-mode/scripts/model-selector.js');
+const { evaluateRuntimeFloor } = require('../skills/workflow/fable-mode/scripts/model-selector.js');
 
 const root = path.resolve(__dirname, '..');
-const selector = path.join(root, 'fable-mode', 'scripts', 'model-selector.js');
-const router = path.join(root, 'harness-everything', 'scripts', 'tier-router.js');
+const selector = path.join(root, 'skills/workflow/fable-mode', 'scripts', 'model-selector.js');
+const router = path.join(root, 'skills/workflow/harness-everything', 'scripts', 'tier-router.js');
 const auditDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-fable-mode-'));
 const auditFile = path.join(auditDir, 'audit.jsonl');
 
@@ -43,7 +43,7 @@ function readRecord(result) {
 console.log('=== Fable behavior profile + runtime floor contract tests ===');
 
 const publicDescription = 'Stage large tasks through plans, named fable agents, failable checks, and skeptical review; fable on opus|sonnet|haiku selects a behavior profile, not a runtime model.';
-const fableSkillText = fs.readFileSync(path.join(root, 'fable-mode', 'SKILL.md'), 'utf8');
+const fableSkillText = fs.readFileSync(path.join(root, 'skills/workflow/fable-mode', 'SKILL.md'), 'utf8');
 assert.ok(fableSkillText.includes('description: "' + publicDescription + '"'));
 
 for (const task of ['positive-opus-mode.yaml', 'positive-sonnet-mode.yaml', 'positive-haiku-mode.yaml', 'positive-trigger.yaml']) {
@@ -51,11 +51,11 @@ for (const task of ['positive-opus-mode.yaml', 'positive-sonnet-mode.yaml', 'pos
   assert.ok(source.includes('description: "' + publicDescription + '"'), task + ' must keep the exact public fable-mode description');
 }
 
-const behavior = JSON.parse(fs.readFileSync(path.join(root, 'fable-mode', 'behavior-profile-matrix.json'), 'utf8'));
+const behavior = JSON.parse(fs.readFileSync(path.join(root, 'skills/workflow/fable-mode', 'behavior-profile-matrix.json'), 'utf8'));
 assert.strictEqual(behavior.profiles.orchestrator.legacyAlias, 'opus');
 assert.ok(behavior.profiles.reasoning.aliases.includes('sonnect'));
 
-const floors = JSON.parse(fs.readFileSync(path.join(root, 'fable-mode', 'runtime-model-floor-matrix.json'), 'utf8'));
+const floors = JSON.parse(fs.readFileSync(path.join(root, 'skills/workflow/fable-mode', 'runtime-model-floor-matrix.json'), 'utf8'));
 assert.strictEqual(floors.hosts.claude.orchestrator.minVersion, '5.5');
 assert.strictEqual(floors.hosts.claude.orchestrator.minEffort, 'medium');
 assert.strictEqual(floors.hosts.claude.reasoning.minVersion, '5.5');
@@ -67,15 +67,15 @@ assert.strictEqual(floors.hosts.codex.mechanical.family, 'luna');
 assert.strictEqual(floors.hosts.codex.mechanical.minEffort, 'xhigh');
 
 for (const profile of ['fable-opus', 'fable-sonnet', 'fable-haiku']) {
-  const source = fs.readFileSync(path.join(root, 'fable-mode', profile, 'SKILL.md'), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'skills/workflow/fable-mode', profile, 'SKILL.md'), 'utf8');
   assert.match(source, /Reference profile, not a standalone plugin skill/);
 }
 for (const agent of ['fable-orchestrator.md', 'fable-worker-sonnet.md', 'fable-worker-haiku.md', 'fable-verifier.md']) {
-  const source = fs.readFileSync(path.join(root, 'fable-mode', 'agents', agent), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'skills/workflow/fable-mode', 'agents', agent), 'utf8');
   assert.match(source, /^model: inherit$/m, agent + ' must not pin a branded runtime model');
 }
 
-const guardrailSource = fs.readFileSync(path.join(root, 'fable-mode', 'execution-guardrails', 'SKILL.md'), 'utf8');
+const guardrailSource = fs.readFileSync(path.join(root, 'skills/workflow/fable-mode', 'execution-guardrails', 'SKILL.md'), 'utf8');
 assert.match(guardrailSource, /reference-only, not an always-on carrier/);
 assert.doesNotMatch(guardrailSource, /These rules are always-on/);
 
@@ -171,10 +171,10 @@ assert.doesNotMatch(ordinaryTier2.stdout, /REQUESTED FABLE PROFILE/);
 
 const warningBatchContract = '**Warning batching.** Collect minor concerns and list them together in the next natural report or handoff; their count alone MUST NOT stop, pause, or return the worker/stage. An independently material, confirmed concern may stop the current stage and be surfaced immediately.';
 for (const rel of [
-  'fable-mode/agents/fable-worker-haiku.md',
-  'fable-mode/agents/fable-worker-sonnet.md',
-  'fable-mode/agents/fable-orchestrator.md',
-  'fable-mode/execution-guardrails/SKILL.md'
+  'skills/workflow/fable-mode/agents/fable-worker-haiku.md',
+  'skills/workflow/fable-mode/agents/fable-worker-sonnet.md',
+  'skills/workflow/fable-mode/agents/fable-orchestrator.md',
+  'skills/workflow/fable-mode/execution-guardrails/SKILL.md'
 ]) {
   const prompt = fs.readFileSync(path.join(root, rel), 'utf8').replace(/\s+/g, ' ');
   assert.ok(prompt.includes(warningBatchContract), rel + ' must keep minor-concern batching reporting-only');

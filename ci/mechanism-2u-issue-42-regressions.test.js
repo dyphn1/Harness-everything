@@ -73,7 +73,7 @@ check(
   JSON.stringify({ identityA, identityB })
 );
 
-const scaffold = path.join(root, 'multi-agent-workspace', 'scripts', 'scaffold.js');
+const scaffold = path.join(root, 'skills', 'workflow', 'multi-agent-workspace', 'scripts', 'scaffold.js');
 const scaffoldRun = run(noGitA, [scaffold]);
 check(
   '2u. scaffold refuses to infer a workspace outside git instead of writing locally',
@@ -81,7 +81,7 @@ check(
   `exit=${scaffoldRun.status} output=${scaffoldRun.stderr || scaffoldRun.stdout}`
 );
 
-const evaluate = path.join(root, 'eval-harness', 'scripts', 'evaluate.js');
+const evaluate = path.join(root, 'skills', 'verification', 'eval-harness', 'scripts', 'evaluate.js');
 const evaluateRun = run(noGitA, [evaluate, '10', '10', '10', '10', 'issue 42']);
 check(
   '2u. evaluate refuses to write a report without a resolved workspace',
@@ -89,7 +89,7 @@ check(
   `exit=${evaluateRun.status} output=${evaluateRun.stderr || evaluateRun.stdout}`
 );
 
-const persistMemory = path.join(root, 'self-evolve', 'scripts', 'persist-memory.js');
+const persistMemory = path.join(root, 'skills', 'learning', 'self-evolve', 'scripts', 'persist-memory.js');
 const persistRun = run(noGitA, [persistMemory, 'Always verify workspace-root resolution with regression tests before writing state.']);
 check(
   '2u. persist-memory refuses to write project memory without a resolved workspace',
@@ -98,12 +98,12 @@ check(
 );
 
 const copiedResolverFiles = [
-  'eval-harness/scripts/evaluate.js',
-  'multi-agent-workspace/scripts/scaffold.js',
-  'self-evolve/scripts/persist-memory.js',
-  'self-evolve/scripts/register-dynamic-skill.js',
-  'security-review/scripts/audit-secrets.js',
-  'to-spec/scripts/check-project-docs.js'
+  'skills/verification/eval-harness/scripts/evaluate.js',
+  'skills/workflow/multi-agent-workspace/scripts/scaffold.js',
+  'skills/learning/self-evolve/scripts/persist-memory.js',
+  'skills/learning/self-evolve/scripts/register-dynamic-skill.js',
+  'skills/verification/security-review/scripts/audit-secrets.js',
+  'skills/documentation/to-spec/scripts/check-project-docs.js'
 ];
 for (const relative of copiedResolverFiles) {
   const source = fs.readFileSync(path.join(root, relative), 'utf8');
@@ -114,7 +114,7 @@ for (const relative of copiedResolverFiles) {
   );
 }
 
-const findSkill = path.join(root, 'find-skills', 'scripts', 'use-skill.js');
+const findSkill = path.join(root, 'skills', 'skill-authoring', 'find-skills', 'scripts', 'use-skill.js');
 const cacheSource = `owner/repo@issue42-cache-${process.pid}-${Date.now()}`;
 const cacheHash = crypto.createHash('sha1').update(cacheSource).digest('hex');
 const expectedCache = path.join(stateHome, 'cache', 'find-skills', `${cacheHash}.md`);
@@ -146,7 +146,7 @@ check(
 );
 if (fs.existsSync(legacyCache)) fs.unlinkSync(legacyCache);
 
-const fable = path.join(root, 'fable-mode', 'scripts', 'model-selector.js');
+const fable = path.join(root, 'skills', 'workflow', 'fable-mode', 'scripts', 'model-selector.js');
 const fableArgs = [
   fable, '--requested', 'haiku', '--available', 'haiku',
   '--available-agents', 'fable-worker-haiku', '--stage-brief', 'identity',

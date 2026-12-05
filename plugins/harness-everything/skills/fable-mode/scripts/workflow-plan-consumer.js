@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 const STAGE_CONTRACT_VERSION = 2;
 const FABLE_STRATEGIES = new Set([
@@ -14,8 +15,10 @@ const FABLE_STRATEGIES = new Set([
 ]);
 
 function sharedStageSpec() {
-  for (const relative of ['../../harness-everything/scripts/stage-spec.js', '../harness-everything/scripts/stage-spec.js', '../../skills/harness-everything/scripts/stage-spec.js']) {
-    const file = path.resolve(__dirname, relative);
+  const location = resolveSkillRoot(__filename);
+  if (location.kind === 'source' || location.kind === 'flat') {
+    const family = location.kind === 'source' ? [location.family] : [];
+    const file = path.join(location.root, 'skills', ...family, 'harness-everything/scripts/stage-spec.js');
     if (fs.existsSync(file)) return require(file);
   }
   throw new Error('shared stage-spec validator is unavailable');
@@ -87,10 +90,10 @@ function normalizeWritePath(value) {
 // The resolver ships with the hook runtime. A Skills-only install has no hook
 // runtime, so declared paths stay `unverified` instead of claiming availability.
 function bindingResolver() {
-  for (const relative of ['../../hooks/scripts/lib/binding-resolver.js', '../../../hooks/scripts/lib/binding-resolver.js']) {
-    const file = path.resolve(__dirname, relative);
-    if (fs.existsSync(file)) return require(file);
-  }
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') return null;
+  const file = path.join(location.root, 'hooks/scripts/lib/binding-resolver.js');
+  if (fs.existsSync(file)) return require(file);
   return null;
 }
 
@@ -118,12 +121,19 @@ function normalizeBindings(values, label, required) {
     const bindingPath = value.path === undefined || value.path === null || value.path === ''
       ? null
       : normalizeWritePath(value.path);
+    const source = value.source === undefined ? null : value.source;
+    if (source !== null && source !== 'bundled') throw new Error(`${label} has unsupported source: ${source}`);
+    if (source === 'bundled' && bindingPath && bindingPath !== `${id}/SKILL.md`) {
+      throw new Error(`${label} bundled binding ${id} must use its registered path ${id}/SKILL.md`);
+    }
+    const resolvedPath = source === 'bundled' ? (bindingPath || `${id}/SKILL.md`) : bindingPath;
     return {
       id,
+      ...(source ? { source } : {}),
       required,
-      path: bindingPath,
+      path: resolvedPath,
       status: 'pending',
-      availability: bindingPath ? 'unverified' : 'unknown',
+      availability: resolvedPath ? 'unverified' : 'unknown',
       resolvedPath: null,
       evidence: null,
       reasonCode: null,
@@ -135,6 +145,14 @@ function normalizeBindings(values, label, required) {
 function activeStageBindings(runRoot, escapes = []) {
   const run = readJson(path.join(runRoot, 'run.json'));
   if (!run || !Array.isArray(run.stageIds)) return [];
+  const resolver = bindingResolver();
+  const currentBindings = stage => [...(stage.requiredBindings || []), ...(stage.optionalBindings || [])].map(binding => {
+    if (binding.status !== 'loaded') return binding;
+    if (!resolver) return { ...binding, status: 'pending', availability: 'unverified', resolvedPath: null };
+    if (resolver.isBindingCurrent(binding, run.workspaceRoot)) return binding;
+    const current = resolver.resolveBinding(binding, run.workspaceRoot);
+    return { ...binding, status: 'pending', availability: current.availability, resolvedPath: null };
+  });
   const contractsDir = path.join(runRoot, 'contracts');
   const stages = new Map();
   for (const stageId of run.stageIds) {
@@ -144,12 +162,15 @@ function activeStageBindings(runRoot, escapes = []) {
   const escapedIds = new Set((escapes || []).filter(item => item?.runId === run.runId && item?.evidence && item?.uncoveredScope &&
     ['workflow-uncovered-scope', 'host-capability-unavailable'].includes(item.reasonCode))
     .map(item => item.stageId));
-  const stagePassed = stage => stage?.status === 'pass' &&
-    (stage.requiredBindings || []).every(binding => binding.status === 'loaded') &&
-    (stage.optionalBindings || []).every(binding => ['loaded', 'not-needed'].includes(binding.status));
-  const bindingsResolved = stage =>
-    (stage.requiredBindings || []).every(binding => binding.status === 'loaded') &&
-    (stage.optionalBindings || []).every(binding => ['loaded', 'not-needed'].includes(binding.status));
+  const stagePassed = stage => {
+    if (!stage || stage.status !== 'pass') return false;
+    const bindings = currentBindings(stage);
+    return bindings.filter(binding => binding.required !== false).every(binding => binding.status === 'loaded') &&
+      bindings.filter(binding => binding.required === false).every(binding => ['loaded', 'not-needed'].includes(binding.status));
+  };
+  const bindingsResolved = stage => currentBindings(stage).every(binding => binding.required !== false
+    ? binding.status === 'loaded'
+    : ['loaded', 'not-needed'].includes(binding.status));
   return run.stageIds
     .map(stageId => stages.get(stageId))
     .filter(stage => stage && !escapedIds.has(stage.stageId) &&
@@ -160,11 +181,11 @@ function activeStageBindings(runRoot, escapes = []) {
       stageId: stage.stageId,
       goal: stage.goal,
       status: stage.status === 'pass' && !bindingsResolved(stage) ? 'binding-unresolved' : stage.status,
-      requiredBindings: (stage.requiredBindings || []).map(binding => ({
-        id: binding.id, status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null,
+      requiredBindings: currentBindings(stage).filter(binding => binding.required !== false).map(binding => ({
+        id: binding.id, ...(binding.source ? { source: binding.source } : {}), status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null,
       })),
-      optionalBindings: (stage.optionalBindings || []).map(binding => ({
-        id: binding.id, status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null,
+      optionalBindings: currentBindings(stage).filter(binding => binding.required === false).map(binding => ({
+        id: binding.id, ...(binding.source ? { source: binding.source } : {}), status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null,
       })),
     }));
 }

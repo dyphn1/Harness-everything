@@ -161,7 +161,7 @@ function runInstaller(installArgs) {
 }
 
 function runSelfRegression() {
-  const regressionPath = path.resolve(__dirname, '..', 'self-evolve', 'scripts', 'self-regression.js');
+  const regressionPath = path.resolve(__dirname, '..', 'skills', 'learning', 'self-evolve', 'scripts', 'self-regression.js');
   if (fs.existsSync(regressionPath)) {
     const result = spawnSync('node', [regressionPath], { stdio: 'inherit' });
     process.exit(result.status);
@@ -176,9 +176,9 @@ function runSelfRegression() {
 // platform-specific directory (.codex/skills/, .cursor/skills/, ...) a copy
 // of the harness-everything skill also happens to be sitting in.
 function runNext(nextArgs) {
-  const routerPath = path.resolve(__dirname, '..', 'harness-everything', 'scripts', 'kernel-router.js');
+  const routerPath = path.resolve(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'kernel-router.js');
   if (!fs.existsSync(routerPath)) {
-    console.error("[Error] Harness kernel router not found at harness-everything/scripts/kernel-router.js");
+    console.error("[Error] Harness kernel router not found at skills/workflow/harness-everything/scripts/kernel-router.js");
     process.exit(1);
   }
   const prompt = nextArgs.join(' ');
@@ -187,9 +187,9 @@ function runNext(nextArgs) {
 }
 
 function runVerify() {
-  const gatePath = path.resolve(__dirname, '..', 'harness-everything', 'scripts', 'verify-gate.js');
+  const gatePath = path.resolve(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'verify-gate.js');
   if (!fs.existsSync(gatePath)) {
-    console.error("[Error] Verify gate script not found at harness-everything/scripts/verify-gate.js");
+    console.error("[Error] Verify gate script not found at skills/workflow/harness-everything/scripts/verify-gate.js");
     process.exit(1);
   }
   const result = spawnSync('node', [gatePath], { stdio: 'inherit' });

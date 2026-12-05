@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Train the System One ngram tier scorer (docs/system-one-training.md, docs/system-one-routing.md "N-gram provider").
 
-Featurization is stdlib-only and must match harness-everything/scripts/system-one/ngram.js exactly
+Featurization is stdlib-only and must match skills/workflow/harness-everything/scripts/system-one/ngram.js exactly
 (ci/mechanism-system-one-ngram.test.js compares them). torch is imported only inside train() for the optimizer.
 """
 import argparse

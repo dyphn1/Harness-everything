@@ -4,12 +4,18 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const {
-  derivePlanId,
-  getWorkspaceKey,
-  getWorkspaceStateRoot,
-  validateRouterPlan,
-} = require('../../fable-mode/scripts/workflow-plan-consumer');
+const { resolveSkillRoot } = require('./lib/skill-root');
+
+function loadPlanConsumer() {
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error('Fable workflow plan consumer is unavailable in this skill installation');
+  }
+  const family = location.kind === 'source' ? [location.family] : [];
+  const file = path.join(location.root, 'skills', ...family, 'fable-mode/scripts/workflow-plan-consumer.js');
+  if (!fs.existsSync(file)) throw new Error('Fable workflow plan consumer is unavailable in this skill installation');
+  return require(file);
+}
 
 function canonicalPath(value) {
   const resolved = path.resolve(value || process.cwd());
@@ -30,6 +36,12 @@ function atomicWriteJson(filePath, value) {
 }
 
 function consumeWorkspacePlan({ routerContract, workspaceRoot, runId }) {
+  const {
+    derivePlanId,
+    getWorkspaceKey,
+    getWorkspaceStateRoot,
+    validateRouterPlan,
+  } = loadPlanConsumer();
   const plan = validateRouterPlan(routerContract);
   if (plan.strategy !== 'fable-multi-agent-workspace' || !plan.workspace || plan.workspace.required !== true) {
     throw new Error(`workspace consumer requires fable-multi-agent-workspace with workspace.required=true; received ${plan.strategy}`);

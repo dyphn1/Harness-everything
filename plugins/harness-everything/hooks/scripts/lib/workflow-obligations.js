@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { atomicWriteJson, readJson } = require('./fable-contracts');
-const { resolveBinding, PACKAGED_BINDING_PATHS: BINDING_PATHS } = require('./binding-resolver');
+const { resolveBinding, bindingIdentity, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS, CORE_BINDING_OWNERS } = require('./binding-resolver');
 
 const OBLIGATION_SCHEMA_VERSION = 1;
 const OBLIGATION_FILE = 'workflow-obligations.json';
@@ -257,11 +257,15 @@ function parseRequirements(requirementsJson, workspaceRoot) {
       ...(item.requiredBindings || []),
     ]);
     const requiredIds = new Set(requiredBindings.map(binding => binding.id));
-    const optionalBindings = normalizeBindingDeclarations([
+    const authoredOptionalBindings = normalizeBindingDeclarations(item.optionalBindings || []);
+    const explicitlyBoundIds = new Set([...requiredIds, ...authoredOptionalBindings.map(binding => binding.id)]);
+    const declaredOptionalBindings = normalizeBindingDeclarations([
       ...(stepType.optionalBindings || []),
-      ...(item.optionalBindings || []),
-      ...suggestedSkills,
-    ]).filter(binding => !requiredIds.has(binding.id));
+      ...authoredOptionalBindings,
+      ...suggestedSkills.filter(id => !explicitlyBoundIds.has(id)),
+    ]);
+    rejectConflictingRequiredOptionalBindings(requiredBindings, declaredOptionalBindings);
+    const optionalBindings = declaredOptionalBindings.filter(binding => !requiredIds.has(binding.id));
     const forbiddenBinding = [...requiredBindings, ...optionalBindings]
       .find(binding => stepType.forbiddenBindings.includes(binding.id));
     if (forbiddenBinding) throw new Error(`${rawStepType} steps cannot bind ${forbiddenBinding.id}`);
@@ -270,8 +274,8 @@ function parseRequirements(requirementsJson, workspaceRoot) {
     requirement.evidence = null;
     requirement.reasonCode = null;
     requirement.updatedAt = null;
-    requirement.requiredBindings = requiredBindings.map(binding => newBinding(binding.id, true, binding.path, workspaceRoot));
-    requirement.optionalBindings = optionalBindings.map(binding => newBinding(binding.id, false, binding.path, workspaceRoot));
+    requirement.requiredBindings = requiredBindings.map(binding => newBinding(binding.id, true, binding.path, workspaceRoot, binding.source));
+    requirement.optionalBindings = optionalBindings.map(binding => newBinding(binding.id, false, binding.path, workspaceRoot, binding.source));
     return requirement;
   });
 }
@@ -297,27 +301,57 @@ function normalizeBindingDeclarations(values) {
     const bindingPath = value && typeof value === 'object' && value.path !== undefined && value.path !== null
       ? normalizeBindingPath(value.path)
       : null;
+    const source = value && typeof value === 'object' && value.source !== undefined ? value.source : null;
+    if (source !== null && source !== 'bundled') throw new Error(`binding ${bindingId} has unsupported source: ${source}`);
+    if (source === 'bundled' && bindingPath && bindingPath !== `${bindingId}/SKILL.md`) {
+      throw new Error(`bundled binding ${bindingId} must use its registered path ${bindingId}/SKILL.md`);
+    }
     if (byId.has(bindingId)) {
       const existing = byId.get(bindingId);
+      if (existing.source !== source) throw new Error(`binding ${bindingId} declares conflicting sources`);
       if (existing.path && bindingPath && existing.path !== bindingPath) throw new Error(`binding ${bindingId} declares conflicting paths`);
       if (!existing.path && bindingPath) existing.path = bindingPath;
       continue;
     }
-    const declaration = { id: bindingId, path: bindingPath };
+    const declaration = { id: bindingId, path: bindingPath, source };
     byId.set(bindingId, declaration);
     result.push(declaration);
   }
   return result;
 }
 
-function newBinding(id, required, declaredPath = null, workspaceRoot = null) {
+function effectiveBindingDeclaration(binding) {
+  return {
+    source: binding.source,
+    path: binding.path || (binding.source === 'bundled'
+      ? `${binding.id}/SKILL.md`
+      : CORE_BINDING_OWNERS[binding.id] ? BINDING_PATHS[binding.id] : null),
+  };
+}
+
+function rejectConflictingRequiredOptionalBindings(requiredBindings, optionalBindings) {
+  const requiredById = new Map(requiredBindings.map(binding => [binding.id, binding]));
+  for (const optional of optionalBindings) {
+    const required = requiredById.get(optional.id);
+    if (!required) continue;
+    const requiredEffective = effectiveBindingDeclaration(required);
+    const optionalEffective = effectiveBindingDeclaration(optional);
+    if (requiredEffective.source !== optionalEffective.source || requiredEffective.path !== optionalEffective.path) {
+      throw new Error(`binding ${optional.id} has conflicting required and optional declarations`);
+    }
+  }
+}
+
+function newBinding(id, required, declaredPath = null, workspaceRoot = null, source = null) {
+  if (source === 'bundled' && CORE_BINDING_OWNERS[id]) throw new Error(`Core binding ${id} cannot use source bundled`);
   if (declaredPath && BINDING_PATHS[id] && declaredPath !== BINDING_PATHS[id]) {
     throw new Error(`binding ${id} must use its registered path ${BINDING_PATHS[id]}`);
   }
-  const bindingPath = declaredPath || BINDING_PATHS[id] || null;
-  const resolution = resolveBinding({ id, path: bindingPath }, workspaceRoot);
+  const bindingPath = declaredPath || (source === 'bundled' ? `${id}/SKILL.md` : BINDING_PATHS[id] || null);
+  const resolution = resolveBinding({ id, path: bindingPath, ...(source ? { source } : {}) }, workspaceRoot);
   return {
     id,
+    ...(source ? { source } : {}),
     required,
     status: 'pending',
     path: bindingPath,
@@ -334,16 +368,25 @@ function activeStepRecord(set) {
   return set.requirements.find(item => item.stepType && item.status !== 'pass') || null;
 }
 
-function activeStepSnapshot(set) {
+function activeStepSnapshot(set, workspaceRoot) {
   const step = activeStepRecord(set);
   if (!step) return null;
-  const visibleBinding = binding => ({
-    id: binding.id,
-    status: binding.status,
-    availability: binding.availability,
-    path: binding.path,
-    resolvedPath: binding.resolvedPath || null,
-  });
+  const visibleBinding = binding => {
+    if (binding.status !== 'loaded') return {
+      id: binding.id, ...(binding.source ? { source: binding.source } : {}), status: binding.status, availability: binding.availability,
+      path: binding.path, resolvedPath: binding.resolvedPath || null,
+    };
+    const fresh = isBindingCurrent(binding, workspaceRoot);
+    const current = fresh ? null : resolveBinding(binding, workspaceRoot);
+    return {
+      id: binding.id,
+      ...(binding.source ? { source: binding.source } : {}),
+      status: fresh ? binding.status : 'pending',
+      availability: fresh ? binding.availability : current.availability,
+      path: binding.path,
+      resolvedPath: fresh ? binding.resolvedPath : null,
+    };
+  };
   return {
     id: step.id,
     order: step.order,
@@ -354,6 +397,37 @@ function activeStepSnapshot(set) {
     requiredBindings: step.requiredBindings.map(visibleBinding),
     optionalBindings: step.optionalBindings.map(visibleBinding),
   };
+}
+
+function refreshLoadedBindings(set, workspaceRoot) {
+  if (set.stepBindingsEnabled !== true) return false;
+  let stale = false;
+  for (const step of set.requirements) {
+    for (const binding of [...step.requiredBindings, ...step.optionalBindings]) {
+      if (binding.status !== 'loaded') continue;
+      if (isBindingCurrent(binding, workspaceRoot)) continue;
+      const current = resolveBinding(binding, workspaceRoot);
+      binding.status = 'pending';
+      binding.availability = current.availability;
+      binding.resolvedPath = null;
+      delete binding.identity;
+      binding.evidence = null;
+      binding.reasonCode = 'binding-stale';
+      binding.updatedAt = new Date().toISOString();
+      if (step.status === 'pass') {
+        step.status = 'pending';
+        step.evidence = null;
+        step.reasonCode = 'binding-stale';
+        step.updatedAt = binding.updatedAt;
+      }
+      stale = true;
+    }
+  }
+  if (stale) {
+    syncTypedAggregateObligations(set);
+    if (set.phase === 'execution') set.activeStepId = activeStepRecord(set)?.id || null;
+  }
+  return stale;
 }
 
 function recordPlanning(context, requirementsJson, selectedPlan, requestedStrategy, evidence) {
@@ -489,7 +563,8 @@ function validateObligationSet(context, set, plan = context.workflow?.pendingPla
 function loadObligationSet(context, plan) {
   const set = readJson(obligationPath(context.sessionDir));
   const error = validateObligationSet(context, set, plan);
-  return { set: error ? null : set, error };
+  const staleBindings = !error && refreshLoadedBindings(set, context.root);
+  return { set: error ? null : set, error, staleBindings: Boolean(staleBindings) };
 }
 
 function planningUnresolved(context, plan = context.workflow?.pendingPlan || context.workflow?.workflowPlan) {
@@ -574,17 +649,20 @@ function updateBinding(context, stepId, bindingId, disposition, options = {}) {
     }
     binding.availability = 'available';
     binding.resolvedPath = resolution.file;
+    binding.identity = bindingIdentity(binding, context.root);
+  } else {
+    delete binding.identity;
   }
   binding.status = disposition;
   binding.evidence = evidence;
   binding.reasonCode = disposition === 'unavailable' ? String(options.reasonCode || 'binding-unavailable') : null;
   binding.updatedAt = new Date().toISOString();
   atomicWriteJson(obligationPath(context.sessionDir), loaded.set);
-  return { binding, activeStep: activeStepSnapshot(loaded.set) };
+  return { binding, activeStep: activeStepSnapshot(loaded.set, context.root) };
 }
 
 function syncTypedAggregateObligations(set) {
-  if (set.stepBindingsEnabled !== true) return;
+  if (set.stepBindingsEnabled !== true || !Array.isArray(set.obligations)) return;
   const steps = set.requirements.filter(item => item?.stepType);
   const groups = [
     {
@@ -601,9 +679,18 @@ function syncTypedAggregateObligations(set) {
   const now = new Date().toISOString();
   for (const group of groups) {
     const noExecutionStep = group.id === 'execute' && group.steps.length === 0;
-    if (!noExecutionStep && (!group.steps.length || !group.steps.every(step => step.status === 'pass' && step.evidence))) continue;
     const obligation = set.obligations.find(item => item.id === group.id);
     if (!obligation) continue;
+    if (!noExecutionStep && (!group.steps.length || !group.steps.every(step => step.status === 'pass' && step.evidence))) {
+      if (obligation.status === 'pass') {
+        obligation.status = 'pending';
+        obligation.evidence = null;
+        obligation.reasonCode = null;
+        obligation.scope = null;
+        obligation.updatedAt = now;
+      }
+      continue;
+    }
     obligation.status = 'pass';
     obligation.evidence = noExecutionStep
       ? 'typed-execution-steps:none (verification-only workflow)'
@@ -620,6 +707,7 @@ function updateStep(context, stepId, disposition, options = {}) {
   const plan = context.workflow?.pendingPlan || context.workflow?.workflowPlan;
   const loaded = loadObligationSet(context, plan);
   if (!loaded.set) throw new Error('workflow obligation contract unavailable or invalid: ' + loaded.error);
+  if (loaded.staleBindings) atomicWriteJson(obligationPath(context.sessionDir), loaded.set);
   if (!loaded.set.stepBindingsEnabled) throw new Error('workflow has no active-step contract');
   const step = activeStepRecord(loaded.set);
   if (!step || step.id !== stepId) throw new Error('only the active step may receive a disposition');
@@ -628,6 +716,7 @@ function updateStep(context, stepId, disposition, options = {}) {
   const reasonCode = String(options.reasonCode || '').trim() || null;
   if (disposition === 'blocked' && !reasonCode) throw new Error('--reason-code is required when blocking a step');
   if (disposition === 'pass') {
+    refreshLoadedBindings(loaded.set, context.root);
     const unresolvedRequired = step.requiredBindings.filter(binding => binding.status !== 'loaded');
     const unresolvedOptional = step.optionalBindings.filter(binding => !['loaded', 'not-needed'].includes(binding.status));
     if (unresolvedRequired.length || unresolvedOptional.length) {
@@ -642,7 +731,7 @@ function updateStep(context, stepId, disposition, options = {}) {
   syncTypedAggregateObligations(loaded.set);
   loaded.set.activeStepId = activeStepRecord(loaded.set)?.id || null;
   atomicWriteJson(obligationPath(context.sessionDir), loaded.set);
-  return { step, activeStep: activeStepSnapshot(loaded.set) };
+  return { step, activeStep: activeStepSnapshot(loaded.set, context.root) };
 }
 
 function unresolvedObligations(context) {
@@ -699,6 +788,7 @@ module.exports = {
   updateObligation,
   updateBinding,
   updateStep,
+  refreshLoadedBindings,
   activeStepSnapshot,
   unresolvedObligations,
 };

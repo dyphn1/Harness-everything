@@ -7,7 +7,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { validateDraft, validateReviews, build, promptHash } = require('../scripts/system-one-corpus');
-const { validateCorpus } = require('../harness-everything/scripts/system-one/evaluate');
+const { validateCorpus } = require('../skills/workflow/harness-everything/scripts/system-one/evaluate');
 const root = path.resolve(__dirname, '..');
 const draftPath = path.join(root, 'benchmarks/fixtures/system-one-holdout-draft.json');
 

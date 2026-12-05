@@ -9,10 +9,11 @@ const os = require('node:os');
 const path = require('node:path');
 const localErrors = require('../hooks/scripts/lib/local-errors');
 const { render } = require('../scripts/errors-sync');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCANNER = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'scan.js');
-const PROMOTER = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'promote.js');
+const SCANNER = skillPath('error-ledger-bootstrap', 'scripts', 'scan.js');
+const PROMOTER = skillPath('error-ledger-bootstrap', 'scripts', 'promote.js');
 const SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
 const ERRORS = path.join('.agents', 'harness-everything', 'errors');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-498-promote-')));

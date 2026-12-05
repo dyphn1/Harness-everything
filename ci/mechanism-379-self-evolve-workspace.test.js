@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 const ROOT = path.resolve(__dirname, '..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-workspace-379-'));
 const workspace = path.join(temp, 'workspace');
@@ -23,21 +24,31 @@ const candidateDir = path.join(state, 'state', 'sessions', 'test', 'learning-can
 fs.mkdirSync(candidateDir, { recursive: true });
 fs.writeFileSync(path.join(candidateDir, `${candidateId}.json`), JSON.stringify(candidate));
 function layout(name, packaged = false, helper = true) {
-  const root = path.join(temp, name);
+  const base = path.join(temp, name);
+  const root = packaged ? base : path.join(base, 'skills', 'learning');
   const scripts = path.join(root, packaged ? 'skills/self-evolve/scripts' : 'self-evolve/scripts');
   fs.mkdirSync(path.dirname(scripts), { recursive: true });
-  fs.cpSync(path.join(ROOT, 'self-evolve/scripts'), scripts, { recursive: true });
+  fs.cpSync(skillPath('self-evolve', 'scripts'), scripts, { recursive: true });
   if (packaged) {
     fs.mkdirSync(path.join(root, '.codex-plugin'), { recursive: true });
     fs.writeFileSync(path.join(root, '.codex-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything', skills: './skills/' }));
   } else {
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
+    fs.writeFileSync(path.join(base, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
+    fs.mkdirSync(path.join(base, '.claude-plugin'), { recursive: true });
+    fs.writeFileSync(path.join(base, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything' }));
   }
   if (helper) {
     fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
     fs.cpSync(path.join(ROOT, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
+    if (!packaged) {
+      fs.mkdirSync(path.join(base, 'scripts'), { recursive: true });
+      fs.cpSync(path.join(ROOT, 'scripts/lib'), path.join(base, 'scripts/lib'), { recursive: true });
+    }
   }
-  return { root, scripts };
+  const skillDir = path.join(root, packaged ? 'skills/self-evolve' : 'self-evolve');
+  fs.mkdirSync(skillDir, { recursive: true });
+  fs.copyFileSync(skillPath('self-evolve', 'SKILL.md'), path.join(skillDir, 'SKILL.md'));
+  return { root, scripts, runtime: packaged ? root : base };
 }
 function run(l, file, args = [], extra = {}) {
   return spawnSync(process.execPath, [path.join(l.scripts, file), ...args], { cwd: workspace, env, encoding: 'utf8', ...extra });
@@ -116,7 +127,7 @@ try {
     assert.strictEqual(fs.existsSync(sentinel), false);
   });
   const broken = layout('broken');
-  fs.writeFileSync(path.join(broken.root, 'scripts/lib/workspace.js'), "throw new Error('resolver dependency failed');");
+  fs.writeFileSync(path.join(broken.runtime, 'scripts/lib/workspace.js'), "throw new Error('resolver dependency failed');");
   test('existing broken helper cause is visible', () => {
     const result = run(broken, 'lesson-candidate.js', ['list', '--workspace', workspace]);
     error(result, 'WORKSPACE_HELPER_UNAVAILABLE'); assert.match(result.stderr, /resolver dependency failed/);
@@ -129,7 +140,7 @@ try {
     error(run(source, file, file === 'persist-memory.js' ? ['Always verify Error.js before test changes.'] : [], { cwd: temp }), 'WORKSPACE_ROOT_UNRESOLVED');
   });
   const invalidState = layout('invalid-state');
-  fs.writeFileSync(path.join(invalidState.root, 'scripts/lib/workspace.js'), `module.exports = {getWorkspaceRoot: () => ${JSON.stringify(workspace)}, getWorkspaceStateDir: () => null, getWorkspaceKey: () => 'key'};`);
+  fs.writeFileSync(path.join(invalidState.runtime, 'scripts/lib/workspace.js'), `module.exports = {getWorkspaceRoot: () => ${JSON.stringify(workspace)}, getWorkspaceStateDir: () => null, getWorkspaceKey: () => 'key'};`);
   test('null canonical state is a state diagnostic', () => {
     error(run(invalidState, 'lesson-candidate.js', ['list']), 'WORKSPACE_STATE_UNAVAILABLE');
   });

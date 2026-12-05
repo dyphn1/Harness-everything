@@ -4,14 +4,13 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const helper = require('./test-helper');
-const resolverPath = path.join(__dirname, '..', 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js');
-const toSpecResolverPath = path.join(__dirname, '..', 'to-spec', 'scripts', 'project-docs-resolver.js');
-const harnessResolverPath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'project-docs-resolver.js');
-const toSpecCheckPath = path.join(__dirname, '..', 'to-spec', 'scripts', 'check-project-docs.js');
+const { skillPath } = require('./lib/skill-paths');
+const resolverPath = skillPath('multi-agent-workspace', 'scripts', 'project-docs-resolver.js');
+const toSpecResolverPath = skillPath('to-spec', 'scripts', 'project-docs-resolver.js');
+const toSpecCheckPath = skillPath('to-spec', 'scripts', 'check-project-docs.js');
 const packagedToSpecCheckPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'check-project-docs.js');
 const packagedToSpecResolverPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'project-docs-resolver.js');
 const packagedMultiAgentResolverPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js');
-const packagedHarnessResolverPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'project-docs-resolver.js');
 const toSpecCliLegs = Object.freeze([
   ['source', toSpecCheckPath],
   ['packaged', packagedToSpecCheckPath]
@@ -352,18 +351,9 @@ checkCase('2aw. to-spec ships the same standalone resolver implementation', () =
   assert.strictEqual(source, fs.readFileSync(resolverPath, 'utf8'));
   assert.strictEqual(source, fs.readFileSync(packagedToSpecResolverPath, 'utf8'));
   assert.strictEqual(source, fs.readFileSync(packagedMultiAgentResolverPath, 'utf8'));
-  assert.strictEqual(source, fs.readFileSync(packagedHarnessResolverPath, 'utf8'));
   assert.ok(!source.includes("require('../../multi-agent-workspace"), 'standalone resolver must not defer to a sibling skill');
   assert.strictEqual(typeof toSpecResolver.resolveDocsConfig, 'function');
   assert.strictEqual(typeof toSpecResolver.normalizeHostProjectDocs, 'function');
-});
-
-checkCase('2aw dogfood. harness-everything ships the byte-identical standalone resolver', () => {
-  const source = fs.readFileSync(harnessResolverPath, 'utf8');
-  assert.strictEqual(source, fs.readFileSync(resolverPath, 'utf8'));
-  assert.ok(!source.includes("require('../../multi-agent-workspace"), 'standalone resolver must not defer to a sibling skill');
-  const harnessResolver = require(harnessResolverPath);
-  assert.strictEqual(typeof harnessResolver.validateDocsConfig, 'function');
 });
 
 checkCase('2aw fix. caller APIs share active-host selection and keep ambiguous or silent hosts unselected', () => {
@@ -1180,10 +1170,8 @@ for (const [leg, scriptPath] of toSpecCliLegs) {
 for (const [label, resolverFile] of [
   ['to-spec', toSpecResolverPath],
   ['multi-agent-workspace', resolverPath],
-  ['harness-everything', harnessResolverPath],
   ['packaged to-spec', packagedToSpecResolverPath],
-  ['packaged multi-agent-workspace', packagedMultiAgentResolverPath],
-  ['packaged harness-everything', packagedHarnessResolverPath]
+  ['packaged multi-agent-workspace', packagedMultiAgentResolverPath]
 ]) {
   checkCase(`2aw issue331 p2b. ${label} resolver rejects non-string docLocation and accepts whitespace-only docLocation`, () => {
     const { validateDocsConfig } = require(resolverFile);

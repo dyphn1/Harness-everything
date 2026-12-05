@@ -11,6 +11,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const { skillPath, skillDirOf } = require('./lib/skill-paths');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-step-type-registry-'));
 const stateHome = path.join(tempRoot, 'state');
 const fakeHome = path.join(tempRoot, 'home');
@@ -23,7 +24,7 @@ process.env.USERPROFILE = fakeHome;
 delete process.env.CLAUDE_PLUGIN_ROOT;
 delete process.env.PLUGIN_ROOT;
 
-const kernel = path.join(ROOT, 'harness-everything/scripts/kernel-router.js');
+const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
 const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
 const codexPromptAdapter = path.join(ROOT, 'hooks/scripts/codex-user-prompt.js');
 const sourceRegistryFile = path.join(ROOT, 'hooks/scripts/lib/step-types.json');
@@ -50,11 +51,20 @@ function checkCase(name, runCase) {
 }
 
 function run(script, args = [], workspace = ROOT, input = null) {
+  let pluginRoot;
+  const scriptPath = path.resolve(script);
+  if (scriptPath.startsWith(tempRoot + path.sep)) {
+    let cursor = path.dirname(scriptPath);
+    while (cursor.startsWith(tempRoot + path.sep) && cursor !== tempRoot) {
+      if (fs.existsSync(path.join(cursor, 'hooks/scripts/lib/binding-resolver.js'))) { pluginRoot = cursor; break; }
+      cursor = path.dirname(cursor);
+    }
+  }
   return spawnSync(process.execPath, [script, ...args], {
     cwd: workspace,
     encoding: 'utf8',
     input: input === null ? undefined : JSON.stringify(input),
-    env: { ...process.env, HARNESS_STATE_HOME: stateHome, HARNESS_WORKSPACE_ROOT: workspace, HOME: fakeHome, USERPROFILE: fakeHome },
+    env: { ...process.env, ...(pluginRoot ? { PLUGIN_ROOT: pluginRoot } : {}), HARNESS_STATE_HOME: stateHome, HARNESS_WORKSPACE_ROOT: workspace, HOME: fakeHome, USERPROFILE: fakeHome },
   });
 }
 
@@ -62,7 +72,10 @@ function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
 
 function routeSession(sessionId, prompt = FIX_PROMPT, workspace = ROOT, runtimeRoot = ROOT) {
   const payload = { session_id: sessionId, cwd: workspace, prompt };
-  const routed = run(path.join(runtimeRoot, 'harness-everything/scripts/kernel-router.js'), [], workspace, payload);
+  const routerPath = runtimeRoot === ROOT
+    ? skillPath('harness-everything', 'scripts/kernel-router.js')
+    : path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js');
+  const routed = run(routerPath, [], workspace, payload);
   const sessionDir = getSessionDir(workspace, sessionId, payload);
   return {
     payload,
@@ -94,13 +107,22 @@ function normalizedPath(value, workspace) {
     { root: path.join(ROOT, 'skills'), label: '/source-skills' },
     { root: ROOT, label: '/source' },
   ];
-  const absolute = path.resolve(value);
+  let absolute = path.resolve(value);
+  try { absolute = fs.realpathSync.native(absolute); } catch (_) { /* retain a logical missing path */ }
   for (const candidate of roots) {
-    const root = path.resolve(candidate.root);
+    let root = path.resolve(candidate.root);
+    try { root = fs.realpathSync.native(root); } catch (_) { /* use the declared root */ }
     const relative = path.relative(root, absolute);
     if (relative === '' || (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))) {
-      const portableRelative = relative.split(/[\\/]+/).filter(Boolean).join('/');
-      return portableRelative ? `${candidate.label}/${portableRelative}` : candidate.label;
+      const segments = relative.split(/[\\/]+/).filter(Boolean);
+      const logicalSegments = candidate.label === '/workspace' && segments[0] === 'skills' && segments.length >= 4
+        ? [segments[2], ...segments.slice(3)]
+        : candidate.label === '/source-skills' && segments.length >= 3
+          ? [segments[1], ...segments.slice(2)]
+          : segments;
+      const portableRelative = logicalSegments.join('/');
+      const logicalRoot = candidate.label === '/source-skills' ? '/source' : candidate.label;
+      return portableRelative ? `${logicalRoot}/${portableRelative}` : logicalRoot;
     }
   }
   return absolute.split(/[\\/]+/).join('/');
@@ -124,12 +146,18 @@ function frozenObligation(value, workspace) {
 function createRuntimeFixture(name) {
   const root = path.join(tempRoot, name);
   fs.mkdirSync(root, { recursive: true });
-  for (const directory of ['hooks', 'harness-everything', 'scripts', 'fable-mode']) {
+  // This fixture is a flat plugin artifact. Its marker admits the shared Core
+  // runtime lookup used by packaged skill scripts such as Fable's stage spec.
+  fs.copyFileSync(path.join(packageRoot, 'plugin.json'), path.join(root, 'plugin.json'));
+  for (const directory of ['hooks', 'scripts']) {
     fs.cpSync(path.join(ROOT, directory), path.join(root, directory), { recursive: true });
   }
+  fs.mkdirSync(path.join(root, 'skills'), { recursive: true });
+  for (const id of ['harness-everything', 'fable-mode', 'multi-agent-workspace']) {
+    fs.cpSync(skillDirOf(id), path.join(root, 'skills', id), { recursive: true });
+  }
   for (const skill of ['git-commit', 'security-review', 'tdd', 'verification-loop']) {
-    const source = path.join(ROOT, skill);
-    if (fs.existsSync(source)) fs.cpSync(source, path.join(root, skill), { recursive: true });
+    fs.cpSync(skillDirOf(skill), path.join(root, 'skills', skill), { recursive: true });
   }
   const workspace = path.join(tempRoot, `${name}-workspace`);
   fs.mkdirSync(workspace, { recursive: true });
@@ -137,7 +165,7 @@ function createRuntimeFixture(name) {
     root,
     workspace,
     registryFile: path.join(root, 'hooks/scripts/lib/step-types.json'),
-    kernel: path.join(root, 'harness-everything/scripts/kernel-router.js'),
+    kernel: path.join(root, 'skills/harness-everything/scripts/kernel-router.js'),
     controller: path.join(root, 'hooks/scripts/workflow-disposition.js'),
     stopGate: path.join(root, 'hooks/scripts/workflow-stop-gate.js'),
     codexAdapter: path.join(root, 'hooks/scripts/codex-user-prompt.js'),
@@ -157,7 +185,10 @@ function sessionFiles(fixture, sessionId, prompt = FIX_PROMPT) {
 
 function semanticRegistryError(result, registryFile) {
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
-  assert.ok(output.includes(registryFile), `diagnostic must name ${registryFile}: ${output}`);
+  const expectedRegistryPath = fs.existsSync(registryFile)
+    ? fs.realpathSync.native(registryFile)
+    : path.join(fs.realpathSync.native(path.dirname(registryFile)), path.basename(registryFile));
+  assert.ok(output.includes(expectedRegistryPath), `diagnostic must name ${expectedRegistryPath}: ${output}`);
   assert.match(output, /step-type registry/i, output);
   assert.match(output, /Repair action: reinstall or update the Harness plugin so this file is restored; in a Harness source checkout, restore it and run npm run plugin:sync\./, output);
   assert.doesNotMatch(output, /workflow-obligations\.js:\d+|at loadStepTypeRegistry/, output);
@@ -347,8 +378,18 @@ checkCase('registry optional defaults precede declarations and suggestions, with
     },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
   ], 'iterative-single', fixture.workspace, FIX_PROMPT, 'fixture registry tests optional defaults', fixture.root);
-  assert.strictEqual(session.routed.status, 0, session.routed.stderr);
-  assert.strictEqual(session.planned.status, 0, session.planned.stderr);
+  assert.strictEqual(session.routed.status, 0, [
+    `sessionId=registry-optional-default-fixture`, `workspace=${fixture.workspace}`,
+    `HARNESS_WORKSPACE_ROOT=${fixture.workspace}`, `PLUGIN_ROOT=${fixture.root}`, `HOME=${fakeHome}`, `stateHome=${stateHome}`,
+    `routed stdout:\n${session.routed.stdout}`, `routed stderr:\n${session.routed.stderr}`,
+  ].join('\n'));
+  assert.strictEqual(session.planned.status, 0, [
+    `sessionId=registry-optional-default-fixture`, `workspace=${fixture.workspace}`,
+    `HARNESS_WORKSPACE_ROOT=${fixture.workspace}`, `PLUGIN_ROOT=${fixture.root}`, `HOME=${fakeHome}`, `stateHome=${stateHome}`,
+    `workflowFile=${session.workflowFile} exists=${fs.existsSync(session.workflowFile)}`,
+    `obligationsFile=${session.obligationsFile} exists=${fs.existsSync(session.obligationsFile)}`,
+    `planned stdout:\n${session.planned.stdout}`, `planned stderr:\n${session.planned.stderr}`,
+  ].join('\n'));
   const doc = readJson(session.obligationsFile).requirements[0];
   assert.deepStrictEqual(doc.requiredBindings.map(binding => binding.id), ['tdd']);
   assert.deepStrictEqual(doc.optionalBindings.map(binding => binding.id), ['review-guidance', 'security-review']);
@@ -401,7 +442,7 @@ function plannedFableSession(fixture, sessionId, requirements, strategy) {
 }
 
 function createFableRun(fixture, sessionId) {
-  const { prepareRun } = require(path.join(fixture.root, 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+  const { prepareRun } = require(path.join(fixture.root, 'skills/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
   fs.mkdirSync(path.join(fixture.workspace, 'tdd'), { recursive: true });
   fs.writeFileSync(path.join(fixture.workspace, 'tdd', 'SKILL.md'), '# TDD\n');
   const workflowId = `workflow-${sessionId}`;
@@ -439,8 +480,14 @@ for (const registryFault of ['missing', 'malformed']) {
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
   ], 'iterative-single', fixture.workspace, FIX_PROMPT, 'prepare retained registry-fault fixture', fixture.root);
   checkCase(`registry ${registryFault} retained-session precondition`, () => {
-    assert.strictEqual(retained.routed.status, 0, retained.routed.stderr);
-    assert.strictEqual(retained.planned.status, 0, retained.planned.stderr);
+    const context = [
+      `sessionId=registry-${registryFault}-retained`, `workspace=${fixture.workspace}`, `stateHome=${stateHome}`,
+      `HARNESS_WORKSPACE_ROOT=${fixture.workspace}`, `PLUGIN_ROOT=${fixture.root}`, `HOME=${fakeHome}`,
+      `workflowFile=${retained.workflowFile} exists=${fs.existsSync(retained.workflowFile)}`,
+      `obligationsFile=${retained.obligationsFile} exists=${fs.existsSync(retained.obligationsFile)}`,
+    ].join('\n');
+    assert.strictEqual(retained.routed.status, 0, `${context}\nrouted stderr:\n${retained.routed.stderr}`);
+    assert.strictEqual(retained.planned.status, 0, `${context}\nplanned stderr:\n${retained.planned.stderr}`);
   });
   const typedRequirements = [
     { id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear' },
@@ -838,21 +885,23 @@ checkCase('registered code-review optional binding activates review steps from s
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'objective checks pass' },
   ];
   for (const leg of [
-    { root: ROOT, sessionId: 'code-review-source-root', expected: path.join(ROOT, 'code-review', 'SKILL.md') },
+    { root: ROOT, sessionId: 'code-review-source-root', expected: skillPath('code-review', 'SKILL.md') },
     { root: path.join(tempRoot, 'code-review-packaged-root'), sessionId: 'code-review-packaged-root', expected: path.join(tempRoot, 'code-review-packaged-root', 'skills', 'code-review', 'SKILL.md') },
   ]) {
     if (leg.root !== ROOT) {
       fs.mkdirSync(leg.root, { recursive: true });
-      for (const directory of ['hooks', 'harness-everything', 'scripts', 'fable-mode']) {
+      fs.copyFileSync(path.join(packageRoot, 'plugin.json'), path.join(leg.root, 'plugin.json'));
+      for (const directory of ['hooks', 'scripts']) {
         fs.cpSync(path.join(ROOT, directory), path.join(leg.root, directory), { recursive: true });
       }
       fs.cpSync(path.join(packageRoot, 'skills'), path.join(leg.root, 'skills'), { recursive: true });
     }
     const session = planSession(leg.sessionId, requirements, 'iterative-single', leg.root, FIX_PROMPT, 'author-declared plan with an optional code-review binding', leg.root);
-    assert.strictEqual(session.planned.status, 0, session.planned.stderr);
+    assert.strictEqual(session.routed.status, 0, `${leg.sessionId} route failed: ${session.routed.stderr}`);
+    assert.strictEqual(session.planned.status, 0, `${leg.sessionId} plan failed: ${session.planned.stderr}`);
     const declared = readJson(session.obligationsFile).requirements[0].optionalBindings.find(item => item.id === 'code-review');
     assert.strictEqual(declared.availability, 'available', 'the registered optional binding must resolve from the declared runtime root');
-    assert.strictEqual(fs.realpathSync(declared.resolvedPath), fs.realpathSync(leg.expected), 'the optional binding resolves to the canonical code-review skill file');
+    assert.strictEqual(fs.realpathSync.native(declared.resolvedPath), fs.realpathSync.native(leg.expected), 'the optional binding resolves to the canonical code-review skill file');
     const legController = path.join(leg.root, 'hooks/scripts/workflow-disposition.js');
     const started = run(legController, ['start', '--session-id', leg.sessionId], leg.root);
     assert.strictEqual(started.status, 0, started.stderr);
@@ -863,7 +912,7 @@ checkCase('registered code-review optional binding activates review steps from s
     assert.strictEqual(load.status, 0, load.stderr);
     const loaded = readJson(session.obligationsFile).requirements[0].optionalBindings.find(item => item.id === 'code-review');
     assert.strictEqual(loaded.status, 'loaded');
-    assert.strictEqual(fs.realpathSync(loaded.resolvedPath), fs.realpathSync(leg.expected), 'the loaded binding keeps its canonical resolved path');
+    assert.strictEqual(fs.realpathSync.native(loaded.resolvedPath), fs.realpathSync.native(leg.expected), 'the loaded binding keeps its canonical resolved path');
     const passed = run(legController, [
       'step', '--session-id', leg.sessionId, '--step-id', 'req-review', '--disposition', 'pass',
       '--evidence', 'Review findings filed against the diff with evidence tiers.',

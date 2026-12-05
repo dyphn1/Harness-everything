@@ -1,4 +1,5 @@
 'use strict';
+const { skillPath } = require('../ci/lib/skill-paths');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,11 +7,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const install = require('../harness-everything/scripts/system-one/install');
-const resident = require('../harness-everything/scripts/system-one/resident');
-const provider = require('../harness-everything/scripts/system-one/provider');
-const { createRequest, decide } = require('../harness-everything/scripts/system-one/contract');
-const { TIER_OPTIONS } = require('../harness-everything/scripts/system-one/router');
+const install = require(skillPath('harness-everything', 'scripts/system-one/install'));
+const resident = require(skillPath('harness-everything', 'scripts/system-one/resident'));
+const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
+const { createRequest, decide } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
+const { TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/system-one/router'));
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const stub = path.join(__dirname, 'fixtures/system-one-resident-stub.py');
 const request = createRequest('tier', 'fix a typo in README', TIER_OPTIONS);
@@ -261,7 +262,7 @@ test('S1-RS06 provider dispatch uses the real adapter and reports a missing ML r
 test('S1-RS07 operator CLI reports status and stops a running server', () => {
   const f = fixture();
   try {
-    const cli = args => spawnSync(process.execPath, [path.join(__dirname, '../harness-everything/scripts/system-one/resident.js'), ...args], { encoding: 'utf8' });
+    const cli = args => spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/system-one/resident.js'), ...args], { encoding: 'utf8' });
     assert.equal(JSON.parse(cli(['status', f.manifestPath]).stdout).running, false);
     assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
     const running = JSON.parse(cli(['status', f.manifestPath]).stdout);
@@ -375,7 +376,7 @@ test('S1-RS11 the hook entry pre-scores over async IPC: it still scores when wor
   try {
     assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
     const env = probeEnv('deny', { HARNESS_SYSTEM_ONE_MODE: 'shadow', HARNESS_SYSTEM_ONE_CONFIG: f.manifestPath });
-    const kernel = path.join(root, 'harness-everything/scripts/kernel-router-core.js');
+    const kernel = skillPath('harness-everything', 'scripts/kernel-router-core.js');
     const diagnostic = out => JSON.parse(out.match(/=> SYSTEM ONE: (.*)/)[1]);
     const argv = spawnSync(process.execPath, [kernel, 'fix a typo in README'], { cwd: root, encoding: 'utf8', env });
     assert.equal(argv.status, 0, argv.stderr);
@@ -454,7 +455,7 @@ test('S1-RS14 resident transport names its adapter and stays inside the scripts 
     }
     const [exe, prefix] = resident.defaultCommand(f.manifest);
     assert.equal(exe, f.manifest.python);
-    assert.deepEqual(prefix, [path.join(__dirname, '..', 'harness-everything', 'scripts', 'system-one', 'cua_adapter.py'), '--serve']);
+    assert.deepEqual(prefix, [path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'system-one', 'cua_adapter.py'), '--serve']);
     const [, layaPrefix] = resident.defaultCommand({ ...f.manifest, adapter: 'laya_adapter.py' });
     assert.ok(layaPrefix[0].endsWith(path.join('system-one', 'laya_adapter.py')));
     assert.throws(() => resident.defaultCommand({ ...f.manifest, adapter: '../evil.py' }));

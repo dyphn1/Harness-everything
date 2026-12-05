@@ -7,9 +7,12 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 let getWorkspaceRoot;
 try {
-  ({ getWorkspaceRoot } = require('../../scripts/lib/workspace'));
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') throw new Error('workspace runtime unavailable');
+  ({ getWorkspaceRoot } = require(path.join(location.root, 'scripts/lib/workspace')));
 } catch (err) {
   getWorkspaceRoot = () => null;
 }

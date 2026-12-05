@@ -8,7 +8,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-lifecycle.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-lifecycle.js');
 const governanceGuardPath = path.join(__dirname, '..', 'scripts', 'doc-governance-guard.js');
 const REPOSITORY_ROOT = path.resolve(__dirname, '..');
 const P2_BASE_SHA = 'b733cadec17542b9ae30aabb50c1ba3481a58d74';
@@ -1617,18 +1617,18 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     'scripts/doc-governance-guard.js',
     'ci/mechanism-2ax-doc-lifecycle.test.js',
     'ci/mechanism-325-f1-doc-check.test.js',
-    'harness-everything/scripts/doc-check.js',
-    'harness-everything/scripts/doc-lifecycle.js',
-    'harness-everything/scripts/project-docs-resolver.js',
-    'plugins/harness-everything/skills/harness-everything/scripts/doc-check.js',
-    'plugins/harness-everything/skills/harness-everything/scripts/doc-lifecycle.js',
-    'plugins/harness-everything/skills/harness-everything/scripts/project-docs-resolver.js',
+    'skills/documentation/to-spec/scripts/doc-check.js',
+    'skills/documentation/to-spec/scripts/doc-lifecycle.js',
+    'skills/documentation/to-spec/scripts/project-docs-resolver.js',
+    'plugins/harness-everything/skills/to-spec/scripts/doc-check.js',
+    'plugins/harness-everything/skills/to-spec/scripts/doc-lifecycle.js',
+    'plugins/harness-everything/skills/to-spec/scripts/project-docs-resolver.js',
     '.agents/harness-everything/project-docs.json',
     '.agents/harness-everything/document-inventory.json',
     '.agents/harness-everything/errors/README.md',
     '.github/workflows/doc-governance.yml',
     'package.json',
-    'self-evolve/scripts/self-regression.js',
+    'skills/learning/self-evolve/scripts/self-regression.js',
     'ci/mechanism-test.js',
     'ci/mutation-check.js',
     'ci/lib/isolated-test-process.js',
@@ -2193,6 +2193,25 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     }
   }
 
+  const protectedGenerator = 'plugins/harness-everything/skills/to-spec/scripts/doc-lifecycle.js';
+  resetFixture(fixture);
+  fixtureGit(fixture.root, ['rm', '--quiet', '--', protectedGenerator]);
+  const deletedProtectedGenerator = commitFixture(fixture.root, 'delete protected documentation generator');
+  const deletedProtected = runFrozenGuard(fixture, fixture.base, deletedProtectedGenerator);
+  assert.strictEqual(deletedProtected.status, 2, 'deleting a protected generator requires review');
+  assert.ok(deletedProtected.report.trustSurface.changed.some(item => item.path === protectedGenerator && item.candidate === null));
+
+  resetFixture(fixture);
+  const protectedGeneratorOid = fixtureGit(fixture.root, ['hash-object', '-w', '--stdin'], Buffer.from('../outside-generator.js\n')).toString('ascii').trim();
+  fixtureGit(fixture.root, ['rm', '--quiet', '--', protectedGenerator]);
+  fixtureGit(fixture.root, ['add', '-A']);
+  fixtureGit(fixture.root, ['update-index', '--add', '--cacheinfo', `120000,${protectedGeneratorOid},${protectedGenerator}`]);
+  fixtureGit(fixture.root, ['commit', '--quiet', '-m', 'symlink protected documentation generator']);
+  const symlinkProtectedGenerator = fixtureGit(fixture.root, ['rev-parse', 'HEAD']).toString('ascii').trim();
+  const symlinkProtected = runFrozenGuard(fixture, fixture.base, symlinkProtectedGenerator);
+  assert.strictEqual(symlinkProtected.status, 2, 'symlinking a protected generator requires review');
+  assert.ok(symlinkProtected.report.trustSurface.changed.some(item => item.path === protectedGenerator && item.candidate && item.candidate.mode === '120000'));
+
   for (const relativePath of ['.agents/harness-everything/project-docs.json', '.agents/harness-everything/document-inventory.json']) {
     resetFixture(fixture);
     writeRelative(fixture.root, relativePath, '{malformed\n');
@@ -2321,11 +2340,11 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
 const RESOLVER_LEGS = [
   {
     name: 'source',
-    file: path.join(REPOSITORY_ROOT, 'harness-everything', 'scripts', 'project-docs-resolver.js')
+    file: path.join(REPOSITORY_ROOT, 'skills', 'documentation', 'to-spec', 'scripts', 'project-docs-resolver.js')
   },
   {
     name: 'packaged',
-    file: path.join(REPOSITORY_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'project-docs-resolver.js')
+    file: path.join(REPOSITORY_ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'project-docs-resolver.js')
   }
 ];
 const DERIVE_FIXTURE_ROOT = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
@@ -2377,9 +2396,9 @@ for (const leg of RESOLVER_LEGS) {
     assert.strictEqual(typeof resolverMod.resolveDocsConfigCaptured, 'function', `${leg.name} resolver exports resolveDocsConfigCaptured`);
     const canonical = crypto.createHash('sha256').update(fs.readFileSync(RESOLVER_LEGS[0].file)).digest('hex');
     const copies = [
-      'to-spec/scripts/project-docs-resolver.js',
-      'multi-agent-workspace/scripts/project-docs-resolver.js',
-      'plugins/harness-everything/skills/harness-everything/scripts/project-docs-resolver.js'
+      'skills/documentation/to-spec/scripts/project-docs-resolver.js',
+      'skills/workflow/multi-agent-workspace/scripts/project-docs-resolver.js',
+      'plugins/harness-everything/skills/to-spec/scripts/project-docs-resolver.js'
     ];
     for (const copy of copies) {
       const digest = crypto.createHash('sha256').update(fs.readFileSync(path.join(REPOSITORY_ROOT, copy))).digest('hex');

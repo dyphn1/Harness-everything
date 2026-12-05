@@ -18,6 +18,7 @@ const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 const { spawnWithSnapshotInput } = require('./lib/snapshot-stdin');
 const { createRequire } = require('node:module');
+const { skillPath } = require('./lib/skill-paths');
 const { checkBoundary } = require('./lib/doc-evidence-boundary-check');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -95,9 +96,13 @@ function sourcePair(distribution, files) {
   if (!selected || files.evaluator !== selected.evaluator || files.capture !== selected.capture) {
     throw new Error(`fixture paths do not match frozen policy for ${distribution}`);
   }
+  const canonical = distribution === 'canonical';
+  const filePath = kind => canonical
+    ? skillPath('to-spec', 'scripts', path.basename(selected[kind]))
+    : path.join(ROOT, selected[kind]);
   return {
-    evaluator: fs.readFileSync(path.join(ROOT, selected.evaluator), 'utf8'),
-    capture: fs.readFileSync(path.join(ROOT, selected.capture), 'utf8')
+    evaluator: fs.readFileSync(filePath('evaluator'), 'utf8'),
+    capture: fs.readFileSync(filePath('capture'), 'utf8')
   };
 }
 
