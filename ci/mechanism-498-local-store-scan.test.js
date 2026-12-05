@@ -8,10 +8,10 @@ const os = require('node:os');
 const path = require('node:path');
 const localErrors = require('../hooks/scripts/lib/local-errors');
 const { skillPath } = require('./lib/skill-paths');
+const { resolveSkillRoot } = require('../scripts/lib/skill-root');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCANNER = skillPath('error-ledger-bootstrap', 'scripts', 'scan.js');
-const PACKAGED_SCANNER = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'error-ledger-bootstrap', 'scripts', 'scan.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-498-local-store-')));
 const STORE = path.join(TMP, 'store');
@@ -155,14 +155,14 @@ function treeHash(directory) {
   return crypto.createHash('sha256').update(JSON.stringify(entries)).digest('hex');
 }
 
-function scan(repo, destination, storeRoot = STORE, envOverrides = {}) {
+function scanWith(scanner, repo, destination, storeRoot = STORE, envOverrides = {}) {
   const out = path.join(TMP, `reports-${crypto.randomBytes(5).toString('hex')}`);
   fs.mkdirSync(out);
   const storeFile = path.join(storeRoot, localErrors.INDEX_FILE);
   const ledgerDir = path.join(repo, '.agents', 'harness-everything', 'errors');
   const beforeStore = treeHash(storeRoot);
   const beforeLedger = treeHash(ledgerDir);
-  const result = runNode(SCANNER, [
+  const result = runNode(scanner, [
     '--root', repo, '--no-memory', '--source', 'local-store', '--destination', destination,
     '--out', out, '--json'
   ], { HARNESS_OBSERVATIONS_DIR: storeRoot, HOME, USERPROFILE: HOME, ...envOverrides });
@@ -176,6 +176,10 @@ function scan(repo, destination, storeRoot = STORE, envOverrides = {}) {
   const report = JSON.parse(fs.readFileSync(envelope.reportJson, 'utf8'));
   const markdown = fs.readFileSync(envelope.reportMd, 'utf8');
   return { report, markdown, envelope, storeFile };
+}
+
+function scan(repo, destination, storeRoot = STORE, envOverrides = {}) {
+  return scanWith(SCANNER, repo, destination, storeRoot, envOverrides);
 }
 
 function localSource(report) {
@@ -450,18 +454,55 @@ failedArgs(['--source', 'local-store'], /--destination is required/);
 failedArgs(['--source', 'local-store', '--destination', 'unknown'], /invalid --destination/);
 failedArgs(['--destination', 'harness'], /--destination requires --source local-store/);
 
-const packagedOut = path.join(TMP, 'packaged-reports');
-fs.mkdirSync(packagedOut);
-const packaged = runNode(PACKAGED_SCANNER, [
-  '--root', workspaceA, '--no-memory', '--source', 'local-store', '--destination', 'harness',
-  '--out', packagedOut, '--json'
-], { HARNESS_OBSERVATIONS_DIR: STORE, HOME, USERPROFILE: HOME });
-assert.strictEqual(packaged.status, 0, `packaged scan must fail safe when the store contract is absent: ${packaged.stderr}`);
-const packagedEnvelope = JSON.parse(packaged.stdout);
-const packagedReport = JSON.parse(fs.readFileSync(packagedEnvelope.reportJson, 'utf8'));
-assert.strictEqual(localSource(packagedReport).status, 'unavailable');
-assert.strictEqual(localSource(packagedReport).reason, 'reader-unavailable');
-assert.strictEqual(localCandidates(packagedReport).length, 0);
+const fullPluginRoot = path.join(TMP, 'full-plugin');
+const fullPluginSkill = path.join(fullPluginRoot, 'skills', 'error-ledger-bootstrap');
+const fullPluginScanner = path.join(fullPluginSkill, 'scripts', 'scan.js');
+write(path.join(fullPluginRoot, '.codex-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+write(path.join(fullPluginSkill, 'SKILL.md'), '# Error ledger bootstrap\n');
+write(fullPluginScanner, fs.readFileSync(SCANNER, 'utf8'));
+write(path.join(fullPluginSkill, 'scripts', 'lib', 'skill-root.js'), fs.readFileSync(
+  skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+write(path.join(fullPluginRoot, 'hooks', 'scripts', 'lib', 'local-errors.js'), fs.readFileSync(
+  path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'local-errors.js'), 'utf8'));
+const fullPluginLocation = resolveSkillRoot(fullPluginScanner);
+assert.strictEqual(fullPluginLocation.kind, 'flat');
+assert.strictEqual(fullPluginLocation.root, fullPluginRoot);
+const fullPluginScan = scanWith(fullPluginScanner, workspaceA, 'harness');
+const fullPluginReport = fullPluginScan.report;
+assert.strictEqual(localSource(fullPluginReport).status, 'unavailable',
+  'a bundled full-plugin reader must not change the previous shipped scanner policy');
+assert.strictEqual(localSource(fullPluginReport).reason, 'reader-unavailable');
+assert.strictEqual(localCandidates(fullPluginReport).length, 0);
+
+function verifyReaderAdmission() {
+  const skillOnly = path.join(workspaceA, '.agents', 'skills', 'error-ledger-bootstrap');
+  const skillOnlyScanner = path.join(skillOnly, 'scripts', 'scan.js');
+  write(path.join(skillOnly, 'SKILL.md'), '# Error ledger bootstrap\n');
+  write(skillOnlyScanner, fs.readFileSync(SCANNER, 'utf8'));
+  write(path.join(skillOnly, 'scripts', 'lib', 'skill-root.js'), fs.readFileSync(
+    skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+  write(path.join(workspaceA, 'hooks', 'scripts', 'lib', 'local-errors.js'),
+    fs.readFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'local-errors.js')));
+
+  const sourceLocation = resolveSkillRoot(SCANNER);
+  const skillOnlyLocation = resolveSkillRoot(skillOnlyScanner);
+  assert.strictEqual(sourceLocation.kind, 'source');
+  assert.strictEqual(sourceLocation.root, ROOT);
+  assert.strictEqual(skillOnlyLocation.kind, 'standalone');
+  assert.strictEqual(skillOnlyLocation.skillDir, skillOnly);
+
+  const isolated = scanWith(skillOnlyScanner, workspaceA, 'harness');
+  assert.strictEqual(localSource(isolated.report).status, 'unavailable');
+  assert.strictEqual(localSource(isolated.report).reason, 'reader-unavailable');
+  assert.strictEqual(localCandidates(isolated.report).length, 0,
+    'a Skills-only scanner cannot borrow the readable checkout reader');
+
+  assert.strictEqual(localSource(fullPluginReport).status, 'unavailable',
+    'the full plugin keeps its previous shipped local-store outcome');
+  assert.strictEqual(localSource(fullPluginReport).reason, 'reader-unavailable');
+  assert.strictEqual(localCandidates(fullPluginReport).length, 0);
+  console.log(`Reader admission roots: source=${sourceLocation.root} reader=${path.join(sourceLocation.root, 'hooks/scripts/lib/local-errors.js')}; skills-only=${skillOnlyLocation.skillDir} reader=none; full-plugin=${fullPluginLocation.root} bundled-reader=${path.join(fullPluginRoot, 'hooks/scripts/lib/local-errors.js')} (ineligible; previous unavailable outcome)`);
+}
 
 function verifyProvisionalCollision() {
   const originalBytes = fs.readFileSync(rawStoreFile);
@@ -506,8 +547,13 @@ function verifyProvisionalCollision() {
 
 function verifyIncompleteReaderContract() {
   const fixtureRoot = path.join(TMP, 'incomplete-reader');
-  const fixtureScanner = path.join(fixtureRoot, 'error-ledger-bootstrap', 'scripts', 'scan.js');
+  const fixtureScanner = path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'scan.js');
   write(fixtureScanner, fs.readFileSync(SCANNER, 'utf8'));
+  write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'),
+    fs.readFileSync(skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+  write(path.join(fixtureRoot, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
+  write(path.join(fixtureRoot, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+  write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'SKILL.md'), '# Fixture skill\n');
   write(path.join(fixtureRoot, 'hooks', 'scripts', 'lib', 'local-errors.js'), incompleteReaderSource());
 
   const readerRowsFile = path.join(TMP, 'incomplete-reader-rows.json');
@@ -570,6 +616,7 @@ function runAcceptanceCase(name, test) {
 }
 runAcceptanceCase('F1 cross-kind collision', verifyProvisionalCollision);
 runAcceptanceCase('F2 incomplete reader', verifyIncompleteReaderContract);
+runAcceptanceCase('F3 reader admission boundaries', verifyReaderAdmission);
 if (acceptanceFailures.length) {
   process.stderr.write(`Scanner acceptance failures:\n${acceptanceFailures.join('\n')}\n`);
   process.exitCode = 1;
