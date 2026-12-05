@@ -1,0 +1,49 @@
+---
+id: E-0045
+signature: worker-label-before-status
+class: process
+title: "A Codex worker emitted the host turn-label line before its STATUS line, so dispatch rejected a valid report"
+sites:
+  - "coordinator packet Rules section (worker final message)"
+  - scripts/report-writer.js
+violates: "Raw Codex output contract: at most one host label, only at EOF after the terminal STATUS line (report-writer stage 1). The normalized report then carries no host label and exactly one column-zero terminal STATUS line (stage 2)."
+scope: in
+status: lesson
+mechanism_ref: null
+episodes:
+  - episode: 1205-590-s1-label-before-status
+    feature: "#590 S1 packet (stage-1205)"
+    date: 2026-12-05
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "C8 dispatch results REPORT_INVALID on the C2 and S1 packets (`report-writer: host label is allowed only once at EOF`); summary in https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800"
+        result: "The worker followed the repository's turn-label rule and printed `<!-- harness-label … -->` before `STATUS: DONE`; the work itself was complete. The coordinator stripped the label and rebuilt the report with `report write --from-codex-output`."
+      - round: 1
+        change: "Every later #590 packet said: do not emit any harness-label line"
+        review: "dispatch results of every later Codex packet in the stage, summarized in https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800"
+        result: "37 later Codex dispatches: 33 DONE and 4 valid BLOCKED reports, 0 REPORT_INVALID."
+---
+
+## Cue
+
+A one-shot worker runs inside a repository whose AGENTS.md requires a hidden turn-label line at the end of every turn, and its packet requires a final `STATUS:` line.
+
+## What happened
+
+On 2026-12-05 the S1 worker ended its final message with the harness label and then `STATUS: DONE`. The report writer accepts the label only as the last line, so dispatch returned `REPORT_INVALID` although every named check had passed.
+
+## Lesson
+
+The report writer applies two contracts in sequence, and a worker can violate the first while its work is valid:
+
+1. **Raw output** (what the worker prints): one terminal `STATUS:` line; a host label is allowed only once, at EOF, after that line. The writer strips that label.
+2. **Normalized report** (what the coordinator accepts): no host label at all, and exactly one column-zero terminal `STATUS:` line.
+
+The failure is a label printed *before* `STATUS:`, which breaks contract 1. Until the writer or dispatch strips a pre-STATUS label, packets for one-shot workers say "do not emit any harness-label line". A rejected report with valid work is recovered with `report write --from-codex-output` after removing only the label line; keep the raw output.
+
+## Evidence
+
+- Durable summary (diagnostic, recovery check, later dispatch counts): https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800
+- Related, not this class: the same stage saw a `dispatch lint` false positive (`REPORT_SELF_WRITE`) when a packet named an anchor file `r-*-report.md`; renaming the anchor cleared it.

@@ -33,6 +33,15 @@ episodes:
         change: null
         review: "coordinator reading of P610a, P440, P440-fix, R440 and R610b reports and advisor answers"
         result: "The stage packets said only 'read EVERY E-*.md' without the round-1 one-file-per-read instruction; five one-shot workers and the advisor bulk-read, hit truncation, and reported E-0032 again; R610b did not finish the individual reads."
+  - episode: 1205-590-stage-packets
+    feature: "#590 topic layout stage-1205 packets"
+    date: 2026-12-05
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator reading of r2, fx2, fx3, s1, s1l, so and sx-series reports"
+        result: "Packets carried the one-file-per-read instruction and listed E-0032 by name; most workers still started with a bulk read, hit truncation, then re-read individually (self-reported), and r2 did not open every record before working."
 ---
 
 ## Cue
