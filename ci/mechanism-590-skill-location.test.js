@@ -86,6 +86,32 @@ function makeNormalRuntime(name, { removeCore = false, invalidInventory = false 
   return canonical(root);
 }
 
+function makeExplicitRuntime(name, layout, { removeCore = false, invalidInventory = false } = {}) {
+  const root = path.join(TEMP, name);
+  fs.mkdirSync(path.join(root, 'hooks/scripts/lib'), { recursive: true });
+  fs.copyFileSync(path.join(REPO, 'hooks/scripts/lib/binding-resolver.js'),
+    path.join(root, 'hooks/scripts/lib/binding-resolver.js'));
+  fs.cpSync(path.join(REPO, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
+
+  const flatRoot = path.join(REPO, 'plugins/harness-everything');
+  if (layout === 'source') {
+    copy(path.join(REPO, 'package.json'), path.join(root, 'package.json'));
+    copy(path.join(REPO, '.claude-plugin/plugin.json'), path.join(root, '.claude-plugin/plugin.json'));
+  } else {
+    copy(path.join(flatRoot, 'plugin.json'), path.join(root, 'plugin.json'));
+    copy(path.join(flatRoot, '.codex-plugin/plugin.json'), path.join(root, '.codex-plugin/plugin.json'));
+  }
+
+  const coreRelative = layout === 'source'
+    ? 'skills/workflow/harness-everything/SKILL.md'
+    : 'skills/harness-everything/SKILL.md';
+  const tddRelative = layout === 'source' ? 'skills/development/tdd/SKILL.md' : 'skills/tdd/SKILL.md';
+  if (!removeCore) copy(path.join(layout === 'source' ? REPO : flatRoot, coreRelative), path.join(root, coreRelative));
+  copy(path.join(layout === 'source' ? REPO : flatRoot, tddRelative), path.join(root, tddRelative));
+  if (invalidInventory) write(path.join(root, 'skills/invalid-fixture/SKILL.md'), '---\nname: wrong-name\n---\n');
+  return canonical(root);
+}
+
 function withLegacyResolver(root, run) {
   const pluginRoot = process.env.PLUGIN_ROOT;
   const claudePluginRoot = process.env.CLAUDE_PLUGIN_ROOT;
@@ -99,6 +125,24 @@ function withLegacyResolver(root, run) {
     else process.env.PLUGIN_ROOT = pluginRoot;
     if (claudePluginRoot === undefined) delete process.env.CLAUDE_PLUGIN_ROOT;
     else process.env.CLAUDE_PLUGIN_ROOT = claudePluginRoot;
+  }
+}
+
+function withExplicitRoots({ claudeRoot, pluginRoot }, run) {
+  const previousPlugin = process.env.PLUGIN_ROOT;
+  const previousClaude = process.env.CLAUDE_PLUGIN_ROOT;
+  if (pluginRoot === undefined) delete process.env.PLUGIN_ROOT;
+  else process.env.PLUGIN_ROOT = pluginRoot;
+  if (claudeRoot === undefined) delete process.env.CLAUDE_PLUGIN_ROOT;
+  else process.env.CLAUDE_PLUGIN_ROOT = claudeRoot;
+  try {
+    const resolver = require(path.join(claudeRoot || pluginRoot, 'hooks/scripts/lib/binding-resolver.js'));
+    return run(resolver);
+  } finally {
+    if (previousPlugin === undefined) delete process.env.PLUGIN_ROOT;
+    else process.env.PLUGIN_ROOT = previousPlugin;
+    if (previousClaude === undefined) delete process.env.CLAUDE_PLUGIN_ROOT;
+    else process.env.CLAUDE_PLUGIN_ROOT = previousClaude;
   }
 }
 
@@ -188,6 +232,61 @@ test('normal classifier admission requires a valid inventory and Core in the sel
     entry: 'skills/tdd/SKILL.md',
     sha256: crypto.createHash('sha256').update(fs.readFileSync(expectedEntry)).digest('hex'),
   });
+});
+
+test('explicit source and flat roots require Core admission before binding identity is available', () => {
+  for (const layout of ['source', 'flat']) {
+    const root = makeExplicitRuntime(`explicit-valid-${layout}`, layout);
+    const missingCore = makeExplicitRuntime(`explicit-missing-core-${layout}`, layout, { removeCore: true });
+    const rootEnv = layout === 'source' ? { claudeRoot: root } : { pluginRoot: root };
+
+    const positive = withExplicitRoots(rootEnv, resolver => {
+      const binding = { id: 'tdd', path: 'tdd/SKILL.md' };
+      const file = resolver.resolveBinding(binding, '/missing/workspace');
+      const identity = resolver.bindingIdentity(binding);
+      return { artifact: resolver.selectedArtifact(), file, identity };
+    });
+    assert.deepEqual(positive.artifact, { root, layout });
+    assert.equal(positive.file.availability, 'available', `${layout} explicit root resolves TDD`);
+    assert.equal(positive.identity.artifactRoot, canonical(root), `${layout} identity uses canonical C2 root`);
+    assert.equal(positive.identity.layout, layout);
+    assert.equal(positive.identity.entry, layout === 'source' ? 'skills/development/tdd/SKILL.md' : 'skills/tdd/SKILL.md');
+
+    const rejected = withExplicitRoots(layout === 'source' ? { claudeRoot: missingCore } : { pluginRoot: missingCore }, resolver => {
+      const binding = { id: 'tdd', path: 'tdd/SKILL.md' };
+      return { artifact: resolver.selectedArtifact(), file: resolver.resolveBinding(binding, '/missing/workspace'),
+        identity: resolver.bindingIdentity(binding) };
+    });
+    assert.deepEqual(rejected.artifact, { root: missingCore, layout: null }, `${layout} missing Core stays selected but unadmitted`);
+    assert.deepEqual(rejected.file, { availability: 'missing', file: null }, `${layout} missing Core cannot supply a binding`);
+    assert.equal(rejected.identity, null, `${layout} missing Core cannot mint an identity`);
+  }
+
+  const invalidInventory = makeExplicitRuntime('explicit-invalid-inventory-flat', 'flat', { invalidInventory: true });
+  const invalid = withExplicitRoots({ pluginRoot: invalidInventory }, resolver => ({
+    artifact: resolver.selectedArtifact(),
+    file: resolver.resolveBinding({ id: 'tdd', path: 'tdd/SKILL.md' }, '/missing/workspace'),
+    identity: resolver.bindingIdentity({ id: 'tdd', path: 'tdd/SKILL.md' }),
+  }));
+  assert.deepEqual(invalid.artifact, { root: invalidInventory, layout: null }, 'invalid explicit inventory stays selected but unadmitted');
+  assert.deepEqual(invalid.file, { availability: 'missing', file: null });
+  assert.equal(invalid.identity, null);
+});
+
+test('CLAUDE_PLUGIN_ROOT keeps precedence when its selected artifact fails Core admission', () => {
+  const first = makeExplicitRuntime('explicit-priority-missing-core', 'source', { removeCore: true });
+  const second = makeExplicitRuntime('explicit-priority-valid-second', 'flat');
+  const selected = withExplicitRoots({ claudeRoot: first, pluginRoot: second }, resolver => {
+    const binding = { id: 'tdd', path: 'tdd/SKILL.md' };
+    return { artifact: resolver.selectedArtifact(), file: resolver.resolveBinding(binding, '/missing/workspace'),
+      identity: resolver.bindingIdentity(binding) };
+  });
+  assert.deepEqual(selected.artifact, { root: first, layout: null });
+  assert.deepEqual(selected.file, { availability: 'missing', file: null });
+  assert.equal(selected.identity, null);
+  const lowerPriorityControl = withExplicitRoots({ pluginRoot: second }, resolver =>
+    resolver.resolveBinding({ id: 'tdd', path: 'tdd/SKILL.md' }, '/missing/workspace'));
+  assert.equal(lowerPriorityControl.availability, 'available', 'the second artifact is a working positive control');
 });
 
 test('Core runtime lookup resolves source and flat package roots, and names standalone unavailability', () => {

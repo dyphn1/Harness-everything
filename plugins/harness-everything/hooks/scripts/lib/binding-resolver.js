@@ -9,6 +9,14 @@ function skillInventory() {
   return require(path.join(packageRoot, 'scripts', 'lib', 'skills'));
 }
 
+function hasCoreInventory(root, layout) {
+  try {
+    const skills = skillInventory();
+    return Array.isArray(skills.getSkillInventory(root, { layout })) &&
+      skills.skillDir(root, 'harness-everything', { layout }).status === 'present';
+  } catch (_) { return false; }
+}
+
 function artifactLayout(root) {
   const packageRoot = path.resolve(__dirname, '..', '..', '..');
   let classifyArtifactRoot;
@@ -49,11 +57,7 @@ function artifactLayout(root) {
     layout = artifact.kind;
   }
 
-  try {
-    const skills = skillInventory();
-    if (!Array.isArray(skills.getSkillInventory(root, { layout }))) return null;
-    return skills.skillDir(root, 'harness-everything', { layout }).status === 'present' ? layout : null;
-  } catch (_) { return null; }
+  return hasCoreInventory(root, layout) ? layout : null;
 }
 
 // These paths are portable binding identities. The selected artifact's
@@ -78,10 +82,12 @@ const CORE_BINDING_OWNERS = Object.freeze({
 
 function selectedArtifact() {
   if (process.env.CLAUDE_PLUGIN_ROOT) {
-    return { root: path.resolve(process.env.CLAUDE_PLUGIN_ROOT), layout: 'source' };
+    const root = path.resolve(process.env.CLAUDE_PLUGIN_ROOT);
+    return { root, layout: hasCoreInventory(root, 'source') ? 'source' : null };
   }
   if (process.env.PLUGIN_ROOT) {
-    return { root: path.resolve(process.env.PLUGIN_ROOT), layout: 'flat' };
+    const root = path.resolve(process.env.PLUGIN_ROOT);
+    return { root, layout: hasCoreInventory(root, 'flat') ? 'flat' : null };
   }
   const root = path.resolve(__dirname, '..', '..', '..');
   return { root, layout: artifactLayout(root) };
@@ -119,7 +125,9 @@ function coreBinding(binding) {
 }
 
 function bundledBinding(binding, artifact) {
-  if (binding.source !== 'bundled' || CORE_BINDING_OWNERS[binding.id]) return { availability: 'missing', file: null };
+  if (!artifact.layout || binding.source !== 'bundled' || CORE_BINDING_OWNERS[binding.id]) {
+    return { availability: 'missing', file: null };
+  }
   const identityPath = `${binding.id}/SKILL.md`;
   if (binding.path !== undefined && binding.path !== null && binding.path !== identityPath) {
     return { availability: 'missing', file: null };
@@ -132,6 +140,7 @@ function bundledBinding(binding, artifact) {
 }
 
 function resolveCoreBinding(binding, artifact) {
+  if (!artifact.layout) return { availability: 'missing', file: null };
   const spec = coreBinding(binding);
   if (!spec || spec.invalid) return { availability: 'missing', file: null };
   const { skillDir } = skillInventory();
@@ -190,6 +199,7 @@ function bindingIdentity(binding, workspaceRoot) {
 
 function resolveCoreScript(file) {
   const artifact = selectedArtifact();
+  if (!artifact.layout) return null;
   const { skillDir } = skillInventory();
   const registration = skillDir(artifact.root, 'harness-everything', { layout: artifact.layout });
   if (registration.status !== 'present') return null;

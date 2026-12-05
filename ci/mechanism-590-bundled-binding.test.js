@@ -28,6 +28,7 @@ function addSkill(root, family, id, body = `---\nname: ${id}\ndescription: bundl
 }
 
 function artifact(root, layout = 'source') {
+  addSkill(root, layout === 'source' ? 'workflow' : '', 'harness-everything');
   if (layout === 'source') {
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'harness-everything', version: '1.7.0' }));
     fs.mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
@@ -77,7 +78,7 @@ test('bundled resolution uses one admitted SKILL.md entry and preserves other so
     fs.writeFileSync(path.join(workspace, '.claude/harness-everything/manifest.json'), JSON.stringify({
       generated: [{ id: 'optional-fixture', dirPath: generatedDir, triggers: ['fixture'] }],
     }));
-    const expected = fs.realpathSync(path.join(bundledDir, 'SKILL.md'));
+    const expected = fs.realpathSync.native(path.join(bundledDir, 'SKILL.md'));
     selectArtifact(root, layout, () => {
       assert.equal(resolveBinding({ id: 'optional-fixture', source: 'bundled' }, workspace).file, expected);
       assert.equal(resolveBinding({ id: 'optional-fixture', source: 'bundled', path: 'elsewhere.md' }, workspace).availability, 'missing');

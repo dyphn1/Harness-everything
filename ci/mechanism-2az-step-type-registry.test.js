@@ -185,7 +185,10 @@ function sessionFiles(fixture, sessionId, prompt = FIX_PROMPT) {
 
 function semanticRegistryError(result, registryFile) {
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
-  assert.ok(output.includes(registryFile), `diagnostic must name ${registryFile}: ${output}`);
+  const expectedRegistryPath = fs.existsSync(registryFile)
+    ? fs.realpathSync.native(registryFile)
+    : path.join(fs.realpathSync.native(path.dirname(registryFile)), path.basename(registryFile));
+  assert.ok(output.includes(expectedRegistryPath), `diagnostic must name ${expectedRegistryPath}: ${output}`);
   assert.match(output, /step-type registry/i, output);
   assert.match(output, /Repair action: reinstall or update the Harness plugin so this file is restored; in a Harness source checkout, restore it and run npm run plugin:sync\./, output);
   assert.doesNotMatch(output, /workflow-obligations\.js:\d+|at loadStepTypeRegistry/, output);
@@ -898,7 +901,7 @@ checkCase('registered code-review optional binding activates review steps from s
     assert.strictEqual(session.planned.status, 0, `${leg.sessionId} plan failed: ${session.planned.stderr}`);
     const declared = readJson(session.obligationsFile).requirements[0].optionalBindings.find(item => item.id === 'code-review');
     assert.strictEqual(declared.availability, 'available', 'the registered optional binding must resolve from the declared runtime root');
-    assert.strictEqual(fs.realpathSync(declared.resolvedPath), fs.realpathSync(leg.expected), 'the optional binding resolves to the canonical code-review skill file');
+    assert.strictEqual(fs.realpathSync.native(declared.resolvedPath), fs.realpathSync.native(leg.expected), 'the optional binding resolves to the canonical code-review skill file');
     const legController = path.join(leg.root, 'hooks/scripts/workflow-disposition.js');
     const started = run(legController, ['start', '--session-id', leg.sessionId], leg.root);
     assert.strictEqual(started.status, 0, started.stderr);
@@ -909,7 +912,7 @@ checkCase('registered code-review optional binding activates review steps from s
     assert.strictEqual(load.status, 0, load.stderr);
     const loaded = readJson(session.obligationsFile).requirements[0].optionalBindings.find(item => item.id === 'code-review');
     assert.strictEqual(loaded.status, 'loaded');
-    assert.strictEqual(fs.realpathSync(loaded.resolvedPath), fs.realpathSync(leg.expected), 'the loaded binding keeps its canonical resolved path');
+    assert.strictEqual(fs.realpathSync.native(loaded.resolvedPath), fs.realpathSync.native(leg.expected), 'the loaded binding keeps its canonical resolved path');
     const passed = run(legController, [
       'step', '--session-id', leg.sessionId, '--step-id', 'req-review', '--disposition', 'pass',
       '--evidence', 'Review findings filed against the diff with evidence tiers.',

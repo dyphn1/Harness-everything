@@ -22,6 +22,9 @@ function artifact(root, layout, version = '1.7.0', contents = '# tdd\n') {
   const skill = layout === 'source' ? 'skills/development/tdd/SKILL.md' : 'skills/tdd/SKILL.md';
   fs.mkdirSync(path.dirname(path.join(root, skill)), { recursive: true });
   fs.writeFileSync(path.join(root, skill), `---\nname: tdd\ndescription: fixture\n---\n${contents}`);
+  const core = layout === 'source' ? 'skills/workflow/harness-everything/SKILL.md' : 'skills/harness-everything/SKILL.md';
+  fs.mkdirSync(path.dirname(path.join(root, core)), { recursive: true });
+  fs.writeFileSync(path.join(root, core), '---\nname: harness-everything\ndescription: fixture Core\n---\n');
   if (layout === 'source') {
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'harness-everything', version }));
     fs.mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
@@ -88,6 +91,12 @@ test('normal Codex plugin refresh upgrades an old flat install and invalidates i
   const immutableOriginal = path.join(root, 'original-old-plugin');
   fs.cpSync(oldFixture, installedRoot, { recursive: true });
   fs.cpSync(oldFixture, immutableOriginal, { recursive: true });
+  const coreEntry = path.join(__dirname, '../plugins/harness-everything/skills/harness-everything/SKILL.md');
+  for (const artifactRoot of [installedRoot, immutableOriginal]) {
+    const coreDestination = path.join(artifactRoot, 'skills/harness-everything/SKILL.md');
+    fs.mkdirSync(path.dirname(coreDestination), { recursive: true });
+    fs.copyFileSync(coreEntry, coreDestination);
+  }
   const installedEntry = path.join(installedRoot, 'skills/tdd/SKILL.md');
   const originalBinding = { id: 'tdd', path: 'tdd/SKILL.md', status: 'loaded',
     resolvedPath: path.join(immutableOriginal, 'skills/tdd/SKILL.md') };

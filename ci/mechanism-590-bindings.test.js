@@ -27,6 +27,9 @@ function addSkill(root, relative, id, files = {}) {
 }
 
 function withArtifact(root, layout, run) {
+  // Add Core only when absent: one case passes the real repository root, and others pre-seed Core references.
+  const coreRelative = layout === 'source' ? 'workflow/harness-everything' : 'harness-everything';
+  if (!fs.existsSync(path.join(root, 'skills', coreRelative, 'SKILL.md'))) addSkill(root, coreRelative, 'harness-everything');
   if (layout === 'source') {
     const packageFile = path.join(root, 'package.json');
     const claudeManifest = path.join(root, '.claude-plugin', 'plugin.json');
@@ -57,7 +60,7 @@ function withArtifact(root, layout, run) {
 
 test('Core skill bindings resolve through the selected source or flat inventory', () => {
   for (const [layout, relative] of [['source', 'development/tdd'], ['flat', 'tdd']]) withRoot(root => {
-    const expected = fs.realpathSync(path.join(addSkill(root, relative, 'tdd'), 'SKILL.md'));
+    const expected = fs.realpathSync.native(path.join(addSkill(root, relative, 'tdd'), 'SKILL.md'));
     withArtifact(root, layout, () => {
       assert.deepEqual(resolveBinding({ id: 'tdd', path: 'tdd/SKILL.md' }, '/missing/workspace'), {
         availability: 'available', file: expected,
@@ -69,7 +72,7 @@ test('Core skill bindings resolve through the selected source or flat inventory'
 test('Core reference binding resolves under its declared owner in both layouts', () => {
   for (const [layout, relative] of [['source', 'workflow/harness-everything'], ['flat', 'harness-everything']]) withRoot(root => {
     const owner = addSkill(root, relative, 'harness-everything', { 'references/triage-and-tiers.md': 'guidance' });
-    const expected = fs.realpathSync(path.join(owner, 'references', 'triage-and-tiers.md'));
+    const expected = fs.realpathSync.native(path.join(owner, 'references', 'triage-and-tiers.md'));
     withArtifact(root, layout, () => {
       assert.equal(resolveBinding({
         id: 'review-guidance', owner: 'harness-everything',
@@ -223,7 +226,7 @@ test('the flat Fable public consumer resolves an active required Core binding', 
       });
       const stage = JSON.parse(fs.readFileSync(path.join(run.runRoot, 'contracts/implement.json'), 'utf8'));
       assert.equal(stage.requiredBindings[0].availability, 'available');
-      assert.equal(stage.requiredBindings[0].resolvedPath, fs.realpathSync(path.join(packageRoot, 'skills/tdd/SKILL.md')));
+      assert.equal(stage.requiredBindings[0].resolvedPath, fs.realpathSync.native(path.join(packageRoot, 'skills/tdd/SKILL.md')));
     } finally {
       if (previous === undefined) delete process.env.PLUGIN_ROOT;
       else process.env.PLUGIN_ROOT = previous;
