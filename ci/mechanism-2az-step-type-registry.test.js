@@ -185,10 +185,13 @@ function sessionFiles(fixture, sessionId, prompt = FIX_PROMPT) {
 
 function semanticRegistryError(result, registryFile) {
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
-  const expectedRegistryPath = fs.existsSync(registryFile)
+  const nativeRegistryPath = fs.existsSync(registryFile)
     ? fs.realpathSync.native(registryFile)
     : path.join(fs.realpathSync.native(path.dirname(registryFile)), path.basename(registryFile));
-  assert.ok(output.includes(expectedRegistryPath), `diagnostic must name ${expectedRegistryPath}: ${output}`);
+  // Each loader names the full path it opened: the router reports the native spelling, the Stop hook and
+  // controller keep the fixture spelling (Windows 8.3 RUNNER~1). Both name the same file.
+  const expectedRegistryPaths = [...new Set([registryFile, nativeRegistryPath])];
+  assert.ok(expectedRegistryPaths.some(file => output.includes(file)), `diagnostic must name ${expectedRegistryPaths.join(' or ')}: ${output}`);
   assert.match(output, /step-type registry/i, output);
   assert.match(output, /Repair action: reinstall or update the Harness plugin so this file is restored; in a Harness source checkout, restore it and run npm run plugin:sync\./, output);
   assert.doesNotMatch(output, /workflow-obligations\.js:\d+|at loadStepTypeRegistry/, output);
