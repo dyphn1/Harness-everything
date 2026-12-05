@@ -42,6 +42,15 @@ episodes:
         change: null
         review: "coordinator reading of r2, fx2, fx3, s1, s1l, so and sx-series reports"
         result: "Packets carried the one-file-per-read instruction and listed E-0032 by name; most workers still started with a bulk read, hit truncation, then re-read individually (self-reported), and r2 did not open every record before working."
+  - episode: 1205-next-stage-packets
+    feature: "#618/#621/#122/#402 stage-1205-next packets"
+    date: 2026-12-06
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator reading of r-618, r-621, r-an122 and r-402a reports"
+        result: "All four Codex one-shot packets carried the one-file-per-read instruction (`_common.md`); all four workers still began with a bulk read that truncated, then re-read individually (self-reported). The 402a worker disclosed it did not finish reading every record one per read before implementing."
 ---
 
 ## Cue
@@ -58,5 +67,7 @@ During #453 (packets P1 and P2), workers told to read every `E-*.md` ran a bulk 
 - Packets that require reading a whole file set should state "one file per read (one by one if a bulk read truncates)" and ask the report to list every ID opened.
 
 ## Evidence
+
+- stage-1205-next (2026-12-06): four of four packets repeated the bulk read despite the packet line; prose instruction alone has not converged after four episodes. Candidate mechanism for the advisor/owner (not in place): the dispatcher supplies the ledger to the worker in a form that cannot truncate silently (for example a per-record index the worker must echo back), instead of a prose instruction.
 
 - #453 packets P1 and P2 reports (2026-11-24).
