@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const { readJsonl, writeJsonl } = require('./common');
 const { runStructured } = require('./engines');
 const { buildAdjudicationInput } = require('./adjudication-input');
-const { CATALOGS } = require('../../harness-everything/scripts/system-one/catalogs');
+const { CATALOGS } = require('../../skills/workflow/harness-everything/scripts/system-one/catalogs');
 
 const TIERS = new Set(['tier1', 'tier2', 'tier3']);
 const INTENTS = new Set(CATALOGS.intent.map(option => option.id));

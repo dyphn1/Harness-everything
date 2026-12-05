@@ -4,9 +4,9 @@
 // See docs/system-one-corpus.md and docs/system-one-intent.md. A decision counts only for the exact prompt text it reviewed.
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');
-const { createRequest } = require('../harness-everything/scripts/system-one/contract');
-const { CATALOGS, MULTI, goldLabels, validSecondary } = require('../harness-everything/scripts/system-one/catalogs');
-const { validateCorpus } = require('../harness-everything/scripts/system-one/evaluate');
+const { createRequest } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
+const { CATALOGS, MULTI, goldLabels, validSecondary } = require('../skills/workflow/harness-everything/scripts/system-one/catalogs');
+const { validateCorpus } = require('../skills/workflow/harness-everything/scripts/system-one/evaluate');
 
 const SOURCES = ['synthetic:authored', 'derived:local-history'];
 const LANGUAGES = ['en', 'zh-TW'];

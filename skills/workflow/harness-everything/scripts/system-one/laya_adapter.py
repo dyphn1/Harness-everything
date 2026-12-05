@@ -19,7 +19,7 @@ if str(_HERE.parent) not in sys.path:
 import cua_adapter  # noqa: E402  (resident serve machinery: socket server, token, phases)
 
 _label_spec = importlib.util.spec_from_file_location(
-    'laya_labeler', _HERE.parents[3] / 'scripts' / 'system-one-label-laya.py')
+    'laya_labeler', _HERE.parents[5] / 'scripts' / 'system-one-label-laya.py')
 _label = importlib.util.module_from_spec(_label_spec)
 _label_spec.loader.exec_module(_label)
 INTENTS = _label.INTENTS

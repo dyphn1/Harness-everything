@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-# Owner catalog order (harness-everything/scripts/system-one/catalogs.js).
+# Owner catalog order (skills/workflow/harness-everything/scripts/system-one/catalogs.js).
 # This order is the scorer output order; changing it invalidates weights.
 INTENTS = ['explain', 'discuss', 'git', 'fix', 'edit', 'feature', 'refactor',
            'review', 'test', 'docs', 'plan', 'investigate']

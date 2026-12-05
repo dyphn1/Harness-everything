@@ -4,7 +4,7 @@
 Reads the private training dir only; the printed/written report holds aggregate
 metrics, hashes and score distributions -- never prompt text -- so it can join
 the public evidence bundle. Graded agreement mirrors
-harness-everything/scripts/system-one/intent.js gradedAgreement; --self-check
+skills/workflow/harness-everything/scripts/system-one/intent.js gradedAgreement; --self-check
 asserts the mirror against the owner's S1-I05 grade table on every run.
 """
 import argparse

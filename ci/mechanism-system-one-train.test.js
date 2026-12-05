@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { calibrate } = require('../scripts/system-one-calibrate');
-const { CATALOGS } = require('../harness-everything/scripts/system-one/catalogs');
+const { CATALOGS } = require('../skills/workflow/harness-everything/scripts/system-one/catalogs');
 const root = path.resolve(__dirname, '..');
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 

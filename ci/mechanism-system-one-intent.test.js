@@ -3,11 +3,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createRequest } = require('../harness-everything/scripts/system-one/contract');
-const { TIER_OPTIONS } = require('../harness-everything/scripts/system-one/router');
-const { INTENT_OPTIONS, CATALOGS, goldLabels } = require('../harness-everything/scripts/system-one/catalogs');
-const { validateCorpus, evaluate } = require('../harness-everything/scripts/system-one/evaluate');
-const { gradedAgreement, familyConsistency } = require('../harness-everything/scripts/system-one/intent');
+const { createRequest } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
+const { TIER_OPTIONS } = require('../skills/workflow/harness-everything/scripts/system-one/router');
+const { INTENT_OPTIONS, CATALOGS, goldLabels } = require('../skills/workflow/harness-everything/scripts/system-one/catalogs');
+const { validateCorpus, evaluate } = require('../skills/workflow/harness-everything/scripts/system-one/evaluate');
+const { gradedAgreement, familyConsistency } = require('../skills/workflow/harness-everything/scripts/system-one/intent');
 const { build, promptHash } = require('../scripts/system-one-corpus');
 const label = require('../scripts/system-one-label');
 const root = path.resolve(__dirname, '..');
@@ -193,8 +193,8 @@ test('S1-I08 the ngram trainer trains the intent stage with soft targets (skippe
 });
 
 test('S1-I09 the manifest carries an optional secondary threshold that decide never sees', () => {
-  const provider = require('../harness-everything/scripts/system-one/provider');
-  const { decide } = require('../harness-everything/scripts/system-one/contract');
+  const provider = require('../skills/workflow/harness-everything/scripts/system-one/provider');
+  const { decide } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
   const base = { schemaVersion: 1, transport: 'ngram', checkpoint: path.join(root, 'x.bin'), weightsSha256: 'a'.repeat(64), configSha256: 'b'.repeat(64),
     modelId: 'fixture/intent', revision: 'v1', domain: 'harness-routing-v1' };
   assert.equal(provider.validateManifest({ ...base, acceptance: { minConfidence: 0.5, minMargin: 0, secondaryThreshold: 0.2 } }), true);

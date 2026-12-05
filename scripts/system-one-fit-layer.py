@@ -24,7 +24,7 @@ def load_module(name, file):
 
 
 def load_layer_api():
-    return load_module('system_one_layer', REPO / 'harness-everything/scripts/system-one/layer.py')
+    return load_module('system_one_layer', REPO / 'skills/workflow/harness-everything/scripts/system-one/layer.py')
 
 
 def fold_for(row_id):

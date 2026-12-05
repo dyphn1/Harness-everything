@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const test = require('node:test');
-const router = require('../harness-everything/scripts/system-one/router');
+const router = require('../skills/workflow/harness-everything/scripts/system-one/router');
 
 const HANDOFF_WRITER = path.resolve(__dirname, '../scripts/handoff-file.js');
 const LIVE_ENV = { HARNESS_SYSTEM_ONE_MODE: 'live' };

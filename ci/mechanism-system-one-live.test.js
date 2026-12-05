@@ -5,10 +5,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const provider = require('../harness-everything/scripts/system-one/provider');
-const { createRequest } = require('../harness-everything/scripts/system-one/contract');
-const router = require('../harness-everything/scripts/system-one/router');
-const { INTENT_OPTIONS } = require('../harness-everything/scripts/system-one/catalogs');
+const provider = require('../skills/workflow/harness-everything/scripts/system-one/provider');
+const { createRequest } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
+const router = require('../skills/workflow/harness-everything/scripts/system-one/router');
+const { INTENT_OPTIONS } = require('../skills/workflow/harness-everything/scripts/system-one/catalogs');
 
 const idHash = value => crypto.createHash('sha256').update(value).digest('hex');
 const stages = {
@@ -98,7 +98,7 @@ test('S1-L01 reads the active pointer and rejects a stage that escapes its versi
     assert.equal(active.version, 'v1');
     assert.equal(active.dir, fixture.dir);
     assert.deepEqual(Object.keys(active.stages), ['validity', 'intent', 'tier']);
-    const resident = require('../harness-everything/scripts/system-one/resident');
+    const resident = require('../skills/workflow/harness-everything/scripts/system-one/resident');
     const [python, args] = resident.defaultActiveCommand(active);
     assert.equal(python, active.python);
     assert.deepEqual(args.slice(1), ['--serve-active']);
@@ -160,7 +160,7 @@ test('reference-only validity reports its score and abstains without scoring lat
     const calls = [];
     const result = await provider.scoreLive('fixture context', fixture.env, {
       validity: router.VALIDITY_OPTIONS,
-      intent: require('../harness-everything/scripts/system-one/catalogs').INTENT_OPTIONS,
+      intent: require('../skills/workflow/harness-everything/scripts/system-one/catalogs').INTENT_OPTIONS,
       tier: router.TIER_OPTIONS,
     }, async (stage, request) => {
       calls.push(stage);
@@ -181,12 +181,12 @@ function activeFixtureHash(fixture) {
 }
 
 test('F1 provider keeps adapter vectors and projects live sigmoid stages to option keys', async () => {
-  const { validateResponse } = require('../harness-everything/scripts/system-one/contract');
+  const { validateResponse } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
   const fixture = activeFixture();
   try {
     const catalogs = {
       validity: router.VALIDITY_OPTIONS,
-      intent: require('../harness-everything/scripts/system-one/catalogs').INTENT_OPTIONS,
+      intent: require('../skills/workflow/harness-everything/scripts/system-one/catalogs').INTENT_OPTIONS,
       tier: router.TIER_OPTIONS,
     };
     const adapterResponses = [];

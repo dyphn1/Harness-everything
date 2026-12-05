@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const { STAGES, validateVersionManifest } = require('../harness-everything/scripts/system-one/manifest');
+const { STAGES, validateVersionManifest } = require('../skills/workflow/harness-everything/scripts/system-one/manifest');
 const { assertPrivateHistoryFile, appendPrivateHistory } = require('./system-one-cycle/common');
 const { LOCK_TIMEOUT_MESSAGE } = require('./system-one-cycle/history-lock');
 

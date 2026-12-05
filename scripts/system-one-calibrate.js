@@ -2,8 +2,8 @@
 'use strict';
 // Fits independent option thresholds from the trainer's validation-score artifact.
 const fs = require('node:fs');
-const { CATALOGS } = require('../harness-everything/scripts/system-one/catalogs');
-const { gradedAgreement } = require('../harness-everything/scripts/system-one/intent');
+const { CATALOGS } = require('../skills/workflow/harness-everything/scripts/system-one/catalogs');
+const { gradedAgreement } = require('../skills/workflow/harness-everything/scripts/system-one/intent');
 
 const TIER_IDS = ['tier1', 'tier2', 'tier3'];
 const LEGACY_TIER_IDS = [...TIER_IDS, 'unclassified'];

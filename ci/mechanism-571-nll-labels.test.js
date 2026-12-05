@@ -21,7 +21,7 @@ def load(name, file):
     spec.loader.exec_module(module)
     return module
 fit = load('fit', root / 'scripts/system-one-fit-layer.py')
-layer = load('layer', root / 'harness-everything/scripts/system-one/layer.py')
+layer = load('layer', root / 'skills/workflow/harness-everything/scripts/system-one/layer.py')
 rows = []
 for fold, target in ((0, [1.0,0.0]), (1, [0.0,1.0])):
     number = 0
