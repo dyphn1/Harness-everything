@@ -10,7 +10,7 @@ const path = require('path');
 const helper = require('./test-helper');
 const { skillPath } = require('./lib/skill-paths');
 
-const { checkDocObligations } = require(skillPath('harness-everything', 'scripts', 'doc-evidence.js'));
+const { checkDocObligations } = require(skillPath('to-spec', 'scripts', 'doc-evidence.js'));
 
 console.log('\n[pr334-haiku] per-REQ waiver coverage (finding 4305942767)...');
 

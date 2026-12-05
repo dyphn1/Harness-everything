@@ -7,7 +7,7 @@ const helper = require('./test-helper');
 const { skillPath } = require('./lib/skill-paths');
 
 const modulePath = skillPath('harness-everything', 'scripts', 'doc-obligations.js');
-const evidencePath = skillPath('harness-everything', 'scripts', 'doc-evidence.js');
+const evidencePath = skillPath('to-spec', 'scripts', 'doc-evidence.js');
 const lifecyclePath = skillPath('harness-everything', 'scripts', 'doc-lifecycle.js');
 let deriveDocFacts, deriveDocObligations, checkDocObligations, lifecycle;
 try {

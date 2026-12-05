@@ -68,8 +68,8 @@
   },
   "distributions": {
     "canonical": {
-      "evaluator": "skills/workflow/harness-everything/scripts/doc-evidence.js",
-      "capture": "skills/workflow/harness-everything/scripts/doc-evidence-capture.js"
+      "evaluator": "skills/documentation/to-spec/scripts/doc-evidence.js",
+      "capture": "skills/documentation/to-spec/scripts/doc-evidence-capture.js"
     },
     "packaged": {
       "evaluator": "plugins/harness-everything/skills/harness-everything/scripts/doc-evidence.js",

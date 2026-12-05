@@ -36,7 +36,7 @@ expected.cases = { ...expected.cases, ...identityExpected.cases };
 
 // Explicit distributions. Each is loaded from its own path and must be a distinct file.
 const DISTRIBUTIONS = Object.freeze({
-  canonical: skillPath('harness-everything', 'scripts', 'doc-evidence.js'),
+  canonical: skillPath('to-spec', 'scripts', 'doc-evidence.js'),
   packaged: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'doc-evidence.js')
 });
 

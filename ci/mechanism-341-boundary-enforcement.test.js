@@ -98,7 +98,7 @@ function sourcePair(distribution, files) {
   }
   const canonical = distribution === 'canonical';
   const filePath = kind => canonical
-    ? skillPath('harness-everything', 'scripts', path.basename(selected[kind]))
+    ? skillPath('to-spec', 'scripts', path.basename(selected[kind]))
     : path.join(ROOT, selected[kind]);
   return {
     evaluator: fs.readFileSync(filePath('evaluator'), 'utf8'),
