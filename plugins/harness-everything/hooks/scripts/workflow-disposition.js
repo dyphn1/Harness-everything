@@ -6,7 +6,7 @@ const path = require('path');
 const { loadWorkflow, saveWorkflow, matchingRun, OPEN_STATES, WORKFLOW_CONTROLLER_COMMANDS } = require('./lib/workflow-runtime');
 const { getWorkspaceRoot, readCurrentSession } = require('./lib/harness-state');
 const { atomicWriteJson, readJson } = require('./lib/fable-contracts');
-const { resolveBinding, selectedArtifact } = require('./lib/binding-resolver');
+const { resolveBinding, bindingIdentity, selectedArtifact } = require('./lib/binding-resolver');
 
 let obligationApi;
 function workflowObligations() {
@@ -135,7 +135,12 @@ function stageBindingDisposition(context, args) {
     if (resolution.availability !== 'available') {
       disposition = 'unavailable';
       reasonCode = resolution.availability === 'unknown' ? 'binding-path-unknown' : 'binding-path-missing';
+      delete binding.identity;
+    } else {
+      binding.identity = bindingIdentity(binding, context.root);
     }
+  } else {
+    delete binding.identity;
   }
   binding.status = disposition;
   binding.availability = availability;

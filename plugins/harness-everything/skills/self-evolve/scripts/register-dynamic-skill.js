@@ -13,20 +13,11 @@ catch (error) {
 
 function loadManifestHelper() {
   const location = resolveSkillRoot(__filename);
-  const candidates = [
-    ...(location.kind === 'source' || location.kind === 'flat'
-      ? [
-        path.join(location.root, 'scripts/lib/manifest'),
-        path.join(location.root, 'skills', ...(location.kind === 'source' ? [location.family] : []), 'harness-everything/scripts/lib/manifest'),
-      ]
-      : []),
-    path.join(workspaceRoot, 'scripts/lib/manifest'),
-    path.join(workspaceRoot, 'skills/workflow/harness-everything/scripts/lib/manifest'),
-  ];
-  for (const cand of candidates) {
+  if (location.kind === 'source' || location.kind === 'flat') {
     try {
-      if (fs.existsSync(cand + '.js') || fs.existsSync(cand)) {
-        return require(cand);
+      const helper = require(path.join(location.root, 'scripts/lib/manifest'));
+      if (['getManifestPath', 'readManifest', 'writeManifest', 'recordGeneratedSkill'].every(name => typeof helper[name] === 'function')) {
+        return helper;
       }
     } catch (e) {}
   }

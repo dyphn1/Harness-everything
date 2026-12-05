@@ -47,9 +47,6 @@ function loadManifestHelper() {
     ...(location.kind === 'source' || location.kind === 'flat'
       ? [path.join(location.root, 'scripts/lib/manifest')]
       : []),
-    path.join(getWorkspaceRoot(), 'scripts/lib/manifest'),
-    path.join(getWorkspaceRoot(), 'skills/workflow/harness-everything/scripts/lib/manifest'),
-    path.join(getWorkspaceRoot(), 'harness-everything/scripts/lib/manifest'),
   ];
   for (const cand of candidates) {
     try {

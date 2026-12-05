@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 function skillInventory() {
   const packageRoot = path.resolve(__dirname, '..', '..', '..');
@@ -85,6 +86,47 @@ function resolveCoreBinding(binding, artifact) {
   return file ? { availability: 'available', file } : { availability: 'missing', file: null };
 }
 
+function artifactRelease(artifact) {
+  const candidates = artifact.layout === 'flat'
+    ? ['plugin.json', 'package.json', '.codex-plugin/plugin.json']
+    : ['package.json', '.claude-plugin/plugin.json'];
+  for (const file of candidates) {
+    try {
+      const value = JSON.parse(fs.readFileSync(path.join(artifact.root, file), 'utf8'));
+      if (typeof value.version === 'string' && value.version.trim()) return value.version.trim();
+    } catch (_) { /* try the next package marker */ }
+  }
+  return null;
+}
+
+// Persist a digest of the admitted entry alongside its artifact root and release.
+// The root prevents a same-version copy from inheriting credit; the entry digest
+// detects same-path replacements even in fixtures or developer builds with no
+// version bump.
+function bindingIdentity(binding, workspaceRoot) {
+  if (!isPackagedBinding(binding)) return null;
+  const artifact = selectedArtifact();
+  const resolved = resolveCoreBinding(binding, artifact);
+  if (resolved.availability !== 'available') return null;
+  try {
+    const root = fs.realpathSync.native(artifact.root);
+    const file = fs.realpathSync.native(resolved.file);
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const content = fs.readFileSync(file);
+    return {
+      schemaVersion: 1,
+      artifactRoot: root,
+      layout: artifact.layout,
+      release: artifactRelease(artifact),
+      bindingId: binding.id,
+      entry: relative,
+      sha256: crypto.createHash('sha256').update(content).digest('hex'),
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
 function resolveCoreScript(file) {
   const artifact = selectedArtifact();
   const { skillDir } = skillInventory();
@@ -132,10 +174,15 @@ function isBindingCurrent(binding, workspaceRoot) {
   const current = resolveBinding(binding, workspaceRoot);
   if (current.availability !== 'available') return false;
   try {
-    return fs.realpathSync.native(current.file) === fs.realpathSync.native(binding.resolvedPath);
+    if (fs.realpathSync.native(current.file) !== fs.realpathSync.native(binding.resolvedPath)) return false;
+    if (isPackagedBinding(binding)) {
+      const identity = bindingIdentity(binding, workspaceRoot);
+      return !!identity && JSON.stringify(identity) === JSON.stringify(binding.identity);
+    }
+    return true;
   } catch (_) {
     return false;
   }
 }
 
-module.exports = { resolveBinding, isBindingCurrent, packageRoots, selectedArtifact, resolveCoreScript, isPackagedBinding, PACKAGED_BINDING_PATHS, CORE_BINDING_OWNERS };
+module.exports = { resolveBinding, bindingIdentity, isBindingCurrent, packageRoots, selectedArtifact, resolveCoreScript, isPackagedBinding, PACKAGED_BINDING_PATHS, CORE_BINDING_OWNERS };
