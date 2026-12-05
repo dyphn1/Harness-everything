@@ -5,7 +5,7 @@ const path = require('path');
 const helper = require('./test-helper');
 const { skillPath } = require('./lib/skill-paths');
 
-const { deriveDocFacts, deriveDocObligations } = require(skillPath('harness-everything', 'scripts', 'doc-obligations.js'));
+const { deriveDocFacts, deriveDocObligations } = require(skillPath('to-spec', 'scripts', 'doc-obligations.js'));
 
 const TEST_PATH = 'ci/pr334-citations.test.js';
 const A = 'REQ-GRPH-001';
