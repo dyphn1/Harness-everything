@@ -115,11 +115,14 @@ function normalizedPath(value, workspace) {
     const relative = path.relative(root, absolute);
     if (relative === '' || (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))) {
       const segments = relative.split(/[\\/]+/).filter(Boolean);
-      const logicalSegments = candidate.label === '/source-skills' && segments.length >= 3
-        ? [segments[1], ...segments.slice(2)]
-        : segments;
+      const logicalSegments = candidate.label === '/workspace' && segments[0] === 'skills' && segments.length >= 4
+        ? [segments[2], ...segments.slice(3)]
+        : candidate.label === '/source-skills' && segments.length >= 3
+          ? [segments[1], ...segments.slice(2)]
+          : segments;
       const portableRelative = logicalSegments.join('/');
-      return portableRelative ? `${candidate.label}/${portableRelative}` : candidate.label;
+      const logicalRoot = candidate.label === '/source-skills' ? '/source' : candidate.label;
+      return portableRelative ? `${logicalRoot}/${portableRelative}` : logicalRoot;
     }
   }
   return absolute.split(/[\\/]+/).join('/');
@@ -143,6 +146,9 @@ function frozenObligation(value, workspace) {
 function createRuntimeFixture(name) {
   const root = path.join(tempRoot, name);
   fs.mkdirSync(root, { recursive: true });
+  // This fixture is a flat plugin artifact. Its marker admits the shared Core
+  // runtime lookup used by packaged skill scripts such as Fable's stage spec.
+  fs.copyFileSync(path.join(packageRoot, 'plugin.json'), path.join(root, 'plugin.json'));
   for (const directory of ['hooks', 'scripts']) {
     fs.cpSync(path.join(ROOT, directory), path.join(root, directory), { recursive: true });
   }
@@ -369,8 +375,18 @@ checkCase('registry optional defaults precede declarations and suggestions, with
     },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
   ], 'iterative-single', fixture.workspace, FIX_PROMPT, 'fixture registry tests optional defaults', fixture.root);
-  assert.strictEqual(session.routed.status, 0, session.routed.stderr);
-  assert.strictEqual(session.planned.status, 0, session.planned.stderr);
+  assert.strictEqual(session.routed.status, 0, [
+    `sessionId=registry-optional-default-fixture`, `workspace=${fixture.workspace}`,
+    `HARNESS_WORKSPACE_ROOT=${fixture.workspace}`, `PLUGIN_ROOT=${fixture.root}`, `HOME=${fakeHome}`, `stateHome=${stateHome}`,
+    `routed stdout:\n${session.routed.stdout}`, `routed stderr:\n${session.routed.stderr}`,
+  ].join('\n'));
+  assert.strictEqual(session.planned.status, 0, [
+    `sessionId=registry-optional-default-fixture`, `workspace=${fixture.workspace}`,
+    `HARNESS_WORKSPACE_ROOT=${fixture.workspace}`, `PLUGIN_ROOT=${fixture.root}`, `HOME=${fakeHome}`, `stateHome=${stateHome}`,
+    `workflowFile=${session.workflowFile} exists=${fs.existsSync(session.workflowFile)}`,
+    `obligationsFile=${session.obligationsFile} exists=${fs.existsSync(session.obligationsFile)}`,
+    `planned stdout:\n${session.planned.stdout}`, `planned stderr:\n${session.planned.stderr}`,
+  ].join('\n'));
   const doc = readJson(session.obligationsFile).requirements[0];
   assert.deepStrictEqual(doc.requiredBindings.map(binding => binding.id), ['tdd']);
   assert.deepStrictEqual(doc.optionalBindings.map(binding => binding.id), ['review-guidance', 'security-review']);
@@ -461,8 +477,14 @@ for (const registryFault of ['missing', 'malformed']) {
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
   ], 'iterative-single', fixture.workspace, FIX_PROMPT, 'prepare retained registry-fault fixture', fixture.root);
   checkCase(`registry ${registryFault} retained-session precondition`, () => {
-    assert.strictEqual(retained.routed.status, 0, retained.routed.stderr);
-    assert.strictEqual(retained.planned.status, 0, retained.planned.stderr);
+    const context = [
+      `sessionId=registry-${registryFault}-retained`, `workspace=${fixture.workspace}`, `stateHome=${stateHome}`,
+      `HARNESS_WORKSPACE_ROOT=${fixture.workspace}`, `PLUGIN_ROOT=${fixture.root}`, `HOME=${fakeHome}`,
+      `workflowFile=${retained.workflowFile} exists=${fs.existsSync(retained.workflowFile)}`,
+      `obligationsFile=${retained.obligationsFile} exists=${fs.existsSync(retained.obligationsFile)}`,
+    ].join('\n');
+    assert.strictEqual(retained.routed.status, 0, `${context}\nrouted stderr:\n${retained.routed.stderr}`);
+    assert.strictEqual(retained.planned.status, 0, `${context}\nplanned stderr:\n${retained.planned.stderr}`);
   });
   const typedRequirements = [
     { id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear' },
@@ -865,13 +887,15 @@ checkCase('registered code-review optional binding activates review steps from s
   ]) {
     if (leg.root !== ROOT) {
       fs.mkdirSync(leg.root, { recursive: true });
+      fs.copyFileSync(path.join(packageRoot, 'plugin.json'), path.join(leg.root, 'plugin.json'));
       for (const directory of ['hooks', 'scripts']) {
         fs.cpSync(path.join(ROOT, directory), path.join(leg.root, directory), { recursive: true });
       }
       fs.cpSync(path.join(packageRoot, 'skills'), path.join(leg.root, 'skills'), { recursive: true });
     }
     const session = planSession(leg.sessionId, requirements, 'iterative-single', leg.root, FIX_PROMPT, 'author-declared plan with an optional code-review binding', leg.root);
-    assert.strictEqual(session.planned.status, 0, session.planned.stderr);
+    assert.strictEqual(session.routed.status, 0, `${leg.sessionId} route failed: ${session.routed.stderr}`);
+    assert.strictEqual(session.planned.status, 0, `${leg.sessionId} plan failed: ${session.planned.stderr}`);
     const declared = readJson(session.obligationsFile).requirements[0].optionalBindings.find(item => item.id === 'code-review');
     assert.strictEqual(declared.availability, 'available', 'the registered optional binding must resolve from the declared runtime root');
     assert.strictEqual(fs.realpathSync(declared.resolvedPath), fs.realpathSync(leg.expected), 'the optional binding resolves to the canonical code-review skill file');
