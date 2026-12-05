@@ -318,7 +318,8 @@ function assertInventoryAgainstOracle(report, oracle, expectedDocumentKeys = ora
     const change = oracle.changes.get(key) || null;
     const localStatus = oracle.statusPaths.get(key);
     assert.deepStrictEqual(record.base, base ? { mode: base.mode, type: base.type, oid: base.oid } : null, `base identity ${key}`);
-    const deleted = change && ['deleted', 'renamed-from'].includes(change.status);
+    const indexOnlyWorktreeDeletion = !change && !base && staged && localStatus && localStatus[1] === 'D';
+    const deleted = change && ['deleted', 'renamed-from'].includes(change.status) || indexOnlyWorktreeDeletion;
     const current = deleted ? null : change ? rawWorktreeIdentity(oracle.root, recordPathBytes(record), staged) : base ? base : staged;
     if (current) {
       assert.ok(record.current, `current identity is present for ${key}`);
@@ -331,7 +332,7 @@ function assertInventoryAgainstOracle(report, oracle, expectedDocumentKeys = ora
     } else if (!deleted) {
       assert.ok(typeof record.currentReason === 'string' && record.currentReason, `unavailable identity reason ${key}`);
     }
-    const expectedStatus = change ? change.status : base ? 'unchanged' : 'added';
+    const expectedStatus = change ? change.status : indexOnlyWorktreeDeletion ? 'deleted' : base ? 'unchanged' : 'added';
     assert.strictEqual(record.status, expectedStatus, `Git status ${key}`);
     if (change && change.partner) {
       assert.strictEqual(record.rename.endpoint, change.endpoint, `rename endpoint ${key}`);
@@ -1418,6 +1419,46 @@ checkCase('2ax. Git document inventory preserves dispositions and base/current i
   assert.strictEqual(byPath.get('vendor/submodule').base.mode, '160000');
   assert.strictEqual(byPath.get('vendor/submodule').base.oid, gitAt(root, ['rev-parse', `${base}:vendor/submodule`]));
   assert.ok(!report.records.some(item => item.path.startsWith('vendor/submodule/')), 'gitlink contents are not recursed');
+});
+
+checkCase('2ax. post-base index path deleted only in worktree remains in inventory', () => {
+  const root = workspace('post-base-worktree-deletion');
+  const manifestRelative = '.agents/harness-everything/document-inventory.json';
+  const write = (relative, contents) => {
+    const absolute = path.join(root, ...relative.split('/'));
+    fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    fs.writeFileSync(absolute, contents);
+    return absolute;
+  };
+  write(manifestRelative, `${JSON.stringify({
+    schemaVersion: 1,
+    documentGlobs: ['**/*.md'],
+    rules: [{ match: 'docs/reference/**', role: 'reference', lifecycle: 'current', disposition: 'applicable', reason: 'post-base deletion fixture' }]
+  }, null, 2)}\n`);
+  gitAt(root, ['init', '-q']);
+  for (const [key, value] of [['user.name', 'Harness Test'], ['user.email', 'harness@example.invalid'], ['commit.gpgsign', 'false']]) gitAt(root, ['config', key, value]);
+  gitAt(root, ['add', '--', manifestRelative]);
+  gitAt(root, ['commit', '-qm', 'pin inventory base before document']);
+  const base = gitAt(root, ['rev-parse', 'HEAD']);
+  const relative = 'docs/reference/post-base.md';
+  const absolute = write(relative, '# Added after the pinned base\n');
+  gitAt(root, ['add', '--', relative]);
+  gitAt(root, ['commit', '-qm', 'track post-base document']);
+  fs.rmSync(absolute);
+
+  const oracle = inventoryOracle(root, base);
+  const key = Buffer.from(relative).toString('base64');
+  assert.ok(oracle.stageEntries.has(key), 'post-base path remains in raw index');
+  assert.strictEqual(oracle.statusPaths.get(key), ' D', 'raw Git status identifies a worktree-only deletion');
+  assert.ok(!oracle.changes.has(key), 'base-to-worktree diff is empty for a path absent from the base');
+  const result = spawnSync(process.execPath, [modulePath, 'inventory', '--workspace', root, '--manifest', manifestRelative, '--base', base], { cwd: tempRoot, encoding: 'utf8' });
+  assert.ifError(result.error);
+  assert.strictEqual(result.status, 0, `inventory post-base deletion: ${result.stderr}`);
+  const report = JSON.parse(result.stdout);
+  const records = assertInventoryAgainstOracle(report, oracle);
+  const record = records.get(key);
+  assert.deepStrictEqual({ status: record.status, base: record.base, current: record.current }, { status: 'deleted', base: null, current: null });
+  assert.ok(record.disposition && record.reason, 'deleted document retains disposition and reason');
 });
 
 let pinnedBaseAvailable = false;

@@ -1530,6 +1530,39 @@ function gitTreeEntries(root, commit) {
   return result;
 }
 
+function gitIndexEntries(root) {
+  const fields = nulFields(gitOutput(root, ['ls-files', '--stage', '-z']));
+  const result = new Map();
+  for (const field of fields) {
+    const tab = field.indexOf(0x09);
+    if (tab < 0) throw new Error('malformed NUL-delimited Git index entry');
+    const header = field.subarray(0, tab).toString('ascii').split(' ');
+    if (header.length !== 3 || !/^\d{6}$/.test(header[0]) || !/^[0-9a-f]{40,64}$/.test(header[1]) || !/^[0-3]$/.test(header[2])) {
+      throw new Error('malformed Git index identity');
+    }
+    const relative = Buffer.from(field.subarray(tab + 1));
+    if (header[2] === '0') result.set(relative.toString('base64'), { pathBytes: relative, mode: header[0], type: header[0] === '160000' ? 'commit' : 'blob', oid: header[1] });
+  }
+  return result;
+}
+
+function gitWorktreeStatuses(root) {
+  const fields = nulFields(gitOutput(root, ['status', '--porcelain=v1', '-z', '--untracked-files=no']));
+  const result = new Map();
+  for (let index = 0; index < fields.length;) {
+    const field = fields[index++];
+    if (field.length < 4) throw new Error('malformed NUL-delimited Git status entry');
+    const status = field.subarray(0, 2).toString('ascii');
+    const relative = Buffer.from(field.subarray(3));
+    result.set(relative.toString('base64'), status);
+    if (status.includes('R') || status.includes('C')) {
+      if (index >= fields.length) throw new Error('truncated NUL-delimited Git rename status');
+      index++;
+    }
+  }
+  return result;
+}
+
 function gitDiffEntries(root, commit) {
   const fields = nulFields(gitOutput(root, ['diff', '--raw', '--no-abbrev', '-z', '--find-renames', commit, '--']));
   const result = new Map();
@@ -1594,6 +1627,8 @@ function buildGitDocumentInventory(root, baseRef, manifestPath, proposedPaths = 
   const tree = gitOutput(workspace, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${commit}^{tree}`], 'utf8').trim();
   const baseEntries = gitTreeEntries(workspace, commit);
   const changes = gitDiffEntries(workspace, commit);
+  const indexEntries = gitIndexEntries(workspace);
+  const worktreeStatuses = gitWorktreeStatuses(workspace);
   const proposedByKey = new Map(proposedPaths.map(value => {
     const bytes = proposedInventoryPath(workspace, value);
     return [bytes.toString('base64'), bytes];
@@ -1613,15 +1648,21 @@ function buildGitDocumentInventory(root, baseRef, manifestPath, proposedPaths = 
       if (change.partner) relevantKeys.add(change.partner.toString('base64'));
     }
   }
+  for (const [key, indexed] of indexEntries) {
+    if (!baseEntries.has(key) && worktreeStatuses.get(key)?.[1] === 'D'
+      && inventoryPathIsDocument(indexed.pathBytes, loaded.manifest)) relevantKeys.add(key);
+  }
   for (const key of proposedByKey.keys()) relevantKeys.add(key);
   const records = [];
   for (const key of relevantKeys) {
     const base = baseEntries.get(key) || null;
     const change = changes.get(key) || null;
-    const recordPathBytes = base ? base.pathBytes : change ? change.pathBytes : proposedByKey.get(key);
+    const indexed = indexEntries.get(key) || null;
+    const indexOnlyWorktreeDeletion = !base && !change && indexed && worktreeStatuses.get(key)?.[1] === 'D';
+    const recordPathBytes = base ? base.pathBytes : change ? change.pathBytes : indexed ? indexed.pathBytes : proposedByKey.get(key);
     if (!recordPathBytes) continue;
     let current = null;
-    let status = change ? change.status : base ? 'unchanged' : 'added';
+    let status = change ? change.status : indexOnlyWorktreeDeletion ? 'deleted' : base ? 'unchanged' : 'added';
     let currentReason = null;
     if (change && change.status !== 'deleted' && change.status !== 'renamed-from') {
       if (change.newMode === '160000') {
@@ -1640,7 +1681,7 @@ function buildGitDocumentInventory(root, baseRef, manifestPath, proposedPaths = 
       catch (error) { currentReason = `proposed untracked identity unavailable: ${error.message}`; status = 'unavailable'; }
     }
     if (current && current.reason) { currentReason = current.reason; current = null; status = 'unavailable'; }
-    const identityMode = (current && current.mode) || (base && base.mode) || (change && change.oldMode);
+    const identityMode = (current && current.mode) || (base && base.mode) || (change && change.oldMode) || (indexed && indexed.mode);
     const document = inventoryPathIsDocument(recordPathBytes, loaded.manifest);
     const disposition = inventoryPathDisposition(recordPathBytes, loaded.manifest, identityMode);
     const shown = gitPathValue(recordPathBytes);
