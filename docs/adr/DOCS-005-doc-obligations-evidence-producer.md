@@ -20,7 +20,7 @@ status: accepted
 
 ## Evidence
 
-- Implementation: [doc-obligations.js](../../harness-everything/scripts/doc-obligations.js), [doc-evidence.js](../../harness-everything/scripts/doc-evidence.js) (digest refusal near line 165), [doc-evidence-capture.js](../../harness-everything/scripts/doc-evidence-capture.js).
+- Implementation: [doc-obligations.js](../../skills/workflow/harness-everything/scripts/doc-obligations.js), [doc-evidence.js](../../skills/workflow/harness-everything/scripts/doc-evidence.js) (digest refusal near line 165), [doc-evidence-capture.js](../../skills/workflow/harness-everything/scripts/doc-evidence-capture.js).
 - Tests: [mechanism-325-3a-doc-obligations.test.js](../../ci/mechanism-325-3a-doc-obligations.test.js), [mechanism-325-3a-doc-evidence.test.js](../../ci/mechanism-325-3a-doc-evidence.test.js), [mechanism-335-baseline-evidence.test.js](../../ci/mechanism-335-baseline-evidence.test.js).
 
 ## Open gates

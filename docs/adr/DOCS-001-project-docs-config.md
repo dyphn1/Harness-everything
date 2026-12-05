@@ -21,7 +21,7 @@ status: accepted
 
 ## Evidence
 
-- Implementation: [project-docs-resolver.js](../../harness-everything/scripts/project-docs-resolver.js) (`project-overrides-host`, around line 390), [doc-check.js](../../harness-everything/scripts/doc-check.js).
+- Implementation: [project-docs-resolver.js](../../skills/workflow/harness-everything/scripts/project-docs-resolver.js) (`project-overrides-host`, around line 390), [doc-check.js](../../skills/workflow/harness-everything/scripts/doc-check.js).
 - Test: [mechanism-2aw-project-docs-config.test.js](../../ci/mechanism-2aw-project-docs-config.test.js).
 - Repo-wide gate, not row-specific: [reference-check.js](../../ci/reference-check.js).
 - `AGENTS.md` exclusion is stated in [document-lifecycle.md](../document-lifecycle.md) (configuration table). The resolver has no `AGENTS.md` read path.
