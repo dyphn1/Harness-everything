@@ -194,14 +194,7 @@ jobs:
           done < "$RUNNER_TEMP/canonical-skill-dirs.txt"
           exit $fail
       - name: Verify eval coverage against SKILL.md requirements
-        run: |
-          fail=0
-          for eval in evals/*/eval.yaml; do
-            skill=$(dirname "$eval" | xargs basename)
-            echo "=== $skill"
-            waza spec verify "$skill" "$eval" --fail --threshold 1 || fail=1
-          done
-          exit $fail
+        run: node ci/routing-check.js --require-waza
       - name: Block canonical SKILL.md token growth vs base branch
         run: waza tokens compare "${{ github.event.pull_request.base.ref || 'HEAD' }}" --strict --threshold 10 --skills
 
