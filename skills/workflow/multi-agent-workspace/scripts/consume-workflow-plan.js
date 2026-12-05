@@ -17,13 +17,6 @@ function loadPlanConsumer() {
   return require(file);
 }
 
-const {
-  derivePlanId,
-  getWorkspaceKey,
-  getWorkspaceStateRoot,
-  validateRouterPlan,
-} = loadPlanConsumer();
-
 function canonicalPath(value) {
   const resolved = path.resolve(value || process.cwd());
   try { return fs.realpathSync(resolved); } catch (_) { return resolved; }
@@ -43,6 +36,12 @@ function atomicWriteJson(filePath, value) {
 }
 
 function consumeWorkspacePlan({ routerContract, workspaceRoot, runId }) {
+  const {
+    derivePlanId,
+    getWorkspaceKey,
+    getWorkspaceStateRoot,
+    validateRouterPlan,
+  } = loadPlanConsumer();
   const plan = validateRouterPlan(routerContract);
   if (plan.strategy !== 'fable-multi-agent-workspace' || !plan.workspace || plan.workspace.required !== true) {
     throw new Error(`workspace consumer requires fable-multi-agent-workspace with workspace.required=true; received ${plan.strategy}`);

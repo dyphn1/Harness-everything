@@ -48,10 +48,6 @@ const REFERENCE_FINDINGS = [
   { skill: 'skill-style', file: 'references/style-guide.md', target: '../x.md', kind: 'escaping', reason: 'The guide uses x.md as a placeholder path in an example.' },
   { skill: 'skill-style', file: 'references/style-guide.md', target: 'references/x.md', reason: 'The guide uses references/x.md as a placeholder path in an example.' },
 ];
-const SCRIPT_FINDINGS = [
-  { skill: 'multi-agent-workspace', file: 'scripts/consume-workflow-plan.js', reason: 'Fable workflow plan consumer is unavailable in this skill installation' },
-  { skill: 'to-spec', file: 'scripts/check-project-docs.js', reason: 'The "path" argument must be of type string. Received null' },
-];
 const SCRIPT_UNAVAILABLE = [
   { skill: 'self-evolve', file: 'scripts/lesson-candidate.js', marker: 'WORKSPACE_HELPER_UNAVAILABLE' },
   { skill: 'self-evolve', file: 'scripts/register-dynamic-skill.js', marker: 'WORKSPACE_HELPER_UNAVAILABLE' },
@@ -235,8 +231,6 @@ function runScript(skillRoot, file, args, cwd) {
   assert.equal(result.error, undefined, `${file}: ${result.error?.message || ''}`);
   const output = `${result.stdout || ''}\n${result.stderr || ''}`;
   const relative = path.relative(skillRoot, file).split(path.sep).join('/');
-  const finding = SCRIPT_FINDINGS.find(item => item.skill === path.basename(skillRoot) && item.file === relative);
-  if (finding && output.includes(finding.reason)) return `FINDING: ${finding.reason}`;
   const unavailable = SCRIPT_UNAVAILABLE.find(item => item.skill === path.basename(skillRoot) && item.file === relative);
   if (unavailable && output.includes(unavailable.marker)) {
     assert.doesNotMatch(output, /MODULE_NOT_FOUND|Cannot find module|Traceback \(most recent call last\)|\n\s+at /, `${file}: unavailable result must not include a stack trace`);
