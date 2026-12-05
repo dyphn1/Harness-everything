@@ -20,7 +20,7 @@
     "harness": "./bin/cli.js"
   },
   "scripts": {
-    "test": "node skills/learning/self-evolve/scripts/self-regression.js",
+    "test": "node skills/learning/self-evolve/scripts/self-regression.js --repo-required",
     "self-regression": "node skills/learning/self-evolve/scripts/self-regression.js",
     "verify:all": "node scripts/verify-all.js",
     "test:mechanism": "node ci/mechanism-test.js",

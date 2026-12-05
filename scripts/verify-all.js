@@ -56,7 +56,7 @@ const FULL_PLAN = [
 ];
 
 const NODE22_PLAN = [
-  { label: 'node22 lane: self-regression execution smoke test', command: ['npx', '-y', 'node@22', 'skills/learning/self-evolve/scripts/self-regression.js'] },
+  { label: 'node22 lane: self-regression execution smoke test', command: ['npx', '-y', 'node@22', 'skills/learning/self-evolve/scripts/self-regression.js', '--repo-required'] },
   { label: 'node22 lane: installer roundtrip execution smoke test', command: ['npx', '-y', 'node@22', 'ci/installer-roundtrip.test.js'] },
 ];
 
