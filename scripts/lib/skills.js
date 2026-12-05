@@ -11,6 +11,7 @@ const FAMILIES = Object.freeze([
 ]);
 const RESERVED_TOPIC_DIRS = Object.freeze(['workflow', 'scripts', 'references', 'templates']);
 const IGNORED_ENTRY = name => name.startsWith('.') || name.startsWith('_');
+const REQUIRED_CORE_SKILLS = Object.freeze(['harness-everything']);
 
 function inventoryError(code, message, entryPath = null) {
   return { code, message, path: entryPath };
@@ -245,6 +246,87 @@ function getAvailableSkills(harnessSourceDir) {
   return source.inventory.filter(entry => tracked.has(`${entry.dir}/SKILL.md`)).map(entry => entry.id);
 }
 
+function positiveEvalTasks(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const files = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...positiveEvalTasks(full));
+    else if (/^positive.*\.ya?ml$/i.test(entry.name)) files.push(full);
+  }
+  return files;
+}
+
+function scalarValue(raw) {
+  const value = raw.trim();
+  if (value.startsWith('"')) {
+    try { return JSON.parse(value); } catch (error) { return null; }
+  }
+  if (value.startsWith("'")) {
+    if (!value.endsWith("'")) return null;
+    return value.slice(1, -1).replace(/''/g, "'");
+  }
+  return value;
+}
+
+function simpleYamlFields(raw) {
+  const fields = {};
+  let section = '';
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const top = line.match(/^([A-Za-z][\w-]*):\s*(.*?)\s*$/);
+    if (top) {
+      section = top[1];
+      fields[section] = scalarValue(top[2]);
+      continue;
+    }
+    const nested = line.match(/^  ([A-Za-z][\w-]*):\s*(.*?)\s*$/);
+    if (nested && ['inputs', 'expected'].includes(section)) {
+      fields[`${section}.${nested[1]}`] = scalarValue(nested[2]);
+    }
+  }
+  return fields;
+}
+
+// Release admission is the shared preflight for generated packages and installs.
+// Keep the inventory as the single membership authority; tracked status only
+// decides whether a source-tree candidate is approved for release.
+function validateReleaseInventory(harnessSourceDir, { requireEvals = fs.existsSync(path.join(path.basename(harnessSourceDir) === 'skills' ? path.dirname(harnessSourceDir) : harnessSourceDir, 'evals')) } = {}) {
+  const source = skillSource(harnessSourceDir);
+  const admitted = new Set(getAvailableSkills(harnessSourceDir));
+  const rejected = source.inventory.filter(entry => !admitted.has(entry.id));
+  if (rejected.length) {
+    throw new Error(`Untracked skill candidate(s): ${rejected.map(entry => entry.id).join(', ')}`);
+  }
+  const ids = new Set(source.inventory.map(entry => entry.id));
+  const missingRequired = REQUIRED_CORE_SKILLS.filter(id => !ids.has(id));
+  if (missingRequired.length) {
+    throw new Error(`Cannot remove required Core skill(s): ${missingRequired.join(', ')}`);
+  }
+  if (requireEvals) {
+    const evalsRoot = path.join(source.sourceRoot, 'evals');
+    for (const entry of source.inventory) {
+      const evalRoot = path.join(evalsRoot, entry.id);
+      const evalFile = path.join(evalRoot, 'eval.yaml');
+      if (!fs.existsSync(evalFile)) throw new Error(`Missing routing eval for registered skill ${entry.id}: ${path.relative(source.sourceRoot, evalFile)}`);
+      const skillText = fs.readFileSync(path.join(source.sourceRoot, entry.dir, 'SKILL.md'), 'utf8');
+      const skillMatch = skillText.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+      const skillDescription = skillMatch && simpleYamlFields(skillMatch[1]).description;
+      const evalMetadata = simpleYamlFields(fs.readFileSync(evalFile, 'utf8'));
+      if (evalMetadata.skill !== entry.id) throw new Error(`Routing eval skill does not match registered skill ${entry.id}`);
+      const tasks = positiveEvalTasks(path.join(evalRoot, 'tasks'));
+      if (!tasks.length) throw new Error(`Missing positive routing task for registered skill ${entry.id}`);
+      for (const taskFile of tasks) {
+        const task = simpleYamlFields(fs.readFileSync(taskFile, 'utf8'));
+        if (typeof skillDescription !== 'string' || task.description !== skillDescription || typeof task['inputs.prompt'] !== 'string' || !task['inputs.prompt'].trim() || task['expected.should_trigger'] !== 'true') {
+          throw new Error(`Invalid positive routing eval for ${entry.id}: ${path.relative(source.sourceRoot, taskFile)}`);
+        }
+      }
+    }
+  }
+  return source.inventory;
+}
+
 function parseFrontmatter(skillMdPath) {
   if (!fs.existsSync(skillMdPath)) return null;
   try {
@@ -309,13 +391,22 @@ function linkOrCopySkill({ dest, canonicalSkillDir, harnessSourceDir, skillName,
   }
 }
 
-function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode = 'auto' }) {
+function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode = 'auto', workspaceRoot, userHome }) {
   // Validate the complete source tree before the first target or canonical-store write.
+  const inventory = validateReleaseInventory(harnessSourceDir);
   const source = skillSource(harnessSourceDir);
   const sourceDirs = new Map(source.inventory.map(entry => [entry.id, path.join(source.sourceRoot, entry.dir)]));
   const admitted = new Set(getAvailableSkills(harnessSourceDir));
   for (const skillName of chosenSkills) {
     if (!sourceDirs.has(skillName) || !admitted.has(skillName)) throw new Error(`Cannot install unregistered or untracked skill: ${skillName}`);
+  }
+  const registered = new Set(inventory.map(entry => entry.id));
+  for (const target of targetDirs) {
+    const prior = manifest.readManifest(target.manifestPath);
+    for (const entry of prior.skills || []) {
+      if (registered.has(entry.id) || path.resolve(entry.dirPath || '') !== path.resolve(target.path, entry.id || '')) continue;
+      removeSkill({ ...entry, scope: 'refresh', parentPath: target.path, manifestPath: target.manifestPath }, { workspaceRoot, userHome });
+    }
   }
   const useCanonical = !!canonicalDir && linkMode !== 'copy';
   const canonicalSkillDirs = {};
@@ -507,10 +598,12 @@ function removeAgent(entry) {
 module.exports = {
   copyDir,
   FAMILIES,
+  REQUIRED_CORE_SKILLS,
   RESERVED_TOPIC_DIRS,
   getSkillInventory,
   skillDir,
   getAvailableSkills,
+  validateReleaseInventory,
   getSkillInfo,
   isHarnessSkillDir,
   isLinkPath,
