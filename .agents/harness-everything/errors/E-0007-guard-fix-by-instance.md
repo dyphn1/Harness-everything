@@ -163,6 +163,19 @@ episodes:
         change: "Commits `41cab101` (controlled layer fitter fixture for colab launcher tests) and `2a4a9eed` (restore unlayered curves contract while enforcing layered provenance)"
         review: "colab + curves mechanism suites and PR #569 merge (`64412f6d`)"
         result: "Consumer suites and both unlayered/layered contracts pass; episode closed."
+  - episode: 1205-590-consumer-suites-and-selector-inventory
+    feature: "#590 topic layout stage-1205 (PR #617)"
+    date: 2026-12-05
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator full gates int7, int9, int11, int14 and the C4b re-run"
+        result: "Four implementation packets omitted consumer suites of the state they changed: C2 (binding identity) broke workflow-plan consumers and 2an replay parity; pv (release admission) broke 590-skill-location's minimal sync fixture; s1 (materialized guides) left waza orphans; the S0/sx1-ax reader inventories and the SO/SX1-derive split missed the T2-A packaged selector of doc-obligations.js, found only after SX2 deleted the Core file."
+      - round: 1
+        change: "fx2, fx3, fx4 test/admission fixes; advisor answer-10 §4 and answer-12 §2 made every later packet name the consumer suites and fixture-backed callers of its seam, plus `node scripts/waza-harness-check.js` for reference-file changes"
+        review: "rv-topic2 re-review (no finding) and final verify:all --node22 15/0 at 38685068"
+        result: "Closed: all consumer suites green on the final tree; later S packets named their consumers and none regressed a suite outside their list."
 ---
 
 ## Cue
