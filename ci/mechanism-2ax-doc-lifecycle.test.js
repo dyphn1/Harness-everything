@@ -2350,7 +2350,7 @@ const RESOLVER_LEGS = [
   },
   {
     name: 'packaged',
-    file: path.join(REPOSITORY_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'project-docs-resolver.js')
+    file: path.join(REPOSITORY_ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'project-docs-resolver.js')
   }
 ];
 const DERIVE_FIXTURE_ROOT = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
@@ -2404,7 +2404,7 @@ for (const leg of RESOLVER_LEGS) {
     const copies = [
       'skills/documentation/to-spec/scripts/project-docs-resolver.js',
       'skills/workflow/multi-agent-workspace/scripts/project-docs-resolver.js',
-      'plugins/harness-everything/skills/harness-everything/scripts/project-docs-resolver.js'
+      'plugins/harness-everything/skills/to-spec/scripts/project-docs-resolver.js'
     ];
     for (const copy of copies) {
       const digest = crypto.createHash('sha256').update(fs.readFileSync(path.join(REPOSITORY_ROOT, copy))).digest('hex');
