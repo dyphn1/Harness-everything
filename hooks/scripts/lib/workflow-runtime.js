@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot, getSessionDir, getSessionId, getStateRoot } = require('./harness-state');
 const { atomicWriteJson, readJson } = require('./fable-contracts');
+const { isBindingCurrent } = require('./binding-resolver');
 
 const OPEN_STATES = new Set(['pending', 'active', 'running', 'failed', 'blocked', 'escaped']);
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -78,8 +79,15 @@ function matchingRun(context) {
   if (!workflow || !SAFE_ID.test(workflow.runId || '') || !workflow.workflowId || !sessionId) return null;
   const runRoot = path.join(getStateRoot(root), 'fable-runs', workflow.runId);
   const run = readJson(path.join(runRoot, 'run.json'));
+  const runWorkspaceRoot = typeof run?.workspaceRoot === 'string' && run.workspaceRoot.trim()
+    ? path.resolve(run.workspaceRoot) : null;
+  const workspaceRoot = typeof root === 'string' && root.trim() ? path.resolve(root) : null;
+  const sameWorkspace = runWorkspaceRoot && workspaceRoot && (process.platform === 'win32'
+    ? runWorkspaceRoot.toLowerCase() === workspaceRoot.toLowerCase()
+    : runWorkspaceRoot === workspaceRoot);
   if (!run || run.runId !== workflow.runId || run.workflowId !== workflow.workflowId ||
       run.sessionId !== sessionId || run.strategy !== workflow.strategy ||
+      !sameWorkspace ||
       !Number.isFinite(Date.parse(run.createdAt)) || !Array.isArray(run.stageIds) || !run.stageIds.length ||
       new Set(run.stageIds).size !== run.stageIds.length || run.stageIds.some(id => !SAFE_ID.test(id))) return null;
   return { runRoot, run };
@@ -100,9 +108,10 @@ function unresolvedStages(match, workflow, lastEditAt = 0) {
     if (escape && escape.evidence && escape.uncoveredScope &&
         ['workflow-uncovered-scope', 'host-capability-unavailable'].includes(escape.reasonCode)) continue;
     const bindings = [...(contract.requiredBindings || []), ...(contract.optionalBindings || [])];
-    const unresolvedBindings = bindings.filter(binding => binding.required !== false
-      ? binding.status !== 'loaded'
-      : !['loaded', 'not-needed'].includes(binding.status));
+    const unresolvedBindings = bindings.filter(binding => {
+      if (binding.required === false && binding.status === 'not-needed') return false;
+      return binding.status !== 'loaded' || !isBindingCurrent(binding, match.run.workspaceRoot);
+    });
     if (unresolvedBindings.length) {
       unresolved.push(`${stageId}:binding-unresolved:${unresolvedBindings.map(binding => binding.id).join(',')}`);
     }
