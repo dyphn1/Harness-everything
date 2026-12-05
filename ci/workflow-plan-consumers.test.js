@@ -24,7 +24,7 @@ const {
 } = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
 const { activeStageBindings } = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
 const { consumeWorkspacePlan } = require(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'scripts', 'consume-workflow-plan.js'));
-const { resolveBinding } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'));
+const { resolveBinding, bindingIdentity } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'));
 const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'fable-contracts.js'));
 
 let failed = 0;
@@ -125,6 +125,14 @@ for (const stageId of ['security', 'architecture']) {
     binding.resolvedPath = resolution.file;
   }
   for (const binding of contract.optionalBindings) binding.status = 'not-needed';
+  fs.writeFileSync(file, JSON.stringify(contract));
+}
+check(!activeStageBindings(runA.runRoot).some(stage => stage.stageId === 'synthesis'),
+  'a loaded path-only TDD record leaves synthesis inactive');
+for (const stageId of ['security', 'architecture']) {
+  const file = path.join(runA.runRoot, 'contracts', `${stageId}.json`);
+  const contract = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const binding of contract.requiredBindings) binding.identity = bindingIdentity(binding, workspace);
   fs.writeFileSync(file, JSON.stringify(contract));
 }
 const nextActiveStages = activeStageBindings(runA.runRoot);

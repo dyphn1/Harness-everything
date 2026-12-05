@@ -9,6 +9,7 @@
 // with zero dependency on E1 reconciliation runtime modules.
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const fx = require('./lib/doc-reconciliation-prep-fixtures');
 
@@ -144,7 +145,25 @@ function normalizeArtifactLayout(value) {
   return value;
 }
 
-function comparable(root) {
+function projectExpectedArtifactIdentity(value, leg) {
+  const roots = {
+    source: path.resolve(__dirname, '..'),
+    packaged: path.resolve(__dirname, '..', 'plugins', 'harness-everything'),
+  };
+  if (Array.isArray(value)) return value.map(item => projectExpectedArtifactIdentity(item, leg));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, projectExpectedArtifactIdentity(item, leg)]));
+  }
+  if (typeof value !== 'string') return value;
+  if (value === roots[leg]) return '<fixture-artifact-root>';
+  if (value === (leg === 'source' ? 'source' : 'flat')) return '<fixture-artifact-layout>';
+  if (leg === 'source') return value
+    .replace(/^skills\/development\/tdd\//, 'skills/tdd/')
+    .replace(/^skills\/verification\/verification-loop\//, 'skills/verification-loop/');
+  return value;
+}
+
+function comparable(root, leg) {
   const entries = Object.entries(root.actions).map(([id, action]) => [id, {
     exitCode: action.exitCode,
     signal: action.signal,
@@ -153,7 +172,19 @@ function comparable(root) {
     stderr: action.stderr,
     state: action.state,
   }]);
-  return normalizeArtifactLayout(fx.normalize(Object.fromEntries([...entries, ['$final', root.state]])));
+  const projected = projectExpectedArtifactIdentity(Object.fromEntries([...entries, ['$final', root.state]]), leg);
+  return normalizeArtifactLayout(fx.normalize(projected));
+}
+
+function firstDifference(left, right, at = '$') {
+  if (JSON.stringify(left) === JSON.stringify(right)) return null;
+  if (left && right && typeof left === 'object' && typeof right === 'object') {
+    for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+      const diff = firstDifference(left[key], right[key], `${at}.${key}`);
+      if (diff) return diff;
+    }
+  }
+  return { field: at, source: left, packaged: right };
 }
 
 function checkInventory(corpus) {
@@ -194,6 +225,32 @@ function scrubTextPathControls() {
   record(macosSkill === '<skill:verification-loop>' ? 'PASS' : 'FAIL', 'w-scrub.macos-private-tmp-skill', macosSkill === '<skill:verification-loop>' ? '' : `expected <skill:verification-loop>, got ${macosSkill}`);
   record(unrelatedPath === '<tmp>' ? 'PASS' : 'FAIL', 'w-scrub.unrelated-private-tmp', unrelatedPath === '<tmp>' ? '' : `expected <tmp>, got ${unrelatedPath}`);
   record(ordinaryTmp === '<tmp>' ? 'PASS' : 'FAIL', 'w-scrub.ordinary-tmp', ordinaryTmp === '<tmp>' ? '' : `expected <tmp>, got ${ordinaryTmp}`);
+
+  const sourceIdentity = {
+    artifactRoot: path.resolve(__dirname, '..'), layout: 'source', release: '1.2.3',
+    entry: 'skills/verification/verification-loop/SKILL.md', sha256: 'same-digest',
+  };
+  const packagedIdentity = {
+    ...sourceIdentity,
+    artifactRoot: path.resolve(__dirname, '..', 'plugins', 'harness-everything'),
+    layout: 'flat', entry: 'skills/verification-loop/SKILL.md',
+  };
+  const project = (identity, leg) => JSON.stringify(normalizeArtifactLayout(projectExpectedArtifactIdentity(identity, leg)));
+  const same = project(sourceIdentity, 'source') === project(packagedIdentity, 'packaged');
+  record(same ? 'PASS' : 'FAIL', 'w-identity.source-flat-equivalence', same ? '' : 'expected physical roots/layouts to project to one fixture identity');
+  const unrelatedRoot = { ...sourceIdentity, artifactRoot: path.join(os.tmpdir(), 'different-root') };
+  record(project(sourceIdentity, 'source') !== project(unrelatedRoot, 'source') ? 'PASS' : 'FAIL',
+    'w-identity.same-temp-parent-root-control', 'unrelated artifact root remains distinct');
+  const mutations = [
+    ['absent identity', null],
+    ['wrong entry', { ...sourceIdentity, entry: 'skills/other/SKILL.md' }],
+    ['different release', { ...sourceIdentity, release: '9.9.9' }],
+    ['different digest', { ...sourceIdentity, sha256: 'different-digest' }],
+  ];
+  for (const [label, identity] of mutations) {
+    record(project(sourceIdentity, 'source') !== project(identity, 'source') ? 'PASS' : 'FAIL',
+      `w-identity.${label.replaceAll(' ', '-')}-control`, 'identity mismatch remains visible');
+  }
 }
 
 function replayWorkflowCorpus(corpus) {
@@ -233,8 +290,8 @@ function replayWorkflowCorpus(corpus) {
       }
       if (roots.source && roots.packaged && !fx.infrastructureFaults(item, roots.source, mode).length
         && !fx.infrastructureFaults(item, roots.packaged, mode).length) {
-        const same = JSON.stringify(comparable(roots.source)) === JSON.stringify(comparable(roots.packaged));
-        record(same ? 'PASS' : 'FAIL', `${item.id}.${mode}.parity [source=packaged]`, same ? '(control)' : '(control) source and packaged legs disagree');
+        const same = JSON.stringify(comparable(roots.source, 'source')) === JSON.stringify(comparable(roots.packaged, 'packaged'));
+        record(same ? 'PASS' : 'FAIL', `${item.id}.${mode}.parity [source=packaged]`, same ? '(control)' : JSON.stringify(firstDifference(comparable(roots.source, 'source'), comparable(roots.packaged, 'packaged'))));
       }
     }
   }
@@ -283,8 +340,8 @@ function replayWiringCorpus(wiringCorpus) {
       }
       if (roots.source && roots.packaged && !fx.infrastructureFaults(item, roots.source, mode).length
         && !fx.infrastructureFaults(item, roots.packaged, mode).length) {
-        const same = JSON.stringify(comparable(fx.scrubReplay(roots.source))) === JSON.stringify(comparable(fx.scrubReplay(roots.packaged)));
-        record(same ? 'PASS' : 'FAIL', `${item.id}.${mode}.parity [source=packaged]`, same ? '(control)' : '(control) source and packaged legs disagree');
+        const same = JSON.stringify(comparable(fx.scrubReplay(roots.source), 'source')) === JSON.stringify(comparable(fx.scrubReplay(roots.packaged), 'packaged'));
+        record(same ? 'PASS' : 'FAIL', `${item.id}.${mode}.parity [source=packaged]`, same ? '(control)' : JSON.stringify(firstDifference(comparable(fx.scrubReplay(roots.source), 'source'), comparable(fx.scrubReplay(roots.packaged), 'packaged'))));
       }
       if (item.id === 'W-off-legacy' && mode === 'off') offLegacyRoots = roots;
     }
@@ -307,9 +364,18 @@ function verifyLegacyGolden(offLegacyRoots) {
       record('INFRA', `w-golden.replay@${leg}`, 'W-off-legacy replay result unavailable');
       continue;
     }
+    const stripCurrentIdentity = value => {
+      if (Array.isArray(value)) return value.map(stripCurrentIdentity);
+      if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value)
+          .filter(([key]) => key !== 'identity')
+          .map(([key, item]) => [key, stripCurrentIdentity(item)]));
+      }
+      return value;
+    };
     const actual = {
       workflow: fx.normalize((root.actions.stop.state || {}).workflow),
-      obligations: fx.normalize((root.actions.stop.state || {}).obligations),
+      obligations: fx.normalize(stripCurrentIdentity((root.actions.stop.state || {}).obligations)),
     };
     const expected = golden[leg];
     const same = JSON.stringify(actual.workflow) === JSON.stringify(expected.workflow)
