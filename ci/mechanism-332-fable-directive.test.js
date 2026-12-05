@@ -4,7 +4,8 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const ROUTER = path.join(ROOT, 'harness-everything', 'scripts', 'kernel-router.js');
+const { skillPath } = require('./lib/skill-paths');
+const ROUTER = skillPath('harness-everything', 'scripts', 'kernel-router.js');
 const PACKAGED_ROUTER = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js');
 const ROUTERS = [
   ['source', ROUTER],

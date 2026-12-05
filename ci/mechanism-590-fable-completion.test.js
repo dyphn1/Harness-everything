@@ -9,7 +9,8 @@ const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
-const { prepareRun, activeStageBindings } = require('../skills/workflow/fable-mode/scripts/workflow-plan-consumer');
+const { skillPath } = require('./lib/skill-paths');
+const { prepareRun, activeStageBindings } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
 const { getSessionDir } = require('../hooks/scripts/lib/harness-state');
 const stopGate = path.join(ROOT, 'hooks/scripts/workflow-stop-gate.js');
 
@@ -136,6 +137,14 @@ test('Stop rejects a correlated run manifest whose workspace root is not the act
 test('Stop satisfies a passed stage with a genuinely current loaded binding', () => withFixture(({ workspace, stateHome }) => {
   const run = createRun(workspace, 'current-binding', 'run-current-binding');
   passStage(run, 'implement', 'loaded', path.join(workspace, 'guidance', 'SKILL.md'));
+  assert.equal(runStop(run, stateHome).state, 'satisfied');
+}));
+
+test('Stop accepts loaded binding evidence through a symlinked path to the same file', () => withFixture(({ workspace, stateHome }) => {
+  const run = createRun(workspace, 'aliased-current-binding', 'run-aliased-current-binding');
+  const alias = path.join(path.dirname(workspace), 'workspace-alias');
+  fs.symlinkSync(workspace, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  passStage(run, 'implement', 'loaded', path.join(alias, 'guidance', 'SKILL.md'));
   assert.equal(runStop(run, stateHome).state, 'satisfied');
 }));
 

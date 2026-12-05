@@ -7,14 +7,15 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const { skillPath } = require('./lib/skill-paths');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-phase3-edge-'));
 const workspace = path.join(tempRoot, 'workspace');
 const stateHome = path.join(tempRoot, 'state-home');
 fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
 process.env.HARNESS_STATE_HOME = stateHome;
 
-const { buildRouterContract } = require(path.join(ROOT, 'harness-everything', 'scripts', 'router-contract.js'));
-const { prepareRun } = require(path.join(ROOT, 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+const { buildRouterContract } = require(skillPath('harness-everything', 'scripts', 'router-contract.js'));
+const { prepareRun } = require(skillPath('fable-mode', 'scripts', 'workflow-plan-consumer.js'));
 const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'fable-contracts.js'));
 
 let failed = 0;

@@ -4,9 +4,10 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
+const { skillDirOf, skillPath } = require('./lib/skill-paths');
 const { resolveBinding } = require('../hooks/scripts/lib/binding-resolver');
 const { refreshLoadedBindings, updateStep } = require('../hooks/scripts/lib/workflow-obligations');
-const { activeStageBindings } = require('../skills/workflow/fable-mode/scripts/workflow-plan-consumer');
+const { activeStageBindings } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
 
 function withRoot(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-bindings-'));
@@ -41,7 +42,7 @@ function withArtifact(root, layout, run) {
 
 test('Core skill bindings resolve through the selected source or flat inventory', () => {
   for (const [layout, relative] of [['source', 'development/tdd'], ['flat', 'tdd']]) withRoot(root => {
-    const expected = path.join(addSkill(root, relative, 'tdd'), 'SKILL.md');
+    const expected = fs.realpathSync(path.join(addSkill(root, relative, 'tdd'), 'SKILL.md'));
     withArtifact(root, layout, () => {
       assert.deepEqual(resolveBinding({ id: 'tdd', path: 'tdd/SKILL.md' }, '/missing/workspace'), {
         availability: 'available', file: expected,
@@ -53,11 +54,12 @@ test('Core skill bindings resolve through the selected source or flat inventory'
 test('Core reference binding resolves under its declared owner in both layouts', () => {
   for (const [layout, relative] of [['source', 'workflow/harness-everything'], ['flat', 'harness-everything']]) withRoot(root => {
     const owner = addSkill(root, relative, 'harness-everything', { 'references/triage-and-tiers.md': 'guidance' });
+    const expected = fs.realpathSync(path.join(owner, 'references', 'triage-and-tiers.md'));
     withArtifact(root, layout, () => {
       assert.equal(resolveBinding({
         id: 'review-guidance', owner: 'harness-everything',
         path: 'harness-everything/references/triage-and-tiers.md',
-      }, '/missing/workspace').file, path.join(owner, 'references', 'triage-and-tiers.md'));
+      }, '/missing/workspace').file, expected);
     });
   });
 });
@@ -183,11 +185,11 @@ test('old loaded Fable evidence cannot activate a passed stage or its dependent'
 
 test('the flat Fable public consumer resolves an active required Core binding', () => {
   withRoot(root => {
-    const copy = (source, target) => fs.cpSync(path.join(__dirname, '..', source), path.join(root, target), { recursive: true });
+    const copy = (source, target) => fs.cpSync(source, path.join(root, target), { recursive: true });
     fs.mkdirSync(path.join(root, 'skills'), { recursive: true });
-    copy('skills/workflow/harness-everything', 'skills/harness-everything');
-    copy('skills/workflow/fable-mode', 'skills/fable-mode');
-    copy('skills/development/tdd', 'skills/tdd');
+    copy(skillDirOf('harness-everything'), 'skills/harness-everything');
+    copy(skillDirOf('fable-mode'), 'skills/fable-mode');
+    copy(skillDirOf('tdd'), 'skills/tdd');
     copy('hooks/scripts/lib/binding-resolver.js', 'hooks/scripts/lib/binding-resolver.js');
     copy('scripts/lib/skills.js', 'scripts/lib/skills.js');
     copy('scripts/lib/manifest.js', 'scripts/lib/manifest.js');
@@ -209,7 +211,7 @@ test('the flat Fable public consumer resolves an active required Core binding', 
       });
       const stage = JSON.parse(fs.readFileSync(path.join(run.runRoot, 'contracts/implement.json'), 'utf8'));
       assert.equal(stage.requiredBindings[0].availability, 'available');
-      assert.equal(stage.requiredBindings[0].resolvedPath, path.join(root, 'skills/tdd/SKILL.md'));
+      assert.equal(stage.requiredBindings[0].resolvedPath, fs.realpathSync(path.join(root, 'skills/tdd/SKILL.md')));
     } finally {
       if (previous === undefined) delete process.env.PLUGIN_ROOT;
       else process.env.PLUGIN_ROOT = previous;

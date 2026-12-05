@@ -122,7 +122,12 @@ function resolveBinding(binding, workspaceRoot) {
 function isBindingCurrent(binding, workspaceRoot) {
   if (binding?.status !== 'loaded' || !binding.resolvedPath) return false;
   const current = resolveBinding(binding, workspaceRoot);
-  return current.availability === 'available' && path.resolve(current.file) === path.resolve(binding.resolvedPath);
+  if (current.availability !== 'available') return false;
+  try {
+    return fs.realpathSync.native(current.file) === fs.realpathSync.native(binding.resolvedPath);
+  } catch (_) {
+    return false;
+  }
 }
 
 module.exports = { resolveBinding, isBindingCurrent, packageRoots, selectedArtifact, isPackagedBinding, PACKAGED_BINDING_PATHS, CORE_BINDING_OWNERS };

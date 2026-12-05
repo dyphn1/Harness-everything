@@ -11,6 +11,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const { skillPath, skillDirOf } = require('./lib/skill-paths');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-step-type-registry-'));
 const stateHome = path.join(tempRoot, 'state');
 const fakeHome = path.join(tempRoot, 'home');
@@ -23,7 +24,7 @@ process.env.USERPROFILE = fakeHome;
 delete process.env.CLAUDE_PLUGIN_ROOT;
 delete process.env.PLUGIN_ROOT;
 
-const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
 const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
 const codexPromptAdapter = path.join(ROOT, 'hooks/scripts/codex-user-prompt.js');
 const sourceRegistryFile = path.join(ROOT, 'hooks/scripts/lib/step-types.json');
@@ -71,8 +72,10 @@ function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
 
 function routeSession(sessionId, prompt = FIX_PROMPT, workspace = ROOT, runtimeRoot = ROOT) {
   const payload = { session_id: sessionId, cwd: workspace, prompt };
-  const corePath = runtimeRoot === ROOT ? 'skills/workflow/harness-everything' : 'skills/harness-everything';
-  const routed = run(path.join(runtimeRoot, corePath, 'scripts/kernel-router.js'), [], workspace, payload);
+  const routerPath = runtimeRoot === ROOT
+    ? skillPath('harness-everything', 'scripts/kernel-router.js')
+    : path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js');
+  const routed = run(routerPath, [], workspace, payload);
   const sessionDir = getSessionDir(workspace, sessionId, payload);
   return {
     payload,
@@ -104,12 +107,18 @@ function normalizedPath(value, workspace) {
     { root: path.join(ROOT, 'skills'), label: '/source-skills' },
     { root: ROOT, label: '/source' },
   ];
-  const absolute = path.resolve(value);
+  let absolute = path.resolve(value);
+  try { absolute = fs.realpathSync.native(absolute); } catch (_) { /* retain a logical missing path */ }
   for (const candidate of roots) {
-    const root = path.resolve(candidate.root);
+    let root = path.resolve(candidate.root);
+    try { root = fs.realpathSync.native(root); } catch (_) { /* use the declared root */ }
     const relative = path.relative(root, absolute);
     if (relative === '' || (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))) {
-      const portableRelative = relative.split(/[\\/]+/).filter(Boolean).join('/');
+      const segments = relative.split(/[\\/]+/).filter(Boolean);
+      const logicalSegments = candidate.label === '/source-skills' && segments.length >= 3
+        ? [segments[1], ...segments.slice(2)]
+        : segments;
+      const portableRelative = logicalSegments.join('/');
       return portableRelative ? `${candidate.label}/${portableRelative}` : candidate.label;
     }
   }
@@ -138,14 +147,11 @@ function createRuntimeFixture(name) {
     fs.cpSync(path.join(ROOT, directory), path.join(root, directory), { recursive: true });
   }
   fs.mkdirSync(path.join(root, 'skills'), { recursive: true });
-  for (const [source, id] of [
-    ['skills/workflow/harness-everything', 'harness-everything'],
-    ['skills/workflow/fable-mode', 'fable-mode'],
-    ['skills/workflow/multi-agent-workspace', 'multi-agent-workspace'],
-  ]) fs.cpSync(path.join(ROOT, source), path.join(root, 'skills', id), { recursive: true });
+  for (const id of ['harness-everything', 'fable-mode', 'multi-agent-workspace']) {
+    fs.cpSync(skillDirOf(id), path.join(root, 'skills', id), { recursive: true });
+  }
   for (const skill of ['git-commit', 'security-review', 'tdd', 'verification-loop']) {
-    const source = path.join(ROOT, 'skills', ({ 'git-commit': 'git/git-commit', 'security-review': 'verification/security-review', tdd: 'development/tdd', 'verification-loop': 'verification/verification-loop' })[skill]);
-    if (fs.existsSync(source)) fs.cpSync(source, path.join(root, 'skills', skill), { recursive: true });
+    fs.cpSync(skillDirOf(skill), path.join(root, 'skills', skill), { recursive: true });
   }
   const workspace = path.join(tempRoot, `${name}-workspace`);
   fs.mkdirSync(workspace, { recursive: true });
@@ -854,12 +860,12 @@ checkCase('registered code-review optional binding activates review steps from s
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'objective checks pass' },
   ];
   for (const leg of [
-    { root: ROOT, sessionId: 'code-review-source-root', expected: path.join(ROOT, 'code-review', 'SKILL.md') },
+    { root: ROOT, sessionId: 'code-review-source-root', expected: skillPath('code-review', 'SKILL.md') },
     { root: path.join(tempRoot, 'code-review-packaged-root'), sessionId: 'code-review-packaged-root', expected: path.join(tempRoot, 'code-review-packaged-root', 'skills', 'code-review', 'SKILL.md') },
   ]) {
     if (leg.root !== ROOT) {
       fs.mkdirSync(leg.root, { recursive: true });
-      for (const directory of ['hooks', 'harness-everything', 'scripts', 'fable-mode']) {
+      for (const directory of ['hooks', 'scripts']) {
         fs.cpSync(path.join(ROOT, directory), path.join(leg.root, directory), { recursive: true });
       }
       fs.cpSync(path.join(packageRoot, 'skills'), path.join(leg.root, 'skills'), { recursive: true });
