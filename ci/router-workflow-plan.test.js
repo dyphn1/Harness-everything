@@ -20,15 +20,15 @@ function spawnSync(command, args, options = {}) {
 }
 
 const ROOT = path.resolve(__dirname, '..');
-const tierRouter = path.join(ROOT, 'harness-everything', 'scripts', 'tier-router.js');
-const kernelRouter = path.join(ROOT, 'harness-everything', 'scripts', 'kernel-router.js');
+const tierRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'tier-router.js');
+const kernelRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'kernel-router.js');
 const {
   ITERATIVE_MAX_ITERATIONS,
   WORKFLOW_MAX_REVISION_ROUNDS,
   FABLE_MAX_REPLANS,
   FABLE_MAX_WORKERS,
   validateRouterContract,
-} = require(path.join(ROOT, 'harness-everything', 'scripts', 'router-contract.js'));
+} = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'router-contract.js'));
 const { splitProfileLookupClauses } = require(tierRouter);
 let failed = 0;
 
@@ -624,8 +624,8 @@ check(retainedBeforeNotification.workflow === fs.readFileSync(retainedWorkflowPa
 fs.rmSync(retainedStateHome, { recursive: true, force: true });
 
 for (const schemaPath of [
-  'harness-everything/schemas/router-task-shape.schema.json',
-  'harness-everything/schemas/router-workflow-plan.schema.json',
+  'skills/workflow/harness-everything/schemas/router-task-shape.schema.json',
+  'skills/workflow/harness-everything/schemas/router-workflow-plan.schema.json',
 ]) {
   try {
     const schema = JSON.parse(fs.readFileSync(path.join(ROOT, schemaPath), 'utf8'));

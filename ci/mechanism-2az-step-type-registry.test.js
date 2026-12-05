@@ -23,7 +23,7 @@ process.env.USERPROFILE = fakeHome;
 delete process.env.CLAUDE_PLUGIN_ROOT;
 delete process.env.PLUGIN_ROOT;
 
-const kernel = path.join(ROOT, 'harness-everything/scripts/kernel-router.js');
+const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
 const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
 const codexPromptAdapter = path.join(ROOT, 'hooks/scripts/codex-user-prompt.js');
 const sourceRegistryFile = path.join(ROOT, 'hooks/scripts/lib/step-types.json');
@@ -50,11 +50,20 @@ function checkCase(name, runCase) {
 }
 
 function run(script, args = [], workspace = ROOT, input = null) {
+  let pluginRoot;
+  const scriptPath = path.resolve(script);
+  if (scriptPath.startsWith(tempRoot + path.sep)) {
+    let cursor = path.dirname(scriptPath);
+    while (cursor.startsWith(tempRoot + path.sep) && cursor !== tempRoot) {
+      if (fs.existsSync(path.join(cursor, 'hooks/scripts/lib/binding-resolver.js'))) { pluginRoot = cursor; break; }
+      cursor = path.dirname(cursor);
+    }
+  }
   return spawnSync(process.execPath, [script, ...args], {
     cwd: workspace,
     encoding: 'utf8',
     input: input === null ? undefined : JSON.stringify(input),
-    env: { ...process.env, HARNESS_STATE_HOME: stateHome, HARNESS_WORKSPACE_ROOT: workspace, HOME: fakeHome, USERPROFILE: fakeHome },
+    env: { ...process.env, ...(pluginRoot ? { PLUGIN_ROOT: pluginRoot } : {}), HARNESS_STATE_HOME: stateHome, HARNESS_WORKSPACE_ROOT: workspace, HOME: fakeHome, USERPROFILE: fakeHome },
   });
 }
 
@@ -62,7 +71,8 @@ function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
 
 function routeSession(sessionId, prompt = FIX_PROMPT, workspace = ROOT, runtimeRoot = ROOT) {
   const payload = { session_id: sessionId, cwd: workspace, prompt };
-  const routed = run(path.join(runtimeRoot, 'harness-everything/scripts/kernel-router.js'), [], workspace, payload);
+  const corePath = runtimeRoot === ROOT ? 'skills/workflow/harness-everything' : 'skills/harness-everything';
+  const routed = run(path.join(runtimeRoot, corePath, 'scripts/kernel-router.js'), [], workspace, payload);
   const sessionDir = getSessionDir(workspace, sessionId, payload);
   return {
     payload,
@@ -124,12 +134,18 @@ function frozenObligation(value, workspace) {
 function createRuntimeFixture(name) {
   const root = path.join(tempRoot, name);
   fs.mkdirSync(root, { recursive: true });
-  for (const directory of ['hooks', 'harness-everything', 'scripts', 'fable-mode']) {
+  for (const directory of ['hooks', 'scripts']) {
     fs.cpSync(path.join(ROOT, directory), path.join(root, directory), { recursive: true });
   }
+  fs.mkdirSync(path.join(root, 'skills'), { recursive: true });
+  for (const [source, id] of [
+    ['skills/workflow/harness-everything', 'harness-everything'],
+    ['skills/workflow/fable-mode', 'fable-mode'],
+    ['skills/workflow/multi-agent-workspace', 'multi-agent-workspace'],
+  ]) fs.cpSync(path.join(ROOT, source), path.join(root, 'skills', id), { recursive: true });
   for (const skill of ['git-commit', 'security-review', 'tdd', 'verification-loop']) {
-    const source = path.join(ROOT, skill);
-    if (fs.existsSync(source)) fs.cpSync(source, path.join(root, skill), { recursive: true });
+    const source = path.join(ROOT, 'skills', ({ 'git-commit': 'git/git-commit', 'security-review': 'verification/security-review', tdd: 'development/tdd', 'verification-loop': 'verification/verification-loop' })[skill]);
+    if (fs.existsSync(source)) fs.cpSync(source, path.join(root, 'skills', skill), { recursive: true });
   }
   const workspace = path.join(tempRoot, `${name}-workspace`);
   fs.mkdirSync(workspace, { recursive: true });
@@ -137,7 +153,7 @@ function createRuntimeFixture(name) {
     root,
     workspace,
     registryFile: path.join(root, 'hooks/scripts/lib/step-types.json'),
-    kernel: path.join(root, 'harness-everything/scripts/kernel-router.js'),
+    kernel: path.join(root, 'skills/harness-everything/scripts/kernel-router.js'),
     controller: path.join(root, 'hooks/scripts/workflow-disposition.js'),
     stopGate: path.join(root, 'hooks/scripts/workflow-stop-gate.js'),
     codexAdapter: path.join(root, 'hooks/scripts/codex-user-prompt.js'),
@@ -401,7 +417,7 @@ function plannedFableSession(fixture, sessionId, requirements, strategy) {
 }
 
 function createFableRun(fixture, sessionId) {
-  const { prepareRun } = require(path.join(fixture.root, 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+  const { prepareRun } = require(path.join(fixture.root, 'skills/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
   fs.mkdirSync(path.join(fixture.workspace, 'tdd'), { recursive: true });
   fs.writeFileSync(path.join(fixture.workspace, 'tdd', 'SKILL.md'), '# TDD\n');
   const workflowId = `workflow-${sessionId}`;

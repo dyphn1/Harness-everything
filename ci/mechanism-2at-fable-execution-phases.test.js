@@ -5,11 +5,11 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const skill = fs.readFileSync(path.join(ROOT, 'fable-mode/SKILL.md'), 'utf8');
+const skill = fs.readFileSync(path.join(ROOT, 'skills/workflow/fable-mode/SKILL.md'), 'utf8');
 const packagedSkill = fs.readFileSync(path.join(ROOT, 'plugins/harness-everything/skills/fable-mode/SKILL.md'), 'utf8');
-const guide = fs.readFileSync(path.join(ROOT, 'fable-mode/references/execution-phases.md'), 'utf8');
+const guide = fs.readFileSync(path.join(ROOT, 'skills/workflow/fable-mode/references/execution-phases.md'), 'utf8');
 const packagedGuide = fs.readFileSync(path.join(ROOT, 'plugins/harness-everything/skills/fable-mode/references/execution-phases.md'), 'utf8');
-const contract = fs.readFileSync(path.join(ROOT, 'fable-mode/CONTRACT-FORMAT.md'), 'utf8');
+const contract = fs.readFileSync(path.join(ROOT, 'skills/workflow/fable-mode/CONTRACT-FORMAT.md'), 'utf8');
 const activeStart = guide.indexOf('## Active workflow');
 const recoveryStart = guide.indexOf('## Blocked recovery');
 const legacyStart = guide.indexOf('## Legacy/manual fallback');

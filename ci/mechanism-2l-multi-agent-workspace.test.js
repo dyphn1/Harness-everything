@@ -6,16 +6,16 @@ const helper = require('./test-helper');
 console.log('\n[2l] Multi-agent workspace integration...');
 
 const root = path.resolve(__dirname, '..');
-const scaffold = path.join(root, 'multi-agent-workspace', 'scripts', 'scaffold.js');
-const indexer = path.join(root, 'multi-agent-workspace', 'scripts', 'index_memory.js');
-const { getRuntimeRoot, resolveProjectDocs } = require('../multi-agent-workspace/scripts/project-docs-resolver');
+const scaffold = path.join(root, 'skills/workflow/multi-agent-workspace', 'scripts', 'scaffold.js');
+const indexer = path.join(root, 'skills/workflow/multi-agent-workspace', 'scripts', 'index_memory.js');
+const { getRuntimeRoot, resolveProjectDocs } = require('../skills/workflow/multi-agent-workspace/scripts/project-docs-resolver');
 const fixture = path.join(__dirname, 'fixtures', 'agency-agents');
 const stateHome = helper.tempDir('.mechanism-test-multi-agent-state');
 fs.mkdirSync(stateHome, { recursive: true });
 process.env.HARNESS_STATE_HOME = stateHome;
 
-const workspaceSkill = fs.readFileSync(path.join(root, 'multi-agent-workspace', 'SKILL.md'), 'utf8');
-const grillPlaybook = fs.readFileSync(path.join(root, 'grill-with-docs', 'references', 'session-playbook.md'), 'utf8');
+const workspaceSkill = fs.readFileSync(path.join(root, 'skills/workflow/multi-agent-workspace', 'SKILL.md'), 'utf8');
+const grillPlaybook = fs.readFileSync(path.join(root, 'skills/documentation/grill-with-docs', 'references', 'session-playbook.md'), 'utf8');
 helper.check(
   '2l. skill contract names global runtime and resolved document writes',
   workspaceSkill.includes('| **State Mutations** |') && workspaceSkill.includes('global workspace-keyed Harness state home') &&
@@ -207,7 +207,7 @@ helper.check(
   linkedLegacyRun.stderr || linkedLegacyRun.stdout
 );
 
-const routerPath = path.join(root, 'multi-agent-workspace', 'templates', 'AGENTS.md');
+const routerPath = path.join(root, 'skills/workflow/multi-agent-workspace', 'templates', 'AGENTS.md');
 const runtimeRouter = path.join(getRuntimeRoot(fallback), 'AGENTS.md');
 const router = fs.existsSync(runtimeRouter) ? fs.readFileSync(runtimeRouter, 'utf8') : '';
 helper.check(

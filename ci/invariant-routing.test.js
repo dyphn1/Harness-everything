@@ -14,7 +14,7 @@ const ROOT=path.resolve(__dirname,'..');let failed=0;
 function check(c,m){if(c)console.log('  PASS '+m);else{console.error('  FAIL '+m);failed++;}}
 function read(p){return fs.readFileSync(path.join(ROOT,p),'utf8');}
 console.log('=== Semantic Contract-Strength Routing Contract ===');
-const kernel=path.join(ROOT,'harness-everything/scripts/kernel-router.js');
+const kernel=path.join(ROOT,'skills/workflow/harness-everything/scripts/kernel-router.js');
 function runKernel(prompt, {systemOneMode='off'}={}){
  return spawnSync(process.execPath,[kernel,prompt],{cwd:ROOT,encoding:'utf8',systemOneMode});
 }
@@ -42,7 +42,7 @@ check(plan.requiredInvariants?.includes('objective-verification'),'iterative wor
 check(!tier2.stdout.includes('MUST stop micro-retrying after 3 same-signature failures'),'emitted prompt omits the Rule-of-3 invariant text');
 check(!tier2.stdout.includes('Rule-of-3 zoom-out'),'emitted prompt omits the forced-reflection boundary');
 check(tier2.stdout.includes('explicit user/host permission boundaries'),'emitted prompt retains the permission boundary');
-const kernelSource=read('harness-everything/scripts/kernel-router.js');
+const kernelSource=read('skills/workflow/harness-everything/scripts/kernel-router.js');
 check(/hardBoundaries:\s*\['user-host-permission'\]/.test(kernelSource),'machine-readable hardBoundaries retain only the permission boundary');
 check(tier2.stdout.includes('loop-awareness:'),'iterative work exposes loop-awareness instead of a hard budget');
 check(tier2.stdout.includes('ACTIVE-STEP KNOWLEDGE BINDINGS (MUST)'),'active-step binding resolution is explicitly mandatory');
@@ -71,18 +71,18 @@ check(tier3.stdout.includes('isolated-worktree-before-mutation'),'Tier 3 keeps t
 check(!tier3.stdout.includes('using-git-worktrees/SKILL.md'),'Tier 3 does not push a global worktree skill path');
 check(tier3.stdout.includes('Tier 3 / Fable broad mutation MUST resolve isolation'),'Tier 3 requires an isolation disposition without a hard lock');
 
-const hs=read('harness-everything/SKILL.md');
+const hs=read('skills/workflow/harness-everything/SKILL.md');
 check(/required obligations are MUST; tactics MAY adapt/i.test(hs),'Harness skill separates required obligations from adaptable tactics');
 check(/only explicit user\/host permission boundaries may block/i.test(hs)&&!/Rule-of-3|after 3 same-signature failures/i.test(hs),'Harness skill retains permission boundaries without recurrence blocking');
 check(/Surface status \(MUST\).*Harness Status/i.test(hs)&&/Read \/ Evidence/i.test(hs),'Harness skill requires the readable unified user-visible status');
 check(read('plugins/harness-everything/skills/harness-everything/SKILL.md')===hs,'Harness skill mirror matches');
 
-const wt=read('using-git-worktrees/SKILL.md');
+const wt=read('skills/git/using-git-worktrees/SKILL.md');
 check(/Tier 3 \/ Fable \(MUST resolve\)/i.test(wt)&&/explicit degraded fallback/i.test(wt),'worktree skill requires isolation disposition but permits degraded fallback');
 check(!/Creation\/entry failure => `BLOCKED`/i.test(wt),'worktree creation failure is not a cognitive blocked state');
 check(read('plugins/harness-everything/skills/using-git-worktrees/SKILL.md')===wt,'worktree skill mirror matches');
 
-const triage=read('harness-everything/references/triage-and-tiers.md');
+const triage=read('skills/workflow/harness-everything/references/triage-and-tiers.md');
 check(/Contract-first lifecycle/i.test(triage),'triage reference uses contract-first policy');
 check(/User-visible status contract/i.test(triage)&&/Harness Status/i.test(triage)&&/MUST/i.test(triage),'triage defines the mandatory unified status contract');
 check(read('plugins/harness-everything/skills/harness-everything/references/triage-and-tiers.md')===triage,'triage mirror matches');
@@ -119,19 +119,19 @@ check(/Selected workflow is a semantic contract/i.test(agents),'repository agent
 check(/User-visible Harness Status is mandatory/i.test(agents)&&/### 🚦 Harness Status/i.test(agents)&&/nested evidence bullets/i.test(agents),'repository agent contract requires readable unified user-visible status');
 check(/Tier-3\/Fable isolation disposition is mandatory/i.test(agents)&&/degraded fallback/i.test(agents),'repository worktree rule requires disposition without hard lock');
 
-const architectureSkill=read('improve-codebase-architecture/SKILL.md');
+const architectureSkill=read('skills/design/improve-codebase-architecture/SKILL.md');
 check(/first meaningful signal/i.test(architectureSkill)&&/productive iteration may continue/i.test(architectureSkill),'architecture skill allows voluntary reassessment and productive iteration');
 check(!/(?:3 same-signature failures.*(?:rollback|zoom-out)|>3 cascading errors)/i.test(architectureSkill),'architecture skill has no count-triggered rollback or zoom-out');
 check(read('plugins/harness-everything/skills/improve-codebase-architecture/SKILL.md')===architectureSkill,'architecture skill mirror matches');
 
-const envSkill=read('environment-detection/SKILL.md');
+const envSkill=read('skills/workflow/environment-detection/SKILL.md');
 check(/semantic \*\*MUST\*\*/i.test(envSkill)&&/environment-sensitive/i.test(envSkill),'environment discovery is a conditional semantic MUST');
 check(read('plugins/harness-everything/skills/environment-detection/SKILL.md')===envSkill,'environment skill mirror matches');
 
 const countTriggeredZoomOut = /\b(?:3|three)\b[^.\n;]{0,100}\b(?:zoom-out|circuit breaker)\b|\b(?:zoom-out|circuit breaker)\b[^.\n;]{0,100}\b(?:3|three)\b/i;
 for (const [source, mirror] of [
-  ['tdd/SKILL.md', 'plugins/harness-everything/skills/tdd/SKILL.md'],
-  ['environment-detection/references/shell-syntax-rules.md', 'plugins/harness-everything/skills/environment-detection/references/shell-syntax-rules.md'],
+  ['skills/development/tdd/SKILL.md', 'plugins/harness-everything/skills/tdd/SKILL.md'],
+  ['skills/workflow/environment-detection/references/shell-syntax-rules.md', 'plugins/harness-everything/skills/environment-detection/references/shell-syntax-rules.md'],
 ]) {
   const text = read(source);
   check(!countTriggeredZoomOut.test(text), source + ' has no count-triggered zoom-out instruction');
@@ -140,7 +140,7 @@ for (const [source, mirror] of [
   check(text === read(mirror), source + ' packaged mirror matches byte for byte');
 }
 
-const commitSkill=read('git-commit/SKILL.md');
+const commitSkill=read('skills/git/git-commit/SKILL.md');
 check(/MUST.*git diff --cached/i.test(commitSkill)&&/SHOULD.*split/i.test(commitSkill),'commit skill separates staged-diff MUST from split SHOULD');
 check(read('plugins/harness-everything/skills/git-commit/SKILL.md')===commitSkill,'git-commit skill mirror matches');
 

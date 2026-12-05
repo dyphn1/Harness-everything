@@ -1,26 +1,88 @@
 'use strict';
 
-// Resolves a declared step/stage binding to a real, readable file. A binding
-// path is availability evidence only after it resolves under the workspace or
-// an installed Harness skill root; path syntax alone proves nothing.
 const fs = require('fs');
 const path = require('path');
 
-function loadGeneratedSkills() {
-  const file = path.resolve(__dirname, '..', '..', '..', 'scripts', 'lib', 'generated-skills.js');
-  return fs.existsSync(file) ? require(file) : null;
+function skillInventory() {
+  const packageRoot = path.resolve(__dirname, '..', '..', '..');
+  return require(path.join(packageRoot, 'scripts', 'lib', 'skills'));
 }
 
-// Source checkout and Claude plugin keep skills at the package root; the
-// Codex plugin keeps them under skills/. Host-provided plugin roots win.
-function packageRoots() {
-  const packageRoot = path.resolve(__dirname, '..', '..', '..');
-  const roots = [];
-  for (const root of [process.env.CLAUDE_PLUGIN_ROOT, process.env.PLUGIN_ROOT, packageRoot]) {
-    if (!root) continue;
-    roots.push(path.resolve(root), path.resolve(root, 'skills'));
+// These paths are portable binding identities. The selected artifact's
+// inventory supplies the physical family/flat directory at resolution time.
+const PACKAGED_BINDING_PATHS = Object.freeze({
+  tdd: 'tdd/SKILL.md',
+  'verification-loop': 'verification-loop/SKILL.md',
+  'git-commit': 'git-commit/SKILL.md',
+  'security-review': 'security-review/SKILL.md',
+  'code-review': 'code-review/SKILL.md',
+  'review-guidance': 'harness-everything/references/triage-and-tiers.md',
+});
+
+const CORE_BINDING_OWNERS = Object.freeze({
+  tdd: 'tdd',
+  'verification-loop': 'verification-loop',
+  'git-commit': 'git-commit',
+  'security-review': 'security-review',
+  'code-review': 'code-review',
+  'review-guidance': 'harness-everything',
+});
+
+function selectedArtifact() {
+  if (process.env.CLAUDE_PLUGIN_ROOT) {
+    return { root: path.resolve(process.env.CLAUDE_PLUGIN_ROOT), layout: 'source' };
   }
-  return [...new Set(roots)];
+  if (process.env.PLUGIN_ROOT) {
+    return { root: path.resolve(process.env.PLUGIN_ROOT), layout: 'flat' };
+  }
+  const root = path.resolve(__dirname, '..', '..', '..');
+  // The package path is fixed by the shipped artifact contract: generated
+  // plugin copies live under plugins/harness-everything and are flat.
+  const flatPackage = path.basename(root) === 'harness-everything' && path.basename(path.dirname(root)) === 'plugins';
+  return { root, layout: flatPackage ? 'flat' : 'source' };
+}
+
+function packageRoots() {
+  const { root } = selectedArtifact();
+  return [root];
+}
+
+function readableContainedFile(root, file) {
+  try {
+    const rootReal = fs.realpathSync.native(root);
+    const fileStat = fs.lstatSync(file);
+    if (!fileStat.isFile()) return false;
+    const fileReal = fs.realpathSync.native(file);
+    const relative = path.relative(rootReal, fileReal);
+    if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false;
+    fs.accessSync(fileReal, fs.constants.R_OK);
+    return fileReal;
+  } catch (_) {
+    return false;
+  }
+}
+
+function coreBinding(binding) {
+  const owner = CORE_BINDING_OWNERS[binding.id];
+  if (!owner) return null;
+  if (binding.owner !== undefined && binding.owner !== owner) return { invalid: true };
+  if (binding.path !== undefined && binding.path !== null && binding.path !== PACKAGED_BINDING_PATHS[binding.id]) {
+    return { invalid: true };
+  }
+  return { owner, identityPath: PACKAGED_BINDING_PATHS[binding.id] };
+}
+
+function resolveCoreBinding(binding, artifact) {
+  const spec = coreBinding(binding);
+  if (!spec || spec.invalid) return { availability: 'missing', file: null };
+  const { skillDir } = skillInventory();
+  const registration = skillDir(artifact.root, spec.owner, { layout: artifact.layout });
+  if (registration.status !== 'present') return { availability: 'missing', file: null };
+  const relativeFile = binding.id === 'review-guidance'
+    ? path.join(registration.dir, 'references', 'triage-and-tiers.md')
+    : path.join(registration.dir, 'SKILL.md');
+  const file = readableContainedFile(artifact.root, relativeFile);
+  return file ? { availability: 'available', file } : { availability: 'missing', file: null };
 }
 
 function readableFile(file) {
@@ -33,45 +95,34 @@ function readableFile(file) {
   }
 }
 
-// Registered Harness bindings and the path each one loads.
-const PACKAGED_BINDING_PATHS = {
-  tdd: 'tdd/SKILL.md',
-  'verification-loop': 'verification-loop/SKILL.md',
-  'git-commit': 'git-commit/SKILL.md',
-  'security-review': 'security-review/SKILL.md',
-  'review-guidance': 'harness-everything/references/triage-and-tiers.md',
-  'code-review': 'code-review/SKILL.md',
-};
-const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
-// Only a recognized Harness binding may search installation roots: a
-// registered id at its registered path, or a skill id naming its own
-// `<id>/SKILL.md`. Any other path is a workspace reference and must never
-// resolve to an unrelated file that happens to exist in the Harness package.
 function isPackagedBinding(binding) {
-  if (!binding.path) return false;
-  if (PACKAGED_BINDING_PATHS[binding.id]) return PACKAGED_BINDING_PATHS[binding.id] === binding.path;
-  return SKILL_ID.test(binding.id || '') && binding.path === `${binding.id}/SKILL.md`;
+  return !!coreBinding(binding) && !coreBinding(binding).invalid;
 }
 
-// Returns { availability, file }: `available` with an absolute readable file,
-// `missing` when a declared path resolves nowhere, or `unknown` when neither a
-// path nor a registered generated skill names a location.
+// A Core id is resolved only inside one admitted artifact. User/workspace
+// bindings retain their existing workspace-only path and generated-skill flow.
 function resolveBinding(binding, workspaceRoot) {
-  const roots = isPackagedBinding(binding) ? [...packageRoots(), workspaceRoot] : [workspaceRoot];
+  const core = coreBinding(binding);
+  if (core) return resolveCoreBinding(binding, selectedArtifact());
   if (binding.path) {
-    for (const root of roots.filter(Boolean)) {
-      const file = path.resolve(root, binding.path);
-      if (readableFile(file)) return { availability: 'available', file };
-    }
-    return { availability: 'missing', file: null };
+    const file = workspaceRoot && path.resolve(workspaceRoot, binding.path);
+    return file && readableFile(file) ? { availability: 'available', file } : { availability: 'missing', file: null };
   }
-  const generated = loadGeneratedSkills()?.findGeneratedSkill(binding.id, workspaceRoot);
-  if (generated) {
-    const file = path.join(generated.dirPath, 'SKILL.md');
-    return readableFile(file) ? { availability: 'available', file } : { availability: 'missing', file: null };
+  const generatedFile = path.resolve(__dirname, '..', '..', '..', 'scripts', 'lib', 'generated-skills.js');
+  if (fs.existsSync(generatedFile)) {
+    const generated = require(generatedFile).findGeneratedSkill(binding.id, workspaceRoot);
+    if (generated) {
+      const file = path.join(generated.dirPath, 'SKILL.md');
+      return readableFile(file) ? { availability: 'available', file } : { availability: 'missing', file: null };
+    }
   }
   return { availability: 'unknown', file: null };
 }
 
-module.exports = { resolveBinding, packageRoots, isPackagedBinding, PACKAGED_BINDING_PATHS };
+function isBindingCurrent(binding, workspaceRoot) {
+  if (binding?.status !== 'loaded' || !binding.resolvedPath) return false;
+  const current = resolveBinding(binding, workspaceRoot);
+  return current.availability === 'available' && path.resolve(current.file) === path.resolve(binding.resolvedPath);
+}
+
+module.exports = { resolveBinding, isBindingCurrent, packageRoots, selectedArtifact, isPackagedBinding, PACKAGED_BINDING_PATHS, CORE_BINDING_OWNERS };

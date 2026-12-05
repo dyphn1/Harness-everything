@@ -8,8 +8,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const SELF_HEAL = path.join(ROOT, 'harness-everything', 'scripts', 'self-heal.js');
-const SKILL = path.join(ROOT, 'environment-detection', 'SKILL.md');
+const SELF_HEAL = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'self-heal.js');
+const SKILL = path.join(ROOT, 'skills/workflow/environment-detection', 'SKILL.md');
 const OPENCODE = path.join(ROOT, 'opencode-plugin', 'index.mjs');
 
 function write(root, relative, content) {
@@ -74,7 +74,7 @@ try {
   assert.strictEqual(audit.status, 0, `read-only audit failed:\n${audit.stdout}\n${audit.stderr}`);
   assert.strictEqual(treeDigest(workspace), beforeAudit, '--check changed the workspace');
   for (const label of ['Claude Code hooks', 'Cursor rules', 'Copilot instructions', 'Codex instructions', 'Continue.dev rules', 'Hermes Agent instructions']) {
-    assert.ok(audit.stdout.includes(label), `audit omitted ${label}`);
+    assert.ok(audit.stdout.includes(label), `audit omitted ${label}:\n${audit.stdout}\n${audit.stderr}`);
   }
 
   // Explicit repair remains available, preserves user-owned content, and is

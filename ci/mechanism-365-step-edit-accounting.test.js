@@ -61,7 +61,7 @@ function startContext(runtimeRoot, packaged) {
 
   const kernel = packaged
     ? path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js')
-    : path.join(runtimeRoot, 'harness-everything/scripts/kernel-router.js');
+    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/kernel-router.js');
   const controller = path.join(runtimeRoot, 'hooks/scripts/workflow-disposition.js');
   const sessionId = `pm2-365-${label}`;
   const routePayload = {
@@ -189,7 +189,7 @@ function nonStepEscapeControl(context, runtimeRoot, packaged) {
   const sessionId = context.sessionId + '-fable';
   const kernel = packaged
     ? path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js')
-    : path.join(runtimeRoot, 'harness-everything/scripts/kernel-router.js');
+    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/kernel-router.js');
   const payload = {
     hook_event_name: 'UserPromptSubmit',
     session_id: sessionId,
@@ -223,7 +223,7 @@ function nonStepEscapeControl(context, runtimeRoot, packaged) {
 
   const consumerPath = path.join(runtimeRoot, packaged
     ? 'skills/fable-mode/scripts/workflow-plan-consumer.js'
-    : 'fable-mode/scripts/workflow-plan-consumer.js');
+    : 'skills/workflow/fable-mode/scripts/workflow-plan-consumer.js');
   const consumer = require(consumerPath);
   const workflow = JSON.parse(fs.readFileSync(path.join(sessionDir, 'workflow-run.json'), 'utf8'));
   const runRoot = path.join(consumer.getWorkspaceStateRoot(context.repo), 'fable-runs', workflow.runId);

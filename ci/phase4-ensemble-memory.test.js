@@ -7,27 +7,27 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const kernelRouter = path.join(ROOT, 'harness-everything', 'scripts', 'kernel-router.js');
-const persistMemoryScript = path.join(ROOT, 'self-evolve', 'scripts', 'persist-memory.js');
+const kernelRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'kernel-router.js');
+const persistMemoryScript = path.join(ROOT, 'skills/learning/self-evolve', 'scripts', 'persist-memory.js');
 const {
   buildRouterContract,
-} = require(path.join(ROOT, 'harness-everything', 'scripts', 'router-contract.js'));
+} = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'router-contract.js'));
 const {
   ENSEMBLE_MAX_CANDIDATES,
   applyEnsemblePolicy,
   detectEnsembleTaskSignals,
-} = require(path.join(ROOT, 'harness-everything', 'scripts', 'ensemble-policy.js'));
+} = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'ensemble-policy.js'));
 const {
   prepareRun,
-} = require(path.join(ROOT, 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+} = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
 const {
   retrieveMemoryRecords,
-} = require(path.join(ROOT, 'multi-agent-workspace', 'scripts', 'index_memory.js'));
+} = require(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'scripts', 'index_memory.js'));
 const {
   pairedEvidenceAllowsImprovementClaim,
   synthesizeEnsemble,
   writeCorrelatedEvidence,
-} = require(path.join(ROOT, 'fable-mode', 'scripts', 'ensemble-review.js'));
+} = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'ensemble-review.js'));
 
 let failed = 0;
 function check(condition, message, detail = '') {
@@ -408,12 +408,12 @@ try {
 }
 
 const parityPairs = [
-  ['harness-everything/scripts/ensemble-policy.js', 'plugins/harness-everything/skills/harness-everything/scripts/ensemble-policy.js'],
-  ['harness-everything/scripts/kernel-router.js', 'plugins/harness-everything/skills/harness-everything/scripts/kernel-router.js'],
-  ['harness-everything/schemas/router-workflow-plan.schema.json', 'plugins/harness-everything/skills/harness-everything/schemas/router-workflow-plan.schema.json'],
-  ['fable-mode/scripts/ensemble-review.js', 'plugins/harness-everything/skills/fable-mode/scripts/ensemble-review.js'],
-  ['self-evolve/scripts/persist-memory.js', 'plugins/harness-everything/skills/self-evolve/scripts/persist-memory.js'],
-  ['multi-agent-workspace/scripts/index_memory.js', 'plugins/harness-everything/skills/multi-agent-workspace/scripts/index_memory.js'],
+  ['skills/workflow/harness-everything/scripts/ensemble-policy.js', 'plugins/harness-everything/skills/harness-everything/scripts/ensemble-policy.js'],
+  ['skills/workflow/harness-everything/scripts/kernel-router.js', 'plugins/harness-everything/skills/harness-everything/scripts/kernel-router.js'],
+  ['skills/workflow/harness-everything/schemas/router-workflow-plan.schema.json', 'plugins/harness-everything/skills/harness-everything/schemas/router-workflow-plan.schema.json'],
+  ['skills/workflow/fable-mode/scripts/ensemble-review.js', 'plugins/harness-everything/skills/fable-mode/scripts/ensemble-review.js'],
+  ['skills/learning/self-evolve/scripts/persist-memory.js', 'plugins/harness-everything/skills/self-evolve/scripts/persist-memory.js'],
+  ['skills/workflow/multi-agent-workspace/scripts/index_memory.js', 'plugins/harness-everything/skills/multi-agent-workspace/scripts/index_memory.js'],
 ];
 for (const [canonical, mirror] of parityPairs) {
   const left = fs.readFileSync(path.join(ROOT, canonical), 'utf8');
