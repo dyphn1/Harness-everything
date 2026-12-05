@@ -38,12 +38,19 @@ function makeFixture(layout, withRouter = true, name = layout) {
   fs.mkdirSync(path.join(hookDir, 'lib'), { recursive: true });
   fs.mkdirSync(path.join(fixtureRoot, 'scripts', 'lib'), { recursive: true });
   fs.mkdirSync(routerDir, { recursive: true });
-  fs.mkdirSync(path.join(fixtureRoot, layout === 'flat' ? '.codex-plugin' : '.claude-plugin'), { recursive: true });
-  fs.writeFileSync(path.join(fixtureRoot, layout === 'flat' ? '.codex-plugin' : '.claude-plugin', 'plugin.json'), '{}');
+  const pluginMarker = path.join(fixtureRoot, layout === 'flat' ? '.codex-plugin' : '.claude-plugin', 'plugin.json');
+  fs.mkdirSync(path.dirname(pluginMarker), { recursive: true });
+  fs.writeFileSync(pluginMarker, JSON.stringify({ name: 'harness-everything' }));
+  if (layout === 'source') {
+    fs.writeFileSync(path.join(fixtureRoot, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
+  }
+  if (layout === 'flat') {
+    fs.writeFileSync(path.join(fixtureRoot, 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+  }
   fs.writeFileSync(path.join(coreDir, 'SKILL.md'), '---\nname: harness-everything\n---\nCore fixture.\n');
   fs.copyFileSync(SOURCE_HOOK, fixtureHook);
   fs.copyFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'), path.join(hookDir, 'lib', 'binding-resolver.js'));
-  for (const file of ['skills.js', 'manifest.js', 'packaging-noise.js']) {
+  for (const file of ['skills.js', 'manifest.js', 'packaging-noise.js', 'skill-root.js']) {
     fs.copyFileSync(path.join(SOURCE_SKILLS_LIB, file), path.join(fixtureRoot, 'scripts', 'lib', file));
   }
   if (withRouter) fs.writeFileSync(path.join(routerDir, 'kernel-router.js'), [
@@ -100,13 +107,43 @@ for (const layout of ['source', 'flat']) {
       const marker = fs.readFileSync(markerFile, 'utf8');
       check(marker === inputText, `${layout} ${testCase.name}: router received the original payload unchanged`);
     }
-    assert.deepStrictEqual(JSON.parse(result.stdout), {
-      hookSpecificOutput: {
-        hookEventName: 'UserPromptSubmit',
-        additionalContext: '[Tier Routing Pre-check] STUB_ROUTER_MARKER',
-      },
-    }, `${layout} ${testCase.name}: bracketed router output reaches the host as valid hook JSON`);
+    check(typeof result.stdout === 'string' && result.stdout.trim().length > 0,
+      `${layout} ${testCase.name}: router output reaches the host`);
+    if (typeof result.stdout === 'string' && result.stdout.trim()) {
+      let output;
+      try { output = JSON.parse(result.stdout); }
+      catch (error) {
+        check(false, `${layout} ${testCase.name}: bracketed router output reaches the host as valid hook JSON (${error.message})`);
+      }
+      if (output) {
+        assert.deepStrictEqual(output, {
+          hookSpecificOutput: {
+            hookEventName: 'UserPromptSubmit',
+            additionalContext: '[Tier Routing Pre-check] STUB_ROUTER_MARKER',
+          },
+        }, `${layout} ${testCase.name}: bracketed router output reaches the host as valid hook JSON`);
+      }
+    }
   }
+}
+
+// A source-shaped selected artifact with only its plugin marker invalid must
+// fail closed even though its router file is otherwise valid.
+{
+  const selected = makeFixture('source', true, 'selected-invalid-marker-source');
+  fs.writeFileSync(path.join(selected.fixtureRoot, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'other-package' }));
+  const markerFile = path.join(tempRoot, 'router-marker-invalid-selected.txt');
+  const input = JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'hello' });
+  const result = spawnSync(process.execPath, [selected.fixtureHook], {
+    cwd: selected.fixtureRoot,
+    env: { ...process.env, STUB_ROUTER_MARKER: markerFile },
+    input,
+    encoding: 'utf8',
+    timeout: 20000,
+  });
+  check(result.status === 0, 'invalid selected marker exits 0');
+  check(result.stdout === '', 'invalid selected marker preserves empty hook stdout');
+  check(!fs.existsSync(markerFile), 'invalid selected marker does not invoke neighboring router');
 }
 
 // A missing Core router in the selected artifact stays a no-op even when a

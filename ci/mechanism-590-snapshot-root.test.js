@@ -12,6 +12,8 @@ const workspace = path.join(tempRoot, 'workspace');
 const unrelated = path.join(tempRoot, 'unrelated');
 const stateHome = path.join(tempRoot, 'state');
 const sessionId = 'ordinary-snapshot-root';
+const sameFile = (actual, expected) => typeof actual === 'string' && typeof expected === 'string' &&
+  fs.realpathSync.native(actual) === fs.realpathSync.native(expected);
 process.env.HARNESS_STATE_HOME = stateHome;
 fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
 fs.mkdirSync(unrelated, { recursive: true });
@@ -71,7 +73,7 @@ const started = run(controller, ['start', '--session-id', sessionId], null, work
 check(started.status === 0, 'start command enters the active workflow', started.stderr);
 const startSnapshot = responseOf(started)?.activeStep?.requiredBindings?.[0];
 check(startSnapshot?.status === 'pending' && startSnapshot.availability === 'available' &&
-    startSnapshot.resolvedPath === designFile,
+    sameFile(startSnapshot.resolvedPath, designFile),
   'start snapshot positively resolves the pending workspace binding', startSnapshot);
 
 const loaded = run(controller, [
@@ -80,7 +82,7 @@ const loaded = run(controller, [
 ], null, workspace);
 check(loaded.status === 0, 'load command records the workspace binding', loaded.stderr);
 const loadedSnapshot = responseOf(loaded)?.activeStep?.requiredBindings?.[0];
-check(loadedSnapshot?.status === 'loaded' && loadedSnapshot.resolvedPath === designFile,
+check(loadedSnapshot?.status === 'loaded' && sameFile(loadedSnapshot.resolvedPath, designFile),
   'binding load returns the actual workspace file path', loadedSnapshot);
 
 const retained = run(kernel, [], {
@@ -97,7 +99,7 @@ const obligationFile = path.join(sessionDir, 'workflow-obligations.json');
 const obligations = JSON.parse(fs.readFileSync(obligationFile, 'utf8'));
 const storedBinding = obligations.requirements[0].requiredBindings[0];
 check(retainedWorkflow.state === 'running' && storedBinding.status === 'loaded' &&
-    storedBinding.resolvedPath === designFile,
+    sameFile(storedBinding.resolvedPath, designFile),
   'retained snapshot preserves the loaded binding’s actual workspace path', storedBinding);
 
 fs.unlinkSync(designFile);

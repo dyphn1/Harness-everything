@@ -124,9 +124,13 @@ test('legacy resolver fallback validates marker metadata and Core before admitti
   for (const layout of ['source', 'flat']) {
     const root = makeLegacyRuntime(`legacy-valid-${layout}`, { layout });
     withLegacyResolver(root, resolver => {
-      assert.deepEqual(resolver.selectedArtifact(), { root, layout });
-      assert.equal(resolver.resolveCoreScript('kernel-router.js'),
-        path.join(root, 'skills', ...(layout === 'source' ? ['workflow'] : []), 'harness-everything', 'scripts/kernel-router.js'));
+      const artifact = resolver.selectedArtifact();
+      const expectedRoot = root;
+      const expectedScript = path.join(root, 'skills', ...(layout === 'source' ? ['workflow'] : []), 'harness-everything', 'scripts/kernel-router.js');
+      assert.equal(artifact.layout, layout);
+      assert.equal(canonical(artifact.root), canonical(expectedRoot), `${layout} resolver selects the expected physical artifact`);
+      assert.equal(canonical(resolver.resolveCoreScript('kernel-router.js')), canonical(expectedScript),
+        `${layout} resolver selects the expected physical Core script`);
     });
   }
 });

@@ -1,5 +1,6 @@
 // Skill discovery, copy, and manifest-aware install/uninstall bookkeeping.
 const fs = require('fs');
+const Module = require('module');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const manifest = require('./manifest');
@@ -22,6 +23,36 @@ function providerValidatorUnavailable(sourceRoot, validatorPath, reason, cause) 
   const error = new Error(`Provider validator unavailable in candidate release: ${relative} (${reason})`, { cause });
   error.code = 'ERR_PROVIDER_VALIDATOR_UNAVAILABLE';
   return error;
+}
+
+function loadCandidateModule(file, candidateRoot, loaded = new Map()) {
+  const filename = fs.realpathSync.native(file);
+  const relative = path.relative(candidateRoot, filename);
+  if (path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`)) {
+    throw new Error(`Candidate module escapes release root: ${file}`);
+  }
+  if (loaded.has(filename)) return loaded.get(filename).exports;
+
+  const candidate = new Module(filename, module);
+  candidate.filename = filename;
+  candidate.paths = Module._nodeModulePaths(path.dirname(filename));
+  loaded.set(filename, candidate);
+  candidate.require = request => {
+    const resolved = Module._resolveFilename(request, candidate);
+    if (typeof resolved === 'string' && path.isAbsolute(resolved) && (request.startsWith('.') || path.isAbsolute(request))) {
+      let resolvedReal;
+      try { resolvedReal = fs.realpathSync.native(resolved); }
+      catch (error) { throw error; }
+      const nested = path.relative(candidateRoot, resolvedReal);
+      if (path.isAbsolute(nested) || nested === '..' || nested.startsWith(`..${path.sep}`)) {
+        throw new Error(`Candidate module escapes release root: ${resolved}`);
+      }
+      return loadCandidateModule(resolvedReal, candidateRoot, loaded);
+    }
+    return Module.prototype.require.call(candidate, request);
+  };
+  candidate._compile(fs.readFileSync(filename, 'utf8'), filename);
+  return candidate.exports;
 }
 
 function realPathWithin(rootReal, candidate) {
@@ -311,10 +342,11 @@ function validateReleaseInventory(harnessSourceDir, { requireEvals = fs.existsSy
     throw new Error(`Cannot remove required Core skill(s): ${missingRequired.join(', ')}`);
   }
   const core = source.inventory.find(entry => entry.id === 'harness-everything');
+  const coreRoot = path.join(source.sourceRoot, core.dir);
   const stageSpecPath = path.join(source.sourceRoot, core.dir, 'scripts', 'stage-spec.js');
   let stageSpec;
   try {
-    stageSpec = require(stageSpecPath);
+    stageSpec = loadCandidateModule(stageSpecPath, fs.realpathSync.native(coreRoot));
   } catch (cause) {
     const reason = cause.code === 'MODULE_NOT_FOUND' ? 'module not found' : `module load failed (${cause.name || 'error'})`;
     throw providerValidatorUnavailable(source.sourceRoot, stageSpecPath, reason, cause);

@@ -185,10 +185,12 @@ try {
     .find(hook => hook.type === 'command' && hook.command?.includes('codex-user-prompt.js'));
   const emittedCommand = process.platform === 'win32' ? promptHook?.commandWindows : promptHook?.command;
   const commandMatch = emittedCommand && /^node "([^"]+codex-user-prompt\.js)"$/.exec(emittedCommand);
+  // Physical identity: macOS /var ↔ /private/var and Windows 8.3 aliases name the same root.
+  const physical = file => { try { return fs.realpathSync.native(file); } catch (_) { return path.resolve(file); } };
   const samePath = (left, right) => typeof left === 'string' && typeof right === 'string' &&
     (process.platform === 'win32'
-      ? path.resolve(left).toLowerCase() === path.resolve(right).toLowerCase()
-      : path.resolve(left) === path.resolve(right));
+      ? physical(left).toLowerCase() === physical(right).toLowerCase()
+      : physical(left) === physical(right));
   check(Boolean(commandMatch) && samePath(commandMatch[1], path.join(marketplaceManifest.runtimeDir, 'hooks', 'scripts', 'codex-user-prompt.js')),
     'relocated install emits the prompt adapter from its fingerprinted runtime');
   const isolatedHome = path.join(root, 'relocated-home');

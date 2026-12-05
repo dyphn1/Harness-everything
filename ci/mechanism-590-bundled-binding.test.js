@@ -82,8 +82,11 @@ test('bundled resolution uses one admitted SKILL.md entry and preserves other so
       assert.equal(resolveBinding({ id: 'optional-fixture', source: 'bundled' }, workspace).file, expected);
       assert.equal(resolveBinding({ id: 'optional-fixture', source: 'bundled', path: 'elsewhere.md' }, workspace).availability, 'missing');
       assert.equal(resolveBinding({ id: 'tdd', path: 'tdd/SKILL.md' }, workspace).availability, 'available', 'Core ID keeps its registered resolver');
-      assert.equal(resolveBinding({ id: 'workspace-ref', path: 'optional-fixture/SKILL.md' }, workspace).file,
-        fs.realpathSync(path.join(workspace, 'optional-fixture/SKILL.md')), 'unqualified path stays workspace-relative');
+      const workspaceFile = path.join(workspace, 'optional-fixture/SKILL.md');
+      const resolvedWorkspaceFile = resolveBinding({ id: 'workspace-ref', path: 'optional-fixture/SKILL.md' }, workspace).file;
+      assert.equal(resolvedWorkspaceFile, workspaceFile, 'unqualified path preserves the supplied workspace spelling');
+      assert.equal(fs.realpathSync.native(resolvedWorkspaceFile), fs.realpathSync.native(workspaceFile),
+        'unqualified path identifies the workspace file even when an admitted skill shares the ID');
     });
   });
 });

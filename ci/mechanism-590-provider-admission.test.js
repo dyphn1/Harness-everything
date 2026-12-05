@@ -125,14 +125,16 @@ function prepare() {
   return { root, host };
 }
 
-function rejectWithoutMutation(label, invalidate, { validatorUnavailable = false } = {}) {
-  const { root, host } = prepare();
+function rejectWithoutMutation(label, invalidate, { validatorUnavailable = false, rootSpelling = 'canonical' } = {}) {
+  const prepared = prepare();
+  const rootAlias = `${prepared.root}-alias`;
+  if (rootSpelling === 'alias') fs.symlinkSync(prepared.root, rootAlias, 'dir');
+  const root = rootSpelling === 'alias' ? rootAlias : prepared.root;
+  const host = root === prepared.root ? prepared.host : target(root);
   try {
     assertPriorArtifactWorks(root, `${label}: prior package entry works before rejection`);
     const before = snapshot(root, host);
     invalidate(root);
-    delete require.cache[path.join(root, 'skills/workflow/harness-everything/scripts/stage-spec.js')];
-    delete require.cache[path.join(root, 'skills/workflow/harness-everything/scripts/lib/skill-root.js')];
     const rejectedSync = sync(root);
     assert.notEqual(rejectedSync.status, 0, `${label}: sync should reject`);
     if (validatorUnavailable) {
@@ -160,7 +162,10 @@ function rejectWithoutMutation(label, invalidate, { validatorUnavailable = false
     }
     assert.deepEqual(snapshot(root, host), before, `${label}: refresh preserves prior package/install snapshot`);
     assertPriorArtifactWorks(root, `${label}: prior package entry works after refresh rejection`);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    if (rootSpelling === 'alias') fs.rmSync(rootAlias, { force: true });
+    fs.rmSync(prepared.root, { recursive: true, force: true });
+  }
 }
 
 test('release admission rejects broken provider registrations before sync and refresh mutate artifacts', () => {
@@ -182,15 +187,17 @@ test('release admission rejects broken provider registrations before sync and re
 
 test('release admission reports unavailable candidate validators without stacks or writes', () => {
   const core = 'skills/workflow/harness-everything';
-  rejectWithoutMutation('missing candidate validator', root => {
-    fs.rmSync(path.join(root, core, 'scripts/stage-spec.js'));
-  }, { validatorUnavailable: true });
-  rejectWithoutMutation('unloadable candidate validator closure', root => {
-    fs.rmSync(path.join(root, core, 'scripts/lib/skill-root.js'));
-  }, { validatorUnavailable: true });
-  rejectWithoutMutation('candidate validator without callable export', root => {
-    fs.writeFileSync(path.join(root, core, 'scripts/stage-spec.js'), 'module.exports = {};\n');
-  }, { validatorUnavailable: true });
+  for (const rootSpelling of ['canonical', ...(process.platform === 'darwin' ? ['alias'] : [])]) {
+    rejectWithoutMutation(`${rootSpelling} root: missing candidate validator`, root => {
+      fs.rmSync(path.join(root, core, 'scripts/stage-spec.js'));
+    }, { validatorUnavailable: true, rootSpelling });
+    rejectWithoutMutation(`${rootSpelling} root: broken sibling validator helper`, root => {
+      fs.writeFileSync(path.join(root, core, 'scripts/lib/skill-root.js'), 'module.exports = ;\n');
+    }, { validatorUnavailable: true, rootSpelling });
+    rejectWithoutMutation(`${rootSpelling} root: candidate validator without callable export`, root => {
+      fs.writeFileSync(path.join(root, core, 'scripts/stage-spec.js'), 'module.exports = {};\n');
+    }, { validatorUnavailable: true, rootSpelling });
+  }
 });
 
 test('Core owner removal keeps R1 release rejection and preserved-manifest provider diagnostic', () => {
