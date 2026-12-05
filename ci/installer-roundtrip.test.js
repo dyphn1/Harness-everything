@@ -77,6 +77,41 @@ check('local install --all --copy succeeds', install.status === 0, `${install.st
 const verify = run(['verify-install']);
 check('verify-install succeeds after local installation', verify.status === 0, `${verify.stdout}\n${verify.stderr}`);
 
+const retiredCorePayloadPaths = [
+  'references/doc-check.md',
+  'references/documentation/_shared/maintenance.md',
+  'references/documentation/_shared/writing-craft.md',
+  'scripts/doc-check.js',
+  'scripts/doc-lifecycle.js',
+  'scripts/project-docs-resolver.js',
+  'scripts/doc-evidence.js',
+  'scripts/doc-evidence-capture.js',
+  'scripts/doc-obligations.js',
+  'scripts/doc-providers.js',
+];
+const localCoreSkill = path.join(ws, '.agents', 'skills', 'harness-everything');
+for (const relative of retiredCorePayloadPaths) {
+  check(`local Core install omits retired ${relative}`, !fs.existsSync(path.join(localCoreSkill, relative)));
+}
+
+for (const relative of retiredCorePayloadPaths) {
+  writeUnder(localCoreSkill, relative, 'pre-SX Core artifact\n');
+  check(`pre-SX installed Core contains ${relative}`, fs.existsSync(path.join(localCoreSkill, relative)));
+}
+const refreshedInstall = run(['install', '--all', '--copy', '-y']);
+check('local install refresh succeeds after Core payload retirement', refreshedInstall.status === 0,
+  `${refreshedInstall.stdout}\n${refreshedInstall.stderr}`);
+for (const relative of retiredCorePayloadPaths) {
+  check(`refresh removes retired Core ${relative}`, !fs.existsSync(path.join(localCoreSkill, relative)));
+}
+const installedToSpecChecker = path.join(ws, '.agents', 'skills', 'to-spec', 'scripts', 'doc-check.js');
+const checkerRun = spawnSync(process.execPath, [installedToSpecChecker, 'check', '--workspace', root,
+  '--config', path.join(root, '.agents', 'harness-everything', 'project-docs.json'),
+  '--changed-path', 'docs/architecture.md', '--changed-path', 'docs/doc-workflow-reconciliation.md'],
+{ cwd: os.tmpdir(), encoding: 'utf8' });
+check('refreshed install executes the relocated to-spec checker', checkerRun.status === 0,
+  `${checkerRun.stdout}\n${checkerRun.stderr}`);
+
 const targetChecks = [
   '.claude/skills/tdd/SKILL.md',
   '.cursor/skills/tdd/SKILL.md',

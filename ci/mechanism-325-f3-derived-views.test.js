@@ -446,14 +446,11 @@ assertPerLeg('case-d13b:64-bit-file-identities-remain-distinct', leg => {
   });
 }
 
-// ---- P case: retained Core parity and current to-spec parity ------------------------------------------------------
+// ---- P case: current to-spec source/package parity ----------------------------------------------------------------
 
 {
   const id = 'case-p1:retained-core-doc-check-byte-parity';
   try {
-    const retainedCore = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', MODULE);
-    const packagedCore = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', MODULE);
-    same(sha256(packagedCore), sha256(retainedCore), 'sha256 retained Core doc-check.js = packaged');
     same(sha256(path.join(LEGS[0].dir, MODULE)), sha256(path.join(LEGS[1].dir, MODULE)), 'sha256 to-spec doc-check.js = packaged');
     record('PASS', id, 'both');
   } catch (error) {

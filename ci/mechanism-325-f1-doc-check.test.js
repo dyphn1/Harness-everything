@@ -6,7 +6,7 @@
 // Every case runs against both legs: the canonical to-spec/scripts/doc-check.js and the packaged
 // plugins/harness-everything/skills/to-spec/scripts/doc-check.js. The script is spawned as a subprocess with
 // cwd set to os.tmpdir(), so it must work from any cwd. Expected values come from
-// harness-everything/references/doc-check.md and the F1 packet table, never from a run of the script.
+// skills/documentation/to-spec/references/doc-check.md and the F1 packet table, never from a run of the script.
 // Exit 1 means at least one assertion FAILED.
 
 const crypto = require('crypto');
@@ -273,7 +273,7 @@ assertPerLeg('case-10:no-base-immutability-not-observed', leg => {
   same(out.lint.evidence.immutability, 'not-observed', 'lint.evidence.immutability');
 });
 
-// ---- Case 11: retained Core parity and current to-spec parity ------------------------------------------------------
+// ---- Case 11: current to-spec source/package parity ----------------------------------------------------------------
 
 function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -282,9 +282,6 @@ function sha256(file) {
 {
   const id = 'case-11:byte-parity-retained-core-packaged';
   try {
-    const retainedCore = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', MODULE);
-    const packagedCore = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', MODULE);
-    same(sha256(packagedCore), sha256(retainedCore), 'sha256(doc-check.js) retained Core source = packaged');
     same(sha256(path.join(LEGS[0].dir, MODULE)), sha256(path.join(LEGS[1].dir, MODULE)), 'sha256(doc-check.js) to-spec source = packaged');
     record('PASS', id, 'both');
   } catch (error) {
