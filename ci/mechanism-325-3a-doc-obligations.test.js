@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'doc-obligations.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-obligations.js');
 const fixtureDir = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 let deriveDocFacts;
 let deriveDocObligations;
