@@ -23,6 +23,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const EXTENSIONS = '(?:md|mdx|js|json|yaml|yml|txt)';
@@ -41,16 +42,23 @@ const GENERIC_PLACEHOLDERS = new Set([
   'kebab-case-name',  // a skill yet to be created
 ]);
 function discoverSkills(root) {
-  return fs.readdirSync(root, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && fs.existsSync(path.join(root, entry.name, 'SKILL.md')))
-    .map(entry => entry.name)
-    .sort();
+  const inventory = getSkillInventory(root, { layout: 'source' });
+  if (!Array.isArray(inventory)) throw new Error(`Invalid canonical skill inventory: ${inventory.errors.map(error => error.message).join('; ')}`);
+  return inventory.map(record => record.id);
 }
 
-function discoverSkillDocuments(root, skillDirs = discoverSkills(root)) {
+function normalizeSkills(root, skills) {
+  const inventory = getSkillInventory(root, { layout: 'source' });
+  if (!Array.isArray(inventory)) throw new Error(`Invalid canonical skill inventory: ${inventory.errors.map(error => error.message).join('; ')}`);
+  if (skills === undefined) return inventory;
+  const byId = new Map(inventory.map(record => [record.id, record]));
+  return skills.map(skill => typeof skill === 'string' ? byId.get(skill) : skill).filter(Boolean);
+}
+
+function discoverSkillDocuments(root, skills = discoverSkills(root)) {
   const documents = [];
-  for (const skillDir of skillDirs) {
-    const base = path.join(root, skillDir);
+  for (const skill of normalizeSkills(root, skills)) {
+    const base = path.join(root, skill.dir);
     function walk(dir) {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);

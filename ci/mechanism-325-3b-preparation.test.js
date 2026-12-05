@@ -450,7 +450,7 @@ checkCase('cleanup: replays remove their temporary workspace and state directori
 // locks: unresolved — replay path-normalisation control; no A/B/C/R3 clause
 checkCase('F-a: Windows-shaped source and packaged paths normalize identically', () => {
   const roots = { repo: 'D:\\a\\repo', tmp: ['C:\\Users\\runneradmin\\AppData\\Local\\Temp'] };
-  const sourceSkill = fx.scrubText('D:\\a\\repo\\tdd\\SKILL.md', roots);
+  const sourceSkill = fx.scrubText('D:\\a\\repo\\skills\\development\\tdd\\SKILL.md', roots);
   const packagedSkill = fx.scrubText('D:\\a\\repo\\plugins\\harness-everything\\skills\\tdd\\SKILL.md', roots);
   assert.strictEqual(sourceSkill, '<skill:tdd>', 'the source skill path is marked by skill id');
   assert.strictEqual(packagedSkill, sourceSkill, 'the packaged skill path is marked the same way');

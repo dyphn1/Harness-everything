@@ -16,8 +16,10 @@
 const fs = require('fs');
 const path = require('path');
 const yaml = require('js-yaml');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
-const ROOT = path.resolve(__dirname, '..');
+const rootArg = process.argv.indexOf('--root');
+const ROOT = rootArg === -1 ? path.resolve(__dirname, '..') : path.resolve(process.argv[rootArg + 1]);
 const ERROR_THRESHOLD = 0.75;
 const WARN_THRESHOLD = 0.5;
 
@@ -57,14 +59,14 @@ function jaccard(a, b) {
 function discoverSkills() {
   const out = [];
   const parseErrors = [];
-  for (const entry of fs.readdirSync(ROOT, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
-    const skillMd = path.join(ROOT, entry.name, 'SKILL.md');
-    if (!fs.existsSync(skillMd)) continue;
+  const inventory = getSkillInventory(ROOT, { layout: 'source' });
+  if (!Array.isArray(inventory)) return { skills: [], parseErrors: inventory.errors.map(error => error.message) };
+  for (const record of inventory) {
+    const skillMd = path.join(ROOT, record.dir, 'SKILL.md');
     const raw = fs.readFileSync(skillMd, 'utf8');
     const fmMatch = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     if (!fmMatch) {
-      parseErrors.push(`${entry.name}: missing YAML frontmatter delimiters`);
+      parseErrors.push(`${record.id}: missing YAML frontmatter delimiters`);
       continue;
     }
     const fm = fmMatch[1];
@@ -74,10 +76,10 @@ function discoverSkills() {
       const parsed = yaml.load(fm);
       desc = (parsed.description || '').trim();
     } catch (error) {
-      parseErrors.push(`${entry.name}: invalid YAML frontmatter (${error.message})`);
+      parseErrors.push(`${record.id}: invalid YAML frontmatter (${error.message})`);
       continue;
     }
-    out.push({ name: entry.name, desc });
+    out.push({ name: record.id, family: record.family, dir: record.dir, desc });
   }
   return { skills: out, parseErrors };
 }
@@ -116,3 +118,5 @@ if (errors > 0) {
   process.exit(1);
 }
 console.log(`\n🎉 NO DESCRIPTION COLLISIONS (threshold ${ERROR_THRESHOLD}).`);
+
+module.exports = { discoverSkills, jaccard, stem, tokenize };

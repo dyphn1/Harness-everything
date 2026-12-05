@@ -5,12 +5,12 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const registryFile = path.join(ROOT, 'hooks', 'scripts', 'lib', 'step-types.json');
-const routerFile = path.join(ROOT, 'harness-everything', 'scripts', 'kernel-router.js');
-const AUTHORITATIVE_DOC = 'harness-everything/references/router-workflow-plan.md';
+const routerFile = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'kernel-router.js');
+const AUTHORITATIVE_DOC = 'skills/workflow/harness-everything/references/router-workflow-plan.md';
 const ALLOWED_LIST_DOCS = [
   'docs/routing.md',
-  'harness-everything/references/router-workflow-plan.md',
-  'harness-everything/references/triage-and-tiers.md',
+  'skills/workflow/harness-everything/references/router-workflow-plan.md',
+  'skills/workflow/harness-everything/references/triage-and-tiers.md',
   'docs/workflows/harness-everything.md',
 ];
 const START = '<!-- step-types:start -->';
@@ -73,7 +73,7 @@ function routeFixPrompt(runtimeRoot, workspace) {
   const home = path.join(tempRoot, `home-${Math.random().toString(36).slice(2)}`);
   fs.mkdirSync(home, { recursive: true });
   const payload = { session_id: `2ba-${Math.random().toString(36).slice(2)}`, cwd: workspace, prompt: FIX_PROMPT };
-  return spawnSync(process.execPath, [path.join(runtimeRoot, 'harness-everything', 'scripts', 'kernel-router.js')], {
+  return spawnSync(process.execPath, [path.join(runtimeRoot, 'skills', 'workflow', 'harness-everything', 'scripts', 'kernel-router.js')], {
     cwd: workspace,
     encoding: 'utf8',
     input: JSON.stringify(payload),

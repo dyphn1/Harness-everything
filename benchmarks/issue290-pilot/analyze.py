@@ -57,7 +57,8 @@ def is_tdd_quality_command(command, depth=0):
         while tokens and tokens[0] in ('--no-warnings', '--enable-source-maps'):
             tokens.pop(0)
         return bool(tokens and tokens[0].replace('\\', '/').removeprefix('./') in (
-            'tdd/scripts/quality-gate.js', '.harness/tdd/scripts/quality-gate.js'))
+            'skills/development/tdd/scripts/quality-gate.js',
+            '.harness/skills/development/tdd/scripts/quality-gate.js'))
     return False
 
 def inspect_episode(episode, *, offline=False, frozen=None, documents=None):
