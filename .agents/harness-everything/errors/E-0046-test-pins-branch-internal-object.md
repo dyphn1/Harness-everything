@@ -36,10 +36,11 @@ On 2026-12-05 the #590 branch history was rewritten with filter-branch to fix co
 
 ## Lesson
 
-- Tests never read branch-internal objects; use a checked-in, provenance-pinned fixture or fixed contract assertions.
-- Never rewrite history once a test can reference a branch SHA; fix subjects before any test pins a commit.
-- Validate in a `--no-local --single-branch` clone and add `refs/remotes/origin/main` (`git update-ref`) before running base-relative suites.
+- **Invariant:** a test depends only on its stable checkout and artifact contract. It never reads Git objects or refs that are not guaranteed there; branch-internal commits, sibling branches and reflog may be missing from candidate-only or shallow clones whether or not history was rewritten.
+- Use a deterministic oracle (fixed contract assertions) or an explicitly supplied, provenance-pinned fixture or ref.
+- Probe clones that run base-relative suites must supply the base explicitly (`git update-ref refs/remotes/origin/main <sha>`), and portability proof uses a `--no-local --single-branch` clone.
 
 ## Evidence
 
+- #617 A1 discussion: https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437012563
 - Hosted run 47500920612 at `c23f9dd7`; fix `980e7ebc` (fa1); summary with RED/GREEN and negative control: https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800
