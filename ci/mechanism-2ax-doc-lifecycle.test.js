@@ -1626,9 +1626,9 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     'plugins/harness-everything/skills/harness-everything/scripts/doc-check.js',
     'plugins/harness-everything/skills/harness-everything/scripts/doc-lifecycle.js',
     'plugins/harness-everything/skills/harness-everything/scripts/project-docs-resolver.js',
-    'plugins/harness-everything/skills/documentation/to-spec/scripts/doc-check.js',
-    'plugins/harness-everything/skills/documentation/to-spec/scripts/doc-lifecycle.js',
-    'plugins/harness-everything/skills/documentation/to-spec/scripts/project-docs-resolver.js',
+    'plugins/harness-everything/skills/to-spec/scripts/doc-check.js',
+    'plugins/harness-everything/skills/to-spec/scripts/doc-lifecycle.js',
+    'plugins/harness-everything/skills/to-spec/scripts/project-docs-resolver.js',
     '.agents/harness-everything/project-docs.json',
     '.agents/harness-everything/document-inventory.json',
     '.agents/harness-everything/errors/README.md',
@@ -1652,11 +1652,6 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
   ];
   const frozenGuard = fs.readFileSync(governanceGuardPath);
   const frozenTest = fs.readFileSync(__filename);
-  const packagedDocumentationPaths = new Map([
-    ['plugins/harness-everything/skills/documentation/to-spec/scripts/doc-check.js', 'skills/documentation/to-spec/scripts/doc-check.js'],
-    ['plugins/harness-everything/skills/documentation/to-spec/scripts/doc-lifecycle.js', 'skills/documentation/to-spec/scripts/doc-lifecycle.js'],
-    ['plugins/harness-everything/skills/documentation/to-spec/scripts/project-docs-resolver.js', 'skills/documentation/to-spec/scripts/project-docs-resolver.js'],
-  ]);
   const frozenGuardPath = path.join(tempRoot, 'frozen-doc-governance-guard.js');
   const frozenTestPath = path.join(tempRoot, 'frozen-2ax-test.js');
   fs.writeFileSync(frozenGuardPath, frozenGuard);
@@ -1698,8 +1693,6 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     for (const relativePath of trustedPaths) {
       const bytes = relativePath === 'scripts/doc-governance-guard.js' ? frozenGuard
         : relativePath === 'ci/mechanism-2ax-doc-lifecycle.test.js' ? frozenTest
-          : packagedDocumentationPaths.has(relativePath)
-            ? fs.readFileSync(path.join(REPOSITORY_ROOT, ...packagedDocumentationPaths.get(relativePath).split('/')))
           : fs.readFileSync(path.join(REPOSITORY_ROOT, ...relativePath.split('/')));
       writeRelative(root, relativePath, bytes);
     }
@@ -2206,7 +2199,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     }
   }
 
-  const protectedGenerator = 'skills/documentation/to-spec/scripts/doc-lifecycle.js';
+  const protectedGenerator = 'plugins/harness-everything/skills/to-spec/scripts/doc-lifecycle.js';
   resetFixture(fixture);
   fixtureGit(fixture.root, ['rm', '--quiet', '--', protectedGenerator]);
   const deletedProtectedGenerator = commitFixture(fixture.root, 'delete protected documentation generator');
