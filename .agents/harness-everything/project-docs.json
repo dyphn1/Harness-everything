@@ -6,7 +6,7 @@
   ],
   "domains": ["ROUTE", "GATE", "EVID", "SONE", "DOCS", "DIST"],
   "derived": [
-    { "path": "docs/governed-index.md", "generator": "node skills/workflow/harness-everything/scripts/doc-lifecycle.js index --workspace . --config .agents/harness-everything/project-docs.json --all" }
+    { "path": "docs/governed-index.md", "generator": "node skills/documentation/to-spec/scripts/doc-lifecycle.js index --workspace . --config .agents/harness-everything/project-docs.json --all" }
   ],
   "inventory": { "dependencyArtifactRoots": ["node_modules", ".husky/_"] }
 }
