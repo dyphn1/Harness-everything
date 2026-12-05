@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.9.0](https://github.com/dyphn1/Harness-everything/compare/v1.8.0...v1.9.0) (2026-12-05)
+
+### Features
+
+* **verify:** run mapped consumer suites with verify:all --affected ([ce382f7](https://github.com/dyphn1/Harness-everything/commit/ce382f7fdb95195ac52105b648bc381b3d1b70d3)), closes [#402](https://github.com/dyphn1/Harness-everything/issues/402)
+
+### Bug Fixes
+
+* **doc-lifecycle:** report post-base paths deleted only in the worktree ([7ae8f1e](https://github.com/dyphn1/Harness-everything/commit/7ae8f1ec76fb039403953f1a88123b575aa062ed)), closes [#618](https://github.com/dyphn1/Harness-everything/issues/618)
+
 ## [1.8.0](https://github.com/dyphn1/Harness-everything/compare/v1.7.0...v1.8.0) (2026-12-05)
 
 ### Features
