@@ -9,9 +9,15 @@ const { resolveBinding } = require('../hooks/scripts/lib/binding-resolver');
 const { refreshLoadedBindings, updateStep } = require('../hooks/scripts/lib/workflow-obligations');
 const { activeStageBindings } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
 
+const testOwnedRoots = new Set();
+
 function withRoot(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-bindings-'));
-  try { run(root); } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  testOwnedRoots.add(root);
+  try { run(root); } finally {
+    testOwnedRoots.delete(root);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 }
 
 function addSkill(root, relative, id, files = {}) {
@@ -27,7 +33,21 @@ function addSkill(root, relative, id, files = {}) {
 }
 
 function withArtifact(root, layout, run) {
-  // Add Core only when absent: one case passes the real repository root, and others pre-seed Core references.
+  const coreRelative = layout === 'source' ? 'workflow/harness-everything' : 'harness-everything';
+  const requiredFiles = [path.join('skills', coreRelative, 'SKILL.md')];
+  if (layout === 'source') {
+    requiredFiles.push('package.json', path.join('.claude-plugin', 'plugin.json'));
+  } else requiredFiles.push(path.join('.codex-plugin', 'plugin.json'));
+
+  for (const relative of requiredFiles) {
+    assert.ok(fs.existsSync(path.join(root, relative)), `required artifact missing: ${relative}`);
+  }
+
+  withArtifactEnvironment(root, layout, run);
+}
+
+function withSeededArtifact(root, layout, run) {
+  assert.ok(testOwnedRoots.has(root), 'fixture seeding requires a test-owned temp root');
   const coreRelative = layout === 'source' ? 'workflow/harness-everything' : 'harness-everything';
   if (!fs.existsSync(path.join(root, 'skills', coreRelative, 'SKILL.md'))) addSkill(root, coreRelative, 'harness-everything');
   if (layout === 'source') {
@@ -45,6 +65,10 @@ function withArtifact(root, layout, run) {
       fs.writeFileSync(manifest, JSON.stringify({ name: 'harness-everything' }));
     }
   }
+  withArtifact(root, layout, run);
+}
+
+function withArtifactEnvironment(root, layout, run) {
   const previousClaudeRoot = process.env.CLAUDE_PLUGIN_ROOT;
   const previousPluginRoot = process.env.PLUGIN_ROOT;
   delete process.env.CLAUDE_PLUGIN_ROOT;
@@ -58,10 +82,36 @@ function withArtifact(root, layout, run) {
   }
 }
 
+test('repository artifact setup refuses to synthesize missing Core or manifests', () => {
+  withRoot(root => {
+    const core = path.join(root, 'skills', 'workflow', 'harness-everything', 'SKILL.md');
+    assert.throws(() => withArtifact(root, 'source', () => {}), /required artifact missing: skills[\\/]workflow[\\/]harness-everything[\\/]SKILL\.md/);
+    assert.equal(fs.existsSync(core), false, 'missing Core stays absent');
+
+    addSkill(root, 'workflow/harness-everything', 'harness-everything');
+    const packageFile = path.join(root, 'package.json');
+    assert.throws(() => withArtifact(root, 'source', () => {}), /required artifact missing: package\.json/);
+    assert.equal(fs.existsSync(packageFile), false, 'missing package manifest stays absent');
+
+    fs.writeFileSync(packageFile, JSON.stringify({ name: 'harness-everything' }));
+    const claudeManifest = path.join(root, '.claude-plugin', 'plugin.json');
+    assert.throws(() => withArtifact(root, 'source', () => {}), /required artifact missing: \.claude-plugin[\\/]plugin\.json/);
+    assert.equal(fs.existsSync(claudeManifest), false, 'missing Claude manifest stays absent');
+
+    const flatRoot = path.join(root, 'flat');
+    addSkill(flatRoot, 'harness-everything', 'harness-everything');
+    const codexManifest = path.join(flatRoot, '.codex-plugin', 'plugin.json');
+    assert.throws(() => withArtifact(flatRoot, 'flat', () => {}), /required artifact missing: \.codex-plugin[\\/]plugin\.json/);
+    assert.equal(fs.existsSync(codexManifest), false, 'missing flat manifest stays absent');
+
+    assert.throws(() => withSeededArtifact(path.resolve(__dirname, '..'), 'source', () => {}), /test-owned temp root/);
+  });
+});
+
 test('Core skill bindings resolve through the selected source or flat inventory', () => {
   for (const [layout, relative] of [['source', 'development/tdd'], ['flat', 'tdd']]) withRoot(root => {
     const expected = fs.realpathSync.native(path.join(addSkill(root, relative, 'tdd'), 'SKILL.md'));
-    withArtifact(root, layout, () => {
+    withSeededArtifact(root, layout, () => {
       assert.deepEqual(resolveBinding({ id: 'tdd', path: 'tdd/SKILL.md' }, '/missing/workspace'), {
         availability: 'available', file: expected,
       });
@@ -73,7 +123,7 @@ test('Core reference binding resolves under its declared owner in both layouts',
   for (const [layout, relative] of [['source', 'workflow/harness-everything'], ['flat', 'harness-everything']]) withRoot(root => {
     const owner = addSkill(root, relative, 'harness-everything', { 'references/triage-and-tiers.md': 'guidance' });
     const expected = fs.realpathSync.native(path.join(owner, 'references', 'triage-and-tiers.md'));
-    withArtifact(root, layout, () => {
+    withSeededArtifact(root, layout, () => {
       assert.equal(resolveBinding({
         id: 'review-guidance', owner: 'harness-everything',
         path: 'harness-everything/references/triage-and-tiers.md',
@@ -95,7 +145,7 @@ test('a stale path, wrong owner, or missing selected entry cannot fall through t
       generated: [{ id: 'tdd', dirPath: generatedDir, triggers: ['tdd'] }],
     }));
     addSkill(root, 'development/tdd', 'tdd');
-    withArtifact(root, 'source', () => {
+    withSeededArtifact(root, 'source', () => {
       assert.equal(resolveBinding({ id: 'tdd', path: 'old/tdd/SKILL.md' }, workspace).availability, 'missing');
       assert.equal(resolveBinding({ id: 'review-guidance', owner: 'wrong', path: 'harness-everything/references/triage-and-tiers.md' }, workspace).availability, 'missing');
       fs.rmSync(path.join(root, 'skills', 'development', 'tdd', 'SKILL.md'));
@@ -119,7 +169,7 @@ test('an escaping Core skill entry is rejected', t => {
       }
       throw error;
     }
-    withArtifact(root, 'source', () => {
+    withSeededArtifact(root, 'source', () => {
       assert.equal(resolveBinding({ id: 'tdd', path: 'tdd/SKILL.md' }, '/missing/workspace').availability, 'missing');
     });
   }));
@@ -134,7 +184,7 @@ test('old loaded ordinary binding evidence is invalidated before a step can comp
         resolvedPath: path.join(root, 'tdd', 'SKILL.md'), evidence: 'read old location',
       }], optionalBindings: [],
     }] };
-    withArtifact(root, 'source', () => {
+    withSeededArtifact(root, 'source', () => {
       assert.equal(refreshLoadedBindings(set, '/workspace'), true);
       assert.equal(set.requirements[0].status, 'pending');
       assert.equal(set.requirements[0].requiredBindings[0].status, 'pending');
@@ -190,7 +240,7 @@ test('old loaded Fable evidence cannot activate a passed stage or its dependent'
       runId: 'run-1', stageId: 'verify', status: 'planned', dependsOn: ['implement'],
       requiredBindings: [{ id: 'verification-loop', required: true, status: 'pending', availability: 'missing' }], optionalBindings: [],
     }));
-    withArtifact(root, 'source', () => {
+    withSeededArtifact(root, 'source', () => {
       const active = activeStageBindings(runRoot);
       assert.deepEqual(active.map(stage => stage.stageId), ['implement']);
       assert.equal(active[0].status, 'binding-unresolved');
