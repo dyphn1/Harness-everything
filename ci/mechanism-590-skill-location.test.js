@@ -50,6 +50,47 @@ function installEntry(fixture, sourceRelative) {
   fs.copyFileSync(HELPER, path.join(fixture.skillDir, 'scripts/lib/skill-root.js'));
 }
 
+function makeLegacyRuntime(name, { layout = 'flat', markerName = 'harness-everything', malformed = false, mixed = false, core = true } = {}) {
+  const root = path.join(TEMP, name);
+  fs.mkdirSync(path.join(root, 'hooks/scripts/lib'), { recursive: true });
+  fs.copyFileSync(path.join(REPO, 'hooks/scripts/lib/binding-resolver.js'),
+    path.join(root, 'hooks/scripts/lib/binding-resolver.js'));
+  fs.cpSync(path.join(REPO, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
+  fs.rmSync(path.join(root, 'scripts/lib/skill-root.js'));
+
+  const marker = JSON.stringify({ name: markerName });
+  const sourceMarker = malformed ? '{' : marker;
+  if (layout === 'source' || mixed) {
+    write(path.join(root, 'package.json'), sourceMarker);
+    write(path.join(root, '.claude-plugin/plugin.json'), sourceMarker);
+  }
+  if (layout === 'flat' || mixed) write(path.join(root, 'plugin.json'), malformed ? '{' : marker);
+  if (core) {
+    const skillDir = layout === 'source'
+      ? path.join(root, 'skills/workflow/harness-everything')
+      : path.join(root, 'skills/harness-everything');
+    write(path.join(skillDir, 'SKILL.md'), '---\nname: harness-everything\n---\n');
+    write(path.join(skillDir, 'scripts/kernel-router.js'), 'module.exports = {};\n');
+  }
+  return root;
+}
+
+function withLegacyResolver(root, run) {
+  const pluginRoot = process.env.PLUGIN_ROOT;
+  const claudePluginRoot = process.env.CLAUDE_PLUGIN_ROOT;
+  delete process.env.PLUGIN_ROOT;
+  delete process.env.CLAUDE_PLUGIN_ROOT;
+  try {
+    const resolver = require(path.join(root, 'hooks/scripts/lib/binding-resolver.js'));
+    return run(resolver);
+  } finally {
+    if (pluginRoot === undefined) delete process.env.PLUGIN_ROOT;
+    else process.env.PLUGIN_ROOT = pluginRoot;
+    if (claudePluginRoot === undefined) delete process.env.CLAUDE_PLUGIN_ROOT;
+    else process.env.CLAUDE_PLUGIN_ROOT = claudePluginRoot;
+  }
+}
+
 test('artifact layout classification uses colocated markers and rejects malformed or ambiguous roots', () => {
   const source = makeLayout('arbitrary-source-name', 'source', 'harness-everything', 'scripts/runtime-paths.js');
   const flat = makeLayout('fingerprinted-runtime-name', 'flat', 'harness-everything', 'scripts/runtime-paths.js');
@@ -64,6 +105,30 @@ test('artifact layout classification uses colocated markers and rejects malforme
   const malformed = makeLayout('malformed-flat', 'flat', 'harness-everything', 'scripts/runtime-paths.js');
   write(path.join(malformed.root, 'plugin.json'), JSON.stringify({ name: 'other-package' }));
   assert.equal(classifyArtifactRoot(malformed.root).kind, 'invalid', 'recognized but malformed package metadata is not an unknown root');
+});
+
+test('legacy resolver fallback validates marker metadata and Core before admitting an artifact', () => {
+  for (const [name, options] of [
+    ['legacy-wrong-name', { markerName: 'other-package' }],
+    ['legacy-malformed', { malformed: true }],
+    ['legacy-mixed', { mixed: true }],
+    ['legacy-missing-core', { core: false }],
+  ]) {
+    const root = makeLegacyRuntime(name, options);
+    withLegacyResolver(root, resolver => {
+      assert.equal(resolver.selectedArtifact().layout, null, `${name} must be rejected`);
+      assert.equal(resolver.resolveCoreScript('kernel-router.js'), null, `${name} cannot provide Core`);
+    });
+  }
+
+  for (const layout of ['source', 'flat']) {
+    const root = makeLegacyRuntime(`legacy-valid-${layout}`, { layout });
+    withLegacyResolver(root, resolver => {
+      assert.deepEqual(resolver.selectedArtifact(), { root, layout });
+      assert.equal(resolver.resolveCoreScript('kernel-router.js'),
+        path.join(root, 'skills', ...(layout === 'source' ? ['workflow'] : []), 'harness-everything', 'scripts/kernel-router.js'));
+    });
+  }
 });
 
 test('Core runtime lookup resolves source and flat package roots, and names standalone unavailability', () => {
