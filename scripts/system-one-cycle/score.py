@@ -18,14 +18,28 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[2]
+SKILL_PATH_HELPER = ROOT / 'scripts' / 'system-one-skill-path.js'
+
+
+def core_file(relative):
+    node = os.environ.get('HARNESS_SYSTEM_ONE_NODE') or shutil.which('node')
+    if not node:
+        raise ValueError('System One skill paths are unavailable')
+    try:
+        resolved = subprocess.run([node, str(SKILL_PATH_HELPER), *relative.split('/')],
+                                  check=True, capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError('System One skill paths are unavailable') from None
+    return Path(resolved)
 
 
 def validate_manifest(manifest):
     node = os.environ.get('HARNESS_SYSTEM_ONE_NODE') or shutil.which('node')
-    validator = Path(__file__).resolve().parents[2] / 'harness-everything' / 'scripts' / 'system-one' / 'manifest.js'
     if not node:
         raise ValueError('version manifest is invalid')
     try:
+        validator = core_file('scripts/system-one/manifest.js')
         result = subprocess.run([node, str(validator)], input=json.dumps(manifest), text=True,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
                                 shell=False, check=False)
@@ -62,7 +76,7 @@ def layer_for(weights, task, options):
     if not has_layer:
         return None
     layer_path = Path(weights).parent / stage['layer']
-    module_path = Path(__file__).resolve().parents[2] / 'harness-everything' / 'scripts' / 'system-one' / 'layer.py'
+    module_path = core_file('scripts/system-one/layer.py')
     spec = importlib.util.spec_from_file_location('system_one_layer', module_path)
     layer_api = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(layer_api)

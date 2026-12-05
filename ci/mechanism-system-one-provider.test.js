@@ -1,12 +1,13 @@
 'use strict';
+const { skillPath } = require('../ci/lib/skill-paths');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const { createRequest, decide } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
-const { score, runProvider, validateManifest, provenance, validateProvenance, PINNED_CUA_S1_REVISION } = require('../skills/workflow/harness-everything/scripts/system-one/provider');
+const { createRequest, decide } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
+const { score, runProvider, validateManifest, provenance, validateProvenance, PINNED_CUA_S1_REVISION } = require(skillPath('harness-everything', 'scripts/system-one/provider'));
 const fixture = path.join(__dirname, 'fixtures/system-one-provider.cjs');
 const request = createRequest('tier', '修正 typo; $(never execute)', [{ id: 'tier1', text: 'Small' }, { id: 'tier3', text: 'Large' }]);
 const manifest = () => ({ schemaVersion: 1, python: 'python3', checkpoint: path.resolve('model.safetensors'), weightsSha256: 'a'.repeat(64), configSha256: 'b'.repeat(64), modelId: 'test', revision: 'v1', domain: 'harness-routing-v1' });

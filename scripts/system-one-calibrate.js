@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 'use strict';
+const { skillPath } = require('./system-one-skill-path');
 // Fits independent option thresholds from the trainer's validation-score artifact.
 const fs = require('node:fs');
-const { CATALOGS } = require('../skills/workflow/harness-everything/scripts/system-one/catalogs');
-const { gradedAgreement } = require('../skills/workflow/harness-everything/scripts/system-one/intent');
+const { CATALOGS } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
+const { gradedAgreement } = require(skillPath('harness-everything', 'scripts/system-one/intent'));
 
 const TIER_IDS = ['tier1', 'tier2', 'tier3'];
 const LEGACY_TIER_IDS = [...TIER_IDS, 'unclassified'];

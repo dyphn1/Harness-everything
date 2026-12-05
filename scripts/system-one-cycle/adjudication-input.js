@@ -1,8 +1,9 @@
 'use strict';
+const { skillPath } = require('../system-one-skill-path');
 
 const path = require('node:path');
 const { readJsonl, writeJsonl, assertPrivateDataDir } = require('./common');
-const { CATALOGS } = require('../../skills/workflow/harness-everything/scripts/system-one/catalogs');
+const { CATALOGS } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
 
 const TIERS = new Set(['tier1', 'tier2', 'tier3']);
 const INTENTS = new Set(CATALOGS.intent.map(option => option.id));

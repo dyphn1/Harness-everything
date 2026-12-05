@@ -1,10 +1,11 @@
 'use strict';
+const { skillPath } = require('../system-one-skill-path');
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { REPO, readJsonl, writeJsonl, writeJson, assertPrivateDataDir, isSyntheticBuildDataDir } = require('./common');
 const { intentDisagrees } = require('./adjudication-input');
-const { CATALOGS, validSecondary } = require('../../skills/workflow/harness-everything/scripts/system-one/catalogs');
+const { CATALOGS, validSecondary } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
 
 const TIERS = new Set(['tier1', 'tier2', 'tier3']);
 const DROP_REASONS = ['no-majority', 'no-vote', 'intent-no-majority', 'holdout-overlap', 'split-overlap'];

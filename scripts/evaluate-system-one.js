@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 'use strict';
+const { skillPath } = require('./system-one-skill-path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { performance } = require('node:perf_hooks');
-const { validateCorpus, evaluate } = require('../skills/workflow/harness-everything/scripts/system-one/evaluate');
-const { scoreAsync, provenance, readManifest, decisionPolicy } = require('../skills/workflow/harness-everything/scripts/system-one/provider');
-const { CATALOGS, MULTI } = require('../skills/workflow/harness-everything/scripts/system-one/catalogs');
-const resident = require('../skills/workflow/harness-everything/scripts/system-one/resident');
-const { decide } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
-const { run: route } = require('../harness-everything/scripts/tier-router');
+const { validateCorpus, evaluate } = require(skillPath('harness-everything', 'scripts/system-one/evaluate'));
+const { scoreAsync, provenance, readManifest, decisionPolicy } = require(skillPath('harness-everything', 'scripts/system-one/provider'));
+const { CATALOGS, MULTI } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
+const resident = require(skillPath('harness-everything', 'scripts/system-one/resident'));
+const { decide } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
+const { run: route } = require(skillPath('harness-everything', 'scripts/tier-router'));
 
 async function run(corpus, manifest) {
   validateCorpus(corpus);
@@ -22,7 +23,7 @@ async function run(corpus, manifest) {
   const wasRunning = isResident && resident.status(config, manifest).running;
   const ready = isResident && resident.ensureReady(config, manifest, 60000);
   let artifactVerified = false;
-  if (isNgram) { try { require('../skills/workflow/harness-everything/scripts/system-one/ngram').loadModel(config); artifactVerified = true; } catch (_) { /* recorded below */ } }
+  if (isNgram) { try { require(skillPath('harness-everything', 'scripts/system-one/ngram')).loadModel(config); artifactVerified = true; } catch (_) { /* recorded below */ } }
   const task = corpus.cases[0].request.task;
   // The lexical router only knows tiers; other stages compare against the majority gold (ties by catalog order).
   let majority = null;

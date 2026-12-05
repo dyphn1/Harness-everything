@@ -16,7 +16,9 @@ from types import ModuleType
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in the source tree that packaging copies
-path = Path(__file__).resolve().parents[1] / 'skills/workflow/harness-everything/scripts/system-one/cua_adapter.py'
+ROOT = Path(__file__).resolve().parents[1]
+PATH_HELPER = ROOT / 'scripts' / 'system-one-skill-path.js'
+path = Path(subprocess.check_output(['node', str(PATH_HELPER), 'scripts/system-one/cua_adapter.py'], text=True).strip())
 sys.path.insert(0, str(path.parent))
 spec = importlib.util.spec_from_file_location('adapter', path)
 adapter = importlib.util.module_from_spec(spec)
@@ -419,7 +421,7 @@ class AdapterTests(unittest.TestCase):
                 loaded_softmax = loaded(collator([example]))[0].softmax(-1)
             self.assertAlmostEqual(float(loaded_softmax.sum()), 1.0, places=6)
 
-            request_script = "const {createRequest}=require('./skills/workflow/harness-everything/scripts/system-one/contract'); const {TIER_OPTIONS}=require('./skills/workflow/harness-everything/scripts/system-one/router'); process.stdout.write(JSON.stringify(createRequest('tier','repair typo',TIER_OPTIONS)));"
+            request_script = "const {skillPath}=require('./ci/lib/skill-paths'); const {createRequest}=require(skillPath('harness-everything','scripts/system-one/contract')); const {TIER_OPTIONS}=require(skillPath('harness-everything','scripts/system-one/router')); process.stdout.write(JSON.stringify(createRequest('tier','repair typo',TIER_OPTIONS)));"
             request_result = subprocess.run(['node', '-e', request_script], cwd=repo, capture_output=True, text=True, check=True)
             request = json.loads(request_result.stdout)
             adapter_result = subprocess.run(
@@ -428,7 +430,7 @@ class AdapterTests(unittest.TestCase):
             )
             self.assertEqual(adapter_result.returncode, 0, adapter_result.stderr)
             response = json.loads(adapter_result.stdout)
-            decide_script = "const fs=require('node:fs'); const input=JSON.parse(fs.readFileSync(0,'utf8')); const {decide}=require('./skills/workflow/harness-everything/scripts/system-one/contract'); const decision=decide(input.request,input.response,{minConfidence:0.9,minMargin:0.2}); process.stdout.write(JSON.stringify({decision,scores:input.response.scores.map(x=>x.probability)}));"
+            decide_script = "const fs=require('node:fs'); const input=JSON.parse(fs.readFileSync(0,'utf8')); const {skillPath}=require('./ci/lib/skill-paths'); const {decide}=require(skillPath('harness-everything','scripts/system-one/contract')); const decision=decide(input.request,input.response,{minConfidence:0.9,minMargin:0.2}); process.stdout.write(JSON.stringify({decision,scores:input.response.scores.map(x=>x.probability)}));"
             decision_result = subprocess.run(
                 ['node', '-e', decide_script], input=json.dumps({'request': request, 'response': response}),
                 cwd=repo, capture_output=True, text=True, check=True,
