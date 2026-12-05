@@ -11,7 +11,7 @@ const { spawnSync } = require('child_process');
 // Packaged plugin layout first, then the canonical repository layout.
 const ROUTER = [
   path.join(__dirname, '..', '..', 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
-  path.join(__dirname, '..', '..', 'harness-everything', 'scripts', 'kernel-router.js'),
+  path.join(__dirname, '..', '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'kernel-router.js'),
 ].find(file => fs.existsSync(file));
 
 let input = '';

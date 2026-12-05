@@ -12,10 +12,11 @@ const { spawnSync, execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const lib = require(path.join(ROOT, 'hooks/scripts/lib/observations.js'));
 const HOOK = path.join(ROOT, 'hooks/scripts/observation-hook.js');
-const ROUTER = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
 const EXPORTER = path.join(ROOT, 'scripts/system-one-observations-export.js');
 const REVIEW = path.join(ROOT, 'scripts/system-one-observations-review.js');
 const { getWorkspaceKey } = require(path.join(ROOT, 'scripts/lib/workspace.js'));
+const { skillPath } = require('./lib/skill-paths');
+const ROUTER = skillPath('harness-everything', 'scripts/kernel-router.js');
 let failures = 0;
 function test(name, fn) {
   try { fn(); console.log(`  PASS ${name}`); } catch (error) { failures++; console.error(`  FAIL ${name}\n    ${error.stack.split('\n').slice(0, 3).join('\n    ')}`); }
@@ -635,7 +636,7 @@ test('module and runner prefixes are classified by what they run', () => {
 });
 
 test('the label contract is the router output\'s last section and covers every turn', () => {
-  const out = spawnSync('node', [path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js'), 'What does README.md contain?'], { encoding: 'utf8' }).stdout;
+  const out = spawnSync('node', [ROUTER, 'What does README.md contain?'], { encoding: 'utf8' }).stdout;
   const sections = out.split(/\n(?==> )/);
   const last = sections[sections.length - 1];
   assert(/^=> TURN LABEL LINE/.test(last) && last.includes('harness-label'), 'the label contract is printed last');
@@ -741,7 +742,7 @@ test('hooks are registered for both hosts and the contract asks for the label li
       assert(commands.some(c => c.includes('observation-hook.js')), `${file} ${event}`);
     }
   }
-  const router = spawnSync('node', [path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js'), 'refactor the logger module across the repo'], { encoding: 'utf8' });
+  const router = spawnSync('node', [ROUTER, 'refactor the logger module across the repo'], { encoding: 'utf8' });
   assert(router.stdout.includes('harness-label'), 'the router contract asks for the label line');
   assert(!router.stdout.includes('contextDependent'), 'the router template omits the removed field');
   assert(fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8').includes('harness-label'));

@@ -3,10 +3,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const tierRouter = path.join(ROOT, 'harness-everything', 'scripts', 'tier-router.js');
-const { validateRouterContract } = require(path.join(ROOT, 'harness-everything', 'scripts', 'router-contract.js'));
+const tierRouter = skillPath('harness-everything', 'scripts', 'tier-router.js');
+const { validateRouterContract } = require(skillPath('harness-everything', 'scripts', 'router-contract.js'));
 let failed = 0;
 
 function check(condition, message) {

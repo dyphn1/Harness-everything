@@ -39,7 +39,7 @@ helper.check(
 );
 
 const malformedName = `issue20-malformed-collision-${process.pid}`;
-const malformedTarget = path.join(helper.root, malformedName);
+const malformedTarget = path.join(helper.root, 'skills', 'workflow', malformedName);
 fs.cpSync(
   path.join(helper.root, 'ci', 'fixtures', 'bad-frontmatter-colon'),
   malformedTarget,
