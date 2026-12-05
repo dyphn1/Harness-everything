@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { skillDirOf, skillPath } = require('./lib/skill-paths');
+const { skillPath } = require('./lib/skill-paths');
 const { resolveBinding } = require('../hooks/scripts/lib/binding-resolver');
 const { refreshLoadedBindings, updateStep } = require('../hooks/scripts/lib/workflow-obligations');
 const { activeStageBindings } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
@@ -27,6 +27,21 @@ function addSkill(root, relative, id, files = {}) {
 }
 
 function withArtifact(root, layout, run) {
+  if (layout === 'source') {
+    const packageFile = path.join(root, 'package.json');
+    const claudeManifest = path.join(root, '.claude-plugin', 'plugin.json');
+    if (!fs.existsSync(packageFile)) fs.writeFileSync(packageFile, JSON.stringify({ name: 'harness-everything' }));
+    if (!fs.existsSync(claudeManifest)) {
+      fs.mkdirSync(path.dirname(claudeManifest), { recursive: true });
+      fs.writeFileSync(claudeManifest, JSON.stringify({ name: 'harness-everything' }));
+    }
+  } else {
+    const manifest = path.join(root, '.codex-plugin', 'plugin.json');
+    if (!fs.existsSync(manifest)) {
+      fs.mkdirSync(path.dirname(manifest), { recursive: true });
+      fs.writeFileSync(manifest, JSON.stringify({ name: 'harness-everything' }));
+    }
+  }
   const previousClaudeRoot = process.env.CLAUDE_PLUGIN_ROOT;
   const previousPluginRoot = process.env.PLUGIN_ROOT;
   delete process.env.CLAUDE_PLUGIN_ROOT;
@@ -185,21 +200,18 @@ test('old loaded Fable evidence cannot activate a passed stage or its dependent'
 
 test('the flat Fable public consumer resolves an active required Core binding', () => {
   withRoot(root => {
-    const copy = (source, target) => fs.cpSync(source, path.join(root, target), { recursive: true });
-    fs.mkdirSync(path.join(root, 'skills'), { recursive: true });
-    copy(skillDirOf('harness-everything'), 'skills/harness-everything');
-    copy(skillDirOf('fable-mode'), 'skills/fable-mode');
-    copy(skillDirOf('tdd'), 'skills/tdd');
-    copy('hooks/scripts/lib/binding-resolver.js', 'hooks/scripts/lib/binding-resolver.js');
-    copy('scripts/lib/skills.js', 'scripts/lib/skills.js');
-    copy('scripts/lib/manifest.js', 'scripts/lib/manifest.js');
-    copy('scripts/lib/packaging-noise.js', 'scripts/lib/packaging-noise.js');
+    const packageRoot = path.join(root, 'package');
+    fs.cpSync(path.resolve(__dirname, '../plugins/harness-everything'), packageRoot, { recursive: true });
+    assert.ok(fs.existsSync(path.join(packageRoot, '.codex-plugin/plugin.json')), 'flat fixture must carry its package marker');
+    for (const skill of ['fable-mode', 'harness-everything', 'tdd']) {
+      assert.ok(fs.existsSync(path.join(packageRoot, 'skills', skill, 'SKILL.md')), `flat fixture must own ${skill}/SKILL.md`);
+    }
     const previous = process.env.PLUGIN_ROOT;
     const previousStateHome = process.env.HARNESS_STATE_HOME;
-    process.env.PLUGIN_ROOT = root;
+    process.env.PLUGIN_ROOT = packageRoot;
     process.env.HARNESS_STATE_HOME = path.join(root, 'state');
     try {
-      const consumer = require(path.join(root, 'skills/fable-mode/scripts/workflow-plan-consumer.js'));
+      const consumer = require(path.join(packageRoot, 'skills/fable-mode/scripts/workflow-plan-consumer.js'));
       const run = consumer.prepareRun({
         routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
         workspaceRoot: root, runId: 'flat-fable-run',
@@ -211,7 +223,7 @@ test('the flat Fable public consumer resolves an active required Core binding', 
       });
       const stage = JSON.parse(fs.readFileSync(path.join(run.runRoot, 'contracts/implement.json'), 'utf8'));
       assert.equal(stage.requiredBindings[0].availability, 'available');
-      assert.equal(stage.requiredBindings[0].resolvedPath, fs.realpathSync(path.join(root, 'skills/tdd/SKILL.md')));
+      assert.equal(stage.requiredBindings[0].resolvedPath, fs.realpathSync(path.join(packageRoot, 'skills/tdd/SKILL.md')));
     } finally {
       if (previous === undefined) delete process.env.PLUGIN_ROOT;
       else process.env.PLUGIN_ROOT = previous;
