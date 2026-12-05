@@ -19,15 +19,32 @@ function artifactLayout(root) {
   }
   if (!classifyArtifactRoot) {
     // Minimal host fixtures and older runtimes may carry the shared skills
-    // inventory without skill-root.js. Keep that same-root marker path usable
-    // only when exactly one marker family exists and Core is admitted there.
-    const sourceMarker = fs.existsSync(path.join(root, '.claude-plugin', 'plugin.json'));
-    const flatMarkers = ['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json']
-      .some(file => fs.existsSync(path.join(root, file)));
-    if (sourceMarker === flatMarkers) return null;
+    // inventory without skill-root.js. Apply the same colocated marker and
+    // metadata checks here; marker presence alone cannot admit an artifact.
+    const sourceMarkers = ['package.json', '.claude-plugin/plugin.json'];
+    const flatMarkers = ['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json'];
+    const presentFiles = files => files
+      .map(file => path.join(root, file))
+      .filter(file => {
+        try { return fs.statSync(file).isFile(); } catch (_) { return false; }
+      });
+    const sourceFiles = presentFiles(sourceMarkers);
+    const flatFiles = presentFiles(flatMarkers);
+    if (sourceFiles.length && flatFiles.length) return null;
+    const validHarnessMarkers = files => files.length > 0 && files.every(file => {
+      try { return JSON.parse(fs.readFileSync(file, 'utf8')).name === 'harness-everything'; }
+      catch (_) { return false; }
+    });
+    let layout;
+    if (sourceFiles.length) {
+      if (sourceFiles.length !== sourceMarkers.length || !validHarnessMarkers(sourceFiles)) return null;
+      layout = 'source';
+    } else if (flatFiles.length) {
+      if (!validHarnessMarkers(flatFiles)) return null;
+      layout = 'flat';
+    } else return null;
     try {
       const skills = skillInventory();
-      const layout = sourceMarker ? 'source' : 'flat';
       if (!Array.isArray(skills.getSkillInventory(root, { layout }))) return null;
       return skills.skillDir(root, 'harness-everything', { layout }).status === 'present' ? layout : null;
     } catch (_) { return null; }

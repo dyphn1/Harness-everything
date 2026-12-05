@@ -40,21 +40,21 @@ function classifyArtifactRoot(root) {
   const sourcePresent = sourceMarkers.some(hasFile);
   const presentFlatMarkers = flatMarkers.filter(hasFile);
   if (sourcePresent && presentFlatMarkers.length) {
-    return { kind: 'invalid', reason: 'Artifact has conflicting source and flat Harness package markers' };
+    return { kind: 'invalid', layout: null, reason: 'Artifact has conflicting source and flat Harness package markers' };
   }
   if (sourcePresent) {
     const packageJson = readJson(sourceMarkers[0]);
     const pluginJson = readJson(sourceMarkers[1]);
     if (!packageJson || packageJson.name !== 'harness-everything' ||
         !pluginJson || pluginJson.name !== 'harness-everything') {
-      return { kind: 'invalid', reason: 'Recognized source checkout is missing valid Harness package/plugin markers' };
+      return { kind: 'invalid', layout: 'source', reason: 'Recognized source checkout is missing valid Harness package/plugin markers' };
     }
     return { kind: 'source', root };
   }
   if (presentFlatMarkers.length) {
     const manifests = presentFlatMarkers.map(readJson);
     if (manifests.some(manifest => !manifest || manifest.name !== 'harness-everything')) {
-      return { kind: 'invalid', reason: 'Recognized flat package has invalid Harness plugin metadata' };
+      return { kind: 'invalid', layout: 'flat', reason: 'Recognized flat package has invalid Harness plugin metadata' };
     }
     return { kind: 'flat', root };
   }
@@ -82,7 +82,10 @@ function resolveSkillRoot(callerFilename) {
       const id = parts[index + 2];
       const skillDir = path.join(candidateRoot, 'skills', family, id);
       const artifact = classifyArtifactRoot(candidateRoot);
-      if (artifact?.kind === 'invalid') return invalid(candidateRoot, family, id, artifact.reason);
+      if (artifact?.kind === 'invalid') {
+        if (artifact.layout === 'flat') return invalid(candidateRoot, null, family, artifact.reason);
+        return invalid(candidateRoot, family, id, artifact.reason);
+      }
       if (artifact?.kind === 'source') {
         if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) return invalid(candidateRoot, family, id, 'Recognized source checkout is missing its skill entry');
         return { kind: 'source', root: candidateRoot, family, id };
