@@ -42,7 +42,7 @@ graph TD
   Productive2[Attempts produce evidence or narrow cause] --> Continue2[Continue iteration]
 ```
 
-Optional note template: `zoom-out/templates/zoom-out-report.template.md`. The former enforcement hook is retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394). The linked [`zoom-out/references/circuit-breaker.md`](../../zoom-out/references/circuit-breaker.md) describes the retired mechanism and is historical reference material.
+Optional note template: `zoom-out/templates/zoom-out-report.template.md`. The former enforcement hook is retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394). The linked [`zoom-out/references/circuit-breaker.md`](../../skills/learning/zoom-out/references/circuit-breaker.md) describes the retired mechanism and is historical reference material.
 
 ## 4. Verification Check
 

@@ -6,7 +6,7 @@ This is the repository-wide source of truth for current platform integration, in
 
 The matrix separates standalone Agent Skills from plugin support, bundled skills, lifecycle hooks, project/global scope, install/uninstall symmetry, assets/references, update/sync, and live-host verification. A package or deterministic mechanism test cannot be promoted to `Live verified` without a preserved real-host session, import report, or portal artifact.
 
-The bundled `harness-everything` entry skill includes a profile-driven dispatch CLI for Codex, AGY, and OpenCode, packet linting, and its report writer. An installed-skill fixture exercises explain, lint, and dispatch/report behavior without a Harness checkout on the dependency path; this is package/mechanism evidence only and does not establish live-host behavior. See [agent dispatch CLI](../harness-everything/references/agent-dispatch.md).
+The bundled `harness-everything` entry skill includes a profile-driven dispatch CLI for Codex, AGY, and OpenCode, packet linting, and its report writer. An installed-skill fixture exercises explain, lint, and dispatch/report behavior without a Harness checkout on the dependency path; this is package/mechanism evidence only and does not establish live-host behavior. See [agent dispatch CLI](../skills/workflow/harness-everything/references/agent-dispatch.md).
 
 Statuses are intentionally explicit:
 
@@ -43,7 +43,7 @@ Codex `SubagentStop` uses the documented JSON `systemMessage` field for a UI-onl
 warning when the scope audit detects a new violation. Each audit advances the
 Git status baseline and replaces `subagent-scope-last.json`. A later silent stop
 can therefore coexist with unresolved changes. The coordinator owns
-[scope reconciliation before accepting the result](../fable-mode/references/execution-phases.md#verification-and-handoff),
+[scope reconciliation before accepting the result](../skills/workflow/fable-mode/references/execution-phases.md#verification-and-handoff),
 even when the hook is silent. The source and package fixtures cover these
 behaviors. Windows host delivery remains to be verified.
 
@@ -86,7 +86,7 @@ The registered `doc-check check --conflict-assessment` mode runs document lifecy
 
 ### Self-evolve workspace resolution (mechanism only)
 
-Source and packaged plugin self-evolve entrypoints use installation-relative canonical workspace helpers and the same workspace/session state path. Missing helpers, unresolved identities, and unusable state paths fail explicitly; only absent candidate directories yield an empty list. The [resolver contract](../self-evolve/references/memory-resolution.md#workspace-helper-and-diagnostics) and source/package subprocess regressions establish deterministic mechanism coverage, not a live-host upgrade. Existing memory authorization remains required.
+Source and packaged plugin self-evolve entrypoints use installation-relative canonical workspace helpers and the same workspace/session state path. Missing helpers, unresolved identities, and unusable state paths fail explicitly; only absent candidate directories yield an empty list. The [resolver contract](../skills/learning/self-evolve/references/memory-resolution.md#workspace-helper-and-diagnostics) and source/package subprocess regressions establish deterministic mechanism coverage, not a live-host upgrade. Existing memory authorization remains required.
 
 ### Error-ledger lesson injection (mechanism only, #394)
 
