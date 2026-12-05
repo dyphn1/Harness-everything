@@ -152,6 +152,73 @@ test('ordinary normalization rejects duplicate qualifier conflicts and unsupport
   ]), plan, plan.strategy, 'forbidden'), /review steps cannot bind tdd/);
   assert.throws(() => consumer.normalizeStage({ stageId: 'edit', dependsOn: [], writeSet: [],
     requiredBindings: [{ id: 'optional-fixture', source: 'bundled' }, { id: 'optional-fixture' }] }), /duplicate binding/);
+  assert.throws(() => consumer.normalizeStage({ stageId: 'edit', dependsOn: [], writeSet: [],
+    requiredBindings: [{ id: 'optional-fixture', source: 'bundled' }],
+    optionalBindings: [{ id: 'optional-fixture', source: 'bundled' }] }), /both required and optional/);
+  assert.throws(() => consumer.normalizeStage({ stageId: 'edit', dependsOn: [], writeSet: [],
+    requiredBindings: [{ id: 'optional-fixture', source: 'bundled' }],
+    optionalBindings: [{ id: 'optional-fixture' }] }), /both required and optional/);
+}));
+
+test('ordinary planning rejects cross-list qualifier and path conflicts before persisting', () => withRoot(root => {
+  artifact(root);
+  const workspace = path.join(root, 'workspace');
+  fs.mkdirSync(path.join(workspace, 'to-spec'), { recursive: true });
+  fs.writeFileSync(path.join(workspace, 'to-spec/SKILL.md'), 'workspace lookalike');
+  fs.mkdirSync(path.join(workspace, 'alternate'), { recursive: true });
+  fs.writeFileSync(path.join(workspace, 'alternate/SKILL.md'), 'alternate workspace declaration');
+  const plan = { strategySelection: 'selected', strategy: 'iterative-single', tier: 'tier2' };
+  const base = { id: 'edit', stepType: 'behavior-change', summary: 'edit', acceptance: 'done' };
+  const verify = { id: 'verify', stepType: 'verification', summary: 'verify', acceptance: 'pass' };
+  for (const [index, [requiredBindings, optionalBindings]] of [
+    [[{ id: 'to-spec', path: 'to-spec/SKILL.md' }], [{ id: 'to-spec', source: 'bundled' }]],
+    [[{ id: 'to-spec', source: 'bundled' }], [{ id: 'to-spec', path: 'to-spec/SKILL.md' }]],
+    [[{ id: 'to-spec', path: 'to-spec/SKILL.md' }], [{ id: 'to-spec', path: 'alternate/SKILL.md' }]],
+  ].entries()) {
+    const context = { root: workspace, sessionId: 'conflict', sessionDir: path.join(root, `session-${index}`),
+      workflow: { workflowId: 'conflict', tier: 'tier2', state: 'running', strategy: plan.strategy, workflowPlan: plan } };
+    fs.mkdirSync(context.sessionDir);
+    obligations.initializePlanningContract(context, plan);
+    const contractPath = path.join(context.sessionDir, 'workflow-obligations.json');
+    const before = fs.readFileSync(contractPath);
+    assert.throws(() => obligations.recordPlanning(context, JSON.stringify([
+      { ...base, requiredBindings, optionalBindings }, verify,
+    ]), plan, plan.strategy, 'cross-list conflict'), /binding to-spec.*conflict/i);
+    assert.deepEqual(fs.readFileSync(contractPath), before, 'rejection leaves the planning contract bytes unchanged');
+  }
+}));
+
+test('ordinary matching defaults collapse while explicit qualifiers survive router hints', () => withRoot(root => {
+  artifact(root);
+  const workspace = path.join(root, 'workspace');
+  fs.mkdirSync(workspace, { recursive: true });
+  const plan = { strategySelection: 'selected', strategy: 'iterative-single', tier: 'tier2' };
+  const requirements = [
+    { id: 'edit', stepType: 'behavior-change', summary: 'edit', acceptance: 'done',
+      requiredBindings: [{ id: 'optional-fixture', source: 'bundled' }],
+      optionalBindings: [{ id: 'optional-fixture', source: 'bundled', path: '.\\optional-fixture\\SKILL.md' },
+        { id: 'tdd', path: './tdd/SKILL.md' }, { id: 'workspace-binding', path: 'workspace-binding/SKILL.md' },
+        { id: 'generated-binding' }],
+      suggestedSkills: ['optional-fixture'] },
+    { id: 'verify', stepType: 'verification', summary: 'verify', acceptance: 'pass' },
+  ];
+  const context = { root: workspace, sessionId: 'matching', sessionDir: path.join(root, 'matching-session'),
+    workflow: { workflowId: 'matching', tier: 'tier2', state: 'running', strategy: plan.strategy, workflowPlan: plan } };
+  fs.mkdirSync(context.sessionDir);
+  obligations.initializePlanningContract(context, plan);
+  obligations.recordPlanning(context, JSON.stringify(requirements), plan, plan.strategy, 'matching declarations');
+  const set = JSON.parse(fs.readFileSync(path.join(context.sessionDir, 'workflow-obligations.json')));
+  const edit = set.requirements[0];
+  assert.deepEqual(edit.requiredBindings.map(({ id, source, path: bindingPath }) => ({ id, source, path: bindingPath })), [
+    { id: 'tdd', source: undefined, path: 'tdd/SKILL.md' },
+    { id: 'optional-fixture', source: 'bundled', path: 'optional-fixture/SKILL.md' },
+  ]);
+  assert.deepEqual(edit.optionalBindings.map(({ id, path: bindingPath }) => ({ id, path: bindingPath })), [
+    { id: 'workspace-binding', path: 'workspace-binding/SKILL.md' },
+    { id: 'generated-binding', path: null },
+  ]);
+  assert.equal(edit.requiredBindings.find(binding => binding.id === 'optional-fixture').source, 'bundled',
+    'a router hint for an explicitly bound ID must not erase its qualifier');
 }));
 
 test('Fable ready-stage binding keeps bundled identity and loses readiness after unregister despite verifier evidence', () => withRoot(root => {
@@ -241,4 +308,3 @@ test('Skills-only Fable consumer leaves bundled availability unverified when no 
     else process.env.HARNESS_STATE_HOME = oldStateHome;
   }
 }));
-

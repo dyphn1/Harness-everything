@@ -257,11 +257,15 @@ function parseRequirements(requirementsJson, workspaceRoot) {
       ...(item.requiredBindings || []),
     ]);
     const requiredIds = new Set(requiredBindings.map(binding => binding.id));
-    const optionalBindings = normalizeBindingDeclarations([
+    const authoredOptionalBindings = normalizeBindingDeclarations(item.optionalBindings || []);
+    const explicitlyBoundIds = new Set([...requiredIds, ...authoredOptionalBindings.map(binding => binding.id)]);
+    const declaredOptionalBindings = normalizeBindingDeclarations([
       ...(stepType.optionalBindings || []),
-      ...(item.optionalBindings || []),
-      ...suggestedSkills,
-    ]).filter(binding => !requiredIds.has(binding.id));
+      ...authoredOptionalBindings,
+      ...suggestedSkills.filter(id => !explicitlyBoundIds.has(id)),
+    ]);
+    rejectConflictingRequiredOptionalBindings(requiredBindings, declaredOptionalBindings);
+    const optionalBindings = declaredOptionalBindings.filter(binding => !requiredIds.has(binding.id));
     const forbiddenBinding = [...requiredBindings, ...optionalBindings]
       .find(binding => stepType.forbiddenBindings.includes(binding.id));
     if (forbiddenBinding) throw new Error(`${rawStepType} steps cannot bind ${forbiddenBinding.id}`);
@@ -314,6 +318,28 @@ function normalizeBindingDeclarations(values) {
     result.push(declaration);
   }
   return result;
+}
+
+function effectiveBindingDeclaration(binding) {
+  return {
+    source: binding.source,
+    path: binding.path || (binding.source === 'bundled'
+      ? `${binding.id}/SKILL.md`
+      : CORE_BINDING_OWNERS[binding.id] ? BINDING_PATHS[binding.id] : null),
+  };
+}
+
+function rejectConflictingRequiredOptionalBindings(requiredBindings, optionalBindings) {
+  const requiredById = new Map(requiredBindings.map(binding => [binding.id, binding]));
+  for (const optional of optionalBindings) {
+    const required = requiredById.get(optional.id);
+    if (!required) continue;
+    const requiredEffective = effectiveBindingDeclaration(required);
+    const optionalEffective = effectiveBindingDeclaration(optional);
+    if (requiredEffective.source !== optionalEffective.source || requiredEffective.path !== optionalEffective.path) {
+      throw new Error(`binding ${optional.id} has conflicting required and optional declarations`);
+    }
+  }
 }
 
 function newBinding(id, required, declaredPath = null, workspaceRoot = null, source = null) {
