@@ -67,6 +67,14 @@ check(`Found ${skills.length} canonical skills on disk`, skills.length >= 20, `G
 const coreSkill = skills.find(skill => skill.id === 'harness-everything');
 if (!coreSkill) throw new Error('Missing canonical skill harness-everything');
 const coreDir = path.join(ROOT, coreSkill.dir);
+const providerManifestCheck = require(path.join(coreDir, 'scripts', 'stage-spec.js')).releaseProviderManifest({
+  skillRoots: skills.map(skill => ({ id: skill.id, root: path.join(ROOT, skill.dir) })),
+});
+check(
+  'harness-everything: provider manifest and provider file set are valid',
+  providerManifestCheck.ok,
+  providerManifestCheck.errors.join('; '),
+);
 const canonicalVerificationContract = path.join(ROOT, 'scripts', 'lib', 'verification-contract.js');
 const bundledVerificationContract = path.join(coreDir, 'scripts', 'lib', 'verification-contract.js');
 check(
