@@ -100,6 +100,7 @@ function versionOfSkill(file) {
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-release-'));
+  fs.mkdirSync(path.join(root, 'skills'), { recursive: true });
   json(path.join(root, 'package.json'), { name: 'harness-everything', version: '0.3.8-beta' });
   json(path.join(root, 'package-lock.json'), {
     name: 'harness-everything',
@@ -161,27 +162,27 @@ assert.strictEqual(fs.readFileSync(path.join(missing, 'package.json'), 'utf8'), 
 // top-level skill changed, while untouched skills keep their last-change version.
 const changed = fixture();
 const sourceManifest = JSON.parse(fs.readFileSync(path.join(changed, '.claude-plugin/plugin.json'), 'utf8'));
-sourceManifest.skills = ['./alpha', './beta'];
+sourceManifest.skills = ['./skills/workflow/alpha', './skills/workflow/beta'];
 json(path.join(changed, '.claude-plugin/plugin.json'), sourceManifest);
-skill(path.join(changed, 'alpha/SKILL.md'), 'alpha', '0.1.0');
-skill(path.join(changed, 'alpha/nested/SKILL.md'), 'nested', '0.1.0');
-skill(path.join(changed, 'beta/SKILL.md'), 'beta', '0.1.0');
+skill(path.join(changed, 'skills/workflow/alpha/SKILL.md'), 'alpha', '0.1.0');
+skill(path.join(changed, 'skills/workflow/alpha/nested/SKILL.md'), 'nested', '0.1.0');
+skill(path.join(changed, 'skills/workflow/beta/SKILL.md'), 'beta', '0.1.0');
 execFileSync('git', ['init'], { cwd: changed, stdio: 'ignore' });
 execFileSync('git', ['config', 'user.email', 'release-test@example.com'], { cwd: changed });
 execFileSync('git', ['config', 'user.name', 'Release Test'], { cwd: changed });
 execFileSync('git', ['add', '.'], { cwd: changed });
 execFileSync('git', ['commit', '-m', 'feat: baseline'], { cwd: changed, stdio: 'ignore' });
 execFileSync('git', ['tag', 'v0.1.0'], { cwd: changed });
-fs.writeFileSync(path.join(changed, 'alpha/behavior.txt'), 'changed\n');
+fs.writeFileSync(path.join(changed, 'skills/workflow/alpha/behavior.txt'), 'changed\n');
 execFileSync('git', ['add', '.'], { cwd: changed });
 execFileSync('git', ['commit', '-m', 'feat(alpha): change behavior'], { cwd: changed, stdio: 'ignore' });
 const changedFiles = syncReleaseVersion(changed, '0.2.0', { base: 'v0.1.0' });
-assert.ok(changedFiles.includes('alpha/SKILL.md'));
-assert.ok(changedFiles.includes('alpha/nested/SKILL.md'));
-assert.ok(!changedFiles.includes('beta/SKILL.md'));
-assert.strictEqual(versionOfSkill(path.join(changed, 'alpha/SKILL.md')), '0.2.0');
-assert.strictEqual(versionOfSkill(path.join(changed, 'alpha/nested/SKILL.md')), '0.2.0');
-assert.strictEqual(versionOfSkill(path.join(changed, 'beta/SKILL.md')), '0.1.0');
+assert.ok(changedFiles.includes('skills/workflow/alpha/SKILL.md'));
+assert.ok(changedFiles.includes('skills/workflow/alpha/nested/SKILL.md'));
+assert.ok(!changedFiles.includes('skills/workflow/beta/SKILL.md'));
+assert.strictEqual(versionOfSkill(path.join(changed, 'skills/workflow/alpha/SKILL.md')), '0.2.0');
+assert.strictEqual(versionOfSkill(path.join(changed, 'skills/workflow/alpha/nested/SKILL.md')), '0.2.0');
+assert.strictEqual(versionOfSkill(path.join(changed, 'skills/workflow/beta/SKILL.md')), '0.1.0');
 syncReleaseVersion(changed, '0.2.0', { base: 'v0.1.0', checkOnly: true });
 
 console.log('Release automation contract verified: stable SemVer rules, full manifest lockstep, changed-skill versioning, drift detection, idempotency, and fail-before-write behavior.');

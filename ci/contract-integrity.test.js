@@ -13,7 +13,7 @@ const {
   markdown,
   validateTrace,
 } = require(path.join(ROOT, 'contract-integrity/scripts/audit.js'));
-const { evaluateEvidence } = require(path.join(ROOT, 'tdd/scripts/quality-gate.js'));
+const { evaluateEvidence } = require(path.join(ROOT, 'skills/development/tdd/scripts/quality-gate.js'));
 
 let failed = 0;
 function check(condition, message, detail = '') {
@@ -30,7 +30,7 @@ function fixture(name) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, 'contract-integrity', 'fixtures', name), 'utf8'));
 }
 function tddEvidence(specPath = 'docs/specs/api.md', section = 'REQ-001') {
-  const value = JSON.parse(fs.readFileSync(path.join(ROOT, 'tdd', 'fixtures', 'pass-evidence.json'), 'utf8'));
+  const value = JSON.parse(fs.readFileSync(path.join(ROOT, 'skills', 'development', 'tdd', 'fixtures', 'pass-evidence.json'), 'utf8'));
   value.requirements[0].source.path = specPath;
   value.requirements[0].source.section = section;
   return value;

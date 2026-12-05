@@ -9,6 +9,7 @@ const projectRoot = path.resolve(__dirname, '..');
 const manifestPath = path.join(projectRoot, '.claude-plugin', 'plugin.json');
 const marketplacePath = path.join(projectRoot, '.claude-plugin', 'marketplace.json');
 const conventionalHooksPath = path.join(projectRoot, 'hooks', 'hooks.json');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
 function insideProject(target) {
   const relative = path.relative(projectRoot, target);
@@ -81,12 +82,22 @@ if (manifestHooks !== undefined) {
 }
 
 assert.ok(Array.isArray(manifest.skills) && manifest.skills.length > 0, 'Claude plugin must declare packaged skills');
-assert.ok(manifest.skills.includes('./fable-mode'), 'Claude plugin must expose fable-mode as the public Fable entrypoint');
+const sourceSkills = getSkillInventory(projectRoot, { layout: 'source' });
+assert.ok(Array.isArray(sourceSkills), `canonical source inventory must validate: ${JSON.stringify(sourceSkills)}`);
+assert.deepStrictEqual(manifest.skills, sourceSkills.map(skill => `./${skill.dir}`), 'Claude plugin skills must derive from the canonical inventory');
+const fableSkill = sourceSkills.find(skill => skill.id === 'fable-mode');
+assert.ok(fableSkill, 'canonical source inventory must contain fable-mode');
+const fableAgents = fs.readdirSync(path.join(projectRoot, fableSkill.dir, 'agents'), { withFileTypes: true })
+  .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
+  .map(entry => `./${fableSkill.dir}/agents/${entry.name}`).sort();
+assert.deepStrictEqual(manifest.agents, fableAgents, 'Claude agent paths must derive from the Fable inventory entry');
+const fablePath = './skills/workflow/fable-mode';
+assert.ok(manifest.skills.includes(fablePath), 'Claude plugin must expose fable-mode as the public Fable entrypoint');
 for (const nestedRef of [
-  './fable-mode/fable-opus',
-  './fable-mode/fable-sonnet',
-  './fable-mode/fable-haiku',
-  './fable-mode/execution-guardrails',
+  `${fablePath}/fable-opus`,
+  `${fablePath}/fable-sonnet`,
+  `${fablePath}/fable-haiku`,
+  `${fablePath}/execution-guardrails`,
 ]) {
   assert.ok(
     !manifest.skills.includes(nestedRef),

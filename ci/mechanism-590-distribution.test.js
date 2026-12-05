@@ -1,0 +1,151 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const test = require('node:test');
+const { build } = require('../scripts/build-openai-submission');
+
+const repoRoot = path.resolve(__dirname, '..');
+const skills = require('../scripts/lib/skills');
+const EXPECTED = [
+  'code-review', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
+  'fable-discipline', 'fable-mode', 'find-skills', 'git-commit', 'grill-me',
+  'grill-with-docs', 'harness-everything', 'improve-codebase-architecture',
+  'install-cognitive-os', 'multi-agent-workspace', 'repo-docs', 'rewrite-commits',
+  'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd',
+  'to-spec', 'to-tickets', 'todo-driven-workflow', 'using-git-worktrees',
+  'verification-loop', 'verify-before-claim', 'zoom-out',
+];
+
+function fixtureRoot() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-dist-'));
+  for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin']) {
+    fs.cpSync(path.join(repoRoot, name), path.join(root, name), { recursive: true });
+  }
+  for (const name of ['scripts/installer.js', 'scripts/handoff-file.js', 'AGENTS.md', 'package.json']) {
+    fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    fs.copyFileSync(path.join(repoRoot, name), path.join(root, name));
+  }
+  const auditPath = path.join(root, 'contract-integrity/scripts/audit.js');
+  const audit = fs.readFileSync(auditPath, 'utf8').replace(
+    "require('../../tdd/scripts/quality-gate')",
+    "require('../../skills/development/tdd/scripts/quality-gate')",
+  );
+  fs.writeFileSync(auditPath, audit);
+  return root;
+}
+
+function runSync(root) {
+  const result = spawnSync(process.execPath, [path.join(repoRoot, 'scripts/sync-openai-plugin.js'), '--root', root], {
+    cwd: repoRoot, encoding: 'utf8',
+  });
+  return { ...result, output: `${result.stdout || ''}${result.stderr || ''}` };
+}
+
+function treeBytes(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).map(entry => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? `${entry.name}/{${treeBytes(full)}}` : `${entry.name}:${fs.readFileSync(full).toString('base64')}`;
+  }).join('\n');
+}
+
+test('installer inventory follows source and flat layouts and rejects invalid sources before writes', () => {
+  assert.deepEqual(skills.getAvailableSkills(repoRoot), EXPECTED);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-invalid-'));
+  try {
+    fs.mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.claude-plugin/plugin.json'), '{}\n');
+    fs.mkdirSync(path.join(root, 'skills/workflow/bad'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'skills/workflow/bad/SKILL.md'), 'invalid');
+    const target = path.join(root, 'target');
+    assert.throws(() => skills.installSkillsToTargets({
+      chosenSkills: ['bad'], targetDirs: [{ path: target, manifestPath: path.join(root, 'manifest.json'), label: 'fixture' }],
+      harnessSourceDir: root, packageVersion: '1.0.0', linkMode: 'copy',
+    }), /Invalid source skill tree/);
+    assert.equal(fs.existsSync(target), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('source installer admission ignores an untracked lookalike in the real source tree', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-tracked-'));
+  try {
+    fs.copyFileSync(path.join(repoRoot, '.git'), path.join(root, '.git'));
+    fs.cpSync(path.join(repoRoot, 'skills'), path.join(root, 'skills'), { recursive: true });
+    fs.mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.claude-plugin/plugin.json'), '{}\n');
+    const untracked = path.join(root, 'skills/workflow/untracked-lookalike');
+    fs.mkdirSync(untracked, { recursive: true });
+    fs.writeFileSync(path.join(untracked, 'SKILL.md'), '---\nname: untracked-lookalike\ndescription: fixture\n---\n');
+    assert.deepEqual(skills.getAvailableSkills(root), EXPECTED);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('OpenAI sync derives flat package membership, is byte-stable, and prunes removed skills', () => {
+  const root = fixtureRoot();
+  try {
+    let result = runSync(root);
+    assert.equal(result.status, 0, result.output);
+    const packageSkills = path.join(root, 'plugins/harness-everything/skills');
+    assert.deepEqual(fs.readdirSync(packageSkills).sort(), EXPECTED);
+    const claudeManifest = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin/plugin.json'), 'utf8'));
+    assert.deepEqual(claudeManifest.skills.map(entry => path.basename(entry)).sort(), EXPECTED);
+    assert.deepEqual(claudeManifest.agents.map(entry => path.basename(entry)).sort(), [
+      'fable-orchestrator.md', 'fable-verifier.md', 'fable-worker-haiku.md', 'fable-worker-sonnet.md',
+    ]);
+    const first = treeBytes(path.join(root, 'plugins/harness-everything'));
+    result = runSync(root);
+    assert.equal(result.status, 0, result.output);
+    assert.equal(treeBytes(path.join(root, 'plugins/harness-everything')), first);
+
+    const added = path.join(root, 'skills/workflow/optional-fixture');
+    fs.mkdirSync(added, { recursive: true });
+    fs.writeFileSync(path.join(added, 'SKILL.md'), '---\nname: optional-fixture\ndescription: fixture\n---\n');
+    result = runSync(root);
+    assert.equal(result.status, 0, result.output);
+    assert.ok(fs.existsSync(path.join(packageSkills, 'optional-fixture', 'SKILL.md')));
+    const withOptional = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin/plugin.json'), 'utf8'));
+    assert.ok(withOptional.skills.includes('./skills/workflow/optional-fixture'));
+    fs.rmSync(added, { recursive: true, force: true });
+    result = runSync(root);
+    assert.equal(result.status, 0, result.output);
+    assert.equal(fs.existsSync(path.join(packageSkills, 'optional-fixture')), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('invalid inventory leaves the previous package tree intact', () => {
+  const root = fixtureRoot();
+  try {
+    const result = runSync(root);
+    assert.equal(result.status, 0, result.output);
+    const packageSkills = path.join(root, 'plugins/harness-everything/skills');
+    const before = treeBytes(packageSkills);
+    const manifestBefore = fs.readFileSync(path.join(root, '.claude-plugin/plugin.json'));
+    fs.mkdirSync(path.join(root, 'skills/workflow/broken'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'skills/workflow/broken/SKILL.md'), 'name: broken');
+    const invalid = runSync(root);
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.output, /Invalid source skill tree/);
+    assert.equal(treeBytes(packageSkills), before);
+    assert.deepEqual(fs.readFileSync(path.join(root, '.claude-plugin/plugin.json')), manifestBefore);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('OpenAI submission archives only validated flat skills and refuses invalid trees before output writes', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-submission-'));
+  try {
+    fs.mkdirSync(path.join(root, 'skills/safe'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'skills/safe/SKILL.md'), '---\nname: safe\ndescription: fixture\n---\n');
+    fs.writeFileSync(path.join(root, 'plugin.json'), JSON.stringify({
+      name: 'fixture', version: '1.0.0', extensions: { 'com.openai': { interface: {} } },
+    }));
+    const output = path.join(root, 'out/bundle.zip');
+    const built = build(output, root);
+    assert.deepEqual(built.manifest.files.map(file => file.path), ['plugin.json', 'skills/safe/SKILL.md']);
+    const before = fs.readFileSync(output);
+    fs.mkdirSync(path.join(root, 'skills/broken'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'skills/broken/SKILL.md'), 'invalid');
+    assert.throws(() => build(output, root), /Invalid flat skill tree/);
+    assert.deepEqual(fs.readFileSync(output), before);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

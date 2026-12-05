@@ -1,6 +1,7 @@
 // Skill discovery, copy, and manifest-aware install/uninstall bookkeeping.
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const manifest = require('./manifest');
 const { isPackagingNoise } = require('./packaging-noise');
 
@@ -212,17 +213,36 @@ function getCanonicalSkillsDir({ isGlobal, workspaceRoot, userHome }) {
   return path.join(isGlobal ? userHome : workspaceRoot, '.agents', 'skills');
 }
 
-// Legacy installer helper: harnessSourceDir is the flat skills directory (<root>/skills).
-function getAvailableSkills(harnessSourceDir) {
-  const dirs = fs.readdirSync(harnessSourceDir, { withFileTypes: true });
-  const skills = [];
-  for (const dir of dirs) {
-    if (dir.isDirectory() && !dir.name.startsWith('.') && !['bin', 'docs', 'hooks', 'scripts', 'node_modules'].includes(dir.name)) {
-      const skillPath = path.join(harnessSourceDir, dir.name, 'SKILL.md');
-      if (fs.existsSync(skillPath)) skills.push(dir.name);
-    }
+function skillSource(harnessSourceDir) {
+  const sourceRoot = path.basename(harnessSourceDir) === 'skills'
+    ? path.dirname(harnessSourceDir)
+    : harnessSourceDir;
+  const layout = fs.existsSync(path.join(sourceRoot, '.claude-plugin', 'plugin.json')) ? 'source' : 'flat';
+  const inventory = getSkillInventory(sourceRoot, { layout });
+  if (!Array.isArray(inventory)) {
+    throw new Error(`Invalid ${layout} skill tree: ${inventory.errors.map(error => error.message).join('; ')}`);
   }
-  return skills.sort();
+  return { sourceRoot, layout, inventory };
+}
+
+function getSkillSourceDir(harnessSourceDir, skillName, source = skillSource(harnessSourceDir)) {
+  const result = skillDir(source.sourceRoot, skillName, { layout: source.layout });
+  if (result.status !== 'present') {
+    const detail = result.errors ? result.errors.map(error => error.message).join('; ') : 'skill is not registered';
+    throw new Error(`Cannot resolve skill ${skillName}: ${detail}`);
+  }
+  return result.dir;
+}
+
+function getAvailableSkills(harnessSourceDir) {
+  const source = skillSource(harnessSourceDir);
+  if (source.layout !== 'source' || !fs.existsSync(path.join(source.sourceRoot, '.git'))) {
+    return source.inventory.map(entry => entry.id);
+  }
+  const tracked = new Set(execFileSync('git', ['ls-files', '-z', '--', 'skills'], {
+    cwd: source.sourceRoot, encoding: 'utf8'
+  }).split('\0').filter(Boolean).map(file => file.replace(/\\/g, '/')));
+  return source.inventory.filter(entry => tracked.has(`${entry.dir}/SKILL.md`)).map(entry => entry.id);
 }
 
 function parseFrontmatter(skillMdPath) {
@@ -252,7 +272,7 @@ function parseFrontmatter(skillMdPath) {
 }
 
 function getSkillInfo(harnessSourceDir, skillDirName) {
-  const fm = parseFrontmatter(path.join(harnessSourceDir, skillDirName, 'SKILL.md'));
+  const fm = parseFrontmatter(path.join(getSkillSourceDir(harnessSourceDir, skillDirName), 'SKILL.md'));
   if (!fm) return null;
   return { id: skillDirName, name: fm.name || skillDirName, description: fm.description || '' };
 }
@@ -265,7 +285,7 @@ function isHarnessSkillDir(dirPath) {
 function ensureCanonicalSkill({ canonicalDir, skillName, harnessSourceDir }) {
   const dest = path.join(canonicalDir, skillName);
   removePathSafely(dest);
-  copyDir(path.join(harnessSourceDir, skillName), dest);
+  copyDir(getSkillSourceDir(harnessSourceDir, skillName), dest);
   return dest;
 }
 
@@ -274,7 +294,7 @@ function linkOrCopySkill({ dest, canonicalSkillDir, harnessSourceDir, skillName,
   fs.mkdirSync(path.dirname(dest), { recursive: true });
 
   if (linkMode === 'copy') {
-    copyDir(path.join(harnessSourceDir, skillName), dest);
+    copyDir(getSkillSourceDir(harnessSourceDir, skillName), dest);
     return { kind: 'copy' };
   }
 
@@ -284,12 +304,19 @@ function linkOrCopySkill({ dest, canonicalSkillDir, harnessSourceDir, skillName,
     return { kind: symlinkType === 'junction' ? 'junction' : 'symlink', canonicalPath: canonicalSkillDir };
   } catch (e) {
     if (linkMode === 'symlink') throw new Error(`Failed to create symlink at ${dest}: ${e.message}`);
-    copyDir(path.join(harnessSourceDir, skillName), dest);
+    copyDir(getSkillSourceDir(harnessSourceDir, skillName), dest);
     return { kind: 'copy' };
   }
 }
 
 function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode = 'auto' }) {
+  // Validate the complete source tree before the first target or canonical-store write.
+  const source = skillSource(harnessSourceDir);
+  const sourceDirs = new Map(source.inventory.map(entry => [entry.id, path.join(source.sourceRoot, entry.dir)]));
+  const admitted = new Set(getAvailableSkills(harnessSourceDir));
+  for (const skillName of chosenSkills) {
+    if (!sourceDirs.has(skillName) || !admitted.has(skillName)) throw new Error(`Cannot install unregistered or untracked skill: ${skillName}`);
+  }
   const useCanonical = !!canonicalDir && linkMode !== 'copy';
   const canonicalSkillDirs = {};
   if (useCanonical) {
@@ -313,7 +340,7 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
       let result;
       if (!useCanonical) {
         removePathSafely(dest);
-        copyDir(path.join(harnessSourceDir, skillName), dest);
+      copyDir(sourceDirs.get(skillName), dest);
         result = { kind: 'copy' };
       } else if (targetIsCanonical) {
         result = { kind: 'copy' };
@@ -328,7 +355,7 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
 }
 
 function installAgentsToTarget({ target, harnessSourceDir, packageVersion }) {
-  const sourceDir = path.join(harnessSourceDir, 'fable-mode', 'agents');
+  const sourceDir = path.join(getSkillSourceDir(harnessSourceDir, 'fable-mode'), 'agents');
   if (!fs.existsSync(sourceDir) || !target || !target.path || !target.manifestPath) return;
 
   fs.mkdirSync(target.path, { recursive: true });
