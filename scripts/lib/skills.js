@@ -17,6 +17,13 @@ function inventoryError(code, message, entryPath = null) {
   return { code, message, path: entryPath };
 }
 
+function providerValidatorUnavailable(sourceRoot, validatorPath, reason, cause) {
+  const relative = path.relative(sourceRoot, validatorPath).split(path.sep).join('/');
+  const error = new Error(`Provider validator unavailable in candidate release: ${relative} (${reason})`, { cause });
+  error.code = 'ERR_PROVIDER_VALIDATOR_UNAVAILABLE';
+  return error;
+}
+
 function realPathWithin(rootReal, candidate) {
   try {
     const candidateReal = fs.realpathSync.native(candidate);
@@ -305,7 +312,17 @@ function validateReleaseInventory(harnessSourceDir, { requireEvals = fs.existsSy
   }
   const core = source.inventory.find(entry => entry.id === 'harness-everything');
   const stageSpecPath = path.join(source.sourceRoot, core.dir, 'scripts', 'stage-spec.js');
-  const providerCheck = require(stageSpecPath).releaseProviderManifest({
+  let stageSpec;
+  try {
+    stageSpec = require(stageSpecPath);
+  } catch (cause) {
+    const reason = cause.code === 'MODULE_NOT_FOUND' ? 'module not found' : `module load failed (${cause.name || 'error'})`;
+    throw providerValidatorUnavailable(source.sourceRoot, stageSpecPath, reason, cause);
+  }
+  if (!stageSpec || typeof stageSpec.releaseProviderManifest !== 'function') {
+    throw providerValidatorUnavailable(source.sourceRoot, stageSpecPath, 'releaseProviderManifest export unavailable');
+  }
+  const providerCheck = stageSpec.releaseProviderManifest({
     skillRoots: source.inventory.map(entry => ({ id: entry.id, root: path.join(source.sourceRoot, entry.dir) })),
   });
   if (!providerCheck.ok) throw new Error(`Invalid release provider manifest: ${providerCheck.errors.join('; ')}`);

@@ -8,9 +8,17 @@ const { isPackagingNoise } = require('./lib/packaging-noise');
 const rootArg = process.argv.indexOf('--root');
 const ROOT = rootArg >= 0 ? path.resolve(process.argv[rootArg + 1]) : path.resolve(__dirname, '..');
 const skillTools = require('./lib/skills');
-const inventory = skillTools.validateReleaseInventory(ROOT, {
-  requireEvals: fs.existsSync(path.join(ROOT, 'evals')),
-});
+let inventory;
+try {
+  inventory = skillTools.validateReleaseInventory(ROOT, {
+    requireEvals: fs.existsSync(path.join(ROOT, 'evals')),
+  });
+} catch (error) {
+  if (error.code !== 'ERR_PROVIDER_VALIDATOR_UNAVAILABLE') throw error;
+  console.error(error.message);
+  process.exitCode = 1;
+  return;
+}
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
 const fableSkill = inventory.find(entry => entry.id === 'fable-mode');
 if (!fableSkill) throw new Error('Invalid source skill tree: fable-mode is not registered');

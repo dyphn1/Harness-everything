@@ -63,6 +63,11 @@ function sync(root) {
   return { ...result, output: `${result.stdout || ''}${result.stderr || ''}` };
 }
 
+function installCli(root) {
+  const result = spawnSync(process.execPath, [path.join(root, 'scripts/installer.js'), 'install', '--global', '--yes'], { cwd: root, encoding: 'utf8' });
+  return { ...result, output: `${result.stdout || ''}${result.stderr || ''}` };
+}
+
 function install(root, target) {
   return skills.installSkillsToTargets({
     chosenSkills: ['harness-everything', 'optional-fixture'], targetDirs: [target], harnessSourceDir: root,
@@ -120,17 +125,39 @@ function prepare() {
   return { root, host };
 }
 
-function rejectWithoutMutation(label, invalidate) {
+function rejectWithoutMutation(label, invalidate, { validatorUnavailable = false } = {}) {
   const { root, host } = prepare();
   try {
     assertPriorArtifactWorks(root, `${label}: prior package entry works before rejection`);
     const before = snapshot(root, host);
     invalidate(root);
+    delete require.cache[path.join(root, 'skills/workflow/harness-everything/scripts/stage-spec.js')];
+    delete require.cache[path.join(root, 'skills/workflow/harness-everything/scripts/lib/skill-root.js')];
     const rejectedSync = sync(root);
     assert.notEqual(rejectedSync.status, 0, `${label}: sync should reject`);
+    if (validatorUnavailable) {
+      const diagnostic = /Provider validator unavailable in candidate release: skills\/workflow\/harness-everything\/scripts\/stage-spec\.js/;
+      assert.match(rejectedSync.stderr, diagnostic, `${label}: sync reports the candidate-relative validator path`);
+      assert.doesNotMatch(rejectedSync.stderr, /(?:Require stack|\n\s+at )/, `${label}: sync omits a Node stack`);
+    }
     assert.deepEqual(snapshot(root, host), before, `${label}: sync preserves prior package/install snapshot`);
     assertPriorArtifactWorks(root, `${label}: prior package entry works after sync rejection`);
-    assert.throws(() => install(root, host), /provider|Core|registered|required/i, `${label}: refresh should reject`);
+    if (validatorUnavailable) {
+      assert.throws(() => skills.validateReleaseInventory(root), { code: 'ERR_PROVIDER_VALIDATOR_UNAVAILABLE' }, `${label}: direct admission rejects`);
+    }
+    let refreshError;
+    assert.throws(() => install(root, host), error => {
+      refreshError = error;
+      return /provider|Core|registered|required/i.test(error.message);
+    }, `${label}: refresh should reject`);
+    if (validatorUnavailable) {
+      assert.equal(refreshError.code, 'ERR_PROVIDER_VALIDATOR_UNAVAILABLE');
+      assert.match(refreshError.message, /skills\/workflow\/harness-everything\/scripts\/stage-spec\.js/);
+      const installer = installCli(root);
+      assert.notEqual(installer.status, 0, `${label}: installer CLI should reject`);
+      assert.match(installer.output, /Provider validator unavailable in candidate release: skills\/workflow\/harness-everything\/scripts\/stage-spec\.js/);
+      assert.doesNotMatch(installer.output, /(?:Require stack|\n\s+at )/, `${label}: installer CLI omits a Node stack`);
+    }
     assert.deepEqual(snapshot(root, host), before, `${label}: refresh preserves prior package/install snapshot`);
     assertPriorArtifactWorks(root, `${label}: prior package entry works after refresh rejection`);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
@@ -151,6 +178,19 @@ test('release admission rejects broken provider registrations before sync and re
     const dir = path.join(root, 'skills/workflow/optional-fixture/scripts/providers');
     fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'extra.js'), 'module.exports = {};\n');
   });
+});
+
+test('release admission reports unavailable candidate validators without stacks or writes', () => {
+  const core = 'skills/workflow/harness-everything';
+  rejectWithoutMutation('missing candidate validator', root => {
+    fs.rmSync(path.join(root, core, 'scripts/stage-spec.js'));
+  }, { validatorUnavailable: true });
+  rejectWithoutMutation('unloadable candidate validator closure', root => {
+    fs.rmSync(path.join(root, core, 'scripts/lib/skill-root.js'));
+  }, { validatorUnavailable: true });
+  rejectWithoutMutation('candidate validator without callable export', root => {
+    fs.writeFileSync(path.join(root, core, 'scripts/stage-spec.js'), 'module.exports = {};\n');
+  }, { validatorUnavailable: true });
 });
 
 test('Core owner removal keeps R1 release rejection and preserved-manifest provider diagnostic', () => {

@@ -116,6 +116,11 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   for (const [id, family] of Object.entries(families)) write(path.join(root, 'skills', family, id, 'SKILL.md'), `---\nname: ${id}\n---\n`);
   fs.mkdirSync(path.join(root, 'skills/workflow/fable-mode/agents'), { recursive: true });
   fs.cpSync(path.join(REPO, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
+  const core = path.join(root, 'skills/workflow/harness-everything');
+  copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/stage-spec.js'), path.join(core, 'scripts/stage-spec.js'));
+  copy(path.join(REPO, 'scripts/lib/skill-root.js'), path.join(core, 'scripts/lib/skill-root.js'));
+  copy(path.join(REPO, 'skills/workflow/harness-everything/providers.json'), path.join(core, 'providers.json'));
+  fs.cpSync(path.join(REPO, 'skills/workflow/harness-everything/scripts/providers'), path.join(core, 'scripts/providers'), { recursive: true });
   copy(path.join(REPO, 'scripts/sync-openai-plugin.js'), path.join(root, 'scripts/sync-openai-plugin.js'));
   copy(path.join(REPO, 'scripts/handoff-file.js'), path.join(root, 'scripts/handoff-file.js'));
   copy(path.join(REPO, 'scripts/installer.js'), path.join(root, 'scripts/installer.js'));
