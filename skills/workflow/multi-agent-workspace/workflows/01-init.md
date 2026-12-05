@@ -5,7 +5,7 @@
 
 ## [Discovery & Inquiry Phase]
 1. Target Selection: First, auto-detect the current environment and target platform (`[Discover]`).
-   - Supported target platforms and enforcement levels: see [README § Supported AI IDEs & Tools](../../../../README.md#supported-ai-ides--tools) (platform-specific scaffold guidance lives in `guidelines/platform-<platform>.md`, listed above). Only **Claude Code** supports hard enforcement via native lifecycle hooks (`exit 2`); all other target platforms operate via prompt-based advisory rules.
+   - Supported target platforms and enforcement levels: see the repository-only [README § Supported AI IDEs & Tools](<skills-repo-root>/README.md#supported-ai-ides--tools) when working from a Harness checkout (platform-specific scaffold guidance lives in `guidelines/platform-<platform>.md`, listed above). Only **Claude Code** supports hard enforcement via native lifecycle hooks (`exit 2`); all other target platforms operate via prompt-based advisory rules.
    - If interactive inquiry tools (like `vscode_askQuestions`) are available, confirm platform and scope location (Project Level vs Global Level) with the user.
    - If running in a non-interactive terminal or without GUI inquiry tools, proceed with the auto-detected platform and default to Project Level location.
 
