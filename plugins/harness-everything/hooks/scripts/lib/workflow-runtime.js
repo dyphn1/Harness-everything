@@ -44,6 +44,12 @@ function loadWorkflow(payload) {
 
 function saveWorkflow(context) { atomicWriteJson(context.file, context.workflow); }
 
+function canonicalRootForComparison(root) {
+  const resolved = path.resolve(root);
+  try { return fs.realpathSync.native(resolved); }
+  catch (_) { return resolved; }
+}
+
 // Numeric workflow limits are planning hints only. Exact runtime budget/probe
 // enforcement was retired in #190 because it introduced locks, shared-state
 // races, parser exceptions, and recovery states disproportionate to its value.
@@ -80,8 +86,8 @@ function matchingRun(context) {
   const runRoot = path.join(getStateRoot(root), 'fable-runs', workflow.runId);
   const run = readJson(path.join(runRoot, 'run.json'));
   const runWorkspaceRoot = typeof run?.workspaceRoot === 'string' && run.workspaceRoot.trim()
-    ? path.resolve(run.workspaceRoot) : null;
-  const workspaceRoot = typeof root === 'string' && root.trim() ? path.resolve(root) : null;
+    ? canonicalRootForComparison(run.workspaceRoot) : null;
+  const workspaceRoot = typeof root === 'string' && root.trim() ? canonicalRootForComparison(root) : null;
   const sameWorkspace = runWorkspaceRoot && workspaceRoot && (process.platform === 'win32'
     ? runWorkspaceRoot.toLowerCase() === workspaceRoot.toLowerCase()
     : runWorkspaceRoot === workspaceRoot);
