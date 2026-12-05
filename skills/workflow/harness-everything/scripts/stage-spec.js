@@ -54,7 +54,9 @@ function providerManifestIssues(manifest, ownerRoots) {
     }
   }
   for (const slot of Object.keys(SLOT_OWNERS)) if (!slots.has(slot)) errors.push(`missing required provider slot: ${slot}`);
-  for (const [ownerSkill, data] of rowsByOwner) {
+  for (const owner of ownerRoots) {
+    const ownerSkill = owner.id;
+    const data = rowsByOwner.get(ownerSkill) || { root: owner.root, entries: new Set() };
     const dir = path.join(data.root, 'scripts/providers');
     const diskEntries = [];
     function walk(directory) {
