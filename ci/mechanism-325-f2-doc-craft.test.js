@@ -379,7 +379,7 @@ const C1_LEGS = [
         if (!fs.existsSync(file)) { missing.push(`${skill.id}: reference file missing`); continue; }
         const text = fs.readFileSync(file, 'utf8');
         for (const sharedName of ['writing-craft.md', 'maintenance.md']) {
-          if (!text.includes(`<skills-repo-root>/skills/workflow/harness-everything/references/documentation/_shared/${sharedName}`)) {
+          if (!text.includes(`<skills-repo-root>/harness-everything/references/documentation/_shared/${sharedName}`)) {
             missing.push(`${skill.id}: ${sharedName} pointer missing`);
           }
         }

@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const {
@@ -201,31 +202,31 @@ check(schema.properties?.requirements?.items?.properties?.requiredProbeIds?.uniq
 
 // Phase 2: existing documentation workflows carry the Phase-1 trace vocabulary
 // end-to-end instead of introducing another directly routed skill.
-const doc = relative => fs.readFileSync(path.join(ROOT, relative), 'utf8');
-const adrFormat = doc('grill-with-docs/ADR-FORMAT.md');
+const doc = (id, relative) => fs.readFileSync(skillPath(id, relative), 'utf8');
+const adrFormat = doc('grill-with-docs', 'ADR-FORMAT.md');
 check(/Once an ADR is \*\*accepted\*\*/.test(adrFormat) && /superseded by ADR-NNNN/.test(adrFormat) &&
   /Affected requirements: REQ-001/.test(adrFormat),
   'ADR guidance preserves accepted history and requires supersession/requirement lineage');
 
 for (const template of [
-  'to-spec/templates/feature-spec.md',
-  'to-spec/templates/cli-reference.md',
-  'to-spec/templates/schema-doc.md',
-  'to-spec/templates/dev-doc.md',
+  'templates/feature-spec.md',
+  'templates/cli-reference.md',
+  'templates/schema-doc.md',
+  'templates/dev-doc.md',
 ]) {
-  const text = doc(template);
+  const text = doc('to-spec', template);
   check(/REQ-001/.test(text) && /\*\*Status:\*\* CURRENT/.test(text) &&
     /\*\*Revision:\*\* 1/.test(text) && /\*\*Decision lineage:\*\*/.test(text),
     template + ' carries stable requirement id/status/revision/decision lineage');
 }
 
-const specProcess = doc('to-spec/references/process.md');
+const specProcess = doc('to-spec', 'references/process.md');
 check(/Never recycle a `REQ-\*` ID/.test(specProcess) &&
   /Behavior changes increment the requirement revision/.test(specProcess) &&
   /changeImpact: architecture/.test(specProcess),
   'to-spec process reconciles behavior/architecture changes back to current contract sources');
 
-const ticketProcess = doc('to-tickets/references/publishing-and-templates.md');
+const ticketProcess = doc('to-tickets', 'references/publishing-and-templates.md');
 check(/\*\*Source requirements:\*\* `REQ-001@rev1`/.test(ticketProcess) &&
   /\*\*Change impact:\*\*/.test(ticketProcess) &&
   /\*\*behavior\*\*/.test(ticketProcess) && /\*\*architecture\*\*/.test(ticketProcess),
@@ -234,9 +235,9 @@ check(/living spec requirement and revision first/.test(ticketProcess) &&
   /new\/superseding ADR/.test(ticketProcess),
   'behavior/architecture ticket drift is routed back to living spec/ADR before completion');
 
-const verifySkill = doc('verification-loop/SKILL.md');
-const verifyPhases = doc('verification-loop/references/verification-phases.md');
-const verifyReport = doc('verification-loop/templates/verification-report.template.md');
+const verifySkill = doc('verification-loop', 'SKILL.md');
+const verifyPhases = doc('verification-loop', 'references/verification-phases.md');
+const verifyReport = doc('verification-loop', 'templates/verification-report.template.md');
 check(/scripts\/contract-integrity-audit\.js/.test(verifySkill) &&
   /strict \*\*PASS\*\*/.test(verifyPhases) &&
   /`AUDIT`/.test(verifyPhases) && /`NOT_EVALUATED`/.test(verifyPhases),
@@ -248,21 +249,21 @@ check(/Contract:\s+\[PASS\/FAIL\/NOT_APPLICABLE\]/.test(verifyReport) &&
 check(!fs.existsSync(path.join(ROOT, 'contract-integrity', 'SKILL.md')),
   'Phase 2 integrates existing routed skills instead of adding a colliding contract-integrity routing surface');
 
-for (const relative of [
-  'grill-with-docs/ADR-FORMAT.md',
-  'to-spec/references/process.md',
-  'to-spec/templates/feature-spec.md',
-  'to-spec/templates/cli-reference.md',
-  'to-spec/templates/schema-doc.md',
-  'to-spec/templates/dev-doc.md',
-  'to-tickets/references/publishing-and-templates.md',
-  'verification-loop/SKILL.md',
-  'verification-loop/references/verification-phases.md',
-  'verification-loop/templates/verification-report.template.md',
+for (const [id, relative] of [
+  ['grill-with-docs', 'ADR-FORMAT.md'],
+  ['to-spec', 'references/process.md'],
+  ['to-spec', 'templates/feature-spec.md'],
+  ['to-spec', 'templates/cli-reference.md'],
+  ['to-spec', 'templates/schema-doc.md'],
+  ['to-spec', 'templates/dev-doc.md'],
+  ['to-tickets', 'references/publishing-and-templates.md'],
+  ['verification-loop', 'SKILL.md'],
+  ['verification-loop', 'references/verification-phases.md'],
+  ['verification-loop', 'templates/verification-report.template.md'],
 ]) {
-  const mirror = path.join(ROOT, 'plugins/harness-everything/skills', relative);
-  check(fs.existsSync(mirror) && doc(relative) === fs.readFileSync(mirror, 'utf8'),
-    'Phase 2 OpenAI package mirror matches canonical: ' + relative);
+  const mirror = path.join(ROOT, 'plugins/harness-everything/skills', id, relative);
+  check(fs.existsSync(mirror) && doc(id, relative) === fs.readFileSync(mirror, 'utf8'),
+    'Phase 2 OpenAI package mirror matches canonical: ' + id + '/' + relative);
 }
 
 // Phase 4: reports carry actionable requirement-scoped repair guidance and
