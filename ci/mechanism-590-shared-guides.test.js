@@ -6,10 +6,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
+const { classifyReference, checkSkillReferences } = require('./reference-check');
 
 const ROOT = path.resolve(__dirname, '..');
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-shared-guides-'));
 const GUIDE_IDS = ['maintenance', 'writing-craft'];
+const DOC_CHECK_REFERENCE = '<skills-repo-root>/to-spec/references/doc-check.md';
 const CONSUMERS = [
   'skills/documentation/grill-with-docs',
   'skills/documentation/repo-docs',
@@ -43,8 +45,59 @@ test('shared guides sync deterministically, work copied alone, and stale or miss
   assert.deepEqual(second, first, `sync output changed between runs:\n${firstTail}\n${secondTail}`);
 
   const canonical = GUIDE_IDS.map(id => fs.readFileSync(path.join(ROOT, 'skills/documentation/references', `${id}.md`)));
+  const maintenance = canonical[GUIDE_IDS.indexOf('maintenance')].toString('utf8');
+  assert.ok(maintenance.includes(DOC_CHECK_REFERENCE));
+  assert.match(maintenance, /editorial command requires the `to-spec` skill/i);
+  assert.match(maintenance, /D6\.5/);
+  assert.match(maintenance, /D6\.6/);
+  assert.ok(maintenance.includes('`doc-check.md` § Derived views'));
+
+  const docCheckPaths = [
+    path.join(ROOT, 'skills/documentation/to-spec/references/doc-check.md'),
+    path.join(ROOT, 'plugins/harness-everything/skills/to-spec/references/doc-check.md'),
+  ];
+  const sourcePeer = classifyReference(ROOT, 'grill-with-docs', DOC_CHECK_REFERENCE, { layout: 'source' });
+  const flatRoot = path.join(ROOT, 'plugins/harness-everything');
+  const flatPeer = classifyReference(flatRoot, 'grill-with-docs', DOC_CHECK_REFERENCE, { layout: 'flat' });
+  assert.equal(sourcePeer.target, docCheckPaths[0]);
+  assert.equal(flatPeer.target, docCheckPaths[1]);
+  assert.ok(fs.existsSync(sourcePeer.target));
+  assert.ok(fs.existsSync(flatPeer.target));
+
+  for (const file of docCheckPaths) {
+    assert.ok(fs.existsSync(file), `${file} is missing`);
+    const docCheck = fs.readFileSync(file, 'utf8');
+    assert.match(docCheck, /node "<this-skill-dir>\/scripts\/doc-check\.js" check/);
+    assert.match(docCheck, /Run the command from any cwd/);
+    assert.match(docCheck, /ordinary command evidence, not a documentation-obligation PASS/);
+    assert.doesNotMatch(docCheck, /\bF4\b/, 'retired F4 credit guidance must not read as current');
+    assert.ok(docCheck.includes('[maintenance.md](documentation/_shared/maintenance.md)'));
+    assert.ok(docCheck.includes('[writing-craft.md](documentation/_shared/writing-craft.md)'));
+    for (const shared of ['documentation/_shared/maintenance.md', 'documentation/_shared/writing-craft.md']) {
+      assert.ok(fs.existsSync(path.resolve(path.dirname(file), shared)), `${file} has no local ${shared}`);
+    }
+  }
+  for (const consumer of CONSUMERS) {
+    const skill = path.basename(consumer);
+    const flatGuide = path.join(flatRoot, 'skills', skill, 'references/documentation/_shared/maintenance.md');
+    assert.ok(fs.existsSync(flatGuide), `${flatGuide} is missing`);
+    assert.ok(fs.readFileSync(flatGuide, 'utf8').includes(DOC_CHECK_REFERENCE), `${flatGuide} lacks the to-spec peer pointer`);
+  }
+
+  const missingPeerFixture = path.join(TEMP, 'missing-peer');
+  fs.cpSync(path.join(ROOT, 'skills'), path.join(missingPeerFixture, 'skills'), { recursive: true });
+  const fixtureEntry = path.join(missingPeerFixture, 'skills/documentation/grill-with-docs/SKILL.md');
+  fs.appendFileSync(fixtureEntry, `\nEditorial check: \`${DOC_CHECK_REFERENCE}\`\n`);
+  fs.rmSync(path.join(missingPeerFixture, 'skills/documentation/to-spec/references/doc-check.md'));
+  const missingPeer = checkSkillReferences(missingPeerFixture, undefined, { layout: 'source' });
+  assert.ok(missingPeer.failures.some(failure => failure.reference === DOC_CHECK_REFERENCE),
+    'a missing peer page must fail the full reference witness');
+
   for (let index = 0; index < paths.length; index++) {
     assert.deepEqual(second[index], canonical[index % GUIDE_IDS.length], `${paths[index]} differs from canonical guide`);
+    if (GUIDE_IDS[index % GUIDE_IDS.length] === 'maintenance') {
+      assert.ok(second[index].toString('utf8').includes(DOC_CHECK_REFERENCE));
+    }
   }
 
   for (const consumer of CONSUMERS) {

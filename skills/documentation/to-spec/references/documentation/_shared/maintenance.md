@@ -1,6 +1,6 @@
 # Shared Maintenance (D6.5, D6.6)
 
-Shared by the doc-producing skills and the editorial doc check. Read this when a change touches a governed document, a requirement, a ticket or an ADR. The command for the mechanical checks is in [doc-check.md](../../doc-check.md).
+Shared by the doc-producing skills and the editorial doc check. Read this when a change touches a governed document, a requirement, a ticket or an ADR. The editorial command requires the `to-spec` skill; its instructions are at `<skills-repo-root>/to-spec/references/doc-check.md`.
 
 ## Event table
 
