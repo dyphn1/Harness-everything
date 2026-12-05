@@ -4,6 +4,183 @@ const path = require('path');
 const manifest = require('./manifest');
 const { isPackagingNoise } = require('./packaging-noise');
 
+const FAMILIES = Object.freeze([
+  'workflow', 'documentation', 'development', 'design',
+  'verification', 'git', 'learning', 'skill-authoring',
+]);
+const RESERVED_TOPIC_DIRS = Object.freeze(['workflow', 'scripts', 'references', 'templates']);
+const IGNORED_ENTRY = name => name.startsWith('.') || name.startsWith('_');
+
+function inventoryError(code, message, entryPath = null) {
+  return { code, message, path: entryPath };
+}
+
+function realPathWithin(rootReal, candidate) {
+  try {
+    const candidateReal = fs.realpathSync.native(candidate);
+    const relative = path.relative(rootReal, candidateReal);
+    return relative === '' || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`));
+  } catch (error) {
+    return false;
+  }
+}
+
+function entryIsSkill(dir) {
+  const entry = path.join(dir, 'SKILL.md');
+  try {
+    return fs.lstatSync(entry).isFile();
+  } catch (error) {
+    return false;
+  }
+}
+
+function validateSkill(rootReal, dir, id, errors) {
+  if (!realPathWithin(rootReal, dir)) {
+    errors.push(inventoryError('path-escape', `Skill directory escapes root: ${dir}`, dir));
+    return false;
+  }
+  const entry = path.join(dir, 'SKILL.md');
+  let stat;
+  try {
+    stat = fs.lstatSync(entry);
+  } catch (error) {
+    errors.push(inventoryError('missing-entry', `Missing or unreadable SKILL.md for ${id}`, entry));
+    return false;
+  }
+  if (!stat.isFile() || !realPathWithin(rootReal, entry)) {
+    errors.push(inventoryError('invalid-entry', `SKILL.md must be a regular file contained by root for ${id}`, entry));
+    return false;
+  }
+  let content;
+  try {
+    content = fs.readFileSync(entry, 'utf8');
+  } catch (error) {
+    errors.push(inventoryError('unreadable-entry', `Cannot read SKILL.md for ${id}: ${error.message}`, entry));
+    return false;
+  }
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!match || !/^name:\s*\S.*$/m.test(match[1])) {
+    errors.push(inventoryError('malformed-frontmatter', `Malformed frontmatter or missing name for ${id}`, entry));
+    return false;
+  }
+  const nameLine = match[1].match(/^name:\s*(.*?)\s*$/m);
+  const name = nameLine && nameLine[1].replace(/^(?:"(.*)"|'(.*)')$/, (_, doubleQuoted, singleQuoted) => doubleQuoted || singleQuoted);
+  if (name !== id) {
+    errors.push(inventoryError('name-mismatch', `Frontmatter name ${JSON.stringify(name)} does not match directory ${id}`, entry));
+    return false;
+  }
+  return true;
+}
+
+function getSkillInventory(root, { layout } = {}) {
+  if (!['source', 'flat'].includes(layout)) {
+    return { errors: [inventoryError('invalid-layout', 'layout must be explicitly "source" or "flat"')] };
+  }
+  const absoluteRoot = path.resolve(root);
+  let rootReal;
+  try {
+    rootReal = fs.realpathSync.native(absoluteRoot);
+  } catch (error) {
+    return { errors: [inventoryError('invalid-root', `Cannot resolve skill root: ${error.message}`, absoluteRoot)] };
+  }
+  const skillsRoot = path.join(absoluteRoot, 'skills');
+  const records = [];
+  const errors = [];
+  const seen = new Map();
+  let families;
+  try {
+    families = layout === 'source'
+      ? fs.readdirSync(skillsRoot, { withFileTypes: true }).filter(entry => (entry.isDirectory() || entry.isSymbolicLink()) && !IGNORED_ENTRY(entry.name))
+      : null;
+  } catch (error) {
+    return { errors: [inventoryError('invalid-root', `Cannot read skills directory: ${error.message}`, skillsRoot)] };
+  }
+
+  const candidates = [];
+  if (layout === 'flat') {
+    let entries;
+    try { entries = fs.readdirSync(skillsRoot, { withFileTypes: true }); }
+    catch (error) { return { errors: [inventoryError('invalid-root', `Cannot read skills directory: ${error.message}`, skillsRoot)] }; }
+    for (const entry of entries) {
+      if ((entry.isDirectory() || entry.isSymbolicLink()) && !IGNORED_ENTRY(entry.name)) candidates.push({ id: entry.name, family: null, absoluteDir: path.join(skillsRoot, entry.name) });
+    }
+  } else {
+    for (const familyEntry of families) {
+      const familyDir = path.join(skillsRoot, familyEntry.name);
+      if (!realPathWithin(rootReal, familyDir)) {
+        errors.push(inventoryError('path-escape', `Family directory escapes root: ${familyDir}`, familyDir));
+        continue;
+      }
+      let children;
+      try { children = fs.readdirSync(familyDir, { withFileTypes: true }); }
+      catch (error) {
+        errors.push(inventoryError('unreadable-family', `Cannot read family ${familyEntry.name}: ${error.message}`, familyDir));
+        continue;
+      }
+      const visibleDirs = children.filter(entry => (entry.isDirectory() || entry.isSymbolicLink()) && !IGNORED_ENTRY(entry.name));
+      if (!FAMILIES.includes(familyEntry.name)) {
+        if (visibleDirs.some(entry => entryIsSkill(path.join(familyDir, entry.name)) || !RESERVED_TOPIC_DIRS.includes(entry.name))) {
+          errors.push(inventoryError('unknown-family', `Unknown skill family: ${familyEntry.name}`, familyDir));
+        }
+        continue;
+      }
+      for (const child of visibleDirs) {
+        if (RESERVED_TOPIC_DIRS.includes(child.name)) continue;
+        const absoluteDir = path.join(familyDir, child.name);
+        if (!entryIsSkill(absoluteDir)) {
+          errors.push(inventoryError('missing-entry', `Topic child ${child.name} in ${familyEntry.name} has no SKILL.md`, absoluteDir));
+          continue;
+        }
+        candidates.push({ id: child.name, family: familyEntry.name, absoluteDir });
+      }
+    }
+  }
+
+  for (const candidate of candidates) {
+    const collisionKey = candidate.id.toLocaleLowerCase('en-US');
+    if (seen.has(collisionKey)) {
+      errors.push(inventoryError('duplicate-id', `Duplicate or case-colliding skill id: ${candidate.id}`, candidate.absoluteDir));
+      continue;
+    }
+    seen.set(collisionKey, candidate.absoluteDir);
+    if (validateSkill(rootReal, candidate.absoluteDir, candidate.id, errors)) {
+      records.push({ id: candidate.id, family: candidate.family, dir: path.relative(absoluteRoot, candidate.absoluteDir).split(path.sep).join('/') });
+    }
+  }
+  if (errors.length) return { errors };
+  return records.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function skillDir(root, id, { layout } = {}) {
+  if (!['source', 'flat'].includes(layout)) return { status: 'invalid', errors: [inventoryError('invalid-layout', 'layout must be explicitly "source" or "flat"')] };
+  const absoluteRoot = path.resolve(root);
+  let rootReal;
+  try { rootReal = fs.realpathSync.native(absoluteRoot); }
+  catch (error) { return { status: 'absent' }; }
+  const skillsRoot = path.join(absoluteRoot, 'skills');
+  const candidates = [];
+  try {
+    if (layout === 'flat') {
+      const candidate = path.join(skillsRoot, id);
+      if (fs.existsSync(candidate) || isLinkPath(candidate)) candidates.push(candidate);
+    } else {
+      for (const family of FAMILIES) {
+        const candidate = path.join(skillsRoot, family, id);
+        if (fs.existsSync(candidate) || isLinkPath(candidate)) candidates.push(candidate);
+      }
+    }
+  } catch (error) {
+    return { status: 'invalid', errors: [inventoryError('lookup-failed', error.message)] };
+  }
+  if (!candidates.length) return { status: 'absent' };
+  const errors = [];
+  if (candidates.length > 1) errors.push(inventoryError('duplicate-id', `Multiple ${layout} registrations for ${id}`));
+  if (errors.length) return { status: 'invalid', errors };
+  const dir = candidates[0];
+  if (!validateSkill(rootReal, dir, id, errors)) return { status: 'invalid', errors };
+  return { status: 'present', dir: path.resolve(dir) };
+}
+
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
   const entries = fs.readdirSync(src, { withFileTypes: true });
@@ -35,6 +212,7 @@ function getCanonicalSkillsDir({ isGlobal, workspaceRoot, userHome }) {
   return path.join(isGlobal ? userHome : workspaceRoot, '.agents', 'skills');
 }
 
+// Legacy installer helper: harnessSourceDir is the flat skills directory (<root>/skills).
 function getAvailableSkills(harnessSourceDir) {
   const dirs = fs.readdirSync(harnessSourceDir, { withFileTypes: true });
   const skills = [];
@@ -301,6 +479,10 @@ function removeAgent(entry) {
 
 module.exports = {
   copyDir,
+  FAMILIES,
+  RESERVED_TOPIC_DIRS,
+  getSkillInventory,
+  skillDir,
   getAvailableSkills,
   getSkillInfo,
   isHarnessSkillDir,
