@@ -8,7 +8,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-lifecycle.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'doc-lifecycle.js');
 const governanceGuardPath = path.join(__dirname, '..', 'scripts', 'doc-governance-guard.js');
 const REPOSITORY_ROOT = path.resolve(__dirname, '..');
 const P2_BASE_SHA = 'b733cadec17542b9ae30aabb50c1ba3481a58d74';
@@ -1617,9 +1617,9 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     'scripts/doc-governance-guard.js',
     'ci/mechanism-2ax-doc-lifecycle.test.js',
     'ci/mechanism-325-f1-doc-check.test.js',
-    'harness-everything/scripts/doc-check.js',
-    'harness-everything/scripts/doc-lifecycle.js',
-    'harness-everything/scripts/project-docs-resolver.js',
+    'skills/workflow/harness-everything/scripts/doc-check.js',
+    'skills/workflow/harness-everything/scripts/doc-lifecycle.js',
+    'skills/workflow/harness-everything/scripts/project-docs-resolver.js',
     'plugins/harness-everything/skills/harness-everything/scripts/doc-check.js',
     'plugins/harness-everything/skills/harness-everything/scripts/doc-lifecycle.js',
     'plugins/harness-everything/skills/harness-everything/scripts/project-docs-resolver.js',
@@ -1628,7 +1628,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     '.agents/harness-everything/errors/README.md',
     '.github/workflows/doc-governance.yml',
     'package.json',
-    'self-evolve/scripts/self-regression.js',
+    'skills/learning/self-evolve/scripts/self-regression.js',
     'ci/mechanism-test.js',
     'ci/mutation-check.js',
     'ci/lib/isolated-test-process.js',
@@ -2321,7 +2321,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
 const RESOLVER_LEGS = [
   {
     name: 'source',
-    file: path.join(REPOSITORY_ROOT, 'harness-everything', 'scripts', 'project-docs-resolver.js')
+    file: path.join(REPOSITORY_ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'project-docs-resolver.js')
   },
   {
     name: 'packaged',
@@ -2377,8 +2377,8 @@ for (const leg of RESOLVER_LEGS) {
     assert.strictEqual(typeof resolverMod.resolveDocsConfigCaptured, 'function', `${leg.name} resolver exports resolveDocsConfigCaptured`);
     const canonical = crypto.createHash('sha256').update(fs.readFileSync(RESOLVER_LEGS[0].file)).digest('hex');
     const copies = [
-      'to-spec/scripts/project-docs-resolver.js',
-      'multi-agent-workspace/scripts/project-docs-resolver.js',
+      'skills/documentation/to-spec/scripts/project-docs-resolver.js',
+      'skills/workflow/multi-agent-workspace/scripts/project-docs-resolver.js',
       'plugins/harness-everything/skills/harness-everything/scripts/project-docs-resolver.js'
     ];
     for (const copy of copies) {

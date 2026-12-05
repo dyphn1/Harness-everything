@@ -15,7 +15,7 @@ const ROOT = path.resolve(__dirname, '..');
 const FIXTURE = path.join(__dirname, 'fixtures', '553-t2a', 'body-edit');
 const CONFIG_REL = '.agents/harness-everything/project-docs.json';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
   { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
 ];
 const EXPECTED_MUSTS = [

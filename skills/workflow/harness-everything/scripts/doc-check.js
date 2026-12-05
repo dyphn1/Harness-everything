@@ -393,8 +393,11 @@ function derivedRegenerate(workspace, options, config, configBytes) {
   if (governedPatterns.some(pattern => globToRegExp(pattern).test(view))) {
     return { state: 'unsupported', checkedPaths: [view], reason: 'a derived view cannot be governed by its own index' };
   }
-  const expectedGenerator = `node harness-everything/scripts/doc-lifecycle.js index --workspace . --config ${options.config} --all`;
-  if (selected[0].generator !== expectedGenerator) {
+  const expectedGenerators = [
+    `node skills/workflow/harness-everything/scripts/doc-lifecycle.js index --workspace . --config ${options.config} --all`,
+    `node harness-everything/scripts/doc-lifecycle.js index --workspace . --config ${options.config} --all`
+  ];
+  if (!expectedGenerators.includes(selected[0].generator)) {
     return { state: 'unsupported', checkedPaths: [view], reason: 'configured generator is not the supported lifecycle index operation' };
   }
 

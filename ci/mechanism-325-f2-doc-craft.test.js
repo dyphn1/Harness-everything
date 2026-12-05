@@ -21,7 +21,7 @@ const ROOT = path.resolve(__dirname, '..');
 const MODULE = 'doc-check.js';
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
   { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
 ];
 
@@ -350,14 +350,14 @@ assertPerLeg('case-r20:indented-backticks-not-a-fence', leg => caseR20(leg.dir))
 // ---- C cases: shared-reference carriers -----------------------------------------------------------------------------
 
 const SHARED = 'harness-everything/references/documentation/_shared';
-const C1_FILES = {
-  'to-spec': 'process.md',
-  'to-tickets': 'publishing-and-templates.md',
-  'repo-docs': 'process-guide.md',
-  'grill-with-docs': 'session-playbook.md'
-};
+const C1_FILES = [
+  { id: 'to-spec', family: 'documentation', file: 'process.md' },
+  { id: 'to-tickets', family: 'documentation', file: 'publishing-and-templates.md' },
+  { id: 'repo-docs', family: 'documentation', file: 'process-guide.md' },
+  { id: 'grill-with-docs', family: 'documentation', file: 'session-playbook.md' }
+];
 const C1_LEGS = [
-  { name: 'source', root: ROOT, shared: path.join(ROOT, SHARED) },
+  { name: 'source', root: ROOT, source: true, shared: path.join(ROOT, 'skills', 'workflow', SHARED) },
   {
     name: 'packaged',
     root: path.join(ROOT, 'plugins', 'harness-everything', 'skills'),
@@ -372,13 +372,14 @@ const C1_LEGS = [
   for (const leg of C1_LEGS) {
     const missing = [];
     try {
-      for (const [skill, fileName] of Object.entries(C1_FILES)) {
-        const file = path.join(leg.root, skill, 'references', fileName);
-        if (!fs.existsSync(file)) { missing.push(`${skill}: reference file missing`); continue; }
+      for (const skill of C1_FILES) {
+        const skillPath = leg.source ? path.join('skills', skill.family, skill.id) : skill.id;
+        const file = path.join(leg.root, skillPath, 'references', skill.file);
+        if (!fs.existsSync(file)) { missing.push(`${skill.id}: reference file missing`); continue; }
         const text = fs.readFileSync(file, 'utf8');
         for (const sharedName of ['writing-craft.md', 'maintenance.md']) {
-          if (!text.includes(`<skills-repo-root>/harness-everything/references/documentation/_shared/${sharedName}`)) {
-            missing.push(`${skill}: ${sharedName} pointer missing`);
+          if (!text.includes(`<skills-repo-root>/skills/workflow/harness-everything/references/documentation/_shared/${sharedName}`)) {
+            missing.push(`${skill.id}: ${sharedName} pointer missing`);
           }
         }
       }
@@ -419,7 +420,7 @@ const C1_LEGS = [
   const id = 'case-c2:doc-check-links-shared-pair';
   const missing = [];
   try {
-    for (const [skillRel, refFile] of [['harness', 'harness-everything'], ['packaged', 'plugins/harness-everything/skills/harness-everything']]) {
+    for (const [skillRel, refFile] of [['harness', 'skills/workflow/harness-everything'], ['packaged', 'plugins/harness-everything/skills/harness-everything']]) {
       const docFile = path.join(ROOT, refFile, 'references', 'doc-check.md');
       if (!fs.existsSync(docFile)) { missing.push(`${skillRel}: doc-check.md missing`); continue; }
       const text = fs.readFileSync(docFile, 'utf8');

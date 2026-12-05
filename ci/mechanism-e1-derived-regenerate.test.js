@@ -11,8 +11,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(process.env.E1_TEST_ROOT || path.join(__dirname, '..'));
-const CHECK = path.join(ROOT, 'harness-everything/scripts/doc-check.js');
-const LIFECYCLE = path.join(ROOT, 'harness-everything/scripts/doc-lifecycle.js');
+const CHECK = path.join(ROOT, 'skills/workflow/harness-everything/scripts/doc-check.js');
+const LIFECYCLE = path.join(ROOT, 'skills/workflow/harness-everything/scripts/doc-lifecycle.js');
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const SOURCE = 'docs/adr/EVID-001-verify-all-evidence.md';
 const VIEW = 'docs/governed-index.md';
@@ -38,7 +38,7 @@ function fixture(generator = GENERATOR) {
   write(root, SOURCE, '---\nid: EVID-001\nrole: adr\nstatus: proposed\n---\n\n# EVID-001\n\n## Decision\n\nRetain evidence identities for generated views.\n');
   fs.mkdirSync(path.join(root, 'harness-everything/scripts'), { recursive: true });
   fs.copyFileSync(LIFECYCLE, path.join(root, 'harness-everything/scripts/doc-lifecycle.js'));
-  fs.copyFileSync(path.join(ROOT, 'harness-everything/scripts/project-docs-resolver.js'), path.join(root, 'harness-everything/scripts/project-docs-resolver.js'));
+  fs.copyFileSync(path.join(ROOT, 'skills/workflow/harness-everything/scripts/project-docs-resolver.js'), path.join(root, 'harness-everything/scripts/project-docs-resolver.js'));
   const generated = spawnSync(process.execPath, [path.join(root, 'harness-everything/scripts/doc-lifecycle.js'), 'index', '--workspace', root, '--config', CONFIG, '--all'], { cwd: root, encoding: 'utf8' });
   assert.equal(generated.status, 0, generated.stderr);
   write(root, VIEW, generated.stdout);
@@ -82,7 +82,7 @@ function wholeSeamFixture() {
   write(root, SOURCE, source('proposed', 'Baseline evidence identity.'));
   fs.mkdirSync(path.join(root, 'harness-everything/scripts'), { recursive: true });
   fs.copyFileSync(LIFECYCLE, path.join(root, 'harness-everything/scripts/doc-lifecycle.js'));
-  fs.copyFileSync(path.join(ROOT, 'harness-everything/scripts/project-docs-resolver.js'), path.join(root, 'harness-everything/scripts/project-docs-resolver.js'));
+  fs.copyFileSync(path.join(ROOT, 'skills/workflow/harness-everything/scripts/project-docs-resolver.js'), path.join(root, 'harness-everything/scripts/project-docs-resolver.js'));
   generateIndex(root);
   git(root, ['init', '-q']);
   git(root, ['add', '-A']);

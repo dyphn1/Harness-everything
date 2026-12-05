@@ -12,7 +12,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const LEGS = [
-  path.join(ROOT, 'harness-everything', 'scripts'),
+  path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts'),
   path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts')
 ];
 let failures = 0;

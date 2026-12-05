@@ -16,7 +16,7 @@ const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-lifecycle.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'doc-lifecycle.js');
 const fixtureRoot = path.join(__dirname, 'fixtures', 'doc-lifecycle', 'prd-revisions');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(fixtureRoot, 'config.json'), 'utf8'));
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-2ay revisions-測試-'));
@@ -1832,7 +1832,7 @@ checkCase('2ay case 8. isolated source, Claude, and Codex package trees agree on
   fs.cpSync(sourceSkillRoot, claudeCopyRoot, { recursive: true });
   fs.cpSync(packagedRoot, codexCopyRoot, { recursive: true });
   const resolverCopies = [
-    [path.join(__dirname, '..', 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js'), path.join(path.dirname(claudeCopyRoot), 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js')],
+    [path.join(__dirname, '..', 'skills', 'workflow', 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js'), path.join(path.dirname(claudeCopyRoot), 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js')],
     [path.join(path.dirname(packagedRoot), 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js'), path.join(path.dirname(codexCopyRoot), 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js')]
   ];
   for (const [source, target] of resolverCopies) {
@@ -2641,7 +2641,7 @@ checkCase('2ay dogfood. harness-everything skill archive lints without optional 
   const archiveSource = path.join(tempRoot, 'harness-only-archive-source');
   const archiveDestination = path.join(tempRoot, 'harness-only-archive-layout');
   fs.mkdirSync(archiveSource, { recursive: true });
-  fs.cpSync(path.join(repositoryRoot, 'harness-everything'), path.join(archiveSource, 'harness-everything'), { recursive: true });
+  fs.cpSync(path.join(repositoryRoot, 'skills', 'workflow', 'harness-everything'), path.join(archiveSource, 'harness-everything'), { recursive: true });
   git(archiveSource, ['init', '--quiet']);
   git(archiveSource, ['config', 'user.name', 'Selective Install Test']);
   git(archiveSource, ['config', 'user.email', 'selective-install@example.invalid']);

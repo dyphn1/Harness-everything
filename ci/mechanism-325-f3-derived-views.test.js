@@ -22,7 +22,7 @@ const ROOT = path.resolve(__dirname, '..');
 const MODULE = 'doc-check.js';
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
   { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
 ];
 
@@ -839,7 +839,7 @@ if (process.argv.includes('--mutation-probes')) {
 
 const T2C_SOURCE = 'docs/adr/EVID-001-verify-all-evidence.md';
 const T2C_VIEW = 'docs/governed-index.md';
-const T2C_GENERATOR = 'node harness-everything/scripts/doc-lifecycle.js index --workspace . --config ' + CONFIG + ' --all';
+const T2C_GENERATOR = 'node skills/workflow/harness-everything/scripts/doc-lifecycle.js index --workspace . --config ' + CONFIG + ' --all';
 
 function t2cSha(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');

@@ -25,7 +25,7 @@ const CONTRACT_FILE = path.join(FIXTURE_DIR, 'reconciliation-prep', 'provider-co
 const DERIVE_DIR = path.join(FIXTURE_DIR, 'derive');
 const MODULE = 'doc-providers.js';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
   { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
 ];
 const INVALID = 'invalid-input';
