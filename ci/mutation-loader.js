@@ -22,7 +22,7 @@ function packagedSkillTarget(id, ...parts) {
 }
 
 const DOC_EVIDENCE_CANONICAL = sourceSkillTarget('to-spec', 'scripts', 'doc-evidence.js');
-const DOC_EVIDENCE_PACKAGED = packagedSkillTarget('harness-everything', 'scripts', 'doc-evidence.js');
+const DOC_EVIDENCE_PACKAGED = packagedSkillTarget('to-spec', 'scripts', 'doc-evidence.js');
 
 function docEvidenceMutation(replacements) {
   return {
@@ -33,7 +33,7 @@ function docEvidenceMutation(replacements) {
 }
 
 const DOC_EVIDENCE_CAPTURE_CANONICAL = sourceSkillTarget('to-spec', 'scripts', 'doc-evidence-capture.js');
-const DOC_EVIDENCE_CAPTURE_PACKAGED = packagedSkillTarget('harness-everything', 'scripts', 'doc-evidence-capture.js');
+const DOC_EVIDENCE_CAPTURE_PACKAGED = packagedSkillTarget('to-spec', 'scripts', 'doc-evidence-capture.js');
 
 // C3 checker-targeted mutants: the boundary checker is the mutated file (test/CI mechanism, not packaged runtime).
 const BOUNDARY_CHECKER = 'ci/lib/doc-evidence-boundary-check.js';

@@ -1173,7 +1173,7 @@ checkCase('325-3a S3 absent reqUpdates with a valid-looking waiver and matching 
 // ci/mechanism-prb-outline-review.test.js (source + packaged legs).
 const EVIDENCE_LEGS = [
   { name: 'source', modulePath: path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-evidence.js') },
-  { name: 'packaged', modulePath: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'doc-evidence.js') },
+  { name: 'packaged', modulePath: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-evidence.js') },
 ];
 
 for (const leg of EVIDENCE_LEGS) {
