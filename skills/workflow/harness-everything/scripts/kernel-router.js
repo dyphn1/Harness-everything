@@ -155,7 +155,7 @@ function activeExecutionFor(persisted, plan) {
     }
     const obligations = require(path.join(persisted.hooksRoot, 'lib/workflow-obligations'));
     const loaded = obligations.loadObligationSet(persisted, plan);
-    return { activeStep: loaded.set ? obligations.activeStepSnapshot(loaded.set) : null };
+    return { activeStep: loaded.set ? obligations.activeStepSnapshot(loaded.set, persisted.root) : null };
   } catch (error) {
     return { error: error && error.message ? error.message : String(error) };
   }
