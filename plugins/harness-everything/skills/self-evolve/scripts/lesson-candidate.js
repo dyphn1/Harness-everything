@@ -5,17 +5,13 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { contentHash, scoreRuleQuality, screenMemoryForPersistence } = require('./persist-memory');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 let emitLessonTelemetry = () => ({ ok: false, unavailable: true });
-for (const relative of [
-  '../../hooks/scripts/lib/telemetry.js',
-  '../../../hooks/scripts/lib/telemetry.js',
-]) {
-  const candidate = path.resolve(__dirname, relative);
-  if (fs.existsSync(candidate)) {
-    ({ emitLessonTelemetry } = require(candidate));
-    break;
-  }
+const location = resolveSkillRoot(__filename);
+if (location.kind === 'source' || location.kind === 'flat') {
+  const telemetry = path.join(location.root, 'hooks/scripts/lib/telemetry.js');
+  if (fs.existsSync(telemetry)) ({ emitLessonTelemetry } = require(telemetry));
 }
 
 const { getWorkspaceRoot, getWorkspaceStateDir, workspaceError } = require('./workspace-helper');

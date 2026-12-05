@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot } = require('./workspace-helper');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 let workspaceRoot;
 try { workspaceRoot = getWorkspaceRoot(); }
@@ -11,10 +12,14 @@ catch (error) {
 }
 
 function loadManifestHelper() {
+  const location = resolveSkillRoot(__filename);
   const candidates = [
-    path.join(__dirname, '../../../workflow/harness-everything/scripts/lib/manifest'),
-    path.join(__dirname, '../../../../scripts/lib/manifest'),
-    path.join(__dirname, '../../../../skills/workflow/harness-everything/scripts/lib/manifest'),
+    ...(location.kind === 'source' || location.kind === 'flat'
+      ? [
+        path.join(location.root, 'scripts/lib/manifest'),
+        path.join(location.root, 'skills', ...(location.kind === 'source' ? [location.family] : []), 'harness-everything/scripts/lib/manifest'),
+      ]
+      : []),
     path.join(workspaceRoot, 'scripts/lib/manifest'),
     path.join(workspaceRoot, 'skills/workflow/harness-everything/scripts/lib/manifest'),
   ];

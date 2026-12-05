@@ -4,12 +4,25 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
+
+function loadPlanConsumer() {
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error('Fable workflow plan consumer is unavailable in this skill installation');
+  }
+  const family = location.kind === 'source' ? [location.family] : [];
+  const file = path.join(location.root, 'skills', ...family, 'fable-mode/scripts/workflow-plan-consumer.js');
+  if (!fs.existsSync(file)) throw new Error('Fable workflow plan consumer is unavailable in this skill installation');
+  return require(file);
+}
+
 const {
   derivePlanId,
   getWorkspaceKey,
   getWorkspaceStateRoot,
   validateRouterPlan,
-} = require('../../fable-mode/scripts/workflow-plan-consumer');
+} = loadPlanConsumer();
 
 function canonicalPath(value) {
   const resolved = path.resolve(value || process.cwd());

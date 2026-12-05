@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 function workspaceError(code, message, cause) {
   const error = new Error(`${code}: ${message}${cause ? ` (${cause.code || cause.name}: ${cause.message})` : ''}`, { cause });
@@ -9,38 +10,14 @@ function workspaceError(code, message, cause) {
   return error;
 }
 
-function readMarker(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-  catch (error) {
-    if (error.code === 'ENOENT') return null;
-    throw workspaceError('WORKSPACE_HELPER_UNAVAILABLE', `cannot read installation marker ${file}`, error);
-  }
-}
-
 let helper;
 function loadHelper() {
   if (helper) return helper;
-  const sourceRoot = path.resolve(__dirname, '../..');
-  const sourceMarker = path.join(sourceRoot, 'package.json');
-  const source = readMarker(sourceMarker);
-  let installRoot;
-  // A source checkout may itself be named "skills". Its own package marker
-  // takes precedence, including when its helper is absent or broken.
-  if (source) {
-    if (source.name !== 'harness-everything') {
-      throw workspaceError('WORKSPACE_HELPER_UNAVAILABLE', `unrecognized source installation marker ${sourceMarker}`);
-    }
-    installRoot = sourceRoot;
-  } else {
-    const pluginRoot = path.dirname(sourceRoot);
-    const marker = path.join(pluginRoot, '.codex-plugin/plugin.json');
-    const plugin = path.basename(sourceRoot) === 'skills' ? readMarker(marker) : null;
-    if (!plugin || plugin.name !== 'harness-everything' || plugin.skills !== './skills/') {
-      throw workspaceError('WORKSPACE_HELPER_UNAVAILABLE', `unrecognized layout; expected ${sourceMarker} or packaged skills under ${marker}`);
-    }
-    installRoot = pluginRoot;
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw workspaceError('WORKSPACE_HELPER_UNAVAILABLE', `workspace runtime unavailable for ${location.kind}: ${location.reason || 'no packaged runtime'}`);
   }
-  const candidate = path.join(installRoot, 'scripts/lib/workspace.js');
+  const candidate = path.join(location.root, 'scripts/lib/workspace.js');
   try {
     const loaded = require(candidate);
     for (const name of ['getWorkspaceRoot', 'getWorkspaceStateDir', 'getWorkspaceKey']) {

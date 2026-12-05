@@ -35,16 +35,18 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 // Keep project-doc path decisions in the resolver carried by the installed
 // multi-agent-workspace skill. This script consumes the same contract.
 const { getWorkspaceRoot, getRepoManifestHomes, detectProjectDocsConventions, validateDocsConfig, normalizeHostProjectDocs } =
   require('./project-docs-resolver');
 
 function loadManifestHelper() {
+  const location = resolveSkillRoot(__filename);
   const candidates = [
-    path.join(__dirname, '../../scripts/lib/manifest'),
-    path.join(__dirname, '../scripts/lib/manifest'),
-    path.join(__dirname, '../../../scripts/lib/manifest'),
+    ...(location.kind === 'source' || location.kind === 'flat'
+      ? [path.join(location.root, 'scripts/lib/manifest')]
+      : []),
     path.join(getWorkspaceRoot(), 'scripts/lib/manifest'),
     path.join(getWorkspaceRoot(), 'skills/workflow/harness-everything/scripts/lib/manifest'),
     path.join(getWorkspaceRoot(), 'harness-everything/scripts/lib/manifest'),

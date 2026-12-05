@@ -2,14 +2,20 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { resolveSkillRoot } = require('../lib/skill-root');
 
 const MAX_PATHS = 3;
 const MAX_FILE_BYTES = 1024 * 1024;
-const HANDOFF_READER_PATHS = [
-  path.resolve(__dirname, '../handoff-file.js'),
-  path.resolve(__dirname, '../../../scripts/handoff-file.js'),
-  path.resolve(__dirname, '../../../../scripts/handoff-file.js'),
-];
+function handoffReaderPath() {
+  const local = path.resolve(__dirname, '../handoff-file.js');
+  if (fs.existsSync(local)) return local;
+  const location = resolveSkillRoot(__filename);
+  if (location.kind === 'source' || location.kind === 'flat') {
+    const artifact = path.join(location.root, 'scripts/handoff-file.js');
+    if (fs.existsSync(artifact)) return artifact;
+  }
+  return null;
+}
 let loadHeader;
 
 function pathCandidates(prompt) {
@@ -34,7 +40,7 @@ function isWithin(root, target) {
 
 function reader() {
   if (!loadHeader) {
-    const file = HANDOFF_READER_PATHS.find(candidate => fs.existsSync(candidate));
+    const file = handoffReaderPath();
     if (!file) throw new Error('handoff reader unavailable');
     ({ loadHeader } = require(file));
   }
