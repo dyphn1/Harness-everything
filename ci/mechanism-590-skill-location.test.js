@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -50,7 +51,7 @@ function installEntry(fixture, sourceRelative) {
   fs.copyFileSync(HELPER, path.join(fixture.skillDir, 'scripts/lib/skill-root.js'));
 }
 
-function makeLegacyRuntime(name, { layout = 'flat', markerName = 'harness-everything', malformed = false, mixed = false, core = true } = {}) {
+function makeLegacyRuntime(name, { layout = 'flat', markerName = 'harness-everything', malformed = false, mixed = false, core = true, invalidInventory = false } = {}) {
   const root = path.join(TEMP, name);
   fs.mkdirSync(path.join(root, 'hooks/scripts/lib'), { recursive: true });
   fs.copyFileSync(path.join(REPO, 'hooks/scripts/lib/binding-resolver.js'),
@@ -72,7 +73,17 @@ function makeLegacyRuntime(name, { layout = 'flat', markerName = 'harness-everyt
     write(path.join(skillDir, 'SKILL.md'), '---\nname: harness-everything\n---\n');
     write(path.join(skillDir, 'scripts/kernel-router.js'), 'module.exports = {};\n');
   }
+  if (invalidInventory) write(path.join(root, 'skills/invalid-fixture/SKILL.md'), '---\nname: wrong-name\n---\n');
   return root;
+}
+
+function makeNormalRuntime(name, { removeCore = false, invalidInventory = false } = {}) {
+  const root = path.join(TEMP, name);
+  fs.cpSync(path.join(REPO, 'plugins/harness-everything'), root, { recursive: true });
+  fs.copyFileSync(path.join(REPO, 'hooks/scripts/lib/binding-resolver.js'), path.join(root, 'hooks/scripts/lib/binding-resolver.js'));
+  if (removeCore) fs.rmSync(path.join(root, 'skills/harness-everything'), { recursive: true, force: true });
+  if (invalidInventory) write(path.join(root, 'skills/invalid-fixture/SKILL.md'), '---\nname: wrong-name\n---\n');
+  return canonical(root);
 }
 
 function withLegacyResolver(root, run) {
@@ -113,6 +124,7 @@ test('legacy resolver fallback validates marker metadata and Core before admitti
     ['legacy-malformed', { malformed: true }],
     ['legacy-mixed', { mixed: true }],
     ['legacy-missing-core', { core: false }],
+    ['legacy-invalid-inventory', { invalidInventory: true }],
   ]) {
     const root = makeLegacyRuntime(name, options);
     withLegacyResolver(root, resolver => {
@@ -133,6 +145,49 @@ test('legacy resolver fallback validates marker metadata and Core before admitti
         `${layout} resolver selects the expected physical Core script`);
     });
   }
+});
+
+test('normal classifier admission requires a valid inventory and Core in the selected relocated artifact', () => {
+  const intactRoot = makeNormalRuntime('relocated-flat-intact');
+  const missingCoreRoot = makeNormalRuntime('relocated-flat-missing-core', { removeCore: true });
+  const invalidInventoryRoot = makeNormalRuntime('relocated-flat-invalid-inventory', { invalidInventory: true });
+
+  for (const [name, root] of [
+    ['missing Core', missingCoreRoot],
+    ['invalid inventory', invalidInventoryRoot],
+  ]) {
+    const selected = withLegacyResolver(root, resolver => {
+      const artifact = resolver.selectedArtifact();
+      return {
+        artifact,
+        binding: resolver.resolveBinding({ id: 'tdd' }),
+        identity: resolver.bindingIdentity({ id: 'tdd' }),
+      };
+    });
+    assert.equal(selected.artifact.layout, null, `${name} selected artifact must be rejected`);
+    assert.deepEqual(selected.binding, { availability: 'missing', file: null }, `${name} cannot supply a Core binding`);
+    assert.equal(selected.identity, null, `${name} cannot mint a binding identity`);
+  }
+
+  const intact = withLegacyResolver(intactRoot, resolver => ({
+    artifact: resolver.selectedArtifact(),
+    binding: resolver.resolveBinding({ id: 'tdd' }),
+    identity: resolver.bindingIdentity({ id: 'tdd' }),
+  }));
+  const expectedEntry = path.join(intactRoot, 'skills/tdd/SKILL.md');
+  assert.equal(intact.artifact.root, intactRoot);
+  assert.equal(intact.artifact.layout, 'flat');
+  assert.equal(intact.binding.availability, 'available');
+  assert.equal(canonical(intact.binding.file), canonical(expectedEntry));
+  assert.deepEqual(intact.identity, {
+    schemaVersion: 1,
+    artifactRoot: intactRoot,
+    layout: 'flat',
+    release: JSON.parse(fs.readFileSync(path.join(intactRoot, 'plugin.json'), 'utf8')).version,
+    bindingId: 'tdd',
+    entry: 'skills/tdd/SKILL.md',
+    sha256: crypto.createHash('sha256').update(fs.readFileSync(expectedEntry)).digest('hex'),
+  });
 });
 
 test('Core runtime lookup resolves source and flat package roots, and names standalone unavailability', () => {

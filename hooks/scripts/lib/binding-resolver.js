@@ -17,6 +17,7 @@ function artifactLayout(root) {
   } catch (error) {
     if (error.code !== 'MODULE_NOT_FOUND') throw error;
   }
+  let layout;
   if (!classifyArtifactRoot) {
     // Minimal host fixtures and older runtimes may carry the shared skills
     // inventory without skill-root.js. Apply the same colocated marker and
@@ -35,7 +36,6 @@ function artifactLayout(root) {
       try { return JSON.parse(fs.readFileSync(file, 'utf8')).name === 'harness-everything'; }
       catch (_) { return false; }
     });
-    let layout;
     if (sourceFiles.length) {
       if (sourceFiles.length !== sourceMarkers.length || !validHarnessMarkers(sourceFiles)) return null;
       layout = 'source';
@@ -43,15 +43,17 @@ function artifactLayout(root) {
       if (!validHarnessMarkers(flatFiles)) return null;
       layout = 'flat';
     } else return null;
-    try {
-      const skills = skillInventory();
-      if (!Array.isArray(skills.getSkillInventory(root, { layout }))) return null;
-      return skills.skillDir(root, 'harness-everything', { layout }).status === 'present' ? layout : null;
-    } catch (_) { return null; }
+  } else {
+    const artifact = classifyArtifactRoot(root);
+    if (!artifact || artifact.kind === 'invalid') return null;
+    layout = artifact.kind;
   }
-  const artifact = classifyArtifactRoot(root);
-  if (!artifact || artifact.kind === 'invalid') return null;
-  return artifact.kind;
+
+  try {
+    const skills = skillInventory();
+    if (!Array.isArray(skills.getSkillInventory(root, { layout }))) return null;
+    return skills.skillDir(root, 'harness-everything', { layout }).status === 'present' ? layout : null;
+  } catch (_) { return null; }
 }
 
 // These paths are portable binding identities. The selected artifact's
