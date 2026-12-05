@@ -4,7 +4,7 @@ description: Use at session start (Discover phase) to detect and align with the 
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 0.55.4
+  version: 1.8.0
 ---
 
 # Environment Detection & Shell Alignment

@@ -4,7 +4,7 @@ description: "Generate Angular-style commit messages after verifying repo state,
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 0.30.8
+  version: 1.8.0
 ---
 
 # Git Commit (Angular Style)

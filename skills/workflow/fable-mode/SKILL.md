@@ -4,7 +4,7 @@ description: "Stage large tasks through plans, named fable agents, failable chec
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.7.0
+  version: 1.8.0
 ---
 
 # Fable Mode

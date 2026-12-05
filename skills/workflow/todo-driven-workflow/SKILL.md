@@ -4,7 +4,7 @@ description: "Enforce a deliberate step-by-step execution loop for complex multi
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 0.55.4
+  version: 1.8.0
 ---
 
 # Todo-Driven Workflow

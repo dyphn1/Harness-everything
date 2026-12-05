@@ -2,6 +2,65 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.8.0](https://github.com/dyphn1/Harness-everything/compare/v1.7.0...v1.8.0) (2026-12-05)
+
+### Features
+
+* **skills:** add topic-layout skill inventory and layout contract ([0554303](https://github.com/dyphn1/Harness-everything/commit/055430366a654d5e3be255cb4ed6e159364819b9)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** c2 slice for topic layout ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([97bfedf](https://github.com/dyphn1/Harness-everything/commit/97bfedfe942fd0a65063dba4fc40db28592fb5a3))
+* **skills:** c3 slice for topic layout ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([ffbfeff](https://github.com/dyphn1/Harness-everything/commit/ffbfeff6450f2e53d84435961620ab5cb2954d58))
+* **skills:** c4a slice for topic layout ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([a585ad1](https://github.com/dyphn1/Harness-everything/commit/a585ad186e2f4848602f0d0c440cf7a390737fff))
+* **skills:** fx1 slice for topic layout ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([8d9ce12](https://github.com/dyphn1/Harness-everything/commit/8d9ce12bb062fb430f38abe7c00cbf0a6ad607dd))
+* **skills:** pv release admission validates stage providers ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([f511f27](https://github.com/dyphn1/Harness-everything/commit/f511f27308781bb4224e5b931432adbfda2d63f6))
+* **skills:** r1 slice for topic layout ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([9de5b0f](https://github.com/dyphn1/Harness-everything/commit/9de5b0f64eebd892781fad71f999b478e419ba54))
+* **skills:** r2 explicit bundled binding qualifier ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([4c03ca0](https://github.com/dyphn1/Harness-everything/commit/4c03ca0fbcf384c559f5ffe9217c8a5e43b470d0))
+* **skills:** s1 canonical shared editorial guides under documentation ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([bb1b79a](https://github.com/dyphn1/Harness-everything/commit/bb1b79af7ca068624eeeacca31cf13c3f3a0c1e9))
+* **skills:** s1l maintenance guide names the to-spec doc-check peer ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([7c6f3c6](https://github.com/dyphn1/Harness-everything/commit/7c6f3c63c11028895dd6d980460a1495b2baef0d))
+* **skills:** s2 slice for the documentation topic move ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([8674f27](https://github.com/dyphn1/Harness-everything/commit/8674f2745cd793b76a39c5d9af8292ba1ab6ab9c))
+* **skills:** sa slice for the documentation topic move ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([4c0260b](https://github.com/dyphn1/Harness-everything/commit/4c0260b51513f89a6cb5a121d9d1f325d3dd2f07))
+* **skills:** se slice for the documentation topic move ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([b05a089](https://github.com/dyphn1/Harness-everything/commit/b05a089af16250de90a746f73984ef15b34f74b2))
+* **skills:** sg slice for the documentation topic move ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([c322e73](https://github.com/dyphn1/Harness-everything/commit/c322e73e1aa47d938b01e5efd4eb79ca08345365))
+* **skills:** so slice for the documentation topic move ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([587947d](https://github.com/dyphn1/Harness-everything/commit/587947d7ff85353d8243c642f4b56982879709ae))
+* **skills:** sp slice for the documentation topic move ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([2490391](https://github.com/dyphn1/Harness-everything/commit/24903917feaebc4cefee940bc09075028d33d1aa))
+* **skills:** sr-grill consumer reads the local shared guides ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([63f37f4](https://github.com/dyphn1/Harness-everything/commit/63f37f4de5378ba58bae1883a6d5d384ca0c29dd))
+* **skills:** sr-repo consumer reads the local shared guides ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([4faca70](https://github.com/dyphn1/Harness-everything/commit/4faca70473d90d4c7cdefd31523b57d4261c7fc7))
+* **skills:** sr-spec consumer reads the local shared guides ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([12ba601](https://github.com/dyphn1/Harness-everything/commit/12ba601f5a99a4d1f00901082c1461c16ca4db50))
+* **skills:** sr-tickets consumer reads the local shared guides ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([977f1d8](https://github.com/dyphn1/Harness-everything/commit/977f1d8e7074f0ba9a4c969c55218a7c50dc3306))
+
+### Bug Fixes
+
+* **590:** admit core before returning an inferred artifact layout ([035ae66](https://github.com/dyphn1/Harness-everything/commit/035ae66e1cf155d148443a6d22952277d22c25f2)), closes [#617](https://github.com/dyphn1/Harness-everything/issues/617)
+* **590:** admit core under explicit plugin roots and fix windows path oracles ([94a2aa5](https://github.com/dyphn1/Harness-everything/commit/94a2aa5b3585f79e0037793dc04695572f7fb515)), closes [#617](https://github.com/dyphn1/Harness-everything/issues/617)
+* **590:** revalidate warm provider candidates and make alias paths physical in tests ([e092ed0](https://github.com/dyphn1/Harness-everything/commit/e092ed03ab7d60410a569215001fbb23bfd976bd)), closes [#617](https://github.com/dyphn1/Harness-everything/issues/617)
+* **ci:** fx6 hosted readers follow the topic layout and restore frozen pilot documents ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([c23f9dd](https://github.com/dyphn1/Harness-everything/commit/c23f9dd7bf56006ff5716419304752d97a808128))
+* **hooks:** canonicalize workspace roots when correlating runs ([ae77007](https://github.com/dyphn1/Harness-everything/commit/ae77007ed7395bc344adf0d79d4d32517de86113))
+* **skills:** add skill-root location rule and fail-closed self-regression ([6d35c20](https://github.com/dyphn1/Harness-everything/commit/6d35c20c2750a882955f5b5e23c17e523796ba33))
+* **skills:** f round-2 repair for topic layout ([169266f](https://github.com/dyphn1/Harness-everything/commit/169266ff35dc66fce1e8633d3113813806e50ef3)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** fa1 round-2 correction on pr 617 ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([980e7eb](https://github.com/dyphn1/Harness-everything/commit/980e7ebc35422d702d0ae5c79af882b5b7e4c4a4))
+* **skills:** fa2 round-2 correction on pr 617 ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([36caa1c](https://github.com/dyphn1/Harness-everything/commit/36caa1ceecedd31c01572a1cd54a693636202c7a))
+* **skills:** fb3 round-2 correction on pr 617 ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([3b3405f](https://github.com/dyphn1/Harness-everything/commit/3b3405fbf96d63b9873323b53e67f96440f102a2))
+* **skills:** fb3b fail-closed artifact classification in the legacy fallback ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([a7506a6](https://github.com/dyphn1/Harness-everything/commit/a7506a6f9b2bab030e0b2e8c56c6513a0bea5222))
+* **skills:** fb4 round-2 correction on pr 617 ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([48bfba7](https://github.com/dyphn1/Harness-everything/commit/48bfba7cc9dd57face24ff7f711d017ed7a01e9c))
+* **skills:** fx3 release admission names an unavailable provider validator ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([f4309b5](https://github.com/dyphn1/Harness-everything/commit/f4309b528b51e120c7eda1fc2082296d93f4bde6))
+* **skills:** fx5 reject conflicting cross-list binding declarations ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([28efc41](https://github.com/dyphn1/Harness-everything/commit/28efc412496d33a7582506e3b1b7798c56717afc))
+* **skills:** g round-2 repair for topic layout ([a60ab57](https://github.com/dyphn1/Harness-everything/commit/a60ab57a177da5faf465004e643c38237fb91cfc)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** hf copied-alone help paths no longer load absent peers ([#590](https://github.com/dyphn1/Harness-everything/issues/590)) ([3fd1458](https://github.com/dyphn1/Harness-everything/commit/3fd1458fd15e5d310653dd5ea6534b33f3ec3933))
+* **skills:** round-3 l repair for topic layout ([c6bfe2e](https://github.com/dyphn1/Harness-everything/commit/c6bfe2e8b3764a4249f165fe70f6e9f2d6f88064)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-3 t1a repair for topic layout ([b6c8af4](https://github.com/dyphn1/Harness-everything/commit/b6c8af4b0f1f2399b76cfa9e59f41e0735774d6b)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-3 t1b1 repair for topic layout ([79068f3](https://github.com/dyphn1/Harness-everything/commit/79068f3376fcccde6abeabcf94bbb7058027df2b)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-3 t1b2 repair for topic layout ([7b349d0](https://github.com/dyphn1/Harness-everything/commit/7b349d0f813d3e92711579dff683340ecbfe937f)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-3 t2 repair for topic layout ([77652d9](https://github.com/dyphn1/Harness-everything/commit/77652d9e31219394ea286d56bbda4188487869fd)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-3 t3a1 repair for topic layout ([6da2d4c](https://github.com/dyphn1/Harness-everything/commit/6da2d4c485c51f488892d829198e871529c6c28c)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-3 t3a2 repair for topic layout ([f2547c5](https://github.com/dyphn1/Harness-everything/commit/f2547c5e5e6286fcd68fc310dd24c15eed0153bf)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-3 t3b repair for topic layout ([fcc5c9f](https://github.com/dyphn1/Harness-everything/commit/fcc5c9f98c8691cfdd08cfb098de5d1c9687cf2e)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-4 r4-fx repair for topic layout ([26bfc70](https://github.com/dyphn1/Harness-everything/commit/26bfc705480032b21223716f7514d37b378231cc)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-4 r4-h repair for topic layout ([66ffd8e](https://github.com/dyphn1/Harness-everything/commit/66ffd8ec6f24977af88d4d0e5dffac1b9d7cf320)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-4 r4-l repair for topic layout ([771278b](https://github.com/dyphn1/Harness-everything/commit/771278b8215189e4129590b127fe5af4af83a5b4)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-4 r4-p repair for topic layout ([4db9876](https://github.com/dyphn1/Harness-everything/commit/4db9876f047f17e4b6118159ac35efd2740f10b6)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-4 r4-w repair for topic layout ([b50295e](https://github.com/dyphn1/Harness-everything/commit/b50295e771a79a9f72d5b23e1eb95f5e507e67b3)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-4 r4-w2 repair for topic layout ([b0259a1](https://github.com/dyphn1/Harness-everything/commit/b0259a1aac6ffd7b27105d91d5b077b9594e8758)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+* **skills:** round-4 test residue for topic layout ([4ca41ff](https://github.com/dyphn1/Harness-everything/commit/4ca41ff8e3412527b2e2ca19475429e49b75aa97)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+
 ## [1.7.0](https://github.com/dyphn1/Harness-everything/compare/v1.6.3...v1.7.0) (2026-12-04)
 
 ### Features

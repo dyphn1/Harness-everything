@@ -4,7 +4,7 @@ description: Search the agent-skills ecosystem (skills.sh / npx skills) when no 
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 0.30.7
+  version: 1.8.0
 ---
 
 # Find Skills
