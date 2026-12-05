@@ -6,9 +6,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
+const { skillPath, skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-skill-root-'));
+const TEMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-skill-root-')));
 const resolverPath = path.join(ROOT, 'scripts/lib/skill-root.js');
 
 function write(file, content = '') {
@@ -97,7 +98,7 @@ test('mechanism runner starts its suites and propagates a failing suite through 
   write(path.join(repo, 'skills/learning/self-evolve/SKILL.md'), '---\nname: self-evolve\n---\n');
   const regression = path.join(repo, 'skills/learning/self-evolve/scripts/self-regression.js');
   fs.mkdirSync(path.dirname(regression), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'skills/learning/self-evolve/scripts/self-regression.js'), regression);
+  fs.copyFileSync(skillPath('self-evolve', 'scripts/self-regression.js'), regression);
   fs.mkdirSync(path.join(repo, 'skills/learning/self-evolve/scripts/lib'), { recursive: true });
   fs.copyFileSync(resolverPath, path.join(repo, 'skills/learning/self-evolve/scripts/lib/skill-root.js'));
   write(path.join(repo, 'scripts/lib/skills.js'), 'module.exports = { getSkillInventory: () => [] };\n');
@@ -119,7 +120,7 @@ test('mechanism runner starts its suites and propagates a failing suite through 
 
 test('repo-required invocation fails closed when checkout metadata or test harness is broken', () => {
   const damaged = path.join(TEMP, 'broken-checkout');
-  fs.cpSync(path.join(ROOT, 'skills/learning/self-evolve'), path.join(damaged, 'skills/learning/self-evolve'), { recursive: true });
+  fs.cpSync(skillDirOf('self-evolve'), path.join(damaged, 'skills/learning/self-evolve'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'scripts/lib/skill-root.js'), path.join(damaged, 'scripts/lib/skill-root.js'));
   fs.cpSync(path.join(ROOT, 'package.json'), path.join(damaged, 'package.json'));
   fs.cpSync(path.join(ROOT, '.claude-plugin'), path.join(damaged, '.claude-plugin'), { recursive: true });
@@ -132,7 +133,7 @@ test('repo-required invocation fails closed when checkout metadata or test harne
 
 test('direct copied-skill invocation is harmless, while repo-required mode rejects it', () => {
   const copied = path.join(TEMP, 'standalone-self-evolve');
-  fs.cpSync(path.join(ROOT, 'skills/learning/self-evolve'), copied, { recursive: true });
+  fs.cpSync(skillDirOf('self-evolve'), copied, { recursive: true });
   fs.mkdirSync(path.join(copied, 'scripts/lib'), { recursive: true });
   fs.copyFileSync(resolverPath, path.join(copied, 'scripts/lib/skill-root.js'));
   const script = path.join(copied, 'scripts/self-regression.js');
@@ -146,7 +147,7 @@ test('direct copied-skill invocation is harmless, while repo-required mode rejec
 
 test('self-evolve helper is byte-identical to the canonical helper', () => {
   const canonical = fs.readFileSync(resolverPath);
-  const materialized = fs.readFileSync(path.join(ROOT, 'skills/learning/self-evolve/scripts/lib/skill-root.js'));
+  const materialized = fs.readFileSync(skillPath('self-evolve', 'scripts/lib/skill-root.js'));
   assert.deepEqual(materialized, canonical);
 });
 

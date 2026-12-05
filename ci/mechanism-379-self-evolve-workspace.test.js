@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 const ROOT = path.resolve(__dirname, '..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-workspace-379-'));
 const workspace = path.join(temp, 'workspace');
@@ -23,10 +24,11 @@ const candidateDir = path.join(state, 'state', 'sessions', 'test', 'learning-can
 fs.mkdirSync(candidateDir, { recursive: true });
 fs.writeFileSync(path.join(candidateDir, `${candidateId}.json`), JSON.stringify(candidate));
 function layout(name, packaged = false, helper = true) {
-  const root = path.join(temp, name);
-  const scripts = path.join(root, packaged ? 'skills/self-evolve/scripts' : 'skills/learning/self-evolve/scripts');
+  const base = path.join(temp, name);
+  const root = packaged ? base : path.join(base, 'skills', 'learning');
+  const scripts = path.join(root, packaged ? 'skills/self-evolve/scripts' : 'self-evolve/scripts');
   fs.mkdirSync(path.dirname(scripts), { recursive: true });
-  fs.cpSync(path.join(ROOT, 'skills/learning/self-evolve/scripts'), scripts, { recursive: true });
+  fs.cpSync(skillPath('self-evolve', 'scripts'), scripts, { recursive: true });
   if (packaged) {
     fs.mkdirSync(path.join(root, '.codex-plugin'), { recursive: true });
     fs.writeFileSync(path.join(root, '.codex-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything', skills: './skills/' }));
@@ -36,6 +38,13 @@ function layout(name, packaged = false, helper = true) {
   if (helper) {
     fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
     fs.cpSync(path.join(ROOT, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
+    if (!packaged) {
+      fs.mkdirSync(path.join(base, 'scripts'), { recursive: true });
+      fs.cpSync(path.join(ROOT, 'scripts/lib'), path.join(base, 'scripts/lib'), { recursive: true });
+    }
+  }
+  if (!packaged) {
+    fs.copyFileSync(skillPath('self-evolve', 'SKILL.md'), path.join(root, 'self-evolve/SKILL.md'));
   }
   return { root, scripts };
 }

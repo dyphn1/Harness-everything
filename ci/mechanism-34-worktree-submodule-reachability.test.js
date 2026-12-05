@@ -5,9 +5,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const HELPER = path.join(ROOT, 'using-git-worktrees', 'scripts', 'submodule-reachability.js');
+const HELPER = skillPath('using-git-worktrees', 'scripts', 'submodule-reachability.js');
 
 function run(command, args, cwd, { allowFailure = false, env = {}, input } = {}) {
   const result = spawnSync(command, args, {

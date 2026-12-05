@@ -5,9 +5,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const SKILL = path.join(ROOT, 'harness-everything');
+const SKILL = skillDirOf('harness-everything');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-skill-only-'));
 const onlyRow = process.env.HARNESS_604_ROW;
 

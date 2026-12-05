@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-self-evolve-loop-'));
@@ -42,19 +43,19 @@ for (const args of [
 }
 
 const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
-const { buildRouterContract } = require(path.join(ROOT, 'skills/workflow/harness-everything/scripts/router-contract.js'));
-const { prepareRun } = require(path.join(ROOT, 'skills/workflow/fable-mode/scripts/workflow-plan-consumer.js'));
+const { buildRouterContract } = require(skillPath('harness-everything', 'scripts/router-contract.js'));
+const { prepareRun } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
 const {
   evaluateCandidate,
   listCandidates,
   loadCandidate,
   observeCandidate,
   promoteCandidate,
-} = require(path.join(ROOT, 'skills/learning/self-evolve/scripts/lesson-candidate.js'));
+} = require(skillPath('self-evolve', 'scripts/lesson-candidate.js'));
 const {
   createLearningOpportunity,
 } = require(path.join(ROOT, 'hooks/scripts/lib/learning-opportunity.js'));
-const { retrieveMemoryRecords } = require(path.join(ROOT, 'skills/workflow/multi-agent-workspace/scripts/index_memory.js'));
+const { retrieveMemoryRecords } = require(skillPath('multi-agent-workspace', 'scripts/index_memory.js'));
 const telemetry = require(path.join(ROOT, 'hooks/scripts/lib/telemetry.js'));
 const { buildReport } = require(path.join(ROOT, 'telemetry/scripts/report.js'));
 
@@ -205,7 +206,7 @@ try {
   check(accepted.state === 'accepted' && accepted.evaluation.replayable === true, 'objective fail->pass evidence can accept a candidate for governed memory promotion');
   check(accepted.evaluation.improvementClaim === false, 'accepted memory eligibility still does not claim behavioral improvement');
 
-  const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+  const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
   const promotionSession = 'lesson-promotion-session';
   const routed = spawnSync(process.execPath, [kernel], {
     cwd: workspace,
@@ -322,7 +323,7 @@ try {
     !telemetryText.includes('SECRET_OUTPUT_SHOULD_NOT_BE_RETAINED'),
     'lesson telemetry excludes generalized rules, evidence refs, and raw runtime output');
 
-  const lessonSchema = JSON.parse(fs.readFileSync(path.join(ROOT, 'skills/learning/self-evolve/schemas/lesson-candidate.schema.json'), 'utf8'));
+  const lessonSchema = JSON.parse(fs.readFileSync(skillPath('self-evolve', 'schemas/lesson-candidate.schema.json'), 'utf8'));
   check(lessonSchema.properties?.state?.enum?.includes('inconclusive') &&
     lessonSchema.properties?.trigger?.properties?.type?.enum?.includes('verifier-fail-pass') &&
     lessonSchema.properties?.trigger?.properties?.type?.enum?.includes('rule-of-3-recovery') &&

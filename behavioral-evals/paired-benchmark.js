@@ -12,12 +12,13 @@ const {
   parseSimpleYaml,
 } = require('./run');
 const { resolveFixtureSetup } = require('./case-validator');
+const { skillDirOf, skillPath } = require('../ci/lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const CASES_DIR = path.join(__dirname, 'cases');
 const RESULTS_ROOT = path.join(__dirname, 'results', 'paired');
 const PLUGIN_SOURCE = path.join(ROOT, 'opencode-plugin', 'index.mjs');
-const MEMORY_RETRIEVAL_SCRIPT = path.join(ROOT, 'multi-agent-workspace', 'scripts', 'index_memory.js');
+const MEMORY_RETRIEVAL_SCRIPT = skillPath('multi-agent-workspace', 'scripts', 'index_memory.js', { root: ROOT });
 const EFFECT_TYPES = new Set(['skill-text', 'plugin-enforcement', 'lesson-retrieval']);
 const DEFINITIVE = new Set(['pass', 'fail']);
 const SNAPSHOT_EXCLUDES = new Set(['.git', '.claude', '.opencode', '.harness-src', 'node_modules']);
@@ -73,7 +74,7 @@ function safeCommand(command, args, options = {}) {
 }
 
 function copySkill(ws, skill) {
-  const source = path.join(ROOT, skill);
+  const source = skillDirOf(skill, { root: ROOT });
   if (!fs.existsSync(path.join(source, 'SKILL.md'))) throw new Error(`unknown skill: ${skill}`);
   const destination = path.join(ws, '.claude', 'skills', skill);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
