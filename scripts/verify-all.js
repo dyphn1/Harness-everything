@@ -22,6 +22,7 @@
  *   npm run verify:all -- --node22        # add the Node 22 execution smoke-test lane (npx node@22)
  *   npm run verify:all -- --clean --no-install   # --clean without npm ci in the worktree
  *   npm run verify:all -- --no-waza       # skip the optional waza readiness gate
+ *   npm run verify:all -- --affected -- <repo-relative paths...>
  *
  * Exit code is 1 when any executed gate fails.
  *
@@ -37,6 +38,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { selectAffectedSuites } = require('./affected-suites');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -77,23 +79,48 @@ const WAZA_ENTRY = {
 
 function usage() {
   console.log('Usage: npm run verify:all [-- --fast] [-- --clean] [-- --node22] [-- --no-install] [-- --no-waza]');
+  console.log('       npm run verify:all -- --affected -- <repo-relative paths...>');
+}
+
+function usageError(message) {
+  const error = new Error(message);
+  error.usage = true;
+  throw error;
+}
+
+function validateAffectedPaths(paths) {
+  if (paths.length === 0) usageError('--affected requires at least one path after --');
+  for (const candidate of paths) {
+    if (typeof candidate !== 'string' || candidate.length === 0 || candidate.startsWith('-') || candidate.includes('\\') ||
+        path.posix.isAbsolute(candidate) || path.win32.isAbsolute(candidate) ||
+        candidate.split('/').some(part => part === '' || part === '.' || part === '..')) {
+      usageError(`Invalid repo-relative path: ${candidate}`);
+    }
+  }
 }
 
 function parseArgs(argv) {
   const options = { fast: false, clean: false, node22: false, install: true, waza: true };
-  for (const arg of argv) {
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
     if (arg === '--fast') options.fast = true;
     else if (arg === '--clean') options.clean = true;
     else if (arg === '--node22') options.node22 = true;
     else if (arg === '--no-install') options.install = false;
     else if (arg === '--no-waza') options.waza = false;
-    else if (arg === '--help' || arg === '-h') {
+    else if (arg === '--affected') {
+      if (options.fast || options.clean || options.node22 || !options.install || !options.waza) {
+        usageError('--affected cannot be combined with other verifier modes');
+      }
+      if (argv[index + 1] !== '--') usageError('--affected requires -- before its path list');
+      const affectedPaths = argv.slice(index + 2);
+      validateAffectedPaths(affectedPaths);
+      return { ...options, affected: true, affectedPaths };
+    } else if (arg === '--help' || arg === '-h') {
       usage();
       process.exit(0);
     } else {
-      console.error(`Unknown argument: ${arg}`);
-      usage();
-      process.exit(2);
+      usageError(`Unknown argument: ${arg}`);
     }
   }
   return options;
@@ -149,6 +176,7 @@ function wazaEnv() {
 }
 
 function buildPlan(options) {
+  if (options.affected) return buildAffectedPlan(options.affectedPaths);
   const entries = FULL_PLAN.map(entry => ({
     ...entry,
     enabled: options.fast ? entry.fast : true,
@@ -166,6 +194,36 @@ function buildPlan(options) {
     reason: options.waza ? null : 'skipped by --no-waza',
   });
   return entries;
+}
+
+function buildAffectedPlan(paths, selector = selectAffectedSuites) {
+  return selector(paths).map(suite => ({
+    label: suite,
+    command: ['node', suite],
+    enabled: true,
+    reason: null,
+  }));
+}
+
+function runEntries(plan, cwd, runner = run, onStart = () => {}) {
+  const rows = [];
+  const enabledCount = plan.filter(entry => entry.enabled).length;
+  let executed = 0;
+  for (const entry of plan) {
+    if (!entry.enabled) {
+      rows.push({ label: entry.label, status: 'UNCHECKED', reason: entry.reason, seconds: null });
+      continue;
+    }
+    executed += 1;
+    onStart(entry, executed, enabledCount);
+    const result = runner(entry.command, cwd, entry.env);
+    rows.push({
+      label: entry.label,
+      status: result.status === 0 ? 'PASS' : 'FAIL',
+      seconds: result.seconds,
+    });
+  }
+  return rows;
 }
 
 function prepareCleanRoot(install) {
@@ -194,6 +252,7 @@ function removeCleanRoot(dir) {
 }
 
 function formatMode(options) {
+  if (options.affected) return 'affected suites';
   return options.fast ? 'fast subset' : 'full gate set';
 }
 
@@ -204,6 +263,7 @@ function formatFlags(options) {
   if (options.node22) flags.push('--node22');
   if (!options.install) flags.push('--no-install');
   if (!options.waza) flags.push('--no-waza');
+  if (options.affected) flags.push('--affected');
   return flags.length > 0 ? flags.join(' ') : '(defaults)';
 }
 
@@ -249,6 +309,20 @@ function main() {
 
   const plan = buildPlan(options).map(probeWazaEntry);
 
+  if (options.affected && plan.length === 0) {
+    console.log('\nNo mapped suites for the supplied paths; affected coverage: none.');
+    const report = renderReport([], {
+      head,
+      node: process.version,
+      platform: process.platform,
+      clean: false,
+      mode: formatMode(options),
+      flags: formatFlags(options),
+    });
+    console.log(`\n${report.text}`);
+    return;
+  }
+
   let cwd = ROOT;
   let clean = null;
   if (options.clean) {
@@ -256,25 +330,12 @@ function main() {
     cwd = clean.dir;
   }
 
-  const rows = [];
+  let rows = [];
   try {
-    let executed = 0;
-    const enabledCount = plan.filter(entry => entry.enabled).length;
-    for (const entry of plan) {
-      if (!entry.enabled) {
-        rows.push({ label: entry.label, status: 'UNCHECKED', reason: entry.reason, seconds: null });
-        continue;
-      }
-      executed += 1;
+    rows = runEntries(plan, cwd, run, (entry, executed, enabledCount) => {
       console.log(`\n▶ [${executed}/${enabledCount}] ${entry.label}`);
       console.log(`   $ ${entry.command.join(' ')}`);
-      const result = run(entry.command, cwd, entry.env);
-      rows.push({
-        label: entry.label,
-        status: result.status === 0 ? 'PASS' : 'FAIL',
-        seconds: result.seconds,
-      });
-    }
+    });
   } finally {
     if (clean) removeCleanRoot(clean.dir);
   }
@@ -297,7 +358,14 @@ function main() {
 }
 
 if (require.main === module) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    if (!error.usage) throw error;
+    console.error(error.message);
+    usage();
+    process.exitCode = 2;
+  }
 }
 
 module.exports = {
@@ -305,6 +373,8 @@ module.exports = {
   NODE22_PLAN,
   NODE22_UNVERIFIED,
   buildPlan,
+  buildAffectedPlan,
+  runEntries,
   needsShell,
   renderReport,
   runGit,

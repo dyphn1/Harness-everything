@@ -1,9 +1,11 @@
 const assert = require('assert');
+const childProcess = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const verifyAll = require(path.join(__dirname, '..', 'scripts', 'verify-all.js'));
+const affectedSuites = require(path.join(__dirname, '..', 'scripts', 'affected-suites.js'));
 
 // --- launcher policy: git never through a shell, Windows shims do -------
 
@@ -51,6 +53,83 @@ const noWaza = verifyAll.buildPlan({ fast: false, node22: false, waza: false });
 const wazaRow = entryFor(noWaza, 'waza readiness (optional)');
 assert.strictEqual(wazaRow.enabled, false, '--no-waza disables the row');
 assert.strictEqual(wazaRow.reason, 'skipped by --no-waza', '--no-waza row explains itself');
+
+// --- affected mode: selected consumer suites become named verifier rows ---
+
+const affectedPaths = ['scripts/lib/skill-root.js'];
+const selectedAffectedSuites = affectedSuites.selectAffectedSuites(affectedPaths);
+assert.ok(selectedAffectedSuites.includes('ci/mechanism-590-skill-root.test.js'),
+  'the curated map selects the retained skill-root witness');
+const affectedPlan = verifyAll.buildPlan({
+  affected: true,
+  affectedPaths,
+  fast: false,
+  node22: false,
+  waza: true,
+});
+assert.deepStrictEqual(
+  affectedPlan.map(entry => entry.command ? entry.command.join(' ') : entry.label),
+  selectedAffectedSuites.map(suite => `node ${suite}`),
+  'selected affected suites become focused verifier rows',
+);
+
+function runVerifier(args) {
+  return childProcess.spawnSync(process.execPath, [
+    path.join(__dirname, '..', 'scripts', 'verify-all.js'),
+    ...args,
+  ], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+}
+
+// Public command on the complete candidate: canonical helper and packaged resolver alias.
+for (const input of [
+  'scripts/lib/skill-root.js',
+  'plugins/harness-everything/hooks/scripts/lib/binding-resolver.js',
+]) {
+  const expectedRows = affectedSuites.selectAffectedSuites([input]);
+  const result = runVerifier(['--affected', '--', input]);
+  assert.strictEqual(result.status, 0, `complete candidate passes affected command for ${input}: ${result.stderr}`);
+  for (const suite of expectedRows) {
+    assert.ok(result.stdout.includes(`| ${suite} | PASS |`), `public verifier reports ${suite} for ${input}`);
+  }
+}
+
+// Test-owned consumer seam: a selected failing suite produces a named FAIL and nonzero result.
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-affected-test-'));
+try {
+  const failingSuite = path.join(scratch, 'consumer-fails.js');
+  fs.writeFileSync(failingSuite, "process.stderr.write('controlled consumer failure\\n'); process.exit(7);\n");
+  const childScript = [
+    `const verifier = require(${JSON.stringify(path.join(__dirname, '..', 'scripts', 'verify-all.js'))});`,
+    `const plan = verifier.buildAffectedPlan(['test-owned-path'], () => [${JSON.stringify(failingSuite)}]);`,
+    'const rows = verifier.runEntries(plan, process.cwd());',
+    "const report = verifier.renderReport(rows, { head: 'fixture', node: process.version, platform: process.platform, clean: false, mode: 'affected suites', flags: '--affected' });",
+    'console.log(report.text);',
+    'process.exitCode = report.failures > 0 ? 1 : 0;',
+  ].join('\n');
+  const result = childProcess.spawnSync(process.execPath, ['-e', childScript], {
+    cwd: path.join(__dirname, '..'),
+    encoding: 'utf8',
+  });
+  assert.strictEqual(result.status, 1, 'a selected failing consumer makes the verifier process fail');
+  assert.ok(result.stdout.includes(`| ${failingSuite} | FAIL |`), 'the report identifies the failing suite row');
+} finally {
+  fs.rmSync(scratch, { recursive: true, force: true });
+}
+
+const unrelated = runVerifier(['--affected', '--', 'docs/unrelated.md']);
+assert.strictEqual(unrelated.status, 0, 'an unrelated path passes with no affected coverage');
+assert.ok(unrelated.stdout.includes('No mapped suites for the supplied paths'), 'unrelated input says no mapped suites');
+assert.ok(unrelated.stdout.includes('Summary: 0 PASS, 0 FAIL, 0 UNCHECKED.'), 'no-match report is explicit');
+
+for (const args of [
+  ['--affected'],
+  ['--fast', '--affected', '--', 'scripts/lib/skill-root.js'],
+  ['--affected', '--', '../outside.js'],
+]) {
+  const result = runVerifier(args);
+  assert.strictEqual(result.status, 2, `invalid affected invocation is a usage error: ${args.join(' ')}`);
+  assert.ok(!result.stdout.includes('▶ ['), 'invalid input is rejected before any suite runs');
+}
 
 // --- report: self-describing, never overstating --------------------------
 
