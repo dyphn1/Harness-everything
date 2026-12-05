@@ -225,7 +225,7 @@ function main() {
       delete workflow.blockReason;
       const obligations = materializeExecutionObligations(context, plan);
       saveWorkflow(context);
-      const activeStep = activeStepSnapshot(obligations);
+      const activeStep = activeStepSnapshot(obligations, context.root);
       process.stdout.write(JSON.stringify({
         state: workflow.state,
         workflowId: workflow.workflowId,
