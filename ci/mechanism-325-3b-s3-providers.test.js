@@ -3,8 +3,8 @@
 
 // #325 Phase 3b S3 RED suite: advisory provider suggestions (pure suggestDocProviders).
 //
-// Every assertion runs against both legs: the canonical harness-everything/scripts/doc-providers.js and the packaged
-// plugins/harness-everything/skills/harness-everything/scripts/doc-providers.js. A missing or unloadable module is reported
+// Every assertion runs against both legs: the documentation-owned source module and the packaged
+// plugins/harness-everything/skills/harness-everything/scripts/doc-providers.js (pending coordinator regeneration). A missing or unloadable module is reported
 // per assertion and per leg as a module-missing (or module-load) reason; the harness itself does not crash. Byte parity
 // between the two copies is one assertion over both files. Expected outputs are hand-derived from the S3 spec in
 // docs/doc-workflow-reconciliation.md and from reconciliation-prep/provider-contract.json, never from an implementation.
@@ -25,7 +25,11 @@ const CONTRACT_FILE = path.join(FIXTURE_DIR, 'reconciliation-prep', 'provider-co
 const DERIVE_DIR = path.join(FIXTURE_DIR, 'derive');
 const MODULE = 'doc-providers.js';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
+  {
+    name: 'source',
+    dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts'),
+    obligationsDir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts')
+  },
   { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
 ];
 const INVALID = 'invalid-input';
@@ -235,7 +239,7 @@ function readTree(root) {
 }
 
 function obligationsFor(leg) {
-  const { deriveDocFacts, deriveDocObligations } = require(path.join(leg.dir, 'doc-obligations.js'));
+  const { deriveDocFacts, deriveDocObligations } = require(path.join(leg.obligationsDir || leg.dir, 'doc-obligations.js'));
   const caseDir = path.join(DERIVE_DIR, 'mixed-docs-code');
   const facts = deriveDocFacts({
     base: { files: readTree(path.join(caseDir, 'base')) },
