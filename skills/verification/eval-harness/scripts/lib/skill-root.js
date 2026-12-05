@@ -24,6 +24,43 @@ function hasFile(file) {
   try { return fs.statSync(file).isFile(); } catch (error) { return false; }
 }
 
+// Classify one exact artifact root using the same package markers used by
+// resolveSkillRoot. Ambiguous or malformed marker sets are invalid; callers
+// must not infer a layout from the artifact's directory name or its neighbors.
+function classifyArtifactRoot(root) {
+  const sourceMarkers = [
+    path.join(root, 'package.json'),
+    path.join(root, '.claude-plugin', 'plugin.json'),
+  ];
+  const flatMarkers = [
+    path.join(root, 'plugin.json'),
+    path.join(root, '.codex-plugin', 'plugin.json'),
+    path.join(root, '.antigravity-plugin', 'plugin.json'),
+  ];
+  const sourcePresent = sourceMarkers.some(hasFile);
+  const presentFlatMarkers = flatMarkers.filter(hasFile);
+  if (sourcePresent && presentFlatMarkers.length) {
+    return { kind: 'invalid', reason: 'Artifact has conflicting source and flat Harness package markers' };
+  }
+  if (sourcePresent) {
+    const packageJson = readJson(sourceMarkers[0]);
+    const pluginJson = readJson(sourceMarkers[1]);
+    if (!packageJson || packageJson.name !== 'harness-everything' ||
+        !pluginJson || pluginJson.name !== 'harness-everything') {
+      return { kind: 'invalid', reason: 'Recognized source checkout is missing valid Harness package/plugin markers' };
+    }
+    return { kind: 'source', root };
+  }
+  if (presentFlatMarkers.length) {
+    const manifests = presentFlatMarkers.map(readJson);
+    if (manifests.some(manifest => !manifest || manifest.name !== 'harness-everything')) {
+      return { kind: 'invalid', reason: 'Recognized flat package has invalid Harness plugin metadata' };
+    }
+    return { kind: 'flat', root };
+  }
+  return null;
+}
+
 function resolveSkillRoot(callerFilename) {
   let caller;
   try {
@@ -44,17 +81,9 @@ function resolveSkillRoot(callerFilename) {
       const family = parts[index + 1];
       const id = parts[index + 2];
       const skillDir = path.join(candidateRoot, 'skills', family, id);
-      const packageFile = path.join(candidateRoot, 'package.json');
-      const pluginFile = path.join(candidateRoot, '.claude-plugin', 'plugin.json');
-      const packagePresent = hasFile(packageFile);
-      const pluginPresent = hasFile(pluginFile);
-      const packageJson = packagePresent ? readJson(packageFile) : null;
-      const pluginJson = pluginPresent ? readJson(pluginFile) : null;
-      const sourceRecognized = packagePresent || pluginPresent;
-      if (sourceRecognized) {
-        if (!packageJson || packageJson.name !== 'harness-everything' || !pluginJson || pluginJson.name !== 'harness-everything') {
-          return invalid(candidateRoot, family, id, 'Recognized source checkout is missing valid Harness package/plugin markers');
-        }
+      const artifact = classifyArtifactRoot(candidateRoot);
+      if (artifact?.kind === 'invalid') return invalid(candidateRoot, family, id, artifact.reason);
+      if (artifact?.kind === 'source') {
         if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) return invalid(candidateRoot, family, id, 'Recognized source checkout is missing its skill entry');
         return { kind: 'source', root: candidateRoot, family, id };
       }
@@ -63,15 +92,9 @@ function resolveSkillRoot(callerFilename) {
     // Generated plugin package: skills/<id>/... inside a recognized package boundary.
     const id = parts[index + 1];
     const skillDir = path.join(candidateRoot, 'skills', id);
-    const markerFiles = [
-      path.join(candidateRoot, 'plugin.json'),
-      path.join(candidateRoot, '.codex-plugin', 'plugin.json'),
-      path.join(candidateRoot, '.antigravity-plugin', 'plugin.json'),
-    ];
-    const presentMarkers = markerFiles.filter(hasFile);
-    if (presentMarkers.length) {
-      const manifests = presentMarkers.map(readJson);
-      if (manifests.some(manifest => !manifest || manifest.name !== 'harness-everything')) return invalid(candidateRoot, null, id, 'Recognized flat package has invalid Harness plugin metadata');
+    const artifact = classifyArtifactRoot(candidateRoot);
+    if (artifact?.kind === 'invalid') return invalid(candidateRoot, null, id, artifact.reason);
+    if (artifact?.kind === 'flat') {
       if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) return invalid(candidateRoot, null, id, 'Recognized flat package is missing its skill entry');
       return { kind: 'flat', root: candidateRoot, id };
     }
@@ -94,4 +117,4 @@ function resolveSkillRoot(callerFilename) {
   return invalid(null, null, null, 'Caller is not inside a recognizable skill directory');
 }
 
-module.exports = { resolveSkillRoot };
+module.exports = { resolveSkillRoot, classifyArtifactRoot };

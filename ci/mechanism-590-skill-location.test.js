@@ -9,6 +9,7 @@ const test = require('node:test');
 const REPO = path.resolve(__dirname, '..');
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-location-'));
 const HELPER = path.join(REPO, 'scripts/lib/skill-root.js');
+const { classifyArtifactRoot } = require(HELPER);
 
 function write(file, content = '') {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -48,6 +49,22 @@ function installEntry(fixture, sourceRelative) {
   fs.mkdirSync(path.join(fixture.skillDir, 'scripts/lib'), { recursive: true });
   fs.copyFileSync(HELPER, path.join(fixture.skillDir, 'scripts/lib/skill-root.js'));
 }
+
+test('artifact layout classification uses colocated markers and rejects malformed or ambiguous roots', () => {
+  const source = makeLayout('arbitrary-source-name', 'source', 'harness-everything', 'scripts/runtime-paths.js');
+  const flat = makeLayout('fingerprinted-runtime-name', 'flat', 'harness-everything', 'scripts/runtime-paths.js');
+  const standalone = makeLayout('unmarked-copy', 'standalone', 'harness-everything', 'scripts/runtime-paths.js');
+  assert.deepEqual(classifyArtifactRoot(source.root), { kind: 'source', root: source.root });
+  assert.deepEqual(classifyArtifactRoot(flat.root), { kind: 'flat', root: flat.root });
+  assert.equal(classifyArtifactRoot(standalone.root), null);
+
+  write(path.join(flat.root, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+  assert.equal(classifyArtifactRoot(flat.root).kind, 'invalid', 'both layout marker families are ambiguous');
+
+  const malformed = makeLayout('malformed-flat', 'flat', 'harness-everything', 'scripts/runtime-paths.js');
+  write(path.join(malformed.root, 'plugin.json'), JSON.stringify({ name: 'other-package' }));
+  assert.equal(classifyArtifactRoot(malformed.root).kind, 'invalid', 'recognized but malformed package metadata is not an unknown root');
+});
 
 test('Core runtime lookup resolves source and flat package roots, and names standalone unavailability', () => {
   const source = makeLayout('core-source', 'source', 'harness-everything', 'scripts/runtime-paths.js');

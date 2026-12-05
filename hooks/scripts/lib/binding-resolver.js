@@ -9,6 +9,34 @@ function skillInventory() {
   return require(path.join(packageRoot, 'scripts', 'lib', 'skills'));
 }
 
+function artifactLayout(root) {
+  const packageRoot = path.resolve(__dirname, '..', '..', '..');
+  let classifyArtifactRoot;
+  try {
+    ({ classifyArtifactRoot } = require(path.join(packageRoot, 'scripts', 'lib', 'skill-root')));
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+  }
+  if (!classifyArtifactRoot) {
+    // Minimal host fixtures and older runtimes may carry the shared skills
+    // inventory without skill-root.js. Keep that same-root marker path usable
+    // only when exactly one marker family exists and Core is admitted there.
+    const sourceMarker = fs.existsSync(path.join(root, '.claude-plugin', 'plugin.json'));
+    const flatMarkers = ['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json']
+      .some(file => fs.existsSync(path.join(root, file)));
+    if (sourceMarker === flatMarkers) return null;
+    try {
+      const skills = skillInventory();
+      const layout = sourceMarker ? 'source' : 'flat';
+      if (!Array.isArray(skills.getSkillInventory(root, { layout }))) return null;
+      return skills.skillDir(root, 'harness-everything', { layout }).status === 'present' ? layout : null;
+    } catch (_) { return null; }
+  }
+  const artifact = classifyArtifactRoot(root);
+  if (!artifact || artifact.kind === 'invalid') return null;
+  return artifact.kind;
+}
+
 // These paths are portable binding identities. The selected artifact's
 // inventory supplies the physical family/flat directory at resolution time.
 const PACKAGED_BINDING_PATHS = Object.freeze({
@@ -37,10 +65,7 @@ function selectedArtifact() {
     return { root: path.resolve(process.env.PLUGIN_ROOT), layout: 'flat' };
   }
   const root = path.resolve(__dirname, '..', '..', '..');
-  // The package path is fixed by the shipped artifact contract: generated
-  // plugin copies live under plugins/harness-everything and are flat.
-  const flatPackage = path.basename(root) === 'harness-everything' && path.basename(path.dirname(root)) === 'plugins';
-  return { root, layout: flatPackage ? 'flat' : 'source' };
+  return { root, layout: artifactLayout(root) };
 }
 
 function packageRoots() {
