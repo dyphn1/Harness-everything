@@ -104,17 +104,35 @@ check('write-set comparison distinguishes match, mismatch, and unavailable input
     assert.equal(unavailable.status, 'unavailable');
     assert.notEqual(unavailable.status, 'checked', 'missing Git checkout never earns comparison credit');
 
-    const before = path.join(temp, 'before.js');
-    const baselineSpec = ['e1f57812ae61', 'scripts/check-packet-write-set.js'].join(':');
-    const baseline = spawnSync('git', ['show', baselineSpec], { cwd: ROOT, encoding: 'utf8' });
-    assert.equal(baseline.status, 0, baseline.stderr);
-    fs.writeFileSync(before, baseline.stdout);
-    const args = ['--base', base, '--allow', 'allowed.txt'];
-    const oldCli = spawnSync(process.execPath, [before, ...args], { cwd: repo, encoding: 'utf8' });
-    const newCli = spawnSync(process.execPath, [path.join(ROOT, 'scripts/check-packet-write-set.js'), ...args], { cwd: repo, encoding: 'utf8' });
-    assert.equal(newCli.status, oldCli.status);
-    assert.equal(newCli.stdout, oldCli.stdout);
-    assert.equal(newCli.stderr, oldCli.stderr);
+    const cli = path.join(ROOT, 'scripts/check-packet-write-set.js');
+    const runCli = (args, cwd = repo) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+    const matching = runCli(['--base', base, '--allow', 'allowed.txt']);
+    assert.equal(matching.status, 0);
+    assert.equal(matching.stdout, 'ALLOWED "allowed.txt"\n');
+    assert.equal(matching.stderr, '');
+
+    const outsideWrite = runCli(['--base', base, '--allow', 'other.txt']);
+    assert.equal(outsideWrite.status, 1, 'an out-of-set change is a CLI failure');
+    assert.equal(outsideWrite.stdout, 'OUT_OF_SET "allowed.txt"\n');
+    assert.equal(outsideWrite.stderr, '');
+
+    const malformed = runCli(['--unknown', 'value']);
+    assert.equal(malformed.status, 2);
+    assert.equal(malformed.stdout, '');
+    assert.equal(malformed.stderr, [
+      'error: unknown option "--unknown"',
+      'Usage: node scripts/check-packet-write-set.js --base <sha> [--head <rev>] --allow <path-or-glob>... [--allow-file <file>]',
+      '',
+    ].join('\n'));
+
+    const outsideRepo = runCli(['--base', base, '--allow', 'allowed.txt'], temp);
+    assert.equal(outsideRepo.status, 2);
+    assert.equal(outsideRepo.stdout, '');
+    assert.equal(outsideRepo.stderr, [
+      'error: current working directory is not inside a Git repository',
+      'Usage: node scripts/check-packet-write-set.js --base <sha> [--head <rev>] --allow <path-or-glob>... [--allow-file <file>]',
+      '',
+    ].join('\n'));
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });
 
