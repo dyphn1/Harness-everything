@@ -151,7 +151,7 @@ function stageBindingDisposition(context, args) {
   atomicWriteJson(contractPath, contract);
   return {
     stageId: contract.stageId,
-    binding: { id: binding.id, required, status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null, reasonCode: binding.reasonCode },
+    binding: { id: binding.id, ...(binding.source ? { source: binding.source } : {}), required, status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null, reasonCode: binding.reasonCode },
     activeStages: consumer().activeStageBindings(match.runRoot, context.workflow.escapes),
   };
 }
