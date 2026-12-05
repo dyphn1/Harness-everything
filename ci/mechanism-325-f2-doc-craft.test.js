@@ -362,11 +362,10 @@ const C1_FILES = [
   { id: 'grill-with-docs', family: 'documentation', file: 'session-playbook.md', pointer: name => `<skills-repo-root>/grill-with-docs/references/documentation/_shared/${name}` }
 ];
 const C1_LEGS = [
-  { name: 'source', root: ROOT, source: true, shared: path.join(skillDirOf('harness-everything'), 'references', 'documentation', '_shared') },
+  { name: 'source', root: ROOT, source: true },
   {
     name: 'packaged',
-    root: path.join(ROOT, 'plugins', 'harness-everything', 'skills'),
-    shared: path.join(ROOT, 'plugins', 'harness-everything', 'skills', SHARED)
+    root: path.join(ROOT, 'plugins', 'harness-everything', 'skills')
   }
 ];
 
@@ -406,25 +405,39 @@ const C1_LEGS = [
   }
 }
 
-// C3: shared references use stable D-number and section citations, never drifting source line numbers.
+// C3: canonical guides and each source/flat materialization retain stable D-number and section anchors.
 {
   const id = 'case-c3:shared-citations-use-stable-anchors';
-  for (const leg of C1_LEGS) {
-    const missing = [];
-    try {
-      for (const sharedName of ['writing-craft.md', 'maintenance.md']) {
-        const file = path.join(leg.shared, sharedName);
-        if (!fs.existsSync(file)) { missing.push(`${sharedName} target missing`); continue; }
-        if (/\b(?:lines?\s+\d+|L\d+|[A-Za-z0-9.]+:\d+)\b/i.test(fs.readFileSync(file, 'utf8'))) {
-          missing.push(`${sharedName} contains a line-number citation`);
-        }
+  const missing = [];
+  const anchors = {
+    'writing-craft.md': ['# Shared Writing Craft (D6.7)', '## Prose-share SHOULD reminder', '## Line classification'],
+    'maintenance.md': ['# Shared Maintenance (D6.5, D6.6)', '## Event table', '## Not automated']
+  };
+  for (const sharedName of Object.keys(anchors)) {
+    const canonical = path.join(CANONICAL_SHARED, sharedName);
+    const copies = [
+      { name: 'canonical', file: canonical },
+      ...C1_FILES.flatMap(skill => [
+        { name: `${skill.id} source`, file: path.join(skillDirOf(skill.id), 'references', 'documentation', '_shared', sharedName) },
+        { name: `${skill.id} flat`, file: path.join(ROOT, 'plugins', 'harness-everything', 'skills', skill.id, 'references', 'documentation', '_shared', sharedName) }
+      ])
+    ];
+    for (const copy of copies) {
+      if (!fs.existsSync(copy.file)) { missing.push(`${copy.name}: ${sharedName} missing`); continue; }
+      const text = fs.readFileSync(copy.file, 'utf8');
+      for (const anchor of anchors[sharedName]) {
+        if (!text.includes(anchor)) missing.push(`${copy.name}: ${sharedName} missing anchor ${anchor}`);
       }
-      if (missing.length) throw new Error(missing.join(' | '));
-      record('PASS', id, leg.name);
-    } catch (error) {
-      record('FAIL', id, leg.name, error.message.split('\n')[0]);
+      if (/\b(?:lines?\s+\d+|L\d+|[A-Za-z0-9.]+:\d+)\b/i.test(text)) {
+        missing.push(`${copy.name}: ${sharedName} contains a line-number citation`);
+      }
+      if (copy.name !== 'canonical' && fs.readFileSync(copy.file).compare(fs.readFileSync(canonical)) !== 0) {
+        missing.push(`${copy.name}: ${sharedName} differs from canonical guide`);
+      }
     }
   }
+  if (missing.length) record('FAIL', id, 'source + flat', missing.join(' | '));
+  else record('PASS', id, 'source + flat');
 }
 
 // C2: the current to-spec doc-check references link both shared files in source and packaged layouts.
@@ -433,8 +446,6 @@ const C1_LEGS = [
   const missing = [];
   try {
     const checkers = [
-      { name: 'legacy-core-source', file: 'skills/workflow/harness-everything/references/doc-check.md', refs: 'skills/workflow/harness-everything/references/documentation/_shared' },
-      { name: 'legacy-core-packaged', file: 'plugins/harness-everything/skills/harness-everything/references/doc-check.md', refs: 'plugins/harness-everything/skills/harness-everything/references/documentation/_shared' },
       { name: 'to-spec-source', file: 'skills/documentation/to-spec/references/doc-check.md', refs: 'skills/documentation/to-spec/references/documentation/_shared' },
       { name: 'to-spec-packaged', file: 'plugins/harness-everything/skills/to-spec/references/doc-check.md', refs: 'plugins/harness-everything/skills/to-spec/references/documentation/_shared' }
     ];
@@ -462,10 +473,7 @@ const C1_LEGS = [
   const id = 'case-p1:doc-check-byte-parity';
   try {
     const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-    const coreSource = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', MODULE);
-    const corePackage = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', MODULE);
     same(digest(path.join(LEGS[1].dir, MODULE)), digest(path.join(LEGS[0].dir, MODULE)), 'sha256 to-spec doc-check.js source = packaged');
-    same(digest(corePackage), digest(coreSource), 'sha256 retained Core doc-check.js source = packaged');
     record('PASS', id, 'both');
   } catch (error) {
     record('FAIL', id, 'both', error.message.split('\n')[0]);
