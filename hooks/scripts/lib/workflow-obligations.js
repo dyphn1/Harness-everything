@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { atomicWriteJson, readJson } = require('./fable-contracts');
-const { resolveBinding, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS } = require('./binding-resolver');
+const { resolveBinding, bindingIdentity, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS } = require('./binding-resolver');
 
 const OBLIGATION_SCHEMA_VERSION = 1;
 const OBLIGATION_FILE = 'workflow-obligations.json';
@@ -375,6 +375,7 @@ function refreshLoadedBindings(set, workspaceRoot) {
       binding.status = 'pending';
       binding.availability = current.availability;
       binding.resolvedPath = null;
+      delete binding.identity;
       binding.evidence = null;
       binding.reasonCode = 'binding-stale';
       binding.updatedAt = new Date().toISOString();
@@ -387,7 +388,10 @@ function refreshLoadedBindings(set, workspaceRoot) {
       stale = true;
     }
   }
-  if (stale && set.phase === 'execution') set.activeStepId = activeStepRecord(set)?.id || null;
+  if (stale) {
+    syncTypedAggregateObligations(set);
+    if (set.phase === 'execution') set.activeStepId = activeStepRecord(set)?.id || null;
+  }
   return stale;
 }
 
@@ -524,8 +528,8 @@ function validateObligationSet(context, set, plan = context.workflow?.pendingPla
 function loadObligationSet(context, plan) {
   const set = readJson(obligationPath(context.sessionDir));
   const error = validateObligationSet(context, set, plan);
-  if (!error) refreshLoadedBindings(set, context.root);
-  return { set: error ? null : set, error };
+  const staleBindings = !error && refreshLoadedBindings(set, context.root);
+  return { set: error ? null : set, error, staleBindings: Boolean(staleBindings) };
 }
 
 function planningUnresolved(context, plan = context.workflow?.pendingPlan || context.workflow?.workflowPlan) {
@@ -610,6 +614,9 @@ function updateBinding(context, stepId, bindingId, disposition, options = {}) {
     }
     binding.availability = 'available';
     binding.resolvedPath = resolution.file;
+    binding.identity = bindingIdentity(binding, context.root);
+  } else {
+    delete binding.identity;
   }
   binding.status = disposition;
   binding.evidence = evidence;
@@ -620,7 +627,7 @@ function updateBinding(context, stepId, bindingId, disposition, options = {}) {
 }
 
 function syncTypedAggregateObligations(set) {
-  if (set.stepBindingsEnabled !== true) return;
+  if (set.stepBindingsEnabled !== true || !Array.isArray(set.obligations)) return;
   const steps = set.requirements.filter(item => item?.stepType);
   const groups = [
     {
@@ -637,9 +644,18 @@ function syncTypedAggregateObligations(set) {
   const now = new Date().toISOString();
   for (const group of groups) {
     const noExecutionStep = group.id === 'execute' && group.steps.length === 0;
-    if (!noExecutionStep && (!group.steps.length || !group.steps.every(step => step.status === 'pass' && step.evidence))) continue;
     const obligation = set.obligations.find(item => item.id === group.id);
     if (!obligation) continue;
+    if (!noExecutionStep && (!group.steps.length || !group.steps.every(step => step.status === 'pass' && step.evidence))) {
+      if (obligation.status === 'pass') {
+        obligation.status = 'pending';
+        obligation.evidence = null;
+        obligation.reasonCode = null;
+        obligation.scope = null;
+        obligation.updatedAt = now;
+      }
+      continue;
+    }
     obligation.status = 'pass';
     obligation.evidence = noExecutionStep
       ? 'typed-execution-steps:none (verification-only workflow)'
@@ -656,6 +672,7 @@ function updateStep(context, stepId, disposition, options = {}) {
   const plan = context.workflow?.pendingPlan || context.workflow?.workflowPlan;
   const loaded = loadObligationSet(context, plan);
   if (!loaded.set) throw new Error('workflow obligation contract unavailable or invalid: ' + loaded.error);
+  if (loaded.staleBindings) atomicWriteJson(obligationPath(context.sessionDir), loaded.set);
   if (!loaded.set.stepBindingsEnabled) throw new Error('workflow has no active-step contract');
   const step = activeStepRecord(loaded.set);
   if (!step || step.id !== stepId) throw new Error('only the active step may receive a disposition');
