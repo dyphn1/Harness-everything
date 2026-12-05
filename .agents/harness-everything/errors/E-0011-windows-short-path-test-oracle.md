@@ -69,6 +69,19 @@ episodes:
         change: "WINfix packet, commit `a658af63`: normalise Windows session paths in the write-failure assertion"
         review: "hosted CI"
         result: "Windows green on hosted CI"
+  - episode: 590-macos-tmp-alias
+    feature: "#590 topic layout round 2 (PR #617)"
+    date: 2026-12-05
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "hosted macOS self-regression, run 47513272201 at `07859710`"
+        result: "Five suites (2al, 590-bundled-binding, 590-provider-admission, 590-skill-location, 590-snapshot-root) compared `/var/...` with `/private/var/...` lexically. Local gates had passed because the coordinator TMPDIR was already canonical (`/private/tmp/...`), and Codex worker sandboxes cannot use the alias either. The alias also exposed a warm-process provider admission that accepted a deleted validator from `require.cache`."
+      - round: 1
+        change: "r3b + coordinator `samePath` fix (`e092ed03`): physical-identity path assertions, `identity.artifactRoot` stays canonical, candidate-scoped fresh validator load"
+        review: "coordinator suites under `TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)…` and canonical; fresh-clone verify:all --node22 15/0; rv-r3 review with a revert mutant"
+        result: "Local alias legs green; closing review = hosted macOS CI on `e092ed03`."
 ---
 
 ## Cue
@@ -91,3 +104,4 @@ The shared `makeRepo` in `ci/fixtures/doc-obligations/reconciliation-s2a/harness
 - #396: fix `8e597549`; hosted Windows self-regression green at `2514056f`.
 - PR #493 (2026-11-20): raw cwd comparison despite the packet naming E-0011; fixed in `3fbff51f`.
 - #553 (2026-11-28, PR #556): the T2-S stderr normaliser in `ci/mechanism-553-stop.test.js` used `/` separators and no 8.3 canonicalisation; Windows hosted CI went red. Fixed in `a658af63` (WINfix); Windows green on hosted CI. Re-violation of this record's canonicaliser lesson.
+- #590 (2026-12-05, PR #617): macOS `/var` ↔ `/private/var` alias, same class. Local gates never saw it because they ran with a canonical TMPDIR; rerun path-touching suites with `TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)<dir>` before pushing. Fixed in `e092ed03`.

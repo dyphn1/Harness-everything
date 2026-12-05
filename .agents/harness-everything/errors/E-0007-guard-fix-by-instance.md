@@ -180,6 +180,14 @@ episodes:
         change: "fx6 (PR #617 `c23f9dd7`): hosted eval coverage runs `ci/routing-check.js --require-waza` on the source inventory; routing-check no longer passes on an empty root scan; pilot host-hook resolves Core from `config.source`; `frozen-documents.json` restored byte-for-byte to base after C1 had rewritten its keys and content under unchanged hashes"
         review: "hosted run 47498973350 (skill-quality, pilot-offline-evidence red), advisor answer-18 entry-point inventory, local routing 28/28 + pilot check.py replay 40 episodes / 621 hashes"
         result: "Hosted-only jobs absent from verify:all held three more layout readers and one rewritten frozen artifact; the reader inventory must start from every hosted job entry point, and frozen evidence is never part of a path migration. Closing review = hosted CI on the fx6 head."
+      - round: 3
+        change: "fb3 (PR #617 round 2) made selected-artifact classification fail closed in `hooks/scripts/lib/binding-resolver.js` and `scripts/lib/skill-root.js`; its packet did not name `ci/mechanism-590-skill-root.test.js`"
+        review: "coordinator integration gate after fb3; fb3b executed baseline 1/13 red (damaged nearer flat package classified as `nested/scripts`)"
+        result: "fb3b fixed the shared helper and its 10 per-skill copies; skill-root 13/13 green."
+      - round: 4
+        change: "Round 3 of PR #617 (owner decision 12): r3a gave `ci/mechanism-codex-prompt-pass-through.test.js` named package markers plus a fail-closed negative row (`e092ed03`)"
+        review: "hosted run 47513272201 at `07859710` (all OS) and the coordinator fresh-clone gate; advisor answer-21 classified it as fixture lag behind fb3, test-only"
+        result: "The fb3 classification change left one more consumer suite (prompt pass-through) on unnamed `{}` markers; the router never ran. Same class: a packet that changes shared selection state must name every suite that stages a fixture for it."
 ---
 
 ## Cue
