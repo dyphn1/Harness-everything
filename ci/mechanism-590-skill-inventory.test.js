@@ -144,4 +144,3 @@ test('real source inventory matches the approved 28-skill family map', () => {
     .sort((a, b) => a.id.localeCompare(b.id));
   assert.deepEqual(inventory(repoRoot, 'source'), expectedInventory);
 });
-
