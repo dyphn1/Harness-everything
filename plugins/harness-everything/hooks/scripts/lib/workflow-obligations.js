@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { atomicWriteJson, readJson } = require('./fable-contracts');
-const { resolveBinding, bindingIdentity, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS } = require('./binding-resolver');
+const { resolveBinding, bindingIdentity, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS, CORE_BINDING_OWNERS } = require('./binding-resolver');
 
 const OBLIGATION_SCHEMA_VERSION = 1;
 const OBLIGATION_FILE = 'workflow-obligations.json';
@@ -270,8 +270,8 @@ function parseRequirements(requirementsJson, workspaceRoot) {
     requirement.evidence = null;
     requirement.reasonCode = null;
     requirement.updatedAt = null;
-    requirement.requiredBindings = requiredBindings.map(binding => newBinding(binding.id, true, binding.path, workspaceRoot));
-    requirement.optionalBindings = optionalBindings.map(binding => newBinding(binding.id, false, binding.path, workspaceRoot));
+    requirement.requiredBindings = requiredBindings.map(binding => newBinding(binding.id, true, binding.path, workspaceRoot, binding.source));
+    requirement.optionalBindings = optionalBindings.map(binding => newBinding(binding.id, false, binding.path, workspaceRoot, binding.source));
     return requirement;
   });
 }
@@ -297,27 +297,35 @@ function normalizeBindingDeclarations(values) {
     const bindingPath = value && typeof value === 'object' && value.path !== undefined && value.path !== null
       ? normalizeBindingPath(value.path)
       : null;
+    const source = value && typeof value === 'object' && value.source !== undefined ? value.source : null;
+    if (source !== null && source !== 'bundled') throw new Error(`binding ${bindingId} has unsupported source: ${source}`);
+    if (source === 'bundled' && bindingPath && bindingPath !== `${bindingId}/SKILL.md`) {
+      throw new Error(`bundled binding ${bindingId} must use its registered path ${bindingId}/SKILL.md`);
+    }
     if (byId.has(bindingId)) {
       const existing = byId.get(bindingId);
+      if (existing.source !== source) throw new Error(`binding ${bindingId} declares conflicting sources`);
       if (existing.path && bindingPath && existing.path !== bindingPath) throw new Error(`binding ${bindingId} declares conflicting paths`);
       if (!existing.path && bindingPath) existing.path = bindingPath;
       continue;
     }
-    const declaration = { id: bindingId, path: bindingPath };
+    const declaration = { id: bindingId, path: bindingPath, source };
     byId.set(bindingId, declaration);
     result.push(declaration);
   }
   return result;
 }
 
-function newBinding(id, required, declaredPath = null, workspaceRoot = null) {
+function newBinding(id, required, declaredPath = null, workspaceRoot = null, source = null) {
+  if (source === 'bundled' && CORE_BINDING_OWNERS[id]) throw new Error(`Core binding ${id} cannot use source bundled`);
   if (declaredPath && BINDING_PATHS[id] && declaredPath !== BINDING_PATHS[id]) {
     throw new Error(`binding ${id} must use its registered path ${BINDING_PATHS[id]}`);
   }
-  const bindingPath = declaredPath || BINDING_PATHS[id] || null;
-  const resolution = resolveBinding({ id, path: bindingPath }, workspaceRoot);
+  const bindingPath = declaredPath || (source === 'bundled' ? `${id}/SKILL.md` : BINDING_PATHS[id] || null);
+  const resolution = resolveBinding({ id, path: bindingPath, ...(source ? { source } : {}) }, workspaceRoot);
   return {
     id,
+    ...(source ? { source } : {}),
     required,
     status: 'pending',
     path: bindingPath,
@@ -339,13 +347,14 @@ function activeStepSnapshot(set, workspaceRoot) {
   if (!step) return null;
   const visibleBinding = binding => {
     if (binding.status !== 'loaded') return {
-      id: binding.id, status: binding.status, availability: binding.availability,
+      id: binding.id, ...(binding.source ? { source: binding.source } : {}), status: binding.status, availability: binding.availability,
       path: binding.path, resolvedPath: binding.resolvedPath || null,
     };
     const fresh = isBindingCurrent(binding, workspaceRoot);
     const current = fresh ? null : resolveBinding(binding, workspaceRoot);
     return {
       id: binding.id,
+      ...(binding.source ? { source: binding.source } : {}),
       status: fresh ? binding.status : 'pending',
       availability: fresh ? binding.availability : current.availability,
       path: binding.path,

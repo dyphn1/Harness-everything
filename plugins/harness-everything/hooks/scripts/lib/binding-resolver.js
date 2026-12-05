@@ -64,6 +64,7 @@ function readableContainedFile(root, file) {
 }
 
 function coreBinding(binding) {
+  if (binding.source !== undefined) return null;
   const owner = CORE_BINDING_OWNERS[binding.id];
   if (!owner) return null;
   if (binding.owner !== undefined && binding.owner !== owner) return { invalid: true };
@@ -71,6 +72,19 @@ function coreBinding(binding) {
     return { invalid: true };
   }
   return { owner, identityPath: PACKAGED_BINDING_PATHS[binding.id] };
+}
+
+function bundledBinding(binding, artifact) {
+  if (binding.source !== 'bundled' || CORE_BINDING_OWNERS[binding.id]) return { availability: 'missing', file: null };
+  const identityPath = `${binding.id}/SKILL.md`;
+  if (binding.path !== undefined && binding.path !== null && binding.path !== identityPath) {
+    return { availability: 'missing', file: null };
+  }
+  const { skillDir } = skillInventory();
+  const registration = skillDir(artifact.root, binding.id, { layout: artifact.layout });
+  if (registration.status !== 'present') return { availability: 'missing', file: null };
+  const file = readableContainedFile(artifact.root, path.join(registration.dir, 'SKILL.md'));
+  return file ? { availability: 'available', file } : { availability: 'missing', file: null };
 }
 
 function resolveCoreBinding(binding, artifact) {
@@ -106,7 +120,9 @@ function artifactRelease(artifact) {
 function bindingIdentity(binding, workspaceRoot) {
   if (!isPackagedBinding(binding)) return null;
   const artifact = selectedArtifact();
-  const resolved = resolveCoreBinding(binding, artifact);
+  const resolved = binding.source === 'bundled'
+    ? bundledBinding(binding, artifact)
+    : resolveCoreBinding(binding, artifact);
   if (resolved.availability !== 'available') return null;
   try {
     const root = fs.realpathSync.native(artifact.root);
@@ -119,6 +135,7 @@ function bindingIdentity(binding, workspaceRoot) {
       layout: artifact.layout,
       release: artifactRelease(artifact),
       bindingId: binding.id,
+      ...(binding.source ? { source: binding.source } : {}),
       entry: relative,
       sha256: crypto.createHash('sha256').update(content).digest('hex'),
     };
@@ -146,12 +163,13 @@ function readableFile(file) {
 }
 
 function isPackagedBinding(binding) {
-  return !!coreBinding(binding) && !coreBinding(binding).invalid;
+  return binding?.source === 'bundled' || (!!coreBinding(binding) && !coreBinding(binding).invalid);
 }
 
 // A Core id is resolved only inside one admitted artifact. User/workspace
 // bindings retain their existing workspace-only path and generated-skill flow.
 function resolveBinding(binding, workspaceRoot) {
+  if (binding.source !== undefined) return bundledBinding(binding, selectedArtifact());
   const core = coreBinding(binding);
   if (core) return resolveCoreBinding(binding, selectedArtifact());
   if (binding.path) {

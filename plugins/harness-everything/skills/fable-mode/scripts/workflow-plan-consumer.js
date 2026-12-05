@@ -121,12 +121,19 @@ function normalizeBindings(values, label, required) {
     const bindingPath = value.path === undefined || value.path === null || value.path === ''
       ? null
       : normalizeWritePath(value.path);
+    const source = value.source === undefined ? null : value.source;
+    if (source !== null && source !== 'bundled') throw new Error(`${label} has unsupported source: ${source}`);
+    if (source === 'bundled' && bindingPath && bindingPath !== `${id}/SKILL.md`) {
+      throw new Error(`${label} bundled binding ${id} must use its registered path ${id}/SKILL.md`);
+    }
+    const resolvedPath = source === 'bundled' ? (bindingPath || `${id}/SKILL.md`) : bindingPath;
     return {
       id,
+      ...(source ? { source } : {}),
       required,
-      path: bindingPath,
+      path: resolvedPath,
       status: 'pending',
-      availability: bindingPath ? 'unverified' : 'unknown',
+      availability: resolvedPath ? 'unverified' : 'unknown',
       resolvedPath: null,
       evidence: null,
       reasonCode: null,
@@ -175,10 +182,10 @@ function activeStageBindings(runRoot, escapes = []) {
       goal: stage.goal,
       status: stage.status === 'pass' && !bindingsResolved(stage) ? 'binding-unresolved' : stage.status,
       requiredBindings: currentBindings(stage).filter(binding => binding.required !== false).map(binding => ({
-        id: binding.id, status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null,
+        id: binding.id, ...(binding.source ? { source: binding.source } : {}), status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null,
       })),
       optionalBindings: currentBindings(stage).filter(binding => binding.required === false).map(binding => ({
-        id: binding.id, status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null,
+        id: binding.id, ...(binding.source ? { source: binding.source } : {}), status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null,
       })),
     }));
 }

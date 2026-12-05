@@ -303,6 +303,12 @@ function validateReleaseInventory(harnessSourceDir, { requireEvals = fs.existsSy
   if (missingRequired.length) {
     throw new Error(`Cannot remove required Core skill(s): ${missingRequired.join(', ')}`);
   }
+  const core = source.inventory.find(entry => entry.id === 'harness-everything');
+  const stageSpecPath = path.join(source.sourceRoot, core.dir, 'scripts', 'stage-spec.js');
+  const providerCheck = require(stageSpecPath).releaseProviderManifest({
+    skillRoots: source.inventory.map(entry => ({ id: entry.id, root: path.join(source.sourceRoot, entry.dir) })),
+  });
+  if (!providerCheck.ok) throw new Error(`Invalid release provider manifest: ${providerCheck.errors.join('; ')}`);
   if (requireEvals) {
     const evalsRoot = path.join(source.sourceRoot, 'evals');
     for (const entry of source.inventory) {
