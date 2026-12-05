@@ -8,8 +8,9 @@ const assert = require('assert');
 const crypto = require('crypto');
 const path = require('path');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-evidence.js');
+const modulePath = skillPath('harness-everything', 'scripts', 'doc-evidence.js');
 let checkDocObligations;
 try {
   ({ checkDocObligations } = require(modulePath));

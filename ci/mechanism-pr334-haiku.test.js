@@ -8,8 +8,9 @@ const assert = require('assert');
 const crypto = require('crypto');
 const path = require('path');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
-const { checkDocObligations } = require(path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-evidence.js'));
+const { checkDocObligations } = require(skillPath('harness-everything', 'scripts', 'doc-evidence.js'));
 
 console.log('\n[pr334-haiku] per-REQ waiver coverage (finding 4305942767)...');
 

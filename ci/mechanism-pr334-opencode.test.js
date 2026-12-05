@@ -4,10 +4,11 @@ const assert = require('assert');
 const path = require('path');
 const crypto = require('crypto');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-obligations.js');
-const evidencePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-evidence.js');
-const lifecyclePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-lifecycle.js');
+const modulePath = skillPath('harness-everything', 'scripts', 'doc-obligations.js');
+const evidencePath = skillPath('harness-everything', 'scripts', 'doc-evidence.js');
+const lifecyclePath = skillPath('harness-everything', 'scripts', 'doc-lifecycle.js');
 let deriveDocFacts, deriveDocObligations, checkDocObligations, lifecycle;
 try {
   ({ deriveDocFacts, deriveDocObligations } = require(modulePath));

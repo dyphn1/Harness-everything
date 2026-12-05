@@ -4,8 +4,9 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
-const derivePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-obligations.js');
+const derivePath = skillPath('harness-everything', 'scripts', 'doc-obligations.js');
 const fixturePath = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive', 'req-revision');
 const derivePathRoot = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 const { deriveDocFacts, deriveDocObligations } = require(derivePath);
