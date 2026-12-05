@@ -1174,7 +1174,11 @@ function collectLocalStore(options, root) {
   let store;
   try {
     const location = resolveSkillRoot(__filename);
-    if (location.kind !== 'source' && location.kind !== 'flat') throw new Error('local error reader unavailable');
+    if (location.kind !== 'source' || location.family !== 'learning' || location.id !== 'error-ledger-bootstrap') {
+      throw new Error('local error reader unavailable');
+    }
+    const expectedEntry = path.join(location.root, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'scan.js');
+    if (canonical(__filename) !== canonical(expectedEntry)) throw new Error('local error reader unavailable');
     store = require(path.join(location.root, 'hooks/scripts/lib/local-errors.js'));
   }
   catch (_) {

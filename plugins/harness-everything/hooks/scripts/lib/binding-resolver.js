@@ -85,6 +85,14 @@ function resolveCoreBinding(binding, artifact) {
   return file ? { availability: 'available', file } : { availability: 'missing', file: null };
 }
 
+function resolveCoreScript(file) {
+  const artifact = selectedArtifact();
+  const { skillDir } = skillInventory();
+  const registration = skillDir(artifact.root, 'harness-everything', { layout: artifact.layout });
+  if (registration.status !== 'present') return null;
+  return readableContainedFile(artifact.root, path.join(registration.dir, 'scripts', file)) || null;
+}
+
 function readableFile(file) {
   try {
     if (!fs.statSync(file).isFile()) return false;
@@ -130,4 +138,4 @@ function isBindingCurrent(binding, workspaceRoot) {
   }
 }
 
-module.exports = { resolveBinding, isBindingCurrent, packageRoots, selectedArtifact, isPackagedBinding, PACKAGED_BINDING_PATHS, CORE_BINDING_OWNERS };
+module.exports = { resolveBinding, isBindingCurrent, packageRoots, selectedArtifact, resolveCoreScript, isPackagedBinding, PACKAGED_BINDING_PATHS, CORE_BINDING_OWNERS };

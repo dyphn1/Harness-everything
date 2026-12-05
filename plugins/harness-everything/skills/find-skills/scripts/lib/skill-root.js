@@ -34,7 +34,7 @@ function resolveSkillRoot(callerFilename) {
 
   const { root: volumeRoot, parts } = segmentsOf(caller);
   const skillMarkers = [];
-  for (let index = 0; index < parts.length; index++) {
+  for (let index = parts.length - 1; index >= 0; index--) {
     if (parts[index] !== 'skills' || index + 1 >= parts.length) continue;
     const prefix = parts.slice(0, index);
     const candidateRoot = path.join(volumeRoot, ...prefix);
@@ -51,10 +51,11 @@ function resolveSkillRoot(callerFilename) {
       const packageJson = packagePresent ? readJson(packageFile) : null;
       const pluginJson = pluginPresent ? readJson(pluginFile) : null;
       const sourceRecognized = packagePresent || pluginPresent;
-      if (sourceRecognized && fs.existsSync(path.join(skillDir, 'SKILL.md'))) {
+      if (sourceRecognized) {
         if (!packageJson || packageJson.name !== 'harness-everything' || !pluginJson || pluginJson.name !== 'harness-everything') {
           return invalid(candidateRoot, family, id, 'Recognized source checkout is missing valid Harness package/plugin markers');
         }
+        if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) return invalid(candidateRoot, family, id, 'Recognized source checkout is missing its skill entry');
         return { kind: 'source', root: candidateRoot, family, id };
       }
     }
@@ -68,15 +69,14 @@ function resolveSkillRoot(callerFilename) {
       path.join(candidateRoot, '.antigravity-plugin', 'plugin.json'),
     ];
     const presentMarkers = markerFiles.filter(hasFile);
-    if (presentMarkers.length && fs.existsSync(path.join(skillDir, 'SKILL.md'))) {
+    if (presentMarkers.length) {
       const manifests = presentMarkers.map(readJson);
-      if (manifests.some(manifest => !manifest || manifest.name !== 'harness-everything')) {
-        return invalid(candidateRoot, null, id, 'Recognized flat package has invalid Harness plugin metadata');
-      }
+      if (manifests.some(manifest => !manifest || manifest.name !== 'harness-everything')) return invalid(candidateRoot, null, id, 'Recognized flat package has invalid Harness plugin metadata');
+      if (!fs.existsSync(path.join(skillDir, 'SKILL.md'))) return invalid(candidateRoot, null, id, 'Recognized flat package is missing its skill entry');
       return { kind: 'flat', root: candidateRoot, id };
     }
 
-    if (fs.existsSync(path.join(skillDir, 'SKILL.md'))) skillMarkers.push({ skillDir, family: null, id });
+    if (fs.existsSync(path.join(skillDir, 'SKILL.md')) && skillMarkers.length === 0) skillMarkers.push({ skillDir, family: null, id });
   }
 
   // A standalone copy is identified by its own entry file, never by cwd or a sibling checkout.

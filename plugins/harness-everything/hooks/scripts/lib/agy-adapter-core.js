@@ -2,6 +2,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { resolveCoreScript } = require('./binding-resolver');
 
 function readJsonStdin(timeoutMs = 1500) {
   return new Promise(resolve => {
@@ -40,12 +41,7 @@ function readJsonStdin(timeoutMs = 1500) {
 }
 
 function resolveKernelRouter() {
-  const candidates = [
-    path.join(__dirname, '..', '..', '..', 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
-    path.join(__dirname, '..', '..', '..', 'harness-everything', 'scripts', 'kernel-router.js'),
-    path.join(__dirname, '..', '..', 'harness-everything', 'scripts', 'kernel-router.js')
-  ];
-  return candidates.find(candidate => fs.existsSync(candidate)) || null;
+  return resolveCoreScript('kernel-router.js');
 }
 
 function getAgySessionId(payload) {
