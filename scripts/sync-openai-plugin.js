@@ -26,6 +26,12 @@ const pluginSkillsRoot = path.join(ROOT, 'plugins', 'harness-everything', 'skill
 const pluginRoot = path.join(ROOT, 'plugins', 'harness-everything');
 const pluginHooksRoot = path.join(pluginRoot, 'hooks');
 const sourceHooksScriptsRoot = path.join(ROOT, 'hooks', 'scripts');
+const MATERIALIZED_SKILL_ROOT_IDS = [
+  'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
+  'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review',
+  'verification-loop', 'to-spec',
+];
+const skillRootSource = path.join(ROOT, 'scripts/lib/skill-root.js');
 
 function normalizeText(file) {
   const bytes = fs.readFileSync(file);
@@ -64,6 +70,9 @@ for (const entry of inventory) {
   const name = entry.id;
   const destination = path.join(pluginSkillsRoot, name);
   expected.add(name);
+  if (MATERIALIZED_SKILL_ROOT_IDS.includes(name)) {
+    syncTree(skillRootSource, path.join(source, 'scripts/lib/skill-root.js'));
+  }
   syncTree(source, destination);
   console.log(`synced ${name}`);
 }

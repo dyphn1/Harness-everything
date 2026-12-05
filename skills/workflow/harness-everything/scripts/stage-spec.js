@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 const REQUIRED_FIELDS = ['goal', 'task', 'passCondition', 'agent', 'checkCommand'];
 const ID_PATTERN = /^[A-Za-z0-9._-]+$/;
@@ -244,10 +245,12 @@ function validateStageSpec(stages, ctx = {}) {
 
 function sessionContext(sessionId) {
   if (!sessionId) return {};
-  const source = path.basename(path.resolve(__dirname, '../..')) === 'workflow';
-  const root = path.resolve(__dirname, source ? '../../../..' : '../../..');
-  const file = path.join(root, 'scripts', 'lib', 'workspace.js');
-  if (!fs.existsSync(file)) throw new Error(`Workspace runtime unavailable from Core artifact root ${root}`);
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error(`Workspace runtime unavailable from Core artifact root (${location.reason || location.kind})`);
+  }
+  const file = path.join(location.root, 'scripts', 'lib', 'workspace.js');
+  if (!fs.existsSync(file)) throw new Error(`Workspace runtime unavailable from Core artifact root ${location.root}`);
   const workspace = require(file);
   const identity = workspace.resolveWorkspaceIdentity({ cwd: process.env.HARNESS_WORKSPACE_ROOT || process.cwd(), session_id: sessionId });
   const directory = String(identity.sessionId || sessionId).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 128) || 'default';

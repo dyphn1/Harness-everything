@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 const STAGE_CONTRACT_VERSION = 2;
 const FABLE_STRATEGIES = new Set([
@@ -14,8 +15,10 @@ const FABLE_STRATEGIES = new Set([
 ]);
 
 function sharedStageSpec() {
-  for (const relative of ['../../harness-everything/scripts/stage-spec.js']) {
-    const file = path.resolve(__dirname, relative);
+  const location = resolveSkillRoot(__filename);
+  if (location.kind === 'source' || location.kind === 'flat') {
+    const family = location.kind === 'source' ? [location.family] : [];
+    const file = path.join(location.root, 'skills', ...family, 'harness-everything/scripts/stage-spec.js');
     if (fs.existsSync(file)) return require(file);
   }
   throw new Error('shared stage-spec validator is unavailable');
@@ -87,10 +90,10 @@ function normalizeWritePath(value) {
 // The resolver ships with the hook runtime. A Skills-only install has no hook
 // runtime, so declared paths stay `unverified` instead of claiming availability.
 function bindingResolver() {
-  for (const relative of ['../../../../hooks/scripts/lib/binding-resolver.js', '../../../hooks/scripts/lib/binding-resolver.js']) {
-    const file = path.resolve(__dirname, relative);
-    if (fs.existsSync(file)) return require(file);
-  }
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') return null;
+  const file = path.join(location.root, 'hooks/scripts/lib/binding-resolver.js');
+  if (fs.existsSync(file)) return require(file);
   return null;
 }
 

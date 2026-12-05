@@ -3,18 +3,14 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 const { getWorkspaceRoot, getRuntimeRoot, resolveProjectDocs } = require('./project-docs-resolver');
 
 let emitLessonTelemetry = () => ({ ok: false, unavailable: true });
-for (const relative of [
-  '../../hooks/scripts/lib/telemetry.js',
-  '../../../hooks/scripts/lib/telemetry.js',
-]) {
-  const candidate = path.resolve(__dirname, relative);
-  if (fs.existsSync(candidate)) {
-    ({ emitLessonTelemetry } = require(candidate));
-    break;
-  }
+const location = resolveSkillRoot(__filename);
+if (location.kind === 'source' || location.kind === 'flat') {
+  const telemetry = path.join(location.root, 'hooks/scripts/lib/telemetry.js');
+  if (fs.existsSync(telemetry)) ({ emitLessonTelemetry } = require(telemetry));
 }
 
 function option(args, ...names) {

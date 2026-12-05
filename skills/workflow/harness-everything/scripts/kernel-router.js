@@ -5,16 +5,17 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const core = require('./kernel-router-core');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 function coreArtifact() {
-  // The source checkout stores Core under skills/workflow/<id>; generated
-  // skill packages store it under skills/<id>. Select from this entry point's
-  // declared tree position, never by trying skill IDs in alternate roots.
-  const source = path.basename(path.resolve(__dirname, '../..')) === 'workflow';
-  const root = path.resolve(__dirname, source ? '../../../..' : '../../..');
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error(`Core runtime unavailable from skill installation (${location.reason || location.kind})`);
+  }
+  const source = location.kind === 'source';
   return {
-    root,
-    fableScripts: path.join(root, 'skills', ...(source ? ['workflow'] : []), 'fable-mode', 'scripts'),
+    root: location.root,
+    fableScripts: path.join(location.root, 'skills', ...(source ? ['workflow'] : []), 'fable-mode', 'scripts'),
   };
 }
 

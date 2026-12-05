@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 const {
   buildRouterContract,
   writeRouterContract,
 } = require('./router-contract');
 
 function coreRuntimeRoot() {
-  const source = path.basename(path.resolve(__dirname, '../..')) === 'workflow';
-  return path.resolve(__dirname, source ? '../../../..' : '../../..');
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error(`Core runtime unavailable (${location.reason || location.kind})`);
+  }
+  return location.root;
 }
 
 const DEFAULT_ROUTING_CONFIG = {

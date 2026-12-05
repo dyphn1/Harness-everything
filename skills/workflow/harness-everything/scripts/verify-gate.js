@@ -11,16 +11,15 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 function loadVerificationModel() {
-  for (const candidate of [
-    path.resolve(__dirname, 'lib/verification-contract.js'),
-    path.resolve(__dirname, '../../scripts/lib/verification-contract.js'),
-    path.resolve(__dirname, '../../../scripts/lib/verification-contract.js'),
-  ]) {
-    if (fs.existsSync(candidate)) return require(candidate);
-  }
-  return null;
+  const local = path.resolve(__dirname, 'lib/verification-contract.js');
+  if (fs.existsSync(local)) return require(local);
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') return null;
+  const artifact = path.join(location.root, 'scripts/lib/verification-contract.js');
+  return fs.existsSync(artifact) ? require(artifact) : null;
 }
 
 const jsonMode = process.argv.includes('--json');

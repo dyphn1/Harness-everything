@@ -19,6 +19,11 @@ const yaml = require('js-yaml');
 const { checkDisclosure } = require('./disclosure-check');
 const { generatedCopyMatches } = require('../scripts/lib/generated-copy-parity');
 const { getSkillInventory } = require('../scripts/lib/skills');
+const MATERIALIZED_SKILL_ROOT_IDS = [
+  'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
+  'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review',
+  'verification-loop', 'to-spec',
+];
 
 const ROOT = path.resolve(__dirname, '..');
 let failures = 0;
@@ -78,6 +83,21 @@ check(
   'harness-everything: bundled observation label validator matches canonical source',
   generatedCopyMatches(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'), path.join(coreDir, 'scripts', 'lib', 'observations.js')),
   'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/observations.js',
+);
+const canonicalSkillRoot = path.join(ROOT, 'scripts/lib/skill-root.js');
+const materializedSkillRootCopies = MATERIALIZED_SKILL_ROOT_IDS.flatMap(id => {
+  const skill = skills.find(entry => entry.id === id);
+  if (!skill) return [`missing canonical skill ${id}`];
+  return [
+    path.join(ROOT, skill.dir, 'scripts/lib/skill-root.js'),
+    path.join(ROOT, 'plugins/harness-everything/skills', id, 'scripts/lib/skill-root.js'),
+  ];
+});
+check(
+  'materialized skill-root helpers match canonical source in source and plugin skills',
+  materializedSkillRootCopies.length === MATERIALIZED_SKILL_ROOT_IDS.length * 2 &&
+    materializedSkillRootCopies.every(file => generatedCopyMatches(canonicalSkillRoot, file)),
+  'run npm run plugin:sync to materialize scripts/lib/skill-root.js for the listed skills',
 );
 
 // --- 1+2. Frontmatter & trigger sections --------------------------------
