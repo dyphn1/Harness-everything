@@ -13,9 +13,16 @@ const os = require('os');
 const path = require('path');
 const { getWorkspaceRoot } = require('./lib/workspace');
 const manifest = require('./lib/manifest');
+const skillTools = require('./lib/skills');
 
 const sourceRoot = path.resolve(__dirname, '..');
 const packageVersion = require(path.join(sourceRoot, 'package.json')).version;
+const sourceLayout = fs.existsSync(path.join(sourceRoot, '.claude-plugin', 'plugin.json')) ? 'source' : 'flat';
+const sourceInventory = skillTools.getSkillInventory(sourceRoot, { layout: sourceLayout });
+if (!Array.isArray(sourceInventory)) {
+  throw new Error(`Invalid ${sourceLayout} skill tree: ${sourceInventory.errors.map(error => error.message).join('; ')}`);
+}
+const sourceSkillDirs = new Map(sourceInventory.map(entry => [entry.id, path.join(sourceRoot, entry.dir)]));
 const userHome = os.homedir();
 
 function fileTreeHash(root) {
@@ -33,9 +40,7 @@ function fileTreeHash(root) {
 }
 
 function availableSkills() {
-  return new Set(fs.readdirSync(sourceRoot, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && fs.existsSync(path.join(sourceRoot, entry.name, 'SKILL.md')))
-    .map(entry => entry.name));
+  return new Set(sourceSkillDirs.keys());
 }
 
 function isHarnessSkill(dir) {
@@ -57,7 +62,7 @@ function verifyManifest(manifestPath, expectedSkillRoot) {
     if (!legacy.length) return { checked: false, failures };
     failures.push(`STALE untracked installation: ${legacy.length} Harness skill copy/copies have no manifest`);
     for (const id of legacy) {
-      if (fileTreeHash(path.join(sourceRoot, id)) !== fileTreeHash(path.join(expectedSkillRoot, id))) {
+      if (fileTreeHash(sourceSkillDirs.get(id)) !== fileTreeHash(path.join(expectedSkillRoot, id))) {
         failures.push(`STALE tree: ${id} differs from source`);
       }
     }
@@ -79,7 +84,7 @@ function verifyManifest(manifestPath, expectedSkillRoot) {
       failures.push(`missing installed skill: ${entry.id}`);
       continue;
     }
-    const sourceHash = fileTreeHash(path.join(sourceRoot, entry.id));
+    const sourceHash = fileTreeHash(sourceSkillDirs.get(entry.id));
     const installedHash = fileTreeHash(dir);
     if (sourceHash !== installedHash) failures.push(`STALE tree: ${entry.id} differs from source`);
   }

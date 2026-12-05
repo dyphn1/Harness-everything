@@ -7,7 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const VERIFY = path.join(ROOT, 'harness-everything', 'scripts', 'verify-gate.js');
+const VERIFY = require('./lib/skill-paths').skillPath('harness-everything', 'scripts', 'verify-gate.js');
 const { isVerificationShell } = require('../hooks/scripts/lib/workflow-isolation');
 const { hasCommitHook, hookIsRunnable } = require('../scripts/lib/verification-contract');
 const { getWorkspaceKey } = require('../scripts/lib/workspace');
@@ -603,7 +603,7 @@ const RETAINED_REQUIREMENTS = [
   { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'A successful generic check is recorded.' },
 ];
 const RETAINED_LEGS = [
-  { id: 'source', hooks: path.join(ROOT, 'hooks', 'scripts'), kernel: path.join(ROOT, 'harness-everything', 'scripts', 'kernel-router.js') },
+  { id: 'source', hooks: path.join(ROOT, 'hooks', 'scripts'), kernel: require('./lib/skill-paths').skillPath('harness-everything', 'scripts', 'kernel-router.js') },
   { id: 'packaged', hooks: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts'), kernel: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js') },
 ];
 let retainedSequence = 0;

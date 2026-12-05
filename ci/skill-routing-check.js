@@ -12,9 +12,11 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const yaml = require('js-yaml');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
-const ROOT = path.resolve(__dirname, '..');
-const ROUTER = path.join(ROOT, 'harness-everything', 'scripts', 'tier-router.js');
+const rootArg = process.argv.indexOf('--root');
+const ROOT = rootArg === -1 ? path.resolve(__dirname, '..') : path.resolve(process.argv[rootArg + 1]);
+const ROUTER = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'tier-router.js');
 const EVALS = path.join(ROOT, 'evals');
 
 const NESTED_ROUTING = new Map([
@@ -53,7 +55,7 @@ function discoverNestedSkills(skillDir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
       const child = path.join(dir, entry.name);
-      if (fs.existsSync(path.join(child, 'SKILL.md'))) found.push(path.relative(ROOT, child).replace(/\\/g, '/'));
+      if (fs.existsSync(path.join(child, 'SKILL.md'))) found.push(path.relative(skillDir, child).replace(/\\/g, '/'));
       visit(child);
     }
   }
@@ -61,17 +63,24 @@ function discoverNestedSkills(skillDir) {
   return found;
 }
 
-const skillDirs = fs.readdirSync(ROOT, { withFileTypes: true })
-  .filter(entry => entry.isDirectory() && fs.existsSync(path.join(ROOT, entry.name, 'SKILL.md')))
-  .map(entry => entry.name)
-  .sort();
+const inventory = getSkillInventory(ROOT, { layout: 'source' });
+if (!Array.isArray(inventory)) {
+  console.error(`FAIL canonical skill inventory: ${inventory.errors.map(error => error.message).join('; ')}`);
+  process.exit(1);
+}
+const skills = inventory;
+const skillDirs = skills.map(skill => skill.id);
 
 let failures = 0;
 let cases = 0;
 
-const nestedOnDisk = skillDirs.flatMap(skill => discoverNestedSkills(path.join(ROOT, skill))).sort();
-const canonicalSkillPaths = [...skillDirs, ...nestedOnDisk]
-  .map(skill => `${skill.replace(/\\/g, '/')}/SKILL.md`);
+const nestedRecords = skills.flatMap(skill => discoverNestedSkills(path.join(ROOT, skill.dir))
+  .map(relative => ({ id: `${skill.id}/${relative}`, path: `${skill.dir}/${relative}` })));
+const nestedOnDisk = nestedRecords.map(skill => skill.id).sort();
+const canonicalSkillPaths = [
+  ...skills.flatMap(skill => [`${skill.dir}/SKILL.md`, `${skill.id}/SKILL.md`]),
+  ...nestedRecords.flatMap(skill => [`${skill.path}/SKILL.md`, `${skill.id}/SKILL.md`]),
+];
 for (const nested of nestedOnDisk) {
   const classification = NESTED_ROUTING.get(nested);
   if (!classification) {
@@ -88,20 +97,20 @@ for (const [nested, classification] of NESTED_ROUTING) {
   }
 }
 
-for (const skill of skillDirs) {
-  const skillText = fs.readFileSync(path.join(ROOT, skill, 'SKILL.md'), 'utf8');
+for (const skill of skills) {
+  const skillText = fs.readFileSync(path.join(ROOT, skill.dir, 'SKILL.md'), 'utf8');
   const frontmatter = skillText.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   let skillDescription;
   try {
     skillDescription = yaml.load(frontmatter[1]).description;
   } catch (error) {
-    console.error(`FAIL ${skill}/SKILL.md: invalid frontmatter (${error.message})`);
+    console.error(`FAIL ${skill.id}/SKILL.md: invalid frontmatter (${error.message})`);
     failures++;
     continue;
   }
-  const taskFiles = walkPositiveTasks(path.join(EVALS, skill, 'tasks'));
+  const taskFiles = walkPositiveTasks(path.join(EVALS, skill.id, 'tasks'));
   if (taskFiles.length === 0) {
-    console.error(`FAIL ${skill}: no positive task files`);
+    console.error(`FAIL ${skill.id}: no positive task files`);
     failures++;
     continue;
   }
@@ -143,8 +152,8 @@ for (const skill of skillDirs) {
     const missingParentPaths = requiredParentPaths.filter(skillPath => !output.includes(skillPath));
     const leakedPaths = canonicalSkillPaths
       .filter(skillPath => output.includes(skillPath) && !requiredParentPaths.includes(skillPath));
-    const routeShape = ROUTE_SHAPE_SKILLS.get(skill);
-    const relevant = routeShape ? routeShape(output) : candidateBindingIds(output).includes(skill);
+    const routeShape = ROUTE_SHAPE_SKILLS.get(skill.id);
+    const relevant = routeShape ? routeShape(output) : candidateBindingIds(output).includes(skill.id);
     if (result.status !== 0 || missingPlanFields.length || missingParentPaths.length || leakedPaths.length || !relevant) {
       const reasons = [];
       if (result.status !== 0) reasons.push(`router exited ${result.status}`);
@@ -155,7 +164,7 @@ for (const skill of skillDirs) {
       console.error(`FAIL ${path.relative(ROOT, taskFile)}: ${reasons.join('; ')}`);
       failures++;
     } else {
-      console.log(`PASS ${skill}/${path.basename(taskFile)}: skill-specific relevance proven without pre-step path leaks`);
+      console.log(`PASS ${skill.id}/${path.basename(taskFile)}: skill-specific relevance proven without pre-step path leaks`);
     }
   }
 }

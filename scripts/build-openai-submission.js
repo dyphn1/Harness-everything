@@ -5,10 +5,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { isPackagingNoise } = require('./lib/packaging-noise');
+const { getSkillInventory } = require('./lib/skills');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN_ROOT = path.join(ROOT, 'plugins', 'harness-everything');
-const SKILLS_ROOT = path.join(PLUGIN_ROOT, 'skills');
 const DEFAULT_OUTPUT = path.join(ROOT, 'dist', 'openai-submission', 'harness-everything-skills.zip');
 
 function parseArgs(argv) {
@@ -115,16 +115,21 @@ function sha256(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
 }
 
-function build(output) {
-  if (!fs.existsSync(SKILLS_ROOT)) throw new Error(`packaged skills not found: ${SKILLS_ROOT}`);
-  const relativeFiles = filesUnder(SKILLS_ROOT);
+function build(output, pluginRoot = PLUGIN_ROOT) {
+  const skillsRoot = path.join(pluginRoot, 'skills');
+  if (!fs.existsSync(skillsRoot)) throw new Error(`packaged skills not found: ${skillsRoot}`);
+  const inventory = getSkillInventory(pluginRoot, { layout: 'flat' });
+  if (!Array.isArray(inventory)) {
+    throw new Error(`Invalid flat skill tree: ${inventory.errors.map(error => error.message).join('; ')}`);
+  }
+  const relativeFiles = inventory.flatMap(skill => filesUnder(path.join(pluginRoot, skill.dir), skillsRoot)).sort();
   if (relativeFiles.length === 0) throw new Error('no packaged skill files found');
 
-  const { extensions, ...identity } = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'plugin.json'), 'utf8'));
+  const { extensions, ...identity } = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'));
   const publicManifest = { ...identity, extensions: { 'com.openai': { interface: extensions['com.openai'].interface } } };
   const entries = [{ name: 'plugin.json', data: Buffer.from(`${JSON.stringify(publicManifest, null, 2)}\n`) }];
   for (const relative of relativeFiles) {
-    const data = fs.readFileSync(path.join(SKILLS_ROOT, relative));
+    const data = fs.readFileSync(path.join(skillsRoot, relative));
     entries.push({ name: `skills/${relative}`, data });
   }
   const zip = zipStored(entries);

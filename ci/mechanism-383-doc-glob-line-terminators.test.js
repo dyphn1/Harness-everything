@@ -12,9 +12,12 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const LEGS = [
-  path.join(ROOT, 'harness-everything', 'scripts'),
-  path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts')
+  path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts'),
+  path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')
 ];
+if (LEGS[1] !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')) {
+  throw new Error('packaged glob leg must target the to-spec artifact');
+}
 let failures = 0;
 let checks = 0;
 function check(name, run) {

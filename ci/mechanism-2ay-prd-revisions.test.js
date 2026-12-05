@@ -16,7 +16,10 @@ const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-lifecycle.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-lifecycle.js');
+if (modulePath !== path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-lifecycle.js')) {
+  throw new Error('2ay lifecycle leg must target the to-spec source artifact');
+}
 const fixtureRoot = path.join(__dirname, 'fixtures', 'doc-lifecycle', 'prd-revisions');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(fixtureRoot, 'config.json'), 'utf8'));
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-2ay revisions-測試-'));
@@ -1386,7 +1389,7 @@ checkCase('2ay xreview F1. base-config legacy exclusions stay scoped to their ow
 });
 
 checkCase('2ay xreview T8. lint, index, input order and packaged module agree for T1-T6', () => {
-  const packagePath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'doc-lifecycle.js');
+  const packagePath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-lifecycle.js');
   const packagedLifecycle = require(packagePath);
   assert.strictEqual(xreviewRetirementCases.length, 7, 'T1, T2, T3, both T4 negatives, T5 and T6 are all represented');
   for (const scenario of xreviewRetirementCases) {
@@ -1823,8 +1826,8 @@ checkCase('2ay case 8. CRLF working copy retains LF Git-blob identity for a trus
   expectCode(baseLint(root, base).diagnostics, 'immutable-revision-modified');
 });
 
-checkCase('2ay case 8. isolated source, Claude, and Codex package trees agree on file-backed D6.9 behavior', () => {
-  const packagedRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything');
+checkCase('2ay case 8. isolated source, Claude, and Codex to-spec trees agree on file-backed D6.9 behavior', () => {
+  const packagedRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec');
   const sourceSkillRoot = path.dirname(path.dirname(modulePath));
   assert.ok(fs.existsSync(path.join(packagedRoot, 'scripts', 'doc-lifecycle.js')), 'Codex package lifecycle runtime exists');
   const claudeCopyRoot = path.join(tempRoot, 'isolated Claude plugin', 'harness-everything');
@@ -1832,7 +1835,7 @@ checkCase('2ay case 8. isolated source, Claude, and Codex package trees agree on
   fs.cpSync(sourceSkillRoot, claudeCopyRoot, { recursive: true });
   fs.cpSync(packagedRoot, codexCopyRoot, { recursive: true });
   const resolverCopies = [
-    [path.join(__dirname, '..', 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js'), path.join(path.dirname(claudeCopyRoot), 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js')],
+    [path.join(__dirname, '..', 'skills', 'workflow', 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js'), path.join(path.dirname(claudeCopyRoot), 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js')],
     [path.join(path.dirname(packagedRoot), 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js'), path.join(path.dirname(codexCopyRoot), 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js')]
   ];
   for (const [source, target] of resolverCopies) {
@@ -2524,9 +2527,9 @@ checkCase('2ay owner P1. graph diagnostic severity includes changed candidate pa
   assert.strictEqual(digestMismatch.severity, 'error', 'a changed parent candidate escalates the child diagnostic');
 });
 
-checkCase('2ay owner P1. source and packaged lifecycle implementations agree on the active-status rejection', () => {
+checkCase('2ay owner P1. source and packaged to-spec lifecycle implementations agree on the active-status rejection', () => {
   const sourceSkillRoot = path.dirname(path.dirname(modulePath));
-  const codexSkillRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything');
+  const codexSkillRoot = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec');
   const claudeCopyRoot = path.join(tempRoot, 'owner P1 isolated Claude', 'harness-everything');
   const codexCopyRoot = path.join(tempRoot, 'owner P1 isolated Codex', 'harness-everything');
   fs.cpSync(sourceSkillRoot, claudeCopyRoot, { recursive: true });
@@ -2636,27 +2639,27 @@ checkCase('2ay dogfood. newly governed PRD remains an error when its historical 
   assert.strictEqual(finding.severity, 'error');
 });
 
-checkCase('2ay dogfood. harness-everything skill archive lints without optional sibling skills and still validates config', () => {
+checkCase('2ay dogfood. to-spec skill archive lints without Core or optional sibling skills and still validates config', () => {
   const repositoryRoot = path.resolve(__dirname, '..');
-  const archiveSource = path.join(tempRoot, 'harness-only-archive-source');
-  const archiveDestination = path.join(tempRoot, 'harness-only-archive-layout');
+  const archiveSource = path.join(tempRoot, 'to-spec-only-archive-source');
+  const archiveDestination = path.join(tempRoot, 'to-spec-only-archive-layout');
   fs.mkdirSync(archiveSource, { recursive: true });
-  fs.cpSync(path.join(repositoryRoot, 'harness-everything'), path.join(archiveSource, 'harness-everything'), { recursive: true });
+  fs.cpSync(path.join(repositoryRoot, 'skills', 'documentation', 'to-spec'), path.join(archiveSource, 'to-spec'), { recursive: true });
   git(archiveSource, ['init', '--quiet']);
   git(archiveSource, ['config', 'user.name', 'Selective Install Test']);
   git(archiveSource, ['config', 'user.email', 'selective-install@example.invalid']);
-  git(archiveSource, ['add', 'harness-everything']);
-  git(archiveSource, ['commit', '--quiet', '-m', 'harness-only skill snapshot']);
-  const archivePath = path.join(tempRoot, 'harness-only.tar');
-  fs.writeFileSync(archivePath, gitBytes(archiveSource, ['archive', '--format=tar', 'HEAD', 'harness-everything']));
+  git(archiveSource, ['add', 'to-spec']);
+  git(archiveSource, ['commit', '--quiet', '-m', 'to-spec-only skill snapshot']);
+  const archivePath = path.join(tempRoot, 'to-spec-only.tar');
+  fs.writeFileSync(archivePath, gitBytes(archiveSource, ['archive', '--format=tar', 'HEAD', 'to-spec']));
   fs.mkdirSync(archiveDestination, { recursive: true });
-  execFileSync('tar', ['-xf', 'harness-only.tar', '-C', 'harness-only-archive-layout'], { cwd: tempRoot });
+  execFileSync('tar', ['-xf', 'to-spec-only.tar', '-C', 'to-spec-only-archive-layout'], { cwd: tempRoot });
 
-  const runtime = path.join(archiveDestination, 'harness-everything', 'scripts', 'doc-lifecycle.js');
-  assert.ok(fs.existsSync(runtime), 'the archive contains the harness-everything lifecycle runtime');
+  const runtime = path.join(archiveDestination, 'to-spec', 'scripts', 'doc-lifecycle.js');
+  assert.ok(fs.existsSync(runtime), 'the archive contains the to-spec lifecycle runtime');
+  assert.ok(!fs.existsSync(path.join(archiveDestination, 'harness-everything')), 'Core is absent from the selective to-spec archive');
   assert.ok(!fs.existsSync(path.join(archiveDestination, 'multi-agent-workspace')));
-  assert.ok(!fs.existsSync(path.join(archiveDestination, 'to-spec')));
-  const workspace = path.join(tempRoot, 'harness-only-workspace');
+  const workspace = path.join(tempRoot, 'to-spec-only-workspace');
   fs.mkdirSync(workspace, { recursive: true });
   fs.cpSync(path.join(fixtureRoot, 'packaged', 'valid'), workspace, { recursive: true });
   const configPath = path.join(workspace, 'lifecycle-config.json');
@@ -2666,7 +2669,7 @@ checkCase('2ay dogfood. harness-everything skill archive lints without optional 
     cwd: tempRoot, encoding: 'utf8', env: gitEnvironment()
   });
   assert.ifError(valid.error);
-  assert.strictEqual(valid.status, 0, `valid config in the isolated skill archive lints normally: ${valid.stderr} ${valid.stdout}`);
+  assert.strictEqual(valid.status, 0, `valid config from the extracted to-spec archive lints normally from an unrelated cwd: ${valid.stderr} ${valid.stdout}`);
   assert.deepStrictEqual(JSON.parse(valid.stdout).diagnostics.filter(item => item.severity === 'error'), []);
 
   fs.writeFileSync(configPath, JSON.stringify({ governed: 'not-an-array', domains: ['IFCE'] }), 'utf8');
@@ -2674,7 +2677,7 @@ checkCase('2ay dogfood. harness-everything skill archive lints without optional 
     cwd: tempRoot, encoding: 'utf8', env: gitEnvironment()
   });
   assert.ifError(invalid.error);
-  assert.strictEqual(invalid.status, 2, 'invalid project-docs config keeps the CLI setup error exit code');
+  assert.strictEqual(invalid.status, 2, 'invalid project-docs config from the extracted to-spec archive keeps the CLI setup error exit code');
   assert.match(invalid.stderr, /invalid project-docs config.*invalid-governed/);
 });
 

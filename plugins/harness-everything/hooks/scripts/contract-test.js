@@ -92,12 +92,9 @@ function updateRunContract(entry, payload, command, sessionId, result) {
 }
 
 function activeFableStages(runRoot) {
-  for (const relative of ['../../fable-mode/scripts/workflow-plan-consumer.js', '../../skills/fable-mode/scripts/workflow-plan-consumer.js']) {
-    const file = path.resolve(__dirname, relative);
-    if (!fs.existsSync(file)) continue;
-    try { return require(file).activeStageBindings(runRoot); } catch (_) { return []; }
-  }
-  return [];
+  const file = path.resolve(__dirname, '../../skills/workflow/fable-mode/scripts/workflow-plan-consumer.js');
+  if (!fs.existsSync(file)) throw new Error(`Fable workflow consumer unavailable: ${file}`);
+  return require(file).activeStageBindings(runRoot);
 }
 
 function resolveLegacyContract(stateRoot, command, result) {

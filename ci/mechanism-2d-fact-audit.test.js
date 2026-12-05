@@ -1,10 +1,11 @@
 const { execSync } = require('child_process');
 const path = require('path');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
 console.log('\n[2d] Fact-audit reminder...');
 
-const tierRouterPath = path.join(helper.root, 'harness-everything', 'scripts', 'tier-router.js');
+const tierRouterPath = skillPath('harness-everything', 'scripts', 'tier-router.js', { root: helper.root });
 const factAuditOut = execSync(`node "${tierRouterPath}"`, {
   encoding: 'utf8',
   input: JSON.stringify({ prompt: 'what exit code does this hook use by default and is it documented' }),

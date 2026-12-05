@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const { skillPath } = require('./system-one-skill-path');
 // Labels System One training prompts with an LLM against the owner's rules (docs/system-one-corpus.md).
 // See docs/system-one-training.md. Labels stay local; only the holdout agreement report may be committed.
 const fs = require('node:fs');
@@ -8,8 +9,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 
-const { MULTI, goldLabels, validSecondary } = require('../harness-everything/scripts/system-one/catalogs');
-const { gradedAgreement } = require('../harness-everything/scripts/system-one/intent');
+const { MULTI, goldLabels, validSecondary } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
+const { gradedAgreement } = require(skillPath('harness-everything', 'scripts/system-one/intent'));
 
 const REPO = path.resolve(__dirname, '..');
 // Per stage: the owner's rule document and the section that holds the label table and rules.

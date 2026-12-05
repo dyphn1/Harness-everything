@@ -10,15 +10,15 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_MIN_MERMAID = 1;
 
 function discoverSkills(root) {
-  return fs.readdirSync(root, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && !entry.name.startsWith('.') && fs.existsSync(path.join(root, entry.name, 'SKILL.md')))
-    .map(entry => entry.name)
-    .sort();
+  const inventory = getSkillInventory(root, { layout: 'source' });
+  if (!Array.isArray(inventory)) throw new Error(`Invalid canonical skill inventory: ${inventory.errors.map(error => error.message).join('; ')}`);
+  return inventory;
 }
 
 function discoverWorkflowDocs(root) {
@@ -115,28 +115,37 @@ function globMatches(root, base, segments) {
   return fs.readdirSync(base).some(entry => pattern.test(entry) && globMatches(root, path.join(base, entry), rest));
 }
 
-function pointerTarget(root, skill, pointer, skillDirs) {
+function pointerTarget(root, skill, pointer, skills) {
   const clean = cleanPointer(pointer);
+  const records = skills.some(candidate => typeof candidate === 'string')
+    ? getSkillInventory(root, { layout: 'source' })
+    : skills;
   const match = clean.match(/^<([^>/]+)>\/(.*)$/);
   if (match && match[1] === 'skills-repo-root') return path.resolve(root, match[2]);
-  if (match && match[1] === 'this-skill-dir') return path.resolve(root, skill, match[2]);
+  if (match && match[1] === 'this-skill-dir') {
+    const skillRecord = Array.isArray(records) && records.find(candidate => candidate.id === (typeof skill === 'string' ? skill : skill.id));
+    return path.resolve(root, skillRecord ? skillRecord.dir : typeof skill === 'string' ? skill : skill.dir, match[2]);
+  }
   const first = clean.split('/')[0];
-  if (skillDirs.includes(first)) return path.resolve(root, clean);
-  return path.resolve(root, skill, clean);
+  const record = Array.isArray(records) && records.find(candidate => candidate.id === first);
+  if (record) return path.resolve(root, record.dir, clean.slice(first.length).replace(/^\//, ''));
+  const skillRecord = Array.isArray(records) && records.find(candidate => candidate.id === (typeof skill === 'string' ? skill : skill.id));
+  if (skillRecord) return path.resolve(root, skillRecord.dir, clean);
+  return path.resolve(root, typeof skill === 'string' ? skill : skill.dir, clean);
 }
 
-function pointerResolves(root, skill, pointer, skillDirs) {
+function pointerResolves(root, skill, pointer, skills) {
   const clean = cleanPointer(pointer);
   const wildcard = clean.search(/[?*]/);
   if (wildcard === -1) {
-    const target = pointerTarget(root, skill, clean, skillDirs);
+    const target = pointerTarget(root, skill, clean, skills);
     return isInside(root, target) && fs.existsSync(target);
   }
 
   const slash = clean.lastIndexOf('/', wildcard);
   const basePointer = slash === -1 ? '.' : clean.slice(0, slash + 1);
   const pattern = clean.slice(slash + 1);
-  const base = pointerTarget(root, skill, basePointer, skillDirs);
+  const base = pointerTarget(root, skill, basePointer, skills);
   return globMatches(root, base, pattern.split('/'));
 }
 
@@ -147,12 +156,13 @@ function checkDisclosure(root = DEFAULT_ROOT, options = {}) {
   const failures = [];
   const add = (check, detail) => failures.push({ check, detail });
 
-  const skillSet = new Set(skills);
-  for (const skill of skills) {
-    const skillPath = path.join(root, skill, 'SKILL.md');
+  const skillSet = new Set(skills.map(skill => skill.id));
+  for (const record of skills) {
+    const skill = record.id;
+    const skillPath = path.join(root, record.dir, 'SKILL.md');
     const raw = fs.readFileSync(skillPath, 'utf8');
     const body = bodyWithoutFrontmatter(raw);
-    const refsDir = path.join(root, skill, 'references');
+    const refsDir = path.join(root, record.dir, 'references');
     if (!fs.existsSync(refsDir) || !fs.statSync(refsDir).isDirectory()) {
       add(`${skill}: references directory`, 'missing references/ for lazy-loaded detail');
     }
@@ -162,7 +172,7 @@ function checkDisclosure(root = DEFAULT_ROOT, options = {}) {
       add(`${skill}: Deep dive pointer`, 'SKILL.md must name one lazy-loaded entry point');
     } else {
       for (const pointer of pointers) {
-        if (!pointerResolves(root, skill, pointer, skills)) {
+        if (!pointerResolves(root, record, pointer, skills)) {
           add(`${skill}: Deep dive pointer resolves`, `${pointer} does not resolve from ${skill}/SKILL.md`);
         }
       }
@@ -174,18 +184,18 @@ function checkDisclosure(root = DEFAULT_ROOT, options = {}) {
   }
 
   for (const skill of skills) {
-    const workflowPath = path.join(root, 'docs', 'workflows', `${skill}.md`);
+    const workflowPath = path.join(root, 'docs', 'workflows', `${skill.id}.md`);
     if (!fs.existsSync(workflowPath)) {
-      add(`${skill}: workflow document`, `missing docs/workflows/${skill}.md`);
+      add(`${skill.id}: workflow document`, `missing docs/workflows/${skill.id}.md`);
       continue;
     }
     const workflow = fs.readFileSync(workflowPath, 'utf8');
     const blocks = mermaidBlocks(workflow);
     if (blocks.length < minMermaid) {
-      add(`${skill}: Mermaid coverage`, `${blocks.length} fence(s); requires at least ${minMermaid}`);
+      add(`${skill.id}: Mermaid coverage`, `${blocks.length} fence(s); requires at least ${minMermaid}`);
     }
     if (blocks.some(block => !isMeaningfulMermaid(block))) {
-      add(`${skill}: meaningful Mermaid coverage`, 'each Mermaid fence needs nodes and at least one transition');
+      add(`${skill.id}: meaningful Mermaid coverage`, 'each Mermaid fence needs nodes and at least one transition');
     }
   }
 
@@ -195,7 +205,7 @@ function checkDisclosure(root = DEFAULT_ROOT, options = {}) {
     }
   }
 
-  return { failures, skills, workflows, minMermaid };
+  return { failures, skills: skills.map(skill => skill.id), workflows, minMermaid };
 }
 
 function main() {

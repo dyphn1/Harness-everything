@@ -6,12 +6,13 @@ const { checkDisclosure, pointerResolves } = require('./disclosure-check');
 console.log('\n[2t] Progressive-disclosure negative controls...');
 
 const root = helper.tempDir('.mechanism-test-disclosure');
-const skill = path.join(root, 'fixture-skill');
+const skill = path.join(root, 'skills', 'workflow', 'fixture-skill');
 const workflow = path.join(root, 'docs', 'workflows', 'fixture-skill.md');
 const references = path.join(skill, 'references');
 
 function setup() {
   fs.mkdirSync(references, { recursive: true });
+  fs.mkdirSync(skill, { recursive: true });
   fs.mkdirSync(path.dirname(workflow), { recursive: true });
   fs.writeFileSync(path.join(references, 'guide.md'), '# Guide\n', 'utf8');
   fs.writeFileSync(path.join(skill, 'SKILL.md'), [

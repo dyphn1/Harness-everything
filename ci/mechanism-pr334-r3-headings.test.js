@@ -22,8 +22,9 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-obligations.js');
+const modulePath = skillPath('to-spec', 'scripts', 'doc-obligations.js');
 const fixtureDir = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'config.json'), 'utf8'));
 const ADR = 'docs/adr/GRPH-007.md';

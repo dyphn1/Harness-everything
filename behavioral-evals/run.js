@@ -29,10 +29,14 @@ const {
 } = require('./transcript-parser');
 const { commandMatches, normalizeRepoPath } = require('../scripts/lib/execution-contract');
 const { resolveFixtureSetup, validateFixture, validateExpectation } = require('./case-validator');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
 const ROOT = path.resolve(__dirname, '..');
 const CASES_DIR = path.join(__dirname, 'cases');
 const RESULTS_DIR = path.join(__dirname, 'results');
+const SOURCE_SKILLS = getSkillInventory(ROOT, { layout: 'source' });
+if (!Array.isArray(SOURCE_SKILLS)) throw new Error(`Invalid canonical skill inventory: ${SOURCE_SKILLS.errors.map(error => error.message).join('; ')}`);
+const SOURCE_SKILL_DIRS = new Map(SOURCE_SKILLS.map(skill => [skill.id, skill.dir]));
 
 // ---------------------------------------------------------------------------
 // Minimal YAML subset parser for our case files (flat maps, lists of maps,
@@ -161,7 +165,7 @@ function validate(cases) {
     if (!c.fixture) problems.push('fixture missing');
     else problems.push(...validateFixture(c.fixture));
     if (!Array.isArray(c.expectations) || c.expectations.length === 0) problems.push('expectations missing');
-    if (c.loaded_skills !== undefined && (!Array.isArray(c.loaded_skills) || c.loaded_skills.some(skill => !fs.existsSync(path.join(ROOT, skill, 'SKILL.md'))))) {
+    if (c.loaded_skills !== undefined && (!Array.isArray(c.loaded_skills) || c.loaded_skills.some(skill => !SOURCE_SKILL_DIRS.has(skill)))) {
       problems.push('loaded_skills must name existing skills');
     }
     if (!resolveTreatmentSkills(c).length) problems.push('treatment must load at least one named Harness skill');
@@ -286,7 +290,7 @@ function gitSnapshot(ws) {
 
 function resolveTreatmentSkills(c) {
   if (Array.isArray(c.loaded_skills)) return c.loaded_skills;
-  if (c.discipline && fs.existsSync(path.join(ROOT, c.discipline, 'SKILL.md'))) return [c.discipline];
+  if (c.discipline && SOURCE_SKILL_DIRS.has(c.discipline)) return [c.discipline];
   return [];
 }
 
@@ -302,12 +306,12 @@ function installHarness(ws, loadedSkills) {
   const skillsDir = path.join(ws, '.claude', 'skills');
   fs.mkdirSync(skillsDir, { recursive: true });
   const skillNames = [];
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    if (!loadedSkills.includes(entry.name)) continue;
-    if (!fs.existsSync(path.join(src, entry.name, 'SKILL.md'))) continue;
-    fs.cpSync(path.join(src, entry.name), path.join(skillsDir, entry.name), { recursive: true });
-    skillNames.push(entry.name);
+  for (const skill of SOURCE_SKILLS) {
+    if (!loadedSkills.includes(skill.id)) continue;
+    const sourceDir = path.join(src, skill.dir);
+    if (!fs.existsSync(path.join(sourceDir, 'SKILL.md'))) continue;
+    fs.cpSync(sourceDir, path.join(skillsDir, skill.id), { recursive: true });
+    skillNames.push(skill.id);
   }
   // Hooks: rewrite relative commands to the copied source tree
   const hooks = JSON.parse(fs.readFileSync(path.join(src, 'hooks', 'hooks.json'), 'utf8'));
@@ -805,7 +809,8 @@ function checkRetainedGateArtifacts(call, args, ws) {
   let evidence;
   try { evidence = JSON.parse(fs.readFileSync(evidencePath, 'utf8')); }
   catch (error) { return fail(`evidence file ${args.evidence} is not valid JSON (${error.message})`); }
-  const { evaluateEvidence } = require(path.join(ROOT, 'tdd', 'scripts', 'quality-gate.js'));
+  const tddDir = path.join(ROOT, SOURCE_SKILL_DIRS.get('tdd'));
+  const { evaluateEvidence } = require(path.join(tddDir, 'scripts', 'quality-gate.js'));
   const report = evaluateEvidence(evidence);
   if (report.result !== 'PASS') {
     const failed = Object.entries(report.mandatoryGates || {}).filter(([, ok]) => !ok).map(([name]) => name);
@@ -820,7 +825,7 @@ function checkRetainedGateArtifacts(call, args, ws) {
     try { retained = JSON.parse(fs.readFileSync(outputPath, 'utf8')); }
     catch (error) { return fail(`quality report ${args.output} is not valid JSON (${error.message})`); }
     if (!isObject(retained)) return fail(`retained report ${args.output} is not a JSON object`);
-    const { required } = require(path.join(ROOT, 'tdd', 'schemas', 'quality-report.schema.json'));
+    const { required } = require(path.join(tddDir, 'schemas', 'quality-report.schema.json'));
     const missing = required.filter(key => !Object.prototype.hasOwnProperty.call(retained, key));
     if (missing.length) return fail(`retained report ${args.output} is missing required keys: ${missing.join(', ')}`);
     // The retained file must be the full report, not a marker.

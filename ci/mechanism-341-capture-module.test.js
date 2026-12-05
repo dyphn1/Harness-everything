@@ -16,10 +16,11 @@ const os = require('os');
 const path = require('path');
 const { types } = require('util');
 const fx = require('./lib/doc-evidence-fixtures');
+const { skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const CANONICAL_SCRIPTS = path.join(ROOT, 'harness-everything', 'scripts');
-const PACKAGED_SCRIPTS = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts');
+const CANONICAL_SCRIPTS = path.join(skillDirOf('to-spec'), 'scripts');
+const PACKAGED_SCRIPTS = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts');
 const CANONICAL_EVAL = path.join(CANONICAL_SCRIPTS, 'doc-evidence.js');
 const PACKAGED_EVAL = path.join(PACKAGED_SCRIPTS, 'doc-evidence.js');
 const CANONICAL_CAPTURE = path.join(CANONICAL_SCRIPTS, 'doc-evidence-capture.js');

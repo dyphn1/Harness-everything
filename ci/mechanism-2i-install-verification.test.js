@@ -10,7 +10,7 @@ const installedRoot = path.join(root, 'skills');
 const installedSkill = path.join(installedRoot, 'tdd');
 const manifestPath = path.join(root, 'harness-everything', 'manifest.json');
 fs.mkdirSync(installedRoot, { recursive: true });
-fs.cpSync(path.join(__dirname, '..', 'tdd'), installedSkill, { recursive: true });
+fs.cpSync(path.join(__dirname, '..', 'skills', 'development', 'tdd'), installedSkill, { recursive: true });
 manifest.recordSkillInstall(manifestPath, require('../package.json').version, 'tdd', installedSkill);
 
 let result = verifyManifest(manifestPath, installedRoot);

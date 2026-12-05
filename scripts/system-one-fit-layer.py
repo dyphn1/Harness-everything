@@ -7,9 +7,19 @@ import json
 import math
 from pathlib import Path
 import sys
+import subprocess
+import shutil
 
 sys.dont_write_bytecode = True
 REPO = Path(__file__).resolve().parents[1]
+PATH_HELPER = REPO / 'scripts' / 'system-one-skill-path.js'
+
+
+def core_file(relative):
+    node = shutil.which('node')
+    if not node:
+        raise RuntimeError('System One skill paths are unavailable')
+    return Path(subprocess.check_output([node, str(PATH_HELPER), *relative.split('/')], text=True).strip())
 TASKS = ('validity', 'intent', 'tier')
 CANDIDATES = (('H-temp', True, False), ('H-bias', True, True), ('H-knn', False, False),
               ('H-temp+knn', True, False), ('H-bias+knn', True, True))
@@ -24,7 +34,7 @@ def load_module(name, file):
 
 
 def load_layer_api():
-    return load_module('system_one_layer', REPO / 'harness-everything/scripts/system-one/layer.py')
+    return load_module('system_one_layer', core_file('scripts/system-one/layer.py'))
 
 
 def fold_for(row_id):

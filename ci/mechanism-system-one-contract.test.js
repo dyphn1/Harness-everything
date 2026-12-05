@@ -1,8 +1,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createRequest, validateRequest, validateResponse, decide } = require('../harness-everything/scripts/system-one/contract');
-const { validateVersionManifest } = require('../harness-everything/scripts/system-one/manifest');
+const { createRequest, validateRequest, validateResponse, decide } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
+const { validateVersionManifest } = require('../skills/workflow/harness-everything/scripts/system-one/manifest');
 const options = [{ id: 'tier1', text: 'Bounded edit' }, { id: 'tier3', text: 'Architecture' }];
 const hash = 'a'.repeat(64);
 function versionManifest() {

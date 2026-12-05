@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 
 const casesDir = path.join(__dirname, 'cases');
 const files = fs.readdirSync(casesDir).filter(f => f.endsWith('.json'));
@@ -19,7 +20,7 @@ files.forEach(file => {
   console.log(`  Expected Tier: ${data.expected_tier}`);
   
   try {
-    const tierRouterPath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'tier-router.js');
+    const tierRouterPath = skillPath('harness-everything', 'scripts', 'tier-router.js');
     // Claude Code feeds UserPromptSubmit hooks JSON on stdin (a "prompt"
     // field), not a CLI argument - match that here so this test actually
     // exercises the real interface instead of a path tier-router.js never

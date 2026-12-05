@@ -2,8 +2,8 @@
 'use strict';
 
 // PR-A conflict-check CLI contract (T2-C #553: decoupled from E1 pilot/provider/adapter;
-// runs all surviving CLI, lifecycle collection, and 3a evidence waiver controls on both
-// source and packaged legs).
+// runs all surviving CLI, lifecycle collection, and 3a evidence waiver controls on the
+// retained Core source and packaged legs. The moved checker's evidence siblings are owned by SE/SO.
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -13,9 +13,13 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'harness-everything', 'scripts') },
-  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts') },
+  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts') },
 ];
+if (LEGS[0].dir !== path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts')
+  || LEGS[1].dir !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')) {
+  throw new Error('PR-A conflict-check legs must target the to-spec source and package');
+}
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const CONFIG_TEXT = JSON.stringify({
   governed: [{ path: 'docs/current/**', role: 'reference' }],

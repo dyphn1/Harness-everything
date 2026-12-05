@@ -121,7 +121,7 @@ helper.check(
 );
 
 const identicalPath = path.join(agentTargetDir, 'fable-verifier.md');
-fs.copyFileSync(path.join(__dirname, '..', 'fable-mode', 'agents', 'fable-verifier.md'), identicalPath);
+fs.copyFileSync(path.join(__dirname, '..', 'skills', 'workflow', 'fable-mode', 'agents', 'fable-verifier.md'), identicalPath);
 skillsHelper.installAgentsToTarget({
   target: { path: agentTargetDir, label: 'test-agents/', manifestPath: agentManifestPath },
   harnessSourceDir: path.join(__dirname, '..'),

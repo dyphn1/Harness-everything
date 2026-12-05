@@ -18,6 +18,14 @@ const path = require('path');
 const yaml = require('js-yaml');
 const { checkDisclosure } = require('./disclosure-check');
 const { generatedCopyMatches } = require('../scripts/lib/generated-copy-parity');
+const { getSkillInventory } = require('../scripts/lib/skills');
+const MATERIALIZED_SKILL_ROOT_IDS = [
+  'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
+  'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review',
+  'verification-loop', 'to-spec',
+];
+const SHARED_GUIDE_IDS = ['maintenance', 'writing-craft'];
+const SHARED_GUIDE_CONSUMERS = ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'];
 
 const ROOT = path.resolve(__dirname, '..');
 let failures = 0;
@@ -31,58 +39,102 @@ function check(name, condition, detail) {
   }
 }
 
+function sharedGuideParityFailures(root) {
+  const canonicalRoot = path.join(root, 'skills/documentation/references');
+  return SHARED_GUIDE_CONSUMERS.flatMap(id => SHARED_GUIDE_IDS.flatMap(guide => {
+    const source = path.join(canonicalRoot, `${guide}.md`);
+    const sourceCopy = path.join(root, 'skills/documentation', id, 'references/documentation/_shared', `${guide}.md`);
+    const pluginCopy = path.join(root, 'plugins/harness-everything/skills', id, 'references/documentation/_shared', `${guide}.md`);
+    return [
+      ...(!generatedCopyMatches(source, sourceCopy) ? [`${id}/${guide}: source materialization is missing or stale`] : []),
+      ...(!generatedCopyMatches(source, pluginCopy) ? [`${id}/${guide}: plugin materialization is missing or stale`] : []),
+    ];
+  }));
+}
+
 // --- Collect skills from disk -------------------------------------------
-const SKIP_DIRS = new Set([
-  '.git', '.github', '.claude-plugin', 'bin', 'docs', 'evals',
-  'behavioral-evals', 'benchmarks', 'hooks', 'node_modules', 'references', 'scripts'
-]);
 function discoverSkills() {
-  const skills = [];
-  for (const entry of fs.readdirSync(ROOT, { withFileTypes: true })) {
-    if (!entry.isDirectory() || SKIP_DIRS.has(entry.name) || entry.name.startsWith('.')) continue;
-    const skillMd = path.join(ROOT, entry.name, 'SKILL.md');
-    if (!fs.existsSync(skillMd)) continue;
+  const inventory = getSkillInventory(ROOT, { layout: 'source' });
+  if (!Array.isArray(inventory)) {
+    check('canonical skill inventory is valid', false, inventory.errors.map(error => error.message).join('; '));
+    return [];
+  }
+  return inventory.map(record => {
+    const skillMd = path.join(ROOT, record.dir, 'SKILL.md');
     const raw = fs.readFileSync(skillMd, 'utf8');
     const fmMatch = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     const fm = fmMatch ? fmMatch[1] : '';
     const name = (fm.match(/^name:\s*(.+)$/m) || [])[1];
     const desc = (fm.match(/^description:\s*(.+)$/m) || [])[1];
-    skills.push({
-      dir: entry.name,
+    return {
+      id: record.id,
+      family: record.family,
+      dir: record.dir,
       name: name ? name.trim().replace(/["']/g, '') : null,
       description: desc ? desc.trim() : null,
       body: raw,
       path: skillMd,
-    });
-  }
-  return skills.sort((a, b) => a.dir.localeCompare(b.dir));
+    };
+  }).sort((a, b) => a.id.localeCompare(b.id));
 }
 const skills = discoverSkills();
-check(`Found ${skills.length} skills on disk`, skills.length >= 20, `Got ${skills.length}`);
+check(`Found ${skills.length} canonical skills on disk`, skills.length >= 20, `Got ${skills.length}`);
+const coreSkill = skills.find(skill => skill.id === 'harness-everything');
+if (!coreSkill) throw new Error('Missing canonical skill harness-everything');
+const coreDir = path.join(ROOT, coreSkill.dir);
+const providerManifestCheck = require(path.join(coreDir, 'scripts', 'stage-spec.js')).releaseProviderManifest({
+  skillRoots: skills.map(skill => ({ id: skill.id, root: path.join(ROOT, skill.dir) })),
+});
+check(
+  'harness-everything: provider manifest and provider file set are valid',
+  providerManifestCheck.ok,
+  providerManifestCheck.errors.join('; '),
+);
 const canonicalVerificationContract = path.join(ROOT, 'scripts', 'lib', 'verification-contract.js');
-const bundledVerificationContract = path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'verification-contract.js');
+const bundledVerificationContract = path.join(coreDir, 'scripts', 'lib', 'verification-contract.js');
 check(
   'harness-everything: bundled verification contract matches canonical source',
   generatedCopyMatches(canonicalVerificationContract, bundledVerificationContract),
-  'run npm run plugin:sync to regenerate harness-everything/scripts/lib/verification-contract.js',
+  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/verification-contract.js',
 );
 check(
   'harness-everything: bundled handoff-file reader matches canonical source',
-  generatedCopyMatches(path.join(ROOT, 'scripts', 'handoff-file.js'), path.join(ROOT, 'harness-everything', 'scripts', 'handoff-file.js')),
-  'run npm run plugin:sync to regenerate harness-everything/scripts/handoff-file.js',
+  generatedCopyMatches(path.join(ROOT, 'scripts', 'handoff-file.js'), path.join(coreDir, 'scripts', 'handoff-file.js')),
+  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/handoff-file.js',
 );
 check(
   'harness-everything: bundled observation label validator matches canonical source',
-  generatedCopyMatches(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'), path.join(ROOT, 'harness-everything', 'scripts', 'lib', 'observations.js')),
-  'run npm run plugin:sync to regenerate harness-everything/scripts/lib/observations.js',
+  generatedCopyMatches(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'), path.join(coreDir, 'scripts', 'lib', 'observations.js')),
+  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/observations.js',
+);
+const canonicalSkillRoot = path.join(ROOT, 'scripts/lib/skill-root.js');
+const materializedSkillRootCopies = MATERIALIZED_SKILL_ROOT_IDS.flatMap(id => {
+  const skill = skills.find(entry => entry.id === id);
+  if (!skill) return [`missing canonical skill ${id}`];
+  return [
+    path.join(ROOT, skill.dir, 'scripts/lib/skill-root.js'),
+    path.join(ROOT, 'plugins/harness-everything/skills', id, 'scripts/lib/skill-root.js'),
+  ];
+});
+check(
+  'materialized skill-root helpers match canonical source in source and plugin skills',
+  materializedSkillRootCopies.length === MATERIALIZED_SKILL_ROOT_IDS.length * 2 &&
+    materializedSkillRootCopies.every(file => generatedCopyMatches(canonicalSkillRoot, file)),
+  'run npm run plugin:sync to materialize scripts/lib/skill-root.js for the listed skills',
+);
+const sharedGuideFailures = sharedGuideParityFailures(ROOT);
+check(
+  'shared editorial guides match canonical source in source and plugin skills',
+  sharedGuideFailures.length === 0,
+  sharedGuideFailures.join('; '),
 );
 
 // --- 1+2. Frontmatter & trigger sections --------------------------------
 for (const s of skills) {
   check(
-    `${s.dir}: frontmatter name matches directory`,
-    s.name === s.dir,
-    `frontmatter "${s.name}" != dir "${s.dir}"`
+    `${s.id}: frontmatter name matches directory`,
+    s.name === s.id,
+    `frontmatter "${s.name}" != id "${s.id}"`
   );
   check(
     `${s.dir}: has description in frontmatter`,
@@ -163,22 +215,25 @@ for (const failure of disclosure.failures) {
 console.log(`Checked disclosure for ${disclosure.skills.length} skill(s) and ${disclosure.workflows.length} workflow doc(s).`);
 
 // --- 2c. Advisory-contract drift guard ------------------------------------
+const skillById = new Map(skills.map(skill => [skill.id, skill]));
+const skillFile = (id, relative) => path.join(ROOT, skillById.get(id).dir, relative);
 const retiredClaims = [
-  ['zoom-out/references/circuit-breaker.md', /breaker hard-locks/i],
-  ['zoom-out/references/circuit-breaker.md', /clears a hard lock/i],
-  ['zoom-out/SKILL.md', /reset only after the second cycle/i],
-  ['zoom-out/SKILL.md', /Clear a repeated breaker cycle with/i],
-  ['opencode-plugin/README.md', /hard-locks the breaker/i],
-  ['fable-mode/agents/fable-orchestrator.md', /machine-blocked as/i],
-  ['fable-mode/agents/fable-orchestrator.md', /replan-budget-exhausted/i],
-  ['harness-everything/references/router-workflow-plan.md', /explicit iteration budget/i],
-  ['harness-everything/references/router-workflow-plan.md', /policy bound chosen for control/i],
-  ['behavioral-evals/PAIRED-BENCHMARK.md', /retained hard-lock preflight/i],
-  ['behavioral-evals/README.md', /## OpenCode hard-lock live evidence/i],
-  ['behavioral-evals/README.md', /pre-reset .*hardLock/i],
+  [skillFile('zoom-out', 'references/circuit-breaker.md'), /breaker hard-locks/i],
+  [skillFile('zoom-out', 'references/circuit-breaker.md'), /clears a hard lock/i],
+  [skillFile('zoom-out', 'SKILL.md'), /reset only after the second cycle/i],
+  [skillFile('zoom-out', 'SKILL.md'), /Clear a repeated breaker cycle with/i],
+  [path.join(ROOT, 'opencode-plugin/README.md'), /hard-locks the breaker/i],
+  [skillFile('fable-mode', 'agents/fable-orchestrator.md'), /machine-blocked as/i],
+  [skillFile('fable-mode', 'agents/fable-orchestrator.md'), /replan-budget-exhausted/i],
+  [skillFile('harness-everything', 'references/router-workflow-plan.md'), /explicit iteration budget/i],
+  [skillFile('harness-everything', 'references/router-workflow-plan.md'), /policy bound chosen for control/i],
+  [path.join(ROOT, 'behavioral-evals/PAIRED-BENCHMARK.md'), /retained hard-lock preflight/i],
+  [path.join(ROOT, 'behavioral-evals/README.md'), /## OpenCode hard-lock live evidence/i],
+  [path.join(ROOT, 'behavioral-evals/README.md'), /pre-reset .*hardLock/i],
 ];
-for (const [rel, pattern] of retiredClaims) {
-  const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+for (const [file, pattern] of retiredClaims) {
+  const rel = path.relative(ROOT, file).split(path.sep).join('/');
+  const text = fs.readFileSync(file, 'utf8');
   check(`${rel}: retired enforcement claim absent (${pattern})`, !pattern.test(text), 'stale pre-#190 contract wording');
 }
 
@@ -189,9 +244,7 @@ for (const [rel, pattern] of retiredClaims) {
 // points, and the packaged plugin copies that ship to other hosts.
 const RETIRED_CLAIM_DIRS = [
   'docs',
-  'zoom-out',
-  'fable-mode',
-  'harness-everything/references',
+  ...skills.map(skill => skill.dir),
   'plugins/harness-everything',
 ];
 const RETIRED_CLAIM_EXTENSIONS = new Set(['.md', '.sh', '.js', '.mjs']);
@@ -340,8 +393,8 @@ if (fs.existsSync(pluginJsonPath)) {
 const evalsDir = path.join(ROOT, 'evals');
 for (const s of skills) {
   check(
-    `${s.dir}: has routing eval (evals/${s.dir}/eval.yaml)`,
-    fs.existsSync(path.join(evalsDir, s.dir, 'eval.yaml')),
+    `${s.id}: has routing eval (evals/${s.id}/eval.yaml)`,
+    fs.existsSync(path.join(evalsDir, s.id, 'eval.yaml')),
     'no trigger/routing eval for this skill'
   );
 }
@@ -389,7 +442,7 @@ for (const s of skills) {
       if (fs.existsSync(path.join(sub, 'SKILL.md'))) nestedSubSkills.push(sub);
       else walk(sub);
     }
-  })(path.join(ROOT, s.dir));
+})(path.join(ROOT, s.dir));
 }
 for (const sub of nestedSubSkills) {
   const rel = path.relative(ROOT, path.join(sub, 'SKILL.md'));

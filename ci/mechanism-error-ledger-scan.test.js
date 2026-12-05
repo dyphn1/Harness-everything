@@ -6,10 +6,10 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { isWithin } = require('../error-ledger-bootstrap/scripts/scan');
+const { isWithin } = require('../skills/learning/error-ledger-bootstrap/scripts/scan');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCANNER = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'scan.js');
+const SCANNER = path.join(ROOT, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'scan.js');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-error-ledger-scan-')));
 const GIT_MAX_BUFFER = 32 * 1024 * 1024;
 const FIXED_DATE = '2024-01-02T03:04:05Z';

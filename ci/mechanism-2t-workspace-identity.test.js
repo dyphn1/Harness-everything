@@ -2,6 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('./lib/skill-paths');
 
 const root = path.resolve(__dirname, '..');
 let failures = 0;
@@ -130,9 +131,9 @@ check('hooks can resolve state from a bound session after cwd changes', result.s
 // that its audit uses the same session registry/state stream.
 const installed = path.join(fixture, 'installed', 'fable-mode', 'scripts');
 fs.mkdirSync(installed, { recursive: true });
-fs.copyFileSync(path.join(root, 'fable-mode', 'scripts', 'model-selector.js'), path.join(installed, 'model-selector.js'));
+fs.copyFileSync(skillPath('fable-mode', 'scripts', 'model-selector.js'), path.join(installed, 'model-selector.js'));
 for (const matrix of ['behavior-profile-matrix.json', 'runtime-model-floor-matrix.json']) {
-  fs.copyFileSync(path.join(root, 'fable-mode', matrix), path.join(installed, '..', matrix));
+  fs.copyFileSync(skillPath('fable-mode', matrix), path.join(installed, '..', matrix));
 }
 const fable = path.join(installed, 'model-selector.js');
 const fableArgs = ['--requested', 'haiku', '--available', 'haiku', '--available-agents', 'fable-worker-haiku', '--stage-brief', 'identity', '--pass-condition', 'audit', '--verification-command', 'node test', '--verifier-result', 'pass', '--session-id', 'issue-42-fable-session'];

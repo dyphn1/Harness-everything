@@ -18,6 +18,29 @@ const originalStateHome = process.env.HARNESS_STATE_HOME;
 process.env.HARNESS_STATE_HOME = tempStateHome;
 
 const { getSessionDir, getWorkspaceRoot } = require(path.join(SCRIPTS_DIR, 'lib', 'harness-state'));
+const { resolveKernelRouter } = require(path.join(SCRIPTS_DIR, 'lib', 'agy-adapter-core'));
+
+function makeCoreFixture(layout, name, withRouter = true) {
+  const root = layout === 'flat'
+    ? path.join(tempRoot, 'plugins', 'harness-everything')
+    : path.join(tempRoot, name);
+  const skillDir = layout === 'flat'
+    ? path.join(root, 'skills', 'harness-everything')
+    : path.join(root, 'skills', 'workflow', 'harness-everything');
+  fs.mkdirSync(skillDir, { recursive: true });
+  const markerDir = path.join(root, layout === 'flat' ? '.codex-plugin' : '.claude-plugin');
+  fs.mkdirSync(markerDir, { recursive: true });
+  fs.writeFileSync(path.join(markerDir, 'plugin.json'), '{}');
+  fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '---\nname: harness-everything\n---\nCore fixture.\n');
+  const canonicalRoot = fs.realpathSync.native(root);
+  const canonicalSkillDir = path.join(canonicalRoot, path.relative(root, skillDir));
+  const router = path.join(canonicalSkillDir, 'scripts', 'kernel-router.js');
+  if (withRouter) {
+    fs.mkdirSync(path.dirname(router), { recursive: true });
+    fs.writeFileSync(router, 'process.stdout.write("fixture router");\n');
+  }
+  return { root, router };
+}
 
 function runHook(scriptName, inputPayload, env = {}) {
   const scriptPath = path.join(SCRIPTS_DIR, scriptName);
@@ -45,6 +68,33 @@ function runHook(scriptName, inputPayload, env = {}) {
 }
 
 try {
+  // Core lookup follows the selected artifact's registered topic/flat path.
+  {
+    const source = makeCoreFixture('source', 'source-core');
+    const flat = makeCoreFixture('flat', 'flat-core');
+    const previousClaudeRoot = process.env.CLAUDE_PLUGIN_ROOT;
+    const previousPluginRoot = process.env.PLUGIN_ROOT;
+    process.env.CLAUDE_PLUGIN_ROOT = source.root;
+    delete process.env.PLUGIN_ROOT;
+    assert.strictEqual(resolveKernelRouter(), source.router, 'AGY resolves Core from the selected topic-source artifact');
+    delete process.env.CLAUDE_PLUGIN_ROOT;
+    process.env.PLUGIN_ROOT = flat.root;
+    assert.strictEqual(resolveKernelRouter(), flat.router, 'AGY resolves Core from the selected flat artifact');
+    if (previousClaudeRoot === undefined) delete process.env.CLAUDE_PLUGIN_ROOT;
+    else process.env.CLAUDE_PLUGIN_ROOT = previousClaudeRoot;
+    if (previousPluginRoot === undefined) delete process.env.PLUGIN_ROOT;
+    else process.env.PLUGIN_ROOT = previousPluginRoot;
+
+    const missing = makeCoreFixture('source', 'missing-core', false);
+    const noRouter = runHook('agy-pre-invocation.js', {
+      conversationId: 'missing-core-router',
+      initialNumSteps: 1,
+      lastUserInput: 'Please route this request',
+      cwd: tempRoot
+    }, { CLAUDE_PLUGIN_ROOT: missing.root, PLUGIN_ROOT: flat.root });
+    assert.deepStrictEqual(noRouter, { injectSteps: [] }, 'A missing selected router preserves AGY no-op output instead of borrowing the flat neighbor');
+  }
+
   // 1. Verify plugins/harness-everything/hooks.json structure & matcher regexes
   assert.ok(fs.existsSync(HOOKS_JSON), 'plugins/harness-everything/hooks.json must exist at plugin root');
   const hooksConfig = JSON.parse(fs.readFileSync(HOOKS_JSON, 'utf8'));

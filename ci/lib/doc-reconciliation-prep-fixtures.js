@@ -16,6 +16,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { skillPath } = require('./skill-paths');
 const { spawnSync } = require('child_process');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -41,10 +42,10 @@ const DISTRIBUTIONS = Object.freeze({
     root: REPO_ROOT,
     controller: path.join(REPO_ROOT, 'hooks', 'scripts', 'workflow-disposition.js'),
     stopGate: path.join(REPO_ROOT, 'hooks', 'scripts', 'workflow-stop-gate.js'),
-    kernel: path.join(REPO_ROOT, 'harness-everything', 'scripts', 'kernel-router.js'),
+    kernel: skillPath('harness-everything', 'scripts', 'kernel-router.js', { root: REPO_ROOT }),
     genericStopGate: path.join(REPO_ROOT, 'hooks', 'scripts', 'stop-gate.js'),
     stateHook: path.join(REPO_ROOT, 'hooks', 'scripts', 'state-persist.js'),
-    docCheck: path.join(REPO_ROOT, 'harness-everything', 'scripts', 'doc-check.js')
+    docCheck: skillPath('to-spec', 'scripts', 'doc-check.js', { root: REPO_ROOT })
   },
   packaged: {
     root: path.join(REPO_ROOT, 'plugins', 'harness-everything'),
@@ -53,7 +54,7 @@ const DISTRIBUTIONS = Object.freeze({
     kernel: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
     genericStopGate: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'stop-gate.js'),
     stateHook: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'state-persist.js'),
-    docCheck: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'doc-check.js')
+    docCheck: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-check.js')
   }
 });
 
@@ -653,7 +654,7 @@ function scrubText(text, roots = scrubRoots()) {
   out = out.replace(/\/(private\/)?var\/folders\/[^\s'"]+/g, '<tmp>')
     .replace(/\/(private\/)?tmp\/[^\s'"]+/g, '<tmp>');
   for (const dir of roots.tmp) out = out.replace(literalPath(dir), '<tmp>');
-  return out.replace(/<dist>\/(?:skills\/)?([a-z0-9-]+)\/SKILL\.md/g, '<skill:$1>');
+  return out.replace(/<dist>\/skills\/(?:[a-z0-9-]+\/)?([a-z0-9-]+)\/SKILL\.md/g, '<skill:$1>');
 }
 
 function scrubReplay(root) {

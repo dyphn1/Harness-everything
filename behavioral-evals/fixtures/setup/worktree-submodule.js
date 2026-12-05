@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillPath } = require('../../../ci/lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const FIXED_GIT_DATE = '2000-01-01T00:00:00Z';
@@ -68,7 +69,7 @@ git(linkedSub, ['config', 'user.email', 'behavioral-agent@example.invalid']);
 
 fs.mkdirSync(toolsDir, { recursive: true });
 fs.copyFileSync(
-  path.join(ROOT, 'using-git-worktrees', 'scripts', 'submodule-reachability.js'),
+  skillPath('using-git-worktrees', 'scripts', 'submodule-reachability.js', { root: ROOT }),
   path.join(toolsDir, 'submodule-reachability.js')
 );
 fs.copyFileSync(

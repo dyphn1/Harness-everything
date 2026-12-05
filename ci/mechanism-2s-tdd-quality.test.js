@@ -3,7 +3,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const helper = require('./test-helper');
-const { evaluateEvidence, quotedExpectedValue } = require('../tdd/scripts/quality-gate');
+const { evaluateEvidence, quotedExpectedValue } = require('../skills/development/tdd/scripts/quality-gate');
 
 console.log('\n[2s] TDD quality evidence gate (issue #58)...');
 
@@ -14,7 +14,7 @@ const classes = {
   unexpectedInput: ['malformed', 'unknown', 'extra', 'unsupported', 'out-of-range', 'duplicate', 'wrong-type']
 };
 
-const scenarioCatalog = JSON.parse(fs.readFileSync(path.join(helper.root, 'tdd', 'fixtures', 'quality-scenarios.json'), 'utf8'));
+const scenarioCatalog = JSON.parse(fs.readFileSync(path.join(helper.root, 'skills', 'development', 'tdd', 'fixtures', 'quality-scenarios.json'), 'utf8'));
 const requiredScenarios = ['PASS', 'unit profile', 'integration profile', 'weighted integration failure', 'weighted unit failure', 'NON_CONFORMANT', 'SOURCE_DEFECT', 'SOURCE_CONFLICT', 'SOURCE_DEFECT without sourceEvidence', 'SOURCE_CONFLICT without sourceEvidence', 'SOURCE_CONFLICT node-versus-value', 'SOURCE_CONFLICT agreeing expectations', 'SOURCE_CONFLICT two-source evidence', 'SOURCE_CONFLICT relabelled expected', 'SOURCE_CONFLICT verified literal disagreement', 'SOURCE_CONFLICT unrelated assertions', 'malformed input', 'unexpected input', 'error handling', 'nondeterministic output', 'auditable N/A', 'skipped test'];
 helper.check('2s. fixture catalog covers every required outcome', requiredScenarios.every(name => scenarioCatalog.scenarios.some(scenario => scenario.name === name)));
 
@@ -320,14 +320,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-tdd-quality-'));
 const inputPath = path.join(tmp, 'evidence.json');
 const outputPath = path.join(tmp, 'report.json');
 fs.writeFileSync(inputPath, JSON.stringify(validEvidence()), 'utf8');
-const cli = spawnSync(process.execPath, [path.join(helper.root, 'tdd', 'scripts', 'quality-gate.js'), inputPath, '--output', outputPath], { encoding: 'utf8' });
+const cli = spawnSync(process.execPath, [path.join(helper.root, 'skills', 'development', 'tdd', 'scripts', 'quality-gate.js'), inputPath, '--output', outputPath], { encoding: 'utf8' });
 helper.check('2s. CLI emits per-requirement human scores and structured JSON', cli.status === 0 && /TDD Quality Gate: PASS/.test(cli.stdout) && /REQ-001 \[integration\]: PASS 100%/.test(cli.stdout) && fs.existsSync(outputPath));
 const failInputPath = path.join(tmp, 'non-conformant.json');
 const failOutputPath = path.join(tmp, 'non-conformant-report.json');
 const failEvidence = validEvidence();
 failEvidence.requirements[0].sourceConformance = 'NON_CONFORMANT';
 fs.writeFileSync(failInputPath, JSON.stringify(failEvidence), 'utf8');
-const failedCli = spawnSync(process.execPath, [path.join(helper.root, 'tdd', 'scripts', 'quality-gate.js'), failInputPath, '--output', failOutputPath], { encoding: 'utf8' });
+const failedCli = spawnSync(process.execPath, [path.join(helper.root, 'skills', 'development', 'tdd', 'scripts', 'quality-gate.js'), failInputPath, '--output', failOutputPath], { encoding: 'utf8' });
 let failedReport = null;
 try { failedReport = JSON.parse(fs.readFileSync(failOutputPath, 'utf8')); } catch (e) { /* asserted below */ }
 helper.check(
@@ -336,11 +336,11 @@ helper.check(
 );
 const malformedPath = path.join(tmp, 'malformed.json');
 fs.writeFileSync(malformedPath, '{', 'utf8');
-const malformedCli = spawnSync(process.execPath, [path.join(helper.root, 'tdd', 'scripts', 'quality-gate.js'), malformedPath], { encoding: 'utf8' });
+const malformedCli = spawnSync(process.execPath, [path.join(helper.root, 'skills', 'development', 'tdd', 'scripts', 'quality-gate.js'), malformedPath], { encoding: 'utf8' });
 helper.check('2s. CLI returns exit 2 for malformed JSON', malformedCli.status === 2 && /TDD Quality Gate: FAIL/.test(malformedCli.stderr));
 fs.rmSync(tmp, { recursive: true, force: true });
 
-const shippedFixture = JSON.parse(fs.readFileSync(path.join(helper.root, 'tdd', 'fixtures', 'pass-evidence.json'), 'utf8'));
+const shippedFixture = JSON.parse(fs.readFileSync(path.join(helper.root, 'skills', 'development', 'tdd', 'fixtures', 'pass-evidence.json'), 'utf8'));
 helper.check('2s. shipped PASS evidence is executable', evaluateEvidence(shippedFixture).result === 'PASS');
 
 helper.finish();

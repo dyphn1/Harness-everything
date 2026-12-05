@@ -3,95 +3,140 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 const REQUIRED_FIELDS = ['goal', 'task', 'passCondition', 'agent', 'checkCommand'];
 const ID_PATTERN = /^[A-Za-z0-9._-]+$/;
+const CORE_ROOT = path.resolve(__dirname, '..');
+const MANIFEST_FILE = path.join(CORE_ROOT, 'providers.json');
+const SLOT_OWNERS = { 'stage.deriveDefaults': ['harness-everything'], 'stage.writeSet.compare': ['harness-everything'] };
+const CONTRACT_VERSIONS = { 'stage.deriveDefaults': 1, 'stage.writeSet.compare': 1 };
 
-function unavailableItem(stageId, field) {
-  return { stageId: stageId || null, field };
+function providerManifestIssues(manifest, ownerRoots) {
+  const errors = [];
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) return ['provider manifest must be an object'];
+  if (manifest.schemaVersion !== 1) errors.push(`unsupported provider manifest schemaVersion: ${manifest.schemaVersion}`);
+  if (!Array.isArray(manifest.providers)) return [...errors, 'provider manifest providers must be an array'];
+  const slots = new Set();
+  const entries = new Set();
+  const rowsByOwner = new Map();
+  for (const row of manifest.providers) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) { errors.push('provider row must be an object'); continue; }
+    const { slot, ownerSkill, entry, contractVersion } = row;
+    if (!Object.hasOwn(SLOT_OWNERS, slot)) errors.push(`unknown provider slot: ${slot}`);
+    else if (!SLOT_OWNERS[slot].includes(ownerSkill)) errors.push(`provider slot ${slot} does not allow owner ${ownerSkill}`);
+    if (slots.has(slot)) errors.push(`duplicate provider slot: ${slot}`);
+    slots.add(slot);
+    if (typeof entry !== 'string' || !entry || path.posix.isAbsolute(entry) || path.win32.isAbsolute(entry) || entry.includes('\\') || entry.split('/').some(part => !part || part === '.' || part === '..') || !entry.startsWith('scripts/providers/') || entry.split('/').length !== 3) {
+      errors.push(`invalid provider entry path: ${entry}`);
+    }
+    if (entries.has(entry)) errors.push(`duplicate provider entry: ${entry}`);
+    entries.add(entry);
+    if (contractVersion !== CONTRACT_VERSIONS[slot]) errors.push(`unsupported provider contractVersion for ${slot}: ${contractVersion}`);
+    const roots = ownerRoots.filter(candidate => candidate.id === ownerSkill);
+    if (!roots.length) { errors.push(`missing provider owner: ${ownerSkill}`); continue; }
+    if (roots.length !== 1) { errors.push(`ambiguous provider owner: ${ownerSkill}`); continue; }
+    const ownerRoot = roots[0].root;
+    if (!rowsByOwner.has(ownerSkill)) rowsByOwner.set(ownerSkill, { root: ownerRoot, entries: new Set() });
+    if (typeof entry === 'string') rowsByOwner.get(ownerSkill).entries.add(entry);
+    if (typeof entry !== 'string' || !entry.startsWith('scripts/providers/') || entry.split('/').length !== 3 || entry.includes('\\') || path.posix.isAbsolute(entry) || path.win32.isAbsolute(entry) || entry.split('/').some(part => !part || part === '.' || part === '..')) continue;
+    const absolute = path.resolve(ownerRoot, entry);
+    const relative = path.relative(ownerRoot, absolute);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) { errors.push(`provider entry escapes owner root: ${entry}`); continue; }
+    let current = ownerRoot;
+    for (const part of relative.split(path.sep)) {
+      current = path.join(current, part);
+      const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+      if (!stat) { errors.push(`missing provider entry: ${entry}`); break; }
+      if (stat.isSymbolicLink()) { errors.push(`symlinked provider entry: ${entry}`); break; }
+      if (current === absolute && !stat.isFile()) errors.push(`provider entry is not a regular file: ${entry}`);
+      else if (current !== absolute && !stat.isDirectory()) errors.push(`provider entry parent is not a directory: ${entry}`);
+    }
+  }
+  for (const slot of Object.keys(SLOT_OWNERS)) if (!slots.has(slot)) errors.push(`missing required provider slot: ${slot}`);
+  for (const owner of ownerRoots) {
+    const ownerSkill = owner.id;
+    const data = rowsByOwner.get(ownerSkill) || { root: owner.root, entries: new Set() };
+    const dir = path.join(data.root, 'scripts/providers');
+    const diskEntries = [];
+    function walk(directory) {
+      if (!fs.existsSync(directory)) return;
+      for (const item of fs.readdirSync(directory, { withFileTypes: true })) {
+        const full = path.join(directory, item.name);
+        if (item.isSymbolicLink()) { errors.push(`symlink in provider directory for ${ownerSkill}: ${path.relative(data.root, full).split(path.sep).join('/')}`); continue; }
+        if (item.isDirectory()) walk(full);
+        else if (item.isFile()) diskEntries.push(path.relative(data.root, full).split(path.sep).join('/'));
+        else errors.push(`non-regular entry in provider directory for ${ownerSkill}: ${path.relative(data.root, full).split(path.sep).join('/')}`);
+      }
+    }
+    walk(dir);
+    for (const entry of diskEntries) if (!data.entries.has(entry)) errors.push(`unregistered provider file: ${entry}`);
+    for (const entry of data.entries) if (!diskEntries.includes(entry) && !errors.some(error => error === `missing provider entry: ${entry}`)) errors.push(`provider entry is not a registered file under ${ownerSkill}: ${entry}`);
+  }
+  return errors;
 }
 
-function deriveCheckCommand(ctx) {
-  const verifyGate = path.join(__dirname, 'verify-gate.js');
-  if (!fs.existsSync(verifyGate)) return null;
-  return `node "${verifyGate}" --json`;
+function ownerRootsFrom(options = {}) {
+  if (Array.isArray(options.skillRoots)) return options.skillRoots;
+  return [{ id: 'harness-everything', root: options.ownerRoot || CORE_ROOT }];
+}
+
+function validateProviderManifest(manifest, options = {}) {
+  let value = manifest;
+  const errors = [];
+  if (value === undefined) {
+    try { value = JSON.parse(fs.readFileSync(options.manifestFile || MANIFEST_FILE, 'utf8')); }
+    catch (error) { return { ok: false, errors: [`cannot read provider manifest: ${error.message}`] }; }
+  }
+  errors.push(...providerManifestIssues(value, ownerRootsFrom(options)));
+  return { ok: errors.length === 0, errors };
+}
+
+function registeredProvider(slot) {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8'));
+  const validation = validateProviderManifest(manifest);
+  if (!validation.ok) throw new Error(validation.errors.join('; '));
+  const row = manifest.providers.find(provider => provider.slot === slot);
+  if (!row) throw new Error(`missing required provider slot: ${slot}`);
+  const ownerRoot = ownerRootsFrom().find(owner => owner.id === row.ownerSkill).root;
+  return require(path.join(ownerRoot, row.entry));
 }
 
 function deriveStageDefaults(stages, ctx = {}) {
-  const unavailable = [];
-  const derived = [];
-  const result = Array.isArray(stages) ? stages.map(stage => ({ ...stage })) : stages;
-  const plan = ctx.workflowPlan || ctx;
-  const verification = plan.verification || ctx.verification || {};
-  const strategy = plan.strategy ?? ctx.strategy;
-  const parallelism = plan.parallelism ?? ctx.parallelism;
-  const independent = verification.independent ?? ctx.verification?.independent;
-  const suggestedSkills = ctx.suggestedSkills ?? plan.suggestedSkills;
-
-  for (const [field, value, key] of [
-    ['strategy', strategy, 'strategy'],
-    ['parallelism', parallelism, 'parallelism'],
-    ['verification.independent', independent, 'verification.independent'],
-    ['suggestedSkills', suggestedSkills, 'suggestedSkills'],
-  ]) {
-    if (value === undefined || value === null || (field === 'suggestedSkills' && (!Array.isArray(value) || value.length === 0))) {
-      unavailable.push(unavailableItem(null, field));
-    } else derived.push({ stageId: null, field, source: 'workflow-run.json', key });
+  try {
+    const result = registeredProvider('stage.deriveDefaults').deriveDefaults(stages, ctx);
+    if (!result || typeof result !== 'object' || !Array.isArray(result.unavailable) || !Array.isArray(result.derived) || (result.stages !== null && !Array.isArray(result.stages))) throw new Error('malformed derivation provider result');
+    return result;
+  } catch (error) {
+    return { stages, unavailable: [], derived: [], errors: [{ stageId: null, field: 'provider.stage.deriveDefaults', message: error.message }] };
   }
-  if (!Array.isArray(result)) return { stages: result, unavailable, derived };
+}
 
-  // Keep derivation providers internal until #590 defines their manifest registration contract.
-  const providers = [
-    { field: 'stageId', source: 'stage-spec.js', key: 'ordinal', derive: (_stage, _ctx, index) => `stage-${index + 1}` },
-    { field: 'dependsOn', source: 'stage-spec.js', key: 'previous-stage', derive: (_stage, _ctx, index) => index === 0 ? [] : [result[index - 1].stageId] },
-    { field: 'checkCommand', source: 'verify-gate.js', key: '--json', derive: (_stage, context) => deriveCheckCommand(context) },
-    { field: 'optionalBindings', source: 'workflow-run.json', key: 'suggestedSkills', derive: (_stage, context) => {
-      const skills = context.suggestedSkills ?? context.workflowPlan?.suggestedSkills;
-      return Array.isArray(skills) && skills.length ? skills.map(skill => typeof skill === 'string' ? skill : skill.id).filter(Boolean) : null;
-    } },
-  ];
+function releaseProviderManifest({ skillRoots } = {}) {
+  const manifestFile = path.join(CORE_ROOT, 'providers.json');
+  let manifest;
+  try { manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8')); }
+  catch (error) { return { ok: false, errors: [`cannot read provider manifest: ${error.message}`] }; }
+  const roots = skillRoots || [{ id: 'harness-everything', root: CORE_ROOT }];
+  return { ...validateProviderManifest(manifest, { skillRoots: roots }), manifest };
+}
 
-  result.forEach((stage, index) => {
-    if (!stage || typeof stage !== 'object' || Array.isArray(stage)) return;
-    for (const provider of providers) {
-      const current = stage[provider.field];
-      if (current !== undefined && current !== null && !(typeof current === 'string' && !current.trim())) continue;
-      const value = provider.derive(stage, ctx, index);
-      if (value === undefined || value === null) continue;
-      stage[provider.field] = value;
-      derived.push({ stageId: stage.stageId || `stage-${index + 1}`, field: provider.field, source: provider.source, key: provider.key });
-    }
-    for (const field of REQUIRED_FIELDS) {
-      if (typeof stage[field] !== 'string' || !stage[field].trim()) unavailable.push(unavailableItem(stage.stageId || `stage-${index + 1}`, field));
-    }
-  });
-
-  if (independent === true && !result.some(stage => stage && stage.agent === 'fable-verifier')) {
-    const stageId = `stage-${result.length + 1}`;
-    result.push({
-      stageId,
-      agent: 'fable-verifier',
-      checkCommand: deriveCheckCommand(ctx),
-      writeSet: [],
-      dependsOn: result.map(stage => stage && stage.stageId).filter(Boolean),
-    });
-    derived.push({ stageId, field: 'stageId', source: 'stage-spec.js', key: 'ordinal' });
-    for (const field of ['agent', 'writeSet', 'dependsOn']) {
-      derived.push({ stageId, field, source: 'workflow-run.json', key: 'verification.independent' });
-    }
-    if (result[result.length - 1].checkCommand) derived.push({ stageId, field: 'checkCommand', source: 'verify-gate.js', key: '--json' });
-    for (const field of REQUIRED_FIELDS) {
-      const stage = result[result.length - 1];
-      if (typeof stage[field] !== 'string' || !stage[field].trim()) unavailable.push(unavailableItem(stageId, field));
-    }
+function compareWriteSet(input) {
+  try {
+    const result = registeredProvider('stage.writeSet.compare').compare(input);
+    if (!result || !['checked', 'mismatch', 'unavailable', 'error'].includes(result.status) ||
+        (['checked', 'mismatch'].includes(result.status) && !Array.isArray(result.paths)) ||
+        (result.status === 'unavailable' && typeof result.reason !== 'string') ||
+        (result.status === 'error' && typeof result.error !== 'string')) throw new Error('malformed write-set provider result');
+    return result;
+  } catch (error) {
+    return { status: 'error', error: error.message };
   }
-
-  return { stages: result, unavailable, derived };
 }
 
 function validateStageSpec(stages, ctx = {}) {
   const defaults = deriveStageDefaults(stages, ctx);
-  const errors = [];
+  const errors = [...(defaults.errors || [])];
   const input = defaults.stages;
   if (!Array.isArray(input)) {
     errors.push({ stageId: null, field: 'stages', message: 'stages must be an array' });
@@ -244,16 +289,18 @@ function validateStageSpec(stages, ctx = {}) {
 
 function sessionContext(sessionId) {
   if (!sessionId) return {};
-  for (const relative of ['../../scripts/lib/workspace.js', '../../../scripts/lib/workspace.js']) {
-    const file = path.resolve(__dirname, relative);
-    if (!fs.existsSync(file)) continue;
-    const workspace = require(file);
-    const identity = workspace.resolveWorkspaceIdentity({ cwd: process.env.HARNESS_WORKSPACE_ROOT || process.cwd(), session_id: sessionId });
-    const directory = String(identity.sessionId || sessionId).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 128) || 'default';
-    const workflowFile = path.join(identity.stateDir, 'state', 'sessions', directory, 'workflow-run.json');
-    if (fs.existsSync(workflowFile)) {
-      try { return JSON.parse(fs.readFileSync(workflowFile, 'utf8')); } catch (_) { return {}; }
-    }
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error(`Workspace runtime unavailable from Core artifact root (${location.reason || location.kind})`);
+  }
+  const file = path.join(location.root, 'scripts', 'lib', 'workspace.js');
+  if (!fs.existsSync(file)) throw new Error(`Workspace runtime unavailable from Core artifact root ${location.root}`);
+  const workspace = require(file);
+  const identity = workspace.resolveWorkspaceIdentity({ cwd: process.env.HARNESS_WORKSPACE_ROOT || process.cwd(), session_id: sessionId });
+  const directory = String(identity.sessionId || sessionId).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 128) || 'default';
+  const workflowFile = path.join(identity.stateDir, 'state', 'sessions', directory, 'workflow-run.json');
+  if (fs.existsSync(workflowFile)) {
+    try { return JSON.parse(fs.readFileSync(workflowFile, 'utf8')); } catch (_) { return {}; }
   }
   return {};
 }
@@ -288,4 +335,4 @@ if (require.main === module) {
   process.exitCode = result.status;
 }
 
-module.exports = { deriveStageDefaults, validateStageSpec };
+module.exports = { deriveStageDefaults, validateStageSpec, validateProviderManifest, releaseProviderManifest, compareWriteSet };

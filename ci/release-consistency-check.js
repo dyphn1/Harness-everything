@@ -8,7 +8,8 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { discoverSkills, extractCandidates, checkSkillReferences } = require('./reference-check');
+const { extractCandidates, checkSkillReferences } = require('./reference-check');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
 const root = path.resolve(__dirname, '..');
 const tagIndex = process.argv.indexOf('--tag');
@@ -72,16 +73,16 @@ function tagSkills() {
     .filter(name => name && !name.startsWith('.') && tagFiles(name).has(`${name}/SKILL.md`));
 }
 
-function currentFiles(scope) {
+function currentFiles(skillDir) {
   const result = new Set();
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.isFile()) result.add(path.relative(path.join(root, scope), full).replace(/\\/g, '/'));
+      else if (entry.isFile()) result.add(path.relative(skillDir, full).replace(/\\/g, '/'));
     }
   }
-  walk(path.join(root, scope));
+  walk(skillDir);
   return result;
 }
 
@@ -105,7 +106,13 @@ function main() {
     console.error(`Release tag ${tag} is unavailable: ${err.message.trim()}`);
     process.exit(2);
   }
-  const current = new Set(discoverSkills(root));
+  const inventory = getSkillInventory(root, { layout: 'source' });
+  if (!Array.isArray(inventory)) {
+    console.error(`Invalid source skill tree: ${inventory.errors.map(error => error.message).join('; ')}`);
+    process.exit(1);
+  }
+  const currentDirs = new Map(inventory.map(skill => [skill.id, path.join(root, skill.dir)]));
+  const current = new Set(currentDirs.keys());
   const comparison = compareSkillCatalogs(tagRoot, [...current]);
   console.log(`Release ${tag}: ${tagRoot.length} skill(s); current tree: ${current.size} skill(s).`);
   const additionsLine = formatAdditions(comparison.additions);
@@ -137,7 +144,7 @@ function main() {
   for (const skill of tagRoot) {
     const files = tagFiles(skill);
     const currentSkill = current.has(skill) ? skill : releaseRenames.get(skill);
-    const sourceFiles = currentSkill && current.has(currentSkill) ? currentFiles(currentSkill) : new Set();
+    const sourceFiles = currentSkill && current.has(currentSkill) ? currentFiles(currentDirs.get(currentSkill)) : new Set();
     const renameNote = currentSkill && currentSkill !== skill ? ` (renamed to ${currentSkill})` : '';
     console.log(`  ${skill}: ${files.size} file(s) in ${tag}; ${sourceFiles.size} file(s) in current source${renameNote}`);
   }

@@ -4,15 +4,9 @@
 // Wrap router output in JSON hookSpecificOutput.additionalContext. Codex
 // treats stdout beginning with "[" (including routing banners) as JSON-like.
 
-const fs = require('fs');
-const path = require('path');
 const { spawnSync } = require('child_process');
-
-// Packaged plugin layout first, then the canonical repository layout.
-const ROUTER = [
-  path.join(__dirname, '..', '..', 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
-  path.join(__dirname, '..', '..', 'harness-everything', 'scripts', 'kernel-router.js'),
-].find(file => fs.existsSync(file));
+const { resolveCoreScript } = require('./lib/binding-resolver');
+const ROUTER = resolveCoreScript('kernel-router.js');
 
 let input = '';
 let finished = false;

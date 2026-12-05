@@ -6,9 +6,10 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { skillPath, skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const SKILL_SCRIPTS = path.join(ROOT, 'harness-everything', 'scripts');
+const SKILL_SCRIPTS = skillPath('harness-everything', 'scripts');
 const DISPATCH = path.join(SKILL_SCRIPTS, 'dispatch.js');
 const PROFILES_PATH = path.join(SKILL_SCRIPTS, 'runner-profiles.json');
 const FIXTURE_DIR = path.join(__dirname, 'fixtures', '610-runner-profiles');
@@ -308,7 +309,7 @@ test('installed skill copy explains, lints, and completes dispatch through its b
   const dir = makeTempDir('610-installed-skill-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const skill = path.join(dir, 'harness-everything');
-  fs.cpSync(path.join(ROOT, 'harness-everything'), skill, { recursive: true });
+  fs.cpSync(skillDirOf('harness-everything'), skill, { recursive: true });
   const dispatch = path.join(skill, 'scripts', 'dispatch.js');
 
   for (const runner of ['codex', 'agy', 'opencode']) {

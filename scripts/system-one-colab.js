@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const { skillPath } = require('./system-one-skill-path');
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -9,7 +10,7 @@ const { spawnSync } = require('node:child_process');
 const { REPO, dataPath, writeJson, runNode, assertPrivateDataDir, parseFlags, flag, required } = require('./system-one-cycle/common');
 const { TASKS, fitLayerStage, successfulGuard, hasTrainerReport } = require('./system-one-cycle/train');
 const { validateVersion } = require('./system-one-cycle/package');
-const { PINS } = require('../harness-everything/scripts/system-one/install');
+const { PINS } = require(skillPath('harness-everything', 'scripts/system-one/install'));
 
 const DATA_FILES = [
   'training/v1/prompts.jsonl', 'training/v1/labels.jsonl', 'training/v1/labels-intent.jsonl',

@@ -3,10 +3,10 @@
 // decisions beside the untouched single-winner path.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createRequest, decide, decideIntents } = require('../harness-everything/scripts/system-one/contract');
-const { INTENT_OPTIONS } = require('../harness-everything/scripts/system-one/catalogs');
-const { gradeRelevance } = require('../harness-everything/scripts/system-one/evaluate');
-const { relevanceGates } = require('../harness-everything/scripts/system-one/evaluate');
+const { createRequest, decide, decideIntents } = require('../skills/workflow/harness-everything/scripts/system-one/contract');
+const { INTENT_OPTIONS } = require('../skills/workflow/harness-everything/scripts/system-one/catalogs');
+const { gradeRelevance } = require('../skills/workflow/harness-everything/scripts/system-one/evaluate');
+const { relevanceGates } = require('../skills/workflow/harness-everything/scripts/system-one/evaluate');
 
 const IDS = INTENT_OPTIONS.map(o => o.id);
 const request = createRequest('intent', 'fix the crash and add a test', INTENT_OPTIONS);

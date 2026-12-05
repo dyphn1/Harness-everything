@@ -16,6 +16,15 @@ function sha256File(filePath) {
 
 // 1. Manifest structure & schema
 const AGY_MANIFEST_PATH = path.join(PLUGIN, '.antigravity-plugin', 'plugin.json');
+const EXPECTED_SKILLS = [
+  'code-review', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
+  'fable-discipline', 'fable-mode', 'find-skills', 'git-commit', 'grill-me',
+  'grill-with-docs', 'harness-everything', 'improve-codebase-architecture',
+  'install-cognitive-os', 'multi-agent-workspace', 'repo-docs', 'rewrite-commits',
+  'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd',
+  'to-spec', 'to-tickets', 'todo-driven-workflow', 'using-git-worktrees',
+  'verification-loop', 'verify-before-claim', 'zoom-out',
+];
 assert.ok(fs.existsSync(AGY_MANIFEST_PATH), '.antigravity-plugin/plugin.json must exist');
 const agyManifest = JSON.parse(fs.readFileSync(AGY_MANIFEST_PATH, 'utf8'));
 
@@ -62,8 +71,8 @@ const packagedSkills = fs.readdirSync(path.join(PLUGIN, 'skills'), { withFileTyp
   .map(entry => entry.name)
   .sort();
 
-assert.strictEqual(expectedSkills.length, 28, 'canonical suite should contain 28 skills');
-assert.deepStrictEqual(packagedSkills, expectedSkills, 'AGY package must contain exactly the 28 canonical skills');
+assert.deepStrictEqual(expectedSkills, EXPECTED_SKILLS, 'Claude source manifest must list the independently expected canonical IDs');
+assert.deepStrictEqual(packagedSkills, expectedSkills, 'AGY package must contain exactly the independently expected canonical skills');
 
 for (const skillName of packagedSkills) {
   const skillFile = path.join(PLUGIN, 'skills', skillName, 'SKILL.md');
@@ -73,4 +82,4 @@ for (const skillName of packagedSkills) {
   assert.ok(content.includes('## DO NOT USE FOR:'), `${skillName} must contain ## DO NOT USE FOR:`);
 }
 
-console.log('Antigravity (AGY) plugin package verified: manifest, rules, hooks parity, and 28 canonical skills in lockstep.');
+console.log(`Antigravity (AGY) plugin package verified: manifest, rules, hooks parity, and ${expectedSkills.length} canonical skills in lockstep.`);

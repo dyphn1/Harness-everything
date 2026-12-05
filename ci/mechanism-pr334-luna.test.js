@@ -3,14 +3,9 @@
 const assert = require('assert');
 const path = require('path');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
-const { deriveDocFacts, deriveDocObligations } = require(path.join(
-  __dirname,
-  '..',
-  'harness-everything',
-  'scripts',
-  'doc-obligations.js'
-));
+const { deriveDocFacts, deriveDocObligations } = require(skillPath('to-spec', 'scripts', 'doc-obligations.js'));
 
 const TEST_PATH = 'ci/pr334-identity.test.js';
 

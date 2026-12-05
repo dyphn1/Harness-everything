@@ -6,6 +6,7 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 const USAGE = 'usage: node scan.js --root <repo> [--out <dir>] [--no-memory] [--memory <path>]... [--instructions <path>]... [--tracker <file.json>]... [--source local-store --destination harness|project] [--hide-ledger] [--home <dir>] [--json]';
 const HASH = /^[0-9a-f]{40}$/i;
@@ -1171,7 +1172,15 @@ function collectLocalStore(options, root) {
   const fallbackWorkspaceRef = workspaceRef(root);
   const emptyCounts = { workspaceRecords: 0, lessons: 0, occurrences: 0, candidates: 0, destinationMismatch: 0, unknownDestination: 0, malformed: 0, suppressedOccurrences: 0 };
   let store;
-  try { store = require(path.join(__dirname, '..', '..', 'hooks', 'scripts', 'lib', 'local-errors.js')); }
+  try {
+    const location = resolveSkillRoot(__filename);
+    if (location.kind !== 'source' || location.family !== 'learning' || location.id !== 'error-ledger-bootstrap') {
+      throw new Error('local error reader unavailable');
+    }
+    const expectedEntry = path.join(location.root, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'scan.js');
+    if (canonical(__filename) !== canonical(expectedEntry)) throw new Error('local error reader unavailable');
+    store = require(path.join(location.root, 'hooks/scripts/lib/local-errors.js'));
+  }
   catch (_) {
     const ledger = { status: 'unverified', reason: 'ledger-not-checked' };
     return {

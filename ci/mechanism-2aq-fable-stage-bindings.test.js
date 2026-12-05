@@ -8,6 +8,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const { skillPath } = require('./lib/skill-paths');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-fable-stage-bindings-'));
 const stateHome = path.join(tempRoot, 'state-home');
 const workspace = path.join(tempRoot, 'workspace');
@@ -18,13 +19,13 @@ fs.writeFileSync(path.join(workspace, 'tdd', 'SKILL.md'), '# TDD\n');
 fs.writeFileSync(path.join(workspace, 'docs', 'architecture.md'), '# Architecture\n');
 process.env.HARNESS_STATE_HOME = stateHome;
 
-const { prepareRun } = require(path.join(ROOT, 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+const { prepareRun } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
 const { getSessionDir } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'harness-state.js'));
 const controller = path.join(ROOT, 'hooks', 'scripts', 'workflow-disposition.js');
 const contractTest = path.join(ROOT, 'hooks', 'scripts', 'contract-test.js');
 const stopGate = path.join(ROOT, 'hooks', 'scripts', 'workflow-stop-gate.js');
 const workflowGate = path.join(ROOT, 'hooks', 'scripts', 'workflow-gate.js');
-const kernelRouter = path.join(ROOT, 'harness-everything', 'scripts', 'kernel-router.js');
+const kernelRouter = skillPath('harness-everything', 'scripts', 'kernel-router.js');
 const sessionId = 'issue297-fable-bindings';
 const workflowId = 'workflow-issue297-fable';
 const plan = { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } };
@@ -91,7 +92,7 @@ try {
     hook_event_name: 'UserPromptSubmit', session_id: sessionId, cwd: workspace,
     prompt: '<task-notification><task-id>issue297-stage-reminder</task-id><status>completed</status></task-notification>',
   });
-  check(notification.status === 0 && notification.stdout.includes('Active Fable stage: implement'), 'retained Fable notification shows the current stage');
+  check(notification.status === 0 && notification.stdout.includes('Active Fable stage: implement'), `retained Fable notification shows the current stage: ${notification.stderr || notification.stdout}`);
   check(notification.stdout.includes('tdd/SKILL.md') && notification.stdout.includes('docs/architecture.md'), 'retained Fable notification shows only current-stage bindings');
   check(!notification.stdout.includes('verification-loop/SKILL.md') && !notification.stdout.includes('ROUTER WORKFLOW PLAN (JSON)'),
     'retained Fable notification hides future bindings and avoids repeating the full plan');
@@ -130,7 +131,7 @@ try {
   const implementContract = readJson(contractFile);
   const sameFile = (left, right) => fs.realpathSync(left).toLowerCase() === fs.realpathSync(right).toLowerCase();
   check(implementContract.requiredBindings[0].availability === 'available' &&
-    sameFile(implementContract.requiredBindings[0].resolvedPath, path.join(ROOT, 'tdd', 'SKILL.md')),
+    sameFile(implementContract.requiredBindings[0].resolvedPath, skillPath('tdd', 'SKILL.md')),
     'packaged skill binding resolves to the installed Harness skill at run preparation');
   check(implementContract.optionalBindings[0].availability === 'available' &&
     sameFile(implementContract.optionalBindings[0].resolvedPath, path.join(workspace, 'docs', 'architecture.md')),

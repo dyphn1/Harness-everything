@@ -183,7 +183,7 @@ try {
   }
   const sessionId = 'workspace-fingerprint-limit';
   const payload = { session_id: sessionId, cwd: repo };
-  const routed = node('harness-everything/scripts/kernel-router.js', {
+  const routed = node('skills/workflow/harness-everything/scripts/kernel-router.js', {
     ...payload,
     prompt: 'Fix this checkout bug with a regression test',
   });

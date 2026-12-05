@@ -9,12 +9,13 @@ const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 const acorn = require('acorn');
 const walk = require('acorn-walk');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const REPORT_WRITER = path.join(ROOT, 'scripts', 'report-writer.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
-const PROMOTE = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'promote.js');
-const SCAN = path.join(ROOT, 'error-ledger-bootstrap', 'scripts', 'scan.js');
+const PROMOTE = skillPath('error-ledger-bootstrap', 'scripts', 'promote.js');
+const SCAN = skillPath('error-ledger-bootstrap', 'scripts', 'scan.js');
 const LARGE = 2n ** 60n;
 
 function canonical(file) {

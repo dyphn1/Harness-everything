@@ -14,9 +14,9 @@ class AttributionTest(unittest.TestCase):
         negatives = [
             'node workflow-disposition.js stage-binding --evidence "npm tdd:quality gate N/A (no package.json in workspace)"',
             'echo "npm run tdd:quality"',
-            'printf "%s" "node ./tdd/scripts/quality-gate.js"',
+            'printf "%s" "node ./skills/development/tdd/scripts/quality-gate.js"',
             '# npm run tdd:quality',
-            'cat tdd/scripts/quality-gate.js',
+            'cat skills/development/tdd/scripts/quality-gate.js',
             'node other.js --evidence "npm run tdd:quality"',
             'npm run other -- tdd:quality',
             'node -e "console.log(\'quality-gate.js\')"',
@@ -38,13 +38,13 @@ class AttributionTest(unittest.TestCase):
             'npm run tdd:quality -- evidence.json',
             'npm run test:tdd-quality',
             '  npm\t run  tdd:quality  ',
-            'node ./tdd/scripts/quality-gate.js evidence.json',
-            'node .harness/tdd/scripts/quality-gate.js evidence.json',
+            'node ./skills/development/tdd/scripts/quality-gate.js evidence.json',
+            'node .harness/skills/development/tdd/scripts/quality-gate.js evidence.json',
             'HARNESS_STATE_HOME=/tmp/state npm run tdd:quality',
             'env HARNESS_STATE_HOME=/tmp/state npm run tdd:quality',
             'command npm run tdd:quality',
             'bash -lc \'npm run tdd:quality -- evidence.json\'',
-            '/usr/bin/node --no-warnings ./tdd/scripts/quality-gate.js evidence.json',
+            '/usr/bin/node --no-warnings ./skills/development/tdd/scripts/quality-gate.js evidence.json',
 
         ]
         for command in negatives:
@@ -107,11 +107,11 @@ class AttributionTest(unittest.TestCase):
             self.assertEqual(row.get('tdd_quality_gate_name_matched_invocation', row.get('tdd_quality_gate_executed')),actual[key],key)
 
     def test_inventory_not_content(self):
-        for command in ['rg --files .harness','find .harness -name SKILL.md','ls .harness','wc -c .harness/fable-mode/SKILL.md']:
+        for command in ['rg --files .harness','find .harness -name SKILL.md','ls .harness','wc -c .harness/skills/workflow/fable-mode/SKILL.md']:
             self.assertFalse(audit.is_content_command(command),command)
 
     def test_completed_content_commands(self):
-        for command in ['cat .harness/fable-mode/SKILL.md',"sed -n '1,20p' .harness/tdd/SKILL.md",'rg core .harness/tdd/SKILL.md']:
+        for command in ['cat .harness/skills/workflow/fable-mode/SKILL.md',"sed -n '1,20p' .harness/skills/development/tdd/SKILL.md",'rg core .harness/skills/development/tdd/SKILL.md']:
             self.assertTrue(audit.is_content_command(command),command)
 
     def test_scalar_controller_output_is_not_a_contract(self):
@@ -137,10 +137,10 @@ class AttributionTest(unittest.TestCase):
                 'command':'node workflow-disposition.js start',
                 'aggregated_output':'{"activeStep":{"id":"verify"}}\n{"other":true}',
                 'exit_code':0}}, {'type':'item.completed','item':{'type':'command_execution',
-                'command':'cat .harness/verification-loop/SKILL.md',
+                'command':'cat .harness/skills/verification/verification-loop/SKILL.md',
                 'aggregated_output':'observed reference content','exit_code':0}}]
             (episode/'transcript.jsonl').write_text('\n'.join(map(json.dumps,events))+'\n')
-            row=audit.inspect_episode(episode, documents={'verification-loop/SKILL.md':'observed reference content'})
+            row=audit.inspect_episode(episode, documents={'skills/verification/verification-loop/SKILL.md':'observed reference content'})
             self.assertEqual(row['observed_reference_reads'][0]['active_step'],'verify')
 
 if __name__=='__main__':unittest.main()

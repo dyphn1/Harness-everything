@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { getSkillInventory } = require('./lib/skills');
 const {
   discoverSkills,
   extractCandidates,
@@ -29,6 +30,13 @@ function unwrapMarkdownDestination(value) {
   return target.startsWith('<') && target.endsWith('>') ? target.slice(1, -1) : target;
 }
 
+function canonicalSkillDir(root, skillName, layout = 'source') {
+  const inventory = getSkillInventory(root, { layout });
+  if (!Array.isArray(inventory)) throw new Error('invalid skill inventory: ' + inventory.errors.map(error => error.message).join('; '));
+  const skill = inventory.find(record => record.id === skillName || record.dir === skillName);
+  return skill ? path.join(root, skill.dir) : null;
+}
+
 function markdownLinkTargets(text) {
   const targets = [];
   for (const match of String(text || '').matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
@@ -39,7 +47,8 @@ function markdownLinkTargets(text) {
 }
 
 function harnessReachableReferenceFiles(root, skillName) {
-  const skillRoot = path.join(root, skillName);
+  const skillRoot = canonicalSkillDir(root, skillName);
+  if (!skillRoot) return new Set();
   const rootKey = path.resolve(skillRoot);
   const queue = ['SKILL.md'];
   const visited = new Set();
@@ -58,7 +67,8 @@ function harnessReachableReferenceFiles(root, skillName) {
     const docDir = path.dirname(full);
 
     for (const reference of extractCandidates(text)) {
-      const classified = classifyReference(root, skillName, reference);
+      const skillDir = path.relative(root, skillRoot).split(path.sep).join('/');
+      const classified = classifyReference(root, skillDir, reference);
       if (classified.status !== 'check' || !fs.existsSync(classified.target)) continue;
       const relToSkill = slash(path.relative(skillRoot, classified.target));
       if (!relToSkill.startsWith('../') && relToSkill !== '..') {
@@ -123,7 +133,9 @@ function classifyReportedLink(root, skillName, issue) {
   const targetPath = target.split('#', 1)[0];
   if (/^\.\.?(?:\/|$)/.test(targetPath)) {
     const repoRoot = path.resolve(root);
-    const sourceFile = path.resolve(repoRoot, skillName, source);
+    const skillRoot = canonicalSkillDir(repoRoot, skillName);
+    if (!skillRoot) return { category: 'local', issue: { ...issue, target } };
+    const sourceFile = path.resolve(skillRoot, source);
     const resolved = path.resolve(path.dirname(sourceFile), targetPath);
     const relative = path.relative(repoRoot, resolved);
     const insideRepo = relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
@@ -269,12 +281,17 @@ function printText(report) {
 }
 
 function runCanonicalWazaChecks(root, waza, spawn = spawnSync) {
+  const inventory = getSkillInventory(root, { layout: 'source' });
+  if (!Array.isArray(inventory)) throw new Error('invalid skill inventory: ' + inventory.errors.map(error => error.message).join('; '));
+  const skillsInSourceLayout = inventory;
   const skillNames = discoverSkills(root);
   const skills = [];
   let timestamp = null;
 
   for (const skillName of skillNames) {
-    const skillPath = path.join(root, skillName);
+    const record = skillsInSourceLayout.find(skill => skill.id === skillName);
+    if (!record) throw new Error('canonical skill is missing from inventory: ' + skillName);
+    const skillPath = path.join(root, record.dir);
     const result = spawn(waza, ['check', skillPath, '--format', 'json'], {
       cwd: root,
       encoding: 'utf8',
@@ -358,4 +375,5 @@ module.exports = {
   normalizeSkillReport,
   normalizeReport,
   runCanonicalWazaChecks,
+  canonicalSkillDir,
 };

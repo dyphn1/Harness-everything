@@ -19,8 +19,8 @@ process.env.HARNESS_STATE_HOME = stateHome;
 process.env.HOME = fakeHome;
 process.env.USERPROFILE = fakeHome;
 
-const kernel = path.join(ROOT, 'harness-everything/scripts/kernel-router.js');
-const tierRouter = path.join(ROOT, 'harness-everything/scripts/tier-router.js');
+const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+const tierRouter = path.join(ROOT, 'skills/workflow/harness-everything/scripts/tier-router.js');
 const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
 
 let failed = 0;
@@ -64,10 +64,11 @@ const missingRequirements = JSON.stringify([
   },
   { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'verification evidence is recorded' },
 ]);
-check(run(controller, [
+const missingPlan = run(controller, [
   'plan', '--session-id', missingSession, '--requirements-json', missingRequirements,
   '--strategy', 'iterative-single', '--evidence', 'behavior change then verification',
-], ROOT).status === 0, 'plan with a missing declared path is still recorded');
+], ROOT);
+check(missingPlan.status === 0, `plan with a missing declared path is still recorded: ${missingPlan.stderr || missingPlan.stdout}`);
 const obligationsFile = sessionFile(ROOT, missingSession, missingPayload, 'workflow-obligations.json');
 let state = readJson(obligationsFile);
 const missingBinding = state.requirements[0].requiredBindings.find(item => item.id === 'domain-reference');
@@ -98,8 +99,8 @@ check(run(controller, [
 const emptyWorkspace = fs.mkdtempSync(path.join(stateHome, 'empty-workspace-'));
 const canonicalResolver = require(path.join(ROOT, 'hooks/scripts/lib/binding-resolver.js'));
 const canonical = canonicalResolver.resolveBinding({ id: 'tdd', path: 'tdd/SKILL.md' }, emptyWorkspace);
-check(canonical.availability === 'available' && samePath(canonical.file, path.join(ROOT, 'tdd/SKILL.md')),
-  'repository/Claude plugin layout resolves tdd/SKILL.md at the package root');
+check(canonical.availability === 'available' && samePath(canonical.file, path.join(ROOT, 'skills/development/tdd/SKILL.md')),
+  'repository/Claude plugin layout resolves tdd through the source inventory');
 const codexResolverPath = path.join(ROOT, 'plugins/harness-everything/hooks/scripts/lib/binding-resolver.js');
 check(fs.existsSync(codexResolverPath), 'Codex plugin package ships the binding resolver');
 if (fs.existsSync(codexResolverPath)) {
@@ -141,7 +142,7 @@ check(run(controller, [
   '--disposition', 'loaded', '--evidence', 'claimed to read the architecture doc',
 ], emptyWorkspace).status !== 0, 'step flow cannot load the Harness copy as the workspace reference');
 
-const { prepareRun } = require(path.join(ROOT, 'fable-mode/scripts/workflow-plan-consumer.js'));
+const { prepareRun } = require(path.join(ROOT, 'skills/workflow/fable-mode/scripts/workflow-plan-consumer.js'));
 const stageRun = prepareRun({
   routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
   workspaceRoot: emptyWorkspace, runId: 'pr303-collision-stage', sessionId: 'pr303-collision-stage',

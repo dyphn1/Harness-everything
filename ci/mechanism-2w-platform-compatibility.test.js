@@ -192,7 +192,7 @@ try {
 // Get-Content has no explicit encoding, and resolves bare npm-family commands
 // to .ps1 shims before .cmd. The routing skill is the agent-facing boundary
 // that must prevent both failures before Harness itself starts.
-const canonicalHarnessSkill = fs.readFileSync(path.join(ROOT, 'harness-everything', 'SKILL.md'), 'utf8');
+const canonicalHarnessSkill = fs.readFileSync(path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'SKILL.md'), 'utf8');
 const packagedHarnessSkill = fs.readFileSync(path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'SKILL.md'), 'utf8');
 assert.match(canonicalHarnessSkill, /Windows PowerShell/);
 assert.match(canonicalHarnessSkill, /npx\.cmd/);

@@ -18,6 +18,23 @@ function plant(dir) {
   fs.writeFileSync(path.join(dir, 'keep.py'), 'print(1)\n');
 }
 
+function syncFixture() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-pk-sync-'));
+  for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin']) {
+    fs.cpSync(path.join(root, name), path.join(tmp, name), { recursive: true });
+  }
+  for (const name of ['scripts/installer.js', 'scripts/handoff-file.js', 'AGENTS.md', 'package.json']) {
+    fs.mkdirSync(path.dirname(path.join(tmp, name)), { recursive: true });
+    fs.copyFileSync(path.join(root, name), path.join(tmp, name));
+  }
+  const audit = path.join(tmp, 'contract-integrity/scripts/audit.js');
+  fs.writeFileSync(audit, fs.readFileSync(audit, 'utf8').replace(
+    "require('../../tdd/scripts/quality-gate')",
+    "require('../../skills/development/tdd/scripts/quality-gate')",
+  ));
+  return tmp;
+}
+
 test('PK-01 skills installer copy and submission file walk skip Python bytecode', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-pk-'));
   try {
@@ -34,25 +51,24 @@ test('PK-01 skills installer copy and submission file walk skip Python bytecode'
 });
 
 test('PK-02 plugin sync does not mirror bytecode from the canonical tree', () => {
-  const canonical = path.join(root, 'harness-everything', 'scripts', 'system-one');
+  const tmp = syncFixture();
+  const canonical = path.join(tmp, 'skills', 'workflow', 'harness-everything', 'scripts', 'system-one');
   const planted = [path.join(canonical, '__pycache__', 'cua_adapter.cpython-313.pyc'), path.join(canonical, 'stray.pyc')];
-  const hadCache = fs.existsSync(path.join(canonical, '__pycache__'));
   try {
     fs.mkdirSync(path.join(canonical, '__pycache__'), { recursive: true });
     for (const file of planted) fs.writeFileSync(file, 'bytecode');
-    const sync = spawnSync(process.execPath, [path.join(root, 'scripts', 'sync-openai-plugin.js')], { cwd: root, encoding: 'utf8' });
+    const sync = spawnSync(process.execPath, [path.join(root, 'scripts', 'sync-openai-plugin.js'), '--root', tmp], { cwd: root, encoding: 'utf8' });
     assert.equal(sync.status, 0, sync.stderr);
-    const mirror = path.join(root, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'system-one');
+    const mirror = path.join(tmp, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'system-one');
     assert.deepEqual(noise(filesUnder(mirror)), []);
     assert.equal(fs.existsSync(path.join(mirror, '__pycache__')), false);
   } finally {
-    for (const file of planted) fs.rmSync(file, { force: true });
-    if (!hadCache) fs.rmSync(path.join(canonical, '__pycache__'), { recursive: true, force: true });
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
 test('PK-03 Python tests do not write bytecode into the source tree', () => {
-  const canonical = path.join(root, 'harness-everything', 'scripts', 'system-one');
+  const canonical = path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'system-one');
   fs.rmSync(path.join(canonical, '__pycache__'), { recursive: true, force: true });
   const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
   const run = spawnSync(python, [path.join(__dirname, 'system-one-adapter-test.py')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '' } });

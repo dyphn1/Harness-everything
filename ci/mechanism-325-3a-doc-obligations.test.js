@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
 
-const modulePath = path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-obligations.js');
+const modulePath = path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-obligations.js');
 const fixtureDir = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 let deriveDocFacts;
 let deriveDocObligations;
@@ -429,7 +429,7 @@ checkCase('325-3a R7 historical-only ID: REQ-GRPH-013 exists only in the histori
 
 let lifecycle = null;
 try {
-  lifecycle = require(path.join(__dirname, '..', 'harness-everything', 'scripts', 'doc-lifecycle.js'));
+  lifecycle = require(path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts', 'doc-lifecycle.js'));
 } catch (error) {
   helper.check('325-3a R7 lifecycle module is available', false, error.message);
 }
@@ -746,11 +746,11 @@ const REGRESSION_PINS = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'regres
 const REGRESSION_LEGS = [
   {
     name: 'source',
-    scripts: path.join(__dirname, '..', 'harness-everything', 'scripts')
+    scripts: path.join(__dirname, '..', 'skills', 'documentation', 'to-spec', 'scripts')
   },
   {
     name: 'packaged',
-    scripts: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts')
+    scripts: path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')
   }
 ];
 

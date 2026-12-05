@@ -3,13 +3,12 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 function resolveAuditRuntime() {
-  const candidates = [
-    path.resolve(__dirname, '../../contract-integrity/scripts/audit.js'),
-    path.resolve(__dirname, '../../../contract-integrity/scripts/audit.js'),
-  ];
-  for (const candidate of candidates) {
+  const location = resolveSkillRoot(__filename);
+  if (location.kind === 'source' || location.kind === 'flat') {
+    const candidate = path.join(location.root, 'contract-integrity/scripts/audit.js');
     if (fs.existsSync(candidate)) return candidate;
   }
   throw new Error('contract-integrity audit runtime is not packaged with this verification-loop installation');

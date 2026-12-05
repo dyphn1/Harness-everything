@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillDir } = require('../../scripts/lib/skills');
 let raw = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', chunk => { raw += chunk; });
@@ -18,11 +19,34 @@ process.stdin.on('end', () => {
   };
   fs.appendFileSync(config.trace, JSON.stringify(record) + '\n');
   if (event !== 'UserPromptSubmit') return;
-  const result = spawnSync(process.execPath, [path.join(config.source, 'harness-everything/scripts/kernel-router.js')], {
+  const core = skillDir(config.source, 'harness-everything', { layout: 'source' });
+  if (core.status !== 'present') {
+    const detail = core.status === 'invalid' ? core.errors.map(error => error.message).join('; ') : 'canonical skill is absent';
+    fs.appendFileSync(config.routerTrace, `ERROR: ${detail}\n`);
+    console.error(`host-hook: cannot resolve canonical router from source ${config.source}: ${detail}`);
+    process.exitCode = 1;
+    return;
+  }
+  const router = path.join(core.dir, 'scripts', 'kernel-router.js');
+  if (!fs.existsSync(router)) {
+    const detail = `router is absent at ${path.relative(config.source, router)}`;
+    fs.appendFileSync(config.routerTrace, `ERROR: ${detail}\n`);
+    console.error(`host-hook: cannot resolve canonical router from source ${config.source}: ${detail}`);
+    process.exitCode = 1;
+    return;
+  }
+  const result = spawnSync(process.execPath, [router], {
     input: raw, encoding: 'utf8', cwd: process.cwd(), env: process.env,
   });
   fs.appendFileSync(config.routerTrace, result.stdout || '');
   if (result.stderr) fs.appendFileSync(config.routerTrace, result.stderr);
+  if (result.error || result.status !== 0) {
+    const detail = result.error ? result.error.message : `router exited ${result.status}`;
+    fs.appendFileSync(config.routerTrace, `\nERROR: ${detail}\n`);
+    console.error(`host-hook: canonical router failed for source ${config.source}: ${detail}`);
+    process.exitCode = 1;
+    return;
+  }
   let context = result.stdout || '';
   context += '\nEXPERIMENT REFERENCE TIMING: All files in .harness are identical in both arms. Preserve selected workflow, checks, permissions, bindings, status and labels.\n';
   if (config.arm === 'A') {

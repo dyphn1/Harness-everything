@@ -176,6 +176,82 @@ try {
     marketplaceManifest.sourcePluginSha256 === compat.treeHash(marketplaceSource) &&
     fs.readFileSync(path.join(marketplaceManifest.runtimeDir, 'hooks', 'marketplace-source-marker.txt'), 'utf8') === 'newer marketplace source\n',
     'compatibility runtime is copied from the verified installed marketplace source');
+
+  const unrelatedWorkspace = path.join(root, 'unrelated-workspace');
+  fs.mkdirSync(unrelatedWorkspace, { recursive: true });
+  const installedHooks = read(path.join(marketplaceHome, 'hooks.json'));
+  const promptHook = installedHooks.hooks.UserPromptSubmit
+    .flatMap(group => group.hooks || [])
+    .find(hook => hook.type === 'command' && hook.command?.includes('codex-user-prompt.js'));
+  const emittedCommand = process.platform === 'win32' ? promptHook?.commandWindows : promptHook?.command;
+  const commandMatch = emittedCommand && /^node "([^"]+codex-user-prompt\.js)"$/.exec(emittedCommand);
+  // Physical identity: macOS /var ↔ /private/var and Windows 8.3 aliases name the same root.
+  const physical = file => { try { return fs.realpathSync.native(file); } catch (_) { return path.resolve(file); } };
+  const samePath = (left, right) => typeof left === 'string' && typeof right === 'string' &&
+    (process.platform === 'win32'
+      ? physical(left).toLowerCase() === physical(right).toLowerCase()
+      : physical(left) === physical(right));
+  check(Boolean(commandMatch) && samePath(commandMatch[1], path.join(marketplaceManifest.runtimeDir, 'hooks', 'scripts', 'codex-user-prompt.js')),
+    'relocated install emits the prompt adapter from its fingerprinted runtime');
+  const isolatedHome = path.join(root, 'relocated-home');
+  const sessionId = 'relocated-b3-session';
+  const promptInput = JSON.stringify({
+    session_id: sessionId,
+    turn_id: 'relocated-b3-turn',
+    hook_event_name: 'UserPromptSubmit',
+    prompt: 'Add a regression test for this checkout.',
+    cwd: unrelatedWorkspace,
+  });
+  const promptEnv = { ...process.env, HOME: isolatedHome, CODEX_HOME: path.join(isolatedHome, '.codex'), HARNESS_STATE_HOME: path.join(isolatedHome, 'state') };
+  delete promptEnv.PLUGIN_ROOT;
+  delete promptEnv.CLAUDE_PLUGIN_ROOT;
+  const runPromptHook = () => spawnSync(process.execPath, [commandMatch?.[1] || ''], {
+    cwd: unrelatedWorkspace, env: promptEnv, input: promptInput, encoding: 'utf8', timeout: 30000,
+  });
+  const relocatedPrompt = runPromptHook();
+  check(relocatedPrompt.status === 0, 'relocated prompt adapter exits successfully', relocatedPrompt.stderr || String(relocatedPrompt.error));
+  let relocatedContext = '';
+  try { relocatedContext = JSON.parse(relocatedPrompt.stdout).hookSpecificOutput.additionalContext; } catch (_) {}
+  check(relocatedContext.includes('[Tier Routing Pre-check]') && relocatedContext.includes('HARNESS ROUTING CHECKPOINT'),
+    'relocated prompt adapter returns routing context without plugin-root environment variables', relocatedPrompt.stdout);
+  const runtimeResolver = path.join(marketplaceManifest.runtimeDir, 'hooks', 'scripts', 'lib', 'binding-resolver.js');
+  const identityProbe = spawnSync(process.execPath, ['-e', `
+    const resolver = require(${JSON.stringify(runtimeResolver)});
+    const artifact = resolver.selectedArtifact();
+    const identity = resolver.bindingIdentity({ id: 'review-guidance' });
+    process.stdout.write(JSON.stringify({ artifact, identity }));
+  `], { cwd: unrelatedWorkspace, env: promptEnv, encoding: 'utf8', timeout: 10000 });
+  let identity = null;
+  try { identity = JSON.parse(identityProbe.stdout); } catch (_) {}
+  const expectedRoot = fs.realpathSync.native(marketplaceManifest.runtimeDir);
+  const expectedEntry = path.join(marketplaceManifest.runtimeDir, 'skills', 'harness-everything', 'references', 'triage-and-tiers.md');
+  check(identityProbe.status === 0 && samePath(identity?.artifact?.root, marketplaceManifest.runtimeDir) &&
+    identity?.artifact?.layout === 'flat' && identity?.identity?.artifactRoot === expectedRoot &&
+    identity?.identity?.entry === 'skills/harness-everything/references/triage-and-tiers.md' &&
+    identity?.identity?.sha256 === require('crypto').createHash('sha256').update(fs.readFileSync(expectedEntry)).digest('hex'),
+    'binding identity records the relocated selected root, flat entry, and copied artifact digest', identityProbe.stderr || identityProbe.stdout);
+  const workflowFile = path.join(isolatedHome, 'state', 'workspaces');
+  function findWorkflowRecord(directory) {
+    if (!fs.existsSync(directory)) return null;
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        const found = findWorkflowRecord(file);
+        if (found) return found;
+      } else if (entry.name === 'workflow-run.json') return file;
+    }
+    return null;
+  }
+  const workflowPath = findWorkflowRecord(workflowFile);
+  const workflow = workflowPath && read(workflowPath);
+  check(workflow?.sessionId === sessionId && workflow?.workflowId && relocatedContext.includes(workflow.workflowId),
+    'routing context is correlated with the persisted workflow record', workflowPath || 'workflow-run.json missing');
+  fs.rmSync(path.join(marketplaceManifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'kernel-router.js'));
+  const damagedPrompt = runPromptHook();
+  check(damagedPrompt.status === 0 && damagedPrompt.stdout.trim() === '',
+    'missing router in the selected runtime does not fall back to the readable marketplace source', damagedPrompt.stderr || damagedPrompt.stdout);
+  fs.copyFileSync(path.join(marketplaceSource, 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
+    path.join(marketplaceManifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'kernel-router.js'));
   compat.uninstall({ codexHome: marketplaceHome });
 
   const duplicateHome = path.join(root, 'duplicate-codex');

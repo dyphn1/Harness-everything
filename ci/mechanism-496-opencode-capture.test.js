@@ -114,7 +114,7 @@ function packagePlugin(name, { includeLocalErrors = true } = {}) {
   fs.mkdirSync(pluginDir, { recursive: true });
   fs.copyFileSync(PLUGIN, path.join(pluginDir, 'harness-enforcement.mjs'));
   const files = [
-    'harness-everything/scripts/kernel-router.js',
+    'skills/workflow/harness-everything/scripts/kernel-router.js',
     'hooks/scripts/lib/observations.js',
     'hooks/scripts/lib/ledger-match.js',
     'hooks/scripts/lib/harness-state.js',

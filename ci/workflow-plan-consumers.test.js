@@ -15,15 +15,16 @@ fs.mkdirSync(workspace, { recursive: true });
 fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
 process.env.HARNESS_STATE_HOME = stateHome;
 
-const { buildRouterContract } = require(path.join(ROOT, 'harness-everything', 'scripts', 'router-contract.js'));
+const { buildRouterContract } = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'router-contract.js'));
 const {
   derivePlanId,
   getWorkspaceStateRoot,
   prepareRun,
   validateStageGraph,
-} = require(path.join(ROOT, 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
-const { activeStageBindings } = require(path.join(ROOT, 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
-const { consumeWorkspacePlan } = require(path.join(ROOT, 'multi-agent-workspace', 'scripts', 'consume-workflow-plan.js'));
+} = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+const { activeStageBindings } = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+const { consumeWorkspacePlan } = require(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'scripts', 'consume-workflow-plan.js'));
+const { resolveBinding, bindingIdentity } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'));
 const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'fable-contracts.js'));
 
 let failed = 0;
@@ -71,7 +72,7 @@ const parallelStages = [
   {
     stageId: 'security', goal: 'read security state', agent: 'fable-worker-sonnet', task: 'audit security',
     inputs: [], expectedOutputs: ['security notes'], outputPath: null, dependsOn: [], writeSet: [],
-    requiredBindings: ['unknown-security-check'],
+    requiredBindings: [{ id: 'tdd', path: 'tdd/SKILL.md' }],
     checkCommand: 'node --test security.test.js', passCondition: 'exit 0',
   },
   {
@@ -101,8 +102,8 @@ check(fs.existsSync(path.join(runA.runRoot, 'contracts', 'security.json')), 'run
 check(fs.existsSync(path.join(runA.runRoot, 'contracts', 'synthesis.json')), 'downstream stage has its own contract');
 const initialActiveStages = activeStageBindings(runA.runRoot);
 check(initialActiveStages.map(stage => stage.stageId).join(',') === 'security,architecture', 'only dependency-ready Fable stages expose bindings');
-check(initialActiveStages[0].requiredBindings[0].path === null &&
-  initialActiveStages[0].requiredBindings[0].status === 'pending', 'unknown required binding remains visible and unresolved');
+check(initialActiveStages[0].requiredBindings[0].path === 'tdd/SKILL.md' &&
+  initialActiveStages[0].requiredBindings[0].status === 'pending', 'active required binding remains visible and unresolved');
 check(initialActiveStages[1].optionalBindings[0].path === 'docs/architecture.md' &&
   initialActiveStages[1].optionalBindings[0].status === 'pending', 'active optional reference path appears only on its ready stage');
 check(!JSON.stringify(initialActiveStages).includes('verification-loop/SKILL.md'), 'future-stage binding paths stay hidden until dependencies pass');
@@ -117,7 +118,21 @@ check(!unresolvedDependencies.some(stage => stage.stageId === 'synthesis'), 'a s
 for (const stageId of ['security', 'architecture']) {
   const file = path.join(runA.runRoot, 'contracts', `${stageId}.json`);
   const contract = JSON.parse(fs.readFileSync(file, 'utf8'));
-  for (const binding of [...contract.requiredBindings, ...contract.optionalBindings]) binding.status = 'loaded';
+  for (const binding of contract.requiredBindings) {
+    const resolution = resolveBinding(binding, workspace);
+    binding.status = 'loaded';
+    binding.availability = resolution.availability;
+    binding.resolvedPath = resolution.file;
+  }
+  for (const binding of contract.optionalBindings) binding.status = 'not-needed';
+  fs.writeFileSync(file, JSON.stringify(contract));
+}
+check(!activeStageBindings(runA.runRoot).some(stage => stage.stageId === 'synthesis'),
+  'a loaded path-only TDD record leaves synthesis inactive');
+for (const stageId of ['security', 'architecture']) {
+  const file = path.join(runA.runRoot, 'contracts', `${stageId}.json`);
+  const contract = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const binding of contract.requiredBindings) binding.identity = bindingIdentity(binding, workspace);
   fs.writeFileSync(file, JSON.stringify(contract));
 }
 const nextActiveStages = activeStageBindings(runA.runRoot);
@@ -322,9 +337,9 @@ fs.writeFileSync(path.join(gitWorkspace, 'docs', 'oops.txt'), 'unexpected\n');
 const outOfScope = runScope('PostToolUse');
 check(outOfScope.status === 0 && /OUT-OF-SCOPE/.test(outOfScope.stderr), 'undeclared worker edit is reported without blocking');
 
-const contractDoc = fs.readFileSync(path.join(ROOT, 'fable-mode', 'CONTRACT-FORMAT.md'), 'utf8');
-const orchestratorDoc = fs.readFileSync(path.join(ROOT, 'fable-mode', 'agents', 'fable-orchestrator.md'), 'utf8');
-const workspaceDoc = fs.readFileSync(path.join(ROOT, 'multi-agent-workspace', 'references', 'orchestration.md'), 'utf8');
+const contractDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/fable-mode', 'CONTRACT-FORMAT.md'), 'utf8');
+const orchestratorDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/fable-mode', 'agents', 'fable-orchestrator.md'), 'utf8');
+const workspaceDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'references', 'orchestration.md'), 'utf8');
 check(contractDoc.includes('dependsOn') && contractDoc.includes('writeSet'), 'Fable contract documentation requires dependency/write-set declarations');
 check(orchestratorDoc.includes('workflow-plan-consumer.js') && orchestratorDoc.includes('planId'), 'Fable orchestrator consumes structured plan and correlation ids');
 check(workspaceDoc.includes('does not decide whether a task deserves multiple agents'), 'workspace no longer independently chooses topology from task size');

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
 const manifest = JSON.parse(fs.readFileSync(path.join(helper.root, 'hooks/hooks.json'), 'utf8'));
 const retiredIds = new Set([
@@ -61,7 +62,7 @@ const note = 'agent-authored recovery note\n';
 helper.writeState('rule-of-3-state.json', oldState);
 fs.writeFileSync(reportFile, note, 'utf8');
 helper.writeState('subagent-scope-state.json', { old: true });
-const bootstrap = spawnSync(process.execPath, [path.join(helper.root, 'harness-everything/scripts/bootstrap.js')], {
+const bootstrap = spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/bootstrap.js')], {
   cwd: helper.root,
   input: JSON.stringify({ hook_event_name: 'SessionStart', cwd: helper.root, session_id: helper.SESSION_ID }),
   encoding: 'utf8',

@@ -9,20 +9,60 @@
 const path = require('path');
 const fs = require('fs');
 
-const projectRoot = path.resolve(__dirname, '..', '..');
 let hasErrors = false;
-
-let pkgName = null;
+const repoRequired = process.argv.includes('--repo-required');
+let resolveSkillRoot;
 try {
-  pkgName = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8')).name;
-} catch (e) {}
-if (pkgName !== 'harness-everything') {
-  console.log('self-regression.js validates the Harness-everything repo\'s own CI; this workspace is not that repo, so there is nothing to check here. Skipping.');
+  ({ resolveSkillRoot } = require('./lib/skill-root'));
+} catch (error) {
+  console.error(`self-regression: skill-root helper is unavailable: ${error.message}`);
+  process.exit(1);
+}
+
+const location = resolveSkillRoot(__filename);
+if (location.kind === 'invalid') {
+  console.error(`self-regression: cannot identify a valid skill installation: ${location.reason}`);
+  process.exit(1);
+}
+if (location.kind !== 'source') {
+  if (repoRequired) {
+    console.error(`self-regression: repo-required mode needs a marked source checkout; found ${location.kind}`);
+    process.exit(1);
+  }
+  console.log('self-regression: repo CI was not run (this is a standalone or packaged skill installation).');
   process.exit(0);
 }
 
-// This development-only helper is absent from installed skill packages.
-const { spawnTestNode } = require('../../ci/lib/isolated-test-process');
+const projectRoot = location.root;
+let packageJson;
+try {
+  packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+} catch (error) {
+  console.error(`self-regression: source checkout package metadata is missing or invalid: ${error.message}`);
+  process.exit(1);
+}
+if (!packageJson || packageJson.name !== 'harness-everything') {
+  console.error(`self-regression: source checkout package metadata has unexpected name ${JSON.stringify(packageJson.name)}`);
+  process.exit(1);
+}
+
+const testHarness = path.join(projectRoot, 'ci/lib/isolated-test-process.js');
+if (!fs.existsSync(testHarness)) {
+  console.error(`self-regression: required test harness is missing: ${testHarness}`);
+  process.exit(1);
+}
+let spawnTestNode;
+try {
+  ({ spawnTestNode } = require(testHarness));
+} catch (error) {
+  console.error(`self-regression: required test harness could not be loaded: ${error.message}`);
+  process.exit(1);
+}
+if (typeof spawnTestNode !== 'function') {
+  console.error(`self-regression: required test harness has no spawnTestNode export: ${testHarness}`);
+  process.exit(1);
+}
+const { getSkillInventory } = require(path.join(projectRoot, 'scripts/lib/skills.js'));
 
 console.log('=================================================');
 console.log('     Harness OS - Self-Regression Test Suite     ');
@@ -44,7 +84,12 @@ function runNode(label, script, args = [], options = {}) {
 }
 
 console.log('\n[Phase 1] Static Syntax Check...');
-const foldersToScan = ['harness-everything', 'hooks', 'environment-detection', 'self-evolve', 'telemetry', 'contract-integrity', 'ci', 'eval-harness', 'scripts', 'bin', 'to-spec', 'to-tickets', 'find-skills', 'fable-mode', 'multi-agent-workspace'];
+const inventory = getSkillInventory(projectRoot, { layout: 'source' });
+if (!Array.isArray(inventory)) {
+  console.error(`self-regression: canonical skill inventory is invalid: ${inventory.errors.map(error => error.message).join('; ')}`);
+  process.exit(1);
+}
+const foldersToScan = ['hooks', 'ci', 'scripts', 'bin', 'opencode-plugin', ...inventory.map(skill => skill.dir)];
 const jsFiles = [];
 function walkDir(dir) {
   if (!fs.existsSync(dir)) return;

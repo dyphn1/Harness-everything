@@ -1,4 +1,5 @@
 'use strict';
+const { skillPath } = require('../ci/lib/skill-paths');
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,10 +14,10 @@ const { runGuarded, processTreeRssMb, trainCycle, fitLayerStage, validateFitStag
 const { buildVersion, trainerCatalogs, digest } = require('../scripts/system-one-cycle/package');
 const { evaluateCycle, verifyLayerPair } = require('../scripts/system-one-cycle/evaluate');
 const { calibrate } = require('../scripts/system-one-calibrate');
-const install = require('../harness-everything/scripts/system-one/install');
-const provider = require('../harness-everything/scripts/system-one/provider');
-const router = require('../harness-everything/scripts/system-one/router');
-const { CATALOGS } = require('../harness-everything/scripts/system-one/catalogs');
+const install = require(skillPath('harness-everything', 'scripts/system-one/install'));
+const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
+const router = require(skillPath('harness-everything', 'scripts/system-one/router'));
+const { CATALOGS } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
 
 const root = fs.realpathSync.native(path.resolve(__dirname, '..'));
 const cycleCli = path.join(root, 'scripts', 'system-one-cycle.js');

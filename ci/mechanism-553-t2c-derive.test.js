@@ -8,13 +8,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const helper = require('./test-helper');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const FIXTURE_DIR = path.join(__dirname, 'fixtures', '553-t2c', 'derived-regenerate-must');
 const VIEW = 'docs/governed-index.md';
 const LEGS = [
-  { name: 'source', modulePath: path.join(ROOT, 'harness-everything', 'scripts', 'doc-obligations.js') },
-  { name: 'packaged', modulePath: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'doc-obligations.js') },
+  { name: 'source', modulePath: skillPath('to-spec', 'scripts', 'doc-obligations.js') },
+  { name: 'packaged', modulePath: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-obligations.js') },
 ];
 
 function readTree(root) {

@@ -1,11 +1,19 @@
 #!/usr/bin/env node
 const fs = require('fs');
 const path = require('path');
+const { resolveSkillRoot } = require('./lib/skill-root');
 const {
   buildRouterContract,
   writeRouterContract,
 } = require('./router-contract');
-const { getHarnessRoot, requireWorkspace } = require('./runtime-paths');
+
+function coreRuntimeRoot() {
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error(`Core runtime unavailable (${location.reason || location.kind})`);
+  }
+  return location.root;
+}
 
 const DEFAULT_ROUTING_CONFIG = {
   tiers: { tier3: [], tier2: [] },
@@ -353,8 +361,9 @@ function plannerInputsFromContext(context, promptLower) {
 // active. Discovery is advisory and never breaks routing.
 function matchGeneratedSkillIds(promptLower, context) {
   try {
-    const generated = require(path.join(getHarnessRoot(), 'scripts', 'lib', 'generated-skills.js'));
-    const { getWorkspaceRoot } = requireWorkspace();
+    const root = coreRuntimeRoot();
+    const generated = require(path.join(root, 'scripts', 'lib', 'generated-skills.js'));
+    const { getWorkspaceRoot } = require(path.join(root, 'scripts', 'lib', 'workspace.js'));
     const skills = generated.readGeneratedSkills(getWorkspaceRoot(context));
     return { registered: skills.size, matched: generated.matchGeneratedSkills(promptLower, skills) };
   } catch (_) {

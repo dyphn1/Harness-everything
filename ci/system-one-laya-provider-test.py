@@ -9,12 +9,15 @@ import hashlib
 import importlib.util
 import json
 import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in the source tree that packaging copies
-path = Path(__file__).resolve().parents[1] / 'harness-everything/scripts/system-one/laya_adapter.py'
+ROOT = Path(__file__).resolve().parents[1]
+PATH_HELPER = ROOT / 'scripts' / 'system-one-skill-path.js'
+path = Path(subprocess.check_output(['node', str(PATH_HELPER), 'scripts/system-one/laya_adapter.py'], text=True).strip())
 spec = importlib.util.spec_from_file_location('laya_adapter', path)
 laya_adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(laya_adapter)

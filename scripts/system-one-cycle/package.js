@@ -1,4 +1,5 @@
 'use strict';
+const { skillPath } = require('../system-one-skill-path');
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -6,7 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { REPO, dataPath, writeJson, assertPrivateDataDir } = require('./common');
 const { TASKS, validateFitStage } = require('./train');
-const { validVersion, validateVersionManifest } = require('../../harness-everything/scripts/system-one/manifest');
+const { validVersion, validateVersionManifest } = require(skillPath('harness-everything', 'scripts/system-one/manifest'));
 
 function trainerCatalogs() {
   const trainer = path.join(REPO, 'scripts', 'system-one-train.py');

@@ -22,11 +22,14 @@ const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { extractAgentTrace } = require('../behavioral-evals/run');
+const { getSkillInventory } = require('../scripts/lib/skills');
 
 const ROOT = path.resolve(__dirname, '..');
 const CASES_DIR = path.join(__dirname, 'ab-test-cases');
 const RESULTS_DIR = path.join(ROOT, 'benchmarks');
-const SKILLS_DIR = path.join(ROOT);
+const SKILLS = getSkillInventory(ROOT, { layout: 'source' });
+if (!Array.isArray(SKILLS)) throw new Error(`Invalid canonical skill inventory: ${SKILLS.errors.map(error => error.message).join('; ')}`);
+const SKILL_DIRS = new Map(SKILLS.map(skill => [skill.id, path.join(ROOT, skill.dir)]));
 
 // ---------------------------------------------------------------------------
 // YAML parser (reuse pattern from behavioral-evals/run.js)
@@ -141,7 +144,7 @@ function validateCase(c) {
     }
   }
   // Check skill file exists
-  const skillPath = path.join(SKILLS_DIR, c.skill, 'SKILL.md');
+  const skillPath = path.join(SKILL_DIRS.get(c.skill) || ROOT, 'SKILL.md');
   if (!fs.existsSync(skillPath)) errors.push(`skill file not found: ${skillPath}`);
   return errors;
 }
@@ -293,7 +296,7 @@ function wilsonInterval(successes, total) {
 function runCase(c, engine, engineVersion) {
   console.log(`\n=== ${c.id}: ${c.name} ===`);
   console.log(`Skill: ${c.skill}`);
-  const skillContent = fs.readFileSync(path.join(SKILLS_DIR, c.skill, 'SKILL.md'), 'utf8');
+  const skillContent = fs.readFileSync(path.join(SKILL_DIRS.get(c.skill), 'SKILL.md'), 'utf8');
   const rubric = normalizedRubric(c);
   const model = process.env.AB_TEST_MODEL || 'openai/gpt-5-mini';
   const provenance = {

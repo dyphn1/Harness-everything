@@ -17,10 +17,10 @@ policy, method })`. For this trial `method` is `isolation`, and `sources` is the
 capture source text supplied by the caller. The checker does not read source files itself. The
 mechanism suite loads and checks each pair independently:
 
-- canonical: `harness-everything/scripts/doc-evidence.js` and
-  `harness-everything/scripts/doc-evidence-capture.js`;
-- packaged: `plugins/harness-everything/skills/harness-everything/scripts/doc-evidence.js` and
-  `plugins/harness-everything/skills/harness-everything/scripts/doc-evidence-capture.js`.
+- canonical: `skills/documentation/to-spec/scripts/doc-evidence.js` and
+  `skills/documentation/to-spec/scripts/doc-evidence-capture.js`;
+- packaged: `plugins/harness-everything/skills/to-spec/scripts/doc-evidence.js` and
+  `plugins/harness-everything/skills/to-spec/scripts/doc-evidence-capture.js`.
 
 In the restricted VM, the evaluator's relative capture import resolves to the exact supplied
 capture text. The capture module may import only the declared `crypto` builtin. The policy at

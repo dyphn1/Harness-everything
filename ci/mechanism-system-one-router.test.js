@@ -1,9 +1,10 @@
 'use strict';
+const { skillPath } = require('../ci/lib/skill-paths');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const { selectTier, TIER_OPTIONS } = require('../harness-everything/scripts/system-one/router');
+const { selectTier, TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/system-one/router'));
 const root = path.resolve(__dirname, '..');
 function scorer(id = 'tier2', domain = 'harness-routing-v1') {
   return req => ({ status: 'scored', response: { schemaVersion: 1, requestHash: req.requestHash, catalogHash: req.catalogHash,
@@ -36,7 +37,7 @@ test('S1-R02 explicit precedence, abstention and every failure leave fallback in
   assert.equal(selectTier({ ...input, prompt: '' }, env, scorer()).diagnostic.reason, 'invalid-request');
 });
 test('S1-R03 real CLI/kernel off parity and shadow failure repeated', () => {
-  const script = path.join(root, 'harness-everything/scripts/kernel-router-core.js');
+  const script = skillPath('harness-everything', 'scripts/kernel-router-core.js');
   const run = mode => spawnSync(process.execPath, [script, 'deploy to production'], { cwd: root, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_MODE: mode, HARNESS_SYSTEM_ONE_CONFIG: '' } });
   const off = run('off'); assert.equal(off.status, 0);
   const baseline = run(''); assert.equal(off.stdout, baseline.stdout);
@@ -48,12 +49,12 @@ test('S1-R03 real CLI/kernel off parity and shadow failure repeated', () => {
   assert.equal(parse(one.stdout).actionGate.required, true);
 });
 test('S1-R04 integrated accepted route preserves policy and explicit model choice', () => {
-  const provider = require('../harness-everything/scripts/system-one/provider');
+  const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
   const original = provider.score; const log = console.log; const env = process.env.HARNESS_SYSTEM_ONE_MODE;
   try {
     process.env.HARNESS_SYSTEM_ONE_MODE = 'prefer'; console.log = () => {};
     provider.score = scorer('tier1');
-    const { run } = require('../harness-everything/scripts/tier-router');
+    const { run } = require(skillPath('harness-everything', 'scripts/tier-router'));
     const risky = run('deploy to production; save lesson to memory');
     assert.equal(risky.workflowPlan.actionGate.required, true);
     assert.notEqual(risky.workflowPlan.memory.write, 'none');
@@ -80,11 +81,11 @@ test('S1-R05 structural floor: a scorer can raise but never lower a deterministi
   assert.equal(selectTier({ ...multi, floor: null }, env, scorer('tier1')).tier, 'Tier 1 (Trivial)');
   assert.equal(selectTier({ ...multi, floor: 'tier9' }, env, () => { throw new Error('must not invoke'); }).diagnostic.reason, 'invalid-request');
 
-  const provider = require('../harness-everything/scripts/system-one/provider');
+  const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
   const original = provider.score; const log = console.log; const mode = process.env.HARNESS_SYSTEM_ONE_MODE;
   try {
     console.log = () => {};
-    const { run } = require('../harness-everything/scripts/tier-router');
+    const { run } = require(skillPath('harness-everything', 'scripts/tier-router'));
     for (const prompt of ['audit every skill in the repository', 'Refactor the parser. Then update the tests and also the docs. Finally rerun CI.']) {
       process.env.HARNESS_SYSTEM_ONE_MODE = 'off';
       const lexical = run(prompt).workflowPlan;
@@ -113,8 +114,8 @@ test('S1-R07 a scored result with calibrated acceptance thresholds decides with 
   assert.equal(selectTier(input, env, soft({ minConfidence: 0.6, minMargin: 0.7 })).diagnostic.reason, 'low-margin');
 });
 test('S1-R06 prescoreTier: off loads nothing; a matching request reuses the async result; mismatch and failure keep sync semantics', async () => {
-  const { prescoreTier } = require('../harness-everything/scripts/system-one/router');
-  const provider = require('../harness-everything/scripts/system-one/provider');
+  const { prescoreTier } = require(skillPath('harness-everything', 'scripts/system-one/router'));
+  const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
   const forbidden = () => { throw new Error('must not invoke'); };
   for (const env of [{}, { HARNESS_SYSTEM_ONE_MODE: 'off' }, { HARNESS_SYSTEM_ONE_MODE: 'bogus' }]) assert.equal(await prescoreTier('實作功能', env, forbidden), null);
   assert.equal(await prescoreTier('', { HARNESS_SYSTEM_ONE_MODE: 'shadow' }, forbidden), null);

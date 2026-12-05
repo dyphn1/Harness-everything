@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/harness-everything/scripts/bootstrap.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/workflow/harness-everything/scripts/bootstrap.js\""
           }
         ],
         "description": "Bootstrap Harness Skills OS on session start",
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/harness-everything/scripts/kernel-router.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/workflow/harness-everything/scripts/kernel-router.js\""
           }
         ],
         "description": "Establish Harness routing invariants and an active workflow execution contract before host/domain skill selection",

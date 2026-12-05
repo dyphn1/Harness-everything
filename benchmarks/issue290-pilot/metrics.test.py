@@ -13,12 +13,12 @@ from reporting import paired_rows, summarize_groups
 
 class ReadMetricTest(unittest.TestCase):
     def setUp(self):
-        self.path = 'find-skills/SKILL.md'
+        self.path = 'skills/skill-authoring/find-skills/SKILL.md'
         self.content = '# A sufficiently distinctive reference title\nA second sufficiently distinctive line of reference text.\n'
         self.documents = {self.path: self.content}
 
     def test_compound_both_orders_separate_mixed_output(self):
-        for command in ('cat .harness/find-skills/SKILL.md && ls', 'ls && cat .harness/find-skills/SKILL.md'):
+        for command in ('cat .harness/skills/skill-authoring/find-skills/SKILL.md && ls', 'ls && cat .harness/skills/skill-authoring/find-skills/SKILL.md'):
             with self.subTest(command=command):
                 row = observed_read(command, self.content+'inventory\n', self.documents)
                 self.assertEqual(row['returned_bytes'], len(self.content.encode()))
@@ -26,26 +26,26 @@ class ReadMetricTest(unittest.TestCase):
                 self.assertEqual(row['filesystem_access_candidates'], 1)
 
     def test_transformed_output_is_not_content(self):
-        row = observed_read('cat .harness/find-skills/SKILL.md | wc -l', '2\n', self.documents)
+        row = observed_read('cat .harness/skills/skill-authoring/find-skills/SKILL.md | wc -l', '2\n', self.documents)
         self.assertEqual(row['returned_bytes'], 0)
         self.assertEqual(row['uncertain_or_mixed_output_bytes'], 2)
 
     def test_partial_content_counts_only_matched_lines(self):
         partial = self.content.splitlines(keepends=True)[0]
-        row = observed_read("sed -n '1p' .harness/find-skills/SKILL.md", partial, self.documents)
+        row = observed_read("sed -n '1p' .harness/skills/skill-authoring/find-skills/SKILL.md", partial, self.documents)
         self.assertEqual(row['returned_bytes'], len(partial.encode()))
         self.assertEqual(row['matched_content'][0]['kind'], 'partial-content')
 
     def test_powershell_paths_and_alias(self):
-        for command in (r'Get-Content .harness\find-skills\SKILL.md', r'gc -Raw .harness\find-skills\SKILL.md'):
+        for command in (r'Get-Content .harness\skills\skill-authoring\find-skills\SKILL.md', r'gc -Raw .harness\skills\skill-authoring\find-skills\SKILL.md'):
             self.assertEqual(observed_read(command, self.content, self.documents)['returned_bytes'], len(self.content.encode()))
 
     def test_frozen_source_placeholder_and_wrapped_shell(self):
-        for command in ('cat <HARNESS_SOURCE>/find-skills/SKILL.md', '/bin/bash -lc "cat .harness/find-skills/SKILL.md && ls"'):
+        for command in ('cat <HARNESS_SOURCE>/skills/skill-authoring/find-skills/SKILL.md', '/bin/bash -lc "cat .harness/skills/skill-authoring/find-skills/SKILL.md && ls"'):
             self.assertEqual(observed_read(command, self.content, self.documents)['returned_bytes'], len(self.content.encode()))
 
     def test_bundle_excludes_arbitrary_repository_files_and_mentions(self):
-        for command in ('cat <HARNESS_SOURCE>/grader.cjs', 'cat .harness/unknown/SKILL.md', 'echo .harness/find-skills/SKILL.md', 'rg --files .harness/find-skills/SKILL.md'):
+        for command in ('cat <HARNESS_SOURCE>/grader.cjs', 'cat .harness/unknown/SKILL.md', 'echo .harness/skills/skill-authoring/find-skills/SKILL.md', 'rg --files .harness/skills/skill-authoring/find-skills/SKILL.md'):
             self.assertIsNone(observed_read(command, self.content, self.documents))
 
     def test_native_read_cannot_identify_unknown_content_as_bytes(self):
@@ -152,14 +152,14 @@ class AccountingTest(unittest.TestCase):
             root = Path(directory)
             content = 'A sufficiently distinctive reference content line.\n'
             self.episode(root, events=[{'type':'item.completed', 'item':{
-                'type':'command_execution', 'command':'cat .harness/find-skills/SKILL.md',
+                'type':'command_execution', 'command':'cat .harness/skills/skill-authoring/find-skills/SKILL.md',
                 'aggregated_output':content, 'exit_code':0}}])
             state = root/'state'
             state.mkdir()
             for name in ('z', 'a'):
                 (state/(name+'.json')).write_text(json.dumps({'schemaVersion':2, 'stageId':name,
-                    'runId':'fixture', 'requiredBindings':[{'id':'read', 'path':'find-skills/SKILL.md'}]}))
-            documents = {'find-skills/SKILL.md':content}
+                    'runId':'fixture', 'requiredBindings':[{'id':'read', 'path':'skills/skill-authoring/find-skills/SKILL.md'}]}))
+            documents = {'skills/skill-authoring/find-skills/SKILL.md':content}
             first = analyze.inspect_episode(root, offline=True, documents=documents)
             original = Path.rglob
             def reverse_listing(path, pattern):

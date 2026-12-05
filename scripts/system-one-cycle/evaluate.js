@@ -1,4 +1,5 @@
 'use strict';
+const { skillPath } = require('../system-one-skill-path');
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -7,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const { REPO, dataPath, writeJson, assertPrivateDataDir, assertPrivateHistoryFile } = require('./common');
 const { buildVersion } = require('./package');
 const { TASKS, fitLayerStage, hasTrainerReport } = require('./train');
-const { validateVersionManifest } = require('../../harness-everything/scripts/system-one/manifest');
+const { validateVersionManifest } = require(skillPath('harness-everything', 'scripts/system-one/manifest'));
 
 const HOLDOUTS = { validity: 'system-one-holdout.json', tier: 'system-one-holdout.json', intent: 'system-one-intent-holdout.json' };
 

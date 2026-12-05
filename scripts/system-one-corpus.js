@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 'use strict';
+const { skillPath } = require('./system-one-skill-path');
 // Assembles a System One holdout (tier or intent stage) from a draft plus human review decisions.
 // See docs/system-one-corpus.md and docs/system-one-intent.md. A decision counts only for the exact prompt text it reviewed.
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');
-const { createRequest } = require('../harness-everything/scripts/system-one/contract');
-const { CATALOGS, MULTI, goldLabels, validSecondary } = require('../harness-everything/scripts/system-one/catalogs');
-const { validateCorpus } = require('../harness-everything/scripts/system-one/evaluate');
+const { createRequest } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
+const { CATALOGS, MULTI, goldLabels, validSecondary } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
+const { validateCorpus } = require(skillPath('harness-everything', 'scripts/system-one/evaluate'));
 
 const SOURCES = ['synthetic:authored', 'derived:local-history'];
 const LANGUAGES = ['en', 'zh-TW'];

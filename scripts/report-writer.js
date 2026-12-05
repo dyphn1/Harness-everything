@@ -1,4 +1,4 @@
 #!/usr/bin/env node
 'use strict';
 
-require('../harness-everything/scripts/report-writer').main();
+require('../skills/workflow/harness-everything/scripts/report-writer').main();

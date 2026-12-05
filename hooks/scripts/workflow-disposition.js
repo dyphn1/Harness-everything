@@ -6,7 +6,7 @@ const path = require('path');
 const { loadWorkflow, saveWorkflow, matchingRun, OPEN_STATES, WORKFLOW_CONTROLLER_COMMANDS } = require('./lib/workflow-runtime');
 const { getWorkspaceRoot, readCurrentSession } = require('./lib/harness-state');
 const { atomicWriteJson, readJson } = require('./lib/fable-contracts');
-const { resolveBinding } = require('./lib/binding-resolver');
+const { resolveBinding, bindingIdentity, selectedArtifact } = require('./lib/binding-resolver');
 
 let obligationApi;
 function workflowObligations() {
@@ -48,11 +48,29 @@ function usage() {
 const SELECTABLE_STRATEGIES = new Set(['direct-single', 'iterative-single', 'fable-staged', 'fable-parallel', 'fable-multi-agent-workspace']);
 
 function routerContract() {
-  for (const relative of ['../../harness-everything/scripts/router-contract.js', '../../skills/harness-everything/scripts/router-contract.js']) {
-    const file = path.resolve(__dirname, relative);
-    if (fs.existsSync(file)) return require(file);
-  }
-  throw new Error('router contract unavailable');
+  return require(coreScript('router-contract.js'));
+}
+
+function coreScript(file) {
+  const artifact = selectedArtifact();
+  const packageRoot = path.resolve(__dirname, '..', '..');
+  const { skillDir } = require(path.join(packageRoot, 'scripts', 'lib', 'skills'));
+  const owner = skillDir(artifact.root, 'harness-everything', { layout: artifact.layout });
+  if (owner.status !== 'present') throw new Error(`Core skill is unavailable in selected ${artifact.layout} artifact`);
+  const target = path.join(owner.dir, 'scripts', file);
+  if (!fs.existsSync(target)) throw new Error(`Core script is unavailable: ${target}`);
+  return target;
+}
+
+function fableScript(file) {
+  const artifact = selectedArtifact();
+  const packageRoot = path.resolve(__dirname, '..', '..');
+  const { skillDir } = require(path.join(packageRoot, 'scripts', 'lib', 'skills'));
+  const skill = skillDir(artifact.root, 'fable-mode', { layout: artifact.layout });
+  if (skill.status !== 'present') throw new Error(`Fable skill is unavailable in selected ${artifact.layout} artifact`);
+  const target = path.join(skill.dir, 'scripts', file);
+  if (!fs.existsSync(target)) throw new Error(`Fable script is unavailable: ${target}`);
+  return target;
 }
 
 function recomposePlan(workflow, requestedStrategy) {
@@ -80,19 +98,11 @@ function recomposePlan(workflow, requestedStrategy) {
 }
 
 function consumer() {
-  for (const relative of ['../../fable-mode/scripts/workflow-plan-consumer.js', '../../skills/fable-mode/scripts/workflow-plan-consumer.js']) {
-    const file = path.resolve(__dirname, relative);
-    if (fs.existsSync(file)) return require(file);
-  }
-  throw new Error('Fable consumer unavailable');
+  return require(fableScript('workflow-plan-consumer.js'));
 }
 
 function stageSpec() {
-  for (const relative of ['../../harness-everything/scripts/stage-spec.js', '../../skills/harness-everything/scripts/stage-spec.js']) {
-    const file = path.resolve(__dirname, relative);
-    if (fs.existsSync(file)) return require(file);
-  }
-  throw new Error('shared stage-spec validator is unavailable');
+  return require(coreScript('stage-spec.js'));
 }
 
 function stageBindingDisposition(context, args) {
@@ -125,7 +135,12 @@ function stageBindingDisposition(context, args) {
     if (resolution.availability !== 'available') {
       disposition = 'unavailable';
       reasonCode = resolution.availability === 'unknown' ? 'binding-path-unknown' : 'binding-path-missing';
+      delete binding.identity;
+    } else {
+      binding.identity = bindingIdentity(binding, context.root);
     }
+  } else {
+    delete binding.identity;
   }
   binding.status = disposition;
   binding.availability = availability;
@@ -136,7 +151,7 @@ function stageBindingDisposition(context, args) {
   atomicWriteJson(contractPath, contract);
   return {
     stageId: contract.stageId,
-    binding: { id: binding.id, required, status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null, reasonCode: binding.reasonCode },
+    binding: { id: binding.id, ...(binding.source ? { source: binding.source } : {}), required, status: binding.status, availability: binding.availability, path: binding.path, resolvedPath: binding.resolvedPath || null, reasonCode: binding.reasonCode },
     activeStages: consumer().activeStageBindings(match.runRoot, context.workflow.escapes),
   };
 }
@@ -210,7 +225,7 @@ function main() {
       delete workflow.blockReason;
       const obligations = materializeExecutionObligations(context, plan);
       saveWorkflow(context);
-      const activeStep = activeStepSnapshot(obligations);
+      const activeStep = activeStepSnapshot(obligations, context.root);
       process.stdout.write(JSON.stringify({
         state: workflow.state,
         workflowId: workflow.workflowId,
@@ -229,7 +244,9 @@ function main() {
       suggestedSkills: workflow.suggestedSkills,
     });
     if (!stageSpecResult.ok) {
-      const example = '[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node harness-everything/scripts/verify-gate.js --json","passCondition":"exit 0"}]';
+      const artifact = selectedArtifact();
+      const coreDir = artifact.layout === 'source' ? 'skills/workflow/harness-everything' : 'skills/harness-everything';
+      const example = `[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node ${coreDir}/scripts/verify-gate.js --json","passCondition":"exit 0"}]`;
       throw new Error(`invalid workflow-stages.json: ${stageSpecResult.errors.map(error => error.message).join('; ')}. Minimal valid stage example: ${example}`);
     }
     const run = consumer().prepareRun({

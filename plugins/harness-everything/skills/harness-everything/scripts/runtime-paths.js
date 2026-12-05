@@ -2,24 +2,17 @@
 
 const fs = require('fs');
 const path = require('path');
-
-// Helpers live in both the source checkout and the packaged plugin's skill
-// tree. Resolve the owning runtime root instead of assuming either layout.
-function candidateRoots() {
-  return [
-    path.resolve(__dirname, '..', '..'),
-    path.resolve(__dirname, '..', '..', '..'),
-  ];
-}
+const { resolveSkillRoot } = require('./lib/skill-root');
 
 function getHarnessRoot() {
-  const root = candidateRoots().find(candidate =>
-    fs.existsSync(path.join(candidate, 'scripts', 'lib', 'workspace.js'))
-  );
-  if (!root) {
-    throw new Error(`Harness runtime root not found from ${__dirname}`);
+  const location = resolveSkillRoot(__filename);
+  if (location.kind !== 'source' && location.kind !== 'flat') {
+    throw new Error(`Harness runtime root not found: ${location.reason || `no packaged runtime for ${location.kind}`}`);
   }
-  return root;
+  if (!fs.existsSync(path.join(location.root, 'scripts/lib/workspace.js'))) {
+    throw new Error(`Harness runtime root not found from ${location.root}`);
+  }
+  return location.root;
 }
 
 function requireWorkspace() {

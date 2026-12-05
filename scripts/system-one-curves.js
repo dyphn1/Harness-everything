@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 'use strict';
+const { skillPath } = require('./system-one-skill-path');
 
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const { STAGES, validateVersionManifest } = require('../harness-everything/scripts/system-one/manifest');
+const { STAGES, validateVersionManifest } = require(skillPath('harness-everything', 'scripts/system-one/manifest'));
 const { assertPrivateHistoryFile, appendPrivateHistory } = require('./system-one-cycle/common');
 const { LOCK_TIMEOUT_MESSAGE } = require('./system-one-cycle/history-lock');
 

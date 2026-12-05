@@ -11,6 +11,7 @@ const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { getWorkspaceKey } = require('../scripts/lib/workspace');
 const { canonical } = require('../hooks/scripts/lib/workflow-isolation');
+const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-553-stop-'));
@@ -24,7 +25,7 @@ const LEGS = [
   {
     id: 'source',
     hooks: path.join(ROOT, 'hooks', 'scripts'),
-    kernel: path.join(ROOT, 'harness-everything', 'scripts', 'kernel-router.js'),
+    kernel: skillPath('harness-everything', 'scripts', 'kernel-router.js'),
   },
   {
     id: 'packaged',
