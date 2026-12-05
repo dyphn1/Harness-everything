@@ -16,12 +16,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const MODULE = 'doc-check.js';
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts') },
+  { name: 'source', dir: path.join(skillDirOf('harness-everything'), 'scripts') },
   { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts') }
 ];
 
@@ -357,7 +358,7 @@ const C1_FILES = [
   { id: 'grill-with-docs', family: 'documentation', file: 'session-playbook.md' }
 ];
 const C1_LEGS = [
-  { name: 'source', root: ROOT, source: true, shared: path.join(ROOT, 'skills', 'workflow', SHARED) },
+  { name: 'source', root: ROOT, source: true, shared: path.join(skillDirOf('harness-everything'), 'references', 'documentation', '_shared') },
   {
     name: 'packaged',
     root: path.join(ROOT, 'plugins', 'harness-everything', 'skills'),
@@ -373,8 +374,8 @@ const C1_LEGS = [
     const missing = [];
     try {
       for (const skill of C1_FILES) {
-        const skillPath = leg.source ? path.join('skills', skill.family, skill.id) : skill.id;
-        const file = path.join(leg.root, skillPath, 'references', skill.file);
+        const skillRoot = leg.source ? skillDirOf(skill.id) : path.join(leg.root, skill.id);
+        const file = path.join(skillRoot, 'references', skill.file);
         if (!fs.existsSync(file)) { missing.push(`${skill.id}: reference file missing`); continue; }
         const text = fs.readFileSync(file, 'utf8');
         for (const sharedName of ['writing-craft.md', 'maintenance.md']) {

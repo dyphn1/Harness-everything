@@ -4,8 +4,8 @@
   "description": "Weakened-boundary transform inventory for N01-N09. Applied in memory to the exact selected source pair; the checker and policy are never edited by these transforms.",
   "distributions": {
     "canonical": {
-      "evaluator": "harness-everything/scripts/doc-evidence.js",
-      "capture": "harness-everything/scripts/doc-evidence-capture.js"
+      "evaluator": "skills/workflow/harness-everything/scripts/doc-evidence.js",
+      "capture": "skills/workflow/harness-everything/scripts/doc-evidence-capture.js"
     },
     "packaged": {
       "evaluator": "plugins/harness-everything/skills/harness-everything/scripts/doc-evidence.js",

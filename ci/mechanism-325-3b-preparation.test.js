@@ -42,7 +42,7 @@ function checkCase(name, runCase) {
 function runRunner(args) {
   return spawnSync(process.execPath, [RUNNER, ...args], { cwd: ROOT, encoding: 'utf8' });
 }
-const SCRATCH_COPY_PATHS = ['ci', 'hooks', 'harness-everything', 'plugins/harness-everything', 'scripts', '.agents/plugins', 'package.json'];
+const SCRATCH_COPY_PATHS = ['ci', 'hooks', 'skills', 'plugins/harness-everything', 'scripts', '.agents/plugins', 'package.json'];
 function copyScratchTree(destination) {
   fs.mkdirSync(destination, { recursive: true });
   for (const relative of SCRATCH_COPY_PATHS) {
