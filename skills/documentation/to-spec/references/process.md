@@ -1,6 +1,6 @@
 # To Spec — Full Process Reference
 
-Before drafting, read `<skills-repo-root>/harness-everything/references/documentation/_shared/writing-craft.md`; for governed-doc events, follow `<skills-repo-root>/harness-everything/references/documentation/_shared/maintenance.md`.
+Before drafting, read `<this-skill-dir>/references/documentation/_shared/writing-craft.md`; for governed-doc events, follow `<this-skill-dir>/references/documentation/_shared/maintenance.md`.
 `<skills-repo-root>` is the package root. When the first path segment is an admitted skill ID, resolve that ID through the selected skill inventory and check the remaining path inside its canonical skill directory; infrastructure paths such as `hooks/` remain package-root-relative.
 If the harness-everything skill is not installed, say the shared reference is unavailable.
 
