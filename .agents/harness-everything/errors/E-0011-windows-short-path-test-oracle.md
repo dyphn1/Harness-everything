@@ -72,7 +72,7 @@ episodes:
   - episode: 590-macos-tmp-alias
     feature: "#590 topic layout round 2 (PR #617)"
     date: 2026-12-05
-    closed: false
+    closed: true
     rounds:
       - round: 0
         change: null
@@ -82,6 +82,10 @@ episodes:
         change: "r3b + coordinator `samePath` fix (`e092ed03`): physical-identity path assertions, `identity.artifactRoot` stays canonical, candidate-scoped fresh validator load"
         review: "coordinator suites under `TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)…` and canonical; fresh-clone verify:all --node22 15/0; rv-r3 review with a revert mutant"
         result: "Local alias legs green; closing review = hosted macOS CI on `e092ed03`."
+      - round: 2
+        change: "r4c + `124475de`: Windows 8.3 variant in 2az, 590-bindings, 590-bundled-binding"
+        review: "hosted Windows self-regression green on `124475de` (PR #617, merged as `a718670e`)"
+        result: "Episode closed. Different loaders print different spellings of the same file, so a diagnostic oracle accepts any full spelling of the file, not one canonical form."
 ---
 
 ## Cue

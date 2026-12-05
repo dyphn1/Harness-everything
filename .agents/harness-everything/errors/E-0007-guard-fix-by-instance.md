@@ -166,7 +166,7 @@ episodes:
   - episode: 1205-590-consumer-suites-and-selector-inventory
     feature: "#590 topic layout stage-1205 (PR #617)"
     date: 2026-12-05
-    closed: false
+    closed: true
     rounds:
       - round: 0
         change: null
@@ -188,6 +188,14 @@ episodes:
         change: "Round 3 of PR #617 (owner decision 12): r3a gave `ci/mechanism-codex-prompt-pass-through.test.js` named package markers plus a fail-closed negative row (`e092ed03`)"
         review: "hosted run 47513272201 at `07859710` (all OS) and the coordinator fresh-clone gate; advisor answer-21 classified it as fixture lag behind fb3, test-only"
         result: "The fb3 classification change left one more consumer suite (prompt pass-through) on unnamed `{}` markers; the router never ran. Same class: a packet that changes shared selection state must name every suite that stages a fixture for it."
+      - round: 5
+        change: "r4c (PR #617 `94a2aa5b`): Windows 8.3 oracles in 2az, 590-bindings and 590-bundled-binding"
+        review: "hosted Windows self-regression on `07859710` and `e092ed03`: the coordinator had classified round 3 from ubuntu/macOS while Windows was still running, so the r3b inventory missed the Windows spelling of the same alias class"
+        result: "Inventory now waits for every OS leg. r4c moved the 2az oracle to the native path, which fixed the router rows but broke the six Stop-hook/controller/typed-start rows that print the fixture spelling."
+      - round: 6
+        change: "`124475de`: 2az accepts either full spelling of the same registry file (native or fixture), still requiring a full path"
+        review: "hosted CI on `124475de`: self-regression green on ubuntu, macOS and Windows; Codex review of all of B3 on `b9415232` found no major issue"
+        result: "Episode closed. One more consumer-inventory gap per round until the inventory covered every loader and every OS leg."
 ---
 
 ## Cue
