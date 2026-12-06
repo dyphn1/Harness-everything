@@ -61,6 +61,12 @@ npx.cmd github:dyphn1/Harness-everything plugin-sync
 
 For Claude Code marketplace installation, run `/plugin marketplace add dyphn1/Harness-everything` and `/plugin install harness-everything`. See [docs/platform-capabilities.md](docs/platform-capabilities.md) for per-host installer targets and [VERIFICATION.md](VERIFICATION.md) for verification checks.
 
+### After install: what next
+
+- On hosts with lifecycle hooks, your next non-trivial prompt should show a `### 🚦 Harness Status` block (`Current`, `Read / Evidence`, `Next`) — no extra command needed.
+- On hookless hosts, or to preview routing, run `harness next "<your task>"` (`npx harness-everything next "<your task>"` without a global install) to print the kernel routing recommendation for that prompt.
+- For routing, workflows, and host details, follow the existing newcomer flow in [docs/README.md](docs/README.md).
+
 ### Uninstall & Clean Removal
 
 The general installer writes only to your workspace (or user home with `--global`), runs no daemons, and records workspace state in `.git/info/exclude` so your git working tree stays clean. Installer round-trip symmetry (`install → verify-install → uninstall`) is tested across Linux, Windows, and macOS:
