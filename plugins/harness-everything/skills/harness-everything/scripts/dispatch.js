@@ -7,6 +7,8 @@ const path = require('node:path');
 
 const REPORT_WRITER = path.join(__dirname, 'report-writer.js');
 const RUNNER_PROFILES_PATH = path.join(__dirname, 'runner-profiles.json');
+const DISPATCH_LEDGER = path.join(__dirname, 'dispatch-ledger.js');
+const dispatchLedger = require(DISPATCH_LEDGER);
 const USAGE = [
   'Usage: dispatch --runner <codex|opencode|agy> --model <id> --packet <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]',
   '       dispatch explain <codex|opencode|agy> [--json]',
@@ -746,12 +748,36 @@ async function reportWriter(input, paths, command, args) {
 
 function executionPrompt(input) {
   if (input.runner === 'codex') {
-    return `Execute the packet at ${input.packet} and return the complete report body.`;
+    const prompt = `Execute the packet at ${input.packet} and return the complete report body.`;
+    if (!input.ledgerDelivery) return prompt;
+    const { manifestPath, snapshotDir, pages } = input.ledgerDelivery;
+    const commands = pages.map(page => `- node "${DISPATCH_LEDGER}" page "${snapshotDir}" "${page.id}"`);
+    return `${prompt}\n\n## Generated error-ledger delivery\nIndex: ${manifestPath}\nRead every page before the packet work, in this order:\n${commands.join('\n')}\nA page without its end marker means re-read that page; if it still has no end marker, report BLOCKED naming it. Record the E-ids applied.`;
   }
   if (input.runner === 'agy') {
     return `Execute the packet at ${input.packetRelative} and write the complete report to ${input.reportRelative}. Use only paths relative to the current directory.`;
   }
   return `Execute the packet at ${input.packet} and write the complete report to ${input.report}.`;
+}
+
+function prepareLedgerDelivery(input, paths) {
+  if (input.runner !== 'codex') return null;
+  const ledgerDir = path.join(input.worktree, '.agents', 'harness-everything', 'errors');
+  if (!existsOrSymlink(ledgerDir)) return null;
+  const snapshotDir = path.join(input.scratch, `${path.basename(paths.runLog, '.run.log')}.ledger-snapshot`);
+  let manifest;
+  try {
+    manifest = dispatchLedger.buildSnapshot(ledgerDir, snapshotDir);
+    if (!manifest) throw new Error('ledger directory disappeared before snapshot creation');
+    paths.ledgerManifest = path.join(snapshotDir, 'manifest.json');
+    evidencePaths.ledgerManifest = paths.ledgerManifest;
+    const testPage = process.env.NODE_ENV === 'test' ? process.env.DISPATCH_TEST_CORRUPT_LEDGER_PAGE : null;
+    if (testPage) fs.writeFileSync(path.join(snapshotDir, 'pages', `${testPage}.bin`), Buffer.from('corrupt test page'));
+    dispatchLedger.verifySnapshot(snapshotDir);
+  } catch (cause) {
+    fail(14, 'LEDGER_SNAPSHOT_INVALID', 'ledger', `Error ledger could not be delivered: ${cause.message}`);
+  }
+  return { manifestPath: paths.ledgerManifest, snapshotDir, pages: manifest.pages };
 }
 
 // #466 D-scratch. In managed mode --scratch is the canonical external ROOT; every attempt gets its own
@@ -778,6 +804,13 @@ function retainAndClean(input, attempt, paths) {
     const moved = {};
     for (const [key, source] of Object.entries(evidencePaths)) {
       if (!source || source === input.report || !fs.existsSync(source)) continue;
+      if (key === 'ledgerManifest') {
+        const target = path.join(retained, 'ledger-snapshot');
+        fs.cpSync(path.dirname(source), target, { recursive: true, errorOnExist: true });
+        dispatchLedger.verifySnapshot(target);
+        moved[key] = path.join(target, 'manifest.json');
+        continue;
+      }
       const target = path.join(retained, path.basename(source));
       fs.copyFileSync(source, target);
       if (fs.statSync(target).size !== fs.statSync(source).size) throw new Error(`copy of ${path.basename(source)} is incomplete`);
@@ -821,6 +854,7 @@ async function execute(input, options) {
       report: input.report,
     };
 
+    input = { ...input, ledgerDelivery: prepareLedgerDelivery(input, paths) };
     await readiness(input, paths, reservation);
     if (existsOrSymlink(input.report)) fail(16, 'REPORT_INVALID', 'report', 'report path was populated before execution; refusing stale delivery');
     const prompt = executionPrompt(input);
