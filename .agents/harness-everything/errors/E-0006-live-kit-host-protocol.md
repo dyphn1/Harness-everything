@@ -91,6 +91,19 @@ episodes:
         change: "PR #564 `8fd8baa5` (pre-create remote dirs, verify stage from downloaded `remote-status.json` with SHA-256), `47f29dfc` (invocation-bound status and atomic publish), `573c4512` (`--timeout 3600` plus fake-CLI silence-timeout enforcement); PR #569 `ac802b7f` (bind remote file hashes into `resource-guard.json`)."
         review: "colab mechanism tests and PR #564 (`43ccfdee`) / PR #569 (`64412f6d`) merges"
         result: "Colab launcher and fake-CLI fixture match host protocol behavior; episode closed."
+  - episode: 1206b-e0032-invented-wrapper
+    feature: "E-0032 ledger digest gate (stage-1206b, branch feat/e0032-ledger-digest-gate)"
+    date: 2026-12-06
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "independent review R1 of cede034f (executed)"
+        result: "The gate classified page reads by parsing model-written shell text; a NODE_OPTIONS preload prefix ran work first and still counted as a read (false DONE)."
+      - round: 1
+        change: "9f8def62: accept only a byte-identical `const r=await tools.exec_command({cmd:...});text(r.output);` wrapper; fixtures generated in that invented form"
+        review: "coordinator managed live replay with the repaired prompt (executed), https://github.com/dyphn1/Harness-everything/issues/402#issuecomment-7460207290"
+        result: "The live model wrote its own JS wrapper (single quotes, max_output_tokens), so every conforming read was rejected (49/49 LEDGER_DELIVERY_INCOMPLETE) although all 49 pages were delivered before the first non-read call. Stopped at the loop budget; owner decision pending."
 ---
 
 ## Cue
@@ -120,3 +133,7 @@ The owner's round-2 review of PR #448 found the V2 lifecycle event and session i
 ## Episode 4 (2026-11-29, PR #564 / PR #569)
 
 The initial Colab launcher (`e7e45fd4`) assumed standard CLI exit/upload/timeout semantics, while `google-colab-cli` exits 0 when a remote `exec` script fails, returns HTTP 500 when uploading into missing remote directories, aborts `exec` after 30 s of kernel silence (`--timeout`), and sends only the script on `colab run`. Fixed across `8fd8baa5`, `47f29dfc`, `573c4512` (PR #564, merged `43ccfdee`) and hardened in `ac802b7f` (PR #569, merged `64412f6d`), with fake-CLI silence enforcement in `ci/mechanism-system-one-colab.test.js`.
+
+## Episode 5 (2026-12-06, E-0032 digest gate)
+
+The fixtures encoded an invented Codex code-mode wrapper instead of the live shape, so the repaired audit rejected every real read (#402 c7460207290). Both rounds decided what the host executed from model-authored text. The lesson above applies as written: record one live trace of the real shapes (here the `custom_tool_call` input and the host `CommandExecution` items) and build the fixtures from it before writing the fix.
