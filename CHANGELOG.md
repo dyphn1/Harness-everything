@@ -519,6 +519,8 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **agy:** honor documented Stop continuation guards and forced-invocation limits (#642).
+
 ### CLI & Public Readiness (#591)
 
 * **cli:** add `--version`, `-v`, and `version` command output from `package.json` and align `--help` usage with registry-first `npx harness-everything` / `harness` commands.

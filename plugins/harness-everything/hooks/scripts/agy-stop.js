@@ -12,10 +12,9 @@
  * - Tracks the last continued state fingerprint in agy-stop-state.json so each
  *   unverified edit or failure triggers at most one forced continuation (preventing
  *   infinite loops on hosts that omit exitCode or continuationActive).
- * - Respects compatibility recursion guards (continuationActive / stop_hook_active)
- *   to prevent infinite continuation loops, and allows stop on explicit abnormal
- *   terminationReason values (USER_CANCELED, ERROR, limits, etc.) while evaluating
- *   NO_TOOL_CALL, model_stop, and empty/normal reasons.
+ * - Follows the official Stop input table (antigravity.google/docs/hooks/#stop)
+ *   for continuationActive and termination reasons; also accepts the CLI v1.5.6
+ *   continuation_active field and legacy stop_hook_active guard to prevent loops.
  */
 
 const fs = require('fs');
@@ -99,6 +98,7 @@ const ABNORMAL_TERMINATION_REASONS = new Set([
   'CANCELLED',
   'ERROR',
   'MAX_INVOCATIONS',
+  'MAX_FORCED_INVOCATIONS',
   'MAX_STEPS_EXCEEDED',
   'MAX_TOKEN_BUDGET_EXCEEDED',
   'TERMINAL_CUSTOM_HOOK',
@@ -109,14 +109,16 @@ const ABNORMAL_TERMINATION_REASONS = new Set([
 function evaluateStop(payload) {
   if (!payload || typeof payload !== 'object') return { decision: 'allow' };
 
-  // 1. Compatibility recursion guards (not official documented Stop input fields):
-  // if a previous Stop hook already continued work during this turn, allow stop to prevent loops.
-  if (payload.continuationActive || payload.stop_hook_active) {
+  // 1. The official Stop input table documents continuationActive;
+  // https://antigravity.google/docs/hooks/#stop. AGY CLI v1.5.6 also emits
+  // continuation_active. Keep stop_hook_active for legacy
+  // compatibility. An affirmative guard prevents another continuation.
+  if (payload.continuationActive || payload.continuation_active === true || payload.stop_hook_active) {
     return { decision: 'allow' };
   }
 
-  // 2. Allow stop only on explicit abnormal termination reasons; normal reasons
-  // (NO_TOOL_CALL, model_stop, empty/unknown) must still evaluate handoff-state.json.
+  // 2. The official Stop input table's limit/termination reasons allow stop.
+  // Other reasons, including NO_TOOL_CALL, empty and unknown values, evaluate handoff state.
   const terminationReason = typeof payload.terminationReason === 'string'
     ? payload.terminationReason.trim().toUpperCase()
     : '';
