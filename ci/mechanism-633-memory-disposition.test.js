@@ -45,11 +45,11 @@ function persist(text, session, source = session, scopeTask = 'checkout regressi
   const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
   return { record: index.records.find(item => item.writer.sessionId === session), indexFile };
 }
-function disposition(record, session, target, authorization, extra = []) {
+function disposition(record, session, target, authorization, extra = [], source = record.source) {
   return run([writer, '--disposition', target, '--authorization', authorization || '',
     '--id', record.id, '--expect-hash', record.contentSha256, '--expect-status', record.status,
     '--reason-code', 'lesson-counterexample', '--reason', 'A reproducible counterexample invalidated this lesson.',
-    '--evidence-ref', 'evidence/disposition-633.json', '--source', record.source, ...extra]);
+    '--evidence-ref', 'evidence/disposition-633.json', ...(source === null ? [] : ['--source', source]), ...extra]);
 }
 function race(specs) {
   const driver = `const { spawn } = require('child_process'); const specs = JSON.parse(process.argv[1]); Promise.all(specs.map(spec => new Promise(resolve => { const child = spawn(process.execPath, spec.args, { cwd: process.cwd(), env: process.env, stdio: ['ignore','pipe','pipe'] }); let stdout=''; let stderr=''; child.stdout.on('data', b => stdout += b); child.stderr.on('data', b => stderr += b); child.on('close', status => resolve({ status, stdout, stderr })); }))).then(rows => process.stdout.write(JSON.stringify(rows)));`;
@@ -70,10 +70,12 @@ try {
 
   const first = persist('Always verify checkout.test.js before merging changes', 'disposition-primary', 'lesson-primary');
   const second = persist('Always check checkout-worker.test.js before handoff', 'disposition-control', 'lesson-control');
+  const sentinel = persist('Always verify explicit-source-sentinel.test.js before changing a record',
+    'disposition-source-sentinel', 'lesson-primary');
   check(first.record?.status === 'active' && second.record?.status === 'active', 'router-issued capabilities create two active records');
 
   const { capability } = route('disposition-authorized');
-  const bytesBeforeRefusal = fs.readFileSync(first.indexFile, 'utf8');
+  let bytesBeforeRefusal = fs.readFileSync(first.indexFile, 'utf8');
   const unknown = disposition(first.record, 'disposition-authorized', 'stale', capability, ['--id', 'mem-00000000000000000000']);
   check(unknown.status === 4 && unknown.stderr.includes('record-not-found') &&
     fs.readFileSync(first.indexFile, 'utf8') === bytesBeforeRefusal &&
@@ -91,6 +93,15 @@ try {
   check(mismatchedSource.status === 4 && mismatchedSource.stderr.includes('precondition-failed') &&
     fs.readFileSync(first.indexFile, 'utf8') === bytesBeforeRefusal,
     'asserted source provenance must match exactly');
+  const { capability: sentinelCapability } = route('disposition-explicit-sentinel');
+  const sentinelBytesBefore = fs.readFileSync(sentinel.indexFile, 'utf8');
+  const explicitDefaultSource = disposition(sentinel.record, 'disposition-explicit-sentinel', 'stale', sentinelCapability,
+    ['--source', 'manual-unspecified']);
+  check(explicitDefaultSource.status === 4 && explicitDefaultSource.stderr.includes('precondition-failed') &&
+    !explicitDefaultSource.stdout.includes('[Success]') && fs.readFileSync(sentinel.indexFile, 'utf8') === sentinelBytesBefore &&
+    !JSON.parse(fs.readFileSync(workflowFile('disposition-explicit-sentinel'), 'utf8')).memoryAuthorization.usedAt,
+    'explicit manual-unspecified source is an asserted provenance value, not an omitted source');
+  bytesBeforeRefusal = fs.readFileSync(first.indexFile, 'utf8');
   fs.writeFileSync(`${first.indexFile}.lock`, 'held by test\n');
   const locked = disposition(first.record, 'disposition-authorized', 'stale', capability);
   fs.unlinkSync(`${first.indexFile}.lock`);
@@ -139,6 +150,22 @@ try {
   const afterSuperseded = retrieveMemoryRecords({ workspace, task: 'checkout regression', role: 'coordinator' });
   check(superseded.status === 0 && afterSuperseded.excluded.some(item => item.reasonCodes.includes('status-superseded')),
     'authorized active→superseded is excluded by the existing retrieval filter');
+
+  const { record: omittedSourceRecord } = persist('Always verify omitted-source.test.js before changing the checkout',
+    'disposition-omitted-source', 'lesson-omitted-source');
+  const { capability: omittedSourceCapability } = route('disposition-omitted-source-apply');
+  const omittedSourceApplied = disposition(omittedSourceRecord, 'disposition-omitted-source-apply', 'stale',
+    omittedSourceCapability, [], null);
+  check(omittedSourceApplied.status === 0 && omittedSourceApplied.stdout.includes('[Success] Memory disposition applied'),
+    'omitted source remains optional');
+
+  const { record: unspecifiedSourceRecord } = persist('Always verify explicit-unspecified-source.test.js before cleanup',
+    'disposition-explicit-unspecified-source', 'manual-unspecified');
+  const { capability: unspecifiedSourceCapability } = route('disposition-explicit-unspecified-source-apply');
+  const explicitUnspecifiedSourceApplied = disposition(unspecifiedSourceRecord, 'disposition-explicit-unspecified-source-apply',
+    'stale', unspecifiedSourceCapability);
+  check(explicitUnspecifiedSourceApplied.status === 0 && explicitUnspecifiedSourceApplied.stdout.includes('[Success] Memory disposition applied'),
+    'explicit manual-unspecified source matches a record with that exact source');
 
   const duplicateText = 'Always verify duplicate-incarnation.test.js after auditing persistence provenance and record identity';
   const { record: oldIncarnation } = persist(duplicateText, 'disposition-old-incarnation', 'duplicate-incarnation');

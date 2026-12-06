@@ -30,6 +30,7 @@ function parseArgs(argv) {
     help: false,
     memoryText: null,
     source: 'manual-unspecified',
+    sourceProvided: false,
     authorization: null,
     validUntil: null,
     retentionDays: null,
@@ -70,11 +71,13 @@ function parseArgs(argv) {
     if (direct) {
       if (index + 1 >= argv.length) throw new Error(`${token} requires a value`);
       parsed[direct] = argv[++index];
+      if (direct === 'source') parsed.sourceProvided = true;
       continue;
     }
     const equals = [...valued.entries()].find(([flag]) => token.startsWith(`${flag}=`));
     if (equals) {
       parsed[equals[1]] = token.slice(equals[0].length + 1);
+      if (equals[1] === 'source') parsed.sourceProvided = true;
       continue;
     }
     if (token.startsWith('-')) throw new Error(`unknown option: ${token}`);
@@ -346,7 +349,7 @@ function disposeMemory({ workspaceRoot, indexFile, input, capability, auth }) {
     if (matches.length !== 1) return { ok: false, exitCode: 4, message: 'record-ambiguous' };
     const record = matches[0];
     if (record.contentSha256 !== input.expectHash || record.status !== input.expectStatus || record.status !== 'active' ||
-        (input.source !== 'manual-unspecified' && record.source !== input.source)) {
+        (input.sourceProvided && record.source !== input.source)) {
       return { ok: false, exitCode: 4, message: 'precondition-failed' };
     }
     const appliedAt = new Date().toISOString();
@@ -457,6 +460,7 @@ function candidateRecord(auth, ruleText, provenance, screening, qualityScore, si
 function persistMemory({
   memoryText,
   source = 'manual-unspecified',
+  sourceProvided = false,
   authorization = null,
   validUntil = null,
   retentionDays = null,
@@ -476,7 +480,7 @@ function persistMemory({
 
   let dispositionInput;
   try {
-    dispositionInput = normalizeDispositionInput({ disposition, id, expectHash, expectStatus, reasonCode, reason, evidenceRef, source });
+    dispositionInput = normalizeDispositionInput({ disposition, id, expectHash, expectStatus, reasonCode, reason, evidenceRef, source, sourceProvided });
   } catch (err) {
     return { ok: false, exitCode: 4, message: err.message };
   }
