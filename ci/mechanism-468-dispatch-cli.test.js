@@ -234,7 +234,10 @@ if (prompt.includes('Generated error-ledger delivery')) {
   const manifest = JSON.parse(fs.readFileSync(index, 'utf8'));
   const snapshot = path.dirname(index);
   const files = new Map();
-  for (const page of manifest.pages) {
+  const pageCommands = [...prompt.matchAll(/^- node \"[^\"]+\" page \"[^\"]+\" \"(page-[0-9]+)\"$/gm)].map(match => match[1]);
+  for (const pageId of pageCommands) {
+    const page = manifest.pages.find(item => item.id === pageId);
+    if (!page) throw new Error('generated command references unknown ledger page ' + pageId);
     if (process.env.DISPATCH_FIXTURE_LEDGER_FAIL_PAGE === page.id) fs.rmSync(path.join(snapshot, 'pages', page.id + '.bin'), { force: true });
     const read = spawnSync(process.execPath, [process.env.DISPATCH_FIXTURE_LEDGER_SCRIPT, 'page', snapshot, page.id], { encoding: 'utf8' });
     const begin = new RegExp('^PAGE ' + page.id + ' BEGIN ([a-f0-9]+)\\r?\\n').exec(read.stdout || '');
@@ -270,6 +273,33 @@ function writeLedgerFixture() {
   fs.writeFileSync(path.join(ledgerDir, 'E-0001-first.md'), exactPage + '😀\n' + '小記錄😀\n'.repeat(12000));
   fs.writeFileSync(path.join(ledgerDir, 'E-0002-last.md'), 'id: E-0002\nlast-record-marker\n');
   return ledgerDir;
+}
+
+function copyTrackedLedgerFixture() {
+  const prefix = '.agents/harness-everything/errors/';
+  const listed = run('git', ['ls-files', '--', `${prefix}README.md`, `${prefix}E-*.md`], { cwd: root }).stdout;
+  const paths = listed.split(/\r?\n/).filter(file => file === `${prefix}README.md` || /^\.agents\/harness-everything\/errors\/E-[^/]+\.md$/.test(file));
+  const expected = paths.map(file => ({
+    path: file.slice(prefix.length),
+    bytes: fs.readFileSync(path.join(root, file)),
+  }));
+  assert.ok(expected.some(file => file.path === 'README.md'), 'tracked public ledger includes its README');
+  assert.ok(expected.some(file => /^E-[^/]+\.md$/.test(file.path)), 'tracked public ledger includes records');
+  const ledgerDir = path.join(worktree, '.agents', 'harness-everything', 'errors');
+  for (const file of expected) {
+    const target = path.join(ledgerDir, file.path);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, file.bytes);
+  }
+  return { ledgerDir, expected };
+}
+
+function assertRealLedgerMatches(reconstructed, expected) {
+  const expectedPaths = expected.map(file => file.path).sort();
+  assert.deepEqual([...reconstructed.keys()].sort(), expectedPaths, 'real-corpus reconstructed inventory matches tracked input files');
+  for (const file of expected) {
+    assert.deepEqual(reconstructed.get(file.path), file.bytes, `real-corpus bytes match ${file.path}`);
+  }
 }
 
 function makeCase(label) {
@@ -1414,6 +1444,45 @@ try {
       assert.ok(stagedManifest.includes(`${path.sep}attempt-`));
       assert.equal(fs.existsSync(path.dirname(stagedManifest)), false, 'completed attempt scratch is removed after evidence retention');
       assert.ok(manifest.pages.length > 3);
+    } finally {
+      fs.rmSync(ledgerDir, { recursive: true, force: true });
+      fs.writeFileSync(path.join(worktree, 'exec'), originalExec);
+    }
+  });
+
+  check('E-0008 managed Codex dispatch delivers the tracked public ledger and detects an omitted record', () => {
+    const { ledgerDir, expected } = copyTrackedLedgerFixture();
+    const originalExec = fs.readFileSync(fixtureRunner);
+    try {
+      writeLedgerAwareCodexStub();
+      const ledgerScript = path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js');
+      const full = makeCase('codex real ledger delivery');
+      managedRoot(full);
+      const ledgerRun = { testTimeoutMs: 30000, outerTimeoutMs: 60000 };
+      const response = jsonResponse(runManaged(full, ledgerRun), 0, 'DONE');
+      const retainedManifest = response.evidence.ledgerManifest;
+      assert.ok(retainedManifest && retainedManifest.includes(`${path.sep}retained${path.sep}`), 'normal DONE retains the public-ledger manifest');
+      assert.equal(fs.readFileSync(response.evidence.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
+      const snapshot = path.dirname(retainedManifest);
+      const manifest = JSON.parse(fs.readFileSync(retainedManifest, 'utf8'));
+      const reconstructed = require(ledgerScript).reconstruct(snapshot);
+      assertRealLedgerMatches(reconstructed, expected);
+
+      const omitted = expected.find(file => /^E-[^/]+\.md$/.test(file.path));
+      fs.rmSync(path.join(ledgerDir, omitted.path));
+      const incomplete = makeCase('codex omitted real ledger record');
+      managedRoot(incomplete);
+      const incompleteResponse = jsonResponse(runManaged(incomplete, ledgerRun), 0, 'DONE');
+      const incompleteSnapshot = path.dirname(incompleteResponse.evidence.ledgerManifest);
+      const incompleteLedger = require(ledgerScript).reconstruct(incompleteSnapshot);
+      assert.throws(
+        () => assertRealLedgerMatches(incompleteLedger, expected),
+        /real-corpus reconstructed inventory matches tracked input files/,
+        'omitting a tracked real record fails the independent inventory assertion',
+      );
+      fs.writeFileSync(path.join(ledgerDir, omitted.path), omitted.bytes);
+      assertRealLedgerMatches(reconstructed, expected);
+      assert.ok(manifest.files.length === expected.length, 'retained manifest covers the dynamically enumerated public ledger');
     } finally {
       fs.rmSync(ledgerDir, { recursive: true, force: true });
       fs.writeFileSync(path.join(worktree, 'exec'), originalExec);
