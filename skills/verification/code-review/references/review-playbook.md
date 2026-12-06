@@ -33,6 +33,7 @@ Apply these when the change grades, gates or labels evidence. Authors SHOULD run
 - [ ] Ask whether each test still passes if the behavior is disabled, bypassed, or broken (mutation thought experiment). Confirm the test is included in CI.
 - [ ] When output text changes, compare the intended changed lines with literal templates; do not exclude changed lines from assertions.
 - [ ] Dedupe findings. Use P1 for severe merge blockers, P2 for meaningful correctness/contract defects, P3 for low-risk issues; avoid speculation.
+- [ ] Get the changed-file and hunk list from a script, not by eye: `node <this-skill-dir>/scripts/diff-view.js --base <ref> [--head <ref>] [--cite path:line]... [--json]` (`path:old:line` addresses deleted-only hunks). It reports whether each cited line intersects a change; it is reviewer input and never gates the review.
 - [ ] For each finding, include exact path:line or diff anchor at HEAD SHA, trigger, observed behavior, violated contract and impact, evidence tier, smallest fix, negative regression, positive control, and disposition.
 - [ ] Name the exact acceptance clause each finding violates, with a witness (starting state, input, expected result, actual result) and the trust assumption. A finding that maps to no clause gets scope `unresolved` for the owner; do not drop it, and do not present it as a blocker. Record severity and scope separately.
 
