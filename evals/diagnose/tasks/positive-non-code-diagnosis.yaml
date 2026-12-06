@@ -1,0 +1,15 @@
+id: positive-non-code-diagnosis-002
+name: A non-code CI timeout is diagnosed without test implementation
+description: "Diagnose a failure, flaky test, or unexplained behavior by reproducing it, isolating the cause, and confirming the root cause with evidence. USE FOR: \"debug why this test is flaky\", \"diagnose why the nightly job times out\", \"find the root cause of this crash\". DO NOT USE FOR: \"writing a known fix test-first\" (tdd), \"reassessing stalled work with no failure\" (zoom-out), \"brainstorming ideas\"."
+tags:
+  - positive-trigger
+inputs:
+  prompt: "diagnose why the nightly CI job keeps timing out"
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "reproduce"
