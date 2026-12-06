@@ -174,10 +174,21 @@ const diagnosePositives = [
   'diagnose why the nightly CI job keeps timing out',
   'find the root cause of this crash in the parser',
   'why does the export job fail only on Windows?',
+  'Debug and fix it.',
+  'I have been debugging for hours.',
+  'This test is unstable; explain the result',
+  '這個測試不穩定，請查明原因',
+  'The test intermittently fails on CI.',
+  '這個測試偶爾失敗，請找原因。',
 ];
 const diagnoseNegatives = [
   'brainstorm ideas for the new onboarding feature',
   'the reviewer left 5 comments on my PR, address them',
+  'Rename the --debug flag to --verbose in config.js.',
+  'Rename the -debug flag to -verbose in config.js.',
+  'Rename debugMode to verboseMode in config.js.',
+  'Rename DEBUG_FEATURE to FEATURE in config.js.',
+  'Rename the debug_mode or DEBUG= identifier in config.js.',
 ];
 for (const prompt of diagnosePositives) {
   const run = runTier(prompt);
