@@ -304,7 +304,8 @@ test('config inventory: textconv cannot replace Git hunks and core.quotePath sta
   assert.deepStrictEqual(intersectsOf(textconvConfigured), intersectsOf(textconvBaseline));
 
   const quoted = newRepo();
-  const oddName = 'tab\tname.txt';
+  // Non-ASCII, not a tab: core.quotePath=true octal-quotes it, and Windows forbids tabs in file names.
+  const oddName = 'caf\u00e9 \u540d.txt';
   writeLines(quoted, oddName, ['before', 'keep']);
   const quotedBase = commit(quoted, 'base');
   writeLines(quoted, oddName, ['after', 'keep']);
