@@ -51,6 +51,19 @@ episodes:
         change: null
         review: "coordinator reading of r-618, r-621, r-an122 and r-402a reports"
         result: "All four Codex one-shot packets carried the one-file-per-read instruction (`_common.md`); all four workers still began with a bulk read that truncated, then re-read individually (self-reported). The 402a worker disclosed it did not finish reading every record one per read before implementing."
+  - episode: 1206-ledger-delivery-pilot
+    feature: "E-0032 mechanism (PR #627) stage-1206 packets"
+    date: 2026-12-06
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator reading of r-d32-1 report"
+        result: "D32-1 packet said 'one file per command; never cat E-*.md'; the Codex worker still began with a bulk read that truncated, then re-read each record individually."
+      - round: 1
+        change: "PR #627: managed Codex dispatch snapshots the ledger into verified pages with nonce end markers and lists the page commands in the prompt"
+        review: "coordinator reading of r-d32-2, r-g32-review and r-e8 reports (all launched through the PR #627 dispatch)"
+        result: "All three workers read all 48 pages; each first batched several pages, the clipped output lacked end markers, and each re-read the affected pages individually before packet work. Truncation became visible instead of silent; batching itself persists. Owner-run live replay pending."
 ---
 
 ## Cue
@@ -69,5 +82,7 @@ During #453 (packets P1 and P2), workers told to read every `E-*.md` ran a bulk 
 ## Evidence
 
 - stage-1205-next (2026-12-06): four of four packets repeated the bulk read despite the packet line; prose instruction alone has not converged after four episodes. Candidate mechanism for the advisor/owner (not in place): the dispatcher supplies the ledger to the worker in a form that cannot truncate silently (for example a per-record index the worker must echo back), instead of a prose instruction.
+
+- stage-1206 (2026-12-06): with PR #627 delivery, workers still batch page reads, but every clipped page was detected by its missing end marker and re-read; the open question is whether batching needs a trace-backed gate (advisor-answer-1 §1, separate owner decision).
 
 - #453 packets P1 and P2 reports (2026-11-24).
