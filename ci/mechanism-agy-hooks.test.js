@@ -509,6 +509,8 @@ try {
     // Step 2: Stop on unverified edit with workspacePaths-only (NO cwd!) -> MUST continue across normal reasons
     for (const [idx, normalCase] of [
       { terminationReason: 'NO_TOOL_CALL', fullyIdle: true, executionNum: 0 },
+      { terminationReason: 'TERMINAL_STEP_TYPE' },
+      { terminationReason: 'INJECTED_RESPONSE' },
       { terminationReason: 'model_stop', fullyIdle: false, executionNum: 1 },
       { terminationReason: 'MODEL_STOP', fullyIdle: true, executionNum: 2 },
       { terminationReason: '' },
@@ -554,6 +556,7 @@ try {
       'CANCELLED',
       'ERROR',
       'MAX_INVOCATIONS',
+      'MAX_FORCED_INVOCATIONS',
       'MAX_STEPS_EXCEEDED',
       'MAX_TOKEN_BUDGET_EXCEEDED',
       'TERMINAL_CUSTOM_HOOK',
@@ -582,6 +585,67 @@ try {
       { decision: 'allow' },
       'Must allow stop when stop_hook_active is true'
     );
+
+    const snakeGuardConv = `${convA}-snake-guard`;
+    runHook('agy-post-tool.js', {
+      conversationId: snakeGuardConv,
+      workspacePaths: [e2eWs],
+      toolCall: { name: 'write_to_file', args: { TargetFile: path.join(e2eWs, 'snake-guard.js') } },
+      stepIdx: 2
+    });
+    assert.deepStrictEqual(
+      runHook('agy-stop.js', {
+        conversationId: snakeGuardConv,
+        workspacePaths: [e2eWs],
+        continuationActive: false,
+        continuation_active: true,
+        terminationReason: 'NO_TOOL_CALL'
+      }),
+      { decision: 'allow' },
+      'A true snake-case continuation_active guard must allow stop even when camel-case is false'
+    );
+
+    for (const [idx, guard] of [false, 'true'].entries()) {
+      const guardConv = `${convA}-invalid-snake-guard-${idx}`;
+      runHook('agy-post-tool.js', {
+        conversationId: guardConv,
+        workspacePaths: [e2eWs],
+        toolCall: { name: 'write_to_file', args: { TargetFile: path.join(e2eWs, `invalid-snake-${idx}.js`) } },
+        stepIdx: 2
+      });
+      assert.strictEqual(
+        runHook('agy-stop.js', {
+          conversationId: guardConv,
+          workspacePaths: [e2eWs],
+          continuation_active: guard,
+          terminationReason: 'NO_TOOL_CALL'
+        }).decision,
+        'continue',
+        `A false or non-boolean continuation_active value must still evaluate pending state (${JSON.stringify(guard)})`
+      );
+    }
+
+    const forcedLimitConv = `${convA}-forced-limit`;
+    runHook('agy-post-tool.js', {
+      conversationId: forcedLimitConv,
+      workspacePaths: [e2eWs],
+      toolCall: { name: 'write_to_file', args: { TargetFile: path.join(e2eWs, 'forced-limit.js') } },
+      stepIdx: 2
+    });
+    assert.deepStrictEqual(
+      runHook('agy-stop.js', {
+        conversationId: forcedLimitConv,
+        workspacePaths: [e2eWs],
+        terminationReason: 'MAX_FORCED_INVOCATIONS'
+      }),
+      { decision: 'allow' },
+      'MAX_FORCED_INVOCATIONS must allow stop with pending verification'
+    );
+    const forcedLimitHandoff = JSON.parse(fs.readFileSync(
+      path.join(getSessionDir(e2eWs, forcedLimitConv), 'handoff-state.json'),
+      'utf8'
+    ));
+    assert.ok(!forcedLimitHandoff.lastVerifyAt, 'An early allow must preserve pending handoff state');
 
     // Step 5: P1-B Unknown outcome (missing error and exitCode) after unverified edit grants NO verification credit
     const unknownVerifyRes = runHook('agy-post-tool.js', {
