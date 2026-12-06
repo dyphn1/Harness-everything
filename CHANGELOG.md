@@ -519,6 +519,10 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+### Self-Evolve Memory
+
+* **self-evolve:** add governed, audited memory retirement and supersession while keeping candidate observations evidence-only.
+
 ### CLI & Public Readiness (#591)
 
 * **cli:** add `--version`, `-v`, and `version` command output from `package.json` and align `--help` usage with registry-first `npx harness-everything` / `harness` commands.

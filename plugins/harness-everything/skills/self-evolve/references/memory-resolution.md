@@ -74,6 +74,25 @@ observed -> proposed -> screened -> evaluated
 6. **Similarity is conservative**: likely duplicates or possible paraphrases become review candidates instead of silently deleting or duplicating durable memory.
 7. **`self-regression.js` is not a persistence authorization gate**: it remains relevant only when changing this repository's own scripts/skills or registering a dynamic skill. Ordinary memory authorization comes from the current router/workflow capability plus `persist-memory.js` screening.
 
+## Durable disposition
+
+Observation records evidence; it does not change durable-memory eligibility. Candidate outcomes (`validated`, `regressed`, `superseded`) and assessment results (`positive`, `neutral`, `negative`, `inconclusive`, `not-applicable`) are distinct from index status (`active`, `stale`, `superseded`). Behavioral, lesson, mechanism and unresolved attribution are also separate:
+
+| Attribution | Use when evidence establishes | Improvement target |
+|---|---|---|
+| Behavioral | The agent received an applicable lesson but did not recognize or apply it correctly, or its recovery behavior deteriorated. | Agent or Harness behavior |
+| Lesson | The lesson was correctly delivered and applied, yet evidence shows it is incorrect, incomplete, ineffective, or causes adverse effects. | The lesson |
+| Mechanism | Expected retrieval, delivery, or enforcement failed. | The responsible mechanism |
+| Unresolved | Evidence is missing, conflicting, or insufficient for attribution. | Retain the evidence gap; make no forced conclusion |
+
+An observation never supplies a durable disposition by itself. A negative result is not automatically a lesson defect; establish applicability, exposure, application and outcome before attribution. Recovery, stable equilibrium, unknown exposure and inconclusive evidence do not imply retirement.
+
+An explicit disposition uses `persist-memory.js` and the existing #134 single-use `persist-via-self-evolve` capability. `memory.write=none`, `propose`, an invalid/used capability, or an active Fable worker downgraded to `propose` cannot change the index. Approved retirement maps `active → stale`; approved replacement maps `active → superseded`. No new status is introduced. Reactivation is unavailable here: `observe validated` and a disposition request for `active` do not restore eligibility. A future reactivation needs its own governed operation and must preserve `validUntil`.
+
+The writer matches one record by ID, full `contentSha256`, expected status, and any supplied source under a shared index-writer lock. Missing, duplicate, or mismatched records fail closed. A successful change appends `{fromStatus, toStatus, reasonCode, reason, evidenceRef, writer, appliedAt}` to optional `statusHistory` on that same record and publishes the updated index atomically; `schemaVersion` remains 1. Content, source, writer provenance, scope, and expiry are retained. Retrieval continues to exclude every non-active record using the existing filter.
+
+Append and disposition share the same lock and re-read the index while holding it. A busy lock returns `index-locked` without writing or consuming authorization. Pre-commit refusals leave the capability unused. Consumption records `publishing`, never an applied outcome. After authorization is consumed, publication failure returns nonzero and records `failed`; the caller must obtain fresh authorization. The index rename is the commit point: only after it succeeds is the authorization outcome updated to `persisted` or the disposition result. A crash between consumption and that rename leaves `publishing`, not a false success. A later reporting or lock-cleanup error after the rename must not be described as an unapplied index change. For append, a `RULES.md` write that precedes a failed index publish is rolled back; if rollback also fails, both failures are surfaced and no success is reported. `RULES.md` and the index are separate files and are not jointly atomic. No recovery store, counters, thresholds, or automatic retirement are added.
+
 
 ## Purpose
 
