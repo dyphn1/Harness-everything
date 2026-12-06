@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.13.1](https://github.com/dyphn1/Harness-everything/compare/v1.13.0...v1.13.1) (2026-12-06)
+
+### Bug Fixes
+
+* **agy:** honour documented stop inputs in the stop gate ([9a6548f](https://github.com/dyphn1/Harness-everything/commit/9a6548f67b3860315499b83cebc2a8b008cfe08e)), closes [#642](https://github.com/dyphn1/Harness-everything/issues/642)
+
 ## [1.13.0](https://github.com/dyphn1/Harness-everything/compare/v1.12.2...v1.13.0) (2026-12-06)
 
 ### Features
