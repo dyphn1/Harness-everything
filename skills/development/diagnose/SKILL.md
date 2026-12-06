@@ -4,7 +4,7 @@ description: "Diagnose a failure, flaky test, or unexplained behavior by reprodu
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.8.0
+  version: 1.11.0
 ---
 
 # Diagnose
