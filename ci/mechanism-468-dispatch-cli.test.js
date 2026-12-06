@@ -12,6 +12,7 @@ const fixtureRunner = path.join(__dirname, 'fixtures', '468-dispatch', 'runner.j
 const quotaFixtureDir = path.join(__dirname, 'fixtures', '468-dispatch');
 const thirdPartyPair = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-direct-third-party.stderr'), 'utf8');
 const individualPair = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-direct-individual.stderr'), 'utf8');
+const truncatedIndividualPair = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-exec-individual-truncated.stderr'), 'utf8');
 const execIndividualLog = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-exec-individual.log'), 'utf8');
 const execIndividualPair = execIndividualLog.replace(/^\[stderr\]\r?\n/, '');
 assert.ok(thirdPartyPair.startsWith('error: Third-party quota reached.') && thirdPartyPair.includes('AGY_ERROR: '));
@@ -19,6 +20,7 @@ assert.ok(individualPair.startsWith('error: Individual quota reached.') && indiv
 assert.ok(execIndividualPair.startsWith('error: Individual quota reached.') && execIndividualPair.includes('AGY_ERROR: '),
   'the managed execution fixture must retain the live Individual stderr shape');
 const [individualErrorLine, individualJsonLine] = individualPair.trimEnd().split(/\r?\n/);
+const [truncatedIndividualErrorLine, truncatedIndividualJsonLine] = truncatedIndividualPair.trimEnd().split(/\r?\n/);
 const retiredAgyQuotaLine = '429 RESOURCE_EXHAUSTED: Quota exceeded for model claude-sonnet-5-5-medium. Resets in 2h 15m.\n';
 const tempParent = process.env.TMPDIR || os.tmpdir();
 const rootReal = fs.realpathSync.native(root);
@@ -1869,6 +1871,39 @@ try {
     assert.equal(fs.existsSync(path.join(defaultAdmissionDir, 'agy-shared', 'slot-0.json')), false, 'slot released after execution quota');
   });
 
+  check('A5 agy truncated Individual pair -> RUNNER_QUOTA at managed execution with retained evidence', () => {
+    const exec = makeAgyCase('agy a5 truncated individual execution');
+    managedRoot(exec);
+    const result = jsonResponse(cli(
+      [...agyArgsFor(exec), '--assignment', managedAssignment(exec), '--admission-policy', defaultAdmissionPolicy, '--json'],
+      exec,
+      { execution: 'agy-quota-pair', extraEnv: { DISPATCH_FIXTURE_STDERR: truncatedIndividualPair } },
+    ), 13, 'RUNNER_QUOTA');
+    assert.equal(result.phase, 'execution');
+    assert.equal(events(exec).length, 2, 'readiness and one execution; no retry');
+    const attempt = events(exec)[0].tmpdir;
+    assert.ok(fs.existsSync(attempt), 'attempt dir retained after quota failure');
+    assert.ok(isInside(attempt, result.evidence.runLog));
+    const runLog = fs.readFileSync(result.evidence.runLog, 'utf8');
+    assert.ok(runLog.includes(`[stderr]\n${truncatedIndividualErrorLine}\n${truncatedIndividualJsonLine}`), 'retained stderr preserves the suffixed pair');
+    assert.equal(fs.existsSync(exec.report), false, 'quota execution created no fresh report');
+    assert.equal(fs.existsSync(path.join(defaultAdmissionDir, 'agy-shared', 'slot-0.json')), false, 'slot released after execution quota');
+  });
+
+  check('A5 agy truncated Individual pair with wrong exit -> RUN_FAILED at managed execution', () => {
+    const exec = makeAgyCase('agy a5 truncated individual wrong exit');
+    managedRoot(exec);
+    const result = jsonResponse(cli(
+      [...agyArgsFor(exec), '--assignment', managedAssignment(exec), '--admission-policy', defaultAdmissionPolicy, '--json'],
+      exec,
+      { execution: 'agy-quota-pair-exit1', extraEnv: { DISPATCH_FIXTURE_STDERR: truncatedIndividualPair } },
+    ), 15, 'RUN_FAILED');
+    assert.equal(result.phase, 'execution');
+    assert.equal(events(exec).length, 2, 'wrong child exit does not retry');
+    assert.equal(fs.existsSync(exec.report), false, 'failed execution created no fresh report');
+    assert.equal(fs.existsSync(path.join(defaultAdmissionDir, 'agy-shared', 'slot-0.json')), false, 'slot released after wrong-exit failure');
+  });
+
   check('A5 agy direct Individual exit-3 pair -> RUNNER_QUOTA at both phases', () => {
     // Direct Individual exit 3 (live-backed status) is classified at both phases too.
     const directReady = makeAgyCase('agy a5 direct individual readiness');
@@ -1899,6 +1934,11 @@ try {
       ['wrong status', pair(individualErrorLine, individualJsonLine.replace('"status":"RESOURCE_EXHAUSTED"', '"status":"QUOTA_EXCEEDED"'))],
       ['generic 429', pair('429 Too Many Requests', individualJsonLine)],
       ['quoted 429', pair('Quoted text: 429 RESOURCE_EXHAUSTED: Quota exceeded. Resets in 2h 15m.', individualJsonLine)],
+      ['quoted truncation suffix', pair(`Quoted text: ${truncatedIndividualErrorLine}`, truncatedIndividualJsonLine)],
+      ['truncation suffix on unrelated line', pair('Unrelated warning: (response may be truncated)', truncatedIndividualJsonLine)],
+      ['arbitrary text between reset and suffix', pair(truncatedIndividualErrorLine.replace('Resets in 90h2m2s. (response may be truncated)', 'Resets in 90h2m2s. extra. (response may be truncated)'), truncatedIndividualJsonLine)],
+      ['arbitrary text after suffix', pair(`${truncatedIndividualErrorLine} extra text`, truncatedIndividualJsonLine)],
+      ['mixed suffixed and unsuffixed duplicate lines', `${truncatedIndividualErrorLine}\n${individualErrorLine}\n${truncatedIndividualJsonLine}\n`],
       ['retired single line', retiredAgyQuotaLine],
       ['partial error line', `${individualErrorLine}\n`],
       ['partial envelope', `${individualJsonLine}\n`],
