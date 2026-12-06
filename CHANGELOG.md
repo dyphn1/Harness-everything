@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.12.0](https://github.com/dyphn1/Harness-everything/compare/v1.11.0...v1.12.0) (2026-12-06)
+
+### Features
+
+* **code-review:** add a script-derived changed-file and hunk view ([4ec8388](https://github.com/dyphn1/Harness-everything/commit/4ec8388c46bcd3cff4e7e72af9837425245502f6))
+
+### Bug Fixes
+
+* **code-review:** pin the diff options the hunk parser depends on ([0d2fd28](https://github.com/dyphn1/Harness-everything/commit/0d2fd280edefed96ec82067748cbd75c6d693198))
+* **code-review:** pin the submodule diff format and sort the file inventory ([a26796b](https://github.com/dyphn1/Harness-everything/commit/a26796bb48e2d3abf09a2611adc6f13b3fb2f00c))
+
 ## [1.11.0](https://github.com/dyphn1/Harness-everything/compare/v1.10.0...v1.11.0) (2026-12-06)
 
 ### Features
