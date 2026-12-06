@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.12.2](https://github.com/dyphn1/Harness-everything/compare/v1.12.1...v1.12.2) (2026-12-06)
+
+### Bug Fixes
+
+* **dispatch:** classify the agy quota line with a truncation suffix as runner quota ([19d1312](https://github.com/dyphn1/Harness-everything/commit/19d13123dd4c7318ef740b266cd2f1a50d2115b5)), closes [#544](https://github.com/dyphn1/Harness-everything/issues/544)
+
 ## [1.12.1](https://github.com/dyphn1/Harness-everything/compare/v1.12.0...v1.12.1) (2026-12-06)
 
 ### Bug Fixes
