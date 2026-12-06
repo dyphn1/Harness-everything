@@ -4,7 +4,7 @@ description: "Extract root causes from resolved problems and persist them as def
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.8.0
+  version: 1.13.0
 ---
 
 # Self-evolve

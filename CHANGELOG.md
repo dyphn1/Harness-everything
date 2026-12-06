@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.13.0](https://github.com/dyphn1/Harness-everything/compare/v1.12.2...v1.13.0) (2026-12-06)
+
+### Features
+
+* **self-evolve:** governed durable disposition for persisted lessons ([26038c3](https://github.com/dyphn1/Harness-everything/commit/26038c3771b22d1227d985020999bb2a86156031)), closes [#134](https://github.com/dyphn1/Harness-everything/issues/134) [#633](https://github.com/dyphn1/Harness-everything/issues/633)
+
+### Bug Fixes
+
+* **self-evolve:** match an asserted source exactly in dispositions ([1249a64](https://github.com/dyphn1/Harness-everything/commit/1249a64e964b26ed757a02d53382779cd7720809)), closes [#633](https://github.com/dyphn1/Harness-everything/issues/633)
+
 ## [1.12.2](https://github.com/dyphn1/Harness-everything/compare/v1.12.1...v1.12.2) (2026-12-06)
 
 ### Bug Fixes
