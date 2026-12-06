@@ -24,6 +24,19 @@ episodes:
         change: "Every later #590 packet said: do not emit any harness-label line"
         review: "dispatch results of every later Codex packet in the stage, summarized in https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800"
         result: "37 later Codex dispatches: 33 DONE and 4 valid BLOCKED reports, 0 REPORT_INVALID."
+  - episode: 1206b-633-fenced-final-message
+    feature: "#633 review-F1 repair packet P-633-fx1 (stage-1206b)"
+    date: 2026-12-06
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "C8 dispatch result REPORT_INVALID (`Codex output must end with STATUS: DONE ...`), https://github.com/dyphn1/Harness-everything/pull/643#issuecomment-7460227679"
+        result: "The worker wrapped its whole final message in a Markdown code fence, so the closing fence and a trailing label followed `STATUS: DONE`. The work was complete; the coordinator stripped only the fence and label and rebuilt the report."
+      - round: 1
+        change: "Every later packet in the stage said: final message plain Markdown, no code fence, last line exactly STATUS"
+        review: "dispatch results of the later Codex packets in the stage"
+        result: "8 later Codex dispatches returned valid reports, 0 REPORT_INVALID."
 ---
 
 ## Cue
@@ -47,3 +60,7 @@ The failure is a label printed *before* `STATUS:`, which breaks contract 1. Unti
 
 - Durable summary (diagnostic, recovery check, later dispatch counts): https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800
 - Related, not this class: the same stage saw a `dispatch lint` false positive (`REPORT_SELF_WRITE`) when a packet named an anchor file `r-*-report.md`; renaming the anchor cleared it.
+
+## Episode 2 (2026-12-06, #633 F1 repair)
+
+Same raw-output contract, new spelling: a code fence around the final message instead of a label before `STATUS:` (PR #643 c7460227679). Packets now also say "no code fence". If it recurs, the mechanism candidate is for the writer or dispatch to strip one enclosing fence the same way it strips a trailing label.
