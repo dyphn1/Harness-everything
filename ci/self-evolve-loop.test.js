@@ -207,6 +207,7 @@ try {
   check(accepted.evaluation.improvementClaim === false, 'accepted memory eligibility still does not claim behavioral improvement');
 
   const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
+  const persistMemoryScript = skillPath('self-evolve', 'scripts/persist-memory.js');
   const promotionSession = 'lesson-promotion-session';
   const routed = spawnSync(process.execPath, [kernel], {
     cwd: workspace,
@@ -269,6 +270,78 @@ try {
     evidence: 'paired-or-later-outcome-fixture:REQ-141',
   }).candidate;
   check(validatedState.state === 'validated', 'later outcome evidence can advance a retrieved lesson to validated');
+
+  const indexBeforeObservation = fs.readFileSync(memoryIndexFile, 'utf8');
+  const assessmentControls = [
+    ['unknown-applicability', 'regressed', 'assessment:unknown-applicability'],
+    ['missing-exposure', 'regressed', 'assessment:exposure-not-established'],
+    ['agent-non-compliance', 'regressed', 'assessment:agent-did-not-apply-lesson'],
+    ['mechanism-failure', 'regressed', 'assessment:retrieval-mechanism-failed'],
+    ['lesson-counterexample', 'regressed', 'assessment:lesson-specific-counterexample'],
+    ['autonomous-recovery', 'validated', 'assessment:autonomous-recovery'],
+    ['process-guided-recovery', 'validated', 'assessment:process-guided-recovery'],
+    ['stable-equilibrium', null, null],
+    ['insufficient-evidence', null, null],
+  ];
+  let regressedState;
+  for (const [label, outcome, evidence] of assessmentControls) {
+    if (outcome) {
+      regressedState = observeCandidate({
+        workspace,
+        sessionId: verifySession,
+        candidateId: verifyCandidate.candidateId,
+        outcome,
+        evidence,
+      }).candidate;
+      check(regressedState.state === outcome && !('status' in (regressedState.outcome || {})) &&
+        !('disposition' in (regressedState.outcome || {})) && fs.readFileSync(memoryIndexFile, 'utf8') === indexBeforeObservation,
+      `${label} observation remains evidence-only; no automatic disposition`);
+    } else {
+      check(fs.readFileSync(memoryIndexFile, 'utf8') === indexBeforeObservation,
+        `${label} retains the existing index without manufacturing a disposition`);
+    }
+    if (outcome === 'regressed') observeCandidate({ workspace, sessionId: verifySession, candidateId: verifyCandidate.candidateId,
+      outcome: 'validated', evidence: `assessment-recovery:${label}` });
+  }
+  const stillActiveAfterRegression = retrieveMemoryRecords({ workspace, task: 'verifier recovery', requirement: 'REQ-141', role: 'coordinator' });
+  check(stillActiveAfterRegression.included.some(item => item.origin?.lessonCandidateId === verifyCandidate.candidateId),
+    'unapproved regression observations leave durable retrieval active');
+  observeCandidate({ workspace, sessionId: verifySession, candidateId: verifyCandidate.candidateId,
+    outcome: 'regressed', evidence: 'assessment:lesson-specific-counterexample-awaiting-governance' });
+  const retirementRoute = spawnSync(process.execPath, [kernel], {
+    cwd: workspace,
+    input: JSON.stringify({ session_id: 'lesson-retirement-control', cwd: workspace, prompt: 'Persist this lesson as memory after resolving the verifier recovery.' }),
+    encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: stateHome },
+  });
+  const retirementCapability = String(retirementRoute.stdout || '').match(/Memory capability \(single-use, workflow\/session-bound\): ([A-Za-z0-9_-]+)/)?.[1];
+  const retirement = spawnSync(process.execPath, [persistMemoryScript, '--disposition', 'stale', '--authorization', retirementCapability,
+    '--id', stored.id, '--expect-hash', stored.contentSha256, '--expect-status', 'active', '--reason-code', 'lesson-counterexample',
+    '--reason', 'Reproducible counterexample approved for retirement.', '--evidence-ref', 'evidence/lesson-counterexample.json', '--source', stored.source],
+  { cwd: workspace, encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: stateHome } });
+  const indexAfterRetirement = fs.readFileSync(memoryIndexFile, 'utf8');
+  const validatedAfterRetirement = observeCandidate({ workspace, sessionId: verifySession, candidateId: verifyCandidate.candidateId,
+    outcome: 'validated', evidence: 'assessment:positive-after-retirement' });
+  const retiredRetrieval = retrieveMemoryRecords({ workspace, task: 'verifier recovery', requirement: 'REQ-141', role: 'coordinator' });
+  check(retirement.status === 0 && retirement.stdout.includes('[Success] Memory disposition applied') &&
+    validatedAfterRetirement.candidate.state === 'validated' && fs.readFileSync(memoryIndexFile, 'utf8') === indexAfterRetirement &&
+    retiredRetrieval.included.length === 0 && retiredRetrieval.excluded.some(item => item.reasonCodes.includes('status-stale')),
+  'regressed→validated after governed retirement leaves the durable record excluded');
+  const supersededObservation = observeCandidate({
+    workspace,
+    sessionId: verifySession,
+    candidateId: verifyCandidate.candidateId,
+    outcome: 'superseded',
+    evidence: 'assessment:proposed-replacement-not-approved',
+  }).candidate;
+  check(supersededObservation.state === 'superseded' && fs.readFileSync(memoryIndexFile, 'utf8') === indexAfterRetirement,
+    'proposed supersession is evidence-only and does not change the already-retired durable index');
+  expectThrow(() => observeCandidate({
+    workspace,
+    sessionId: verifySession,
+    candidateId: verifyCandidate.candidateId,
+    outcome: 'validated',
+    evidence: 'positive-observation-after-retirement-control',
+  }), /requires persisted\/retrieved lesson state/, 'positive observation cannot move a superseded candidate or reactivate the durable index');
 
   const rejectedSeed = createLearningOpportunity({
     session_id: 'lesson-rejected-session',
