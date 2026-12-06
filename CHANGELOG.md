@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.12.1](https://github.com/dyphn1/Harness-everything/compare/v1.12.0...v1.12.1) (2026-12-06)
+
+### Bug Fixes
+
+* **router:** keep debug flags out of the diagnose signal and match instability wording ([29d420d](https://github.com/dyphn1/Harness-everything/commit/29d420def5d159f4cba314b046949be0e757d254))
+
 ## [1.12.0](https://github.com/dyphn1/Harness-everything/compare/v1.11.0...v1.12.0) (2026-12-06)
 
 ### Features
