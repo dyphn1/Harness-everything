@@ -519,6 +519,10 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+### Self-Evolve Memory
+
+* **self-evolve:** add governed, audited memory retirement and supersession while keeping candidate observations evidence-only.
+
 * **agy:** honor documented Stop continuation guards and forced-invocation limits (#642).
 
 ### CLI & Public Readiness (#591)
