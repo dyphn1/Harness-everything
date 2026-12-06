@@ -166,7 +166,7 @@
       },
       "quotaShapes": {
         "exitCode": 3,
-        "errorLineRegex": "^error: (Third-party|Individual) quota reached\\.\\s+.+\\s+Resets in .+\\.$",
+        "errorLineRegex": "^error: (Third-party|Individual) quota reached\\.\\s+.+\\s+Resets in (?:.+\\.|[0-9]+h[0-9]+m[0-9]+s\\. \\(response may be truncated\\))$",
         "envelopeLineRegex": "^AGY_ERROR: (\\{.*\\})$",
         "envelopeStatus": "RESOURCE_EXHAUSTED",
         "envelopeErrorCode": 429,
