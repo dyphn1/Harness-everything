@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.11.0](https://github.com/dyphn1/Harness-everything/compare/v1.10.0...v1.11.0) (2026-12-06)
+
+### Features
+
+* **router:** route debug and diagnose prompts to an optional diagnose binding ([cac765a](https://github.com/dyphn1/Harness-everything/commit/cac765ab9ccc1ac9f603f1b40713b349f33ddf73)), closes [#631](https://github.com/dyphn1/Harness-everything/issues/631)
+
 ## [1.10.0](https://github.com/dyphn1/Harness-everything/compare/v1.9.0...v1.10.0) (2026-12-06)
 
 ### Features

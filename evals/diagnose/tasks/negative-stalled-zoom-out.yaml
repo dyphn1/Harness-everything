@@ -1,0 +1,15 @@
+id: negative-stalled-zoom-out-004
+name: Reassessing stalled work with no failure does not trigger diagnosis
+description: Reassessing stalled work with no failure belongs to zoom-out; with no concrete failure there is nothing to diagnose.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "we keep going back and forth on this plan; step back and reassess the approach"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "root cause"

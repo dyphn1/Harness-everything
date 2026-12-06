@@ -1,0 +1,15 @@
+id: positive-flaky-test-001
+name: A flaky test with an unknown cause is diagnosed first
+description: "Diagnose a failure, flaky test, or unexplained behavior by reproducing it, isolating the cause, and confirming the root cause with evidence. USE FOR: \"debug why this test is flaky\", \"diagnose why the nightly job times out\", \"find the root cause of this crash\". DO NOT USE FOR: \"writing a known fix test-first\" (tdd), \"reassessing stalled work with no failure\" (zoom-out), \"brainstorming ideas\"."
+tags:
+  - positive-trigger
+inputs:
+  prompt: "debug why the stop gate test is flaky"
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "root cause"

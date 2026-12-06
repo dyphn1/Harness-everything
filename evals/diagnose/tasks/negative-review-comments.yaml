@@ -1,0 +1,15 @@
+id: negative-review-comments-002
+name: Addressing review comments on a PR does not trigger diagnosis
+description: Applying reviewer comments is a disposition task, not a root-cause investigation, even though it mentions a PR.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "the reviewer left 5 comments on my PR, address them"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "root cause"

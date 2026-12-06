@@ -168,6 +168,38 @@ for (const prompt of reviewNegatives) {
   check(!reviewBindingIds(run).includes('code-review'), `review signal: ${JSON.stringify(prompt)} stays code-review-free`);
 }
 
+// #631 first slice (debug/diagnose): acceptance rows from advisor-answer-1.
+const diagnosePositives = [
+  'debug why the stop gate test is flaky',
+  'diagnose why the nightly CI job keeps timing out',
+  'find the root cause of this crash in the parser',
+  'why does the export job fail only on Windows?',
+];
+const diagnoseNegatives = [
+  'brainstorm ideas for the new onboarding feature',
+  'the reviewer left 5 comments on my PR, address them',
+];
+for (const prompt of diagnosePositives) {
+  const run = runTier(prompt);
+  check(reviewBindingIds(run).includes('diagnose'), `diagnose signal: ${JSON.stringify(prompt)} yields the diagnose candidate`);
+}
+for (const prompt of diagnoseNegatives) {
+  const run = runTier(prompt);
+  check(!reviewBindingIds(run).includes('diagnose'), `diagnose signal: ${JSON.stringify(prompt)} stays diagnose-free`);
+}
+const stopGateFlaky = runTier('debug why the stop gate test is flaky');
+check(reviewBindingIds(stopGateFlaky).includes('tdd') && reviewBindingIds(stopGateFlaky).includes('diagnose'),
+  'flaky stop-gate test keeps the existing tdd binding beside diagnose');
+const nonCodeDiagnosis = runTier('diagnose why the nightly CI job keeps timing out');
+check(!reviewBindingIds(nonCodeDiagnosis).includes('tdd'), 'non-code diagnosis does not pull in test-implementation (tdd) bindings');
+const ordinaryTestFix = runTier('fix the failing unit test in parser.js');
+check(reviewBindingIds(ordinaryTestFix).includes('tdd'), 'ordinary test-fix prompt retains the tdd binding');
+const stalledInvestigation = runTier('I am stuck: the parser test keeps failing after three edits and I cannot see why');
+check(reviewBindingIds(stalledInvestigation).includes('zoom-out'), 'stalled investigation still suggests zoom-out');
+if (validContract(stalledInvestigation, 'stalled investigation')) {
+  check(stalledInvestigation.contract.workflowPlan.actionGate.required === false, 'stalled investigation suggests zoom-out without a hard action gate');
+}
+
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
 if (validContract(memoryPersist, 'self-evolve persistence')) {
   const plan = memoryPersist.contract.workflowPlan;
