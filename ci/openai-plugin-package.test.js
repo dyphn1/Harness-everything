@@ -10,7 +10,7 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'plugins', 'harness-everything');
 const EXPECTED_SKILLS = [
-  'code-review', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
+  'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
   'fable-discipline', 'fable-mode', 'find-skills', 'git-commit', 'grill-me',
   'grill-with-docs', 'harness-everything', 'improve-codebase-architecture',
   'install-cognitive-os', 'multi-agent-workspace', 'repo-docs', 'rewrite-commits',

@@ -1,0 +1,15 @@
+id: negative-known-fix-tdd-003
+name: Writing a known fix test-first does not trigger diagnosis
+description: Writing a known fix test-first has no unknown cause to diagnose; it belongs to tdd and must not route to the diagnose skill.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "write a failing test first, then add the missing null check in parseConfig"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "root cause"

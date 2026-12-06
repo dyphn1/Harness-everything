@@ -624,6 +624,13 @@
       ]
     },
     {
+      "id": "debug-diagnose",
+      "regex": "\\b(?:debug|debugging|diagnose|diagnosing|diagnosis|flaky|root cause)\\b|除錯|找原因|根因|根本原因|診斷|不穩定的測試|\\bwhy\\s+(?:does|do|did|is)\\b[^.\\n]{0,80}\\b(?:fail|fails|failing|crash|crashes|hang|hangs|timing out)\\b",
+      "bindings": [
+        "diagnose"
+      ]
+    },
+    {
       "id": "review",
       "bindings": [
         "code-review"

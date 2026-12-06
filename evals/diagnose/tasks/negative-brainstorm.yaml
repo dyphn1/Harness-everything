@@ -1,0 +1,15 @@
+id: negative-brainstorm-001
+name: Brainstorming a feature does not trigger diagnosis
+description: Ideation for a new feature has no failure to diagnose and must not route to the diagnose skill.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "brainstorm ideas for the new onboarding feature"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "root cause"
