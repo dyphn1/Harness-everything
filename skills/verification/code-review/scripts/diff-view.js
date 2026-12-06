@@ -211,6 +211,7 @@ function diffText(baseSha, headSha, cwd) {
     'diff', '--no-color', '--no-ext-diff', '--no-textconv',
     '--src-prefix=a/', '--dst-prefix=b/', '--no-relative', '--inter-hunk-context=0',
     '--diff-algorithm=myers', '--no-indent-heuristic', '--ignore-submodules=none',
+    '--submodule=short',
     '-U0', '--find-renames', '-l0', baseSha, headSha,
   ], cwd);
   if (result.status !== 0) throw new DiffViewError(`git diff failed: ${firstLine(result.stderr)}`, EXIT_GIT);
@@ -267,7 +268,8 @@ function buildDiffView(options = {}) {
   assertRepository(cwd);
   const baseSha = resolveCommit(base, 'base', cwd);
   const headSha = resolveCommit(head, 'head', cwd);
-  const files = parseUnifiedDiff(diffText(baseSha, headSha, cwd));
+  const files = parseUnifiedDiff(diffText(baseSha, headSha, cwd))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const context = { baseSha, headSha, cwd, files };
   return { base: baseSha, head: headSha, files, cites: cites.map(cite => evaluateCite(cite, context)) };
 }

@@ -55,6 +55,15 @@ function commit(dir, message) {
   return git(dir, ['rev-parse', 'HEAD']);
 }
 
+function commitWithGitlink(dir, message, pointer) {
+  dayCounter += 1;
+  const date = new Date(Date.UTC(2026, 0, dayCounter)).toISOString().replace('.000Z', 'Z');
+  git(dir, ['add', '-A']);
+  git(dir, ['update-index', '--add', '--cacheinfo', `160000,${pointer},sub`]);
+  git(dir, ['commit', '-q', '--allow-empty', '-m', message], date);
+  return git(dir, ['rev-parse', 'HEAD']);
+}
+
 function newRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'diff-view-repo-'));
   git(dir, ['init', '-q']);
@@ -127,6 +136,19 @@ function scenarioMultiFile() {
   writeLines(dir, 'a.txt', ['a1-edited', 'a2', 'a3']);
   writeLines(dir, 'b.txt', ['b1', 'b2', 'b3-edited']);
   const head = commit(dir, 'head');
+  return { dir, base, head };
+}
+
+// A normal edit plus a pointer-only 160000 entry, built without a nested repo.
+function scenarioGitlink() {
+  const dir = newRepo();
+  writeLines(dir, 'a.txt', ['a1', 'a2', 'a3']);
+  const basePointer = '1111111111111111111111111111111111111111';
+  const headPointer = '2222222222222222222222222222222222222222';
+  commit(dir, 'setup');
+  const base = commitWithGitlink(dir, 'base', basePointer);
+  writeLines(dir, 'a.txt', ['a1-edited', 'a2', 'a3']);
+  const head = commitWithGitlink(dir, 'head', headPointer);
   return { dir, base, head };
 }
 
@@ -226,6 +248,86 @@ test('config: diff.mnemonicPrefix=true cannot change the parser-facing file name
   assert.deepStrictEqual(intersectsOf(view), [true]);
 });
 
+test('config inventory: rename settings, external diff, color, and hunk heuristics cannot change parsed results', () => {
+  const renamed = scenarioRename();
+  const renameBaseline = lib.buildDiffView({ cwd: renamed.dir, base: renamed.base, head: renamed.head, cites: ['new-name.txt:2'] });
+  git(renamed.dir, ['config', 'diff.renames', 'false']);
+  git(renamed.dir, ['config', 'diff.renameLimit', '1']);
+  const renameConfigured = lib.buildDiffView({ cwd: renamed.dir, base: renamed.base, head: renamed.head, cites: ['new-name.txt:2'] });
+  assert.deepStrictEqual(renameConfigured.files, renameBaseline.files);
+  assert.deepStrictEqual(intersectsOf(renameConfigured), intersectsOf(renameBaseline));
+
+  const modified = scenarioModified();
+  const baseline = lib.buildDiffView({ cwd: modified.dir, base: modified.base, head: modified.head, cites: ['a.txt:2', 'a.txt:3', 'a.txt:old:8'] });
+  git(modified.dir, ['config', 'diff.external', 'missing-diff-command-for-test']);
+  git(modified.dir, ['config', 'color.diff', 'always']);
+  git(modified.dir, ['config', 'color.ui', 'always']);
+  git(modified.dir, ['config', 'diff.algorithm', 'patience']);
+  git(modified.dir, ['config', 'diff.indentHeuristic', 'true']);
+  git(modified.dir, ['config', 'diff.context', '99']);
+  const configured = lib.buildDiffView({ cwd: modified.dir, base: modified.base, head: modified.head, cites: ['a.txt:2', 'a.txt:3', 'a.txt:old:8'] });
+  assert.deepStrictEqual(configured.files, baseline.files);
+  assert.deepStrictEqual(intersectsOf(configured), intersectsOf(baseline));
+});
+
+test('environment inventory: external diff and GIT_DIFF_OPTS cannot redirect or widen the parsed patch', () => {
+  const { dir, base, head } = scenarioModified();
+  const cites = ['a.txt:2', 'a.txt:3', 'a.txt:old:8'];
+  const baseline = lib.buildDiffView({ cwd: dir, base, head, cites });
+  const originalExternal = process.env.GIT_EXTERNAL_DIFF;
+  const originalDiffOpts = process.env.GIT_DIFF_OPTS;
+  process.env.GIT_EXTERNAL_DIFF = 'missing-diff-command-for-test';
+  process.env.GIT_DIFF_OPTS = '--unified=99';
+  try {
+    const configured = lib.buildDiffView({ cwd: dir, base, head, cites });
+    assert.deepStrictEqual(configured.files, baseline.files);
+    assert.deepStrictEqual(intersectsOf(configured), intersectsOf(baseline));
+  } finally {
+    if (originalExternal === undefined) delete process.env.GIT_EXTERNAL_DIFF;
+    else process.env.GIT_EXTERNAL_DIFF = originalExternal;
+    if (originalDiffOpts === undefined) delete process.env.GIT_DIFF_OPTS;
+    else process.env.GIT_DIFF_OPTS = originalDiffOpts;
+  }
+});
+
+test('config inventory: textconv cannot replace Git hunks and core.quotePath stays decodable', () => {
+  const textconvDir = newRepo();
+  writeLines(textconvDir, '.gitattributes', ['*.txt diff=fixture']);
+  writeLines(textconvDir, 'a.txt', ['before', 'keep']);
+  const textconvBase = commit(textconvDir, 'base');
+  writeLines(textconvDir, 'a.txt', ['after', 'keep']);
+  const textconvHead = commit(textconvDir, 'head');
+  const textconvBaseline = lib.buildDiffView({ cwd: textconvDir, base: textconvBase, head: textconvHead, cites: ['a.txt:1'] });
+  git(textconvDir, ['config', 'diff.fixture.textconv', 'missing-textconv-command-for-test']);
+  const textconvConfigured = lib.buildDiffView({ cwd: textconvDir, base: textconvBase, head: textconvHead, cites: ['a.txt:1'] });
+  assert.deepStrictEqual(textconvConfigured.files, textconvBaseline.files);
+  assert.deepStrictEqual(intersectsOf(textconvConfigured), intersectsOf(textconvBaseline));
+
+  const quoted = newRepo();
+  const oddName = 'tab\tname.txt';
+  writeLines(quoted, oddName, ['before', 'keep']);
+  const quotedBase = commit(quoted, 'base');
+  writeLines(quoted, oddName, ['after', 'keep']);
+  const quotedHead = commit(quoted, 'head');
+  const quotedBaseline = lib.buildDiffView({ cwd: quoted, base: quotedBase, head: quotedHead, cites: [`${oddName}:1`] });
+  git(quoted, ['config', 'core.quotePath', 'true']);
+  const quotedConfigured = lib.buildDiffView({ cwd: quoted, base: quotedBase, head: quotedHead, cites: [`${oddName}:1`] });
+  assert.deepStrictEqual(quotedConfigured.files, quotedBaseline.files);
+  assert.deepStrictEqual(intersectsOf(quotedConfigured), intersectsOf(quotedBaseline));
+});
+
+test('config inventory: diff.suppressBlankEmpty cannot omit an added empty file', () => {
+  const { dir, base, head } = scenarioModified();
+  const emptyPath = path.join(dir, 'empty.txt');
+  fs.writeFileSync(emptyPath, '');
+  const emptyHead = commit(dir, 'add empty file');
+  const baseline = lib.buildDiffView({ cwd: dir, base, head: emptyHead, cites: [] });
+  git(dir, ['config', 'diff.suppressBlankEmpty', 'true']);
+  const configured = lib.buildDiffView({ cwd: dir, base, head: emptyHead, cites: [] });
+  assert.deepStrictEqual(configured.files, baseline.files);
+  assert.deepStrictEqual(configured.files.map(file => file.path), ['a.txt', 'empty.txt']);
+});
+
 test('matrix: added file reports its new-side range; cite inside is true', () => {
   const { dir, base, head } = scenarioAddedAndDeletedOnly();
   const view = lib.buildDiffView({ cwd: dir, base, head, cites: ['add.txt:2', 'add.txt:3'] });
@@ -286,6 +388,40 @@ test('matrix: multiple files and cites are associated independently', () => {
   });
   assert.deepStrictEqual(view.files.map(file => file.path), ['a.txt', 'b.txt']);
   assert.deepStrictEqual(intersectsOf(view), [true, false, true, false, true, true]);
+});
+
+test('config: diff.orderFile cannot change the sorted file inventory or per-file hunks', () => {
+  const { dir, base, head } = scenarioMultiFile();
+  const baseline = lib.buildDiffView({ cwd: dir, base, head, cites: ['a.txt:1', 'b.txt:3'] });
+  const orderFile = path.join(dir, 'reverse-order.txt');
+  fs.writeFileSync(orderFile, 'b.txt\na.txt\n');
+  git(dir, ['config', 'diff.orderFile', orderFile]);
+  const ordered = lib.buildDiffView({ cwd: dir, base, head, cites: ['a.txt:1', 'b.txt:3'] });
+  assert.deepStrictEqual(ordered.files, baseline.files);
+  assert.deepStrictEqual(intersectsOf(ordered), intersectsOf(baseline));
+  assert.deepStrictEqual(ordered.files.map(file => file.path), ['a.txt', 'b.txt']);
+});
+
+test('config: diff.submodule=log preserves normal edits and changed gitlink pointer hunks', () => {
+  const { dir, base, head } = scenarioGitlink();
+  git(dir, ['config', 'diff.submodule', 'short']);
+  const baseline = lib.buildDiffView({ cwd: dir, base, head, cites: ['a.txt:1'] });
+  assert.deepStrictEqual(baseline.files.map(file => file.path), ['a.txt', 'sub']);
+  assert.deepStrictEqual(changeFor(baseline, 'sub'), {
+    path: 'sub',
+    oldPath: null,
+    status: 'modified',
+    hunks: [{ old: { start: 1, lines: 1 }, new: { start: 1, lines: 1 } }],
+  });
+  for (const mode of ['log', 'diff']) {
+    git(dir, ['config', 'diff.submodule', mode]);
+    const view = lib.buildDiffView({ cwd: dir, base, head, cites: ['a.txt:1'] });
+    assert.deepStrictEqual(view.files, baseline.files, `diff.submodule=${mode}`);
+    assert.deepStrictEqual(intersectsOf(view), intersectsOf(baseline), `diff.submodule=${mode}`);
+  }
+  git(dir, ['config', 'diff.ignoreSubmodules', 'all']);
+  const ignoredConfig = lib.buildDiffView({ cwd: dir, base, head, cites: ['a.txt:1'] });
+  assert.deepStrictEqual(ignoredConfig.files, baseline.files, 'diff.ignoreSubmodules=all');
 });
 
 test('matrix: empty diff lists no files and every cite is false', () => {
