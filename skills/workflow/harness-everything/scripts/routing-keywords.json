@@ -625,7 +625,7 @@
     },
     {
       "id": "debug-diagnose",
-      "regex": "\\b(?:debug|debugging|diagnose|diagnosing|diagnosis|flaky|root cause)\\b|除錯|找原因|根因|根本原因|診斷|不穩定的測試|\\bwhy\\s+(?:does|do|did|is)\\b[^.\\n]{0,80}\\b(?:fail|fails|failing|crash|crashes|hang|hangs|timing out)\\b",
+      "regex": "(?<![\\w-])(?:debug|debugging)\\b(?![\\w=])|\\b(?:diagnose|diagnosing|diagnosis|flaky|unstable|intermittently|intermittent|root cause)\\b|除錯|找原因|根因|根本原因|診斷|不穩定的測試|不穩定|偶爾失敗|查明原因|\\bwhy\\s+(?:does|do|did|is)\\b[^.\\n]{0,80}\\b(?:fail|fails|failing|crash|crashes|hang|hangs|timing out)\\b",
       "bindings": [
         "diagnose"
       ]
