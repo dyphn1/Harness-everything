@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.10.0](https://github.com/dyphn1/Harness-everything/compare/v1.9.0...v1.10.0) (2026-12-06)
+
+### Features
+
+* **dispatch:** add ledger snapshot and bounded page reader (e-0032) ([f1f76cc](https://github.com/dyphn1/Harness-everything/commit/f1f76cc5025f9db33470cc2d0615e3d3b65574bd))
+* **dispatch:** deliver the error ledger to codex workers as verified pages (e-0032) ([15b52d1](https://github.com/dyphn1/Harness-everything/commit/15b52d1ea03a58d1c3ed156cbd64f638cba0bca2))
+
 ## [1.9.0](https://github.com/dyphn1/Harness-everything/compare/v1.8.0...v1.9.0) (2026-12-05)
 
 ### Features
