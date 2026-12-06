@@ -36,10 +36,10 @@ class DiffViewError extends Error {
 // no shell, GIT_* from the caller's environment removed so hooks cannot redirect it.
 function git(args, cwd) {
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') || key === 'GIT_CONFIG_GLOBAL'),
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') || ['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM'].includes(key)),
   );
   env.GIT_TERMINAL_PROMPT = '0';
-  const result = spawnSync('git', ['-c', 'core.quotePath=false', ...args], {
+  const result = spawnSync('git', ['-c', 'core.quotePath=false', '-c', 'diff.suppressBlankEmpty=false', ...args], {
     cwd, env, shell: false, maxBuffer: MAX_BUFFER, encoding: 'buffer',
   });
   if (result.error) throw new DiffViewError(`could not run git: ${result.error.message}`, EXIT_GIT);
@@ -209,7 +209,9 @@ function parseUnifiedDiff(text) {
 function diffText(baseSha, headSha, cwd) {
   const result = git([
     'diff', '--no-color', '--no-ext-diff', '--no-textconv',
-    '--src-prefix=a/', '--dst-prefix=b/', '-U0', '--find-renames', baseSha, headSha,
+    '--src-prefix=a/', '--dst-prefix=b/', '--no-relative', '--inter-hunk-context=0',
+    '--diff-algorithm=myers', '--no-indent-heuristic', '--ignore-submodules=none',
+    '-U0', '--find-renames', '-l0', baseSha, headSha,
   ], cwd);
   if (result.status !== 0) throw new DiffViewError(`git diff failed: ${firstLine(result.stderr)}`, EXIT_GIT);
   return result.stdout.toString('utf8');

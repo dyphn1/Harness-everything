@@ -28,11 +28,13 @@ function test(name, run) {
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'diff-view-scratch-'));
 const emptyGitConfig = path.join(scratch, 'empty.gitconfig');
+const emptySystemGitConfig = path.join(scratch, 'empty-system.gitconfig');
 fs.writeFileSync(emptyGitConfig, '');
+fs.writeFileSync(emptySystemGitConfig, '');
 const FIXTURE_ENV = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))),
   GIT_CONFIG_GLOBAL: emptyGitConfig,
-  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_CONFIG_SYSTEM: emptySystemGitConfig,
   GIT_TERMINAL_PROMPT: '0',
 };
 
@@ -47,8 +49,7 @@ function git(cwd, args, date) {
 let dayCounter = 0;
 function commit(dir, message) {
   dayCounter += 1;
-  const day = String(dayCounter).padStart(2, '0');
-  const date = `2026-01-${day}T00:00:00Z`;
+  const date = new Date(Date.UTC(2026, 0, dayCounter)).toISOString().replace('.000Z', 'Z');
   git(dir, ['add', '-A']);
   git(dir, ['commit', '-q', '--allow-empty', '-m', message], date);
   return git(dir, ['rev-parse', 'HEAD']);
@@ -177,6 +178,52 @@ test('matrix: modified file, multi-hunk, cited line inside a changed range and n
     ],
   });
   assert.deepStrictEqual(intersectsOf(view), [true, false, true, false], 'positive: a.txt:2 and a.txt:old:2; negative: a.txt:3 and a.txt:old:3');
+});
+
+test('config: interHunkContext=5 cannot merge changed ranges or make unchanged lines intersect', () => {
+  const { dir, base, head } = scenarioModified();
+  git(dir, ['config', 'diff.interHunkContext', '5']);
+  const view = lib.buildDiffView({ cwd: dir, base, head, cites: ['a.txt:2', 'a.txt:8', 'a.txt:3', 'a.txt:old:2', 'a.txt:old:8', 'a.txt:old:3'] });
+  assert.deepStrictEqual(intersectsOf(view), [true, true, false, true, true, false], 'positive: new and old 2/8; negative: new and old 3');
+  assert.deepStrictEqual(changeFor(view, 'a.txt').hunks, [
+    { old: { start: 2, lines: 1 }, new: { start: 2, lines: 1 } },
+    { old: { start: 8, lines: 1 }, new: { start: 8, lines: 1 } },
+  ]);
+});
+
+test('config: diff.relative=true keeps every path repository-relative when invoked below the root', () => {
+  const dir = newRepo();
+  writeLines(dir, 'a.txt', ['a1', 'a2', 'a3']);
+  writeLines(dir, 'sub/b.txt', ['b1', 'b2', 'b3']);
+  const base = commit(dir, 'base');
+  writeLines(dir, 'a.txt', ['a1-edited', 'a2', 'a3']);
+  writeLines(dir, 'sub/b.txt', ['b1', 'b2', 'b3-edited']);
+  const head = commit(dir, 'head');
+  git(dir, ['config', 'diff.relative', 'true']);
+  const view = lib.buildDiffView({
+    cwd: path.join(dir, 'sub'), base, head,
+    // Cites are always repository-relative, even when cwd is a subdirectory.
+    // portability-lint: allow `path:line` is cite syntax, not a Windows filename.
+    cites: ['a.txt:1', 'sub/b.txt:3'],
+  });
+  assert.deepStrictEqual(intersectsOf(view), [true, true]);
+  assert.deepStrictEqual(view.files.map(file => file.path), ['a.txt', 'sub/b.txt']);
+});
+
+test('config: diff.noprefix=true cannot change the parser-facing file names', () => {
+  const { dir, base, head } = scenarioModified();
+  git(dir, ['config', 'diff.noprefix', 'true']);
+  const view = lib.buildDiffView({ cwd: dir, base, head, cites: ['a.txt:2'] });
+  assert.deepStrictEqual(view.files.map(file => file.path), ['a.txt']);
+  assert.deepStrictEqual(intersectsOf(view), [true]);
+});
+
+test('config: diff.mnemonicPrefix=true cannot change the parser-facing file names', () => {
+  const { dir, base, head } = scenarioModified();
+  git(dir, ['config', 'diff.mnemonicPrefix', 'true']);
+  const view = lib.buildDiffView({ cwd: dir, base, head, cites: ['a.txt:2'] });
+  assert.deepStrictEqual(view.files.map(file => file.path), ['a.txt']);
+  assert.deepStrictEqual(intersectsOf(view), [true]);
 });
 
 test('matrix: added file reports its new-side range; cite inside is true', () => {
