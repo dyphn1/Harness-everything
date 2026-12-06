@@ -184,6 +184,7 @@ if (scenario === 'agy-quota-pair') {
     process.exitCode = 7;
   }
 }
+
 `);
   if (process.platform === 'win32') {
     fs.writeFileSync(path.join(runnerBin, 'agy.cmd'), '@echo off\r\n');
@@ -219,6 +220,58 @@ cp.spawn = function (command, args, options) {
   }
 }
 
+function writeLedgerAwareCodexStub() {
+  fs.writeFileSync(path.join(worktree, 'exec'), `#!/usr/bin/env node
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+const prompt = args.at(-1) || '';
+if (prompt.includes('Generated error-ledger delivery')) {
+  const index = /Index: (.+)/.exec(prompt)?.[1];
+  const manifest = JSON.parse(fs.readFileSync(index, 'utf8'));
+  const snapshot = path.dirname(index);
+  const files = new Map();
+  for (const page of manifest.pages) {
+    if (process.env.DISPATCH_FIXTURE_LEDGER_FAIL_PAGE === page.id) fs.rmSync(path.join(snapshot, 'pages', page.id + '.bin'), { force: true });
+    const read = spawnSync(process.execPath, [process.env.DISPATCH_FIXTURE_LEDGER_SCRIPT, 'page', snapshot, page.id], { encoding: 'utf8' });
+    const begin = new RegExp('^PAGE ' + page.id + ' BEGIN ([a-f0-9]+)\\r?\\n').exec(read.stdout || '');
+    const end = begin && 'PAGE ' + page.id + ' END ' + begin[1];
+    const endStart = end ? (read.stdout || '').lastIndexOf('\\n' + end + '\\n') : -1;
+    if (read.status !== 0 || !begin || endStart < 0) {
+      const output = args[args.indexOf('-o') + 1];
+      fs.appendFileSync(process.env.DISPATCH_FIXTURE_LOG, JSON.stringify({ runner: 'codex', phase: 'execution', args }) + '\\n');
+      fs.writeFileSync(output, 'Ledger page read failed: ' + page.id + '.\\nSTATUS: BLOCKED: ledger page ' + page.id + ' could not be read completely\\n');
+      process.exit(0);
+    }
+    const bytes = Buffer.from(read.stdout.slice(begin[0].length, endStart), 'utf8');
+    if (bytes.length !== page.byteLength) throw new Error('incomplete ledger page ' + page.id);
+    if (!files.has(page.filePath)) files.set(page.filePath, []);
+    files.get(page.filePath).push(bytes);
+  }
+  for (const file of manifest.files) {
+    const bytes = Buffer.concat(files.get(file.path));
+    if (bytes.length !== file.byteLength || crypto.createHash('sha256').update(bytes).digest('hex') !== file.sha256) throw new Error('ledger reconstruction failed for ' + file.path);
+  }
+}
+process.argv[1] = path.join(process.cwd(), 'exec');
+require(process.env.DISPATCH_FIXTURE_BASE_RUNNER);
+`);
+}
+
+function writeLedgerFixture() {
+  const ledgerDir = path.join(worktree, '.agents', 'harness-everything', 'errors');
+  fs.mkdirSync(ledgerDir, { recursive: true });
+  fs.writeFileSync(path.join(ledgerDir, 'README.md'), '# Fixture ledger\n');
+  const prefix = 'id: E-0001\n';
+  const exactPage = prefix + 'x'.repeat(32768 - Buffer.byteLength(prefix) - Buffer.byteLength('小')) + '小';
+  fs.writeFileSync(path.join(ledgerDir, 'E-0001-first.md'), exactPage + '😀\n' + '小記錄😀\n'.repeat(12000));
+  fs.writeFileSync(path.join(ledgerDir, 'E-0002-last.md'), 'id: E-0002\nlast-record-marker\n');
+  return ledgerDir;
+}
+
 function makeCase(label) {
   caseNumber += 1;
   return {
@@ -250,6 +303,8 @@ function cliEnv(testCase, config = {}) {
     DISPATCH_FIXTURE_REPORT_PATH: testCase.report,
     DISPATCH_FIXTURE_READINESS: config.readiness || 'ready',
     DISPATCH_FIXTURE_EXECUTION: config.execution || 'done',
+    DISPATCH_FIXTURE_BASE_RUNNER: fixtureRunner,
+    DISPATCH_FIXTURE_LEDGER_SCRIPT: path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js'),
   };
   const preloads = [];
   preloads.push(`--require "${usagePreload.replace(/\\/g, '/')}"`);
@@ -541,6 +596,74 @@ fs.mkdirSync(path.join(fixtureRoot, `${path.basename(worktree)}-sibling`));
 fs.symlinkSync(repositoryParent, symlinkedParent, process.platform === 'win32' ? 'junction' : 'dir');
 
 try {
+  check('E-0032 Codex full ledger delivery, bounded page reads, missing chunks, and other-runner compatibility', () => {
+    const ledgerDir = writeLedgerFixture();
+    const originalExec = fs.readFileSync(fixtureRunner);
+    try {
+    writeLedgerAwareCodexStub();
+    const ledgerScript = path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js');
+    const full = makeCase('codex full ledger delivery');
+    const fullResponse = jsonResponse(cli([...argsFor(full), '--json'], full), 0, 'DONE');
+    const manifestPath = fullResponse.evidence.ledgerManifest;
+    assert.ok(manifestPath, 'DONE evidence retains the ledger manifest path');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const prompt = events(full)[1].args.at(-1);
+    const promptManifestPath = /^Index: (.+)$/m.exec(prompt)?.[1];
+    assert.ok(promptManifestPath && promptManifestPath.includes(full.scratch), 'worker index is staged in run scratch');
+    assert.match(prompt, /read every page before the packet work/i);
+    assert.match(prompt, /without its end marker.*re-read that page.*report BLOCKED naming it/i);
+    assert.match(prompt, /Record the E-ids applied/);
+    const snapshot = path.dirname(manifestPath);
+    let previous = -1;
+    for (const page of manifest.pages) {
+      const command = `node "${ledgerScript}" page "${path.dirname(promptManifestPath)}" "${page.id}"`;
+      const position = prompt.indexOf(command);
+      assert.ok(position > previous, `prompt lists ${page.id} command in manifest order`);
+      previous = position;
+    }
+    assert.ok(manifest.pages.length > 3, 'oversized multibyte record is split across several pages');
+    assert.ok(manifest.pages.some(page => page.byteLength === manifest.pageBytes), 'an exact-limit page is complete');
+    assert.ok(manifest.pages.at(-1).byteLength < manifest.pageBytes, 'the final short page is complete');
+    const ledger = require(path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js'));
+    const rebuilt = ledger.reconstruct(snapshot);
+    assert.deepEqual(rebuilt.get('README.md'), fs.readFileSync(path.join(ledgerDir, 'README.md')));
+    assert.deepEqual(rebuilt.get('E-0001-first.md'), fs.readFileSync(path.join(ledgerDir, 'E-0001-first.md')));
+    assert.deepEqual(rebuilt.get('E-0002-last.md'), fs.readFileSync(path.join(ledgerDir, 'E-0002-last.md')));
+    assert.equal(fs.readFileSync(fullResponse.evidence.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
+    assert.ok(path.join(full.scratch, 'retained') !== snapshot, 'managed evidence retention is exercised separately');
+
+    const readFailure = makeCase('codex page read failure');
+    const blocked = jsonResponse(cli([...argsFor(readFailure), '--json'], readFailure, {
+      extraEnv: { DISPATCH_FIXTURE_LEDGER_FAIL_PAGE: manifest.pages[1].id },
+    }), 17, 'WORKER_BLOCKED');
+    assert.match(blocked.message, new RegExp(manifest.pages[1].id));
+    assert.match(fs.readFileSync(readFailure.report, 'utf8'), new RegExp(`STATUS: BLOCKED: ledger page ${manifest.pages[1].id}`));
+    assert.equal(events(readFailure).length, 2, 'execution stub records the blocked page read after readiness');
+
+    const corruptBeforeLaunch = makeCase('codex corrupt page preflight');
+    const corrupt = jsonResponse(cli([...argsFor(corruptBeforeLaunch), '--json'], corruptBeforeLaunch, {
+      extraEnv: { DISPATCH_TEST_CORRUPT_LEDGER_PAGE: 'page-000001' },
+    }), 14, 'LEDGER_SNAPSHOT_INVALID');
+    assert.equal(corrupt.phase, 'ledger');
+    assert.match(corrupt.message, /page-000001/);
+    assert.deepEqual(events(corruptBeforeLaunch), [], 'a corrupt staged page is rejected before readiness or execution');
+
+    runSuccessAndArgvMatch('opencode');
+    const agyCase = makeCase('agy ledger compatibility');
+    agyCase.report = path.join(worktree, '.w', 'ledger-compatibility.md');
+    fs.mkdirSync(path.dirname(agyCase.report), { recursive: true });
+    const agyArgs = argsFor(agyCase, 'agy');
+    agyArgs[agyArgs.indexOf('--packet') + 1] = 'packet with spaces.md';
+    agyArgs[agyArgs.indexOf('--report') + 1] = '.w/ledger-compatibility.md';
+    const agyResult = jsonResponse(cli([...agyArgs, '--json'], agyCase), 0, 'DONE');
+    assert.equal(events(agyCase)[1].args[events(agyCase)[1].args.indexOf('-p') + 1], 'Execute the packet at packet with spaces.md and write the complete report to .w/ledger-compatibility.md. Use only paths relative to the current directory.');
+    assert.equal(agyResult.evidence.ledgerManifest, undefined);
+    } finally {
+      fs.rmSync(ledgerDir, { recursive: true, force: true });
+      fs.writeFileSync(path.join(worktree, 'exec'), originalExec);
+    }
+  });
+
   check('468 token usage counts cached input once and marks only totals strictly above 30M', () => {
     const runUsage = (telemetry, label) => {
       const testCase = makeCase(`usage ${label}`);
@@ -1271,6 +1394,31 @@ try {
   function runManaged(testCase, config = {}, runner = 'codex') {
     return cli([...managedArgs(testCase, managedAssignment(testCase), runner), '--json'], testCase, config);
   }
+
+  check('E-0032 managed Codex ledger manifest and pages are retained with the DONE attempt', () => {
+    const ledgerDir = writeLedgerFixture();
+    const originalExec = fs.readFileSync(fixtureRunner);
+    try {
+      writeLedgerAwareCodexStub();
+      const testCase = makeCase('managed codex ledger');
+      managedRoot(testCase);
+      const result = jsonResponse(runManaged(testCase), 0, 'DONE');
+      const retainedManifest = result.evidence.ledgerManifest;
+      assert.ok(retainedManifest.includes(`${path.sep}retained${path.sep}`));
+      const manifest = JSON.parse(fs.readFileSync(retainedManifest, 'utf8'));
+      const reconstructed = require(path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js'))
+        .reconstruct(path.dirname(retainedManifest));
+      assert.deepEqual(reconstructed.get('E-0001-first.md'), fs.readFileSync(path.join(ledgerDir, 'E-0001-first.md')));
+      const prompt = events(testCase)[1].args.at(-1);
+      const stagedManifest = /^Index: (.+)$/m.exec(prompt)?.[1];
+      assert.ok(stagedManifest.includes(`${path.sep}attempt-`));
+      assert.equal(fs.existsSync(path.dirname(stagedManifest)), false, 'completed attempt scratch is removed after evidence retention');
+      assert.ok(manifest.pages.length > 3);
+    } finally {
+      fs.rmSync(ledgerDir, { recursive: true, force: true });
+      fs.writeFileSync(path.join(worktree, 'exec'), originalExec);
+    }
+  });
 
   check('S1 managed attempt -> unique attempt dir under external root; child TMPDIR is that dir', () => {
     const testCase = makeCase('scratch s1');
