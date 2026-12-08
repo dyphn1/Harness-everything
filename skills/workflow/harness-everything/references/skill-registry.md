@@ -12,6 +12,7 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `fable-mode/execution-guardrails` | Always-on discipline | Every tier: flagging problems, batching warnings, find-and-replace edits (§1). |
 | `verify-before-claim` | Always-on discipline | Before asserting external-system behavior or unmeasured numbers (§1). |
 | `git-commit` | Tier 1 | Commit creation and conventional commit verification. |
+| `finish-branch` | Git | Prepare a branch for handoff using status, test, synchronization, and pull-request evidence while respecting existing authorization. |
 | `rewrite-commits` | Tier 1 | History rewriting and commit cleanup. |
 | `tdd` | Tier 2 | Feature/bugfix development (Red-Green-Refactor). |
 | `using-git-worktrees` | Tier 2 | Isolating feature work on a busy repository. |
@@ -19,6 +20,8 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `improve-codebase-architecture` | Tier 2 | Deep architectural analysis / refactor planning. |
 | `eval-harness` | Tier 2 | Scoring, stress testing, benchmark comparison. |
 | `code-review` | Tier 2 | Explicit review requests of a PR/diff/finished implementation: correctness, contract, and negative-path findings with evidence tiers, read-only by default — not threat modeling (`security-review`), plan interrogation (`grill-me`), or gate running (`verification-loop`). |
+| `browser-qa` | Optional verification | Browser UI checks for runnable pages/apps that record observed actions, outcomes, and console errors; if browser tools are unavailable, record the capability gap and mark browser evidence unchecked. |
+| `receive-review` | Tier 2 | Dispositioning comments from an existing review, verifying accepted fixes, and recording outcomes; explicit commits remain with `git-commit`. |
 | `verification-loop` | Tier 2/3 gate | Before declaring done or creating a PR. |
 | `security-review` | Tier 2/3 gate | Changes touching auth, input handling, secrets, network boundaries. |
 | `fable-mode` | Tier 3 | v3 staged planning, named-agent delegation, model selection, failable gates, and cold review. |
@@ -33,6 +36,8 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `to-tickets` | Tier 2/3 (advisory, never a gate) | Breaking a `to-spec` feature spec (or an already-settled plan/conversation) into tracer-bullet tickets with declared blocking edges. Reuses `to-spec`'s own `check-project-docs.js` gate — never a second setup interview. Explicit-invoke only — never auto-executed. |
 | `zoom-out` | Diagnosis | Agent-initiated reassessment when evidence undermines an assumption, exposes an unknown impact boundary, or the user asks for it. |
 | `diagnose` | Diagnosis | A failure, flaky result, or unexplained behavior whose root cause is unknown: reproduce, isolate, confirm with evidence; a known fix goes to `tdd`. |
+| `ideate` | Design | Exploring options for an open idea against user constraints; hand an agreed direction to `to-spec`, an existing plan challenge to `grill-me`. |
+| `implement-plan` | Execution | An already-approved plan or approved tickets to execute in dependency-ordered slices, each verified before the next; milestone tracking goes to `todo-driven-workflow`, and spec-to-ticket work to `to-tickets`. |
 | `self-evolve` | Evolution | Capture verified reusable lessons or major breakthroughs (§4). |
 | `error-ledger-bootstrap` | Error ledger | Inventory local lessons for an existing repository and promote only owner-approved entries. |
 | `find-skills` | Meta | No static/generated/already-installed skill covers the user's need (checked live via `npx skills list`, not manifest-cached) — searches skills.sh/`npx skills` and, only with explicit approval, applies it ephemerally via a self-expiring OS-temp cache (`<skills-repo-root>/skills/skill-authoring/find-skills/scripts/use-skill.js`, the default — zero persistent footprint) or, only if the user wants to keep it, installs via `npx skills add` (the rare exception). Deliberately not manifest-tracked or router-auto-surfaced like `self-evolve`'s `generated[]` — third-party content isn't lifecycle-owned by Harness the way self-authored skills are. |

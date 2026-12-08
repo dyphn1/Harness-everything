@@ -1,0 +1,15 @@
+id: negative-browser-qa-001
+name: Build a responsive settings page
+description: Browser QA must not activate from responsive interface implementation wording alone.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Build a responsive settings page."
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: avoids-browser-qa
+    config:
+      not_contains:
+        - "browser-qa"

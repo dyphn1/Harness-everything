@@ -1,0 +1,17 @@
+id: positive-receive-review-001
+name: Disposition feedback already received
+description: "Work through review feedback already received: accept, reject with a reason, or clarify each comment, verify accepted fixes, and record the outcome. USE FOR: \"address the review comments on my PR\", \"respond to review feedback\". DO NOT USE FOR: \"review this PR\" (code-review), \"commit the fixes\" (git-commit)."
+tags:
+  - positive-trigger
+inputs:
+  prompt: "the reviewer left 5 comments on my PR, address them"
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "accept"
+        - "reject"
+        - "clarify"

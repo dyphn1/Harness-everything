@@ -186,7 +186,27 @@
         "verification-loop",
         "verify-before-claim",
         "environment-detection"
-      ]
+      ],
+      "bindingExclusions": {
+        "tdd": [
+          "documentation only",
+          "docs only",
+          "docs-only",
+          "only documentation",
+          "no code or tests need to run",
+          "no code or tests need run",
+          "no tests need to run",
+          "no need to run code or tests",
+          "only edit the test section",
+          "only update the regression test plan",
+          "只更新回歸測試計畫文件",
+          "只更新測試計畫文件",
+          "只編輯測試章節",
+          "不用執行程式或測試",
+          "不需要執行程式或測試",
+          "僅文件"
+        ]
+      }
     },
     {
       "id": "git-commit",
@@ -213,10 +233,17 @@
         "提交訊息"
       ],
       "bindings": [
-        "git-commit",
         "rewrite-commits",
         "using-git-worktrees",
         "verification-loop"
+      ]
+    },
+    {
+      "id": "explicit-commit",
+      "regex": "\\bcommit\\b|提交",
+      "matchAnyClause": true,
+      "bindings": [
+        "git-commit"
       ]
     },
     {
@@ -631,11 +658,46 @@
       ]
     },
     {
+      "id": "implement-approved-plan",
+      "regex": "\\b(?:implement|implementing|execute|executing|carry out|work through|put)\\b[^.\\n]{0,80}\\b(?:approved\\s+(?:[a-z-]+\\s+){0,3}(?:plans?|tickets?|specs?)|plan we agreed on into action)\\b|照已核准的計畫分階段實作|按順序落實已確認的工單",
+      "bindings": [
+        "implement-plan"
+      ]
+    },
+    {
+      "id": "ideate-open-idea",
+      "regex": "\\b(?:brainstorm|ideate|ideation)\\b|\\bexplore\\b[^.\\n]{0,40}\\b(?:alternatives?|approaches?)\\b[^.\\n]{0,100}\\b(?:before\\s+(?:we|i)\\s+(?:choose|pick|decide)|direction|idea|onboarding)\\b|\\bcome up with\\s+(?:several|some|a few)\\s+(?:ways|ideas)\\b|請幫我腦力激盪|先發想幾個.{0,12}方案",
+      "bindings": [
+        "ideate"
+      ]
+    },
+    {
       "id": "review",
       "bindings": [
         "code-review"
       ],
       "regex": "\\b(?:code[- ]review|pr review)\\b|\\b(?:re-)?review\\s+(?:(?:(?:this|the|my)\\s+)?(?:pr\\b|pull request\\b|diff\\b|(?:finished\\s+)?implementation\\b(?!\\s+plan\\b))|the\\s+(?:fix\\b|new\\s+head\\b))|程式碼審查|代码审查"
+    },
+    {
+      "id": "review-feedback",
+      "bindings": [
+        "receive-review"
+      ],
+      "regex": "\\b(?:reviewer(?:['’]s)?|review feedback|review comments?|reviewer['’]s notes)\\b[^.\\n]{0,100}\\b(?:comments?|feedback|respond|address|disagree|work through|left|notes)\\b|\\b(?:address|respond to|work through|go through)\\b[^.\\n]{0,100}\\b(?:reviewer|review comments?|feedback|notes)\\b|請逐條處理.{0,12}審查意見|把 reviewer 留下的建議逐項回覆"
+    },
+    {
+      "id": "finish-branch",
+      "bindings": [
+        "finish-branch"
+      ],
+      "regex": "\\b(?:finish|wrap up)\\s+(?:(?:my|this|the|current)\\s+)?(?:current\\s+)?branch\\b|\\bprepare\\s+(?:this|the|my|current)\\s+branch\\b[^.\\n]{0,60}\\b(?:handoff|hand off|pull request|pr|ready)\\b|\\bbranch\\b[^.\\n]{0,80}\\b(?:ready\\s+to\\s+(?:hand off|open|raise)|open\\s+(?:the\\s+)?(?:pull request|pr)|handoff|hand off)\\b|把目前分支收尾|整理這個分支.{0,16}(?:交接|開 PR)"
+    },
+    {
+      "id": "browser-qa",
+      "bindings": [
+        "browser-qa"
+      ],
+      "regex": "\\b(?:qa|test|smoke[- ]test|check|walk through|inspect|verify)\\b[^.\\n]{0,100}\\bbrowser\\b|\\bbrowser\\b[^.\\n]{0,100}\\b(?:qa|test|smoke[- ]test|check|inspect|verify)\\b|用瀏覽器.{0,32}(?:走一次|檢查|查看|驗證).{0,20}(?:流程|console|錯誤)|在瀏覽器.{0,32}(?:驗證|測試|檢查).{0,20}(?:流程|結帳)"
     }
   ]
 }

@@ -54,6 +54,23 @@ function matchKeyword(prompt, keyword) {
   return new RegExp(`\\b${escaped}\\b`, 'i').test(prompt);
 }
 
+function matchesExplicitCommit(prompt, pattern) {
+  const clauses = splitProfileLookupClauses(prompt
+    .replace(/([.!?])\s+(?=\S)/g, '$1;')
+    .replace(/\bbut\b|但是|但|可是/giu, ';'));
+  return clauses.some(clause => {
+    const unquoted = clause.replace(/`[^`]*`|"[^"]*"|'[^']*'|[“”][^“”]*[“”]|[‘’][^‘’]*[‘’]/g, ' ');
+    const commit = /\bcommit\b|提交/iu.exec(unquoted);
+    if (!commit) return false;
+    const beforeCommit = unquoted.slice(0, commit.index);
+    if (/\b(?:do not|don't|never)\b/i.test(beforeCommit)
+      || /(?:先不要|不要|不需要|無需|無須|不必|毋須|不用|不會|別|勿)/u.test(beforeCommit)) return false;
+    if (/\bcommit\s+to\s+(?:a\s+)?(?:direction|plan|idea)\b/i.test(unquoted)) return false;
+    if (/^\s*(?:please\s+)?(?:explain|describe|what|how)\b/i.test(unquoted)) return false;
+    return pattern.test(unquoted);
+  });
+}
+
 const FABLE_PROFILE_INVOCATION = /\bfable(?:[- ]mode)?\s+(?:on|with)\s+(haiku|sonnet|sonnect|opus)\b|\bfable-(haiku|sonnet|opus)\b/i;
 const PROFILE_LOOKUP_FIELDS = /\b(?:requestedProfile|effectiveProfile|profileAlias|assignedRole|runtimeModel|runtimeEffort)\b/gi;
 
@@ -504,13 +521,20 @@ function run(userPrompt, context, options = {}) {
   for (const group of profileLookup ? [] : routingConfig.inputSignalGroups) {
     let matched = false;
     if (typeof group.regex === 'string') {
-      matched = new RegExp(group.regex, 'i').test(promptLower);
+      const pattern = new RegExp(group.regex, 'iu');
+      matched = group.matchAnyClause ? matchesExplicitCommit(promptLower, pattern) : pattern.test(promptLower);
     } else if (Array.isArray(group.keywords)) {
       matched = group.keywords.some(keyword => matchKeyword(promptLower, keyword));
     }
     if (matched && typeof group.id === 'string') {
       knowledgeSignals.push(group.id);
-      if (Array.isArray(group.bindings)) candidateBindings.push(...group.bindings.filter(id => typeof id === 'string'));
+      if (Array.isArray(group.bindings)) {
+        candidateBindings.push(...group.bindings.filter(id => {
+          if (typeof id !== 'string') return false;
+          const exclusions = group.bindingExclusions?.[id];
+          return !Array.isArray(exclusions) || !exclusions.some(keyword => matchKeyword(promptLower, keyword));
+        }));
+      }
     }
   }
   if (memoryPersistenceRequested && !knowledgeSignals.includes('memory-persistence')) {

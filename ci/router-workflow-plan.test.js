@@ -205,11 +205,252 @@ const nonCodeDiagnosis = runTier('diagnose why the nightly CI job keeps timing o
 check(!reviewBindingIds(nonCodeDiagnosis).includes('tdd'), 'non-code diagnosis does not pull in test-implementation (tdd) bindings');
 const ordinaryTestFix = runTier('fix the failing unit test in parser.js');
 check(reviewBindingIds(ordinaryTestFix).includes('tdd'), 'ordinary test-fix prompt retains the tdd binding');
+// #631 slice 6: documentation-only test wording must not imply test execution.
+const docsOnlyTddNegatives = [
+  'The test plan is documentation only',
+  'Update the regression test plan in README; no code or tests need to run',
+  'Only edit the test section in README; leave the code alone',
+  '只更新 README 的回歸測試計畫文件，不用執行程式或測試',
+];
+for (const prompt of docsOnlyTddNegatives) {
+  const run = runTier(prompt);
+  const bindings = reviewBindingIds(run);
+  check(validContract(run, `docs-only TDD contract: ${JSON.stringify(prompt)}`),
+    `docs-only request keeps a valid structured contract: ${JSON.stringify(prompt)}`);
+  check(!bindings.includes('tdd'), `docs-only test wording stays tdd-free: ${JSON.stringify(prompt)}`);
+  check(bindings.includes('verification-loop'), `docs-only request retains applicable verification: ${JSON.stringify(prompt)}`);
+}
+const executableTddPositives = [
+  'Fix the known bug test-first with a regression test',
+  'Execute this regression test plan against the parser fix',
+  'Run the parser tests and fix the failing implementation',
+  'Update the testing section and execute its regression tests against the parser fix',
+  '更新測試章節後，執行回歸測試驗證 parser 修復',
+];
+for (const prompt of executableTddPositives) {
+  const run = runTier(prompt);
+  check(validContract(run, `executable TDD contract: ${JSON.stringify(prompt)}`),
+    `executable request keeps a valid structured contract: ${JSON.stringify(prompt)}`);
+  check(reviewBindingIds(run).includes('tdd'),
+    `executable test intent retains tdd: ${JSON.stringify(prompt)}`);
+}
+const mixedTestAndCommit = runTier('Fix the known parser bug test-first with a regression test, then commit the fix');
+check(validContract(mixedTestAndCommit, 'mixed test-and-commit contract'),
+  'mixed test-and-commit request keeps a valid structured contract');
+check(reviewBindingIds(mixedTestAndCommit).includes('tdd') && reviewBindingIds(mixedTestAndCommit).includes('git-commit'),
+  'mixed test-and-commit request retains both tdd and git-commit candidates');
 const stalledInvestigation = runTier('I am stuck: the parser test keeps failing after three edits and I cannot see why');
 check(reviewBindingIds(stalledInvestigation).includes('zoom-out'), 'stalled investigation still suggests zoom-out');
 if (validContract(stalledInvestigation, 'stalled investigation')) {
   check(stalledInvestigation.contract.workflowPlan.actionGate.required === false, 'stalled investigation suggests zoom-out without a hard action gate');
 }
+
+// #631 slice 1 (implement-plan): acceptance rows from advisor-answer-1 section 2.
+const implementPlanPositives = [
+  'Implement this approved plan one working slice at a time',
+  'Execute these approved tickets in dependency order and verify each slice',
+  'Put the plan we agreed on into action, one working increment at a time',
+  'Work through these approved tickets in dependency order and verify each change',
+  '照已核准的計畫分階段實作，每階段都驗證',
+  '按順序落實已確認的工單，每段都要能運作',
+];
+for (const prompt of implementPlanPositives) {
+  const run = runTier(prompt);
+  check(reviewBindingIds(run).includes('implement-plan'), `implement-plan signal: ${JSON.stringify(prompt)} yields the implement-plan candidate`);
+}
+const todoTracking = runTier('Track this multi-file refactor as todos, one active item at a time');
+check(!reviewBindingIds(todoTracking).includes('implement-plan'), 'implement-plan collision: todo tracking stays implement-plan-free');
+for (const prompt of [
+  'Explain how we could execute a plan slice by slice without changing anything',
+  '只說明如何分段實作，先不要改程式',
+  'Could you explain how we would work one working increment at a time without changing anything?',
+  'Sort these tasks in dependency order',
+]) {
+  check(!reviewBindingIds(runTier(prompt)).includes('implement-plan'),
+    `implement-plan explanation stays execution-candidate-free: ${JSON.stringify(prompt)}`);
+}
+// Handoff (not asserted here): advisor-answer-1 expects milestone tracking to stay with todo-driven-workflow,
+// but no routing-keywords group routes todo-driven-workflow on the base; closing that needs a second signal group.
+const typoFix = runTier('Fix this one typo in README');
+check(!reviewBindingIds(typoFix).includes('implement-plan'), 'implement-plan negative: a one-line typo fix stays implement-plan-free');
+const specToTickets = runTier('Turn this approved spec into dependency-ordered tickets');
+check(reviewBindingIds(specToTickets).includes('to-tickets'), 'implement-plan control: spec-to-tickets keeps the existing to-tickets candidate');
+check(!reviewBindingIds(specToTickets).includes('implement-plan'), 'implement-plan control: spec-to-tickets stays implement-plan-free');
+
+// #631 slice 2 (ideate): acceptance rows from advisor-answer-1 section 2.
+const ideatePositives = [
+  'Brainstorm ideas for the new onboarding feature',
+  'Help me explore alternatives for improving onboarding before we pick a direction',
+  'Explore a few onboarding approaches before we choose one',
+  'Help me come up with several ways to improve onboarding before we pick a direction',
+  '請幫我腦力激盪新手引導功能的替代方案，再決定方向',
+  '先發想幾個新手引導方案，再比較優缺點',
+];
+for (const prompt of ideatePositives) {
+  const run = runTier(prompt);
+  check(reviewBindingIds(run).includes('ideate'), `ideate signal: ${JSON.stringify(prompt)} yields the ideate candidate`);
+  check(!run.result.stdout.includes('skills/development/ideate/SKILL.md'), 'ideate candidate does not force-load its skill path');
+}
+const challengePlan = runTier('Stress-test this onboarding plan one question at a time');
+check(!reviewBindingIds(challengePlan).includes('ideate'), 'ideate collision: challenging a concrete plan stays ideate-free');
+const implementApprovedOnboarding = runTier('Implement this approved onboarding plan slice by slice');
+check(!reviewBindingIds(implementApprovedOnboarding).includes('ideate'), 'ideate negative: approved plan execution stays ideate-free');
+check(reviewBindingIds(implementApprovedOnboarding).includes('implement-plan'), 'ideate negative keeps the implement-plan candidate');
+const agreedOnboardingSpec = runTier('Write the spec for this agreed onboarding design');
+check(reviewBindingIds(agreedOnboardingSpec).includes('to-spec'), 'ideate control: agreed design keeps the existing to-spec candidate');
+check(!reviewBindingIds(agreedOnboardingSpec).includes('ideate'), 'ideate control: writing an agreed spec stays ideate-free');
+
+// #631 slice 3 (receive-review): review feedback is distinct from conducting a review or committing.
+const receiveReviewPositives = [
+  'the reviewer left 5 comments on my PR, address them',
+  'Work through the reviewer’s feedback and explain which comments you disagree with',
+  'Work through the feedback already left on my PR and fix the items you agree with',
+  'Go through the reviewer’s notes one by one and explain your decisions',
+  '請逐條處理 PR 的審查意見',
+  '把 reviewer 留下的建議逐項回覆，採納的就修正',
+];
+for (const prompt of receiveReviewPositives) {
+  const run = runTier(prompt);
+  const ids = reviewBindingIds(run);
+  check(ids.includes('receive-review'), `receive-review signal: ${JSON.stringify(prompt)} yields the receive-review candidate`);
+  check(!run.result.stdout.includes('skills/verification/receive-review/SKILL.md'), 'receive-review candidate stays optional and does not force-load its skill path');
+  check(!ids.includes('git-commit'), `receive-review signal: ${JSON.stringify(prompt)} does not imply commit intent`);
+  check(!ids.includes('code-review'), `receive-review signal: ${JSON.stringify(prompt)} does not imply conducting a review`);
+  check(!ids.includes('diagnose'), `receive-review signal: ${JSON.stringify(prompt)} does not imply diagnosis`);
+}
+for (const prompt of [
+  'The reviewer left comments on my PR; address them',
+  'The reviewer left comments on my pull request; address them',
+]) {
+  const ids = reviewBindingIds(runTier(prompt));
+  check(ids.includes('receive-review'), `receive-review feedback spelling yields its candidate: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('git-commit'), `receive-review F1: bare PR spelling does not imply commit intent: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('code-review'), `receive-review feedback spelling does not conduct a review: ${JSON.stringify(prompt)}`);
+}
+const conductReview = runTier('Review this PR for regressions');
+check(reviewBindingIds(conductReview).includes('code-review'), 'receive-review collision: conducting a review keeps code-review');
+check(!reviewBindingIds(conductReview).includes('receive-review'), 'receive-review collision: conducting a review stays receive-review-free');
+check(!reviewBindingIds(conductReview).includes('git-commit'), 'receive-review collision: review alone does not imply commit intent');
+const conductPullRequestReview = runTier('Review this pull request for regressions');
+check(reviewBindingIds(conductPullRequestReview).includes('code-review'), 'receive-review pull-request collision keeps code-review');
+check(!reviewBindingIds(conductPullRequestReview).includes('receive-review'), 'receive-review pull-request collision stays receive-review-free');
+check(!reviewBindingIds(conductPullRequestReview).includes('git-commit'), 'receive-review pull-request review does not imply commit intent');
+const explicitCommit = runTier('Commit the staged fixes');
+check(reviewBindingIds(explicitCommit).includes('git-commit'), 'receive-review control: explicit commit intent keeps git-commit');
+check(!reviewBindingIds(explicitCommit).includes('receive-review'), 'receive-review control: explicit commit stays receive-review-free');
+for (const prompt of ['Commit the staged fixes', 'commit 這些修改']) {
+  check(reviewBindingIds(runTier(prompt)).includes('git-commit'),
+    `affirmative commit request yields git-commit: ${JSON.stringify(prompt)}`);
+}
+for (const prompt of [
+  'do not commit anything yet',
+  'Make the staged source changes',
+  'Help me commit to a direction',
+]) {
+  check(!reviewBindingIds(runTier(prompt)).includes('git-commit'),
+    `non-commit request stays git-commit-free: ${JSON.stringify(prompt)}`);
+}
+for (const prompt of [
+  'Create a Git commit for the staged parser changes',
+  '請把已暫存的修正提交成一個 Git commit',
+  '把這批已暫存的變更提交到目前分支',
+]) {
+  check(reviewBindingIds(runTier(prompt)).includes('git-commit'),
+    `explicit commit intent is recognized: ${JSON.stringify(prompt)}`);
+}
+const mixedReviewCommit = runTier('Address the reviewer’s PR comments and commit the resulting fixes');
+check(reviewBindingIds(mixedReviewCommit).includes('receive-review'), 'receive-review mixed control keeps receive-review');
+check(reviewBindingIds(mixedReviewCommit).includes('git-commit'), 'receive-review mixed control keeps explicit git-commit');
+const boundedMixedCommit = runTier('Do not commit the generated files. Commit only the staged source fixes');
+check(reviewBindingIds(boundedMixedCommit).includes('git-commit'),
+  'explicit commit clause remains eligible after a separate prohibition');
+for (const prompt of [
+  'Address the reviewer comments; do not commit anything yet',
+  'Help me commit to a direction',
+  '先不要提交任何變更',
+  'Do not commit the staged source fixes',
+  'Explain what `git commit` does.',
+  'Explain how to commit the staged fixes',
+]) {
+  const ids = reviewBindingIds(runTier(prompt));
+  check(!ids.includes('git-commit'),
+    `non-affirmative commit mention stays git-commit-free: ${JSON.stringify(prompt)}`);
+  if (prompt.startsWith('Address the reviewer')) {
+    check(ids.includes('receive-review'), 'review feedback remains routed when commit is prohibited');
+  }
+}
+const finishBranch = runTier('finish my branch and open the PR');
+check(!reviewBindingIds(finishBranch).includes('git-commit'), 'receive-review finish control: opening a PR alone does not imply commit intent');
+const finishBranchPullRequest = runTier('finish my branch and open the pull request');
+check(!reviewBindingIds(finishBranchPullRequest).includes('git-commit'), 'receive-review finish control: opening a pull request alone does not imply commit intent');
+const worktreeControl = runTier('Create an isolated git worktree for this branch');
+check(reviewBindingIds(worktreeControl).includes('using-git-worktrees'), 'receive-review preserves the independent worktree trigger');
+const rewriteControl = runTier('Rewrite my last five commits into clean conventional commits before opening the PR.');
+check(reviewBindingIds(rewriteControl).includes('rewrite-commits'), 'receive-review preserves the commit rewrite trigger');
+const verificationControl = runTier('Run the quality gate before release');
+check(reviewBindingIds(verificationControl).includes('verification-loop'), 'receive-review preserves the verification trigger');
+
+// #631 slice 4 (finish-branch): branch preparation is optional and respects the existing commit boundary.
+const finishBranchPositives = [
+  'finish my branch and open the PR',
+  'Prepare this branch for handoff and tell me whether it’s ready to open a pull request',
+  'Get this branch ready to hand off',
+  'Wrap up the current branch and prepare it for a pull request',
+  '把目前分支收尾，準備開 PR',
+  '請整理這個分支，確認是否可以交接',
+];
+for (const prompt of finishBranchPositives) {
+  const run = runTier(prompt);
+  const ids = reviewBindingIds(run);
+  check(ids.includes('finish-branch'), `finish-branch signal: ${JSON.stringify(prompt)} yields the finish-branch candidate`);
+  check(!run.result.stdout.includes('skills/git/finish-branch/SKILL.md'), 'finish-branch candidate stays optional and does not force-load its skill path');
+  check(!ids.includes('git-commit'), `finish-branch preparation does not imply commit intent: ${JSON.stringify(prompt)}`);
+}
+for (const [prompt, expected] of [
+  ['Commit the staged fixes', 'git-commit'],
+  ['Address the reviewer’s PR comments', 'receive-review'],
+]) {
+  const ids = reviewBindingIds(runTier(prompt));
+  check(ids.includes(expected), `finish-branch collision control keeps ${expected}: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('finish-branch'), `finish-branch collision stays absent: ${JSON.stringify(prompt)}`);
+}
+check(reviewBindingIds(runTier('finish my branch and open the pull request')).includes('finish-branch'),
+  'finish-branch signal recognizes the pull request spelling');
+check(!reviewBindingIds(runTier('finish my branch and open the pull request')).includes('git-commit'),
+  'finish-branch pull request spelling does not imply commit intent');
+for (const prompt of [
+  'Make a new branch for this feature',
+  'Check my branch name before I start coding',
+  '先幫我開一個新的功能分支',
+]) {
+  check(!reviewBindingIds(runTier(prompt)).includes('finish-branch'),
+    `branch creation or inspection stays finish-branch-free: ${JSON.stringify(prompt)}`);
+}
+
+// #631 slice 5 (browser-qa): browser evidence is optional and capability gaps stay visible.
+const browserQaPositives = [
+  'QA this page in a browser and check the console',
+  'Open the app in a browser and smoke-test the sign-in flow on mobile',
+  'Walk through sign-in in the browser and inspect the console',
+  'Open the mobile view in a browser and verify that checkout completes',
+  '用瀏覽器走一次登入流程，順便看 console 有沒有錯誤',
+  '請在瀏覽器用手機尺寸驗證結帳流程',
+];
+for (const prompt of browserQaPositives) {
+  const run = runTier(prompt);
+  const ids = reviewBindingIds(run);
+  check(ids.includes('browser-qa'), `browser-qa signal: ${JSON.stringify(prompt)} yields the optional candidate`);
+  check(!run.result.stdout.includes('skills/verification/browser-qa/SKILL.md'),
+    'browser-qa candidate does not force-load its skill path');
+}
+const responsivePage = runTier('Build a responsive settings page');
+check(!reviewBindingIds(responsivePage).includes('browser-qa'),
+  'browser-qa collision: responsive UI implementation alone stays browser-qa-free');
+const parserTests = runTier('Run the parser unit tests');
+check(!reviewBindingIds(parserTests).includes('browser-qa'),
+  'browser-qa control: parser unit tests stay browser-qa-free');
+check(reviewBindingIds(parserTests).includes('tdd') && reviewBindingIds(parserTests).includes('verification-loop'),
+  'browser-qa control preserves the existing TDD and verification candidates');
 
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
 if (validContract(memoryPersist, 'self-evolve persistence')) {

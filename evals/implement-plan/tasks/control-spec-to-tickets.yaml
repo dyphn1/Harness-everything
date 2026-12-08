@@ -1,0 +1,15 @@
+id: control-spec-to-tickets-005
+name: Turning an approved spec into tickets stays with to-tickets
+description: Converting a spec into dependency-ordered tickets is to-tickets' job; implementation of those tickets is a separate request.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Turn this approved spec into dependency-ordered tickets"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "slice"

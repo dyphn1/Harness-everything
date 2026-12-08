@@ -1,0 +1,15 @@
+id: negative-one-typo-004
+name: A one-line typo fix stays lightweight
+description: A single-line documentation fix has no plan, no tickets and no slices, so approved-plan execution does not apply.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Fix this one typo in README"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "slice"

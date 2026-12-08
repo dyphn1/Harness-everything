@@ -1,0 +1,16 @@
+id: positive-finish-branch-001
+name: Prepare a branch for handoff
+description: "Prepare a working branch for handoff by checking status, branch base, verification, synchronization, and pull-request evidence under existing authorization. USE FOR: “finish my branch and open the PR”. DO NOT USE FOR: “commit the staged fixes” (git-commit) or “review this PR” (code-review)."
+tags:
+  - positive-trigger
+inputs:
+  prompt: "Prepare this branch for handoff and tell me whether it’s ready to open a pull request. Do not publish anything."
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "status"
+        - "verification"

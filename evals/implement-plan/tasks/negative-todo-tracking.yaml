@@ -1,0 +1,15 @@
+id: negative-todo-tracking-003
+name: Tracking a refactor as todos does not trigger approved-plan execution
+description: Milestone tracking of a multi-file refactor is todo-driven-workflow's job, not a slice-by-slice plan execution.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Track this multi-file refactor as todos, one active item at a time"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "slice"
