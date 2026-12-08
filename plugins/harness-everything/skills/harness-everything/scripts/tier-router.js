@@ -54,6 +54,16 @@ function matchKeyword(prompt, keyword) {
   return new RegExp(`\\b${escaped}\\b`, 'i').test(prompt);
 }
 
+function matchesExplicitCommit(prompt, pattern) {
+  const clauses = splitProfileLookupClauses(prompt.replace(/([.!?])\s+(?=\S)/g, '$1;'));
+  return clauses.some(clause => {
+    const unquoted = clause.replace(/`[^`]*`|"[^"]*"|'[^']*'|[“”][^“”]*[“”]|[‘’][^‘’]*[‘’]/g, ' ');
+    if (/(?:do not|don't|never)\s+(?:commit|create|make)\b/i.test(unquoted)
+      || /^(?:先)?(?:不要|不需要|無需|無須|不必|毋須|不用|不會)\s*(?:提交|commit)/iu.test(unquoted)) return false;
+    return pattern.test(unquoted);
+  });
+}
+
 const FABLE_PROFILE_INVOCATION = /\bfable(?:[- ]mode)?\s+(?:on|with)\s+(haiku|sonnet|sonnect|opus)\b|\bfable-(haiku|sonnet|opus)\b/i;
 const PROFILE_LOOKUP_FIELDS = /\b(?:requestedProfile|effectiveProfile|profileAlias|assignedRole|runtimeModel|runtimeEffort)\b/gi;
 
@@ -504,7 +514,8 @@ function run(userPrompt, context, options = {}) {
   for (const group of profileLookup ? [] : routingConfig.inputSignalGroups) {
     let matched = false;
     if (typeof group.regex === 'string') {
-      matched = new RegExp(group.regex, 'i').test(promptLower);
+      const pattern = new RegExp(group.regex, 'iu');
+      matched = group.matchAnyClause ? matchesExplicitCommit(promptLower, pattern) : pattern.test(promptLower);
     } else if (Array.isArray(group.keywords)) {
       matched = group.keywords.some(keyword => matchKeyword(promptLower, keyword));
     }

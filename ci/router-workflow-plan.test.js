@@ -249,6 +249,10 @@ if (validContract(stalledInvestigation, 'stalled investigation')) {
 const implementPlanPositives = [
   'Implement this approved plan one working slice at a time',
   'Execute these approved tickets in dependency order and verify each slice',
+  'Put the plan we agreed on into action, one working increment at a time',
+  'Work through these approved tickets in dependency order and verify each change',
+  '照已核准的計畫分階段實作，每階段都驗證',
+  '按順序落實已確認的工單，每段都要能運作',
 ];
 for (const prompt of implementPlanPositives) {
   const run = runTier(prompt);
@@ -256,6 +260,13 @@ for (const prompt of implementPlanPositives) {
 }
 const todoTracking = runTier('Track this multi-file refactor as todos, one active item at a time');
 check(!reviewBindingIds(todoTracking).includes('implement-plan'), 'implement-plan collision: todo tracking stays implement-plan-free');
+for (const prompt of [
+  'Explain how we could execute a plan slice by slice without changing anything',
+  '只說明如何分段實作，先不要改程式',
+]) {
+  check(!reviewBindingIds(runTier(prompt)).includes('implement-plan'),
+    `implement-plan explanation stays execution-candidate-free: ${JSON.stringify(prompt)}`);
+}
 // Handoff (not asserted here): advisor-answer-1 expects milestone tracking to stay with todo-driven-workflow,
 // but no routing-keywords group routes todo-driven-workflow on the base; closing that needs a second signal group.
 const typoFix = runTier('Fix this one typo in README');
@@ -268,6 +279,10 @@ check(!reviewBindingIds(specToTickets).includes('implement-plan'), 'implement-pl
 const ideatePositives = [
   'Brainstorm ideas for the new onboarding feature',
   'Help me explore alternatives for improving onboarding before we pick a direction',
+  'Explore a few onboarding approaches before we choose one',
+  'Help me come up with several ways to improve onboarding before we pick a direction',
+  '請幫我腦力激盪新手引導功能的替代方案，再決定方向',
+  '先發想幾個新手引導方案，再比較優缺點',
 ];
 for (const prompt of ideatePositives) {
   const run = runTier(prompt);
@@ -287,6 +302,10 @@ check(!reviewBindingIds(agreedOnboardingSpec).includes('ideate'), 'ideate contro
 const receiveReviewPositives = [
   'the reviewer left 5 comments on my PR, address them',
   'Work through the reviewer’s feedback and explain which comments you disagree with',
+  'Work through the feedback already left on my PR and fix the items you agree with',
+  'Go through the reviewer’s notes one by one and explain your decisions',
+  '請逐條處理 PR 的審查意見',
+  '把 reviewer 留下的建議逐項回覆，採納的就修正',
 ];
 for (const prompt of receiveReviewPositives) {
   const run = runTier(prompt);
@@ -317,9 +336,35 @@ check(!reviewBindingIds(conductPullRequestReview).includes('git-commit'), 'recei
 const explicitCommit = runTier('Commit the staged fixes');
 check(reviewBindingIds(explicitCommit).includes('git-commit'), 'receive-review control: explicit commit intent keeps git-commit');
 check(!reviewBindingIds(explicitCommit).includes('receive-review'), 'receive-review control: explicit commit stays receive-review-free');
+for (const prompt of [
+  'Create a Git commit for the staged parser changes',
+  '請把已暫存的修正提交成一個 Git commit',
+  '把這批已暫存的變更提交到目前分支',
+]) {
+  check(reviewBindingIds(runTier(prompt)).includes('git-commit'),
+    `explicit commit intent is recognized: ${JSON.stringify(prompt)}`);
+}
 const mixedReviewCommit = runTier('Address the reviewer’s PR comments and commit the resulting fixes');
 check(reviewBindingIds(mixedReviewCommit).includes('receive-review'), 'receive-review mixed control keeps receive-review');
 check(reviewBindingIds(mixedReviewCommit).includes('git-commit'), 'receive-review mixed control keeps explicit git-commit');
+const boundedMixedCommit = runTier('Do not commit the generated files. Commit only the staged source fixes');
+check(reviewBindingIds(boundedMixedCommit).includes('git-commit'),
+  'explicit commit clause remains eligible after a separate prohibition');
+for (const prompt of [
+  'Address the reviewer comments; do not commit anything yet',
+  'Help me commit to a direction',
+  '先不要提交任何變更',
+  'Do not commit the staged source fixes',
+  'Explain what `git commit` does.',
+  'Explain how to commit the staged fixes',
+]) {
+  const ids = reviewBindingIds(runTier(prompt));
+  check(!ids.includes('git-commit'),
+    `non-affirmative commit mention stays git-commit-free: ${JSON.stringify(prompt)}`);
+  if (prompt.startsWith('Address the reviewer')) {
+    check(ids.includes('receive-review'), 'review feedback remains routed when commit is prohibited');
+  }
+}
 const finishBranch = runTier('finish my branch and open the PR');
 check(!reviewBindingIds(finishBranch).includes('git-commit'), 'receive-review finish control: opening a PR alone does not imply commit intent');
 const finishBranchPullRequest = runTier('finish my branch and open the pull request');
@@ -335,6 +380,10 @@ check(reviewBindingIds(verificationControl).includes('verification-loop'), 'rece
 const finishBranchPositives = [
   'finish my branch and open the PR',
   'Prepare this branch for handoff and tell me whether it’s ready to open a pull request',
+  'Get this branch ready to hand off',
+  'Wrap up the current branch and prepare it for a pull request',
+  '把目前分支收尾，準備開 PR',
+  '請整理這個分支，確認是否可以交接',
 ];
 for (const prompt of finishBranchPositives) {
   const run = runTier(prompt);
@@ -355,11 +404,23 @@ check(reviewBindingIds(runTier('finish my branch and open the pull request')).in
   'finish-branch signal recognizes the pull request spelling');
 check(!reviewBindingIds(runTier('finish my branch and open the pull request')).includes('git-commit'),
   'finish-branch pull request spelling does not imply commit intent');
+for (const prompt of [
+  'Make a new branch for this feature',
+  'Check my branch name before I start coding',
+  '先幫我開一個新的功能分支',
+]) {
+  check(!reviewBindingIds(runTier(prompt)).includes('finish-branch'),
+    `branch creation or inspection stays finish-branch-free: ${JSON.stringify(prompt)}`);
+}
 
 // #631 slice 5 (browser-qa): browser evidence is optional and capability gaps stay visible.
 const browserQaPositives = [
   'QA this page in a browser and check the console',
   'Open the app in a browser and smoke-test the sign-in flow on mobile',
+  'Walk through sign-in in the browser and inspect the console',
+  'Open the mobile view in a browser and verify that checkout completes',
+  '用瀏覽器走一次登入流程，順便看 console 有沒有錯誤',
+  '請在瀏覽器用手機尺寸驗證結帳流程',
 ];
 for (const prompt of browserQaPositives) {
   const run = runTier(prompt);
