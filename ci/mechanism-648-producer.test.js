@@ -209,7 +209,7 @@ assert.match(rejected.stdout, /insideDiff/);
 
 const legacy = path.join(scratch, 'ordinary-review.md');
 fs.writeFileSync(legacy, 'Ordinary Markdown review.\n\nSTATUS: DONE\n');
-const markdown = spawnSync('npm', ['run', 'report', '--', 'check', '--file', legacy], {
+const markdown = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'report-writer.js'), 'check', '--file', legacy], {
   cwd: ROOT, env: ENV, encoding: 'utf8',
 });
 assert.strictEqual(markdown.status, 0, markdown.stderr);

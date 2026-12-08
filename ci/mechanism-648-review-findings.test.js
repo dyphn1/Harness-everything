@@ -296,7 +296,7 @@ assert.match(unchecked.report.findings[0].insideDiff.diagnostic, /not inside a G
 
 const legacyReport = path.join(scratch, 'legacy-report.md');
 fs.writeFileSync(legacyReport, 'Legacy Markdown report body.\n\nSTATUS: DONE\n');
-cli = spawnSync('npm', ['run', 'report', '--', 'check', '--file', legacyReport], { cwd: ROOT, env: ENV, encoding: 'utf8' });
+cli = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'report-writer.js'), 'check', '--file', legacyReport], { cwd: ROOT, env: ENV, encoding: 'utf8' });
 assert.strictEqual(cli.status, 0, cli.stderr);
 
 const notAccepted = finding();
