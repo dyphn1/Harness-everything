@@ -34,6 +34,7 @@
     "./skills/design/grill-me",
     "./skills/documentation/grill-with-docs",
     "./skills/workflow/harness-everything",
+    "./skills/workflow/implement-plan",
     "./skills/design/improve-codebase-architecture",
     "./skills/workflow/install-cognitive-os",
     "./skills/workflow/multi-agent-workspace",

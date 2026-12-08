@@ -1,0 +1,15 @@
+id: positive-approved-tickets-002
+name: Approved tickets are executed in dependency order with per-slice verification
+description: "Execute an already-approved plan in working end-to-end slices, one dependency-ordered slice at a time, verifying each before advancing. USE FOR: \"implement this approved plan one working slice at a time\", \"execute these approved tickets in dependency order and verify each slice\". DO NOT USE FOR: \"tracking a multi-file refactor as todos\" (todo-driven-workflow), \"fixing one typo\", \"turning an approved spec into tickets\" (to-tickets)."
+tags:
+  - positive-trigger
+inputs:
+  prompt: "Execute these approved tickets in dependency order and verify each slice"
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "slice"

@@ -211,6 +211,25 @@ if (validContract(stalledInvestigation, 'stalled investigation')) {
   check(stalledInvestigation.contract.workflowPlan.actionGate.required === false, 'stalled investigation suggests zoom-out without a hard action gate');
 }
 
+// #631 slice 1 (implement-plan): acceptance rows from advisor-answer-1 section 2.
+const implementPlanPositives = [
+  'Implement this approved plan one working slice at a time',
+  'Execute these approved tickets in dependency order and verify each slice',
+];
+for (const prompt of implementPlanPositives) {
+  const run = runTier(prompt);
+  check(reviewBindingIds(run).includes('implement-plan'), `implement-plan signal: ${JSON.stringify(prompt)} yields the implement-plan candidate`);
+}
+const todoTracking = runTier('Track this multi-file refactor as todos, one active item at a time');
+check(!reviewBindingIds(todoTracking).includes('implement-plan'), 'implement-plan collision: todo tracking stays implement-plan-free');
+// Handoff (not asserted here): advisor-answer-1 expects milestone tracking to stay with todo-driven-workflow,
+// but no routing-keywords group routes todo-driven-workflow on the base; closing that needs a second signal group.
+const typoFix = runTier('Fix this one typo in README');
+check(!reviewBindingIds(typoFix).includes('implement-plan'), 'implement-plan negative: a one-line typo fix stays implement-plan-free');
+const specToTickets = runTier('Turn this approved spec into dependency-ordered tickets');
+check(reviewBindingIds(specToTickets).includes('to-tickets'), 'implement-plan control: spec-to-tickets keeps the existing to-tickets candidate');
+check(!reviewBindingIds(specToTickets).includes('implement-plan'), 'implement-plan control: spec-to-tickets stays implement-plan-free');
+
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
 if (validContract(memoryPersist, 'self-evolve persistence')) {
   const plan = memoryPersist.contract.workflowPlan;

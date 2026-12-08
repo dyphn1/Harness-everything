@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const IDS = [
   'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
   'fable-discipline', 'fable-mode', 'find-skills', 'git-commit', 'grill-me',
-  'grill-with-docs', 'harness-everything', 'improve-codebase-architecture',
+  'grill-with-docs', 'harness-everything', 'implement-plan', 'improve-codebase-architecture',
   'install-cognitive-os', 'multi-agent-workspace', 'repo-docs', 'rewrite-commits',
   'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd', 'to-spec',
   'to-tickets', 'todo-driven-workflow', 'using-git-worktrees', 'verification-loop',
