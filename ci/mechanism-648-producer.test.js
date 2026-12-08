@@ -10,8 +10,8 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const CODE_REVIEW = path.join(ROOT, 'skills/verification/code-review');
 const SECURITY_REVIEW = path.join(ROOT, 'skills/verification/security-review');
-const SOURCE_CHECKER = path.join(CODE_REVIEW, 'scripts/review-findings.js');
 const PLUGIN = path.join(ROOT, 'plugins/harness-everything/skills');
+const SOURCE_CHECKER = path.join(path.dirname(SECURITY_REVIEW), 'code-review/scripts/review-findings.js');
 const SOURCE_TEMPLATE = path.join(CODE_REVIEW, 'templates/finding.template.md');
 const SECURITY_TEMPLATE = path.join(SECURITY_REVIEW, 'templates/finding.template.md');
 const SOURCE_GUIDE = path.join(CODE_REVIEW, 'references/review-playbook.md');
@@ -96,10 +96,37 @@ function run(checker, cwd, base, head, input, command = 'check', accept) {
   return spawnSync(process.execPath, args, { cwd: ROOT, env: ENV, encoding: 'utf8' });
 }
 
-function checkerReference(document) {
-  const match = document.match(/((?:\.\.\/)+code-review\/scripts\/review-findings\.js)/);
-  assert.ok(match, 'producer guidance must name a relative path to code-review\'s checker');
-  return match[1];
+function checkerForSecuritySkill(securitySkillRoot) {
+  return path.join(path.dirname(securitySkillRoot), 'code-review/scripts/review-findings.js');
+}
+
+function inside(root, candidate) {
+  const relative = path.relative(root, candidate);
+  return relative === '' || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`));
+}
+
+function assertSecurityReferencesStayInside(skillRoot) {
+  function visit(directory) {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        visit(file);
+        continue;
+      }
+      if (!entry.isFile() || !/\.md$/i.test(file)) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      const references = [
+        ...[...text.matchAll(/\]\(<?([^\s)>]+)>?(?:\s+[^)]*)?\)/g)].map(match => match[1]),
+        ...[...text.matchAll(/`((?:\.\.\/|\.\/)[^`]+)`/g)].map(match => match[1]),
+      ];
+      for (const reference of references) {
+        if (/^(?:https?:|mailto:|#|\/)/i.test(reference)) continue;
+        const target = path.resolve(path.dirname(file), reference.split('#')[0]);
+        assert.ok(inside(skillRoot, target), `${path.relative(skillRoot, file)}: escaping reference ${reference}`);
+      }
+    }
+  }
+  visit(skillRoot);
 }
 
 const sourceTemplate = fs.readFileSync(SOURCE_TEMPLATE, 'utf8');
@@ -128,28 +155,30 @@ assert.match(sourceTemplate, /pin(?:s|ned) (?:the )?(?:reviewed )?base and head/
 assert.match(securityTemplate, /pin(?:s|ned) (?:the )?(?:reviewed )?base and head/i);
 assert.match(securityTemplate, /code-review.*checker|checker.*code-review/i);
 assert.match(securityGuide, /code-review.*checker|checker.*code-review/i);
+assert.match(securityTemplate, /code-review[\s\S]*references\/review-findings\.md[\s\S]*scripts\/review-findings\.js check/i);
+assert.match(securityGuide, /code-review[\s\S]*references\/review-findings\.md[\s\S]*scripts\/review-findings\.js check/i);
+assertSecurityReferencesStayInside(SECURITY_REVIEW);
 assert.match(playbook, /Markdown.*terminal `STATUS`|terminal `STATUS`.*Markdown/i);
 assert.match(securityGuide, /Markdown.*terminal `STATUS`|terminal `STATUS`.*Markdown/i);
 
-const sourceRef = checkerReference(securityGuide);
-const pluginSecurityGuide = path.join(PLUGIN, 'security-review/references/security-checklist.md');
-const pluginCodeChecker = path.join(PLUGIN, 'code-review/scripts/review-findings.js');
-const shippedRef = sourceRef;
-assert.strictEqual(path.resolve(path.dirname(SECURITY_GUIDE), sourceRef), SOURCE_CHECKER,
-  'security-review source guide resolves to the canonical checker');
-assert.strictEqual(path.resolve(path.dirname(pluginSecurityGuide), shippedRef), pluginCodeChecker,
-  'security-review shipped guide resolves to the packaged checker');
+const pluginSecurityReview = path.join(PLUGIN, 'security-review');
+const pluginCodeChecker = path.join(path.dirname(pluginSecurityReview), 'code-review/scripts/review-findings.js');
+assert.strictEqual(checkerForSecuritySkill(SECURITY_REVIEW), SOURCE_CHECKER,
+  'security-review source layout resolves the sibling code-review checker');
+assert.strictEqual(checkerForSecuritySkill(pluginSecurityReview), pluginCodeChecker,
+  'security-review shipped layout resolves the sibling code-review checker');
 assert.ok(fs.existsSync(pluginCodeChecker), 'the shipped code-review checker exists');
 assert.strictEqual(fs.readFileSync(pluginCodeChecker, 'utf8'), fs.readFileSync(SOURCE_CHECKER, 'utf8'),
   'the shipped checker matches the source checker');
-assert.strictEqual(path.relative(SOURCE_CHECKER, path.resolve(path.dirname(SECURITY_TEMPLATE), checkerReference(securityTemplate))), '',
-  'security-review source template resolves to the same checker');
+assert.strictEqual(path.resolve(path.dirname(SECURITY_GUIDE), '../templates/finding.template.md'), SECURITY_TEMPLATE,
+  'security-review reporting guide points to its own finding template');
 
 const missingCheckerLayout = fs.mkdtempSync(path.join(scratch, 'missing-checker-'));
-const missingGuide = path.join(missingCheckerLayout, 'security-review/references/security-checklist.md');
+const missingSecurityReview = path.join(missingCheckerLayout, 'security-review');
+const missingGuide = path.join(missingSecurityReview, 'references/security-checklist.md');
 fs.mkdirSync(path.dirname(missingGuide), { recursive: true });
 fs.copyFileSync(SECURITY_GUIDE, missingGuide);
-const unavailableChecker = path.resolve(path.dirname(missingGuide), checkerReference(fs.readFileSync(missingGuide, 'utf8')));
+const unavailableChecker = checkerForSecuritySkill(missingSecurityReview);
 assert.strictEqual(fs.existsSync(unavailableChecker), false);
 assert.match(fs.readFileSync(missingGuide, 'utf8'), /UNCHECKED[\s\S]*(?:unavailable|not installed|missing)|(?:unavailable|not installed|missing)[\s\S]*UNCHECKED/i,
   'missing checker guidance has a visible unchecked outcome');
