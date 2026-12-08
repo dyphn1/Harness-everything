@@ -4,6 +4,8 @@ Use this checklist for the applicable risks; do not force irrelevant categories.
 
 ## Establish scope and evidence
 
+- For an opt-in structured review, require the packet to name `.w/review-findings.json` and pin base/head. Produce the standalone v1 sidecar with `findings: []` for a clean review; keep the Markdown summary and terminal `STATUS` protocol. Omit derived `insideDiff`; each actionable finding includes `suggestion`, `boundary`, `minimalChange`, and `acceptance`. Run `node ../scripts/review-findings.js check --file .w/review-findings.json --base <base> --head <head> --repo <repository> --json` when available; otherwise report `UNCHECKED` and the capability gap. See [review findings JSON v1](review-findings.md) and the [finding template](../templates/finding.template.md).
+
 - [ ] Pin repository, PR, base/head SHA, user requirement or PRD/ADR, changed files, relevant callers/callees, and current CI state. Avoid unrelated checkout areas.
 - [ ] Quote the acceptance clauses and owner bounds verbatim, with their source. Keep them apart from the chosen implementation (designs, existing tests) and the evidence: a design choice or a test expectation is not a requirement.
 - [ ] Make an independent pass. Treat author explanations and tests as leads, not proof; derive expected behavior from contracts and source.
@@ -24,6 +26,7 @@ Use this checklist for the applicable risks; do not force irrelevant categories.
 Apply these when the change grades, gates or labels evidence. Authors SHOULD run them as a self-review before push.
 
 - [ ] **Claimed vs observed.** Separate what the subject reports about itself (a tool's `completed` status, a result marker, an agent-supplied expected value, a status label) from what the checker observes independently (exit code, output, a recomputed result, the quoted source). A self-report alone never passes; when nothing independent is observable, the result is inconclusive.
+- [ ] For an explicitly requested machine-checkable finding sidecar, use the [review findings JSON v1 contract](review-findings.md) and run its explicit validator; this does not replace the Markdown report or its terminal status.
 - [ ] **Select, then judge.** When the last, first or any item of a sequence decides (last run, final message, latest attempt), select from every attempt in order before filtering by outcome. Test both orders: failure then success, and success then failure or no result.
 - [ ] **One witness per rule.** Give each detection rule a negative case that triggers only that rule; a case that also trips an exit code or another pattern cannot show the rule works. Probe positive cases at structural boundaries (inside a token, string or quote), not only at safe separators.
 - [ ] **Comparable subjects, honest labels.** A comparison or conflict needs both sides to describe the same target. A status name claims only what was checked: a consistent quote is not a validated diagnosis.
