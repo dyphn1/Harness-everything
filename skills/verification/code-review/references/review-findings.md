@@ -25,7 +25,7 @@ An empty `findings` array is a valid zero-findings report. `reviewedDiff` values
 | `title` | Non-empty concise finding title. |
 | `location` | `{ "path": "repo/relative.js", "side": "old" | "new", "line": 1 }`. The path is repository-relative, uses `/`, has no traversal, colon, backslash, or control characters; line is a positive safe integer. |
 | `violates` | Verbatim scope-anchor clause. Must be `null` when `scope` is `unresolved`; otherwise a non-empty string. This checker checks presence, not whether the text is truly verbatim. |
-| `witness` | `{ "start", "input", "expected", "actual", "positiveControl" }`, all non-empty strings describing the counterexample and its positive control. |
+| `witness` | `{ "start", "input", "expected", "actual", "positiveControl", "trustAssumption"? }`. The five required fields are non-empty strings describing the counterexample and its positive control. Optional `trustAssumption` is a non-empty string when present. |
 | `evidenceTier` | `executed`, `source-traced`, or `inconclusive`. |
 | `evidenceRef` | Non-empty command/result, trace reference, or explicit reason for missing evidence. |
 | `scope` | `in-scope`, `out-of-scope`, or `unresolved`. Scope does not imply severity. |

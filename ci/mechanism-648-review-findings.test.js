@@ -112,18 +112,38 @@ function runRender(cwd, base, head, document, accepted) {
 }
 
 const { cwd, base, head } = repo();
-const result = run(cwd, base, head, document());
-assert.strictEqual(result.status, 0, result.stderr);
+const withTrustAssumption = finding();
+withTrustAssumption.witness.trustAssumption = 'The reviewer can inspect the installed artifact.';
+let result = run(cwd, base, head, document({ findings: [withTrustAssumption] }));
+assert.strictEqual(result.status, 0, result.stderr || result.stdout);
 const parsed = JSON.parse(result.stdout);
 assert.strictEqual(parsed.ok, true);
 assert.strictEqual(parsed.report.findings[0].id, 'R-1');
+assert.strictEqual(parsed.report.findings[0].witness.trustAssumption,
+  withTrustAssumption.witness.trustAssumption,
+  'optional trust assumption is preserved in normalized output');
 assert.strictEqual(parsed.report.findings[0].insideDiff, true,
   'changed-line citation is derived from the reviewed base/head diff');
+
+const withoutTrustAssumption = run(cwd, base, head, document());
+assert.strictEqual(withoutTrustAssumption.status, 0,
+  withoutTrustAssumption.stderr || withoutTrustAssumption.stdout);
+const parsedWithoutTrustAssumption = JSON.parse(withoutTrustAssumption.stdout);
+assert.strictEqual(parsedWithoutTrustAssumption.ok, true);
+assert.ok(!Object.prototype.hasOwnProperty.call(parsedWithoutTrustAssumption.report.findings[0].witness, 'trustAssumption'),
+  'the witness without the optional field remains valid and unchanged');
+
+const emptyTrustAssumption = finding();
+emptyTrustAssumption.witness.trustAssumption = '  ';
+let outcome = checked(document({ findings: [emptyTrustAssumption] }));
+assert.strictEqual(outcome.ok, false, 'an empty optional trust assumption must fail');
+assert.ok(outcome.diagnostics.some(item => item.path === 'findings[0].witness.trustAssumption'),
+  JSON.stringify(outcome.diagnostics));
 
 const unchanged = finding();
 unchanged.id = 'R-2';
 unchanged.location = { path: 'source.txt', side: 'new', line: 2 };
-let outcome = checked(document({ findings: [unchanged] }));
+outcome = checked(document({ findings: [unchanged] }));
 assert.strictEqual(outcome.ok, true);
 assert.strictEqual(outcome.report.findings[0].insideDiff, false,
   'an unchanged consumer cite is valid and annotated outside the diff');

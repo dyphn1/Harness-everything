@@ -89,9 +89,12 @@ function validateAcceptance(value, fieldPath, errors) {
 }
 
 function validateWitness(value, fieldPath, errors) {
-  if (!exactKeys(value, ['start', 'input', 'expected', 'actual', 'positiveControl'], fieldPath, errors)) return;
+  if (!exactKeys(value, ['start', 'input', 'expected', 'actual', 'positiveControl', 'trustAssumption'], fieldPath, errors)) return;
   for (const key of ['start', 'input', 'expected', 'actual', 'positiveControl']) {
     requiredText(value[key], `${fieldPath}.${key}`, errors);
+  }
+  if (hasOwn(value, 'trustAssumption')) {
+    requiredText(value.trustAssumption, `${fieldPath}.trustAssumption`, errors);
   }
 }
 
