@@ -12,6 +12,7 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `fable-mode/execution-guardrails` | Always-on discipline | Every tier: flagging problems, batching warnings, find-and-replace edits (§1). |
 | `verify-before-claim` | Always-on discipline | Before asserting external-system behavior or unmeasured numbers (§1). |
 | `git-commit` | Tier 1 | Commit creation and conventional commit verification. |
+| `finish-branch` | Git | Prepare a branch for handoff using status, test, synchronization, and pull-request evidence while respecting existing authorization. |
 | `rewrite-commits` | Tier 1 | History rewriting and commit cleanup. |
 | `tdd` | Tier 2 | Feature/bugfix development (Red-Green-Refactor). |
 | `using-git-worktrees` | Tier 2 | Isolating feature work on a busy repository. |

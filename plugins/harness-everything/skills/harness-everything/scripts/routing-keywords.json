@@ -671,6 +671,13 @@
         "receive-review"
       ],
       "regex": "\\b(?:reviewer(?:['’]s)?|review feedback|review comments?)\\b[^.\\n]{0,100}\\b(?:comments?|feedback|respond|address|disagree|work through|left)\\b|\\b(?:address|respond to|work through)\\b[^.\\n]{0,100}\\b(?:reviewer|review comments?|feedback)\\b"
+    },
+    {
+      "id": "finish-branch",
+      "bindings": [
+        "finish-branch"
+      ],
+      "regex": "\\b(?:finish(?:ing)?|prepare|make|check)\\b[^.\\n]{0,80}\\b(?:my\\s+|this\\s+|the\\s+)?branch\\b|\\b(?:branch|handoff)\\b[^.\\n]{0,80}\\b(?:ready\\s+to\\s+(?:open|raise)|open\\s+(?:the\\s+)?(?:pull request|pr)|handoff)\\b"
     }
   ]
 }

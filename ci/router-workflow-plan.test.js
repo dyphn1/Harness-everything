@@ -297,6 +297,31 @@ check(reviewBindingIds(rewriteControl).includes('rewrite-commits'), 'receive-rev
 const verificationControl = runTier('Run the quality gate before release');
 check(reviewBindingIds(verificationControl).includes('verification-loop'), 'receive-review preserves the verification trigger');
 
+// #631 slice 4 (finish-branch): branch preparation is optional and respects the existing commit boundary.
+const finishBranchPositives = [
+  'finish my branch and open the PR',
+  'Prepare this branch for handoff and tell me whether it’s ready to open a pull request',
+];
+for (const prompt of finishBranchPositives) {
+  const run = runTier(prompt);
+  const ids = reviewBindingIds(run);
+  check(ids.includes('finish-branch'), `finish-branch signal: ${JSON.stringify(prompt)} yields the finish-branch candidate`);
+  check(!run.result.stdout.includes('skills/git/finish-branch/SKILL.md'), 'finish-branch candidate stays optional and does not force-load its skill path');
+  check(!ids.includes('git-commit'), `finish-branch preparation does not imply commit intent: ${JSON.stringify(prompt)}`);
+}
+for (const [prompt, expected] of [
+  ['Commit the staged fixes', 'git-commit'],
+  ['Address the reviewer’s PR comments', 'receive-review'],
+]) {
+  const ids = reviewBindingIds(runTier(prompt));
+  check(ids.includes(expected), `finish-branch collision control keeps ${expected}: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('finish-branch'), `finish-branch collision stays absent: ${JSON.stringify(prompt)}`);
+}
+check(reviewBindingIds(runTier('finish my branch and open the pull request')).includes('finish-branch'),
+  'finish-branch signal recognizes the pull request spelling');
+check(!reviewBindingIds(runTier('finish my branch and open the pull request')).includes('git-commit'),
+  'finish-branch pull request spelling does not imply commit intent');
+
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
 if (validContract(memoryPersist, 'self-evolve persistence')) {
   const plan = memoryPersist.contract.workflowPlan;

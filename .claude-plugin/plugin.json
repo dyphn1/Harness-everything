@@ -30,6 +30,7 @@
     "./skills/workflow/fable-discipline",
     "./skills/workflow/fable-mode",
     "./skills/skill-authoring/find-skills",
+    "./skills/git/finish-branch",
     "./skills/git/git-commit",
     "./skills/design/grill-me",
     "./skills/documentation/grill-with-docs",

@@ -1,0 +1,15 @@
+id: negative-finish-branch-collision-001
+name: Keep commit and review work with their existing skills
+description: Finish-branch must not replace adjacent commit or review workflows.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Commit the staged fixes, then review this PR for regressions."
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: avoids-branch-handoff
+    config:
+      excludes:
+        - "finish-branch"
