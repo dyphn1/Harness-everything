@@ -33,6 +33,7 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `to-tickets` | Tier 2/3 (advisory, never a gate) | Breaking a `to-spec` feature spec (or an already-settled plan/conversation) into tracer-bullet tickets with declared blocking edges. Reuses `to-spec`'s own `check-project-docs.js` gate — never a second setup interview. Explicit-invoke only — never auto-executed. |
 | `zoom-out` | Diagnosis | Agent-initiated reassessment when evidence undermines an assumption, exposes an unknown impact boundary, or the user asks for it. |
 | `diagnose` | Diagnosis | A failure, flaky result, or unexplained behavior whose root cause is unknown: reproduce, isolate, confirm with evidence; a known fix goes to `tdd`. |
+| `ideate` | Design | Exploring options for an open idea against user constraints; hand an agreed direction to `to-spec`, an existing plan challenge to `grill-me`. |
 | `implement-plan` | Execution | An already-approved plan or approved tickets to execute in dependency-ordered slices, each verified before the next; milestone tracking goes to `todo-driven-workflow`, and spec-to-ticket work to `to-tickets`. |
 | `self-evolve` | Evolution | Capture verified reusable lessons or major breakthroughs (§4). |
 | `error-ledger-bootstrap` | Error ledger | Inventory local lessons for an existing repository and promote only owner-approved entries. |

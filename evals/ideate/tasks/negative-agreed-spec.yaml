@@ -1,0 +1,15 @@
+id: negative-agreed-spec-005
+name: Write an agreed design spec with to-spec
+description: Turning an agreed direction into a spec belongs to to-spec, not ideate.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Write the spec for this agreed onboarding design"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "brainstorm"

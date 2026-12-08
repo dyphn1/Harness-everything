@@ -1,0 +1,15 @@
+id: positive-brainstorm-001
+name: Brainstorm an open feature idea
+description: Explore options for an open idea, compare them against constraints, and carry an agreed direction into a spec. Challenge an existing plan with grill-me.
+tags:
+  - positive-trigger
+inputs:
+  prompt: "Brainstorm ideas for the new onboarding feature"
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "alternatives"

@@ -230,6 +230,25 @@ const specToTickets = runTier('Turn this approved spec into dependency-ordered t
 check(reviewBindingIds(specToTickets).includes('to-tickets'), 'implement-plan control: spec-to-tickets keeps the existing to-tickets candidate');
 check(!reviewBindingIds(specToTickets).includes('implement-plan'), 'implement-plan control: spec-to-tickets stays implement-plan-free');
 
+// #631 slice 2 (ideate): acceptance rows from advisor-answer-1 section 2.
+const ideatePositives = [
+  'Brainstorm ideas for the new onboarding feature',
+  'Help me explore alternatives for improving onboarding before we pick a direction',
+];
+for (const prompt of ideatePositives) {
+  const run = runTier(prompt);
+  check(reviewBindingIds(run).includes('ideate'), `ideate signal: ${JSON.stringify(prompt)} yields the ideate candidate`);
+  check(!run.result.stdout.includes('skills/development/ideate/SKILL.md'), 'ideate candidate does not force-load its skill path');
+}
+const challengePlan = runTier('Stress-test this onboarding plan one question at a time');
+check(!reviewBindingIds(challengePlan).includes('ideate'), 'ideate collision: challenging a concrete plan stays ideate-free');
+const implementApprovedOnboarding = runTier('Implement this approved onboarding plan slice by slice');
+check(!reviewBindingIds(implementApprovedOnboarding).includes('ideate'), 'ideate negative: approved plan execution stays ideate-free');
+check(reviewBindingIds(implementApprovedOnboarding).includes('implement-plan'), 'ideate negative keeps the implement-plan candidate');
+const agreedOnboardingSpec = runTier('Write the spec for this agreed onboarding design');
+check(reviewBindingIds(agreedOnboardingSpec).includes('to-spec'), 'ideate control: agreed design keeps the existing to-spec candidate');
+check(!reviewBindingIds(agreedOnboardingSpec).includes('ideate'), 'ideate control: writing an agreed spec stays ideate-free');
+
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
 if (validContract(memoryPersist, 'self-evolve persistence')) {
   const plan = memoryPersist.contract.workflowPlan;

@@ -24,6 +24,7 @@
   "skills": [
     "./skills/verification/code-review",
     "./skills/development/diagnose",
+    "./skills/development/ideate",
     "./skills/workflow/environment-detection",
     "./skills/learning/error-ledger-bootstrap",
     "./skills/verification/eval-harness",

@@ -129,11 +129,11 @@ test('skillDir distinguishes absent from present but invalid entry', () => {
   });
 });
 
-test('real source inventory matches the approved 30-skill family map', () => {
+test('real source inventory matches the approved skill family map', () => {
   const expected = {
     workflow: ['environment-detection', 'fable-discipline', 'fable-mode', 'harness-everything', 'implement-plan', 'install-cognitive-os', 'multi-agent-workspace', 'todo-driven-workflow'],
     documentation: ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'],
-    development: ['diagnose', 'tdd'],
+    development: ['diagnose', 'ideate', 'tdd'],
     design: ['grill-me', 'improve-codebase-architecture', 'skill-style'],
     verification: ['code-review', 'eval-harness', 'security-review', 'verification-loop', 'verify-before-claim'],
     git: ['git-commit', 'rewrite-commits', 'using-git-worktrees'],

@@ -9,7 +9,7 @@ const { build } = require('../scripts/build-openai-submission');
 const repoRoot = path.resolve(__dirname, '..');
 const skills = require('../scripts/lib/skills');
 const EXPECTED = [
-  'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
+  'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness', 'ideate',
   'fable-discipline', 'fable-mode', 'find-skills', 'git-commit', 'grill-me',
   'grill-with-docs', 'harness-everything', 'implement-plan', 'improve-codebase-architecture',
   'install-cognitive-os', 'multi-agent-workspace', 'repo-docs', 'rewrite-commits',

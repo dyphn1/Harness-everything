@@ -632,9 +632,16 @@
     },
     {
       "id": "implement-approved-plan",
-      "regex": "\\b(?:implement|implementing|execute|executing|carry out|work through)\\b[^.\\n]{0,60}\\bapproved\\s+(?:plans?|tickets?|specs?)\\b|\\b(?:one|each)\\s+(?:working\\s+)?slices?\\b",
+      "regex": "\\b(?:implement|implementing|execute|executing|carry out|work through)\\b[^.\\n]{0,60}\\bapproved\\s+(?:[a-z-]+\\s+){0,3}(?:plans?|tickets?|specs?)\\b|\\b(?:one|each)\\s+(?:working\\s+)?slices?\\b|\\bslice[- ]by[- ]slice\\b",
       "bindings": [
         "implement-plan"
+      ]
+    },
+    {
+      "id": "ideate-open-idea",
+      "regex": "\\b(?:brainstorm|ideate|ideation)\\b|\\bexplore\\s+(?:the\\s+)?alternatives?\\b[^.\\n]{0,100}\\b(?:before\\s+(?:we|i)\\s+(?:choose|pick|decide)|direction|idea)\\b",
+      "bindings": [
+        "ideate"
       ]
     },
     {
