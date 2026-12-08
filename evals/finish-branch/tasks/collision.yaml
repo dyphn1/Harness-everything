@@ -11,5 +11,5 @@ graders:
   - type: text
     name: avoids-branch-handoff
     config:
-      excludes:
+      not_contains:
         - "finish-branch"

@@ -11,5 +11,5 @@ graders:
   - type: text
     name: avoids-browser-qa
     config:
-      excludes:
+      not_contains:
         - "browser-qa"
