@@ -1,5 +1,11 @@
 # Security Checklist, Patterns & Testing (moved from SKILL.md)
 
+## Reporting an opt-in review
+
+When the review packet names `.w/review-findings.json` and pins a reviewed base and head, write that standalone JSON sidecar using the [security-review finding template](../templates/finding.template.md) and the v1 contract in the `code-review` skill's references/review-findings.md. Each actionable finding includes `suggestion`, `boundary`, `minimalChange`, and `acceptance`. A clean review must use `findings: []`; keep the human summary in Markdown with its terminal `STATUS` line, and omit derived `insideDiff`.
+
+When available, run the code-review skill's checker (scripts/review-findings.js check) with the pinned pair and repository. If the code-review skill or the required Git evidence is missing, state `UNCHECKED` and name the capability gap in the Markdown report; do not imply the sidecar was validated. Security audits without a reviewed commit pair retain their ordinary report format.
+
 ## Security Checklist & Patterns
 
 ### 1. Secrets Management

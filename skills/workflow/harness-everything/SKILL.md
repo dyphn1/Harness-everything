@@ -33,4 +33,4 @@ metadata:
 5. Complete selected-topology invariants/stages/checks; Fable exposes only dependency-ready stage bindings.
 6. Tier-3/Fable broad mutation MUST use a linked worktree or explicit degraded fallback.
 
-Deep dive: <this-skill-dir>/references/triage-and-tiers.md
+Deep dive: <this-skill-dir>/references/agent-dispatch.md

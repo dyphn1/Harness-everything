@@ -9,3 +9,5 @@ node "<harness-everything-skill>/scripts/dispatch.js" --runner codex --model <mo
 ```
 
 Replace `codex` with `agy` or `opencode` to inspect or use those runners. `explain` lists the stored runner limits; `lint` checks a packet against them before dispatch. The CLI supports `--help` and JSON output with `--json`.
+
+For general tier routing, see `<this-skill-dir>/references/triage-and-tiers.md`.
