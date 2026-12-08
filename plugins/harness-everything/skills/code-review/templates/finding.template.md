@@ -1,5 +1,13 @@
 # Code Review — <PR or change>
 
+## Optional structured findings
+
+Use this only when the review packet names `.w/review-findings.json` and pins the reviewed base and head. Keep the human review summary in this Markdown report, including its terminal `STATUS` line. Reviews without that opt-in keep the ordinary Markdown format.
+
+Write a standalone JSON sidecar with `schemaVersion: 1`, the pinned `reviewedDiff` pair, and a `findings` array. A clean review writes the explicit `findings: []`; a missing sidecar is not zero-findings evidence. Follow the [v1 contract](../references/review-findings.md), including `suggestion`, `boundary`, `minimalChange`, and `acceptance` for each actionable finding. Do not include `insideDiff`; the checker derives it.
+
+Run `node ../scripts/review-findings.js check --file .w/review-findings.json --base <base> --head <head> --repo <repository> --json` when the checker and pinned Git objects are available. Otherwise, leave the Markdown report's terminal status intact and state `UNCHECKED` with the missing checker or Git capability. A checked sidecar does not replace the Markdown review.
+
 ## Scope and evidence
 
 - Repository / PR:
