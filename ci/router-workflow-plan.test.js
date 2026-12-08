@@ -205,6 +205,40 @@ const nonCodeDiagnosis = runTier('diagnose why the nightly CI job keeps timing o
 check(!reviewBindingIds(nonCodeDiagnosis).includes('tdd'), 'non-code diagnosis does not pull in test-implementation (tdd) bindings');
 const ordinaryTestFix = runTier('fix the failing unit test in parser.js');
 check(reviewBindingIds(ordinaryTestFix).includes('tdd'), 'ordinary test-fix prompt retains the tdd binding');
+// #631 slice 6: documentation-only test wording must not imply test execution.
+const docsOnlyTddNegatives = [
+  'The test plan is documentation only',
+  'Update the regression test plan in README; no code or tests need to run',
+  'Only edit the test section in README; leave the code alone',
+  '只更新 README 的回歸測試計畫文件，不用執行程式或測試',
+];
+for (const prompt of docsOnlyTddNegatives) {
+  const run = runTier(prompt);
+  const bindings = reviewBindingIds(run);
+  check(validContract(run, `docs-only TDD contract: ${JSON.stringify(prompt)}`),
+    `docs-only request keeps a valid structured contract: ${JSON.stringify(prompt)}`);
+  check(!bindings.includes('tdd'), `docs-only test wording stays tdd-free: ${JSON.stringify(prompt)}`);
+  check(bindings.includes('verification-loop'), `docs-only request retains applicable verification: ${JSON.stringify(prompt)}`);
+}
+const executableTddPositives = [
+  'Fix the known bug test-first with a regression test',
+  'Execute this regression test plan against the parser fix',
+  'Run the parser tests and fix the failing implementation',
+  'Update the testing section and execute its regression tests against the parser fix',
+  '更新測試章節後，執行回歸測試驗證 parser 修復',
+];
+for (const prompt of executableTddPositives) {
+  const run = runTier(prompt);
+  check(validContract(run, `executable TDD contract: ${JSON.stringify(prompt)}`),
+    `executable request keeps a valid structured contract: ${JSON.stringify(prompt)}`);
+  check(reviewBindingIds(run).includes('tdd'),
+    `executable test intent retains tdd: ${JSON.stringify(prompt)}`);
+}
+const mixedTestAndCommit = runTier('Fix the known parser bug test-first with a regression test, then commit the fix');
+check(validContract(mixedTestAndCommit, 'mixed test-and-commit contract'),
+  'mixed test-and-commit request keeps a valid structured contract');
+check(reviewBindingIds(mixedTestAndCommit).includes('tdd') && reviewBindingIds(mixedTestAndCommit).includes('git-commit'),
+  'mixed test-and-commit request retains both tdd and git-commit candidates');
 const stalledInvestigation = runTier('I am stuck: the parser test keeps failing after three edits and I cannot see why');
 check(reviewBindingIds(stalledInvestigation).includes('zoom-out'), 'stalled investigation still suggests zoom-out');
 if (validContract(stalledInvestigation, 'stalled investigation')) {

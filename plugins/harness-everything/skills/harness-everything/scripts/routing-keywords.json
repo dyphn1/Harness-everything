@@ -186,7 +186,27 @@
         "verification-loop",
         "verify-before-claim",
         "environment-detection"
-      ]
+      ],
+      "bindingExclusions": {
+        "tdd": [
+          "documentation only",
+          "docs only",
+          "docs-only",
+          "only documentation",
+          "no code or tests need to run",
+          "no code or tests need run",
+          "no tests need to run",
+          "no need to run code or tests",
+          "only edit the test section",
+          "only update the regression test plan",
+          "只更新回歸測試計畫文件",
+          "只更新測試計畫文件",
+          "只編輯測試章節",
+          "不用執行程式或測試",
+          "不需要執行程式或測試",
+          "僅文件"
+        ]
+      }
     },
     {
       "id": "git-commit",

@@ -510,7 +510,13 @@ function run(userPrompt, context, options = {}) {
     }
     if (matched && typeof group.id === 'string') {
       knowledgeSignals.push(group.id);
-      if (Array.isArray(group.bindings)) candidateBindings.push(...group.bindings.filter(id => typeof id === 'string'));
+      if (Array.isArray(group.bindings)) {
+        candidateBindings.push(...group.bindings.filter(id => {
+          if (typeof id !== 'string') return false;
+          const exclusions = group.bindingExclusions?.[id];
+          return !Array.isArray(exclusions) || !exclusions.some(keyword => matchKeyword(promptLower, keyword));
+        }));
+      }
     }
   }
   if (memoryPersistenceRequested && !knowledgeSignals.includes('memory-persistence')) {
