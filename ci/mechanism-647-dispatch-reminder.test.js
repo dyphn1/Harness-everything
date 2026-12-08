@@ -22,8 +22,7 @@ function registration() {
   return entries[0];
 }
 
-function run(input) {
-  const entry = registration();
+function runEntry(entry, input) {
   const command = entry.hooks[0].command.replace(/\$\{CLAUDE_PLUGIN_ROOT\}/g, ROOT);
   const target = command.match(/^node\s+"([^"]+)"$/);
   assert.ok(target, `${ID} resolves to a direct Node hook command: ${entry.hooks[0].command}`);
@@ -33,6 +32,10 @@ function run(input) {
     input: typeof input === 'string' ? input : JSON.stringify(input),
     encoding: 'utf8'
   });
+}
+
+function run(input) {
+  return runEntry(registration(), input);
 }
 
 function bash(command, overrides = {}) {
@@ -49,6 +52,7 @@ function bash(command, overrides = {}) {
 function contextOf(result) {
   assert.equal(result.status, 0, result.stderr || 'advisory hook exits successfully');
   assert.equal(result.stderr, '', 'advisory hook stays silent on stderr');
+  assert.ok(result.stdout.trim(), 'advisory context is emitted');
   const output = JSON.parse(result.stdout);
   assert.deepEqual(Object.keys(output), ['hookSpecificOutput']);
   assert.deepEqual(Object.keys(output.hookSpecificOutput), ['hookEventName', 'additionalContext']);
@@ -95,6 +99,25 @@ test('registers one Bash-only PreToolUse advisory hook and keeps the existing Ba
     'the existing ledger-lesson Bash carrier is unchanged');
 });
 
+test('an absent Bash manifest entry contributes no advice and leaves existing hooks intact', () => {
+  const withoutReminder = HOOKS.PreToolUse.filter(item => item.id !== ID);
+  const baselineIds = withoutReminder.map(item => item.id);
+  const launch = bash(`codex exec "${SECRET_PROMPT}"`);
+  const runManifest = entries => {
+    const entry = entries.find(item => item.id === ID && item.matcher === 'Bash');
+    return entry ? [runEntry(entry, launch)] : [];
+  };
+
+  assert.equal(runManifest(withoutReminder).length, 0, 'missing entry schedules no reminder hook');
+  const withReminder = [...withoutReminder, registration()];
+  assert.equal(contextOf(runManifest(withReminder)[0]).includes('explain codex'), true,
+    'the manifest entry contributes the existing bounded advice');
+  assert.deepEqual(withoutReminder.map(item => item.id), baselineIds,
+    'removing the reminder entry leaves every other hook unchanged');
+  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:workflow-gate'));
+  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:ledger-lesson' && item.matcher === 'Bash'));
+});
+
 test('raw one-shot launches of codex, opencode and agy advise once with the supported explain path', () => {
   assertAdvisesRunner(`codex exec "${SECRET_PROMPT}"`, 'codex');
   assertAdvisesRunner(`opencode run "${SECRET_PROMPT}"`, 'opencode');
@@ -123,19 +146,46 @@ test('non-launch commands and quoted data are silent, with a positive control', 
   assertAdvisesRunner(`codex exec "${SECRET_PROMPT}"`, 'codex');
 });
 
-test('wrappers, compound lists, substitutions, redirects and malformed commands are silent limits', () => {
+test('wrappers, compound lists, substitutions and malformed commands are silent limits', () => {
   assertSilent(run(bash(`env CODEX_HOME=x codex exec "${SECRET_PROMPT}"`)));
   assertSilent(run(bash(`timeout 60 codex exec "${SECRET_PROMPT}"`)));
   assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" | tee log.txt`)));
   assertSilent(run(bash(`echo start; codex exec "${SECRET_PROMPT}"`)));
   assertSilent(run(bash(`codex exec "$(cat packet.md)" "${SECRET_PROMPT}"`)));
   assertSilent(run(bash(`codex exec "\`cat packet.md\`" "${SECRET_PROMPT}"`)));
-  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" < /dev/null > log.txt 2>&1`)));
   assertSilent(run(bash(`codex exec "${SECRET_PROMPT}`)));
   assertSilent(run(bash(`opencode run 'unterminated ${SECRET_PROMPT}`)));
   assertSilent(run(bash('')));
   assertSilent(run(bash(`codex exec "${'x'.repeat(5000)}${SECRET_PROMPT}"`)));
   assertAdvisesRunner(`codex exec "${SECRET_PROMPT}"`, 'codex');
+});
+
+test('direct runner launches with simple trailing redirects advise once', () => {
+  const witness = assertAdvisesRunner(`codex exec "${SECRET_PROMPT}" < /dev/null > log 2>&1`, 'codex');
+  assert.equal(witness.split('\n').length, 3, 'the exact closed-stdin redirected launch emits one bounded context');
+  assertAdvisesRunner(`codex exec "${SECRET_PROMPT}" <file`, 'codex');
+  assertAdvisesRunner(`codex exec "${SECRET_PROMPT}" >>"log with spaces"`, 'codex');
+  assertAdvisesRunner(`codex exec "${SECRET_PROMPT}" 2>err`, 'codex');
+  assertAdvisesRunner(`codex exec "${SECRET_PROMPT}" 2>&1`, 'codex');
+  assertAdvisesRunner(`codex exec "${SECRET_PROMPT}" > "log with spaces"`, 'codex');
+});
+
+test('redirect-looking argument text and redirected dispatcher commands stay silent', () => {
+  assertAdvisesRunner(`codex exec "literal > log ${SECRET_PROMPT}"`, 'codex');
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" >`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" <`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" 2>`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" 2>&`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" && tee log`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" &`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" <<EOF`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" <<<text`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" >|log`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" <>file`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" <&0`)));
+  assertSilent(run(bash(`codex exec "${SECRET_PROMPT}" >&1`)));
+  assertSilent(run(bash(`node "${DISPATCH}" --runner codex --packet packet.md > log 2>&1`)));
+  assertAdvisesRunner(`codex exec "${SECRET_PROMPT}" < /dev/null > log 2>&1`, 'codex');
 });
 
 test('non-Bash tools, non-PreToolUse events, missing input, oversized and malformed payloads are silent', () => {

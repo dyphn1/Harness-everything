@@ -16,8 +16,9 @@ const REFERENCE = path.join(SKILL_DIR, 'references', 'agent-dispatch.md');
 const LAUNCH_SUBCOMMAND = Object.freeze({ codex: 'exec', opencode: 'run', agy: '-p' });
 const CLAUDE_PRINT_FLAGS = new Set(['-p', '--print']);
 
-// Bounded reader for one simple command. Any operator, substitution, redirect,
-// comment, unterminated quote or unknown construct returns null (silent limit).
+// Bounded reader for one simple command and a trailing sequence of literal redirects.
+// Any other operator, substitution, comment, unterminated quote or unknown construct
+// returns null (silent limit).
 function shellWords(command) {
   if (typeof command !== 'string' || command.length === 0 || command.length > MAX_COMMAND_CHARS ||
       /[\r\n\0]/.test(command)) return null;
@@ -25,6 +26,7 @@ function shellWords(command) {
   let word = '';
   let active = false;
   let quote = null;
+  let redirecting = false;
   for (let index = 0; index < command.length; index += 1) {
     const char = command[index];
     if (quote === "'") {
@@ -55,13 +57,87 @@ function shellWords(command) {
       active = true;
       continue;
     }
-    if (';&|<>()$`#'.includes(char)) return null;
+    if (char === '<' || char === '>') {
+      let descriptor = '';
+      if (char === '>' && active && /^\d+$/.test(word)) {
+        descriptor = word;
+        word = '';
+        active = false;
+      } else if (active) {
+        words.push(word);
+        word = '';
+        active = false;
+      }
+      if (redirecting && words.length === 0) return null;
+      redirecting = true;
+
+      if (char === '<') {
+        if (command[index + 1] === '<' || command[index + 1] === '>' || command[index + 1] === '&') return null;
+        index = readRedirectTarget(command, index + 1);
+      } else if (command[index + 1] === '&') {
+        if (!descriptor) return null;
+        const duplicate = command.slice(index).match(/^>&\d+/);
+        if (!duplicate) return null;
+        index += duplicate[0].length - 1;
+      } else {
+        if (command[index + 1] === '|' || command[index + 1] === '<') return null;
+        if (command[index + 1] === '>') index += 1;
+        index = readRedirectTarget(command, index + 1);
+      }
+      if (index < 0) return null;
+      continue;
+    }
+    if (';&|()$`#'.includes(char) ||
+        (redirecting && !/\s/.test(char) && !(/^\d/.test(char) && /^\d+>/.test(command.slice(index))))) return null;
     word += char;
     active = true;
   }
   if (quote) return null;
   if (active) words.push(word);
   return words;
+}
+
+// Consume one non-empty, literal redirect target. Quotes and escaped characters
+// are data; shell expansion and command syntax remain outside this recognizer.
+function readRedirectTarget(command, start) {
+  let index = start;
+  while (/\s/.test(command[index] || '')) index += 1;
+  let target = '';
+  let active = false;
+  let quote = null;
+  for (; index < command.length; index += 1) {
+    const char = command[index];
+    if (quote === "'") {
+      if (char === "'") quote = null;
+      else target += char;
+      active = true;
+      continue;
+    }
+    if (quote === '"') {
+      if (char === '"') { quote = null; active = true; continue; }
+      if (char === '$' || char === '`') return -1;
+      if (char === '\\' && (command[index + 1] === '"' || command[index + 1] === '\\')) {
+        target += command[index + 1];
+        index += 1;
+      } else target += char;
+      active = true;
+      continue;
+    }
+    if (/\s/.test(char)) break;
+    if (char === '"' || char === "'") { quote = char; active = true; continue; }
+    if (char === '\\') {
+      if (index + 1 >= command.length) return -1;
+      target += command[index + 1];
+      index += 1;
+      active = true;
+      continue;
+    }
+    if (';&|<>()$`#'.includes(char)) return -1;
+    target += char;
+    active = true;
+  }
+  if (quote || !active || target.length === 0) return -1;
+  return index - 1;
 }
 
 // Returns the runner name for a direct launch of a supported one-shot runner, or null.
