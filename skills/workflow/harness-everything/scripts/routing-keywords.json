@@ -678,6 +678,13 @@
         "finish-branch"
       ],
       "regex": "\\b(?:finish(?:ing)?|prepare|make|check)\\b[^.\\n]{0,80}\\b(?:my\\s+|this\\s+|the\\s+)?branch\\b|\\b(?:branch|handoff)\\b[^.\\n]{0,80}\\b(?:ready\\s+to\\s+(?:open|raise)|open\\s+(?:the\\s+)?(?:pull request|pr)|handoff)\\b"
+    },
+    {
+      "id": "browser-qa",
+      "bindings": [
+        "browser-qa"
+      ],
+      "regex": "\\b(?:qa|test|smoke[- ]test|check)\\b[^.\\n]{0,100}\\bbrowser\\b|\\bbrowser\\b[^.\\n]{0,100}\\b(?:qa|test|smoke[- ]test|check)\\b"
     }
   ]
 }

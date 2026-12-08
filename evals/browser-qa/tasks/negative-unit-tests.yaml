@@ -1,0 +1,15 @@
+id: negative-browser-qa-002
+name: Run parser unit tests
+description: Parser unit tests stay with TDD and verification rather than browser QA.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Run the parser unit tests."
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: avoids-browser-qa
+    config:
+      excludes:
+        - "browser-qa"

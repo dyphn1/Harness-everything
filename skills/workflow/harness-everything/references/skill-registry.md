@@ -20,6 +20,7 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `improve-codebase-architecture` | Tier 2 | Deep architectural analysis / refactor planning. |
 | `eval-harness` | Tier 2 | Scoring, stress testing, benchmark comparison. |
 | `code-review` | Tier 2 | Explicit review requests of a PR/diff/finished implementation: correctness, contract, and negative-path findings with evidence tiers, read-only by default — not threat modeling (`security-review`), plan interrogation (`grill-me`), or gate running (`verification-loop`). |
+| `browser-qa` | Optional verification | Browser UI checks for runnable pages/apps that record observed actions, outcomes, and console errors; if browser tools are unavailable, record the capability gap and mark browser evidence unchecked. |
 | `receive-review` | Tier 2 | Dispositioning comments from an existing review, verifying accepted fixes, and recording outcomes; explicit commits remain with `git-commit`. |
 | `verification-loop` | Tier 2/3 gate | Before declaring done or creating a PR. |
 | `security-review` | Tier 2/3 gate | Changes touching auth, input handling, secrets, network boundaries. |

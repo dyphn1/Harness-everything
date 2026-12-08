@@ -135,7 +135,7 @@ test('real source inventory matches the approved skill family map', () => {
     documentation: ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'],
     development: ['diagnose', 'ideate', 'tdd'],
     design: ['grill-me', 'improve-codebase-architecture', 'skill-style'],
-    verification: ['code-review', 'eval-harness', 'receive-review', 'security-review', 'verification-loop', 'verify-before-claim'],
+    verification: ['browser-qa', 'code-review', 'eval-harness', 'receive-review', 'security-review', 'verification-loop', 'verify-before-claim'],
     git: ['finish-branch', 'git-commit', 'rewrite-commits', 'using-git-worktrees'],
     learning: ['error-ledger-bootstrap', 'self-evolve', 'zoom-out'],
     'skill-authoring': ['find-skills', 'skill-creator'],

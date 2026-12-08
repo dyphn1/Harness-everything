@@ -322,6 +322,27 @@ check(reviewBindingIds(runTier('finish my branch and open the pull request')).in
 check(!reviewBindingIds(runTier('finish my branch and open the pull request')).includes('git-commit'),
   'finish-branch pull request spelling does not imply commit intent');
 
+// #631 slice 5 (browser-qa): browser evidence is optional and capability gaps stay visible.
+const browserQaPositives = [
+  'QA this page in a browser and check the console',
+  'Open the app in a browser and smoke-test the sign-in flow on mobile',
+];
+for (const prompt of browserQaPositives) {
+  const run = runTier(prompt);
+  const ids = reviewBindingIds(run);
+  check(ids.includes('browser-qa'), `browser-qa signal: ${JSON.stringify(prompt)} yields the optional candidate`);
+  check(!run.result.stdout.includes('skills/verification/browser-qa/SKILL.md'),
+    'browser-qa candidate does not force-load its skill path');
+}
+const responsivePage = runTier('Build a responsive settings page');
+check(!reviewBindingIds(responsivePage).includes('browser-qa'),
+  'browser-qa collision: responsive UI implementation alone stays browser-qa-free');
+const parserTests = runTier('Run the parser unit tests');
+check(!reviewBindingIds(parserTests).includes('browser-qa'),
+  'browser-qa control: parser unit tests stay browser-qa-free');
+check(reviewBindingIds(parserTests).includes('tdd') && reviewBindingIds(parserTests).includes('verification-loop'),
+  'browser-qa control preserves the existing TDD and verification candidates');
+
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
 if (validContract(memoryPersist, 'self-evolve persistence')) {
   const plan = memoryPersist.contract.workflowPlan;

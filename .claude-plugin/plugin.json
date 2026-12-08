@@ -22,6 +22,7 @@
     "./skills/workflow/fable-mode/agents/fable-worker-sonnet.md"
   ],
   "skills": [
+    "./skills/verification/browser-qa",
     "./skills/verification/code-review",
     "./skills/development/diagnose",
     "./skills/workflow/environment-detection",
