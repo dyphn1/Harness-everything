@@ -28,6 +28,9 @@ Depends on: <previous packets / steps, or none>
 ## Verification commands
 <commands to run, each with its expected exit code>
 
+## Structured findings (reviewer packets only)
+<sidecar path + pinned base/head, or `N/A: <reason>`>
+
 ## Error ledger
 Read `.agents/harness-everything/errors/README.md` and every `E-*.md` before starting. Name the applied E-ids in the report.
 
