@@ -52,3 +52,15 @@ node skills/verification/code-review/scripts/review-findings.js check \
 The checker uses only Node.js built-ins and calls the existing `diff-view.js` API for side-aware citation validation and `insideDiff` derivation. With `--json`, it prints either `{ "ok": true, "verification": "checked", "report": ... }` or field-path diagnostics. Invalid JSON, missing fields, duplicate IDs, bad enums, malformed or nonexistent cites, forged `insideDiff`, and a wrong reviewed pair return exit 2 and no normalized report. If Git/diff evidence cannot be obtained, it prints a shape-valid normalized report with `verification: "unchecked"`, marks citations unchecked, and exits 3; that result is not verified and cannot be silently treated as a handoff-ready cite. A fully checked valid report exits 0.
 
 This command is explicitly opt-in. It does not alter generic Markdown report validation, templates, report-writer acceptance, hooks, Stop behavior, dispatch permissions, merge readiness, or generated fix packets. It does not execute the acceptance text or treat a proposed boundary as permission. A later renderer must require recipient-approved finding IDs and separately enforce eligibility.
+
+## Render a fix checklist
+
+After validation, render only recipient-approved IDs into a Markdown checklist:
+
+```sh
+node skills/verification/code-review/scripts/review-findings.js render \
+  --file review-findings.json --base <base-ref> --head <head-ref> \
+  --accept R-1,R-3 [--repo <directory>]
+```
+
+`render` first runs the same shape, reviewed-pair, and citation checks as `check`. It refuses invalid or unchecked evidence, unknown IDs, IDs outside `in-scope`, and findings without concrete repair fields; refusals write a diagnostic to stderr and no checklist to stdout. An empty `--accept ""` produces an explicit empty checklist. Findings not accepted are listed only by ID. The boundary is labeled as a reviewer proposal; the coordinator sets the packet write-set. Acceptance text is printed as inert Markdown with fence characters escaped and is never evaluated or executed.

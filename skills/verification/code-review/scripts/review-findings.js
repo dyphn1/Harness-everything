@@ -231,26 +231,109 @@ function checkReview({ document, base, head, repo = process.cwd() } = {}) {
 }
 
 function parseArgs(argv) {
-  const options = { command: null, file: null, base: null, head: null, repo: process.cwd(), json: false };
+  const options = { command: null, file: null, base: null, head: null, repo: process.cwd(), json: false, accept: null };
   let index = 0;
-  if (argv[index] === 'check') options.command = argv[index++];
+  if (['check', 'render'].includes(argv[index])) options.command = argv[index++];
   for (; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--json') {
       options.json = true;
       continue;
     }
-    if (!['--file', '--base', '--head', '--repo'].includes(arg)) throw new Error(`unknown argument ${JSON.stringify(arg)}`);
+    if (!['--file', '--base', '--head', '--repo', '--accept'].includes(arg)) throw new Error(`unknown argument ${JSON.stringify(arg)}`);
     const value = argv[index + 1];
     if (value === undefined || value.startsWith('--')) throw new Error(`${arg} needs a value`);
     options[arg.slice(2)] = value;
     index += 1;
   }
-  if (options.command !== 'check') throw new Error('expected command: check');
+  if (!options.command) throw new Error('expected command: check or render');
   if (!options.file) throw new Error('--file is required');
   if (!options.base) throw new Error('--base is required');
   if (!options.head) throw new Error('--head is required');
+  if (options.command === 'render' && options.accept === null) throw new Error('--accept is required');
+  if (options.command === 'check' && options.accept !== null) throw new Error('--accept is only valid with render');
   return options;
+}
+
+function acceptedIds(value) {
+  if (value === '') return [];
+  const ids = value.split(',').map(id => id.trim());
+  if (ids.some(id => !id)) throw new Error('--accept must contain comma-separated finding IDs without empty entries');
+  if (new Set(ids).size !== ids.length) throw new Error('--accept contains duplicate finding IDs');
+  return ids;
+}
+
+function escapeMarkdown(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\\/g, '\\\\').replace(/`/g, '&#96;')
+    .replace(/\r\n|\r|\n/g, '<br>');
+}
+
+function renderChecklist(report, accept) {
+  const ids = acceptedIds(accept);
+  const findings = new Map(report.findings.map(finding => [finding.id, finding]));
+  const selected = [];
+  for (const id of ids) {
+    const finding = findings.get(id);
+    if (!finding) throw new Error(`accepted finding ${JSON.stringify(id)} is unknown`);
+    if (finding.scope !== 'in-scope') throw new Error(`accepted finding ${JSON.stringify(id)} has scope ${JSON.stringify(finding.scope)}, expected "in-scope"`);
+    if (finding.evidenceTier === 'inconclusive' || !['blocker', 'follow-up', 'still-open'].includes(finding.reviewDisposition)) {
+      throw new Error(`accepted finding ${JSON.stringify(id)} is not eligible for a fix checklist`);
+    }
+    if (REPAIR_FIELDS.some(key => finding[key] === null || finding[key] === undefined)) {
+      throw new Error(`accepted finding ${JSON.stringify(id)} has null repair fields`);
+    }
+    selected.push(finding);
+  }
+
+  if (!selected.length) {
+    const omitted = report.findings.map(finding => `- ${escapeMarkdown(finding.id)}`);
+    return `# Fix checklist\n\nNo findings accepted.${omitted.length ? `\n\n## Not included\n\n${omitted.join('\n')}\n` : '\n'}`;
+  }
+  const sections = selected.map(finding => {
+    const location = `${finding.location.path}:${finding.location.side}:${finding.location.line}`;
+    const boundary = `${finding.boundary.paths.join(', ')}${finding.boundary.limits ? `; limits: ${finding.boundary.limits}` : ''}`;
+    return [
+      `## ${escapeMarkdown(finding.id)}: ${escapeMarkdown(finding.title)}`,
+      `- Location: ${escapeMarkdown(location)}`,
+      `- Cause: ${escapeMarkdown(finding.cause)}`,
+      `- 建議: ${escapeMarkdown(finding.suggestion)}`,
+      `- 邊界: proposed write-set (reviewer proposal; coordinator sets the packet write-set): ${escapeMarkdown(boundary)}`,
+      `- 最小修改: ${escapeMarkdown(finding.minimalChange)}`,
+      `- 驗收方式: ${escapeMarkdown(`${finding.acceptance.check} — ${finding.acceptance.expected}; regression: ${finding.acceptance.regression.negative}; positive control: ${finding.acceptance.regression.positiveControl}`)}`,
+      `- Witness: start: ${escapeMarkdown(finding.witness.start)}; input: ${escapeMarkdown(finding.witness.input)}; expected: ${escapeMarkdown(finding.witness.expected)}; actual: ${escapeMarkdown(finding.witness.actual)}`,
+      `- Positive control: ${escapeMarkdown(finding.witness.positiveControl)}`,
+    ].join('\n');
+  });
+  const omitted = report.findings.filter(finding => !ids.includes(finding.id)).map(finding => `- ${escapeMarkdown(finding.id)}`);
+  return `# Fix checklist\n\n${sections.join('\n\n')}${omitted.length ? `\n\n## Not included\n\n${omitted.join('\n')}\n` : '\n'}`;
+}
+
+function renderReview({ document, base, head, accept, repo = process.cwd() } = {}) {
+  const checked = checkReview({ document, base, head, repo });
+  if (!checked.ok) {
+    const diagnostics = [...checked.diagnostics];
+    try {
+      const ids = acceptedIds(accept);
+      for (const id of ids) {
+        const finding = document.findings.find(item => item.id === id);
+        if (finding && REPAIR_FIELDS.some(key => finding[key] === null || finding[key] === undefined)) {
+          diagnostics.push(diagnostic('--accept', `accepted finding ${JSON.stringify(id)} has null repair fields`));
+        }
+      }
+    } catch {}
+    return { ok: false, verification: checked.verification, diagnostics };
+  }
+  if (checked.verification !== 'checked') {
+    return { ok: false, verification: checked.verification, diagnostics: [
+      diagnostic('reviewedDiff', 'Git/diff evidence is unchecked; refusing to render a fix checklist'),
+    ] };
+  }
+  try {
+    return { ok: true, verification: 'checked', checklist: renderChecklist(checked.report, accept) };
+  } catch (error) {
+    return { ok: false, verification: 'checked', diagnostics: [diagnostic('--accept', error.message)] };
+  }
 }
 
 function main(argv, io = {}) {
@@ -276,6 +359,21 @@ function main(argv, io = {}) {
     return 2;
   }
 
+  if (options.command === 'render') {
+    let result;
+    try {
+      result = renderReview({ document, base: options.base, head: options.head, accept: options.accept, repo: path.resolve(options.repo) });
+    } catch (error) {
+      result = { ok: false, diagnostics: [diagnostic('--accept', error.message)] };
+    }
+    if (!result.ok) {
+      stderr.write(`review-findings: ${result.diagnostics.map(item => `${item.path}: ${item.message}`).join('\n')}\n`);
+      return 2;
+    }
+    stdout.write(result.checklist);
+    return 0;
+  }
+
   const result = checkReview({ document, base: options.base, head: options.head, repo: path.resolve(options.repo) });
   if (options.json) stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   else if (result.ok) stdout.write(`review-findings: ${result.verification}\n`);
@@ -284,6 +382,6 @@ function main(argv, io = {}) {
   return result.verification === 'unchecked' ? 3 : 0;
 }
 
-module.exports = { checkReview, main, validateShape };
+module.exports = { checkReview, main, renderReview, validateShape };
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));

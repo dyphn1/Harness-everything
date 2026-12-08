@@ -104,6 +104,13 @@ function run(cwd, base, head, document) {
   });
 }
 
+function runRender(cwd, base, head, document, accepted) {
+  const file = path.join(scratch, 'render-review.json');
+  fs.writeFileSync(file, JSON.stringify(document));
+  return spawnSync(process.execPath, [CLI, 'render', '--file', file, '--base', base, '--head', head,
+    '--repo', cwd, '--accept', accepted], { cwd, env: ENV, encoding: 'utf8' });
+}
+
 const { cwd, base, head } = repo();
 const result = run(cwd, base, head, document());
 assert.strictEqual(result.status, 0, result.stderr);
@@ -271,5 +278,59 @@ const legacyReport = path.join(scratch, 'legacy-report.md');
 fs.writeFileSync(legacyReport, 'Legacy Markdown report body.\n\nSTATUS: DONE\n');
 cli = spawnSync('npm', ['run', 'report', '--', 'check', '--file', legacyReport], { cwd: ROOT, env: ENV, encoding: 'utf8' });
 assert.strictEqual(cli.status, 0, cli.stderr);
+
+const notAccepted = finding();
+notAccepted.id = 'R-2';
+outcome = runRender(cwd, base, head, document({ findings: [finding(), notAccepted] }), 'R-1');
+assert.strictEqual(outcome.status, 0, outcome.stderr);
+assert.match(outcome.stdout, /R-1/);
+assert.match(outcome.stdout, /The validation path omits the changed state\./);
+assert.match(outcome.stdout, /## Not included\n\n- R-2/i);
+assert.match(outcome.stdout, /建議/);
+assert.match(outcome.stdout, /邊界/);
+assert.match(outcome.stdout, /最小修改/);
+assert.match(outcome.stdout, /驗收方式/);
+assert.match(outcome.stdout, /proposed write-set \(reviewer proposal; coordinator sets the packet write-set\)/);
+assert.match(outcome.stdout, /Positive control: A valid state continues to pass\./);
+
+for (const invalid of [
+  { id: 'UNKNOWN', findings: [finding()] },
+  { id: 'R-1', findings: [{ ...finding(), scope: 'out-of-scope' }] },
+  { id: 'R-1', findings: [{ ...finding(), scope: 'unresolved', violates: null, evidenceTier: 'inconclusive',
+    cause: null, suggestion: null, boundary: null, minimalChange: null, acceptance: null }] },
+  { id: 'R-1', findings: [{ ...finding(), evidenceTier: 'inconclusive', cause: null, suggestion: null,
+    boundary: null, minimalChange: null, acceptance: null }] },
+]) {
+  const refused = runRender(cwd, base, head, document({ findings: invalid.findings }), invalid.id);
+  assert.notStrictEqual(refused.status, 0, `${invalid.id} should be refused`);
+  assert.strictEqual(refused.stdout, '', 'refusal must not emit a checklist');
+  assert.match(refused.stderr, /review-findings:.*(unknown|scope|eligible|null repair fields)/s);
+}
+
+const emptyChecklist = runRender(cwd, base, head, document(), '');
+assert.strictEqual(emptyChecklist.status, 0, emptyChecklist.stderr);
+assert.match(emptyChecklist.stdout, /No findings accepted\./);
+assert.match(emptyChecklist.stdout, /## Not included\n\n- R-1/i);
+
+const malicious = finding();
+malicious.acceptance.expected = 'Print literal $(touch x) and ``` without running either.';
+const inert = runRender(cwd, base, head, document({ findings: [malicious] }), 'R-1');
+assert.strictEqual(inert.status, 0, inert.stderr);
+assert.match(inert.stdout, /\$\(touch x\)/);
+assert.match(inert.stdout, /&#96;&#96;&#96;/);
+assert.strictEqual(fs.existsSync(path.join(cwd, 'x')), false, 'acceptance text is inert and creates no file');
+
+const renderBadJson = path.join(scratch, 'render-invalid.json');
+fs.writeFileSync(renderBadJson, '```json\n{"schemaVersion":1');
+let render = spawnSync(process.execPath, [CLI, 'render', '--file', renderBadJson, '--base', base, '--head', head,
+  '--repo', cwd, '--accept', 'R-1'], { cwd, env: ENV, encoding: 'utf8' });
+assert.strictEqual(render.status, 2);
+assert.strictEqual(render.stdout, '', 'invalid JSON cannot emit a checklist');
+
+const wrongPairRender = runRender(cwd, base, head, document({ reviewedDiff: { base: '0'.repeat(40), head } }), 'R-1');
+assert.strictEqual(wrongPairRender.status, 2);
+assert.strictEqual(wrongPairRender.stdout, '', 'wrong reviewed pair cannot emit a checklist');
+
+console.log('PASS review-findings v1 validation and render acceptance rows');
 
 console.log('PASS review-findings v1 validation matrix and legacy report control');
