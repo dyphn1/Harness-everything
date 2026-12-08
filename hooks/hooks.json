@@ -123,6 +123,17 @@
         ],
         "description": "Inject a matched workspace ledger lesson as fail-open Bash context",
         "id": "harness:pre:ledger-lesson"
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch-reminder.js\""
+          }
+        ],
+        "description": "Advise the dispatch CLI and reference before a raw one-shot runner launch; advisory context only, fail-open",
+        "id": "harness:pre:dispatch-reminder"
       }
     ],
     "Stop": [
