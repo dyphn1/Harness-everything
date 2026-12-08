@@ -659,7 +659,7 @@
     },
     {
       "id": "implement-approved-plan",
-      "regex": "\\b(?:implement|implementing|execute|executing|carry out|work through|put)\\b[^.\\n]{0,80}\\b(?:approved\\s+(?:[a-z-]+\\s+){0,3}(?:plans?|tickets?|specs?)|plan we agreed on into action)\\b|\\b(?:one|each)\\s+(?:working\\s+)?(?:slices?|increments?)\\b|\\b(?:dependency order|one working increment at a time)\\b|照已核准的計畫分階段實作|按順序落實已確認的工單",
+      "regex": "\\b(?:implement|implementing|execute|executing|carry out|work through|put)\\b[^.\\n]{0,80}\\b(?:approved\\s+(?:[a-z-]+\\s+){0,3}(?:plans?|tickets?|specs?)|plan we agreed on into action)\\b|照已核准的計畫分階段實作|按順序落實已確認的工單",
       "bindings": [
         "implement-plan"
       ]

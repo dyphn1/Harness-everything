@@ -263,6 +263,8 @@ check(!reviewBindingIds(todoTracking).includes('implement-plan'), 'implement-pla
 for (const prompt of [
   'Explain how we could execute a plan slice by slice without changing anything',
   '只說明如何分段實作，先不要改程式',
+  'Could you explain how we would work one working increment at a time without changing anything?',
+  'Sort these tasks in dependency order',
 ]) {
   check(!reviewBindingIds(runTier(prompt)).includes('implement-plan'),
     `implement-plan explanation stays execution-candidate-free: ${JSON.stringify(prompt)}`);
