@@ -240,7 +240,7 @@
     },
     {
       "id": "explicit-commit",
-      "regex": "^(?:(?:please|help me|could you(?: please)?|would you(?: please)?|then|and|also)\\s+)*(?:commit|create|make)\\b[^.!?;\\n]{0,80}\\b(?:staged|source|parser|resulting|selected|approved|current)\\b[^.!?;\\n]{0,60}\\b(?:fix(?:es)?|changes?|updates?|work|patch(?:es)?)\\b|^(?:(?:please|help me|could you(?: please)?|would you(?: please)?|then|and|also)\\s+)*commit\\s+(?:the|these|this|my|our)\\s+(?:(?:staged|source|parser|resulting|selected|approved|current)\\s+)?(?:fix(?:es)?|changes?|updates?|work|patch(?:es)?)\\b|^(?:(?:please|help me|could you(?: please)?|would you(?: please)?|then|and|also)\\s+)*create\\s+(?:a\\s+)?git commit\\s+for\\s+(?:the\\s+)?(?:staged|source|parser)\\s+(?:fix(?:es)?|changes?|updates?|work|patch(?:es)?)\\b|^(?:把|請把|請將).{0,16}(?:已暫存|這批已暫存|暫存).{0,12}(?:修正|變更|修改).{0,12}(?:提交|commit)(?:成一個\\s*Git\\s*commit|到目前分支)?",
+      "regex": "\\bcommit\\b|提交",
       "matchAnyClause": true,
       "bindings": [
         "git-commit"

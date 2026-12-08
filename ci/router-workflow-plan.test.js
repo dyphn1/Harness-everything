@@ -336,6 +336,18 @@ check(!reviewBindingIds(conductPullRequestReview).includes('git-commit'), 'recei
 const explicitCommit = runTier('Commit the staged fixes');
 check(reviewBindingIds(explicitCommit).includes('git-commit'), 'receive-review control: explicit commit intent keeps git-commit');
 check(!reviewBindingIds(explicitCommit).includes('receive-review'), 'receive-review control: explicit commit stays receive-review-free');
+for (const prompt of ['Commit the staged fixes', 'commit 這些修改']) {
+  check(reviewBindingIds(runTier(prompt)).includes('git-commit'),
+    `affirmative commit request yields git-commit: ${JSON.stringify(prompt)}`);
+}
+for (const prompt of [
+  'do not commit anything yet',
+  'Make the staged source changes',
+  'Help me commit to a direction',
+]) {
+  check(!reviewBindingIds(runTier(prompt)).includes('git-commit'),
+    `non-commit request stays git-commit-free: ${JSON.stringify(prompt)}`);
+}
 for (const prompt of [
   'Create a Git commit for the staged parser changes',
   '請把已暫存的修正提交成一個 Git commit',

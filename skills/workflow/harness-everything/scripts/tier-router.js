@@ -55,11 +55,18 @@ function matchKeyword(prompt, keyword) {
 }
 
 function matchesExplicitCommit(prompt, pattern) {
-  const clauses = splitProfileLookupClauses(prompt.replace(/([.!?])\s+(?=\S)/g, '$1;'));
+  const clauses = splitProfileLookupClauses(prompt
+    .replace(/([.!?])\s+(?=\S)/g, '$1;')
+    .replace(/\bbut\b|但是|但|可是/giu, ';'));
   return clauses.some(clause => {
     const unquoted = clause.replace(/`[^`]*`|"[^"]*"|'[^']*'|[“”][^“”]*[“”]|[‘’][^‘’]*[‘’]/g, ' ');
-    if (/(?:do not|don't|never)\s+(?:commit|create|make)\b/i.test(unquoted)
-      || /^(?:先)?(?:不要|不需要|無需|無須|不必|毋須|不用|不會)\s*(?:提交|commit)/iu.test(unquoted)) return false;
+    const commit = /\bcommit\b|提交/iu.exec(unquoted);
+    if (!commit) return false;
+    const beforeCommit = unquoted.slice(0, commit.index);
+    if (/\b(?:do not|don't|never)\b/i.test(beforeCommit)
+      || /(?:先不要|不要|不需要|無需|無須|不必|毋須|不用|不會|別|勿)/u.test(beforeCommit)) return false;
+    if (/\bcommit\s+to\s+(?:a\s+)?(?:direction|plan|idea)\b/i.test(unquoted)) return false;
+    if (/^\s*(?:please\s+)?(?:explain|describe|what|how)\b/i.test(unquoted)) return false;
     return pattern.test(unquoted);
   });
 }
