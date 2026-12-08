@@ -631,6 +631,13 @@
       ]
     },
     {
+      "id": "implement-approved-plan",
+      "regex": "\\b(?:implement|implementing|execute|executing|carry out|work through)\\b[^.\\n]{0,60}\\bapproved\\s+(?:plans?|tickets?|specs?)\\b|\\b(?:one|each)\\s+(?:working\\s+)?slices?\\b",
+      "bindings": [
+        "implement-plan"
+      ]
+    },
+    {
       "id": "review",
       "bindings": [
         "code-review"
