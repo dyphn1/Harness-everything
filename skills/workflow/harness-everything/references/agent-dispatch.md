@@ -14,7 +14,7 @@ For general tier routing, see `<this-skill-dir>/references/triage-and-tiers.md`.
 
 ## Structured review findings (opt-in)
 
-Reviewer packets may opt in by naming a fresh, worktree-relative `.w/review-findings.json` sidecar and the pinned reviewed base and head in the packet's write-set. Confirm the path is absent before dispatch so a prior run cannot satisfy this run's handoff. Keep the Markdown review summary and its normal terminal `STATUS` line. Follow the `code-review` skill's `references/review-findings.md` contract and use its `scripts/review-findings.js` checker and renderer; this is an explicit handoff, not a dispatch permission or verdict change.
+Reviewer packets may opt in by naming a fresh, worktree-relative `.w/review-findings.json` sidecar and the pinned reviewed base and head in the packet's write-set. Confirm the path is absent before dispatch so a prior run cannot satisfy this run's handoff. Keep the Markdown review summary and its normal terminal `STATUS` line. Follow the `code-review` skill's references/review-findings.md contract and use its scripts/review-findings.js checker and renderer; this is an explicit handoff, not a dispatch permission or verdict change.
 
 The reviewer writes raw v1 JSON to the sidecar. Codex writes only that sidecar and returns the Markdown review in its final output for dispatch to capture with `-o` and finalize. OpenCode and agy write both the report and sidecar according to their worker-writes profiles; agy packet paths must be worktree-relative. Direct `claude -p` is outside dispatch profiles; if it uses the sidecar convention, its caller still owns Markdown capture or writing.
 
