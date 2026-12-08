@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.14.0](https://github.com/dyphn1/Harness-everything/compare/v1.13.1...v1.14.0) (2026-12-08)
+
+### Features
+
+* **hooks:** remind raw one-shot runner launches to use the dispatch cli ([148b717](https://github.com/dyphn1/Harness-everything/commit/148b7170e29706c9204a494d60dcbfa95c1608f0))
+* **review:** add a v1 json contract and explicit check for review findings ([27c7024](https://github.com/dyphn1/Harness-everything/commit/27c702451c6b266d39426b1dbd68d77314259aa2)), closes [#648](https://github.com/dyphn1/Harness-everything/issues/648)
+* **review:** opt-in json findings sidecar in code-review and security-review templates ([6083fde](https://github.com/dyphn1/Harness-everything/commit/6083fde4a41e01cf898d3ef2dafe15eb70fe32ae))
+* **review:** render accepted review findings into a fix-packet checklist ([756178b](https://github.com/dyphn1/Harness-everything/commit/756178be71e23eb96c1c8a18084d8a53e2a54090))
+
+### Bug Fixes
+
+* **hooks:** remind redirected runner launches and keep core contract text intact ([e100247](https://github.com/dyphn1/Harness-everything/commit/e1002479d1e72a08c54441246c9e282438d40fd7))
+* **review:** accept the optional witness trust assumption from the v1 contract ([a548445](https://github.com/dyphn1/Harness-everything/commit/a548445534dad0887a957df1da84fa4bbab4904d))
+* **review:** name the code-review checker by skill instead of a cross-skill path ([dbe18b4](https://github.com/dyphn1/Harness-everything/commit/dbe18b4cd884a586d513d91eff6557922bb7cfc9)), closes [#590](https://github.com/dyphn1/Harness-everything/issues/590)
+
 ## [1.13.1](https://github.com/dyphn1/Harness-everything/compare/v1.13.0...v1.13.1) (2026-12-06)
 
 ### Bug Fixes
