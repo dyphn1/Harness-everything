@@ -249,6 +249,54 @@ const agreedOnboardingSpec = runTier('Write the spec for this agreed onboarding 
 check(reviewBindingIds(agreedOnboardingSpec).includes('to-spec'), 'ideate control: agreed design keeps the existing to-spec candidate');
 check(!reviewBindingIds(agreedOnboardingSpec).includes('ideate'), 'ideate control: writing an agreed spec stays ideate-free');
 
+// #631 slice 3 (receive-review): review feedback is distinct from conducting a review or committing.
+const receiveReviewPositives = [
+  'the reviewer left 5 comments on my PR, address them',
+  'Work through the reviewer’s feedback and explain which comments you disagree with',
+];
+for (const prompt of receiveReviewPositives) {
+  const run = runTier(prompt);
+  const ids = reviewBindingIds(run);
+  check(ids.includes('receive-review'), `receive-review signal: ${JSON.stringify(prompt)} yields the receive-review candidate`);
+  check(!run.result.stdout.includes('skills/verification/receive-review/SKILL.md'), 'receive-review candidate stays optional and does not force-load its skill path');
+  check(!ids.includes('git-commit'), `receive-review signal: ${JSON.stringify(prompt)} does not imply commit intent`);
+  check(!ids.includes('code-review'), `receive-review signal: ${JSON.stringify(prompt)} does not imply conducting a review`);
+  check(!ids.includes('diagnose'), `receive-review signal: ${JSON.stringify(prompt)} does not imply diagnosis`);
+}
+for (const prompt of [
+  'The reviewer left comments on my PR; address them',
+  'The reviewer left comments on my pull request; address them',
+]) {
+  const ids = reviewBindingIds(runTier(prompt));
+  check(ids.includes('receive-review'), `receive-review feedback spelling yields its candidate: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('git-commit'), `receive-review F1: bare PR spelling does not imply commit intent: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('code-review'), `receive-review feedback spelling does not conduct a review: ${JSON.stringify(prompt)}`);
+}
+const conductReview = runTier('Review this PR for regressions');
+check(reviewBindingIds(conductReview).includes('code-review'), 'receive-review collision: conducting a review keeps code-review');
+check(!reviewBindingIds(conductReview).includes('receive-review'), 'receive-review collision: conducting a review stays receive-review-free');
+check(!reviewBindingIds(conductReview).includes('git-commit'), 'receive-review collision: review alone does not imply commit intent');
+const conductPullRequestReview = runTier('Review this pull request for regressions');
+check(reviewBindingIds(conductPullRequestReview).includes('code-review'), 'receive-review pull-request collision keeps code-review');
+check(!reviewBindingIds(conductPullRequestReview).includes('receive-review'), 'receive-review pull-request collision stays receive-review-free');
+check(!reviewBindingIds(conductPullRequestReview).includes('git-commit'), 'receive-review pull-request review does not imply commit intent');
+const explicitCommit = runTier('Commit the staged fixes');
+check(reviewBindingIds(explicitCommit).includes('git-commit'), 'receive-review control: explicit commit intent keeps git-commit');
+check(!reviewBindingIds(explicitCommit).includes('receive-review'), 'receive-review control: explicit commit stays receive-review-free');
+const mixedReviewCommit = runTier('Address the reviewer’s PR comments and commit the resulting fixes');
+check(reviewBindingIds(mixedReviewCommit).includes('receive-review'), 'receive-review mixed control keeps receive-review');
+check(reviewBindingIds(mixedReviewCommit).includes('git-commit'), 'receive-review mixed control keeps explicit git-commit');
+const finishBranch = runTier('finish my branch and open the PR');
+check(!reviewBindingIds(finishBranch).includes('git-commit'), 'receive-review finish control: opening a PR alone does not imply commit intent');
+const finishBranchPullRequest = runTier('finish my branch and open the pull request');
+check(!reviewBindingIds(finishBranchPullRequest).includes('git-commit'), 'receive-review finish control: opening a pull request alone does not imply commit intent');
+const worktreeControl = runTier('Create an isolated git worktree for this branch');
+check(reviewBindingIds(worktreeControl).includes('using-git-worktrees'), 'receive-review preserves the independent worktree trigger');
+const rewriteControl = runTier('Rewrite my last five commits into clean conventional commits before opening the PR.');
+check(reviewBindingIds(rewriteControl).includes('rewrite-commits'), 'receive-review preserves the commit rewrite trigger');
+const verificationControl = runTier('Run the quality gate before release');
+check(reviewBindingIds(verificationControl).includes('verification-loop'), 'receive-review preserves the verification trigger');
+
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
 if (validContract(memoryPersist, 'self-evolve persistence')) {
   const plan = memoryPersist.contract.workflowPlan;

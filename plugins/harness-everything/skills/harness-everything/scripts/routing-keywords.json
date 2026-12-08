@@ -213,10 +213,24 @@
         "提交訊息"
       ],
       "bindings": [
-        "git-commit",
         "rewrite-commits",
         "using-git-worktrees",
         "verification-loop"
+      ]
+    },
+    {
+      "id": "explicit-commit",
+      "keywords": [
+        "commit",
+        "commit message",
+        "commit lint",
+        "commit-lint",
+        "angular-style",
+        "提交",
+        "提交訊息"
+      ],
+      "bindings": [
+        "git-commit"
       ]
     },
     {
@@ -650,6 +664,13 @@
         "code-review"
       ],
       "regex": "\\b(?:code[- ]review|pr review)\\b|\\b(?:re-)?review\\s+(?:(?:(?:this|the|my)\\s+)?(?:pr\\b|pull request\\b|diff\\b|(?:finished\\s+)?implementation\\b(?!\\s+plan\\b))|the\\s+(?:fix\\b|new\\s+head\\b))|程式碼審查|代码审查"
+    },
+    {
+      "id": "review-feedback",
+      "bindings": [
+        "receive-review"
+      ],
+      "regex": "\\b(?:reviewer(?:['’]s)?|review feedback|review comments?)\\b[^.\\n]{0,100}\\b(?:comments?|feedback|respond|address|disagree|work through|left)\\b|\\b(?:address|respond to|work through)\\b[^.\\n]{0,100}\\b(?:reviewer|review comments?|feedback)\\b"
     }
   ]
 }

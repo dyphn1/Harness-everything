@@ -39,6 +39,7 @@
     "./skills/design/improve-codebase-architecture",
     "./skills/workflow/install-cognitive-os",
     "./skills/workflow/multi-agent-workspace",
+    "./skills/verification/receive-review",
     "./skills/documentation/repo-docs",
     "./skills/git/rewrite-commits",
     "./skills/verification/security-review",

@@ -1,0 +1,15 @@
+id: negative-receive-review-002
+name: Conduct an independent review
+description: A request to conduct a fresh review belongs to code-review, not receive-review.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Review this PR for regressions"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "address reviewer comments"

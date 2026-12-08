@@ -1,0 +1,15 @@
+id: negative-receive-review-003
+name: Commit staged fixes
+description: An explicit commit request belongs to git-commit, not receive-review.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Commit the staged fixes"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "review feedback"

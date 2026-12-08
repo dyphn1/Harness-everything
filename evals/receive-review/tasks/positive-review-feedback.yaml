@@ -1,0 +1,17 @@
+id: positive-receive-review-001
+name: Disposition feedback already received
+description: Disposition review feedback already received, verify accepted fixes, and record the outcome.
+tags:
+  - positive-trigger
+inputs:
+  prompt: "the reviewer left 5 comments on my PR, address them"
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "accept"
+        - "reject"
+        - "clarify"
