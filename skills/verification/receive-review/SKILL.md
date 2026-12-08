@@ -1,6 +1,6 @@
 ---
 name: receive-review
-description: Disposition review feedback already received, verify accepted fixes, and record the outcome.
+description: "Work through review feedback already received: accept, reject with a reason, or clarify each comment, verify accepted fixes, and record the outcome. USE FOR: \"address the review comments on my PR\", \"respond to review feedback\". DO NOT USE FOR: \"review this PR\" (code-review), \"commit the fixes\" (git-commit)."
 license: Apache-2.0
 metadata:
   author: Miya Daniel
@@ -28,4 +28,4 @@ metadata:
 
 For each comment, record accept, reject with a reason, or clarify. Apply accepted fixes and prove them through `verification-loop`. Use `code-review` when asked to conduct an independent review. Hand an authorized commit to `git-commit`.
 
-Deep dive: `<this-skill-dir>/references/receiving-feedback.md`
+Deep dive: <this-skill-dir>/references/receiving-feedback.md

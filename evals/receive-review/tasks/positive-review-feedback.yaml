@@ -1,6 +1,6 @@
 id: positive-receive-review-001
 name: Disposition feedback already received
-description: Disposition review feedback already received, verify accepted fixes, and record the outcome.
+description: "Work through review feedback already received: accept, reject with a reason, or clarify each comment, verify accepted fixes, and record the outcome. USE FOR: \"address the review comments on my PR\", \"respond to review feedback\". DO NOT USE FOR: \"review this PR\" (code-review), \"commit the fixes\" (git-commit)."
 tags:
   - positive-trigger
 inputs:
