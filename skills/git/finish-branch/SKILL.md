@@ -4,7 +4,7 @@ description: "Prepare a working branch for handoff by checking status, branch ba
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.13.1
+  version: 1.15.0
 ---
 
 # Finish a Branch

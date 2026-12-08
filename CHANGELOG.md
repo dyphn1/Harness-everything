@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.15.0](https://github.com/dyphn1/Harness-everything/compare/v1.14.0...v1.15.0) (2026-12-08)
+
+### Features
+
+* **router:** route approved-plan execution to an optional implement-plan binding ([0911ebd](https://github.com/dyphn1/Harness-everything/commit/0911ebda21b1275cddd469e4d13be9655986a70a)), closes [#631](https://github.com/dyphn1/Harness-everything/issues/631)
+* **router:** route branch handoff to an optional finish-branch binding ([4ab3574](https://github.com/dyphn1/Harness-everything/commit/4ab35743750114c3a1bd58ae41f479a8bada2858))
+* **router:** route browser qa requests to an optional browser-qa binding ([d9671b3](https://github.com/dyphn1/Harness-everything/commit/d9671b34b8887a2357dadf66613dc4fb165302dc))
+* **router:** route open ideation to an optional ideate binding ([542f632](https://github.com/dyphn1/Harness-everything/commit/542f6329fe0e8dabcef16ab1fd852d723dadb294)), closes [#631](https://github.com/dyphn1/Harness-everything/issues/631)
+* **router:** route received review feedback to an optional receive-review binding ([30d730b](https://github.com/dyphn1/Harness-everything/commit/30d730bc7c476533a61a2c22205a8fab5e3398cb))
+
+### Bug Fixes
+
+* **dispatch:** name the code-review checker by skill so harness-everything stays standalone ([3fbc4c9](https://github.com/dyphn1/Harness-everything/commit/3fbc4c99a16142a7d7b04c7da4e99dc9c72024c1))
+* **evals:** use the not_contains grader key for browser-qa and finish-branch negatives ([11df1c4](https://github.com/dyphn1/Harness-everything/commit/11df1c4052a15b26a0a2f9a7cae4eba52494bc90))
+* **router:** clause-scoped commit intent and bilingual activity signals ([46bd71c](https://github.com/dyphn1/Harness-everything/commit/46bd71cbd77ea6557ee0c1c5ba801ddf866fec96)), closes [#631](https://github.com/dyphn1/Harness-everything/issues/631)
+* **router:** keep tdd out of docs-only test wording via per-binding exclusions ([20b1c86](https://github.com/dyphn1/Harness-everything/commit/20b1c862ae26f4b353c290da2a5f3772388fbc11))
+* **router:** require plan execution intent for implement-plan, not slicing words alone ([332a08a](https://github.com/dyphn1/Harness-everything/commit/332a08a736b098b535e1d4cb9c497458565146bf))
+* **router:** simplify explicit commit intent to commit/提交 with clause-scoped exclusions ([17afdb9](https://github.com/dyphn1/Harness-everything/commit/17afdb983715df498821aeac97b7f60401edb0ca)), closes [#631](https://github.com/dyphn1/Harness-everything/issues/631)
+* **skills:** give receive-review a routing-grade description and a resolvable deep dive ([3f587d9](https://github.com/dyphn1/Harness-everything/commit/3f587d927cfcb3e1552c25580b32890103b3f0b8))
+
 ## [1.14.0](https://github.com/dyphn1/Harness-everything/compare/v1.13.1...v1.14.0) (2026-12-08)
 
 ### Features
