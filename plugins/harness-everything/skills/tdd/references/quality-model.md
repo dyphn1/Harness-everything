@@ -6,7 +6,26 @@ Before declaring either outcome, `sourceEvidence` quotes the exact conflicting a
 
 ## Profile contract
 
-Every requirement declares exactly one `testProfile`: `unit` or `integration`. The selected profile defines which case classes are applicable; the common scoring and source rules do not make every test use identical evidence.
+In a full scored report, every requirement declares exactly one `testProfile`: `unit` or `integration`. The selected profile defines applicable case classes; common scoring and source rules do not make every test use identical evidence. When the report is N/A, select suitable unit or integration evidence in the existing acceptance/evidence text without adding a schema field.
+
+## Select verification before RED
+
+Start from user/source acceptance and the selected workflow. Decide whether a full scored report is explicitly required before RED: an explicit user, source, or workflow requirement makes scoring required; otherwise put `Full scored report — N/A because <reason>` in the existing acceptance/evidence text or stage `passCondition`, and attach the correlated check evidence. Do not add a disposition field or advisory scoring route. This report N/A does not change acceptance, remove a required binding, or make a required check optional. If scoring is selected, all applicable checks must pass and the score must be 100%.
+
+| Case | Sufficient evidence and obligation |
+| --- | --- |
+| Simple behavior: a given input changes one specified output from old value to new value | A focused RED → GREEN check suffices only if it exercises and demonstrates the entire acceptance condition. The full scored report may be reasoned N/A; any explicit source/user requirement still controls. |
+| Small high-risk authorization fix: with permissions `{read, write}` and credential states `{missing, expired, valid matching, valid wrong-tenant}`, return protected data only for a valid matching credential with the required permission | Cover all eight matrix cells and keep the allowed control; add security review or broader probes as useful tactics. If the source requires a scored report, score all applicable checks at 100%; otherwise report N/A without weakening the authorization rule. Finite tests establish only the named matrix, not every possible system behavior. |
+| Integration: one request must persist one record and emit one event | Run identical input in equivalent clean state at least twice, recording state, events, logs, and calls. If using the scored integration profile, determinism is required and cannot be N/A, and every applicable check must pass at 100%. If the report is N/A, keep the repeated-run evidence and state what the runs do not cover. |
+| Docs-only, no testable behavior | Keep the required `tdd` binding and use it to check for testable acceptance. With none, no behavioral RED/GREEN or quality score is fabricated; mark the full report N/A with that reason and run applicable documentation/reference checks. |
+
+### Acceptance and evidence examples
+
+- **Simple flip, report N/A:** acceptance says input `x` changes output `off` to `on`. A focused test demonstrates that complete condition; record the report N/A reason in existing acceptance/evidence text. `tdd` and required verification remain bound.
+- **Same task, source requires a report:** keep the same acceptance and focused flip, then score every applicable condition. A missing applicable check is not a pass; the report must reach 100%.
+- **Finite invariant, sampled pass with one missing case:** acceptance covers all six declared enum values. Five passing samples leave one required case unverified, so neither a 100% score nor verified completion is allowed. Add the missing case or provide a full proof.
+
+The Fable mapping is `behavior-change` → required `tdd` and `verification` → required `verification-loop`. Put acceptance in existing requirement text or `passCondition`, and correlated evidence in the existing evidence/check record. A report N/A is not a binding exemption or `not-needed` disposition.
 
 - `unit`: follow [unit testing](unit-testing.md). Integration determinism is N/A with a written reason.
 - `integration`: follow [integration testing](integration-testing.md). Determinism is mandatory and cannot be declared N/A.

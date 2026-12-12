@@ -16,22 +16,21 @@ metadata:
 | Component | Specification |
 | :--- | :--- |
 | **Trigger / Input** | Tier 2 feature, bugfix, or behavior-preserving refactor. |
-| **Expected Output** | RED/GREEN logs and a profile-tagged quality report. |
+| **Expected Output** | RED/GREEN evidence; a scored report when explicitly required. |
 | **State Mutations** | Tests, implementation, TODO state, and optional report JSON. |
-| **Verification** | When scored evidence is required, every applicable condition must pass the quality gate. A semantic acceptance requirement, not an automatically invoked completion hook. |
+| **Verification** | Acceptance is a semantic acceptance requirement, not an automatically invoked completion hook. If scoring is not required, record “Full scored report — N/A because …” in existing acceptance/evidence text; bindings/checks remain. |
 
 ## USE FOR:
-- implementing behavior test-first
-- bug regression tests
-- safe refactors under tests
+- behavior changes and regression fixes
 
 ## DO NOT USE FOR:
-- macro planning or scaffolding
-- docs-only or non-testable work
+- macro planning or docs-only work without testable behavior
 
 ## Route the Behavior
 
-Load `<this-skill-dir>/references/core-discipline.md` and `<this-skill-dir>/references/quality-model.md`, then only the unit or integration guide needed. Keep their applicability rules separate.
+Evidence before RED: a focused flip must show the whole simple condition; prove mechanically decidable criteria in full. Report N/A waives neither acceptance nor bindings.
+
+Load `<this-skill-dir>/references/core-discipline.md` and `<this-skill-dir>/references/quality-model.md`, then only the needed unit/integration guide. Keep their applicability rules separate.
 
 Gate: `node "<this-skill-dir>/scripts/quality-gate.js" <evidence.json>` (evidence template and schemas: quality model). In the Harness checkout, `npm run tdd:quality` is an alias.
 

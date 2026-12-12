@@ -22,7 +22,11 @@ flowchart TD
 
 When this skill is loaded, you MUST suppress the urge to write implementation code directly, and strictly follow these three phases.
 
-For public behavior, RED/GREEN evidence is necessary but not sufficient. Apply the machine-verifiable matrix, source-conformance policy, determinism comparison, and mandatory gates in the [quality model](quality-model.md) before completion.
+Select evidence against the authoritative acceptance before RED. Acceptance says what must be true; evidence shows whether it is true; templates and tactics suggest how to obtain that evidence. A focused RED → GREEN flip is sufficient only when it demonstrates the whole simple condition. If the condition is mechanically decidable (a specified output, invariant, schema, or finite case set), verify the complete condition by full case coverage or proof, even for a small change. Never replace an objective requirement with a subjective judgment or treat a passing finite suite as proof beyond its stated scope.
+
+When the user, source, or selected workflow explicitly requires the full scored report, every applicable quality-model condition must pass at 100%. Otherwise record “Full scored report — N/A because …” in existing acceptance/evidence text or the stage pass condition with correlated check evidence. That N/A changes only whether the report is needed: it does not waive the required `tdd` binding, acceptance criteria, or verification. For less determinate design work, use suitable evidence, alternatives, and review without inventing an objective score.
+
+Examples and selection cases are in the [quality model](quality-model.md).
 
 **Evidence Assertion (Law of Evidence Assertion - 證據斷言定律)**:
 During each TDD phase (RED, GREEN, REFACTOR), you MUST present actual terminal test execution logs showing the exact test failure or pass. Claiming progress or success based on "assumed" passes is strictly PROHIBITED; you must assert outcomes with hard, objective evidence.

@@ -94,6 +94,8 @@ When a Fable topology is selected, its stage graphs, dependencies, write sets, o
 
 Requirement steps and Fable stages may declare required/optional skill or reference bindings. Runtime output exposes only the active single-agent step or dependency-ready Fable stages. A successful Fable check with unresolved bindings records `binding-unresolved`; after dispositions resolve, the exact check must be rerun before the stage passes. Unknown/unavailable bindings remain visible, while workflow hooks and Stop remain fail-open reminders. A binding disposition is auditable agent evidence, not proof that a host actually loaded or followed the referenced document.
 
+Evidence selection never rewrites acceptance or binding strength. For behavior-change, keep `tdd` required; for verification, keep `verification-loop` required. Put authoritative acceptance in existing requirement text or a stage `passCondition`, and put the correlated check evidence in the existing evidence/check record. If no full scored report is required, record `Full scored report — N/A because …` there; this applies only to the report and cannot turn a required binding or acceptance check into `not-needed`. Evidence demonstrates acceptance, while templates and tactics remain flexible.
+
 For Tier-3/Fable broad mutation, isolation disposition is a semantic **MUST**: use/reuse a verified linked worktree, or record an explicit degraded fallback when isolation is unavailable or the user explicitly chooses to stay in place. Missing isolation is surfaced prominently, but Harness-owned cognitive workflow hooks do not turn it into a self-deadlocking runtime state.
 
 ## Legacy state
