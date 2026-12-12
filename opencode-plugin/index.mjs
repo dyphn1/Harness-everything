@@ -1168,10 +1168,13 @@ export default {
     events.signal.addEventListener("abort", releaseAllLedger, { once: true })
     let unresolvedIdentityCount = 0
     const routerUnavailableCounts = new Map()
+    const degradedReasons = new Map()
+    const degradedNoticeSessions = new Set()
 
-    const routerUnavailable = reason => {
+    const routerUnavailable = (reason, sessionID) => {
       const count = (routerUnavailableCounts.get(reason) || 0) + 1
       routerUnavailableCounts.set(reason, count)
+      if (typeof sessionID === "string" && sessionID) degradedReasons.set(sessionID, reason)
       try { console.warn(`[Harness] OpenCode router-unavailable (${reason}; count=${count})`) } catch {}
     }
     const unresolvedIdentity = reason => {
@@ -1334,7 +1337,8 @@ export default {
               if (events.signal.aborted) return
               const routerPayload = { host: "opencode", session_id: event.sessionID,
                 ...(prompt.messageID ? { turn_id: prompt.messageID } : {}), cwd: prompt.workspace, prompt: event.prompt.text }
-              const routerOutput = await runKernelRouter(routerPayload, events.signal, routerUnavailable)
+              const routerOutput = await runKernelRouter(routerPayload, events.signal,
+                reason => routerUnavailable(reason, event.sessionID))
               if (!events.signal.aborted && promptRoutes.get(event.sessionID) === prompt) prompt.routerOutput = routerOutput
             })
           await prompt.routerPromise
@@ -1343,10 +1347,20 @@ export default {
     })
     await ctx.session.hook("context", event => {
       if (events.signal.aborted) return
-      const prompt = promptRoutes.get(event?.sessionID)
+      const sessionID = event?.sessionID
+      const prompt = promptRoutes.get(sessionID)
       const output = !prompt?.completionReceived && prompt?.routerOutput
       if (output && (!event.kind || event.kind === "primary") && Array.isArray(event.system)
         && !event.system.some(part => part && part.text === output)) event.system.push({ type: "text", text: output })
+      const reason = degradedReasons.get(sessionID)
+      if (reason && (!event.kind || event.kind === "primary") && Array.isArray(event.system)
+        && !degradedNoticeSessions.has(sessionID)) {
+        event.system.push({
+          type: "text",
+          text: `Harness runtime unavailable (${reason}). Restore it using opencode-plugin/README.md → Installation.`,
+        })
+        degradedNoticeSessions.add(sessionID)
+      }
       deliverLedgerLessons(event)
     })
 
@@ -1470,6 +1484,8 @@ export default {
           if (raw.type === "session.deleted") invalidatedSessions.add(sessionID)
           else if (raw.type === "session.created") invalidatedSessions.delete(sessionID)
           if (lifecycleEvent) {
+            degradedReasons.delete(sessionID)
+            degradedNoticeSessions.delete(sessionID)
             releaseSessionLedger(sessionID)
             finishPromptObservation(sessionID, prompt?.priorObservation)
             finishPromptObservation(sessionID, prompt)
