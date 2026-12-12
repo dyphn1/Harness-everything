@@ -316,6 +316,45 @@ duplicate.requirements.push(clone(duplicate.requirements[0]));
 const duplicateReport = evaluateEvidence(duplicate);
 helper.check('2s. duplicate requirement IDs are rejected', duplicateReport.result === 'FAIL' && duplicateReport.errors.some(e => /Duplicate requirementId/.test(e)));
 
+const skillRoot = path.join(helper.root, 'skills', 'development', 'tdd');
+const skillDoc = fs.readFileSync(path.join(skillRoot, 'SKILL.md'), 'utf8');
+const qualityModel = fs.readFileSync(path.join(skillRoot, 'references', 'quality-model.md'), 'utf8');
+const installedCommand = /node\s+"<this-skill-dir>\/scripts\/quality-gate\.js"\s+<evidence\.json>/;
+helper.check('2s. SKILL.md documents the installed-skill gate command', installedCommand.test(skillDoc));
+helper.check('2s. quality model uses the installed-skill gate command in both examples', (qualityModel.match(new RegExp(installedCommand.source, 'g')) || []).length >= 2);
+helper.check('2s. quality model links installed fixture and schema paths', /<this-skill-dir>\/fixtures\/pass-evidence\.json/.test(qualityModel) && /<this-skill-dir>\/schemas\//.test(qualityModel));
+helper.check('2s. SKILL.md preserves the repo alias as checkout-only and describes a semantic requirement without an automatic completion hook',
+  /npm run tdd:quality/.test(skillDoc) && /checkout/.test(skillDoc) && /semantic acceptance requirement, not an automatically invoked completion hook/.test(skillDoc));
+
+const externalProject = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-tdd-installed-'));
+const installedSkill = path.join(externalProject, 'skills', 'tdd');
+fs.mkdirSync(path.dirname(installedSkill), { recursive: true });
+fs.cpSync(skillRoot, installedSkill, { recursive: true });
+const externalPassReport = path.join(externalProject, 'pass-report.json');
+const externalPass = spawnSync(process.execPath, [
+  path.join(installedSkill, 'scripts', 'quality-gate.js'),
+  path.join(installedSkill, 'fixtures', 'pass-evidence.json'),
+  '--output', externalPassReport
+], { cwd: externalProject, encoding: 'utf8' });
+let externalPassJson = null;
+try { externalPassJson = JSON.parse(fs.readFileSync(externalPassReport, 'utf8')); } catch (e) { /* asserted below */ }
+helper.check('2s. installed skill gate passes from an external project without package.json and writes PASS report',
+  !fs.existsSync(path.join(externalProject, 'package.json')) && externalPass.status === 0 && externalPassJson && externalPassJson.result === 'PASS');
+
+const externalFailEvidence = validEvidence();
+externalFailEvidence.requirements[0].sourceConformance = 'NON_CONFORMANT';
+const externalFailInput = path.join(externalProject, 'fail-evidence.json');
+const externalFailReport = path.join(externalProject, 'fail-report.json');
+fs.writeFileSync(externalFailInput, JSON.stringify(externalFailEvidence), 'utf8');
+const externalFail = spawnSync(process.execPath, [
+  path.join(installedSkill, 'scripts', 'quality-gate.js'), externalFailInput, '--output', externalFailReport
+], { cwd: externalProject, encoding: 'utf8' });
+let externalFailJson = null;
+try { externalFailJson = JSON.parse(fs.readFileSync(externalFailReport, 'utf8')); } catch (e) { /* asserted below */ }
+helper.check('2s. installed skill gate returns 1 and writes FAIL report for failing evidence',
+  externalFail.status === 1 && externalFailJson && externalFailJson.result === 'FAIL');
+fs.rmSync(externalProject, { recursive: true, force: true });
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-tdd-quality-'));
 const inputPath = path.join(tmp, 'evidence.json');
 const outputPath = path.join(tmp, 'report.json');
