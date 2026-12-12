@@ -23,10 +23,12 @@ When one task needs both profiles, split it into separate requirement records so
 6. Run the gate and retain its JSON report:
 
 ```bash
-npm run tdd:quality -- evidence.json --output tdd-quality-report.json
+node "<this-skill-dir>/scripts/quality-gate.js" <evidence.json> --output <report.json>
 ```
 
-Exit `0` is PASS, `1` is a valid FAIL report, and `2` is malformed input or CLI usage failure. Schemas are in `tdd/schemas/`; start from `tdd/fixtures/pass-evidence.json`.
+Exit `0` is PASS, `1` is a valid FAIL report, and `2` is malformed input or CLI usage failure. See `<this-skill-dir>/schemas/quality-evidence.schema.json` and `<this-skill-dir>/schemas/quality-report.schema.json`; start from `<this-skill-dir>/fixtures/pass-evidence.json`.
+
+Replace `<this-skill-dir>`, `<evidence.json>`, and `<report.json>` with paths for the installed TDD skill, your evidence, and the report. The `npm run tdd:quality -- ...` alias is available only from the Harness repository checkout; an installed skill has no project-level alias by default.
 
 ## Common evidence dimensions
 
@@ -59,9 +61,9 @@ A report passes only at 100% and when every applicable dimension executed, every
 
 ## Agent self-check
 
-1. Copy `tdd/fixtures/pass-evidence.json` and select `unit` or `integration` per requirement.
+1. Copy `<this-skill-dir>/fixtures/pass-evidence.json` and select `unit` or `integration` per requirement.
 2. Replace fixture checks with real case IDs and test evidence; use explicit reasoned N/A instead of deleting inapplicable classes.
-3. Run `npm run tdd:quality -- <evidence.json> --output <report.json>`.
+3. Run `node "<this-skill-dir>/scripts/quality-gate.js" <evidence.json> --output <report.json>`. From the Harness repository checkout, `npm run tdd:quality -- <evidence.json> --output <report.json>` is an equivalent alias.
 4. Inspect each requirement score, dimension percentage, mandatory gate, skip/N/A list, and structural error.
 5. Accept the tests only when exit code is 0, every requirement and aggregate result is `PASS`, and every score is 100. Exit 1 means valid but inadequate evidence; exit 2 means the input cannot be evaluated.
 

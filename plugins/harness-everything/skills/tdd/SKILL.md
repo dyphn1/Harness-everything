@@ -18,7 +18,7 @@ metadata:
 | **Trigger / Input** | Tier 2 feature, bugfix, or behavior-preserving refactor. |
 | **Expected Output** | RED/GREEN logs and a profile-tagged quality report. |
 | **State Mutations** | Tests, implementation, TODO state, and optional report JSON. |
-| **Enforcement Gate** | Project tests plus `npm run tdd:quality -- <evidence.json>`; exit 1 blocks completion. |
+| **Verification** | When scored evidence is required, every applicable condition must pass the quality gate. A semantic acceptance requirement, not an automatically invoked completion hook. |
 
 ## USE FOR:
 - implementing behavior test-first
@@ -31,7 +31,9 @@ metadata:
 
 ## Route the Behavior
 
-Load `<this-skill-dir>/references/core-discipline.md` and the quality model, then only the unit or integration guide needed. Keep their applicability rules separate.
+Load `<this-skill-dir>/references/core-discipline.md` and `<this-skill-dir>/references/quality-model.md`, then only the unit or integration guide needed. Keep their applicability rules separate.
+
+Gate: `node "<this-skill-dir>/scripts/quality-gate.js" <evidence.json>` (evidence template and schemas: quality model). In the Harness checkout, `npm run tdd:quality` is an alias.
 
 Deep dive: <this-skill-dir>/references/core-discipline.md
 
