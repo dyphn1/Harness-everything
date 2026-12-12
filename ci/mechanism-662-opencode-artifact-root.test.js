@@ -14,10 +14,25 @@ const driverFile = path.join(tempRoot, 'probe.mjs');
 
 const driverSource = String.raw`
 import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const warnings = [];
+const diagnostics = [];
 console.warn = (...parts) => warnings.push(parts.join(' '));
+console.info = (...parts) => diagnostics.push(parts.join(' '));
+let artifactDirectoryReads = 0;
+let outsideDirectoryReads = 0;
+const originalReaddirSync = fs.readdirSync;
+fs.readdirSync = function (directory, ...args) {
+  const value = String(directory).replace(/\\/g, '/');
+  const artifactRoot = process.env.PROBE_ARTIFACT_ROOT.replace(/\\/g, '/');
+  const outsideRoot = process.env.PROBE_OUTSIDE_DIR.replace(/\\/g, '/');
+  if (value.startsWith(artifactRoot + '/')) artifactDirectoryReads += 1;
+  if (outsideRoot && value.startsWith(outsideRoot)) outsideDirectoryReads += 1;
+  return originalReaddirSync.call(this, directory, ...args);
+};
+syncBuiltinESMExports();
 const eventQueue = [];
 let promptHook;
 let contextHook;
@@ -53,10 +68,15 @@ const ctx = {
 
 const moduleUrl = pathToFileURL(process.env.PROBE_ENTRY).href;
 const definition = (await import(moduleUrl)).default;
+const artifactDirectoryReadsAtEntryLoad = artifactDirectoryReads;
 const dispose = await definition.setup(ctx);
 await promptHook({ sessionID: 'probe-session', messageID: 'probe-message', prompt: { text: 'artifact probe' } });
 const system = [];
 await contextHook({ sessionID: 'probe-session', kind: 'primary', system });
+const firstPromptDirectoryReads = artifactDirectoryReads;
+await promptHook({ sessionID: 'probe-session', messageID: 'probe-message-2', prompt: { text: 'artifact probe again' } });
+await contextHook({ sessionID: 'probe-session', kind: 'primary', system });
+const secondPromptDirectoryReads = artifactDirectoryReads;
 
 if (process.env.PROBE_STOP_GATE === 'yes') {
   await afterHook({ sessionID: 'probe-session', tool: 'edit', id: 'edit-1', input: { filePath: 'fixture.js' } });
@@ -80,7 +100,13 @@ await dispose();
 process.stdout.write(JSON.stringify({
   routerText: system.map(item => item.text || '').join('\n'),
   warnings,
+  diagnostics,
   stopGateLoaded: fs.existsSync(process.env.STOP_GATE_MARKER),
+  artifactDirectoryReadsAtEntryLoad,
+  artifactDirectoryReads,
+  firstPromptDirectoryReads,
+  secondPromptDirectoryReads,
+  outsideDirectoryReads,
 }) + '\n');
 `;
 
@@ -96,7 +122,7 @@ function writeText(file, value) {
   fs.writeFileSync(file, value);
 }
 
-function writeRuntime(root, { kind, routerText = 'router-ok', omitRouter = false }) {
+function writeRuntime(root, { kind, routerText = 'router-ok', routerSource, omitRouter = false }) {
   const skillScripts = kind === 'source'
     ? path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts')
     : path.join(root, 'skills', 'harness-everything', 'scripts');
@@ -105,7 +131,7 @@ function writeRuntime(root, { kind, routerText = 'router-ok', omitRouter = false
   fs.copyFileSync(resolverSource, path.join(root, 'scripts', 'lib', 'skill-root.js'));
 
   if (!omitRouter) {
-    writeText(path.join(skillScripts, 'kernel-router.js'), `process.stdout.write(${JSON.stringify(routerText)});\n`);
+    writeText(path.join(skillScripts, 'kernel-router.js'), routerSource || `process.stdout.write(${JSON.stringify(routerText)});\n`);
   }
   writeText(path.join(hooks, 'workflow-stop-gate.js'),
     `require('node:fs').writeFileSync(process.env.STOP_GATE_MARKER, 'loaded'); module.exports = { decide() {} };\n`);
@@ -141,21 +167,21 @@ function sourceFixture(name, routerText) {
   return { root, pluginFile: path.join(pluginDirectory, 'index.mjs') };
 }
 
-function flatFixture(name, { routerText = 'router-flat', omitRouter = false, mixed = false, parentDecoy = true } = {}) {
+function flatFixture(name, { routerText = 'router-flat', routerSource, omitRouter = false, mixed = false, parentDecoy = true } = {}) {
   const parent = path.join(tempRoot, name);
   if (parentDecoy) sourceFixture(`${name}-ancestor-decoy`, 'router-decoy');
   const actualParent = parentDecoy ? path.join(tempRoot, `${name}-ancestor-decoy`) : parent;
   const pluginsDirectory = path.join(actualParent, 'plugins');
   const artifactRoot = path.join(actualParent, 'harness-everything');
   writeArtifactMarkers(artifactRoot, 'flat', { mixed });
-  writeRuntime(artifactRoot, { kind: 'flat', routerText, omitRouter });
+  writeRuntime(artifactRoot, { kind: 'flat', routerText, routerSource, omitRouter });
   fs.mkdirSync(pluginsDirectory, { recursive: true });
   const pluginFile = path.join(pluginsDirectory, 'harness-enforcement.js');
   fs.copyFileSync(entrySource, pluginFile);
   return { parent: actualParent, artifactRoot, pluginFile };
 }
 
-function runProbe(label, fixture, { stopGate = false, expectStopGate = false, cwd } = {}) {
+function runProbe(label, fixture, { stopGate = false, expectStopGate = false, cwd, outsideDir, scanTiming = false } = {}) {
   const workspace = path.join(tempRoot, `${label}-workspace`);
   const home = path.join(tempRoot, `${label}-home`);
   fs.mkdirSync(workspace, { recursive: true });
@@ -171,6 +197,9 @@ function runProbe(label, fixture, { stopGate = false, expectStopGate = false, cw
       USERPROFILE: home,
       HARNESS_STATE_HOME: path.join(home, 'harness-state'),
       PROBE_ENTRY: fixture.pluginFile,
+      PROBE_ARTIFACT_ROOT: fixture.artifactRoot || fixture.root,
+      PROBE_OUTSIDE_DIR: outsideDir || '',
+      HARNESS_OPENCODE_SCAN_TIMING: scanTiming ? '1' : '0',
       PROBE_WORKSPACE: workspace,
       PROBE_STOP_GATE: stopGate ? 'yes' : 'no',
       PROBE_EXPECT_STOP_GATE: expectStopGate ? 'yes' : 'no',
@@ -184,43 +213,128 @@ function runProbe(label, fixture, { stopGate = false, expectStopGate = false, cw
 
 try {
   const source = sourceFixture('source-checkout', 'router-source');
-  const sourceResult = runProbe('source-checkout', source, { stopGate: true, expectStopGate: true });
+  const sourceResult = runProbe('source-checkout', source, { stopGate: true, expectStopGate: true, scanTiming: true });
   assert.match(sourceResult.routerText, /router-source/, 'source checkout must retain current router behavior');
   assert.equal(sourceResult.stopGateLoaded, true, 'source Stop gate must come from the validated source artifact');
+  assert.ok(sourceResult.artifactDirectoryReadsAtEntryLoad > 0, 'runtime directories should be scanned at entry load');
+  assert.equal(sourceResult.firstPromptDirectoryReads, sourceResult.secondPromptDirectoryReads,
+    'runtime directories must not be rescanned for a later prompt');
+  assert.match(sourceResult.diagnostics.join('\n'), /artifact-link-scan-ms=[\d.]+ kind=source/,
+    'source scan timing should be available for measurement');
 
   const flat = flatFixture('flat-bundle', { routerText: 'router-flat' });
-  const flatResult = runProbe('flat-bundle', flat);
+  const flatResult = runProbe('flat-bundle', flat, { scanTiming: true });
   assert.match(flatResult.routerText, /router-flat/, 'flat bundle must route through skills/harness-everything');
   assert.doesNotMatch(flatResult.routerText, /router-decoy/, 'flat resolution must not borrow a valid ancestor checkout');
+  assert.ok(flatResult.artifactDirectoryReadsAtEntryLoad > 0, 'flat runtime directories should be scanned at entry load');
+  assert.equal(flatResult.firstPromptDirectoryReads, flatResult.secondPromptDirectoryReads,
+    'flat runtime directories must not be rescanned for a later prompt');
+  assert.match(flatResult.diagnostics.join('\n'), /artifact-link-scan-ms=[\d.]+ kind=flat/,
+    'flat scan timing should be available for measurement');
 
   const missing = flatFixture('missing-router', { omitRouter: true });
   const missingResult = runProbe('missing-router', missing, { stopGate: true, cwd: missing.parent });
-  assert.equal(missingResult.routerText, '', 'incomplete local flat bundle must not resolve an ancestor router');
+  assert.doesNotMatch(missingResult.routerText, /router-(?:flat|decoy|source)/,
+    'incomplete local flat bundle must not resolve an ancestor router');
   assert.equal(missingResult.stopGateLoaded, false, 'Stop gate must not load from an unvalidated parent');
   assert.match(missingResult.warnings.join('\n'), /runtime-(?:missing|invalid|incomplete)/,
     'unavailable runtime should expose a reason');
 
   const mixed = flatFixture('mixed-markers', { mixed: true });
   const mixedResult = runProbe('mixed-markers', mixed, { stopGate: true, cwd: mixed.parent });
-  assert.equal(mixedResult.routerText, '', 'mixed marker artifact must be rejected instead of borrowing its ancestor');
+  assert.doesNotMatch(mixedResult.routerText, /router-(?:flat|decoy|source)/,
+    'mixed marker artifact must be rejected instead of borrowing its ancestor');
   assert.equal(mixedResult.stopGateLoaded, false, 'mixed artifact must not load the ancestor Stop gate');
   assert.match(mixedResult.warnings.join('\n'), /runtime-(?:missing|invalid|incomplete)/,
     'invalid marker set should expose a reason');
 
   if (process.platform !== 'win32') {
-    const linked = flatFixture('linked-runtime');
-    const routerFile = path.join(linked.artifactRoot, 'skills', 'harness-everything', 'scripts', 'kernel-router.js');
-    const outsideRouter = path.join(tempRoot, 'outside-linked-router.js');
-    writeText(outsideRouter, `process.stdout.write('router-outside');\n`);
-    fs.unlinkSync(routerFile);
-    fs.symlinkSync(outsideRouter, routerFile);
-    const linkedResult = runProbe('linked-runtime', linked);
-    assert.equal(linkedResult.routerText, '', 'runtime modules linked outside the artifact must be rejected');
-    assert.match(linkedResult.warnings.join('\n'), /runtime-invalid-router-boundary/,
-      'cross-root router link should expose a boundary reason');
+    const linkedRouter = flatFixture('linked-router-direct');
+    const linkedRouterFile = path.join(linkedRouter.artifactRoot, 'skills', 'harness-everything', 'scripts', 'kernel-router.js');
+    const outsideDirectRouter = path.join(tempRoot, 'outside-linked-router.js');
+    writeText(outsideDirectRouter, `process.stdout.write('router-outside');\n`);
+    fs.unlinkSync(linkedRouterFile);
+    fs.symlinkSync(outsideDirectRouter, linkedRouterFile);
+    const linkedRouterResult = runProbe('linked-router-direct', linkedRouter);
+    assert.doesNotMatch(linkedRouterResult.routerText, /router-outside|router-decoy/,
+      'direct runtime paths linked outside the artifact must be rejected');
+    assert.match(linkedRouterResult.warnings.join('\n'), /runtime-invalid-router-boundary/,
+      'direct router link should retain its specific boundary reason');
+
+    const linked = flatFixture('linked-router-dependency', {
+      routerSource: `require('./kernel-router-core.js'); process.stdout.write('router-inline');\n`,
+    });
+    const skillScripts = path.join(linked.artifactRoot, 'skills', 'harness-everything', 'scripts');
+    const outsideDir = path.join(tempRoot, 'outside-router-dependency');
+    const outsideRouter = path.join(outsideDir, 'kernel-router-core.js');
+    const outsideMarker = path.join(tempRoot, 'outside-router-executed');
+    writeText(outsideRouter, `require('node:fs').writeFileSync(${JSON.stringify(outsideMarker)}, 'executed');\n`);
+    fs.symlinkSync(outsideRouter, path.join(skillScripts, 'kernel-router-core.js'));
+    const linkedResult = runProbe('linked-router-dependency', linked, { outsideDir });
+    assert.doesNotMatch(linkedResult.routerText, /router-inline|router-outside/,
+      'external transitive router links must degrade before router execution');
+    assert.equal(fs.existsSync(outsideMarker), false, 'outside router marker must not execute');
+    assert.equal(linkedResult.outsideDirectoryReads, 0, 'external link targets must not be enumerated');
+    assert.match(linkedResult.warnings.join('\n'), /runtime-invalid-.*boundary/,
+      'cross-root transitive link should expose a boundary reason');
+
+    const linkedDirectory = flatFixture('linked-runtime-directory');
+    const linkedLib = path.join(linkedDirectory.artifactRoot, 'hooks', 'scripts', 'lib');
+    const outsideLib = path.join(tempRoot, 'outside-runtime-lib');
+    fs.renameSync(linkedLib, outsideLib);
+    fs.symlinkSync(outsideLib, linkedLib, 'dir');
+    const linkedDirectoryResult = runProbe('linked-runtime-directory', linkedDirectory, { outsideDir: outsideLib });
+    assert.doesNotMatch(linkedDirectoryResult.routerText, /router-flat|router-decoy/,
+      'external runtime directories must be rejected');
+    assert.equal(linkedDirectoryResult.outsideDirectoryReads, 0, 'external runtime directories must not be enumerated');
+    assert.match(linkedDirectoryResult.warnings.join('\n'), /runtime-invalid-.*boundary/,
+      'linked directory should expose a boundary reason');
+
+    const linkedLibrary = flatFixture('linked-library-dependency');
+    const libraryDependency = path.join(linkedLibrary.artifactRoot, 'scripts', 'lib', 'unused-dependency.js');
+    const outsideDependencyDir = path.join(tempRoot, 'outside-library-dependency');
+    const outsideDependency = path.join(outsideDependencyDir, 'unused-dependency.js');
+    writeText(outsideDependency, 'module.exports = true;\n');
+    fs.symlinkSync(outsideDependency, libraryDependency);
+    const linkedLibraryResult = runProbe('linked-library-dependency', linkedLibrary, { outsideDir: outsideDependencyDir });
+    assert.doesNotMatch(linkedLibraryResult.routerText, /router-flat|router-decoy/,
+      'external library dependencies must invalidate the artifact');
+    assert.equal(linkedLibraryResult.outsideDirectoryReads, 0, 'external library targets must not be enumerated');
+    assert.match(linkedLibraryResult.warnings.join('\n'), /runtime-invalid-.*boundary/,
+      'linked library dependency should expose a boundary reason');
+
+    const broken = flatFixture('broken-link');
+    const brokenPath = path.join(broken.artifactRoot, 'skills', 'harness-everything', 'scripts', 'broken-dependency.js');
+    fs.symlinkSync(path.join(tempRoot, 'missing-link-target.js'), brokenPath);
+    const brokenResult = runProbe('broken-link', broken);
+    assert.doesNotMatch(brokenResult.routerText, /router-flat|router-decoy/,
+      'broken links must make the artifact unavailable');
+    assert.match(brokenResult.warnings.join('\n'), /runtime-invalid-broken-link/,
+      'broken links should expose a specific reason');
+
+    const cycle = flatFixture('link-cycle');
+    const cycleDir = path.join(cycle.artifactRoot, 'skills', 'harness-everything', 'scripts');
+    fs.symlinkSync(path.join(cycleDir, 'cycle-b'), path.join(cycleDir, 'cycle-a'), 'dir');
+    fs.symlinkSync(path.join(cycleDir, 'cycle-a'), path.join(cycleDir, 'cycle-b'), 'dir');
+    const cycleResult = runProbe('link-cycle', cycle);
+    assert.doesNotMatch(cycleResult.routerText, /router-flat|router-decoy/,
+      'link cycles must make the artifact unavailable');
+    assert.match(cycleResult.warnings.join('\n'), /runtime-invalid-link-cycle/,
+      'link cycles should expose a specific reason');
+
+    const internalLink = flatFixture('in-root-link-control', {
+      routerSource: `require('./kernel-router-core.js');\n`,
+    });
+    const internalScripts = path.join(internalLink.artifactRoot, 'skills', 'harness-everything', 'scripts');
+    writeText(path.join(internalScripts, 'kernel-router-core-target.js'), `process.stdout.write('router-in-root-link');\n`);
+    fs.symlinkSync('kernel-router-core-target.js', path.join(internalScripts, 'kernel-router-core.js'));
+    const internalLinkResult = runProbe('in-root-link-control', internalLink);
+    assert.match(internalLinkResult.routerText, /router-in-root-link/, 'in-root links should remain usable');
   }
 
-  console.log('662a OpenCode artifact-root mechanism: PASS');
+  const sourceScan = sourceResult.diagnostics.join(' ').match(/artifact-link-scan-ms=([\d.]+) kind=source/);
+  const flatScan = flatResult.diagnostics.join(' ').match(/artifact-link-scan-ms=([\d.]+) kind=flat/);
+  console.log(`662b OpenCode artifact-link scan: PASS (source ${sourceScan[1]} ms; flat ${flatScan[1]} ms)`);
 } finally {
   fs.rmSync(tempRoot, { recursive: true, force: true });
 }

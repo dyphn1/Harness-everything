@@ -100,6 +100,13 @@ Harness bundle sits beside that `plugins/` directory as `harness-everything/`.
 The bundle is copied from `plugins/harness-everything/` in this checkout and
 includes its hidden package markers. Keep the entry's `.js` filename.
 
+At entry load, the plugin checks symbolic links once in the selected skill
+scripts, `hooks/scripts/`, and `scripts/lib/` runtime trees. Broken, cyclic, or
+cross-artifact links make the runtime unavailable before any artifact runtime
+module is loaded; in-artifact links are allowed. This check assumes the
+installed trees stay stable after load. It does not prevent later replacement,
+sandbox runtime code, or guarantee arbitrary imports inside a trusted bundle.
+
 Set `HARNESS_SOURCE` to the root of this checkout. The global recipe uses
 `$XDG_CONFIG_HOME/opencode` when `XDG_CONFIG_HOME` is set, otherwise
 `$HOME/.config/opencode`:

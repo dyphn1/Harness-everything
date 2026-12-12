@@ -62,12 +62,135 @@ function unavailableRuntime(reason) {
   return { kind: "unavailable", root: null, reason, paths: null }
 }
 
+function runtimeDirectories(root, kind) {
+  const skillScripts = kind === "source"
+    ? join(root, "skills", "workflow", "harness-everything", "scripts")
+    : join(root, "skills", "harness-everything", "scripts")
+  return {
+    skillScripts,
+    hookScripts: join(root, "hooks", "scripts"),
+    library: join(root, "scripts", "lib"),
+  }
+}
+
+function validateRuntimeLinks(root, directories, files) {
+  const startedAt = process.hrtime.bigint()
+  const visited = new Set()
+  const active = new Set()
+  const requiredFiles = new Map(Object.entries(files).map(([name, file]) => [resolve(file), name]))
+
+  function boundaryReason(path) {
+    const name = requiredFiles.get(resolve(path))
+    return `runtime-invalid-${name || "link"}-boundary`
+  }
+
+  function walkDirectory(path, label) {
+    let canonical
+    try {
+      canonical = realpathSync(path)
+    } catch (error) {
+      if (error?.code === "ELOOP") return "runtime-invalid-link-cycle"
+      return `runtime-incomplete-${label}`
+    }
+    if (!isWithinArtifact(root, canonical)) return boundaryReason(path)
+    if (active.has(canonical)) return "runtime-invalid-link-cycle"
+    if (visited.has(canonical)) return null
+
+    let info
+    try { info = statSync(canonical) } catch { return `runtime-incomplete-${label}` }
+    if (!info.isDirectory()) return `runtime-incomplete-${label}`
+
+    active.add(canonical)
+    let entries
+    try { entries = readdirSync(canonical, { withFileTypes: true }) } catch {
+      active.delete(canonical)
+      return `runtime-incomplete-${label}`
+    }
+
+    for (const entry of entries) {
+      const child = join(canonical, entry.name)
+      if (entry.isSymbolicLink()) {
+        let target
+        try {
+          target = realpathSync(child)
+        } catch (error) {
+          active.delete(canonical)
+          return error?.code === "ELOOP" ? "runtime-invalid-link-cycle" : "runtime-invalid-broken-link"
+        }
+        if (!isWithinArtifact(root, target)) {
+          active.delete(canonical)
+          return boundaryReason(child)
+        }
+
+        let targetInfo
+        try { targetInfo = statSync(target) } catch {
+          active.delete(canonical)
+          return "runtime-invalid-broken-link"
+        }
+        if (targetInfo.isDirectory()) {
+          const reason = walkDirectory(target, label)
+          if (reason) {
+            active.delete(canonical)
+            return reason
+          }
+        } else if (!targetInfo.isFile()) {
+          active.delete(canonical)
+          return "runtime-invalid-link-target"
+        }
+        continue
+      }
+
+      if (entry.isDirectory()) {
+        const reason = walkDirectory(child, label)
+        if (reason) {
+          active.delete(canonical)
+          return reason
+        }
+      }
+    }
+
+    active.delete(canonical)
+    visited.add(canonical)
+    return null
+  }
+
+  for (const [label, directory] of Object.entries(directories)) {
+    const reason = walkDirectory(directory, label)
+    if (reason) return { reason, durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6 }
+  }
+  return { reason: null, durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6 }
+}
+
 function resolveRuntimeArtifact() {
   const candidate = boundedArtifactLocation()
   if (!candidate) return unavailableRuntime("runtime-location-unsupported")
 
   let root
   try { root = realpathSync(candidate.root) } catch { return unavailableRuntime("runtime-missing") }
+
+  const layoutDirectories = runtimeDirectories(root, candidate.kind)
+  const runtimeDirectoryRoots = {
+    router: layoutDirectories.skillScripts,
+    hookScripts: layoutDirectories.hookScripts,
+    library: layoutDirectories.library,
+  }
+  const expectedFiles = {
+    router: join(layoutDirectories.skillScripts, "kernel-router.js"),
+    stopGate: join(layoutDirectories.hookScripts, "workflow-stop-gate.js"),
+    observations: join(layoutDirectories.hookScripts, "lib", "observations.js"),
+    ledgerMatcher: join(layoutDirectories.hookScripts, "lib", "ledger-match.js"),
+    harnessState: join(layoutDirectories.hookScripts, "lib", "harness-state.js"),
+    localErrors: join(layoutDirectories.hookScripts, "lib", "local-errors.js"),
+    localErrorSource: join(layoutDirectories.hookScripts, "lib", "local-error-source.js"),
+  }
+
+  // Walk only the three runtime trees belonging to this candidate. Resolve and
+  // contain every link before importing the shared resolver or any runtime file.
+  const linkScan = validateRuntimeLinks(root, runtimeDirectoryRoots, expectedFiles)
+  if (linkScan.reason) return unavailableRuntime(linkScan.reason)
+  if (process.env.HARNESS_OPENCODE_SCAN_TIMING === "1") {
+    console.info(`[Harness] artifact-link-scan-ms=${linkScan.durationMs.toFixed(3)} kind=${candidate.kind}`)
+  }
 
   // Bootstrap only from the resolver inside the entry-relative candidate.
   // The resolver itself may not escape the artifact via a linked file.
@@ -85,19 +208,7 @@ function resolveRuntimeArtifact() {
   if (!artifact) return unavailableRuntime("runtime-missing")
   if (artifact.kind === "invalid" || artifact.kind !== candidate.kind) return unavailableRuntime("runtime-invalid")
 
-  const skillScripts = artifact.kind === "source"
-    ? join(root, "skills", "workflow", "harness-everything", "scripts")
-    : join(root, "skills", "harness-everything", "scripts")
-  const hookScripts = join(root, "hooks", "scripts")
-  const files = {
-    router: join(skillScripts, "kernel-router.js"),
-    stopGate: join(hookScripts, "workflow-stop-gate.js"),
-    observations: join(hookScripts, "lib", "observations.js"),
-    ledgerMatcher: join(hookScripts, "lib", "ledger-match.js"),
-    harnessState: join(hookScripts, "lib", "harness-state.js"),
-    localErrors: join(hookScripts, "lib", "local-errors.js"),
-    localErrorSource: join(hookScripts, "lib", "local-error-source.js"),
-  }
+  const files = expectedFiles
   const paths = {}
   for (const [name, file] of Object.entries(files)) {
     let realFile
