@@ -86,6 +86,19 @@ episodes:
         change: "r4c + `124475de`: Windows 8.3 variant in 2az, 590-bindings, 590-bundled-binding"
         review: "hosted Windows self-regression green on `124475de` (PR #617, merged as `a718670e`)"
         result: "Episode closed. Different loaders print different spellings of the same file, so a diagnostic oracle accepts any full spelling of the file, not one canonical form."
+  - episode: 662-link-scan-read-counter
+    feature: "#662 runtime link scan (PR #670)"
+    date: 2026-12-13
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator re-ran the touched suites with `TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)…`"
+        result: "`mechanism-662-opencode-artifact-root` passed for the worker (canonical TMPDIR) but failed under the macOS `/var` alias: the test counted scanner reads by the fixture's non-canonical path while the scanner reports canonical paths. The product scan was correct (executed diagnosis)."
+      - round: 1
+        change: "f662u, `013066a6`: compare read counts by canonical path; add a symlinked-ancestor row created by the test itself (Windows junction variant) so the case runs on every OS"
+        review: "coordinator alias + canonical legs green for all 13 OpenCode suites; cold review r662"
+        result: "Closed by hosted CI run 49014688219 on PR #670 (macOS/Windows/Ubuntu green, merged)."
 ---
 
 ## Cue
