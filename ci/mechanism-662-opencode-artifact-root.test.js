@@ -125,6 +125,12 @@ function writeText(file, value) {
   fs.writeFileSync(file, value);
 }
 
+function copyJavaScriptEntry(source, destination) {
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.copyFileSync(source, destination);
+  writeJson(path.join(path.dirname(destination), 'package.json'), { type: 'module' });
+}
+
 function writeRuntime(root, { kind, routerText = 'router-ok', routerSource, omitRouter = false }) {
   const skillScripts = kind === 'source'
     ? path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts')
@@ -180,7 +186,7 @@ function flatFixture(name, { routerText = 'router-flat', routerSource, omitRoute
   writeRuntime(artifactRoot, { kind: 'flat', routerText, routerSource, omitRouter });
   fs.mkdirSync(pluginsDirectory, { recursive: true });
   const pluginFile = path.join(pluginsDirectory, 'harness-enforcement.js');
-  fs.copyFileSync(entrySource, pluginFile);
+  copyJavaScriptEntry(entrySource, pluginFile);
   return { parent: actualParent, artifactRoot, pluginFile };
 }
 

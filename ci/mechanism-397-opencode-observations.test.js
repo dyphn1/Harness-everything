@@ -376,6 +376,7 @@ for (const reason of ['spawn-failed', 'runtime-failed', 'runtime-missing']) {
           plugin = path.join(f.dir, 'plugins', 'harness-enforcement.js');
           fs.mkdirSync(path.dirname(plugin), { recursive: true });
           fs.copyFileSync(PLUGIN, plugin);
+          fs.writeFileSync(path.join(path.dirname(plugin), 'package.json'), '{"type":"module"}\n');
           assert.equal(fs.existsSync(path.join(f.dir, 'harness-everything')), false);
         }
       }
