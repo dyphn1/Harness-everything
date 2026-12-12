@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.15.3](https://github.com/dyphn1/Harness-everything/compare/v1.15.2...v1.15.3) (2026-12-12)
+
+### Bug Fixes
+
+* **opencode:** keep local-error modules optional and use real flat fixtures ([eaee33e](https://github.com/dyphn1/Harness-everything/commit/eaee33e41c70270a032bb2bb49ee91500c6379ea)), closes [#662](https://github.com/dyphn1/Harness-everything/issues/662)
+* **opencode:** reject runtime links that escape the validated artifact ([089f021](https://github.com/dyphn1/Harness-everything/commit/089f02191a1c53abd1c1e8cfc51267f83f453651)), closes [#662](https://github.com/dyphn1/Harness-everything/issues/662)
+* **opencode:** resolve the runtime from one validated source or flat artifact ([bfdf8a0](https://github.com/dyphn1/Harness-everything/commit/bfdf8a0fd9d8ee4bd7a58cb23f33911be51a9696)), closes [#662](https://github.com/dyphn1/Harness-everything/issues/662)
+* **opencode:** surface an unavailable runtime once per session ([7906c01](https://github.com/dyphn1/Harness-everything/commit/7906c01e2664aa62ab5434ee0603cddb91bf62c2)), closes [#662](https://github.com/dyphn1/Harness-everything/issues/662)
+
 ## [1.15.2](https://github.com/dyphn1/Harness-everything/compare/v1.15.1...v1.15.2) (2026-12-12)
 
 ### Bug Fixes
