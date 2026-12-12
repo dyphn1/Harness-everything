@@ -210,7 +210,12 @@ function resolveRuntimeArtifact() {
 
   const files = expectedFiles
   const paths = {}
+  const optionalFiles = new Set(["localErrors", "localErrorSource"])
   for (const [name, file] of Object.entries(files)) {
+    // Failure capture and provisional-source enrichment are optional consumers.
+    // Their helpers fail open at call sites; their absence must not disable the
+    // router, shared ledger matcher, or other required runtime paths.
+    if (optionalFiles.has(name) && !existsSync(file)) continue
     let realFile
     try { realFile = realpathSync(file) } catch { return unavailableRuntime(`runtime-incomplete-${name}`) }
     if (!isWithinArtifact(root, realFile)) return unavailableRuntime(`runtime-invalid-${name}-boundary`)
