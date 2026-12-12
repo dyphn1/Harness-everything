@@ -26,8 +26,8 @@
  */
 
 import { homedir } from "node:os"
-import { join, dirname, resolve, basename, relative, isAbsolute } from "node:path"
-import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, rmSync, realpathSync, readdirSync } from "node:fs"
+import { join, dirname, resolve, basename, relative, isAbsolute, sep } from "node:path"
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, rmSync, realpathSync, readdirSync, statSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
 import { createRequire } from "node:module"
@@ -39,26 +39,206 @@ const SESSION_LOOKUP_TIMEOUT_MS = 5000
 const requireFromPlugin = createRequire(import.meta.url)
 const PLUGIN_DIRECTORY = dirname(fileURLToPath(import.meta.url))
 
-function findHarnessRoot(start = PLUGIN_DIRECTORY) {
-  let directory = resolve(start)
-  for (let depth = 0; depth < 8; depth++) {
-    if (existsSync(join(directory, "skills", "workflow", "harness-everything", "scripts", "kernel-router.js"))
-      && existsSync(join(directory, "hooks", "scripts", "lib", "observations.js"))) return directory
-    const parent = dirname(directory)
-    if (parent === directory) break
-    directory = parent
+function boundedArtifactLocation() {
+  // The checked-in entry lives at <checkout>/opencode-plugin/index.mjs. An
+  // installed single-file entry lives in <config>/plugins/ beside the flat
+  // <config>/harness-everything bundle. These are the only supported probes.
+  const directoryName = basename(PLUGIN_DIRECTORY)
+  if (directoryName === "opencode-plugin") {
+    return { root: resolve(PLUGIN_DIRECTORY, ".."), kind: "source" }
+  }
+  if (directoryName === "plugins") {
+    return { root: resolve(PLUGIN_DIRECTORY, "../harness-everything"), kind: "flat" }
   }
   return null
 }
 
-const HARNESS_ROOT = findHarnessRoot()
-const STOP_GATE_FILE = join(HARNESS_ROOT || resolve(PLUGIN_DIRECTORY, ".."), "hooks", "scripts", "workflow-stop-gate.js")
-const OBSERVATIONS_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "observations.js")
-const ROUTER_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "skills", "workflow", "harness-everything", "scripts", "kernel-router.js")
-const LEDGER_MATCHER_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "ledger-match.js")
-const HARNESS_STATE_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "harness-state.js")
-const LOCAL_ERRORS_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "local-errors.js")
-const LOCAL_ERROR_SOURCE_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "local-error-source.js")
+function isWithinArtifact(root, file) {
+  const rel = relative(root, file)
+  return rel === "" || (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`))
+}
+
+function unavailableRuntime(reason) {
+  return { kind: "unavailable", root: null, reason, paths: null }
+}
+
+function runtimeDirectories(root, kind) {
+  const skillScripts = kind === "source"
+    ? join(root, "skills", "workflow", "harness-everything", "scripts")
+    : join(root, "skills", "harness-everything", "scripts")
+  return {
+    skillScripts,
+    hookScripts: join(root, "hooks", "scripts"),
+    library: join(root, "scripts", "lib"),
+  }
+}
+
+function validateRuntimeLinks(root, directories, files) {
+  const startedAt = process.hrtime.bigint()
+  const visited = new Set()
+  const active = new Set()
+  const requiredFiles = new Map(Object.entries(files).map(([name, file]) => [resolve(file), name]))
+
+  function boundaryReason(path) {
+    const name = requiredFiles.get(resolve(path))
+    return `runtime-invalid-${name || "link"}-boundary`
+  }
+
+  function walkDirectory(path, label) {
+    let canonical
+    try {
+      canonical = realpathSync(path)
+    } catch (error) {
+      if (error?.code === "ELOOP") return "runtime-invalid-link-cycle"
+      return `runtime-incomplete-${label}`
+    }
+    if (!isWithinArtifact(root, canonical)) return boundaryReason(path)
+    if (active.has(canonical)) return "runtime-invalid-link-cycle"
+    if (visited.has(canonical)) return null
+
+    let info
+    try { info = statSync(canonical) } catch { return `runtime-incomplete-${label}` }
+    if (!info.isDirectory()) return `runtime-incomplete-${label}`
+
+    active.add(canonical)
+    let entries
+    try { entries = readdirSync(canonical, { withFileTypes: true }) } catch {
+      active.delete(canonical)
+      return `runtime-incomplete-${label}`
+    }
+
+    for (const entry of entries) {
+      const child = join(canonical, entry.name)
+      if (entry.isSymbolicLink()) {
+        let target
+        try {
+          target = realpathSync(child)
+        } catch (error) {
+          active.delete(canonical)
+          return error?.code === "ELOOP" ? "runtime-invalid-link-cycle" : "runtime-invalid-broken-link"
+        }
+        if (!isWithinArtifact(root, target)) {
+          active.delete(canonical)
+          return boundaryReason(child)
+        }
+
+        let targetInfo
+        try { targetInfo = statSync(target) } catch {
+          active.delete(canonical)
+          return "runtime-invalid-broken-link"
+        }
+        if (targetInfo.isDirectory()) {
+          const reason = walkDirectory(target, label)
+          if (reason) {
+            active.delete(canonical)
+            return reason
+          }
+        } else if (!targetInfo.isFile()) {
+          active.delete(canonical)
+          return "runtime-invalid-link-target"
+        }
+        continue
+      }
+
+      if (entry.isDirectory()) {
+        const reason = walkDirectory(child, label)
+        if (reason) {
+          active.delete(canonical)
+          return reason
+        }
+      }
+    }
+
+    active.delete(canonical)
+    visited.add(canonical)
+    return null
+  }
+
+  for (const [label, directory] of Object.entries(directories)) {
+    const reason = walkDirectory(directory, label)
+    if (reason) return { reason, durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6 }
+  }
+  return { reason: null, durationMs: Number(process.hrtime.bigint() - startedAt) / 1e6 }
+}
+
+function resolveRuntimeArtifact() {
+  const candidate = boundedArtifactLocation()
+  if (!candidate) return unavailableRuntime("runtime-location-unsupported")
+
+  let root
+  try { root = realpathSync(candidate.root) } catch { return unavailableRuntime("runtime-missing") }
+
+  const layoutDirectories = runtimeDirectories(root, candidate.kind)
+  const runtimeDirectoryRoots = {
+    router: layoutDirectories.skillScripts,
+    hookScripts: layoutDirectories.hookScripts,
+    library: layoutDirectories.library,
+  }
+  const expectedFiles = {
+    router: join(layoutDirectories.skillScripts, "kernel-router.js"),
+    stopGate: join(layoutDirectories.hookScripts, "workflow-stop-gate.js"),
+    observations: join(layoutDirectories.hookScripts, "lib", "observations.js"),
+    ledgerMatcher: join(layoutDirectories.hookScripts, "lib", "ledger-match.js"),
+    harnessState: join(layoutDirectories.hookScripts, "lib", "harness-state.js"),
+    localErrors: join(layoutDirectories.hookScripts, "lib", "local-errors.js"),
+    localErrorSource: join(layoutDirectories.hookScripts, "lib", "local-error-source.js"),
+  }
+
+  // Walk only the three runtime trees belonging to this candidate. Resolve and
+  // contain every link before importing the shared resolver or any runtime file.
+  const linkScan = validateRuntimeLinks(root, runtimeDirectoryRoots, expectedFiles)
+  if (linkScan.reason) return unavailableRuntime(linkScan.reason)
+  if (process.env.HARNESS_OPENCODE_SCAN_TIMING === "1") {
+    console.info(`[Harness] artifact-link-scan-ms=${linkScan.durationMs.toFixed(3)} kind=${candidate.kind}`)
+  }
+
+  // Bootstrap only from the resolver inside the entry-relative candidate.
+  // The resolver itself may not escape the artifact via a linked file.
+  const resolverPath = join(root, "scripts", "lib", "skill-root.js")
+  let resolverRealPath
+  try { resolverRealPath = realpathSync(resolverPath) } catch { return unavailableRuntime("runtime-resolver-missing") }
+  if (!isWithinArtifact(root, resolverRealPath)) return unavailableRuntime("runtime-invalid-resolver-boundary")
+
+  let resolver
+  try { resolver = requireFromPlugin(resolverRealPath) } catch { return unavailableRuntime("runtime-resolver-unloadable") }
+  if (typeof resolver?.classifyArtifactRoot !== "function") return unavailableRuntime("runtime-resolver-invalid")
+
+  let artifact
+  try { artifact = resolver.classifyArtifactRoot(root) } catch { return unavailableRuntime("runtime-invalid") }
+  if (!artifact) return unavailableRuntime("runtime-missing")
+  if (artifact.kind === "invalid" || artifact.kind !== candidate.kind) return unavailableRuntime("runtime-invalid")
+
+  const files = expectedFiles
+  const paths = {}
+  const optionalFiles = new Set(["localErrors", "localErrorSource"])
+  for (const [name, file] of Object.entries(files)) {
+    // Failure capture and provisional-source enrichment are optional consumers.
+    // Their helpers fail open at call sites; their absence must not disable the
+    // router, shared ledger matcher, or other required runtime paths.
+    if (optionalFiles.has(name) && !existsSync(file)) continue
+    let realFile
+    try { realFile = realpathSync(file) } catch { return unavailableRuntime(`runtime-incomplete-${name}`) }
+    if (!isWithinArtifact(root, realFile)) return unavailableRuntime(`runtime-invalid-${name}-boundary`)
+    try {
+      if (!existsSync(realFile) || !statSync(realFile).isFile()) {
+        return unavailableRuntime(`runtime-incomplete-${name}`)
+      }
+    } catch { return unavailableRuntime(`runtime-incomplete-${name}`) }
+    paths[name] = realFile
+  }
+
+  return { kind: artifact.kind, root, reason: null, paths }
+}
+
+const RUNTIME_RESOLUTION = resolveRuntimeArtifact()
+const HARNESS_ROOT = RUNTIME_RESOLUTION.root
+const STOP_GATE_FILE = RUNTIME_RESOLUTION.paths?.stopGate || null
+const OBSERVATIONS_FILE = RUNTIME_RESOLUTION.paths?.observations || null
+const ROUTER_FILE = RUNTIME_RESOLUTION.paths?.router || null
+const LEDGER_MATCHER_FILE = RUNTIME_RESOLUTION.paths?.ledgerMatcher || null
+const HARNESS_STATE_FILE = RUNTIME_RESOLUTION.paths?.harnessState || null
+const LOCAL_ERRORS_FILE = RUNTIME_RESOLUTION.paths?.localErrors || null
+const LOCAL_ERROR_SOURCE_FILE = RUNTIME_RESOLUTION.paths?.localErrorSource || null
 let observationsApi
 let ledgerMatcherApi
 let harnessStateApi
@@ -203,7 +383,7 @@ function harnessRuntime() {
 function runKernelRouter(payload, signal, unavailable) {
   if (signal?.aborted) return Promise.resolve(null)
   if (!ROUTER_FILE) {
-    unavailable("runtime-missing")
+    unavailable(RUNTIME_RESOLUTION.reason || "runtime-missing")
     return Promise.resolve(null)
   }
   return new Promise(resolveOutput => {
@@ -1039,7 +1219,9 @@ const createEnforcement = async ({ client, directory, signal }) => {
         }
       } finally {
         try {
-          if (!controller.signal.aborted) requireFromPlugin(STOP_GATE_FILE).decide({ session_id: activeSession, cwd: workspace, host_id: "opencode" })
+          if (!controller.signal.aborted && STOP_GATE_FILE) {
+            requireFromPlugin(STOP_GATE_FILE).decide({ session_id: activeSession, cwd: workspace, host_id: "opencode" })
+          }
         } catch { /* the optional Stop consumer must never block OpenCode idle */ }
         if (activeVerifications.get(activeSession) === controller) activeVerifications.delete(activeSession)
         finishVerification()
@@ -1102,10 +1284,13 @@ export default {
     events.signal.addEventListener("abort", releaseAllLedger, { once: true })
     let unresolvedIdentityCount = 0
     const routerUnavailableCounts = new Map()
+    const degradedReasons = new Map()
+    const degradedNoticeSessions = new Set()
 
-    const routerUnavailable = reason => {
+    const routerUnavailable = (reason, sessionID) => {
       const count = (routerUnavailableCounts.get(reason) || 0) + 1
       routerUnavailableCounts.set(reason, count)
+      if (typeof sessionID === "string" && sessionID) degradedReasons.set(sessionID, reason)
       try { console.warn(`[Harness] OpenCode router-unavailable (${reason}; count=${count})`) } catch {}
     }
     const unresolvedIdentity = reason => {
@@ -1268,7 +1453,8 @@ export default {
               if (events.signal.aborted) return
               const routerPayload = { host: "opencode", session_id: event.sessionID,
                 ...(prompt.messageID ? { turn_id: prompt.messageID } : {}), cwd: prompt.workspace, prompt: event.prompt.text }
-              const routerOutput = await runKernelRouter(routerPayload, events.signal, routerUnavailable)
+              const routerOutput = await runKernelRouter(routerPayload, events.signal,
+                reason => routerUnavailable(reason, event.sessionID))
               if (!events.signal.aborted && promptRoutes.get(event.sessionID) === prompt) prompt.routerOutput = routerOutput
             })
           await prompt.routerPromise
@@ -1277,10 +1463,20 @@ export default {
     })
     await ctx.session.hook("context", event => {
       if (events.signal.aborted) return
-      const prompt = promptRoutes.get(event?.sessionID)
+      const sessionID = event?.sessionID
+      const prompt = promptRoutes.get(sessionID)
       const output = !prompt?.completionReceived && prompt?.routerOutput
       if (output && (!event.kind || event.kind === "primary") && Array.isArray(event.system)
         && !event.system.some(part => part && part.text === output)) event.system.push({ type: "text", text: output })
+      const reason = degradedReasons.get(sessionID)
+      if (reason && (!event.kind || event.kind === "primary") && Array.isArray(event.system)
+        && !degradedNoticeSessions.has(sessionID)) {
+        event.system.push({
+          type: "text",
+          text: `Harness runtime unavailable (${reason}). Restore it using opencode-plugin/README.md → Installation.`,
+        })
+        degradedNoticeSessions.add(sessionID)
+      }
       deliverLedgerLessons(event)
     })
 
@@ -1404,6 +1600,8 @@ export default {
           if (raw.type === "session.deleted") invalidatedSessions.add(sessionID)
           else if (raw.type === "session.created") invalidatedSessions.delete(sessionID)
           if (lifecycleEvent) {
+            degradedReasons.delete(sessionID)
+            degradedNoticeSessions.delete(sessionID)
             releaseSessionLedger(sessionID)
             finishPromptObservation(sessionID, prompt?.priorObservation)
             finishPromptObservation(sessionID, prompt)

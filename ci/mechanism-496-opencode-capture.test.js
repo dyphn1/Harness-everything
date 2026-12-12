@@ -113,29 +113,12 @@ function packagePlugin(name, { includeLocalErrors = true } = {}) {
   const pluginDir = path.join(installed, 'plugins');
   fs.mkdirSync(pluginDir, { recursive: true });
   fs.copyFileSync(PLUGIN, path.join(pluginDir, 'harness-enforcement.mjs'));
-  const files = [
-    'skills/workflow/harness-everything/scripts/kernel-router.js',
-    'hooks/scripts/lib/observations.js',
-    'hooks/scripts/lib/ledger-match.js',
-    'hooks/scripts/lib/harness-state.js',
-    'scripts/lib/workspace.js',
-    ...(includeLocalErrors
-      ? [
-          'hooks/scripts/lib/local-errors.js',
-          'hooks/scripts/lib/local-error-source.js',
-        ]
-      : []),
-  ];
-  for (const rel of files) {
-    const destination = path.join(installed, rel);
-    fs.mkdirSync(path.dirname(destination), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, rel), destination);
+  const artifactRoot = path.join(installed, 'harness-everything');
+  fs.cpSync(path.join(ROOT, 'plugins/harness-everything'), artifactRoot, { recursive: true });
+  if (!includeLocalErrors) {
+    fs.rmSync(path.join(artifactRoot, 'hooks/scripts/lib/local-errors.js'));
+    fs.rmSync(path.join(artifactRoot, 'hooks/scripts/lib/local-error-source.js'));
   }
-  fs.cpSync(
-    path.join(ROOT, 'hooks/scripts/lib/platforms'),
-    path.join(installed, 'hooks/scripts/lib/platforms'),
-    { recursive: true }
-  );
   return path.join(pluginDir, 'harness-enforcement.mjs');
 }
 

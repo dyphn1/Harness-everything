@@ -14,7 +14,7 @@ const workspaceState = require('../scripts/lib/workspace');
 const harnessState = require('../hooks/scripts/lib/harness-state');
 
 const ROOT = path.resolve(__dirname, '..');
-const PLUGIN = path.join(ROOT, 'opencode-plugin', 'index.mjs');
+const PLUGIN = process.env.HARNESS_397_TEST_PLUGIN || path.join(ROOT, 'opencode-plugin', 'index.mjs');
 const VERIFY_KILL_GRACE_MS = Number(fs.readFileSync(PLUGIN, 'utf8').match(/const VERIFY_KILL_GRACE_MS = (\d+)/)?.[1]);
 const HEARTBEAT_INTERVAL_MS = 20;
 const HEARTBEAT_POLL_MS = 10;
@@ -243,6 +243,33 @@ function writeVerificationPackage(f, source) {
   fs.writeFileSync(path.join(f.workspace, 'verify.js'), source);
 }
 
+function writeSourceRuntimeFixture(f, plugin, { routerSource, routerMarker }) {
+  fs.mkdirSync(path.dirname(plugin), { recursive: true });
+  fs.copyFileSync(PLUGIN, plugin);
+  fs.writeFileSync(path.join(f.dir, 'package.json'), JSON.stringify({ name: 'harness-everything', version: '0.0.0' }));
+  const pluginMarker = path.join(f.dir, '.claude-plugin', 'plugin.json');
+  fs.mkdirSync(path.dirname(pluginMarker), { recursive: true });
+  fs.writeFileSync(pluginMarker, JSON.stringify({ name: 'harness-everything' }));
+  const resolver = path.join(f.dir, 'scripts/lib/skill-root.js');
+  fs.mkdirSync(path.dirname(resolver), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'scripts/lib/skill-root.js'), resolver);
+  const scripts = path.join(f.dir, 'skills/workflow/harness-everything/scripts');
+  fs.mkdirSync(scripts, { recursive: true });
+  fs.writeFileSync(path.join(scripts, 'kernel-router.js'), routerSource(routerMarker));
+  for (const file of [
+    'hooks/scripts/workflow-stop-gate.js',
+    'hooks/scripts/lib/observations.js',
+    'hooks/scripts/lib/ledger-match.js',
+    'hooks/scripts/lib/harness-state.js',
+    'hooks/scripts/lib/local-errors.js',
+    'hooks/scripts/lib/local-error-source.js',
+  ]) {
+    const target = path.join(f.dir, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, 'module.exports = {}\n');
+  }
+}
+
 async function sendEdit(f, sessionID, id) {
   const event = { tool: 'edit', sessionID, id, messageID: `assistant-${id}`, input: { filePath: 'changed.js' } };
   await f.toolHooks.get('execute.before')(event);
@@ -336,16 +363,21 @@ for (const reason of ['spawn-failed', 'runtime-failed', 'runtime-missing']) {
           value: path.join(f.dir, 'missing-node'), configurable: true, writable: true,
         });
       } else {
-        plugin = path.join(f.dir, 'opencode-plugin', 'index.mjs');
-        fs.mkdirSync(path.dirname(plugin));
-        fs.copyFileSync(PLUGIN, plugin);
         if (reason === 'runtime-failed') {
-          const router = path.join(f.dir, 'skills/workflow/harness-everything/scripts/kernel-router.js');
-          const observationsFile = path.join(f.dir, 'hooks/scripts/lib/observations.js');
-          fs.mkdirSync(path.dirname(router), { recursive: true });
-          fs.mkdirSync(path.dirname(observationsFile), { recursive: true });
-          fs.writeFileSync(router, "console.log('PRIVATE-ROUTER-OUTPUT'); require('./missing-router-runtime');\n");
-          fs.writeFileSync(observationsFile, 'module.exports = { enabled: () => false };\n');
+          plugin = path.join(f.dir, 'opencode-plugin', 'index.mjs');
+          const marker = path.join(f.dir, 'private-router-ran');
+          writeSourceRuntimeFixture(f, plugin, {
+            routerSource: markerPath => `process.stdin.resume(); process.stdin.on('end', () => { process.stdout.write('PRIVATE-ROUTER-OUTPUT'); require('node:fs').writeFileSync(${JSON.stringify(markerPath)}, 'PRIVATE-ROUTER-OUTPUT'); process.exitCode = 1; });\n`,
+            routerMarker: marker,
+          });
+        } else {
+          // The entry is installed beside a genuinely absent flat bundle. The
+          // source checkout above it is not a candidate for this layout.
+          plugin = path.join(f.dir, 'plugins', 'harness-enforcement.js');
+          fs.mkdirSync(path.dirname(plugin), { recursive: true });
+          fs.copyFileSync(PLUGIN, plugin);
+          fs.writeFileSync(path.join(path.dirname(plugin), 'package.json'), '{"type":"module"}\n');
+          assert.equal(fs.existsSync(path.join(f.dir, 'harness-everything')), false);
         }
       }
       console.warn = message => warnings.push(String(message));
@@ -355,11 +387,24 @@ for (const reason of ['spawn-failed', 'runtime-failed', 'runtime-missing']) {
         const sessionID = 'private-router-failure-session';
         const prompt = { sessionID, messageID: `private-turn-${count}`, prompt: { text: 'private prompt text' } };
         await assert.doesNotReject(() => f.sessionHooks.get('prompt')(prompt));
+        assert.equal(prompt.prompt.text, 'private prompt text', 'unavailable routing does not reject or rewrite the user prompt');
         const context = { sessionID, kind: 'primary', system: [], messages: [] };
         await f.sessionHooks.get('context')(context);
-        assert.deepEqual(context.system, [], 'failed output is never injected');
+        const notice = context.system.filter(part => /Harness runtime unavailable/i.test(part.text || ''));
+        assert.equal(notice.length, count === 1 ? 1 : 0, 'one sanitized notice appears only on the first prompt');
+        if (count === 1) {
+          assert.equal(notice[0].text,
+            `Harness runtime unavailable (${reason}). Restore it using opencode-plugin/README.md → Installation.`,
+            'the notice reports the exact runtime failure reason and recovery path');
+        }
+        assert.equal(context.system.some(part => /PRIVATE-ROUTER-OUTPUT|private prompt text/.test(part.text || '')), false,
+          'prompt text and failed router output are excluded from context');
         assert.equal(warnings.length, count);
         assert.equal(warnings.at(-1), `[Harness] OpenCode router-unavailable (${reason}; count=${count})`);
+        if (reason === 'runtime-failed' && count === 1) {
+          assert.equal(fs.readFileSync(path.join(f.dir, 'private-router-ran'), 'utf8'), 'PRIVATE-ROUTER-OUTPUT',
+            'the valid isolated router emitted its private sentinel and then failed');
+        }
       }
     } finally {
       if (dispose) await dispose();
