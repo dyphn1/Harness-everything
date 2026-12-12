@@ -33,19 +33,8 @@ function packagePlugin() {
   const installed = path.join(TMP, 'opencode-install');
   const pluginDir = path.join(installed, 'plugins');
   fs.mkdirSync(pluginDir, { recursive: true });
+  fs.cpSync(path.join(ROOT, 'plugins/harness-everything'), path.join(installed, 'harness-everything'), { recursive: true });
   fs.copyFileSync(PLUGIN, path.join(pluginDir, 'harness-enforcement.mjs'));
-  for (const relative of [
-    'skills/workflow/harness-everything/scripts/kernel-router.js',
-    'hooks/scripts/lib/observations.js',
-    'hooks/scripts/lib/ledger-match.js',
-    'hooks/scripts/lib/harness-state.js',
-    'scripts/lib/workspace.js',
-  ]) {
-    const destination = path.join(installed, relative);
-    fs.mkdirSync(path.dirname(destination), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, relative), destination);
-  }
-  fs.cpSync(path.join(ROOT, 'hooks/scripts/lib/platforms'), path.join(installed, 'hooks/scripts/lib/platforms'), { recursive: true });
   return path.join(pluginDir, 'harness-enforcement.mjs');
 }
 

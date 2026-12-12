@@ -94,23 +94,68 @@ OpenCode and check it against the [Harness Node.js baseline](../docs/repository-
 If the router cannot start or load, OpenCode still admits prompts and logs a
 `router-unavailable` warning with a reason and per-plugin count.
 
-Copy `index.mjs` into opencode's plugin directory **under a `.js` filename**.
-The router and observation hooks resolve from a Harness checkout above the
-plugin, or from sibling `harness-everything/`, `hooks/scripts/`, and
-`scripts/lib/` runtime directories. A project install inside the Harness
-checkout already has those files.
+The installed entry and runtime bundle have a fixed layout. OpenCode discovers
+the single plugin entry at `plugins/harness-enforcement.js`; the complete flat
+Harness bundle sits beside that `plugins/` directory as `harness-everything/`.
+The bundle is copied from `plugins/harness-everything/` in this checkout and
+includes its hidden package markers. Keep the entry's `.js` filename.
 
+At entry load, the plugin checks symbolic links once in the selected skill
+scripts, `hooks/scripts/`, and `scripts/lib/` runtime trees. Broken, cyclic, or
+cross-artifact links make the runtime unavailable before any artifact runtime
+module is loaded; in-artifact links are allowed. This check assumes the
+installed trees stay stable after load. It does not prevent later replacement,
+sandbox runtime code, or guarantee arbitrary imports inside a trusted bundle.
+
+Set `HARNESS_SOURCE` to the root of this checkout. The global recipe uses
+`$XDG_CONFIG_HOME/opencode` when `XDG_CONFIG_HOME` is set, otherwise
+`$HOME/.config/opencode`:
+
+<!-- opencode-install:global -->
 ```bash
-mkdir -p .opencode/plugins
-cp opencode-plugin/index.mjs .opencode/plugins/harness-enforcement.js   # project-level
-# or
-mkdir -p ~/.config/opencode/plugins
-cp opencode-plugin/index.mjs ~/.config/opencode/plugins/harness-enforcement.js  # global
-mkdir -p ~/.config/opencode/hooks ~/.config/opencode/scripts
-cp -R harness-everything ~/.config/opencode/
-cp -R hooks/scripts ~/.config/opencode/hooks/
-cp -R scripts/lib ~/.config/opencode/scripts/
+: "${HARNESS_SOURCE:?Set HARNESS_SOURCE to the root of this Harness checkout}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+OPENCODE_CONFIG="$CONFIG_HOME/opencode"
+if [ "$CONFIG_HOME" = "$HOME/.config" ]; then
+  (
+    cd "$HARNESS_SOURCE"
+    mkdir -p ~/.config/opencode/plugins
+    cp opencode-plugin/index.mjs ~/.config/opencode/plugins/harness-enforcement.js
+  )
+else
+  mkdir -p "$OPENCODE_CONFIG/plugins"
+  cp "$HARNESS_SOURCE/opencode-plugin/index.mjs" "$OPENCODE_CONFIG/plugins/harness-enforcement.js"
+fi
+mkdir -p "$OPENCODE_CONFIG/harness-everything"
+cp -R "$HARNESS_SOURCE/plugins/harness-everything/." "$OPENCODE_CONFIG/harness-everything/"
 ```
+
+For an external project, set `HARNESS_PROJECT` to its root. This places the
+same entry and complete bundle below that project's `.opencode/` directory:
+
+<!-- opencode-install:project -->
+```bash
+: "${HARNESS_SOURCE:?Set HARNESS_SOURCE to the root of this Harness checkout}"
+: "${HARNESS_PROJECT:?Set HARNESS_PROJECT to the external project root}"
+OPENCODE_CONFIG="$HARNESS_PROJECT/.opencode"
+if [ "$HARNESS_PROJECT" = "$HARNESS_SOURCE" ]; then
+  (
+    cd "$HARNESS_SOURCE"
+    mkdir -p .opencode/plugins
+    cp opencode-plugin/index.mjs .opencode/plugins/harness-enforcement.js
+  )
+else
+  mkdir -p "$OPENCODE_CONFIG/plugins"
+  cp "$HARNESS_SOURCE/opencode-plugin/index.mjs" "$OPENCODE_CONFIG/plugins/harness-enforcement.js"
+fi
+mkdir -p "$OPENCODE_CONFIG/harness-everything"
+cp -R "$HARNESS_SOURCE/plugins/harness-everything/." "$OPENCODE_CONFIG/harness-everything/"
+```
+
+For the existing in-checkout project shortcut, set `HARNESS_PROJECT="$HARNESS_SOURCE"`
+and run the external-project block. OpenCode still loads the plugin from
+`.opencode/plugins/`, while the adjacent `harness-everything/` directory is the
+flat runtime bundle required by that installed entry.
 
 Restart OpenCode after copying so the plugin is discovered at startup.
 
@@ -121,10 +166,12 @@ for current V2 installs (the original extension A/B probe is preserved as
 historical evidence in
 [`benchmarks/results/live-host/opencode-2026-09-16/probe-control.md`](../benchmarks/results/live-host/opencode-2026-09-16/probe-control.md)).
 
-opencode auto-loads `.js`/`.ts` files dropped in those directories at startup -
+OpenCode auto-loads `.js`/`.ts` files dropped in those directories at startup -
 no `opencode.json` entry needed. Explicit local-file configuration and
 npm-package installation are separate installation surfaces and remain
-unverified.
+unverified. The command-replay mechanism test executes both recipes in isolated
+config and project directories and checks that the copied plugin resolves its
+flat bundle; this does not establish live-host installation support.
 
 ## Manual verification CLI
 
