@@ -1,6 +1,6 @@
 # OpenCode 2.4.1 — README install recipes, live (2026-12-13, #662)
 
-One coordinator run on macOS 26.6 (Darwin 25.6, arm64), OpenCode `2.4.1`, Node 24.22.1. Candidate: Harness `013066a6` (branch `fix/662-opencode-artifact-root`). The installed `harness-enforcement.js` sha256 `7b9041bf…78fc` equals `opencode-plugin/index.mjs` at that commit in every run.
+One coordinator run on macOS 26.6 (Darwin 25.6, arm64), OpenCode `2.4.1`, Node 24.22.1. Candidate: Harness `91ccae03` (branch `fix/662-opencode-artifact-root`). The installed `harness-enforcement.js` sha256 `af47da70…8465` equals `opencode-plugin/index.mjs` at that commit in every run. An earlier run on `013066a6` gave the same results; it was repeated because the entry changed afterwards.
 
 ## Method
 

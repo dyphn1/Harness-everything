@@ -1,10 +1,11 @@
-## d1
+## d1 (run d2, candidate 91ccae03)
 ### recipe
 recipe exit 0
 ### entry sha256 (installed, source)
-7b9041bfaa3d07501bbf29511febd140984066511b87ede12330f63aed7578fc  <RUN>/home/.config/opencode/plugins/harness-enforcement.js
-7b9041bfaa3d07501bbf29511febd140984066511b87ede12330f63aed7578fc  <HARNESS_SOURCE>/opencode-plugin/index.mjs
+af47da7090901df8b5ff232fb07b5e8d13eb9a12d7c576fb90a7c8949ff68465  <RUN>/home/.config/opencode/plugins/harness-enforcement.js
+af47da7090901df8b5ff232fb07b5e8d13eb9a12d7c576fb90a7c8949ff68465  <HARNESS_SOURCE>/opencode-plugin/index.mjs
 ### opencode run output
+I'll read the file first.
 Greeting
 run exit 0
 ### Harness lines in serve stderr
