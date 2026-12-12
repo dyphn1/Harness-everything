@@ -26,8 +26,8 @@
  */
 
 import { homedir } from "node:os"
-import { join, dirname, resolve, basename, relative, isAbsolute } from "node:path"
-import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, rmSync, realpathSync, readdirSync } from "node:fs"
+import { join, dirname, resolve, basename, relative, isAbsolute, sep } from "node:path"
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, rmSync, realpathSync, readdirSync, statSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
 import { createRequire } from "node:module"
@@ -39,26 +39,90 @@ const SESSION_LOOKUP_TIMEOUT_MS = 5000
 const requireFromPlugin = createRequire(import.meta.url)
 const PLUGIN_DIRECTORY = dirname(fileURLToPath(import.meta.url))
 
-function findHarnessRoot(start = PLUGIN_DIRECTORY) {
-  let directory = resolve(start)
-  for (let depth = 0; depth < 8; depth++) {
-    if (existsSync(join(directory, "skills", "workflow", "harness-everything", "scripts", "kernel-router.js"))
-      && existsSync(join(directory, "hooks", "scripts", "lib", "observations.js"))) return directory
-    const parent = dirname(directory)
-    if (parent === directory) break
-    directory = parent
+function boundedArtifactLocation() {
+  // The checked-in entry lives at <checkout>/opencode-plugin/index.mjs. An
+  // installed single-file entry lives in <config>/plugins/ beside the flat
+  // <config>/harness-everything bundle. These are the only supported probes.
+  const directoryName = basename(PLUGIN_DIRECTORY)
+  if (directoryName === "opencode-plugin") {
+    return { root: resolve(PLUGIN_DIRECTORY, ".."), kind: "source" }
+  }
+  if (directoryName === "plugins") {
+    return { root: resolve(PLUGIN_DIRECTORY, "../harness-everything"), kind: "flat" }
   }
   return null
 }
 
-const HARNESS_ROOT = findHarnessRoot()
-const STOP_GATE_FILE = join(HARNESS_ROOT || resolve(PLUGIN_DIRECTORY, ".."), "hooks", "scripts", "workflow-stop-gate.js")
-const OBSERVATIONS_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "observations.js")
-const ROUTER_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "skills", "workflow", "harness-everything", "scripts", "kernel-router.js")
-const LEDGER_MATCHER_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "ledger-match.js")
-const HARNESS_STATE_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "harness-state.js")
-const LOCAL_ERRORS_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "local-errors.js")
-const LOCAL_ERROR_SOURCE_FILE = HARNESS_ROOT && join(HARNESS_ROOT, "hooks", "scripts", "lib", "local-error-source.js")
+function isWithinArtifact(root, file) {
+  const rel = relative(root, file)
+  return rel === "" || (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`))
+}
+
+function unavailableRuntime(reason) {
+  return { kind: "unavailable", root: null, reason, paths: null }
+}
+
+function resolveRuntimeArtifact() {
+  const candidate = boundedArtifactLocation()
+  if (!candidate) return unavailableRuntime("runtime-location-unsupported")
+
+  let root
+  try { root = realpathSync(candidate.root) } catch { return unavailableRuntime("runtime-missing") }
+
+  // Bootstrap only from the resolver inside the entry-relative candidate.
+  // The resolver itself may not escape the artifact via a linked file.
+  const resolverPath = join(root, "scripts", "lib", "skill-root.js")
+  let resolverRealPath
+  try { resolverRealPath = realpathSync(resolverPath) } catch { return unavailableRuntime("runtime-resolver-missing") }
+  if (!isWithinArtifact(root, resolverRealPath)) return unavailableRuntime("runtime-invalid-resolver-boundary")
+
+  let resolver
+  try { resolver = requireFromPlugin(resolverRealPath) } catch { return unavailableRuntime("runtime-resolver-unloadable") }
+  if (typeof resolver?.classifyArtifactRoot !== "function") return unavailableRuntime("runtime-resolver-invalid")
+
+  let artifact
+  try { artifact = resolver.classifyArtifactRoot(root) } catch { return unavailableRuntime("runtime-invalid") }
+  if (!artifact) return unavailableRuntime("runtime-missing")
+  if (artifact.kind === "invalid" || artifact.kind !== candidate.kind) return unavailableRuntime("runtime-invalid")
+
+  const skillScripts = artifact.kind === "source"
+    ? join(root, "skills", "workflow", "harness-everything", "scripts")
+    : join(root, "skills", "harness-everything", "scripts")
+  const hookScripts = join(root, "hooks", "scripts")
+  const files = {
+    router: join(skillScripts, "kernel-router.js"),
+    stopGate: join(hookScripts, "workflow-stop-gate.js"),
+    observations: join(hookScripts, "lib", "observations.js"),
+    ledgerMatcher: join(hookScripts, "lib", "ledger-match.js"),
+    harnessState: join(hookScripts, "lib", "harness-state.js"),
+    localErrors: join(hookScripts, "lib", "local-errors.js"),
+    localErrorSource: join(hookScripts, "lib", "local-error-source.js"),
+  }
+  const paths = {}
+  for (const [name, file] of Object.entries(files)) {
+    let realFile
+    try { realFile = realpathSync(file) } catch { return unavailableRuntime(`runtime-incomplete-${name}`) }
+    if (!isWithinArtifact(root, realFile)) return unavailableRuntime(`runtime-invalid-${name}-boundary`)
+    try {
+      if (!existsSync(realFile) || !statSync(realFile).isFile()) {
+        return unavailableRuntime(`runtime-incomplete-${name}`)
+      }
+    } catch { return unavailableRuntime(`runtime-incomplete-${name}`) }
+    paths[name] = realFile
+  }
+
+  return { kind: artifact.kind, root, reason: null, paths }
+}
+
+const RUNTIME_RESOLUTION = resolveRuntimeArtifact()
+const HARNESS_ROOT = RUNTIME_RESOLUTION.root
+const STOP_GATE_FILE = RUNTIME_RESOLUTION.paths?.stopGate || null
+const OBSERVATIONS_FILE = RUNTIME_RESOLUTION.paths?.observations || null
+const ROUTER_FILE = RUNTIME_RESOLUTION.paths?.router || null
+const LEDGER_MATCHER_FILE = RUNTIME_RESOLUTION.paths?.ledgerMatcher || null
+const HARNESS_STATE_FILE = RUNTIME_RESOLUTION.paths?.harnessState || null
+const LOCAL_ERRORS_FILE = RUNTIME_RESOLUTION.paths?.localErrors || null
+const LOCAL_ERROR_SOURCE_FILE = RUNTIME_RESOLUTION.paths?.localErrorSource || null
 let observationsApi
 let ledgerMatcherApi
 let harnessStateApi
@@ -203,7 +267,7 @@ function harnessRuntime() {
 function runKernelRouter(payload, signal, unavailable) {
   if (signal?.aborted) return Promise.resolve(null)
   if (!ROUTER_FILE) {
-    unavailable("runtime-missing")
+    unavailable(RUNTIME_RESOLUTION.reason || "runtime-missing")
     return Promise.resolve(null)
   }
   return new Promise(resolveOutput => {
@@ -1039,7 +1103,9 @@ const createEnforcement = async ({ client, directory, signal }) => {
         }
       } finally {
         try {
-          if (!controller.signal.aborted) requireFromPlugin(STOP_GATE_FILE).decide({ session_id: activeSession, cwd: workspace, host_id: "opencode" })
+          if (!controller.signal.aborted && STOP_GATE_FILE) {
+            requireFromPlugin(STOP_GATE_FILE).decide({ session_id: activeSession, cwd: workspace, host_id: "opencode" })
+          }
         } catch { /* the optional Stop consumer must never block OpenCode idle */ }
         if (activeVerifications.get(activeSession) === controller) activeVerifications.delete(activeSession)
         finishVerification()
