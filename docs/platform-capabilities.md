@@ -303,9 +303,12 @@ copy the entry as `plugins/harness-enforcement.js` beside a complete flat
 the documented global and external-project command blocks in isolated
 directories, including the hidden bundle markers, then loads the copied plugin
 and checks that its router runs without an unavailable-runtime diagnostic. This
-is deterministic mechanism evidence for the documented placement; it is not a
-live OpenCode install trace. Global scope and external-project live installation
-remain unverified.
+is deterministic mechanism evidence for the documented placement. One live
+OpenCode `2.4.1` macOS run of both recipes in a clean HOME and external project
+([live trace](../benchmarks/results/live-host/opencode-2026-12-13-662-install/README.md))
+shows router invocation and session/observation persistence; other versions,
+OSes and npm-package install remain unverified, and user visibility of the
+degraded notice is not established.
 
 **Historical / unsupported V1 evidence:** retained evidence from the retired V1
 era documents project-scope `.js` loading and edit/verification state on

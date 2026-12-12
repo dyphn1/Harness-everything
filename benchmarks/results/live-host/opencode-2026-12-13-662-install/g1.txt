@@ -1,0 +1,24 @@
+## g1
+### recipe
+recipe exit 0
+### entry sha256 (installed, source)
+7b9041bfaa3d07501bbf29511febd140984066511b87ede12330f63aed7578fc  <RUN>/home/.config/opencode/plugins/harness-enforcement.js
+7b9041bfaa3d07501bbf29511febd140984066511b87ede12330f63aed7578fc  <HARNESS_SOURCE>/opencode-plugin/index.mjs
+### opencode run output
+Greeting
+
+<!-- harness-label {"v":1,"validity":"actionable","tier":"tier1","intents":["explain"],"workflow":null,"skills":[]} -->
+run exit 0
+### Harness lines in serve stderr
+(none)
+### router-unavailable count in host log
+0
+### plugin load line
+id=<RUN>/home/.config/opencode/plugins/harness-enforcement.js
+### state files under fresh HOME
+/.agents/harness-everything/workspaces/proj-3926376725bb/state/current-session
+/.agents/harness-everything/workspaces/proj-3926376725bb/state/sessions/ses_d94b396b8ffeg0atXVsVYc5opE/workflow-run.json
+/.agents/harness-everything/system-one/observations/observations-index.json
+/.agents/harness-everything/system-one/observations/sessions/f558273d5ecc8599df156ab2d7457326.json
+/.agents/harness-everything/system-one/observations/text/89a03aeae63ae4e35b205a2cf7c941967778eef2a9e96a48ea9bcd3cffd3b9a9.json
+/.agents/harness-everything/session-workspaces/d7c4b4ef5be0d44de276883caa586a3c6e812033d53dcb58af97ccb27b7d4907.json

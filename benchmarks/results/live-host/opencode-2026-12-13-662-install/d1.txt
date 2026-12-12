@@ -1,0 +1,16 @@
+## d1
+### recipe
+recipe exit 0
+### entry sha256 (installed, source)
+7b9041bfaa3d07501bbf29511febd140984066511b87ede12330f63aed7578fc  <RUN>/home/.config/opencode/plugins/harness-enforcement.js
+7b9041bfaa3d07501bbf29511febd140984066511b87ede12330f63aed7578fc  <HARNESS_SOURCE>/opencode-plugin/index.mjs
+### opencode run output
+Greeting
+run exit 0
+### Harness lines in serve stderr
+[Harness] OpenCode router-unavailable (runtime-incomplete-hookScripts; count=1)
+### router-unavailable count in host log
+0
+### plugin load line
+id=<RUN>/home/.config/opencode/plugins/harness-enforcement.js
+### state files under fresh HOME

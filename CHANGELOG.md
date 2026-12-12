@@ -570,6 +570,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **opencode:** the plugin resolves its runtime from one validated source or flat artifact beside the entry (shared `classifyArtifactRoot`, no cwd or ancestor fallback, escaping links rejected once at load), the README global and project recipes are repaired and replayed verbatim in tests, and an unavailable runtime is surfaced once per session instead of only in the server log (#662).
 * **tdd:** name the installed-skill quality-gate command (`node "<this-skill-dir>/scripts/quality-gate.js"`) and link the quality model, fixture and schemas; the repo npm alias stays a checkout convenience, and the gate is described as a semantic requirement, not an automatic hook (#663).
 * **agy:** honor documented Stop continuation guards and forced-invocation limits (#642).
 
