@@ -297,6 +297,16 @@ injection trace, ledger lessons, session create/delete reset, cancellation,
 and workspace mismatch handling remain mechanism evidence only; global scope,
 npm-package install, and untested host/version combinations remain unverified.
 
+The OpenCode install recipes in [`opencode-plugin/README.md`](../opencode-plugin/README.md)
+copy the entry as `plugins/harness-enforcement.js` beside a complete flat
+`harness-everything/` bundle. `ci/mechanism-662-install-recipe.test.js` executes
+the documented global and external-project command blocks in isolated
+directories, including the hidden bundle markers, then loads the copied plugin
+and checks that its router runs without an unavailable-runtime diagnostic. This
+is deterministic mechanism evidence for the documented placement; it is not a
+live OpenCode install trace. Global scope and external-project live installation
+remain unverified.
+
 **Historical / unsupported V1 evidence:** retained evidence from the retired V1
 era documents project-scope `.js` loading and edit/verification state on
 OpenCode 1.18.31 (macOS): [live-host evidence](../benchmarks/results/live-host/opencode-2026-09-16/README.md).
