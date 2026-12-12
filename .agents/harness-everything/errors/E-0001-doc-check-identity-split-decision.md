@@ -158,6 +158,19 @@ episodes:
         change: "Scorer reads the launcher's `overCap` (commit `07b55c44`)"
         review: coordinator
         result: "One cap decision is shared by launcher and scorer; episode closed."
+  - episode: 662-runtime-resolution-consumers
+    feature: "#662 OpenCode single-artifact runtime resolution (PR #670)"
+    date: 2026-12-13
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator verify:all on the integrated branch"
+        result: "The resolver decision (which artifact supplies router/hook/lib paths) is consumed by every OpenCode suite, but the 662a–f662u packets listed only the 662/397/2n/2p/30 suites. `mechanism-394-opencode-ledger-lesson` and `mechanism-496-opencode-capture` built partial fixture layouts that only worked because the old resolver borrowed files from an ancestor, and 496 also showed that two optional local-error modules were treated as required, disabling the router when absent."
+      - round: 1
+        change: "f662v, `eaee33e4`: fixtures copy the real flat artifact; local-error modules optional per the #496 fail-open contract"
+        review: "coordinator ran all 13 `ci/*opencode*` suites under canonical and alias TMPDIR; cold delta review r662v: no findings; verify:all 13/0"
+        result: "Closed by hosted CI run 49014688219 on PR #670 (all OSes + Node 22 floor green, merged). Lesson: a packet that changes a shared decision runs every consumer suite of that decision (here `ls ci | grep -i opencode`), not a hand-picked list."
 ---
 
 ## Cue
