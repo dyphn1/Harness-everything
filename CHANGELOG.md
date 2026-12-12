@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.15.1](https://github.com/dyphn1/Harness-everything/compare/v1.15.0...v1.15.1) (2026-12-12)
+
+### Bug Fixes
+
+* **tdd:** keep the skill entry within the waza token budget ([42ba896](https://github.com/dyphn1/Harness-everything/commit/42ba8961089d34114afd58bc984e7e9dbb0a6bfc)), closes [#663](https://github.com/dyphn1/Harness-everything/issues/663)
+* **tdd:** name the installed quality-gate command and its references ([5f959f0](https://github.com/dyphn1/Harness-everything/commit/5f959f0e37904fc4384896ff54e8c7f05a4d9714)), closes [#663](https://github.com/dyphn1/Harness-everything/issues/663)
+
 ## [1.15.0](https://github.com/dyphn1/Harness-everything/compare/v1.14.0...v1.15.0) (2026-12-08)
 
 ### Features
