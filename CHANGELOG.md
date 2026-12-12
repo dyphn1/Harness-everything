@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.15.2](https://github.com/dyphn1/Harness-everything/compare/v1.15.1...v1.15.2) (2026-12-12)
+
+### Bug Fixes
+
+* **router:** show step and obligation closeout hints in first-turn context ([114b27e](https://github.com/dyphn1/Harness-everything/commit/114b27edddac9d4e69eaf3c96ee5029560daf166)), closes [#664](https://github.com/dyphn1/Harness-everything/issues/664)
+* **workflow:** accept <command> --help for every workflow-disposition subcommand ([79ef649](https://github.com/dyphn1/Harness-everything/commit/79ef649dc5d1aa5644f5a059e133dad11d3fe02f)), closes [#664](https://github.com/dyphn1/Harness-everything/issues/664)
+* **workflow:** derive disposition-dependent help flags from the validators ([3e72750](https://github.com/dyphn1/Harness-everything/commit/3e72750703a225be50a4400a328ec412819c8f92)), closes [#664](https://github.com/dyphn1/Harness-everything/issues/664)
+
 ## [1.15.1](https://github.com/dyphn1/Harness-everything/compare/v1.15.0...v1.15.1) (2026-12-12)
 
 ### Bug Fixes
