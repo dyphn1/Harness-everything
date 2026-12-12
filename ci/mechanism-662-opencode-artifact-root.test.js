@@ -26,10 +26,13 @@ let outsideDirectoryReads = 0;
 const originalReaddirSync = fs.readdirSync;
 fs.readdirSync = function (directory, ...args) {
   const value = String(directory).replace(/\\/g, '/');
-  const artifactRoot = process.env.PROBE_ARTIFACT_ROOT.replace(/\\/g, '/');
-  const outsideRoot = process.env.PROBE_OUTSIDE_DIR.replace(/\\/g, '/');
-  if (value.startsWith(artifactRoot + '/')) artifactDirectoryReads += 1;
-  if (outsideRoot && value.startsWith(outsideRoot)) outsideDirectoryReads += 1;
+  const artifactRoot = fs.realpathSync(process.env.PROBE_ARTIFACT_ROOT).replace(/\\/g, '/');
+  let outsideRoot = process.env.PROBE_OUTSIDE_DIR.replace(/\\/g, '/');
+  try { if (outsideRoot) outsideRoot = fs.realpathSync(process.env.PROBE_OUTSIDE_DIR).replace(/\\/g, '/'); } catch {}
+  let canonicalValue = value;
+  try { canonicalValue = fs.realpathSync(directory).replace(/\\/g, '/'); } catch {}
+  if (canonicalValue.startsWith(artifactRoot + '/')) artifactDirectoryReads += 1;
+  if (outsideRoot && (canonicalValue === outsideRoot || canonicalValue.startsWith(outsideRoot + '/'))) outsideDirectoryReads += 1;
   return originalReaddirSync.call(this, directory, ...args);
 };
 syncBuiltinESMExports();
@@ -181,13 +184,13 @@ function flatFixture(name, { routerText = 'router-flat', routerSource, omitRoute
   return { parent: actualParent, artifactRoot, pluginFile };
 }
 
-function runProbe(label, fixture, { stopGate = false, expectStopGate = false, cwd, outsideDir, scanTiming = false } = {}) {
+function runProbe(label, fixture, { stopGate = false, expectStopGate = false, cwd, outsideDir, scanTiming = false, preserveSymlinks = false } = {}) {
   const workspace = path.join(tempRoot, `${label}-workspace`);
   const home = path.join(tempRoot, `${label}-home`);
   fs.mkdirSync(workspace, { recursive: true });
   fs.mkdirSync(home, { recursive: true });
   const marker = path.join(tempRoot, `${label}-stop-gate-loaded`);
-  const result = spawnSync(process.execPath, [driverFile], {
+  const result = spawnSync(process.execPath, [...(preserveSymlinks ? ['--preserve-symlinks'] : []), driverFile], {
     cwd: cwd || workspace,
     encoding: 'utf8',
     timeout: 20000,
@@ -211,6 +214,22 @@ function runProbe(label, fixture, { stopGate = false, expectStopGate = false, cw
   return JSON.parse(output);
 }
 
+function symlinkedAncestorFixture(name, { escape = false } = {}) {
+  const fixture = flatFixture(name, { parentDecoy: false });
+  const linkedParent = path.join(tempRoot, `${name}-ancestor-link`);
+  fs.symlinkSync(fixture.parent, linkedParent, process.platform === 'win32' ? 'junction' : 'dir');
+  fixture.artifactRoot = path.join(linkedParent, 'harness-everything');
+  fixture.pluginFile = path.join(linkedParent, 'plugins', 'harness-enforcement.js');
+
+  if (escape) {
+    const library = path.join(fixture.artifactRoot, 'scripts', 'lib');
+    const outsideLibrary = path.join(tempRoot, `${name}-outside-library`);
+    fs.renameSync(library, outsideLibrary);
+    fs.symlinkSync(outsideLibrary, library, process.platform === 'win32' ? 'junction' : 'dir');
+  }
+  return fixture;
+}
+
 try {
   const source = sourceFixture('source-checkout', 'router-source');
   const sourceResult = runProbe('source-checkout', source, { stopGate: true, expectStopGate: true, scanTiming: true });
@@ -231,6 +250,30 @@ try {
     'flat runtime directories must not be rescanned for a later prompt');
   assert.match(flatResult.diagnostics.join('\n'), /artifact-link-scan-ms=[\d.]+ kind=flat/,
     'flat scan timing should be available for measurement');
+
+  const symlinkedAncestor = symlinkedAncestorFixture('symlinked-ancestor');
+  const symlinkedAncestorResult = runProbe('symlinked-ancestor', symlinkedAncestor, {
+    scanTiming: true,
+    preserveSymlinks: true,
+  });
+  assert.match(symlinkedAncestorResult.routerText, /router-flat/,
+    'a valid flat artifact beneath a symlinked ancestor must still load its router');
+  assert.ok(symlinkedAncestorResult.artifactDirectoryReadsAtEntryLoad > 0,
+    'runtime directories beneath a symlinked ancestor should be scanned at entry load');
+  assert.match(symlinkedAncestorResult.diagnostics.join('\n'), /artifact-link-scan-ms=[\d.]+ kind=flat/,
+    'the successful symlinked-ancestor load should report its completed link scan');
+
+  const symlinkedEscape = symlinkedAncestorFixture('symlinked-ancestor-escape', { escape: true });
+  const symlinkedEscapeResult = runProbe('symlinked-ancestor-escape', symlinkedEscape, {
+    outsideDir: path.join(tempRoot, 'symlinked-ancestor-escape-outside-library'),
+    preserveSymlinks: true,
+  });
+  assert.doesNotMatch(symlinkedEscapeResult.routerText, /router-flat|router-decoy/,
+    'an escaping runtime link must be rejected beneath a symlinked ancestor');
+  assert.equal(symlinkedEscapeResult.outsideDirectoryReads, 0,
+    'an escaping runtime link beneath a symlinked ancestor must not be enumerated');
+  assert.match(symlinkedEscapeResult.warnings.join('\n'), /runtime-invalid-.*boundary/,
+    'an escaping runtime link beneath a symlinked ancestor should expose its boundary reason');
 
   const missing = flatFixture('missing-router', { omitRouter: true });
   const missingResult = runProbe('missing-router', missing, { stopGate: true, cwd: missing.parent });
