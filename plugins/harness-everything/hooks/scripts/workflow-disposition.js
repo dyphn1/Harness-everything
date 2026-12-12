@@ -23,6 +23,11 @@ const updateStep = (...args) => workflowObligations().updateStep(...args);
 const activeStepSnapshot = (...args) => workflowObligations().activeStepSnapshot(...args);
 
 const ALLOWED_ESCAPE_REASONS = new Set(['workflow-uncovered-scope', 'host-capability-unavailable']);
+const ALLOWED_DISPOSITIONS = Object.freeze({
+  obligation: new Set(['pass', 'escaped', 'blocked']),
+  binding: new Set(['loaded', 'not-needed', 'unavailable']),
+  step: new Set(['pass', 'blocked']),
+});
 
 function parseArgs(argv) {
   const args = { command: argv[0] };
@@ -41,11 +46,85 @@ function parseArgs(argv) {
   return args;
 }
 
-function usage() {
-  return `Usage: workflow-disposition.js <${[...WORKFLOW_CONTROLLER_COMMANDS].join('|')}> --session-id <id> [--requirements-json <json> --strategy <strategy> --obligation-id <id> --step-id <id> --binding-id <id> --disposition <pass|blocked|escaped|loaded|not-needed|unavailable> --reason-code <reason> --scope <scope> --evidence <evidence>]`;
+const SELECTABLE_STRATEGIES = new Set(['direct-single', 'iterative-single', 'fable-staged', 'fable-parallel', 'fable-multi-agent-workspace']);
+
+const COMMAND_HELP = {
+  plan: {
+    usage: 'plan --requirements-json <json> --strategy <strategy> --evidence <text> [--session-id <id>]',
+    required: '--requirements-json, --strategy, --evidence',
+    example: `plan --session-id <session-id> --requirements-json '[{"id":"req-fix","stepType":"behavior-change","summary":"Fix behavior","acceptance":"behavior is fixed"},{"id":"req-verify","stepType":"verification","summary":"Verify behavior","acceptance":"verification passes"}]' --strategy iterative-single --evidence "requirements and workflow choice are explicit"`,
+  },
+  start: {
+    usage: 'start [--session-id <id>]', required: 'none',
+    example: 'start --session-id <session-id>',
+  },
+  revision: {
+    usage: 'revision [--session-id <id>]', required: 'none',
+    example: 'revision --session-id <session-id>',
+  },
+  obligation: {
+    usage: 'obligation --obligation-id <id> --disposition <pass|blocked|escaped> --evidence <text> [--reason-code <reason>] [--scope <scope>] [--session-id <id>]',
+    required: '--obligation-id, --disposition, --evidence',
+    example: 'obligation --session-id <session-id> --obligation-id execute --disposition pass --evidence <evidence>',
+  },
+  binding: {
+    usage: 'binding --step-id <id> --binding-id <id> --disposition <loaded|not-needed|unavailable> --evidence <text> [--reason-code <reason>] [--session-id <id>]',
+    required: '--step-id, --binding-id, --disposition, --evidence',
+    example: 'binding --session-id <session-id> --step-id req-fix --binding-id tdd --disposition loaded --evidence <evidence>',
+  },
+  'stage-binding': {
+    usage: 'stage-binding --stage-id <id> --binding-id <id> --disposition <loaded|not-needed|unavailable> --evidence <text> [--reason-code <reason>] [--session-id <id>]',
+    required: '--stage-id, --binding-id, --disposition, --evidence',
+    example: 'stage-binding --session-id <session-id> --stage-id implement --binding-id tdd --disposition loaded --evidence <evidence>',
+  },
+  step: {
+    usage: 'step --step-id <id> --disposition <pass|blocked> --evidence <text> [--reason-code <reason>] [--session-id <id>]',
+    required: '--step-id, --disposition, --evidence',
+    example: 'step --session-id <session-id> --step-id req-fix --disposition pass --evidence <evidence>',
+  },
+  escape: {
+    usage: 'escape --stage-id <id> --reason-code <workflow-uncovered-scope|host-capability-unavailable> --scope <scope> --evidence <text> [--session-id <id>]',
+    required: '--stage-id, --reason-code, --scope, --evidence',
+    example: 'escape --session-id <session-id> --stage-id implement --reason-code workflow-uncovered-scope --scope <scope> --evidence <evidence>',
+  },
+  block: {
+    usage: 'block --evidence <text> [--session-id <id>]', required: '--evidence',
+    example: 'block --session-id <session-id> --evidence <reason>',
+  },
+};
+
+function dispositionText(command) {
+  const values = ALLOWED_DISPOSITIONS[command];
+  return values ? [...values].join('|') : null;
 }
 
-const SELECTABLE_STRATEGIES = new Set(['direct-single', 'iterative-single', 'fable-staged', 'fable-parallel', 'fable-multi-agent-workspace']);
+function commandUsage(command) {
+  const help = COMMAND_HELP[command];
+  const lines = [
+    `Usage: workflow-disposition.js ${help.usage}`,
+    `Required flags: ${help.required}`,
+    'Optional flag: --session-id <id> (defaults to the current Harness session)',
+  ];
+  const dispositions = dispositionText(command);
+  if (dispositions) lines.push(`Allowed --disposition: ${dispositions}`);
+  if (command === 'plan') lines.push(`Allowed --strategy: ${[...SELECTABLE_STRATEGIES].join('|')}`);
+  if (command === 'escape') lines.push(`Allowed --reason-code: ${[...ALLOWED_ESCAPE_REASONS].join('|')}`);
+  lines.push(`Example: workflow-disposition.js ${help.example}`);
+  return lines.join('\n');
+}
+
+function usage() {
+  const commands = [...WORKFLOW_CONTROLLER_COMMANDS].map(command => `  ${command}\n    ${COMMAND_HELP[command].usage}`).join('\n');
+  return [
+    'Usage: workflow-disposition.js <command> [flags]',
+    'Commands:',
+    commands,
+    'Close out completed work:',
+    '  step --session-id <session-id> --step-id <step-id> --disposition pass --evidence <completion evidence>',
+    '  obligation --session-id <session-id> --obligation-id <obligation-id> --disposition pass --evidence <completion evidence>',
+    'Use "workflow-disposition.js <command> --help" for required flags, allowed values, and a minimal example.',
+  ].join('\n');
+}
 
 function routerContract() {
   return require(coreScript('router-contract.js'));
@@ -110,7 +189,7 @@ function stageBindingDisposition(context, args) {
   if (context.workflow.state !== 'running') throw new Error('start the selected Fable workflow before resolving stage bindings');
   const match = matchingRun(context);
   if (!match || !match.run.stageIds.includes(args.stageId)) throw new Error('--stage-id must name a stage in the correlated active run');
-  if (!['loaded', 'not-needed', 'unavailable'].includes(args.disposition)) throw new Error('--disposition must be loaded, not-needed, or unavailable');
+  if (!ALLOWED_DISPOSITIONS.binding.has(args.disposition)) throw new Error('--disposition must be loaded, not-needed, or unavailable');
   const evidence = String(args.evidence || '').trim();
   if (!evidence) throw new Error('--evidence is required for every binding disposition');
   const active = consumer().activeStageBindings(match.runRoot, context.workflow.escapes);
@@ -179,11 +258,16 @@ function activatePlan(workflow, plan) {
 function main() {
   // The step-type registry loads lazily through the wrappers above, only for commands that
   // consume typed obligations; the top-level handler turns a load failure into one semantic line.
-  if (process.argv[2] === '--help' || process.argv[2] === '-h') {
+  const argv = process.argv.slice(2);
+  if (argv.length === 1 && ['--help', '-h'].includes(argv[0])) {
     process.stdout.write(usage() + '\n');
     return;
   }
-  const args = parseArgs(process.argv.slice(2));
+  if (argv.length === 2 && WORKFLOW_CONTROLLER_COMMANDS.has(argv[0]) && ['--help', '-h'].includes(argv[1])) {
+    process.stdout.write(commandUsage(argv[0]) + '\n');
+    return;
+  }
+  const args = parseArgs(argv);
   if (!WORKFLOW_CONTROLLER_COMMANDS.has(args.command)) throw new Error(usage());
   const sessionId = args.sessionId || readCurrentSession(getWorkspaceRoot());
   if (!sessionId) throw new Error('no active Harness session; pass --session-id explicitly');
