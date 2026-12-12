@@ -12,6 +12,18 @@ In a full scored report, every requirement declares exactly one `testProfile`: `
 
 Start from user/source acceptance and the selected workflow. Decide whether a full scored report is explicitly required before RED: an explicit user, source, or workflow requirement makes scoring required; otherwise put `Full scored report — N/A because <reason>` in the existing acceptance/evidence text or stage `passCondition`, and attach the correlated check evidence. Do not add a disposition field or advisory scoring route. This report N/A does not change acceptance, remove a required binding, or make a required check optional. If scoring is selected, all applicable checks must pass and the score must be 100%.
 
+### Evidence disposition
+
+Use these terms in the existing evidence and acceptance prose; they do not add gate statuses or schema fields:
+
+- **Verified:** every required acceptance condition and gate passed for the stated scope. Name that scope and any residual behavior that remains unchecked.
+- **Failed:** an executed required check or regression falsified its acceptance condition. Preserve the failing case and output as the blocking evidence.
+- **Unchecked:** required evidence is missing, unrun, or prevented by setup failure. A setup failure is not a behavioral RED and cannot support verified completion.
+
+A required gate that is absent or unrun, or any failing required check or regression, precludes verified PASS. Preserve the blocking reason and its evidence; do not weaken the requirement or change an assertion to make a failing result pass. A changed assertion does not establish recovery for the original case. Only a passing rerun of the same case with the same criterion and assertion can support recovery, and only when every other applicable obligation also passes.
+
+Keep the gate's check statuses at its existing `PASS`, `FAIL`, `SKIPPED`, or reasoned `N/A` values. A reason that the full scored report is not applicable belongs in the existing acceptance/evidence prose; it is not a new gate status and does not mark any required check as passed.
+
 | Case | Sufficient evidence and obligation |
 | --- | --- |
 | Simple behavior: a given input changes one specified output from old value to new value | A focused RED → GREEN check suffices only if it exercises and demonstrates the entire acceptance condition. The full scored report may be reasoned N/A; any explicit source/user requirement still controls. |

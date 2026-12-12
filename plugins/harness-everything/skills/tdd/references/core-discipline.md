@@ -31,6 +31,12 @@ Examples and selection cases are in the [quality model](quality-model.md).
 **Evidence Assertion (Law of Evidence Assertion - 證據斷言定律)**:
 During each TDD phase (RED, GREEN, REFACTOR), you MUST present actual terminal test execution logs showing the exact test failure or pass. Claiming progress or success based on "assumed" passes is strictly PROHIBITED; you must assert outcomes with hard, objective evidence.
 
+Acceptance criteria and required bindings are semantic obligations. Lifecycle hooks may observe them and issue reminders, but reminders do not generally block ordinary tools or Stop; claim runtime enforcement only for a tested mechanism that actually blocks that action. A missing reminder or state record does not make a semantic requirement optional.
+
+Before calling a result RED, resolve its test dependencies and fixtures. A meaningful RED is a failure of the assertion for the intended missing or incorrect behavior; an unrelated setup failure is UNCHECKED, not RED. GREEN reruns the identical assertion for the same criterion and input, with relevant regression evidence. If the assertion changes, the original RED/GREEN pair no longer demonstrates recovery.
+
+For completion summaries, distinguish verified evidence from failed and unchecked evidence. A missing required gate, an unrun check, setup failure, or failing required check/regression precludes verified completion. Preserve the blocking reason and its evidence. A completed repair is supported only when the same case passes under the same assertion and all other required obligations pass.
+
 ### 1. RED (Write a Failing Test)
 - **Action**: Before implementing the requested feature or Bug fix, write the corresponding Unit Test or Integration Test in the test folder.
 - **Validation**: Run the test to **ensure the test fails** (this proves the test actually covers unimplemented functionality, rather than being a fake test).
