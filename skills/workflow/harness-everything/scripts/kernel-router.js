@@ -252,6 +252,12 @@ function run(raw) {
       console.log('   - Replace <step-type-id> with a registered type you choose explicitly; mixed docs+code work uses separate doc-change and behavior-change steps; keep the verification step.');
       console.log('   - Record plan: node "' + controller + '" plan --session-id "' + persisted.sessionId + '" --requirements-json "[{\\"id\\":\\"req-1\\",\\"stepType\\":\\"<step-type-id>\\",\\"summary\\":\\"...\\",\\"acceptance\\":\\"...\\"},{\\"id\\":\\"req-verify\\",\\"stepType\\":\\"verification\\",\\"summary\\":\\"...\\",\\"acceptance\\":\\"...\\"}]" --strategy "' + plan.strategy + '" --evidence "<why this workflow fits>"');
     }
+    if (!String(plan.strategy || '').startsWith('fable-')) {
+      console.log('   - With the controller above, use IDs from plan/start and pass completed work with evidence:');
+      console.log('   - node "<controller>" step --session-id "<session-id>" --step-id "<step-id>" --disposition pass --evidence "<completion evidence>"');
+      console.log('   - node "<controller>" obligation --session-id "<session-id>" --obligation-id "<obligation-id>" --disposition pass --evidence "<completion evidence>"');
+      console.log('   - Command flags and examples: node "<controller>" <cmd> --help');
+    }
     console.log('   - Enter selected workflow after planning: node "' + controller + '" start --session-id "' + persisted.sessionId + '"');
     console.log('   - Escape one declared stage: node "' + controller + '" escape --session-id "' + persisted.sessionId + '" --stage-id "<id>" --reason-code workflow-uncovered-scope --scope "<uncovered scope>" --evidence "<evidence>"');
   } else {

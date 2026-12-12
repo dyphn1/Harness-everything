@@ -570,6 +570,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **workflow:** every `workflow-disposition` subcommand accepts `--help`/`-h` with its required flags (including disposition-dependent ones) and a valid example, without touching session state; the first-turn router context shows step and obligation closeout hints, omitted for Fable plans (#664).
 * **tdd:** name the installed-skill quality-gate command (`node "<this-skill-dir>/scripts/quality-gate.js"`) and link the quality model, fixture and schemas; the repo npm alias stays a checkout convenience, and the gate is described as a semantic requirement, not an automatic hook (#663).
 * **agy:** honor documented Stop continuation guards and forced-invocation limits (#642).
 

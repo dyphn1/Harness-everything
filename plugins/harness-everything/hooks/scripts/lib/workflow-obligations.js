@@ -9,7 +9,27 @@ const OBLIGATION_SCHEMA_VERSION = 1;
 const OBLIGATION_FILE = 'workflow-obligations.json';
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const ALLOWED_ESCAPE_REASONS = new Set(['workflow-uncovered-scope', 'host-capability-unavailable']);
+const CONDITIONAL_DISPOSITION_REQUIREMENTS = Object.freeze({
+  obligation: Object.freeze({
+    blocked: Object.freeze(['reasonCode']),
+    escaped: Object.freeze(['reasonCode', 'scope']),
+  }),
+  step: Object.freeze({
+    blocked: Object.freeze(['reasonCode']),
+  }),
+});
 const STEP_TYPE_REGISTRY_FILE = path.join(__dirname, 'step-types.json');
+
+function requiredDispositionOptions(command, disposition) {
+  return CONDITIONAL_DISPOSITION_REQUIREMENTS[command]?.[disposition] || [];
+}
+
+function conditionalDispositionRequirements(command) {
+  return Object.entries(CONDITIONAL_DISPOSITION_REQUIREMENTS[command] || {}).map(([disposition, options]) => ({
+    disposition,
+    flags: options.map(option => `--${option.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`),
+  }));
+}
 
 function validateStepTypeRegistry(registry) {
   const errors = [];
@@ -600,10 +620,15 @@ function updateObligation(context, obligationId, disposition, options = {}) {
   const scope = String(options.scope || '').trim() || null;
   if (disposition === 'escaped') {
     if (!obligation.escapable) throw new Error('this obligation cannot be escaped');
-    if (!ALLOWED_ESCAPE_REASONS.has(reasonCode)) throw new Error('escaped obligations require workflow-uncovered-scope or host-capability-unavailable');
-    if (!scope) throw new Error('--scope is required when escaping an obligation');
+    const requiredOptions = requiredDispositionOptions('obligation', disposition);
+    if (requiredOptions.includes('reasonCode') && !ALLOWED_ESCAPE_REASONS.has(reasonCode)) {
+      throw new Error('escaped obligations require workflow-uncovered-scope or host-capability-unavailable');
+    }
+    if (requiredOptions.includes('scope') && !scope) throw new Error('--scope is required when escaping an obligation');
   }
-  if (disposition === 'blocked' && !reasonCode) throw new Error('--reason-code is required when blocking an obligation');
+  if (requiredDispositionOptions('obligation', disposition).includes('reasonCode') && !reasonCode) {
+    throw new Error('--reason-code is required when blocking an obligation');
+  }
   obligation.status = disposition;
   obligation.evidence = evidence;
   obligation.reasonCode = reasonCode;
@@ -714,7 +739,9 @@ function updateStep(context, stepId, disposition, options = {}) {
   const evidence = String(options.evidence || '').trim();
   if (!evidence) throw new Error('--evidence is required for every step disposition');
   const reasonCode = String(options.reasonCode || '').trim() || null;
-  if (disposition === 'blocked' && !reasonCode) throw new Error('--reason-code is required when blocking a step');
+  if (requiredDispositionOptions('step', disposition).includes('reasonCode') && !reasonCode) {
+    throw new Error('--reason-code is required when blocking a step');
+  }
   if (disposition === 'pass') {
     refreshLoadedBindings(loaded.set, context.root);
     const unresolvedRequired = step.requiredBindings.filter(binding => binding.status !== 'loaded');
@@ -774,6 +801,7 @@ function unresolvedObligations(context) {
 module.exports = {
   OBLIGATION_FILE,
   ALLOWED_ESCAPE_REASONS,
+  conditionalDispositionRequirements,
   loadStepTypeRegistry,
   stepTypeIds,
   validateStepTypeRegistry,

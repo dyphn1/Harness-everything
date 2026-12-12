@@ -849,6 +849,35 @@ const initialRetainedRoute = withInheritedSystemOneLive(() => spawnSync(process.
 check(initialRetainedRoute.status === 0, 'retained workflow fixture routes successfully');
 check(!initialRetainedRoute.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'), 'retained kernel route ignores inherited live mode');
 check(initialRetainedRoute.stdout.includes('PLANNING STEP: decompose → compose'), 'new selected workflow exposes its planning step');
+check(initialRetainedRoute.stdout.includes(`step --session-id "<session-id>" --step-id "<step-id>" --disposition pass --evidence "<completion evidence>"`) &&
+  initialRetainedRoute.stdout.includes(`obligation --session-id "<session-id>" --obligation-id "<obligation-id>" --disposition pass --evidence "<completion evidence>"`),
+  'first-turn context shows evidence-bearing step and obligation closeout examples with quoted placeholders');
+check(initialRetainedRoute.stdout.includes('With the controller above, use IDs from plan/start') && initialRetainedRoute.stdout.includes('<cmd> --help'),
+  'first-turn closeout hint points to real plan/start IDs and concise command help');
+const closeoutHint = initialRetainedRoute.stdout.split('\n')
+  .filter(line => /With the controller above|step --session-id "<session-id>"|obligation --session-id "<session-id>"|Command flags and examples:/.test(line))
+  .join('\n');
+const closeoutHintBytes = Buffer.byteLength(closeoutHint, 'utf8');
+check(closeoutHintBytes <= 700, `first-turn closeout hint stays compact (${closeoutHintBytes} bytes)`);
+console.log(`  INFO first-turn closeout hint: ${closeoutHintBytes} bytes`);
+
+const fableStateHome = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-router-first-turn-fable-'));
+const firstTurnFable = spawnSync(process.execPath, [kernelRouter], {
+  cwd: ROOT,
+  encoding: 'utf8',
+  input: JSON.stringify({
+    session_id: 'router-first-turn-fable',
+    cwd: ROOT,
+    hook_event_name: 'UserPromptSubmit',
+    prompt: 'Use Fable mode to coordinate a repository-wide refactor with dependent stages.',
+  }),
+  env: { HARNESS_STATE_HOME: fableStateHome, HARNESS_WORKSPACE_ROOT: ROOT },
+});
+check(firstTurnFable.status === 0 && firstTurnFable.stdout.includes('"strategy":"fable-staged"'),
+  'first-turn Fable fixture selects the staged topology');
+check(!firstTurnFable.stdout.includes('obligation --session-id'),
+  'first-turn Fable context omits the unsupported generic obligation command');
+fs.rmSync(fableStateHome, { recursive: true, force: true });
 
 const sessionPathResult = spawnSync(process.execPath, ['-e', "const s=require('./hooks/scripts/lib/harness-state');process.stdout.write(s.getSessionDir(process.env.HARNESS_WORKSPACE_ROOT, process.env.TEST_SESSION_ID, {session_id:process.env.TEST_SESSION_ID,cwd:process.env.HARNESS_WORKSPACE_ROOT}))"], {
   cwd: ROOT,
@@ -875,6 +904,8 @@ check(startCommand.status === 0 && startedRetained.activeStep?.id === 'req-revie
 check(startedRetained.activeStepCommands?.resolveBinding.includes('--step-id "req-review"') &&
   startedRetained.activeStepCommands?.passStep.includes('--step-id "req-review"'),
   'start returns concrete active binding and step disposition commands');
+check(startedRetained.obligations?.some(item => item.id === 'execute') && startedRetained.obligations?.some(item => item.id === 'verify'),
+  'start returns the applicable aggregate obligation IDs');
 const reviewCommand = spawnSync(process.execPath, [retainedController, 'step', '--session-id', retainedSession,
   '--step-id', 'req-review', '--disposition', 'pass', '--evidence', 'the affected behavior and request were reviewed'], {
   cwd: ROOT, encoding: 'utf8', env: retainedEnv,
@@ -905,6 +936,35 @@ check(!hostNotification.stdout.includes('ROUTER WORKFLOW PLAN (JSON)') && !hostN
 check(retainedBeforeNotification.workflow === fs.readFileSync(retainedWorkflowPath, 'utf8') &&
   retainedBeforeNotification.obligations === fs.readFileSync(retainedObligationsPath, 'utf8'),
   'host notification does not replace or advance workflow state');
+
+function passActiveStep(stepPayload) {
+  const active = stepPayload.activeStep;
+  if (!active) return { status: 0, stdout: '' };
+  for (const binding of [...(active.requiredBindings || []), ...(active.optionalBindings || [])]) {
+    const disposition = binding.required === false ? 'not-needed' : 'loaded';
+    const resolved = spawnSync(process.execPath, [retainedController, 'binding', '--session-id', retainedSession,
+      '--step-id', active.id, '--binding-id', binding.id, '--disposition', disposition,
+      '--evidence', `loaded active-step binding ${binding.id}`], {
+      cwd: ROOT, encoding: 'utf8', env: retainedEnv,
+    });
+    if (resolved.status !== 0) return resolved;
+  }
+  return spawnSync(process.execPath, [retainedController, 'step', '--session-id', retainedSession,
+    '--step-id', active.id, '--disposition', 'pass', '--evidence', `completed step ${active.id}`], {
+    cwd: ROOT, encoding: 'utf8', env: retainedEnv,
+  });
+}
+const behaviorStep = passActiveStep(JSON.parse(reviewCommand.stdout || '{}'));
+check(behaviorStep.status === 0, 'substituted first-turn step example passes after resolving required bindings');
+const verifyStep = passActiveStep(JSON.parse(behaviorStep.stdout || '{}'));
+check(verifyStep.status === 0, 'verification step passes with its applicable bindings resolved');
+for (const obligation of startedRetained.obligations.filter(item => ['execute', 'verify'].includes(item.id))) {
+  const result = spawnSync(process.execPath, [retainedController, 'obligation', '--session-id', retainedSession,
+    '--obligation-id', obligation.id, '--disposition', 'pass', '--evidence', `completed ${obligation.id} steps with evidence`], {
+    cwd: ROOT, encoding: 'utf8', env: retainedEnv,
+  });
+  check(result.status === 0, `substituted first-turn obligation example passes for ${obligation.id}`);
+}
 fs.rmSync(retainedStateHome, { recursive: true, force: true });
 
 for (const schemaPath of [
