@@ -43,6 +43,13 @@ const commands = {
   obligation: {
     flags: ['--obligation-id', '--disposition', '--evidence'],
     dispositions: ['pass', 'blocked', 'escaped'],
+    conditionalRequirements: [
+      ['blocked', ['--reason-code']],
+      ['escaped', ['--reason-code', '--scope']],
+    ],
+    allowedConditionalReasons: {
+      escaped: ['workflow-uncovered-scope', 'host-capability-unavailable'],
+    },
     example: 'obligation --session-id <session-id> --obligation-id execute --disposition pass --evidence <evidence>',
   },
   binding: {
@@ -58,6 +65,7 @@ const commands = {
   step: {
     flags: ['--step-id', '--disposition', '--evidence'],
     dispositions: ['pass', 'blocked'],
+    conditionalRequirements: [['blocked', ['--reason-code']]],
     example: 'step --session-id <session-id> --step-id req-fix --disposition pass --evidence <evidence>',
   },
   escape: {
@@ -134,6 +142,32 @@ function setupOrdinarySession(sessionId) {
   assert.strictEqual(result.status, 0, `ordinary fixture workflow routes: ${result.stderr}`);
 }
 
+function setupRunningOrdinarySession(sessionId) {
+  setupOrdinarySession(sessionId);
+  const requirements = JSON.stringify([
+    { id: 'req-fix', stepType: 'behavior-change', summary: 'Fix behavior', acceptance: 'behavior is fixed' },
+    { id: 'req-verify', stepType: 'verification', summary: 'Verify behavior', acceptance: 'verification passes' },
+  ]);
+  const plan = run(controller, [
+    'plan', '--session-id', sessionId, '--requirements-json', requirements,
+    '--strategy', 'iterative-single', '--evidence', 'requirements and workflow choice are explicit',
+  ]);
+  assert.strictEqual(plan.status, 0, `ordinary fixture plan succeeds: ${plan.stderr}`);
+  const start = run(controller, ['start', '--session-id', sessionId]);
+  assert.strictEqual(start.status, 0, `ordinary fixture start succeeds: ${start.stderr}`);
+  return JSON.parse(start.stdout);
+}
+
+function dispositionCall(sessionId, command, obligationId, disposition, options = {}) {
+  const args = [command, '--session-id', sessionId];
+  if (command === 'step') args.push('--step-id', options.stepId || 'req-fix');
+  else args.push('--obligation-id', obligationId);
+  args.push('--disposition', disposition, '--evidence', 'fixture evidence');
+  if (options.reasonCode !== undefined) args.push('--reason-code', options.reasonCode);
+  if (options.scope !== undefined) args.push('--scope', options.scope);
+  return run(controller, args);
+}
+
 try {
   for (const [command, detail] of Object.entries(commands)) {
     for (const flag of ['--help', '-h']) {
@@ -146,6 +180,18 @@ try {
       for (const requiredFlag of detail.flags) assert.ok(result.stdout.includes(requiredFlag), `${command} help names ${requiredFlag}`);
       if (detail.dispositions.length) {
         for (const disposition of detail.dispositions) assert.ok(result.stdout.includes(disposition), `${command} help lists ${disposition}`);
+      }
+      for (const [disposition, requiredFlags] of detail.conditionalRequirements || []) {
+        assert.ok(
+          result.stdout.includes(`When --disposition ${disposition}: required ${requiredFlags.join(', ')}`),
+          `${command} help lists the flags required for ${disposition}`,
+        );
+      }
+      for (const [disposition, reasons] of Object.entries(detail.allowedConditionalReasons || {})) {
+        assert.ok(
+          result.stdout.includes(`Allowed --reason-code for ${disposition}: ${reasons.join('|')}`),
+          `${command} help lists the allowed reasons for ${disposition}`,
+        );
       }
       assert.ok(result.stdout.includes(`Example: workflow-disposition.js ${detail.example}`), `${command} help includes its minimal example`);
       assert.deepStrictEqual(stateSnapshot(), before, `${command} ${flag} does not read or mutate session state`);
@@ -162,6 +208,66 @@ try {
   assert.strictEqual(unknownHelp.status, 2, 'unknown command help remains an error');
   const malformed = run(controller, ['step', '--session-id']);
   assert.strictEqual(malformed.status, 2, 'malformed real invocation remains an error');
+
+  const missingStepReason = 'workflow-help-step-missing-reason';
+  setupRunningOrdinarySession(missingStepReason);
+  const stepBlockedMissingReason = dispositionCall(missingStepReason, 'step', null, 'blocked');
+  assert.notStrictEqual(stepBlockedMissingReason.status, 0, 'blocked step rejects a missing reason-code');
+  assert.match(stepBlockedMissingReason.stderr, /--reason-code is required when blocking a step/);
+
+  const missingObligationReason = 'workflow-help-obligation-missing-reason';
+  setupRunningOrdinarySession(missingObligationReason);
+  const obligationBlockedMissingReason = dispositionCall(missingObligationReason, 'obligation', 'execute', 'blocked');
+  assert.notStrictEqual(obligationBlockedMissingReason.status, 0, 'blocked obligation rejects a missing reason-code');
+  assert.match(obligationBlockedMissingReason.stderr, /--reason-code is required when blocking an obligation/);
+
+  const missingEscapeReason = 'workflow-help-escape-missing-reason';
+  setupRunningOrdinarySession(missingEscapeReason);
+  const obligationEscapedMissingReason = dispositionCall(missingEscapeReason, 'obligation', 'execute', 'escaped', {
+    scope: 'an unrelated optional task',
+  });
+  assert.notStrictEqual(obligationEscapedMissingReason.status, 0, 'escaped obligation rejects a missing reason-code');
+
+  const missingEscapeScope = 'workflow-help-escape-missing-scope';
+  setupRunningOrdinarySession(missingEscapeScope);
+  const obligationEscapedMissingScope = dispositionCall(missingEscapeScope, 'obligation', 'execute', 'escaped', {
+    reasonCode: 'workflow-uncovered-scope',
+  });
+  assert.notStrictEqual(obligationEscapedMissingScope.status, 0, 'escaped obligation rejects a missing scope');
+  assert.match(obligationEscapedMissingScope.stderr, /--scope is required when escaping an obligation/);
+
+  const invalidEscapeReason = 'workflow-help-escape-invalid-reason';
+  setupRunningOrdinarySession(invalidEscapeReason);
+  const obligationEscapedInvalidReason = dispositionCall(invalidEscapeReason, 'obligation', 'execute', 'escaped', {
+    reasonCode: 'routine-work', scope: 'an unrelated optional task',
+  });
+  assert.notStrictEqual(obligationEscapedInvalidReason.status, 0, 'escaped obligation rejects an unallowed reason-code');
+  assert.match(obligationEscapedInvalidReason.stderr, /escaped obligations require workflow-uncovered-scope or host-capability-unavailable/);
+
+  const verifyEscape = 'workflow-help-verify-escape';
+  setupRunningOrdinarySession(verifyEscape);
+  const obligationVerifyEscaped = dispositionCall(verifyEscape, 'obligation', 'verify', 'escaped', {
+    reasonCode: 'host-capability-unavailable', scope: 'verification is unavailable',
+  });
+  assert.notStrictEqual(obligationVerifyEscaped.status, 0, 'verification obligation cannot be escaped');
+  assert.match(obligationVerifyEscaped.stderr, /this obligation cannot be escaped/);
+
+  const blockedStepControl = 'workflow-help-step-blocked-control';
+  setupRunningOrdinarySession(blockedStepControl);
+  const stepBlocked = dispositionCall(blockedStepControl, 'step', null, 'blocked', { reasonCode: 'test-blocker' });
+  assert.strictEqual(stepBlocked.status, 0, `blocked step accepts its required reason-code: ${stepBlocked.stderr}`);
+
+  const blockedObligationControl = 'workflow-help-obligation-blocked-control';
+  setupRunningOrdinarySession(blockedObligationControl);
+  const obligationBlocked = dispositionCall(blockedObligationControl, 'obligation', 'execute', 'blocked', { reasonCode: 'test-blocker' });
+  assert.strictEqual(obligationBlocked.status, 0, `blocked obligation accepts its required reason-code: ${obligationBlocked.stderr}`);
+
+  const escapedControl = 'workflow-help-obligation-escaped-control';
+  setupRunningOrdinarySession(escapedControl);
+  const obligationEscaped = dispositionCall(escapedControl, 'obligation', 'execute', 'escaped', {
+    reasonCode: 'host-capability-unavailable', scope: 'host integration is unavailable',
+  });
+  assert.strictEqual(obligationEscaped.status, 0, `escapable execution obligation accepts valid escape fields: ${obligationEscaped.stderr}`);
 
   const sessionId = 'workflow-help-examples';
   setupOrdinarySession(sessionId);

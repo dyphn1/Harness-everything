@@ -22,7 +22,6 @@ const updateBinding = (...args) => workflowObligations().updateBinding(...args);
 const updateStep = (...args) => workflowObligations().updateStep(...args);
 const activeStepSnapshot = (...args) => workflowObligations().activeStepSnapshot(...args);
 
-const ALLOWED_ESCAPE_REASONS = new Set(['workflow-uncovered-scope', 'host-capability-unavailable']);
 const ALLOWED_DISPOSITIONS = Object.freeze({
   obligation: new Set(['pass', 'escaped', 'blocked']),
   binding: new Set(['loaded', 'not-needed', 'unavailable']),
@@ -108,7 +107,15 @@ function commandUsage(command) {
   const dispositions = dispositionText(command);
   if (dispositions) lines.push(`Allowed --disposition: ${dispositions}`);
   if (command === 'plan') lines.push(`Allowed --strategy: ${[...SELECTABLE_STRATEGIES].join('|')}`);
-  if (command === 'escape') lines.push(`Allowed --reason-code: ${[...ALLOWED_ESCAPE_REASONS].join('|')}`);
+  for (const requirement of workflowObligations().conditionalDispositionRequirements(command)) {
+    lines.push(`When --disposition ${requirement.disposition}: required ${requirement.flags.join(', ')}`);
+  }
+  if (command === 'obligation') {
+    lines.push(`Allowed --reason-code for escaped: ${[...workflowObligations().ALLOWED_ESCAPE_REASONS].join('|')}`);
+  }
+  if (command === 'escape') {
+    lines.push(`Allowed --reason-code: ${[...workflowObligations().ALLOWED_ESCAPE_REASONS].join('|')}`);
+  }
   lines.push(`Example: workflow-disposition.js ${help.example}`);
   return lines.join('\n');
 }
@@ -411,7 +418,7 @@ function main() {
   } else if (args.command === 'revision') {
     console.error('[Workflow Reminder] Revision requested; no hard revision budget is enforced.');
   } else if (args.command === 'escape') {
-    if (!ALLOWED_ESCAPE_REASONS.has(args.reasonCode)) throw new Error('generic simple/routine/already-clear reasons are intentionally rejected');
+    if (!workflowObligations().ALLOWED_ESCAPE_REASONS.has(args.reasonCode)) throw new Error('generic simple/routine/already-clear reasons are intentionally rejected');
     if (!args.scope?.trim()) throw new Error('--scope is required');
     if (!args.evidence?.trim()) throw new Error('--evidence is required');
     const match = matchingRun(context);
