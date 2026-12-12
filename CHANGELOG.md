@@ -570,6 +570,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **tdd:** select proof from the acceptance contract: `tdd` stays required for behaviour changes, an unnecessary full scored report is marked N/A with a reason, a focused RED→GREEN flip suffices only when it covers the whole condition, and finite or provable conditions are verified in full; adds four short templates (simple fix, security boundary, integration, docs-only) (#663).
 * **tdd:** name the installed-skill quality-gate command (`node "<this-skill-dir>/scripts/quality-gate.js"`) and link the quality model, fixture and schemas; the repo npm alias stays a checkout convenience, and the gate is described as a semantic requirement, not an automatic hook (#663).
 * **agy:** honor documented Stop continuation guards and forced-invocation limits (#642).
 
