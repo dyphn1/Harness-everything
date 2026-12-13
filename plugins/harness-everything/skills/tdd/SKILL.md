@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: "Drive Standard Tasks (Tier 2) with Test-Driven Development (RED/GREEN/REFACTOR) backed by terminal test evidence. USE FOR: \"implement a feature test-first\", \"fix a bug with a regression test\", \"refactor safely under tests\". DO NOT USE FOR: \"macro planning or scaffolding\", \"docs-only work with no testable logic\"."
+description: "Drive behavior changes and behavior-preserving refactors with Test-Driven Development (RED/GREEN/REFACTOR) backed by terminal test evidence. USE FOR: \"implement a feature test-first\", \"fix a bug with a regression test\", \"refactor safely under tests\". DO NOT USE FOR: \"macro planning or scaffolding\", \"docs-only work with no testable logic\"."
 license: Apache-2.0
 metadata:
   author: Miya Daniel
@@ -15,25 +15,24 @@ metadata:
 
 | Component | Specification |
 | :--- | :--- |
-| **Trigger / Input** | Tier 2 feature, bugfix, or behavior-preserving refactor. |
-| **Expected Output** | RED/GREEN logs and a profile-tagged quality report. |
+| **Trigger / Input** | Behavior-change step (ordinary or Fable) or behavior-preserving refactor. |
+| **Expected Output** | RED/GREEN or baseline/post-refactor evidence; scored report when required. |
 | **State Mutations** | Tests, implementation, TODO state, and optional report JSON. |
-| **Verification** | When scored evidence is required, every applicable condition must pass the quality gate. A semantic acceptance requirement, not an automatically invoked completion hook. |
+| **Verification** | A semantic acceptance requirement, not an automatically invoked completion hook. If scoring is not required, record “Full scored report — N/A because …” in existing acceptance/evidence text; bindings/checks remain. |
 
 ## USE FOR:
-- implementing behavior test-first
-- bug regression tests
-- safe refactors under tests
+- behavior changes and regression fixes
 
 ## DO NOT USE FOR:
-- macro planning or scaffolding
-- docs-only or non-testable work
+- macro planning or docs-only work without testable behavior
 
 ## Route the Behavior
 
-Load `<this-skill-dir>/references/core-discipline.md` and `<this-skill-dir>/references/quality-model.md`, then only the unit or integration guide needed. Keep their applicability rules separate.
+Evidence before RED and N/A detail: see core-discipline.md / quality-model.md below.
 
-Gate: `node "<this-skill-dir>/scripts/quality-gate.js" <evidence.json>` (evidence template and schemas: quality model). In the Harness checkout, `npm run tdd:quality` is an alias.
+Load `<this-skill-dir>/references/core-discipline.md` and `<this-skill-dir>/references/quality-model.md`, then only the needed unit/integration guide. Keep their applicability rules separate.
+
+Scored-report gate (when required): `node "<this-skill-dir>/scripts/quality-gate.js" <evidence.json>` (schemas: quality model; `npm run tdd:quality` in checkout). Skip JSON/gate if report is N/A.
 
 Deep dive: <this-skill-dir>/references/core-discipline.md
 
