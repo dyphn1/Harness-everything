@@ -6,21 +6,26 @@ Follow the decision matrix below when conducting TDD:
 
 ```mermaid
 flowchart TD
-    Start[Trigger: Tier 2 Feature / Bugfix Task] --> Red[1. RED: Write Failing Unit/Integration Test]
+    Start["Trigger: Behavior-Change Step or Behavior-Preserving Refactor"] --> Kind{Change Kind}
+    Kind -- Behavior-Preserving Refactor --> BaseGreen["Record Baseline GREEN & Invariant Tests"] --> Refactor
+    Kind -- Missing / Incorrect Behavior --> Red["1. RED: Write Failing Unit/Integration Test"]
     Red --> TestRunner{Run Project Test Runner}
 
-    TestRunner -- Tests Fail as Expected --> Green[2. GREEN: Write Minimal Code to Pass]
-    TestRunner -- Tests Unexpectedly Pass --> FixTest[Fix Test Logic / Assertions] --> Red
+    TestRunner -- Setup / Fixture Error --> FixSetup["Fix Setup / Fixture (UNCHECKED, not RED)"] --> Red
+    TestRunner -- Fails on Intended Assertion --> Green["2. GREEN: Write Minimal Code to Pass"]
+    TestRunner -- Passes Immediately --> PassReason{Why Did It Pass?}
+    PassReason -- Invalid Test / Assertion --> FixTest["Fix Test Logic / Assertions"] --> Red
+    PassReason -- Acceptance Already Holds --> Reassess["Record Baseline GREEN & Reassess Mutation Need"]
 
-    Green --> CheckPass{Re-run Test Runner}
-    CheckPass -- Tests Pass --> Refactor[3. REFACTOR: Clean Code & Verify Alignments]
-    CheckPass -- New evidence changes diagnosis --> ZoomOut[Optionally reassess with zoom-out]
+    Green --> CheckPass{Re-run Identical Assertion & Regressions}
+    CheckPass -- Tests Pass --> Refactor["3. REFACTOR: Clean Code & Verify Alignments"]
+    CheckPass -- New evidence changes diagnosis --> ZoomOut["Optionally reassess with zoom-out"]
 
-    Refactor --> VerifyFinal[Re-run Tests & Mark Todo Complete]
-    VerifyFinal --> Done[TDD Cycle Complete]
+    Refactor --> VerifyFinal["Re-run Regression / Invariant Tests & Mark Todo Complete"]
+    VerifyFinal --> Done["TDD Cycle Complete"]
 ```
 
-When this skill is loaded, you MUST suppress the urge to write implementation code directly, and strictly follow these three phases.
+When this skill is loaded for missing or incorrect behavior, you MUST suppress the urge to write implementation code directly and follow RED → GREEN → REFACTOR. For a behavior-preserving refactor, verify baseline GREEN first, then refactor under regression and invariant tests without inventing a behavioral RED.
 
 Select evidence against the authoritative acceptance before RED. Acceptance says what must be true; evidence shows whether it is true; templates and tactics suggest how to obtain that evidence. A focused RED → GREEN flip is sufficient only when it demonstrates the whole simple condition. If the condition is mechanically decidable (a specified output, invariant, schema, or finite case set), verify the complete condition by full case coverage or proof, even for a small change. Never replace an objective requirement with a subjective judgment or treat a passing finite suite as proof beyond its stated scope.
 
@@ -55,10 +60,11 @@ Before calling a result RED, resolve its test dependencies and fixtures. A meani
 
 For completion summaries, distinguish verified evidence from failed and unchecked evidence. A missing required gate, an unrun check, setup failure, or failing required check/regression precludes verified completion. Preserve the blocking reason and its evidence. A completed repair is supported only when the same case passes under the same assertion and all other required obligations pass.
 
-### 1. RED (Write a Failing Test)
-- **Action**: Before implementing the requested feature or Bug fix, write the corresponding Unit Test or Integration Test in the test folder.
-- **Validation**: Run the test to **ensure the test fails** (this proves the test actually covers unimplemented functionality, rather than being a fake test).
-- **Note**: If the test passes immediately, it means your test is wrong or the Bug doesn't actually exist. You must fix the test.
+### 1. RED (Write a Failing Test — for Missing or Incorrect Behavior)
+- **Action**: Before implementing the requested feature or bug fix, write the corresponding Unit Test or Integration Test in the test folder and resolve any setup/fixture issues (a setup error is `UNCHECKED`, not RED).
+- **Validation**: Run the test to **ensure it fails on the intended assertion** (proving the test covers an actual unmet behavior, rather than a fake test or setup failure).
+- **If the test passes immediately**: Do not alter assertions merely to manufacture RED. First check whether the test or fixture is invalid — if so, fix it and re-run RED. If the test is independently valid and acceptance already holds (e.g., an already-fixed bug), record baseline GREEN and reassess whether any mutation is needed.
+- **Behavior-preserving refactor**: Do not invent a synthetic behavioral RED; record baseline GREEN before refactoring and post-change regression/invariant evidence afterward.
 
 ### 2. GREEN (Implement Minimal Code to Pass Test)
 - **Action**: Switch to the implementation code and write the "minimum amount of code just enough to pass the test". Do not over-engineer or consider future extensibility at this stage.

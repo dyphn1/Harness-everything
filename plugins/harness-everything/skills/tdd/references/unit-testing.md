@@ -2,7 +2,9 @@
 
 Use `testProfile: "unit"` when the behavior remains inside one process and has no real filesystem, database, network, queue, subprocess, or service boundary.
 
-## Required evidence
+## Profile evidence (mandatory on scored path; contract-derived guide when report is N/A)
+
+On the **full scored-report path**, every applicable class below must be declared and scored at 100% (with reasoned N/A for inapplicable classes). On the **unscored (report N/A) path**, use these items to guide contract-derived evidence without creating JSON or running the scoring gate — mandatory acceptance criteria and complete finite/boundary coverage still apply, while test helpers, layout, and mocking tactics remain optional:
 
 - Derive expected behavior from the exact authoritative section, or record `INFERRED` and its basis.
 - Cover every supported and rejected equivalence partition exposed by the unit.
@@ -10,9 +12,9 @@ Use `testProfile: "unit"` when the behavior remains inside one process and has n
 - Assert output value, type, schema/shape, required and prohibited fields, and absence of side effects where applicable.
 - Test each declared error type/code/message and cleanup guarantee; mark a whole dimension N/A only when the unit has no such contract.
 - Cover malformed, unknown, extra, unsupported, out-of-range, duplicate, and wrong-type inputs only where the unit accepts that input class. Record reasoned N/A for the rest.
-- Mark integration determinism N/A with a reason. Ordinary repeatability remains the project test runner's responsibility.
+- Mark integration determinism N/A with a reason (on the scored path). Ordinary repeatability remains the project test runner's responsibility.
 
-Test observable behavior through the public interface. Use [tests guidance](../guides/tests.md) and [mocking guidance](../guides/mocking.md); isolate external boundaries instead of selecting this profile for code that actually crosses them.
+Test observable behavior through the public interface. Use [tests guidance](../guides/tests.md) and [mocking guidance](../guides/mocking.md) as optional tactics; isolate external boundaries instead of selecting this profile for code that actually crosses them.
 
 ## Example: contained runtime artifact (illustrative adaptation)
 

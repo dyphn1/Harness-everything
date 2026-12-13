@@ -46,6 +46,21 @@ When one task needs both profiles, split it into separate requirement records so
 
 ## Workflow
 
+Choose one path before RED based on whether a full scored report is explicitly required:
+
+### Unscored path (full scored report N/A)
+
+Use this path when no user, source, or workflow requirement asks for a full scored report. Do not create evidence JSON or invoke `quality-gate.js`.
+
+1. Keep the required `tdd` and verification bindings in place; record `Full scored report — N/A because <reason>` in existing acceptance/evidence text or the stage `passCondition`.
+2. Derive observable acceptance criteria from the authoritative source (or record `INFERRED` with its basis), and cover every required condition in full — including complete finite case sets, boundaries, invariants, schemas, and relevant regressions.
+3. For missing/incorrect behavior, record meaningful RED then identical-case GREEN. For integration behavior, run identical input in clean equivalent state at least twice and compare observable outputs and side effects.
+4. Distinguish **Verified**, **Failed**, and **Unchecked** in the existing evidence text, naming verified scope and residual limits. Any missing finite case, unrun required check, setup failure, or failing regression precludes verified completion.
+
+### Full scored-report path (when explicitly required)
+
+Use this path (and the schema, scoring, and gate self-check sections below) only when a user, source, or workflow explicitly requires a full scored report:
+
 1. Give every source requirement a stable `requirementId`, select its `testProfile`, and record the exact source path and section.
 2. Use that profile to declare each applicable equivalence partition, field check, error path, and unexpected-input class before implementation.
 3. RED: execute the source-backed tests and retain their evidence location.
@@ -61,7 +76,7 @@ Exit `0` is PASS, `1` is a valid FAIL report, and `2` is malformed input or CLI 
 
 Replace `<this-skill-dir>`, `<evidence.json>`, and `<report.json>` with paths for the installed TDD skill, your evidence, and the report. The `npm run tdd:quality -- ...` alias is available only from the Harness repository checkout; an installed skill has no project-level alias by default.
 
-## Common evidence dimensions
+## Common evidence dimensions (scored-report schema; guide for unscored path)
 
 | Dimension | Declarations and evidence |
 | --- | --- |
@@ -74,9 +89,9 @@ Replace `<this-skill-dir>`, `<evidence.json>`, and `<report.json>` with paths fo
 | Determinism | At least two matching runs with identical input and complete output/side-effect records |
 | Source traceability | Every source has an exact path/section, or is explicitly `INFERRED` with a basis |
 
-For an applicable dimension, every fixed class must appear. The selected profile decides applicability. Mark an inapplicable dimension or check `N/A` with a written reason; omission is a schema/gate failure. Skipped and flaky tests remain visible and fail the gate.
+For an applicable dimension on the full scored-report path, every fixed class must appear; the selected profile decides applicability, and an inapplicable dimension or check must be marked `N/A` with a written reason (omission is a schema/gate failure). On the unscored path, use these dimensions as a checklist for contract-derived evidence without manufacturing JSON entries. On both paths, skipped and flaky tests remain visible and preclude verified PASS.
 
-## Scoring and mandatory gates
+## Scoring and mandatory gates (full scored-report path)
 
 The evaluator derives raw counts and percentages from individual checks; evidence cannot supply or override an aggregate score.
 
@@ -90,13 +105,15 @@ Canonical weights are positive 0.15, negative 0.15, input 0.15, output 0.15, err
 
 A report passes only at 100% and when every applicable dimension executed, every source is traced, no mismatch/conflict exists, input/output/error checks are complete, integration ran at least twice with equivalent normalized results, and no skipped/flaky test exists. `SOURCE_DEFECT` is reported independently and does not excuse `NON_CONFORMANT`.
 
-## Agent self-check
+## Agent self-check (full scored-report path only)
+
+When the full scored-report path is not selected, skip this JSON gate self-check and verify completion against the unscored path above.
 
 1. Copy `<this-skill-dir>/fixtures/pass-evidence.json` and select `unit` or `integration` per requirement.
 2. Replace fixture checks with real case IDs and test evidence; use explicit reasoned N/A instead of deleting inapplicable classes.
 3. Run `node "<this-skill-dir>/scripts/quality-gate.js" <evidence.json> --output <report.json>`. From the Harness repository checkout, `npm run tdd:quality -- <evidence.json> --output <report.json>` is an equivalent alias.
 4. Inspect each requirement score, dimension percentage, mandatory gate, skip/N/A list, and structural error.
-5. Accept the tests only when exit code is 0, every requirement and aggregate result is `PASS`, and every score is 100. Exit 1 means valid but inadequate evidence; exit 2 means the input cannot be evaluated.
+5. On the scored path, accept the tests only when exit code is 0, every requirement and aggregate result is `PASS`, and every score is 100. Exit 1 means valid but inadequate evidence; exit 2 means the input cannot be evaluated.
 
 ## Deterministic comparison
 

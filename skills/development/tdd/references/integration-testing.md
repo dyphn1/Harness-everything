@@ -2,7 +2,9 @@
 
 Use `testProfile: "integration"` when behavior crosses a process, filesystem, database, network, queue, subprocess, or service boundary.
 
-## Required evidence
+## Profile evidence (mandatory on scored path; contract-derived guide when report is N/A)
+
+On the **full scored-report path**, every applicable class below (including repeated-run determinism, which cannot be N/A) must be declared and scored at 100%. On the **unscored (report N/A) path**, use these items to guide contract-derived evidence without creating JSON or running the scoring gate — mandatory acceptance criteria, connected boundary checks, and repeated-run determinism from clean equivalent state still apply, while setup and command-order tactics remain optional:
 
 - Derive every expectation from the exact authoritative section, or record `INFERRED` and its basis.
 - Exercise positive and negative boundary contracts, complete request/input validation, response/output schema and values, declared errors, cleanup/rollback, and applicable malformed or unsupported inputs.
@@ -10,7 +12,7 @@ Use `testProfile: "integration"` when behavior crosses a process, filesystem, da
 - Compare exit status, error category, output, created/changed/deleted files, persistent state, events, logs, and external calls. Preserve specified ordering.
 - Treat every mismatch as failure. Normalize only an `output.*` or `sideEffects.*` field whose variability is explicitly permitted by a cited authoritative section.
 
-Use the narrowest real boundary that proves the contract. Do not replace the boundary with a mock and still call the result integration evidence. See [interface design](../guides/interface-design.md) and [deep-module guidance](../guides/deep-modules.md).
+Use the narrowest real boundary that proves the contract. Do not replace the boundary with a mock and still call the result integration evidence. See [interface design](../guides/interface-design.md) and [deep-module guidance](../guides/deep-modules.md) as optional design tactics.
 
 ## Worked example: install and exercise a plugin (illustrative adaptation)
 
