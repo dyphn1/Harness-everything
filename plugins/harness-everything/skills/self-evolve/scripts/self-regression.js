@@ -143,6 +143,7 @@ runNode('self-evolve closed loop phase 1-3', path.join(projectRoot, 'ci', 'self-
 runNode('phase 5 pre-action gate', path.join(projectRoot, 'ci', 'action-gate.test.js'));
 runNode('phase 5 platform evidence boundary', path.join(projectRoot, 'ci', 'action-gate-platform-doc.test.js'));
 runNode('cross-agent telemetry', path.join(projectRoot, 'ci', 'telemetry.test.js'));
+runNode('cross-agent usage console (#676)', path.join(projectRoot, 'ci', 'usage-console.test.js'));
 runNode('contract integrity phase 1', path.join(projectRoot, 'ci', 'contract-integrity.test.js'));
 runNode('issue #99 runtime correctness', path.join(projectRoot, 'ci', 'issue99-runtime.test.js'));
 
