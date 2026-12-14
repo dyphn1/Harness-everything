@@ -282,7 +282,7 @@ function tableNames(db) {
 
 const blobText = v => (typeof v === 'string' ? v : Buffer.from(v || []).toString('utf8'));
 
-function scanOpencodeDb(file, ctx, seenParts, servers) {
+function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
   const DatabaseSync = loadSqlite();
   if (!DatabaseSync) return { error: 'node:sqlite unavailable (Node >= 22.13 needed)' };
   let db;
@@ -300,7 +300,7 @@ function scanOpencodeDb(file, ctx, seenParts, servers) {
       for (const r of db.prepare(sql).iterate(since, Math.floor(since / 1000))) {
         rows++;
         let part;
-        try { part = JSON.parse(blobText(r.data)); } catch (_) { continue; }
+        try { part = JSON.parse(blobText(r.data)); } catch (_) { if (iss) iss.add('malformed database row'); continue; }
         if (!part || part.type !== 'tool') continue;
         // A store migrated from JSON to SQLite can keep both copies: count each part once.
         const id = r.id || part.id;
@@ -315,7 +315,7 @@ function scanOpencodeDb(file, ctx, seenParts, servers) {
       for (const r of db.prepare(sql).iterate(since, Math.floor(since / 1000))) {
         rows++;
         let payload;
-        try { payload = JSON.parse(blobText(r.data)); } catch (_) { continue; }
+        try { payload = JSON.parse(blobText(r.data)); } catch (_) { if (iss) iss.add('malformed database row'); continue; }
         const date = ctx.day(Number(r.t));
         if (!ctx.inWindow(date) || !Array.isArray(payload && payload.content)) continue;
         for (const c of payload.content) {
@@ -342,7 +342,7 @@ function scanOpencode(dataDir, ctx, configDir) {
     if (!ABSENT.has(err && err.code)) iss.add(`unreadable directory (${code(err)})`);
   }
   for (const name of dbs) {
-    const r = scanOpencodeDb(path.join(dataDir, name), ctx, seenParts, servers);
+    const r = scanOpencodeDb(path.join(dataDir, name), ctx, seenParts, servers, iss);
     result.databases++;
     if (r.error) iss.add(r.error);
   }

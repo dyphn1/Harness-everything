@@ -450,6 +450,21 @@ function main() {
     check(sc.state === 'partial' && sc.hosts.opencode.state === 'partial' && sc.hosts.opencode.errors.includes('unsupported database layout') && sc.hosts.claude.state === 'ok',
       'a valid OpenCode database with an unrelated table is partial, not ok', JSON.stringify(sc.hosts.opencode));
     fs.rmSync(ocDir, { recursive: true, force: true });
+    // A supported layout with one corrupt payload: the valid row still counts, and the scan is partial.
+    fs.mkdirSync(ocDir, { recursive: true });
+    const db2 = new DatabaseSync(path.join(ocDir, 'opencode.db'));
+    db2.exec('CREATE TABLE message (id TEXT, time_created INTEGER); CREATE TABLE part (id TEXT, message_id TEXT, data TEXT)');
+    db2.prepare('INSERT INTO message VALUES (?, ?)').run('m1', Date.parse(`${TODAY}T07:00:00.000Z`));
+    const scanDb = () => scanSessions(ioHome, '2026-11-15', TODAY, dayUtc, { codexHome: path.join(ioHome, '.codex'), opencodeDir: ocDir, opencodeConfigDir: path.join(ioHome, 'no-config') });
+    db2.prepare('INSERT INTO part VALUES (?, ?, ?)').run('p1', 'm1', JSON.stringify({ type: 'tool', tool: 'skill', state: { input: { name: 'db-skill' } } }));
+    sc = scanDb();
+    check(sc.hosts.opencode.state === 'ok' && sc.state === 'complete', 'a clean supported OpenCode database is complete', JSON.stringify(sc.hosts.opencode));
+    db2.prepare('INSERT INTO part VALUES (?, ?, ?)').run('p2', 'm1', '{"type":"tool",');
+    sc = scanDb();
+    check(sc.hosts.opencode.state === 'partial' && sc.hosts.opencode.errors.includes('malformed database row') && sc.skills.some(r => r.provider === 'opencode' && r.name === 'db-skill'),
+      'a corrupt payload in a supported OpenCode database is partial and the valid row still counts', JSON.stringify(sc.hosts.opencode));
+    db2.close();
+    fs.rmSync(ocDir, { recursive: true, force: true });
   } else {
     console.log('  SKIP node:sqlite unavailable: unrelated-table check');
   }
