@@ -45,20 +45,26 @@ npm run usage:report               # writes usage-report.md, usage-summary.json 
 
 | Option | Script | Meaning |
 | --- | --- | --- |
-| `--days N` | collect | Window size, default 30 |
-| `--device LABEL` | collect | Snapshot name; default `host-<sha8(hostname)>` |
-| `--timezone TZ` | collect | Day boundaries; also passed to codeburn |
+| `--out DIR` | collect, aggregate | Where snapshots (collect) or the report files (aggregate) go; default `$HARNESS_USAGE_DIR`, else `~/.agents/harness-everything/usage` |
+| `--in DIR` | aggregate | Folder whose `snapshots/` are merged; same default as `--out` |
+| `--days N` | collect | Window size 1..400, default 30 |
+| `--device LABEL` | collect | Snapshot name; default `$HARNESS_USAGE_DEVICE`, else `host-<sha8>` of this machine's OS id |
+| `--timezone TZ` | collect | IANA timezone for day boundaries, also passed to codeburn; default `$TZ`, else the system timezone |
 | `--codeburn CMD` | collect | e.g. `"npx -y codeburn@0.9.28"` when not installed globally |
 | `--codeburn-json FILE` | collect | Use a saved `codeburn export -f json` file |
 | `--no-scan` | collect | Skip the skill/MCP session scan |
-| `--check` | collect | Also run `codeburn report --format json` for the same window and record whether totals match (cost within 0.5%, calls and tokens exact). Every overview field (cost, calls, input, output, cacheRead, cacheWrite) must be present: a missing field is unverified, and a report that is missing, unreadable or not JSON is not a match either |
+| `--check` | collect | Also run `codeburn report --format json` for the same window and record whether totals match (cost within 0.5% or $0.01, whichever is larger, so rounding never fails it; calls and tokens exact). Every overview field (cost, calls, input, output, cacheRead, cacheWrite) must be present: a missing field is unverified, and a report that is missing, unreadable or not JSON is not a match either |
 | `--codeburn-report-json FILE` | collect | Use a saved `codeburn report --format json` file for `--check` |
-| `--home DIR` | collect | Read agent sessions under another home folder |
+| `--home DIR` | collect | Read agent sessions under another home folder only (`CODEX_HOME` and `OPENCODE_*` are ignored then). It also counts as another machine, so a label your normal runs use stops with exit 4: use it with its own `--device` |
 | `--force` | collect | Take over a device label another machine wrote |
+| `--today YYYY-MM-DD` | collect | Last day of the window instead of today (for tests and back-fills) |
 | `--no-html` | aggregate | Skip `usage-dashboard.html` |
 | `--today YYYY-MM-DD` | aggregate | Anchor for today / 7d / 30d, shown as a historical view; default the current date in the snapshots' timezone |
+| `--top N` | aggregate | Rows in each top list (skills, MCP tools, other tools), 1..1000, default 10 |
 
-Exit codes: `0` ok, `2` bad option, `3` codeburn missing or failed, `4` another machine already writes this device label (pass `--force` to take it over), `5` `--check` found a mismatch, `6` the codeburn export is not in a supported format (`codeburn.export.v3` with a `records[]` array whose rows carry a timestamp, provider, model, token counts and cost).
+Environment: `HARNESS_USAGE_DIR` (folder), `HARNESS_USAGE_DEVICE` (label), `HARNESS_CODEBURN` (same as `--codeburn`), `CODEX_HOME`, `OPENCODE_DATA_DIR`, `OPENCODE_CONFIG_DIR` (where those agents keep their data). A bad date, an unknown timezone or an option without a value exits 2.
+
+Exit codes: `0` ok, `2` bad option, `3` codeburn missing or failed, `4` another machine already writes this device label (pass `--force` to take it over), `5` `--check` found a mismatch, `6` the codeburn export is missing, unreadable or not in a supported format (`codeburn.export.v3` with a `records[]` array whose rows carry a timestamp, provider, model, token counts and cost). `aggregate.js` exits `2` on a bad option and `3` when there are no snapshots yet.
 
 ### When a run fails
 
@@ -73,9 +79,9 @@ Token and cost data is kept apart from the run that fetched it:
 
 The last good data is found under any label of the same machine (`hostKey`), and keeps the timezone its days were cut in (`codeburnData.timezone`); `codeburnData.timezoneMismatch` is set when that differs from the latest run's, and the report says so instead of relabelling the days.
 
-The skill and MCP scan is independent and always fresh. Each agent's scan is recorded in `sources.sessionScan.hosts` as `ok`, `not-found` (nothing on disk: zero by fact), `partial` (read with errors) or `failed` (errors and nothing read); the scan as a whole is `complete`, `partial` or `disabled` (`--no-scan`). Errors are an unreadable directory or file (with its error code, never its path), a malformed JSON file or JSONL row, an unreadable or malformed OpenCode config, an OpenCode database with no supported table layout, and a malformed row inside a supported one (the other rows still count). The unfinished last row of a session file that is still being written is counted in `truncatedTails` and is not an error. Antigravity MCP calls are not read yet: the host lists `unsupported: ["mcp"]`, each window lists them under `coverage.unsupported`, and the report says they are not counted, not zero.
+The skill and MCP scan is independent and always fresh. Each agent's scan is recorded in `sources.sessionScan.hosts` as `ok`, `not-found` (nothing on disk: zero by fact), `partial` (errors, but some records were read: counts may be low) or `failed` (errors and no record read, even if files were found; `rowsRead` counts the records read); the scan as a whole is `complete`, `partial` or `disabled` (`--no-scan`). Errors are an unreadable directory or file (with its error code, never its path), a malformed JSON file or JSONL row, an unreadable or malformed OpenCode config, a corrupt OpenCode database or one with no supported table layout, and a malformed row inside a supported one (the other rows still count). A byte order mark at the start of a Windows-written file and CRLF line endings are read normally. The unfinished last row of a session file that is still being written is counted in `truncatedTails` and is not an error. Antigravity MCP calls are not read yet: the host lists `unsupported: ["mcp"]`, each window lists them under `coverage.unsupported`, and the report says they are not counted, not zero.
 
-`aggregate.js` sums only `fresh` and `preserved` data, counts a machine once even under several labels, and per window lists devices without token data under `coverage.missing`, devices whose scan was off or did not cover the window under `coverage.scanMissing`, and devices whose scan was partial under `coverage.scanPartial`. A window is `complete` only when all three are empty; `complete` is about the metrics each scanner supports, and `coverage.unsupported` names the rest. The report and dashboard say which devices are degraded.
+`aggregate.js` sums only `fresh` and `preserved` data, counts a machine once even under several labels, and per window lists devices with no token data inside the window under `coverage.missing` (nothing of theirs is in the totals), devices whose token data covers only part of the window under `coverage.partial` (their rows for `coveredFrom`..`coveredTo` are in the totals, the other days are missing), devices whose scan was off or did not cover the window under `coverage.scanMissing`, and devices whose scan was partial under `coverage.scanPartial`. A window is `complete` only when all four are empty; `complete` is about the metrics each scanner supports, and `coverage.unsupported` names the rest. The report and dashboard say which devices are degraded.
 
 The dashboard and its data contract are in [usage-console-ui.md](usage-console-ui.md).
 
@@ -83,11 +89,11 @@ The dashboard and its data contract are in [usage-console-ui.md](usage-console-u
 
 | OS | Entry |
 | --- | --- |
-| macOS / Linux cron | `0 * * * * cd ~/harness-everything && npm run -s usage:collect -- --device mbp && npm run -s usage:report` |
-| macOS launchd | `ProgramArguments` = `/bin/sh -lc "cd ~/harness-everything && npm run -s usage:collect -- --device mbp"`, `StartInterval` 3600 |
-| Windows | `schtasks /Create /SC HOURLY /TN agent-usage /TR "cmd /c cd /d %USERPROFILE%\harness-everything && npm run -s usage:collect -- --device win"` |
+| macOS / Linux cron | `0 * * * * PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin HARNESS_USAGE_DIR=$HOME/Sync/agent-usage; cd ~/harness-everything && npm run -s usage:collect -- --device mbp --timezone Asia/Taipei && npm run -s usage:report` |
+| macOS launchd | `ProgramArguments` = `/bin/zsh -lc "cd ~/harness-everything && npm run -s usage:collect -- --device mbp --timezone Asia/Taipei"`, `EnvironmentVariables` = `HARNESS_USAGE_DIR` → your synced folder, `StartInterval` 3600 |
+| Windows | `schtasks /Create /SC HOURLY /TN agent-usage /TR "cmd /c set HARNESS_USAGE_DIR=%USERPROFILE%\Sync\agent-usage&& cd /d %USERPROFILE%\harness-everything && npm run -s usage:collect -- --device win --timezone Asia/Taipei && npm run -s usage:report"` |
 
-Run `usage:report` on whichever machine you read the report from.
+A scheduled job does not read your shell profile: give it `HARNESS_USAGE_DIR` and `--timezone` itself, or its snapshots land in the default folder and its days are cut in the system timezone. cron's `PATH` usually lacks `npm`, `node` and `codeburn` (nvm, Homebrew); put their folders in `PATH` as above (`command -v node codeburn` shows them), or use `--codeburn` with a full path. `zsh -l` reads `~/.zprofile`, not `~/.zshrc`. Run `usage:report` on whichever machine you read the report from.
 
 ## Phases
 
@@ -110,7 +116,7 @@ flowchart LR
 
 | Phase | Status | Done here | Left |
 | --- | --- | --- | --- |
-| P0 | Done | Whole path, 27 checks | |
+| P0 | Done | Whole path | |
 | P1 | Tooling done | `collect --check` reconciles against `codeburn report`; mismatch exits 5; unsupported exports exit 6; failed runs keep the last good data | A week of real runs on each machine (needs real history) |
 | P2 | Partly done | OpenCode JSON storage and SQLite (legacy and v2 tables, streamed, bounded by date) scanned for skills, and for MCP calls of servers named in the OpenCode config; agy skill reads from path fields of tool rows in `brain/*/…/transcript.jsonl` (experimental, shown apart); `probe.js` prints a store's shape without content | agy MCP and tool-call format: run `probe.js --host antigravity` on a real machine and share the output |
 | P3 | Partly done | Stale-device warning; device-label guard (`hostKey`, exit 4); mixed device timezones flagged | Retention of old snapshots; agentsview option |
@@ -121,7 +127,7 @@ flowchart LR
 ### Local verification (P1, P2)
 
 ```bash
-npm run usage:collect -- --device mbp-work --timezone Asia/Taipei --check   # exit 0 and "check: match" expected
+npm run usage:collect -- --device mbp-work --timezone Asia/Taipei --check   # exit 0 and "check vs codeburn report: MATCH" expected
 npm run usage:report && open "$HARNESS_USAGE_DIR/usage-dashboard.html"
 node telemetry/usage/probe.js --host antigravity    # prints key paths and counts only; read it before sharing
 node telemetry/usage/probe.js --host opencode
@@ -144,7 +150,7 @@ No real agent history exists on the test machine, so Phase 0 used synthetic sess
 | Own scan MCP detail | `github/get_issue`, `github/list_prs`, `github/get_pull_request` |
 | Two devices merged (laptop-a today, desktop-b 5 days ago) | today $0.10 / 9 calls; 7d $0.13 / 12 calls |
 | Private strings (paths, session IDs, prompt, tool args) in snapshot or summary | 0 matches |
-| `ci/usage-console.test.js` | 27 checks pass |
+| `ci/usage-console.test.js` | 27 checks passed at P0; 143 now, run in CI through `npm test` (self-regression) |
 
 ## Cautions for later phases
 
@@ -152,14 +158,17 @@ No real agent history exists on the test machine, so Phase 0 used synthetic sess
 - **Codex input includes cached tokens upstream;** codeburn splits them, so `Input (all)` is comparable across hosts.
 - **Task categories are codeburn's English keyword classifier.** Chinese prompts fall into generic buckets; treat the category split as rough until a classifier that reads Chinese replaces it (see the zh routing work in #657).
 - **codeburn is a moving dependency.** The collector records codeburn's version and export schema and flags an export without `records[]`. Pin with `--codeburn "npx -y codeburn@0.9.28"` if a release breaks it.
-- **Skill detection is path-based.** A skill counts when the `Skill` tool runs or a `skills/<name>/SKILL.md` or `skills/<family>/<name>/SKILL.md` file is read, with `/` or `\` separators. Skills loaded another way (inline in a system prompt, plugin bundles) are not seen.
+- **Skill detection is path-based.** A skill counts when the `Skill` tool runs or a `skills/<name>/SKILL.md` or `skills/<family>/<name>/SKILL.md` file is read, with `/` or `\` separators. A `SKILL.md` anywhere else (a project root, a template folder) and a glob such as `skills/*/SKILL.md` are not skills and their folder names are never recorded. Skills loaded another way (inline in a system prompt, plugin bundles) are not seen.
 - **Codex MCP counts use `mcp_tool_call_end` only**, so a begin/end pair counts once.
 - **OpenCode** skill and MCP counts come from both storage layouts. A store migrated from JSON to SQLite may keep both copies, so each tool part is counted once by its id.
 - **OpenCode MCP attribution needs the config.** A tool counts as MCP only when its name starts with a server declared under `mcp` in the global OpenCode config (`~/.config/opencode/opencode.json[c]`, or `$OPENCODE_CONFIG_DIR`). Other tools with an underscore are reported as "other tools", not MCP. Servers declared only in a project config are not seen yet.
 - **Antigravity** skill counts are experimental: a SKILL.md counts only in a path field of a transcript row that is not user or model text, and only when the row has its own timestamp. They are marked experimental in the summary, report and dashboard. MCP counts wait for real data from `probe.js`.
-- **Days are local to each device.** Each snapshot is cut by its own `--timezone`; when devices differ, the report says so.
-- **`node:sqlite`** is used for OpenCode databases (Node 22.13+). On older Node the SQLite part is skipped and recorded in `sources.sessionScan`.
-- **Device labels must be unique;** the default is a hash of the hostname, and a label written by another machine stops the run (exit 4).
+- **Days are local to each device.** Each snapshot is cut by its own `--timezone`; when devices differ, the report says so. One device whose kept data predates a timezone change is reported as a timezone discrepancy on that device, not as mixed devices.
+- **Snapshot files are untrusted input.** `aggregate.js` skips a file with an unsafe label or no valid window, treats a negative or non-numeric count as zero, and escapes table cells, so an edited file cannot inflate totals or add markup.
+- **`node:sqlite`** is used for OpenCode databases (Node 22.13+; `engines` only asks for 22). On older Node the SQLite part is skipped and recorded in `sources.sessionScan`.
+- **Machine identity** (`hostKey`) is a hash of the OS machine id (IOPlatformUUID on macOS, MachineGuid on Windows, `/etc/machine-id` on Linux) and the home folder, so a hostname that changes with the network (common on macOS) is still one machine. Only when no id is readable does it fall back to the hostname. Snapshots written before this list the old hostname-based key under `legacyHostKeys` and are counted as the same machine. A machine restored from another's backup has its own OS id, so it is a new machine.
+- **Device labels must be unique;** the default is a hash of the OS machine id, and a label written by another machine stops the run (exit 4).
+- **Windows:** codeburn runs through `cmd` (npm installs it as a `.cmd`); arguments with spaces, such as a temp folder under a user name with a space, are quoted for it. Not yet run on a real Windows machine.
 - **Changing a machine's label** leaves its old snapshot file behind. `aggregate.js` counts the machine once (same `hostKey`) under its newest snapshot, uses the newest trusted token data from any of its labels, reports the older file as left out, and you can delete it once the new label has a good run.
 - **Do not use `codeburn share`, `devices` or `sync`** for this console: they are LAN pairing or OTLP export paths this design does not need.
 - **agentsview** (kenn-io/agentsview, MIT) is the optional cross-machine layer if a shared folder is not enough: it reads all four hosts and pushes to PostgreSQL, but has no task categories or per-name skill/MCP counts.

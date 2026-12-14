@@ -14,6 +14,9 @@
  * | OpenCode    | <data>/storage/part/** JSON, <data>/opencode*.db SQLite   | skill tool, read of SKILL.md    | <server>_<tool> for a server named in the OpenCode config |
  * | Antigravity | ~/.gemini/<app>/brain/<id>/.system_generated/logs/transcript.jsonl | SKILL.md in a path field of a non-input row (experimental) | unsupported: reported as not counted (needs a real sample) |
  *
+ * "SKILL.md" means a skills/<name>/SKILL.md or skills/<family>/<name>/SKILL.md
+ * path; a SKILL.md outside a skills/ folder is not a skill.
+ *
  * A tool name that cannot be shown to be a skill or an MCP tool is reported
  * through ctx.other(), never guessed into the MCP counts.
  */
@@ -23,7 +26,9 @@ const os = require('os');
 const path = require('path');
 
 // skills/<id>/SKILL.md (installed) or skills/<family>/<id>/SKILL.md (canonical source layout).
-const SKILL_PATH = /[\\/]skills[\\/](?:[^\\/\s"'`]+[\\/]){0,2}?([^\\/\s"'`]+)[\\/]SKILL\.md/g;
+// A name with glob characters (skills/*/SKILL.md in a shell command) is no skill.
+const SKILL_PATH = /[\\/]skills[\\/](?:[^\\/\s"'`]+[\\/]){0,2}?([^\\/\s"'`*?[\]{}]+)[\\/]SKILL\.md/g;
+const SKILL_FILE = /[\\/]skills[\\/](?:[^\\/]+[\\/]){0,2}?([^\\/*?[\]{}]+)[\\/]SKILL\.md$/;
 const OPENCODE_BUILTINS = new Set([
   'bash', 'read', 'edit', 'write', 'glob', 'grep', 'task', 'fetch', 'search', 'todo', 'skill', 'patch',
   'list', 'webfetch', 'websearch', 'todowrite', 'todoread', 'multiedit', 'lsp_diagnostics', 'lsp_hover',
@@ -41,6 +46,8 @@ function issues() {
     list() { return [...counts].map(([k, n]) => (n > 1 ? `${k} x${n}` : k)); },
     // Rows at the end of a file still being written: expected, not an error.
     truncatedTails: 0,
+    // Records parsed: with errors, none read means the host failed, some means partial.
+    read: 0,
   };
 }
 
@@ -62,13 +69,16 @@ function walk(dir, match, out = [], depth = 0, maxDepth = 6, iss = null) {
   return out;
 }
 
+// A file written on Windows may start with a byte order mark.
+const stripBom = text => (text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+
 function readJson(file, iss = null) {
   let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (err) {
+  try { text = stripBom(fs.readFileSync(file, 'utf8')); } catch (err) {
     if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable file (${code(err)})`);
     return null;
   }
-  try { return JSON.parse(text); } catch (_) {
+  try { const v = JSON.parse(text); if (iss) iss.read++; return v; } catch (_) {
     if (iss) iss.add('malformed JSON file');
     return null;
   }
@@ -78,7 +88,7 @@ function readJson(file, iss = null) {
 // does not end in a newline: that is a row still being written.
 function readLines(file, onRow, iss = null) {
   let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (err) {
+  try { text = stripBom(fs.readFileSync(file, 'utf8')); } catch (err) {
     if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable file (${code(err)})`);
     return;
   }
@@ -93,13 +103,14 @@ function readLines(file, onRow, iss = null) {
       else iss.add('malformed JSONL row');
       continue;
     }
+    if (iss) iss.read++;
     onRow(row, line);
   }
 }
 
 // A scanner's result with what it could not read.
 function withIssues(result, iss) {
-  return { ...result, errors: iss.list(), truncatedTails: iss.truncatedTails };
+  return { ...result, errors: iss.list(), truncatedTails: iss.truncatedTails, rowsRead: iss.read };
 }
 
 function skillsInText(text) {
@@ -108,7 +119,9 @@ function skillsInText(text) {
   return [...names];
 }
 
-const skillFromReadPath = file => (/[\\/]SKILL\.md$/.test(String(file || '')) ? path.basename(path.dirname(String(file))) : null);
+// Only a SKILL.md under a skills/ folder is a skill; any other SKILL.md (a
+// template, a project root) is neither counted nor named.
+const skillFromReadPath = file => { const m = String(file || '').match(SKILL_FILE); return m ? m[1] : null; };
 
 // ---------- Claude Code ----------
 
@@ -286,7 +299,9 @@ function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
   const DatabaseSync = loadSqlite();
   if (!DatabaseSync) return { error: 'node:sqlite unavailable (Node >= 22.13 needed)' };
   let db;
-  try { db = new DatabaseSync(file, { readOnly: true }); } catch (err) { return { error: 'cannot open database' }; }
+  try { db = new DatabaseSync(file, { readOnly: true }); } catch (err) {
+    return { error: /not a database|malformed|corrupt/i.test(String(err && err.message)) ? 'corrupt database' : 'cannot open database' };
+  }
   let rows = 0;
   try {
     const tables = tableNames(db);
@@ -301,6 +316,7 @@ function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
         rows++;
         let part;
         try { part = JSON.parse(blobText(r.data)); } catch (_) { if (iss) iss.add('malformed database row'); continue; }
+        if (iss) iss.read++;
         if (!part || part.type !== 'tool') continue;
         // A store migrated from JSON to SQLite can keep both copies: count each part once.
         const id = r.id || part.id;
@@ -316,6 +332,7 @@ function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
         rows++;
         let payload;
         try { payload = JSON.parse(blobText(r.data)); } catch (_) { if (iss) iss.add('malformed database row'); continue; }
+        if (iss) iss.read++;
         const date = ctx.day(Number(r.t));
         if (!ctx.inWindow(date) || !Array.isArray(payload && payload.content)) continue;
         for (const c of payload.content) {
@@ -324,8 +341,8 @@ function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
       }
     }
     return { rows };
-  } catch (_) {
-    return { rows, error: 'unexpected schema' };
+  } catch (err) {
+    return { rows, error: /not a database|malformed|corrupt/i.test(String(err && err.message)) ? 'corrupt database' : 'unexpected schema' };
   } finally {
     db.close();
   }
@@ -397,5 +414,5 @@ function scanAntigravity(home, ctx) {
 
 module.exports = {
   scanClaude, scanCodex, scanOpencode, scanAntigravity, opencodeDataDir, opencodeConfigDir, opencodeMcpServers, parseJsonc,
-  skillsInText, decodedStrings, loadSqlite, walk, readLines, readJson, issues, AGY_APPS,
+  skillsInText, skillFromReadPath, decodedStrings, loadSqlite, tableNames, blobText, walk, readLines, readJson, issues, AGY_APPS,
 };

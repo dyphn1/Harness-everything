@@ -31,9 +31,14 @@
  * failed attempt is recorded in sources.codeburn. Skill and MCP scan data is
  * independent and always fresh.
  *
+ * Machine identity (hostKey) comes from the OS machine id (IOPlatformUUID on
+ * macOS, MachineGuid on Windows, /etc/machine-id on Linux; the hostname only
+ * when none is readable) and the home folder, so a changing hostname does not
+ * make the same machine look like a new one. --home counts as another machine.
+ *
  * Exit codes: 0 ok, 2 bad option, 3 codeburn missing or failed,
  * 4 another machine already writes this device label, 5 --check mismatch,
- * 6 codeburn export not in a supported format.
+ * 6 codeburn export missing, unreadable or not in a supported format.
  */
 
 const fs = require('fs');
@@ -69,8 +74,24 @@ function parseArgs(argv) {
     else throw new Error(`unknown option ${key}`);
   }
   if (!Number.isInteger(args.days) || args.days < 1 || args.days > 400) throw new Error('--days must be 1..400');
+  if (args.today !== undefined && !isDay(args.today)) throw new Error('--today must be a real date as YYYY-MM-DD');
+  if (args.timezone !== undefined && !isTimezone(args.timezone)) throw new Error(`--timezone ${JSON.stringify(args.timezone)} is not a known IANA timezone`);
+  for (const k of ['out', 'home', 'codeburn', 'codeburnJson', 'codeburnReportJson', 'device', 'timezone', 'today']) {
+    if (k in args && (args[k] === undefined || args[k] === '')) throw new Error(`--${k.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)} needs a value`);
+  }
   if (args.device !== undefined && !/^[\w.@:+-]{1,80}$/.test(args.device)) throw new Error('--device may use letters, digits and . _ - @ : + only');
   return args;
+}
+
+// A real calendar day as YYYY-MM-DD (2026-02-30 is not one).
+function isDay(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+function isTimezone(v) {
+  try { new Intl.DateTimeFormat('en-CA', { timeZone: String(v) }); return Boolean(v); } catch (_) { return false; }
 }
 
 const sha = (value, n = 8) => crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, n);
@@ -94,13 +115,25 @@ function shiftDay(ymd, delta) {
 
 // ---------- codeburn ----------
 
-function codeburnRunner(args) {
+// cmd.exe quoting for the Windows shell: npm installs codeburn as a .cmd
+// shim, which only runs through a shell, and the shell splits unquoted
+// arguments at spaces (a temp folder under C:\Users\First Last\...).
+function winQuote(arg) {
+  const a = String(arg);
+  return a && !/[\s"&|<>^()%!]/.test(a) ? a : `"${a.replace(/"/g, '""')}"`;
+}
+
+function codeburnRunner(args, platform = process.platform) {
   const [bin, ...pre] = String(args.codeburn || process.env.HARNESS_CODEBURN || 'codeburn').trim().split(/\s+/).filter(Boolean);
   const env = { ...process.env };
   if (args.home) env.HOME = env.USERPROFILE = args.home;
-  return extra => spawnSync(bin, [...pre, ...extra], {
-    encoding: 'utf8', env, shell: process.platform === 'win32', maxBuffer: 256 * 1024 * 1024,
-  });
+  const win = platform === 'win32';
+  return extra => {
+    const argv = [...pre, ...extra];
+    return spawnSync(win ? winQuote(bin) : bin, win ? argv.map(winQuote) : argv, {
+      encoding: 'utf8', env, shell: win, maxBuffer: 256 * 1024 * 1024,
+    });
+  };
 }
 
 // The export contract this collector understands. A valid empty records[] is
@@ -120,7 +153,11 @@ function validateExport(data) {
 }
 
 function readExport(file) {
-  try { return { data: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (err) { return { error: 'export is not valid JSON' }; }
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (err) {
+    return { error: err && err.code === 'ENOENT' ? 'export file not found' : `export file unreadable (${(err && err.code) || 'error'})` };
+  }
+  try { return { data: JSON.parse(text) }; } catch (_) { return { error: 'export is not valid JSON' }; }
 }
 
 function runCodeburn(args, from, to, tmpDir) {
@@ -157,7 +194,8 @@ function codeburnReport(args, from, to) {
     try { return JSON.parse(text); } catch (_) { return { error: 'codeburn report is not valid JSON' }; }
   }
   const res = codeburnRunner(args)(['--timezone', args.timezone, 'report', '--format', 'json', '--from', from, '--to', to]);
-  if (res.status !== 0) return { error: `codeburn report failed (exit ${res.status})` };
+  if (res.error && res.error.code === 'ENOENT') return { error: 'codeburn not found for the report' };
+  if (res.status !== 0) return { error: `codeburn report failed (exit ${res.status === null ? 'none' : res.status})` };
   try { return JSON.parse(res.stdout); } catch (_) { return { error: 'codeburn report is not valid JSON' }; }
 }
 
@@ -298,15 +336,57 @@ function scanSessions(home, from, to, toDay, opts = {}) {
 function hostState(result) {
   const r = { ...result };
   const found = (Number(r.files) || 0) + (Number(r.databases) || 0);
-  if (Array.isArray(r.errors) && r.errors.length) r.state = found ? 'partial' : 'failed';
+  // With errors, what counts is whether any record was read, not whether a
+  // file was found: a store whose every file is unreadable or broken failed.
+  const read = r.rowsRead === undefined ? found : Number(r.rowsRead) || 0;
+  if (Array.isArray(r.errors) && r.errors.length) r.state = read ? 'partial' : 'failed';
   else r.state = found ? 'ok' : 'not-found';
   return r;
 }
 
 // ---------- main ----------
 
-function hostKey(home) {
-  return sha(`${os.hostname()}\u0000${home}`, 12);
+// The OS's own id for this machine, which a hostname change (DHCP, a new
+// network on macOS) leaves alone. Hashed before use; null when unreadable.
+function machineId(platform = process.platform, run = spawnSync, read = fs.readFileSync) {
+  try {
+    if (platform === 'darwin') {
+      const out = run('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice'], { encoding: 'utf8', timeout: 5000 });
+      const m = String((out && out.stdout) || '').match(/"IOPlatformUUID"\s*=\s*"([0-9A-Fa-f-]{16,})"/);
+      return m ? m[1].toUpperCase() : null;
+    }
+    if (platform === 'win32') {
+      const out = run('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], { encoding: 'utf8', timeout: 5000 });
+      const m = String((out && out.stdout) || '').match(/MachineGuid\s+REG_SZ\s+([0-9A-Fa-f-]{16,})/);
+      return m ? m[1].toLowerCase() : null;
+    }
+    for (const f of ['/etc/machine-id', '/var/lib/dbus/machine-id']) {
+      try { const v = String(read(f, 'utf8')).trim(); if (/^[0-9a-f]{16,}$/i.test(v)) return v.toLowerCase(); } catch (_) { /* next */ }
+    }
+  } catch (_) { /* fall back to the hostname */ }
+  return null;
+}
+
+let cachedMachineId;
+const thisMachine = () => (cachedMachineId === undefined ? (cachedMachineId = machineId()) : cachedMachineId);
+const resolveHome = home => path.resolve(home || os.homedir());
+
+function hostKey(home, id = thisMachine()) {
+  return sha(`${id ? `id:${id}` : os.hostname()}\u0000${resolveHome(home)}`, 12);
+}
+
+// The key earlier versions wrote (hostname and home as given): a snapshot
+// under it is the same machine.
+function legacyHostKey(home) {
+  return sha(`${os.hostname()}\u0000${home || os.homedir()}`, 12);
+}
+
+const sameMachine = (snap, keys) => Boolean(snap && snap.hostKey) && keys.includes(snap.hostKey);
+const machineKeys = home => [...new Set([hostKey(home), legacyHostKey(home)])];
+
+function defaultDevice() {
+  const id = thisMachine();
+  return `host-${sha(id ? `id:${id}` : os.hostname())}`;
 }
 
 function readPrior(file) {
@@ -317,14 +397,17 @@ function readPrior(file) {
 // data from any earlier snapshot of the same machine, whatever its label. The
 // data keeps the timezone its day buckets were cut in.
 function priorGoodData(priors, key) {
+  const keys = [].concat(key);
   let best = null;
   for (const prior of [].concat(priors || [])) {
-    if (!prior || prior.schema !== SCHEMA || prior.hostKey !== key) continue;
+    if (!prior || prior.schema !== SCHEMA || !keys.includes(prior.hostKey)) continue;
     const d = prior.codeburnData;
     if (!d || (d.state !== 'fresh' && d.state !== 'preserved') || !d.asOf) continue;
     if (best && String(best.asOf) >= String(d.asOf)) continue;
     best = {
       asOf: d.asOf, window: d.window, timezone: d.timezone || prior.timezone || null,
+      // The label the data was collected under, when it was another one.
+      from: d.from || prior.device || null,
       models: prior.models || [], categories: prior.categories || [], sessions: prior.sessions || [],
     };
   }
@@ -337,8 +420,8 @@ function collect(args, prior = null) {
   const toDay = dayIn(timezone);
   const to = args.today || toDay(Date.now());
   const from = shiftDay(to, -(args.days - 1));
-  const home = args.home || os.homedir();
-  const device = safeName(args.device || process.env.HARNESS_USAGE_DEVICE || `host-${sha(os.hostname())}`);
+  const home = resolveHome(args.home);
+  const device = safeName(args.device || process.env.HARNESS_USAGE_DEVICE || defaultDevice());
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-'));
   try {
     const cb = runCodeburn(args, from, to, tmp);
@@ -350,15 +433,21 @@ function collect(args, prior = null) {
     if (status === 'ok') {
       data = { state: 'fresh', asOf: attemptedAt, window: { from, to }, timezone, ...summary };
     } else {
-      const good = priorGoodData(prior, hostKey(home));
+      const good = priorGoodData(prior, machineKeys(args.home));
       data = good ? { state: 'preserved', ...good } : { state: 'none', asOf: null, window: null, timezone: null, models: [], categories: [], sessions: [] };
     }
-    const codexHome = args.home ? path.join(args.home, '.codex') : (process.env.CODEX_HOME || path.join(home, '.codex'));
-    const scan = args.scan ? scanSessions(home, from, to, toDay, { codexHome }) : { state: 'disabled', hosts: {}, skills: [], mcp: [] };
+    // --home reads that folder alone: the CODEX_HOME and OPENCODE_* overrides point at the real home.
+    const codexHome = args.home ? path.join(home, '.codex') : (process.env.CODEX_HOME || path.join(home, '.codex'));
+    const env = args.home ? {} : process.env;
+    const scan = args.scan ? scanSessions(home, from, to, toDay, {
+      codexHome, opencodeDir: scanners.opencodeDataDir(home, env), opencodeConfigDir: scanners.opencodeConfigDir(home, env),
+    }) : { state: 'disabled', hosts: {}, skills: [], mcp: [] };
     return {
       schema: SCHEMA,
       device,
-      hostKey: hostKey(home),
+      hostKey: hostKey(args.home),
+      // Keys earlier versions wrote for this machine, so their snapshots count as the same machine.
+      legacyHostKeys: machineKeys(args.home).filter(k => k !== hostKey(args.home)),
       generatedAt: attemptedAt,
       timezone,
       window: { from, to, days: args.days },
@@ -382,6 +471,7 @@ function collect(args, prior = null) {
       codeburnData: {
         state: data.state, asOf: data.asOf, window: data.window, timezone: data.timezone,
         timezoneMismatch: Boolean(data.timezone && data.timezone !== timezone),
+        from: data.state === 'preserved' && data.from && data.from !== device ? data.from : null,
       },
       models: data.models,
       categories: data.categories,
@@ -403,21 +493,21 @@ function main() {
   let args;
   try { args = parseArgs(process.argv.slice(2)); } catch (err) { console.error(err.message); process.exit(2); }
   if (args.help) { console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0]); return; }
-  const device = safeName(args.device || process.env.HARNESS_USAGE_DEVICE || `host-${sha(os.hostname())}`);
+  const device = safeName(args.device || process.env.HARNESS_USAGE_DEVICE || defaultDevice());
   const dir = path.join(args.out || defaultOut(), 'snapshots');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${device}.json`);
   const prior = readPrior(file);
-  if (prior && prior.hostKey && prior.hostKey !== hostKey(args.home || os.homedir()) && !args.force) {
+  const keys = machineKeys(args.home);
+  if (prior && prior.hostKey && !keys.includes(prior.hostKey) && !args.force) {
     console.error(`device label "${device}" already belongs to another machine; pass a different --device, or --force to take it over`);
     process.exit(4);
   }
   // Last good data may sit under an older label of this machine.
-  const key = hostKey(args.home || os.homedir());
   const priors = [];
   for (const name of fs.readdirSync(dir).filter(n => n.endsWith('.json'))) {
     const p = name === `${device}.json` ? prior : readPrior(path.join(dir, name));
-    if (p && p.hostKey === key) priors.push(p);
+    if (sameMachine(p, keys)) priors.push(p);
   }
   const snapshot = collect(args, priors);
   const tmp = `${file}.${process.pid}.tmp`;
@@ -439,4 +529,7 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, collect, summarizeCodeburn, scanSessions, reconcile, codeburnReport, priorGoodData, validateExport, dayIn, hostKey, SCHEMA };
+module.exports = {
+  parseArgs, collect, summarizeCodeburn, scanSessions, reconcile, codeburnReport, priorGoodData, validateExport, dayIn,
+  hostKey, legacyHostKey, machineKeys, machineId, winQuote, codeburnRunner, isDay, SCHEMA,
+};

@@ -192,7 +192,7 @@ function main() {
   const invalidAfter = node(COLLECT, [...keepArgs, '--codeburn-json', invalid[0][1]]);
   check(invalidAfter.status === 6 && JSON.parse(fs.readFileSync(keepFile, 'utf8')).codeburnData.state === 'preserved', 'an invalid export also keeps the last good data');
   // A device with no trusted data, and a legacy snapshot whose run failed, add nothing to trusted totals.
-  const legacy = { ...goodSnap, device: 'legacy', hostKey: 'other', codeburnData: undefined, sources: { codeburn: { ok: true, error: 'export has no records[]; schema changed?' } } };
+  const legacy = { ...goodSnap, device: 'legacy', hostKey: 'other', legacyHostKeys: undefined, codeburnData: undefined, sources: { codeburn: { ok: true, error: 'export has no records[]; schema changed?' } } };
   fs.writeFileSync(path.join(keep, 'snapshots', 'legacy.json'), JSON.stringify(legacy));
   node(COLLECT, ['--home', path.join(temp, 'nohome'), '--out', keep, '--today', TODAY, '--timezone', 'UTC', '--device', 'never-good', '--codeburn', path.join(temp, 'no-such-codeburn'), '--no-scan']);
   const ka = node(AGGREGATE, ['--in', keep, '--today', TODAY]);
@@ -200,7 +200,7 @@ function main() {
   const gSummary = require(AGGREGATE).summarize([goodSnap], TODAY);
   check(ka.status === 0 && kSummary.windows['30d'].totals.calls === gSummary.windows['30d'].totals.calls && kSummary.windows['30d'].totals.cost === gSummary.windows['30d'].totals.cost,
     'only trusted data reaches the totals', JSON.stringify(kSummary.windows['30d'].totals));
-  check(['legacy', 'never-good'].every(d => kSummary.windows['30d'].coverage.missing.includes(d)) && !kSummary.windows['30d'].coverage.missing.includes('laptop-a'), 'devices without trusted data are listed as missing, not zero');
+  check(['legacy', 'never-good'].every(d => kSummary.windows['30d'].coverage.missing.includes(d)) && !kSummary.windows['30d'].coverage.missing.includes('laptop-a'), 'devices without trusted data are listed as missing, not zero', JSON.stringify({ c: kSummary.windows['30d'].coverage, sk: kSummary.skipped }));
   const kDev = kSummary.devices.find(d => d.device === 'laptop-a');
   check(kDev.codeburnStatus === 'invalid' && kDev.data.state === 'preserved' && kDev.codeburn === false, 'the summary shows the degraded device and its preserved data');
   const kMd = fs.readFileSync(path.join(keep, 'usage-report.md'), 'utf8');
@@ -229,7 +229,7 @@ function main() {
   const nowSummary = JSON.parse(fs.readFileSync(path.join(temp, 'now', 'usage-summary.json'), 'utf8'));
   const realToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   check(now.status === 0 && nowSummary.today === realToday && nowSummary.todaySource === 'current', 'without --today the windows end on the current date', nowSummary.today);
-  const mixed = require(AGGREGATE).summarize([{ ...snap, timezone: 'UTC' }, { ...snap, device: 'tz-b', timezone: 'Asia/Taipei' }], TODAY);
+  const mixed = require(AGGREGATE).summarize([{ ...snap, timezone: 'UTC' }, { ...snap, device: 'tz-b', timezone: 'Asia/Taipei', codeburnData: { ...snap.codeburnData, timezone: 'Asia/Taipei' } }], TODAY);
   check(mixed.mixedTimezones === true && require(AGGREGATE).notes({ ...mixed, generatedAt: new Date().toISOString() }).some(n => /different timezones/.test(n)), 'mixed device timezones are flagged');
   const md = fs.readFileSync(path.join(usage, 'usage-report.md'), 'utf8');
   check(/## 30d/.test(md) && /### MCP tools/.test(md) && /desktop-b \| .* \| missing/.test(md), 'markdown report has windows, MCP tools and codeburn status');
@@ -356,12 +356,12 @@ function main() {
   claudeFixture(emptyHome);
   const broken = node(COLLECT, covBase);
   const brokenSnap = JSON.parse(fs.readFileSync(path.join(cov, 'snapshots', 'cov.json'), 'utf8'));
-  check(broken.status === 0 && brokenSnap.sources.sessionScan.state === 'partial' && brokenSnap.sources.sessionScan.hosts.opencode.state === 'partial' && brokenSnap.sources.sessionScan.hosts.claude.state === 'ok',
-    'an OpenCode database error marks that host partial', JSON.stringify(brokenSnap.sources.sessionScan));
+  check(broken.status === 0 && brokenSnap.sources.sessionScan.state === 'partial' && brokenSnap.sources.sessionScan.hosts.opencode.state === 'failed' && brokenSnap.sources.sessionScan.hosts.opencode.errors.includes('corrupt database') && brokenSnap.sources.sessionScan.hosts.claude.state === 'ok',
+    'a corrupt OpenCode database with nothing read marks that host failed and the scan partial', JSON.stringify(brokenSnap.sources.sessionScan));
   check(brokenSnap.skills.some(r => r.provider === 'claude' && r.name === 'tdd'), 'other hosts still count when one scanner fails');
   cv = aggCov();
   w = cv.summary.windows['30d'].coverage;
-  check(w.complete === false && w.scanPartial.includes('cov') && /Partial: some agents/.test(cv.md) && /Partial: some agents/.test(cv.html) && /opencode partial/.test(cv.md),
+  check(w.complete === false && w.scanPartial.includes('cov') && /Partial: some agents/.test(cv.md) && /Partial: some agents/.test(cv.html) && /opencode failed/.test(cv.md),
     'a partial scan is shown as partial, not complete', JSON.stringify(w));
 
   // Re-review P1: a failed run under a new label keeps the old label's good data.
@@ -400,8 +400,8 @@ function main() {
     'success in UTC then a failed run in Asia/Taipei keeps the UTC buckets and flags it', JSON.stringify(tzSnap.codeburnData));
   node(AGGREGATE, ['--in', tz, '--today', TODAY]);
   const tzSummary = JSON.parse(fs.readFileSync(path.join(tz, 'usage-summary.json'), 'utf8'));
-  check(tzSummary.mixedTimezones === true && tzSummary.timezones.includes('UTC') && /another timezone than the latest run: tz \(UTC vs Asia\/Taipei\)/.test(fs.readFileSync(path.join(tz, 'usage-report.md'), 'utf8')),
-    'the report names the timezone discrepancy');
+  check(tzSummary.mixedTimezones === false && tzSummary.timezones.includes('UTC') && !/different timezones/.test(fs.readFileSync(path.join(tz, 'usage-report.md'), 'utf8')) && /another timezone than the latest run: tz \(UTC vs Asia\/Taipei\)/.test(fs.readFileSync(path.join(tz, 'usage-report.md'), 'utf8')),
+    'the report names one device\'s timezone discrepancy without calling it mixed devices');
 
   // Re-review 3 P1: read errors and unsupported layouts are never a valid zero.
   const { scanSessions } = require(COLLECT);
@@ -424,8 +424,21 @@ function main() {
     'an unreadable store directory (EACCES) is failed, not not-found', JSON.stringify(deniedDir.hosts.claude));
   check(deniedDir.hosts.codex.state === 'ok' && deniedDir.skills.some(r => r.provider === 'codex' && r.name === 'code-review'), 'other hosts keep their counts when one store is unreadable');
   const deniedFile = withFsFault((kind, p) => kind === 'file' && /secret-session\.jsonl$/.test(p), scanIo);
-  check(deniedFile.state === 'partial' && deniedFile.hosts.claude.state === 'partial' && deniedFile.hosts.claude.errors.includes('unreadable file (EACCES)'),
-    'an unreadable session file makes the host partial, not ok', JSON.stringify(deniedFile.hosts.claude));
+  check(deniedFile.state === 'partial' && deniedFile.hosts.claude.state === 'failed' && deniedFile.hosts.claude.errors.includes('unreadable file (EACCES)'),
+    'an unreadable only session file makes the host failed: found but nothing read', JSON.stringify(deniedFile.hosts.claude));
+  const second = path.join(ioHome, '.claude/projects/-second/other.jsonl');
+  fs.mkdirSync(path.dirname(second), { recursive: true });
+  fs.writeFileSync(second, `${JSON.stringify({ type: 'user', timestamp: `${TODAY}T01:00:00.000Z` })}\n`);
+  const deniedOne = withFsFault((kind, p) => kind === 'file' && /secret-session\.jsonl$/.test(p), scanIo);
+  check(deniedOne.hosts.claude.state === 'partial' && deniedOne.hosts.claude.rowsRead === 1,
+    'an unreadable session file beside a readable one makes the host partial, not ok', JSON.stringify(deniedOne.hosts.claude));
+  const allBroken = path.join(ioHome, '.claude/projects/-second/broken.jsonl');
+  fs.writeFileSync(second, 'garbage1\ngarbage2\n');
+  fs.writeFileSync(allBroken, 'garbage3\n');
+  const garbage = withFsFault((kind, p) => kind === 'file' && /secret-session\.jsonl$/.test(p), scanIo);
+  check(garbage.hosts.claude.state === 'failed' && garbage.hosts.claude.errors.includes('malformed JSONL row x3'),
+    'a store whose every row is malformed is failed, not partial', JSON.stringify(garbage.hosts.claude));
+  fs.rmSync(path.dirname(second), { recursive: true, force: true });
   check(!JSON.stringify(deniedFile.hosts).includes(ioHome), 'scan errors carry no paths');
 
   const tailFile = path.join(ioHome, '.claude/projects/-tail/tail.jsonl');
@@ -447,8 +460,8 @@ function main() {
     db.exec('CREATE TABLE unrelated (id TEXT)');
     db.close();
     sc = scanSessions(ioHome, '2026-11-15', TODAY, dayUtc, { codexHome: path.join(ioHome, '.codex'), opencodeDir: ocDir, opencodeConfigDir: path.join(ioHome, 'no-config') });
-    check(sc.state === 'partial' && sc.hosts.opencode.state === 'partial' && sc.hosts.opencode.errors.includes('unsupported database layout') && sc.hosts.claude.state === 'ok',
-      'a valid OpenCode database with an unrelated table is partial, not ok', JSON.stringify(sc.hosts.opencode));
+    check(sc.state === 'partial' && sc.hosts.opencode.state === 'failed' && sc.hosts.opencode.errors.includes('unsupported database layout') && sc.hosts.claude.state === 'ok',
+      'a valid OpenCode database with only an unrelated table is failed (nothing read), never ok', JSON.stringify(sc.hosts.opencode));
     fs.rmSync(ocDir, { recursive: true, force: true });
     // A supported layout with one corrupt payload: the valid row still counts, and the scan is partial.
     fs.mkdirSync(ocDir, { recursive: true });
@@ -491,6 +504,123 @@ function main() {
   check(!/PRIVATE|\/private\/project|\/home\/x/.test(probe.stdout), 'probe prints no content');
   const probeOc = node(PROBE, ['--host', 'opencode', '--home', home2]);
   check(probeOc.status === 0 && !/PRIVATE/.test(probeOc.stdout), 'probe reads OpenCode without printing content', probeOc.stderr);
+
+  // Independent acceptance of 2623e87 (three testers): regressions for what they found.
+  const acc = path.join(temp, 'acc');
+  const accHome = path.join(temp, 'acc-home');
+  // A SKILL.md outside a skills/ folder is no skill, and its folder name never appears.
+  const ts = m => `${TODAY}T05:${String(m).padStart(2, '0')}:00.000Z`;
+  jsonl(path.join(accHome, '.claude/projects/-p/s.jsonl'), [
+    { type: 'assistant', uuid: 'x1', timestamp: ts(1), message: { content: [{ type: 'tool_use', id: 'k1', name: 'Read', input: { file_path: '/home/u/ZQPROJ-acme/SKILL.md' } }] } },
+    { type: 'assistant', uuid: 'x2', timestamp: ts(2), message: { content: [{ type: 'tool_use', id: 'k2', name: 'Read', input: { file_path: '/home/u/templates/SKILL.md' } }] } },
+    { type: 'assistant', uuid: 'x3', timestamp: ts(3), message: { content: [{ type: 'tool_use', id: 'k3', name: 'Read', input: { file_path: '/home/u/.claude/skills/real-skill/SKILL.md' } }] } },
+  ]);
+  jsonl(path.join(accHome, '.gemini/antigravity/brain/c/.system_generated/logs/transcript.jsonl'), [
+    { type: 'TOOL_CALL', timestamp: ts(4), args: { path: '/home/u/ZQAGY-client/SKILL.md' } },
+  ]);
+  jsonl(path.join(accHome, '.codex/sessions/2026/12/14/rollout-a.jsonl'), [
+    { timestamp: ts(5), type: 'response_item', payload: { type: 'function_call', name: 'shell', call_id: 'g1', arguments: JSON.stringify({ command: ['bash', '-lc', 'ls /r/skills/*/SKILL.md'] }) } },
+  ]);
+  // A Windows-written file may start with a byte order mark: its first row still counts.
+  fs.writeFileSync(path.join(accHome, '.claude/projects/-p/bom.jsonl'), `\uFEFF${JSON.stringify({ type: 'assistant', uuid: 'b1', timestamp: ts(6), message: { content: [{ type: 'tool_use', id: 'b1', name: 'Skill', input: { skill: 'bom-skill' } }] } })}\n`);
+  const accRun = node(COLLECT, ['--home', accHome, '--out', acc, '--timezone', 'UTC', '--today', TODAY, '--device', 'acc', '--codeburn-json', EXPORT]);
+  const accRaw = fs.readFileSync(path.join(acc, 'snapshots', 'acc.json'), 'utf8');
+  const accSnap = JSON.parse(accRaw);
+  const accSkills = accSnap.skills.map(r => r.name);
+  check(accRun.status === 0 && accSkills.includes('real-skill') && !accSkills.some(n => /ZQ|templates|other/.test(n)),
+    'only a SKILL.md under a skills/ folder counts; other SKILL.md files and globs are not skills', JSON.stringify(accSkills));
+  check(!/ZQPROJ|ZQAGY|templates/.test(accRaw), 'a SKILL.md outside skills/ never leaks its folder name');
+  check(accSkills.includes('bom-skill') && accSnap.sources.sessionScan.hosts.claude.state === 'ok', 'a byte order mark does not lose the first row', JSON.stringify(accSnap.sources.sessionScan.hosts.claude));
+
+  // Bad dates, timezones and numbers are bad options (exit 2), not crashes.
+  for (const [script, args, what] of [
+    [COLLECT, ['--timezone', 'Mars/Phobos'], 'an unknown timezone'], [COLLECT, ['--today', '2026-99-99'], 'an impossible --today'],
+    [COLLECT, ['--today', '2026-02-30'], 'a day that does not exist'], [COLLECT, ['--out'], 'an option with no value'],
+    [AGGREGATE, ['--today', 'foo'], 'aggregate --today foo'], [AGGREGATE, ['--today', '2026-02-30'], 'aggregate --today 2026-02-30'],
+    [AGGREGATE, ['--top', 'abc'], 'aggregate --top abc'], [AGGREGATE, ['--top', '0'], 'aggregate --top 0'],
+  ]) {
+    const r = node(script, [...args, '--codeburn-json', EXPORT].filter((v, i, a) => script === COLLECT || (v !== '--codeburn-json' && a[i - 1] !== '--codeburn-json')));
+    check(r.status === 2 && !/RangeError|at .*\.js:\d+/.test(r.stderr), `${what} exits 2 with a message`, `${r.status} ${r.stderr.slice(0, 120)}`);
+  }
+  const noExport = node(COLLECT, ['--home', accHome, '--out', path.join(temp, 'noexp'), '--timezone', 'UTC', '--today', TODAY, '--device', 'n', '--no-scan', '--codeburn-json', path.join(temp, 'nope.json')]);
+  check(noExport.status === 6 && /export file not found/.test(noExport.stdout + noExport.stderr), 'a missing export file says so (exit 6)', noExport.stdout);
+
+  // A device whose data covers only part of a window is partly covered, and its rows are in the totals.
+  const part = path.join(temp, 'part');
+  node(COLLECT, ['--home', accHome, '--out', part, '--timezone', 'UTC', '--today', '2026-12-07', '--device', 'dold', '--no-scan', '--codeburn-json', EXPORT]);
+  node(AGGREGATE, ['--in', part, '--today', TODAY]);
+  const partSummary = JSON.parse(fs.readFileSync(path.join(part, 'usage-summary.json'), 'utf8'));
+  const partMd = fs.readFileSync(path.join(part, 'usage-report.md'), 'utf8');
+  const p30 = partSummary.windows['30d'];
+  check(p30.totals.calls > 0 && !p30.coverage.missing.includes('dold') && p30.coverage.partial.some(p => p.device === 'dold' && p.coveredTo === '2026-12-07') && p30.coverage.complete === false,
+    'data covering part of a window is listed as partial and is in the totals, not called missing', JSON.stringify(p30.coverage));
+  check(/Partly covered: totals include dold for \d{4}-\d{2}-\d{2}\.\.2026-12-07 only/.test(partMd) && /## 30d[^#]*Partly covered/.test(partMd), 'the report says which days of a partly covered device are in the totals');
+  check(partSummary.windows.today.coverage.missing.includes('dold') && partSummary.windows.today.totals.calls === 0, 'a window with none of its data lists the device as missing');
+  const partHtml = fs.readFileSync(path.join(part, 'usage-dashboard.html'), 'utf8');
+  check(/Partly covered/.test(partHtml), 'the dashboard shows partly covered devices');
+  if (fs.existsSync('/tmp/shotjs/node_modules/jsdom')) {
+    const { JSDOM, VirtualConsole } = require('/tmp/shotjs/node_modules/jsdom');
+    const errors = [];
+    const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(String(e && e.message)));
+    const dom = new JSDOM(partHtml, { runScripts: 'dangerously', virtualConsole: vc });
+    const btn = [...dom.window.document.querySelectorAll('.seg button')].find(b => b.dataset.win === 'today');
+    if (btn) btn.click();
+    const tiles = dom.window.document.getElementById('tiles').textContent;
+    check(errors.length === 0 && /—/.test(tiles) && !/\$0\.00/.test(tiles), 'with no device data in a window the dashboard shows no figures, not $0.00', `${errors.join('; ')} ${tiles}`);
+  }
+
+  // Machine identity: the same home written two ways is one machine; legacy keys join the group.
+  const { hostKey, legacyHostKey, machineId, winQuote } = require(COLLECT);
+  check(hostKey(accHome) === hostKey(`${accHome}/`) && hostKey(accHome) === hostKey(path.relative(process.cwd(), accHome) || '.'), '--home written as relative, absolute or with a trailing slash is one machine');
+  check(machineId('darwin', () => ({ stdout: '  "IOPlatformUUID" = "1A2B3C4D-0000-1111-2222-333344445555"\n' })) === '1A2B3C4D-0000-1111-2222-333344445555', 'macOS machine id comes from IOPlatformUUID, not the hostname');
+  check(machineId('win32', () => ({ stdout: '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0\r\n' })) === '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0', 'Windows machine id comes from MachineGuid');
+  check(machineId('linux', null, () => 'abcdef0123456789abcdef0123456789\n') === 'abcdef0123456789abcdef0123456789' && machineId('darwin', () => ({ stdout: '' })) === null, 'Linux reads /etc/machine-id; an unreadable id falls back to the hostname');
+  check(hostKey(accHome, 'id-1') === hostKey(accHome, 'id-1') && hostKey(accHome, 'id-1') !== hostKey(accHome, 'id-2'), 'the machine key follows the OS machine id');
+  check(accSnap.legacyHostKeys.every(k => typeof k === 'string') && (accSnap.legacyHostKeys.length === 0 || accSnap.legacyHostKeys.includes(legacyHostKey(accHome))), 'a snapshot lists the key earlier versions used for its machine');
+  const legacyDir = path.join(temp, 'legacy-key');
+  fs.mkdirSync(path.join(legacyDir, 'snapshots'), { recursive: true });
+  const oldKeySnap = { ...accSnap, device: 'old-name', hostKey: 'legacykey000', legacyHostKeys: undefined, generatedAt: '2026-12-13T00:00:00.000Z' };
+  fs.writeFileSync(path.join(legacyDir, 'snapshots', 'old-name.json'), JSON.stringify(oldKeySnap));
+  fs.writeFileSync(path.join(legacyDir, 'snapshots', 'acc.json'), JSON.stringify({ ...accSnap, legacyHostKeys: ['legacykey000'] }));
+  node(AGGREGATE, ['--in', legacyDir, '--today', TODAY]);
+  const legacySummary = JSON.parse(fs.readFileSync(path.join(legacyDir, 'usage-summary.json'), 'utf8'));
+  check(legacySummary.devices.length === 1 && legacySummary.devices[0].device === 'acc', 'a snapshot under the old machine key counts as the same machine, not a second one', JSON.stringify(legacySummary.devices.map(d => d.device)));
+  check(winQuote('C:\\Users\\First Last\\AppData\\Local\\Temp\\x.json') === '"C:\\Users\\First Last\\AppData\\Local\\Temp\\x.json"' && winQuote('--from') === '--from' && winQuote('a"b') === '"a""b"', 'Windows shell arguments with spaces or quotes are quoted');
+
+  // A relabel names where preserved data came from.
+  const rel = path.join(temp, 'relabel');
+  node(COLLECT, ['--home', accHome, '--out', rel, '--timezone', 'UTC', '--today', TODAY, '--device', 'A', '--no-scan', '--codeburn-json', EXPORT]);
+  node(COLLECT, ['--home', accHome, '--out', rel, '--timezone', 'UTC', '--today', TODAY, '--device', 'B', '--no-scan', '--codeburn', path.join(temp, 'no-such-codeburn')]);
+  const relSnap = JSON.parse(fs.readFileSync(path.join(rel, 'snapshots', 'B.json'), 'utf8'));
+  node(AGGREGATE, ['--in', rel, '--today', TODAY]);
+  const relSummary = JSON.parse(fs.readFileSync(path.join(rel, 'usage-summary.json'), 'utf8'));
+  check(relSnap.codeburnData.from === 'A' && relSummary.devices[0].data.from === 'A', 'data preserved from an older label names that label', JSON.stringify(relSummary.devices[0].data));
+  check(typeof relSummary.devices[0].stale === 'boolean', 'each device carries a stale flag for the UI');
+
+  // Snapshot files are untrusted: bad numbers, labels and markup do not reach the totals or the report.
+  const badDir = path.join(temp, 'bad-snaps');
+  fs.mkdirSync(path.join(badDir, 'snapshots'), { recursive: true });
+  const evilSnap = JSON.parse(JSON.stringify(accSnap));
+  evilSnap.device = 'evil'; evilSnap.hostKey = 'evilkey00000'; evilSnap.legacyHostKeys = [];
+  evilSnap.models = [{ date: TODAY, provider: 'claude', model: '</script><script>x|y', calls: -5, inputTokens: 1, outputTokens: 1, reasoningTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, cost: 'abc' }];
+  evilSnap.timezone = '</script>';
+  fs.writeFileSync(path.join(badDir, 'snapshots', 'evil.json'), JSON.stringify(evilSnap));
+  fs.writeFileSync(path.join(badDir, 'snapshots', 'worse.json'), JSON.stringify({ ...evilSnap, device: 'bad|<b>label' }));
+  node(AGGREGATE, ['--in', badDir, '--today', TODAY]);
+  const badSummary = JSON.parse(fs.readFileSync(path.join(badDir, 'usage-summary.json'), 'utf8'));
+  const badMd = fs.readFileSync(path.join(badDir, 'usage-report.md'), 'utf8');
+  check(badSummary.windows.today.totals.calls >= 0 && badSummary.windows.today.totals.cost === 0 && badSummary.devices.length === 1 && badSummary.skipped.some(k => /invalid device label/.test(k.reason)),
+    'negative or non-numeric counts and unsafe labels in a snapshot are not summed or shown', JSON.stringify(badSummary.windows.today.totals));
+  check(!/<script>|<\/script>/.test(badMd), 'snapshot text cannot add markup to the Markdown report');
+
+  // probe.js: keys and values that look like data are not printed.
+  const probeHome = path.join(temp, 'probe-home');
+  jsonl(path.join(probeHome, '.claude/projects/-p/s.jsonl'), [
+    { type: 'user', toolUseResult: { 'ZQKEY-customer-acme': { ZQKEY2_secret_repo: 1 } }, attachment: { name: 'ZQFILE-merger.md', source: 'ZQSRC-x' }, status: 'ZQSTATUS-x' },
+    { type: 'assistant', 'ZQDATAKEY-x': 1, message: { content: [{ type: 'tool_use', name: 'ZQONCE-tool' }] } },
+  ]);
+  const probeOut = node(PROBE, ['--host', 'claude', '--home', probeHome]);
+  check(probeOut.status === 0 && !/ZQ/.test(probeOut.stdout) && /type = user|type = assistant|<key>/.test(probeOut.stdout), 'probe prints no data-derived keys, file names or one-off values', probeOut.stdout.split('\n').filter(l => /ZQ/.test(l)).join(' / '));
 
   fs.rmSync(temp, { recursive: true, force: true });
   if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }

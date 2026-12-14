@@ -15,8 +15,10 @@
  * because Claude's plain input count is near zero under prompt caching.
  *
  * Only trusted token data is summed: fresh from a successful run, or the last
- * good data a failed run preserved. A device with no trusted data for a window
- * is listed under that window's coverage.missing, never counted as zero.
+ * good data a failed run preserved. A device with no trusted data inside a
+ * window is listed under that window's coverage.missing, never counted as zero.
+ * A device whose trusted data covers only part of a window is listed under
+ * coverage.partial: its rows for the days it covers are in the totals.
  * --today defaults to the current date in the snapshots' timezone.
  */
 
@@ -42,7 +44,44 @@ function parseArgs(argv) {
     else if (key === '--help' || key === '-h') args.help = true;
     else throw new Error(`unknown option ${key}`);
   }
+  if (!Number.isInteger(args.top) || args.top < 1 || args.top > 1000) throw new Error('--top must be a whole number 1..1000');
+  if (args.today !== undefined && !isDay(args.today)) throw new Error('--today must be a real date as YYYY-MM-DD');
+  for (const k of ['in', 'out']) if (k in args && !args[k]) throw new Error(`--${k} needs a value`);
   return args;
+}
+
+function isDay(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+function isTimezone(v) {
+  try { new Intl.DateTimeFormat('en-CA', { timeZone: String(v) }); return Boolean(v); } catch (_) { return false; }
+}
+
+// A snapshot is a file anyone with the folder can edit: labels must be the
+// collector's safe names, timezones real, and numbers finite and not negative.
+const SAFE_LABEL = /^[\w.:@/+-]{1,80}$/;
+const COUNT_FIELDS = ['calls', 'count', 'inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost'];
+function sanitizeRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows.filter(r => r && typeof r === 'object' && typeof r.date === 'string').map(r => {
+    const out = { ...r };
+    for (const k of Object.keys(out)) {
+      if (COUNT_FIELDS.includes(k)) { const n = Number(out[k]); out[k] = Number.isFinite(n) && n >= 0 ? n : 0; }
+      else if (k !== 'date' && typeof out[k] === 'string' && !SAFE_LABEL.test(out[k])) out[k] = 'other';
+    }
+    return out;
+  });
+}
+
+function sanitize(snap) {
+  const s = { ...snap };
+  if (s.timezone && !isTimezone(s.timezone)) s.timezone = 'unknown';
+  if (s.codeburnData && s.codeburnData.timezone && !isTimezone(s.codeburnData.timezone)) s.codeburnData = { ...s.codeburnData, timezone: 'unknown' };
+  for (const k of ['models', 'categories', 'sessions', 'skills', 'mcp', 'otherTools']) s[k] = sanitizeRows(s[k]);
+  return s;
 }
 
 function shiftDay(ymd, delta) {
@@ -60,8 +99,12 @@ function loadSnapshots(dir) {
   for (const name of names.sort()) {
     try {
       const snap = JSON.parse(fs.readFileSync(path.join(snapDir, name), 'utf8'));
-      if (snap.schema !== SNAPSHOT) { skipped.push({ file: name, reason: `schema ${snap.schema}` }); continue; }
-      out.push(snap);
+      if (!snap || snap.schema !== SNAPSHOT) { skipped.push({ file: name, reason: `schema ${snap && snap.schema}` }); continue; }
+      if (!SAFE_LABEL.test(String(snap.device || '')) || !snap.window || !isDay(snap.window.from) || !isDay(snap.window.to)) {
+        skipped.push({ file: name, reason: 'invalid device label or window' });
+        continue;
+      }
+      out.push(sanitize(snap));
     } catch (err) {
       skipped.push({ file: name, reason: 'unreadable json' });
     }
@@ -70,15 +113,30 @@ function loadSnapshots(dir) {
   // before): count it once, under its newest snapshot, or its usage would count
   // twice. Its token data is the newest trusted data among all its labels, so a
   // failed run under a new label never hides the last good data of an old one.
+  // A snapshot lists the keys earlier versions wrote for its machine
+  // (legacyHostKeys), so old and new snapshots of one machine join one group.
+  const parent = new Map();
+  const root = k => { while (parent.has(k) && parent.get(k) !== k) k = parent.get(k); return k; };
+  const join = (a, b) => { const ra = root(a); const rb = root(b); if (ra !== rb) parent.set(rb, ra); };
+  for (const snap of out) {
+    if (!snap.hostKey) continue;
+    if (!parent.has(snap.hostKey)) parent.set(snap.hostKey, snap.hostKey);
+    for (const k of Array.isArray(snap.legacyHostKeys) ? snap.legacyHostKeys : []) {
+      if (typeof k !== 'string') continue;
+      if (!parent.has(k)) parent.set(k, k);
+      join(snap.hostKey, k);
+    }
+  }
   const groups = new Map();
   for (const snap of out) {
     if (!snap.hostKey) continue;
-    groups.set(snap.hostKey, (groups.get(snap.hostKey) || []).concat(snap));
+    const r = root(snap.hostKey);
+    groups.set(r, (groups.get(r) || []).concat(snap));
   }
   const kept = [];
   for (const snap of out) {
     if (!snap.hostKey) { kept.push(snap); continue; }
-    const group = groups.get(snap.hostKey);
+    const group = groups.get(root(snap.hostKey));
     const newest = group.reduce((a, b) => (String(b.generatedAt) > String(a.generatedAt) ? b : a));
     if (snap !== newest) {
       skipped.push({ file: `${snap.device}.json`, reason: `same machine as newer snapshot ${newest.device}` });
@@ -86,7 +144,16 @@ function loadSnapshots(dir) {
     }
     kept.push(withNewestTrustedData(newest, group));
   }
-  return { snapshots: kept, skipped };
+  // Two files claiming one device label (copied or hand-edited): keep the newest.
+  const byLabel = new Map();
+  for (const snap of kept) {
+    const other = byLabel.get(snap.device);
+    if (!other) { byLabel.set(snap.device, snap); continue; }
+    const [newer, older] = String(snap.generatedAt) > String(other.generatedAt) ? [snap, other] : [other, snap];
+    byLabel.set(snap.device, newer);
+    skipped.push({ file: `${older.device}.json`, reason: 'duplicate device label' });
+  }
+  return { snapshots: kept.filter(s => byLabel.get(s.device) === s), skipped };
 }
 
 // The newest snapshot of a machine, carrying the newest trusted token data
@@ -167,6 +234,7 @@ function scanInfo(s) {
 }
 
 const covers = (win, from, to) => Boolean(win) && win.from <= from && win.to >= to;
+const overlaps = (win, from, to) => Boolean(win) && win.from <= to && win.to >= from;
 
 function currentDay(timezone) {
   try { return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
@@ -184,8 +252,12 @@ function summarize(snapshots, today, top = 10) {
     const from = shiftDay(today, -(days - 1));
     const inside = kind => all(kind).filter(r => r.date >= from && r.date <= today);
     const coverage = {
-      // No trusted token data for the whole window: totals leave these devices out.
-      missing: snapshots.filter(s => !covers(data.get(s.device).window, from, today)).map(s => s.device),
+      // No trusted token data inside the window: nothing from these devices is in the totals.
+      missing: snapshots.filter(s => !overlaps(data.get(s.device).window, from, today)).map(s => s.device),
+      // Trusted data covers only part of the window: the totals hold these devices'
+      // rows for coveredFrom..coveredTo only; the other days are missing, not zero.
+      partial: snapshots.filter(s => { const win = data.get(s.device).window; return overlaps(win, from, today) && !covers(win, from, today); })
+        .map(s => { const win = data.get(s.device).window; return { device: s.device, coveredFrom: win.from > from ? win.from : from, coveredTo: win.to < today ? win.to : today }; }),
       // Skill and MCP scan was off or did not cover the whole window: no counts from these.
       scanMissing: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'disabled' || !covers(sc.window, from, today); }).map(s => s.device),
       // Scan ran but some agent's data could not be read: counts may be low.
@@ -194,12 +266,14 @@ function summarize(snapshots, today, top = 10) {
       // complete is about the supported metrics only.
       unsupported: unsupportedMetrics(snapshots),
     };
-    coverage.complete = coverage.missing.length === 0 && coverage.scanMissing.length === 0 && coverage.scanPartial.length === 0;
-    const models = group(inside('models'), r => ({ provider: r.provider, model: r.model }),
-      ['calls', 'inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost'])
+    coverage.complete = coverage.missing.length === 0 && coverage.partial.length === 0 && coverage.scanMissing.length === 0 && coverage.scanPartial.length === 0;
+    const rawModels = group(inside('models'), r => ({ provider: r.provider, model: r.model }),
+      ['calls', 'inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost']);
+    // Totals come from unrounded sums, so they agree with the per-device rows.
+    const totalCost = rawModels.reduce((s, m) => s + m.cost, 0);
+    const models = rawModels
       .map(m => ({ ...m, inputAll: m.inputTokens + m.cacheWriteTokens + m.cacheReadTokens, cost: round(m.cost) }))
       .sort((a, b) => b.cost - a.cost || b.calls - a.calls);
-    const totalCost = models.reduce((s, m) => s + m.cost, 0);
     for (const m of models) m.costShare = totalCost ? round(m.cost / totalCost * 100, 1) : 0;
     const devices = group(inside('models'), r => ({ device: r.device }), ['calls', 'cost'])
       .map(d => ({ ...d, cost: round(d.cost) })).sort((a, b) => b.cost - a.cost);
@@ -234,13 +308,18 @@ function summarize(snapshots, today, top = 10) {
     today,
     timezones,
     // Day boundaries differ between devices: a "day" is not the same 24 hours everywhere.
-    mixedTimezones: timezones.length > 1,
+    // One timezone per device: its data's when it has data, else its run's. A
+    // single device whose kept data predates a timezone change is flagged by
+    // timezoneMismatch instead.
+    mixedTimezones: new Set(snapshots.map(s => data.get(s.device).timezone || s.timezone || 'unknown')).size > 1,
     devices: snapshots.map(s => {
       const cb = (s.sources && s.sources.codeburn) || {};
       const d = data.get(s.device);
       return {
         device: s.device,
         generatedAt: s.generatedAt,
+        // Older than 36 hours when this summary was made: the machine may have stopped collecting.
+        stale: !(Date.now() - Date.parse(s.generatedAt) <= 36 * 3600e3),
         timezone: s.timezone || 'unknown',
         window: s.window,
         codeburn: cb.ok === true && d.state === 'fresh',
@@ -269,9 +348,12 @@ function summarize(snapshots, today, top = 10) {
 const num = n => Number(n).toLocaleString('en-US');
 const usd = n => `$${Number(n).toFixed(2)}`;
 
+// Table cells come from snapshot files: keep them from breaking the table or adding markup.
+const cell = v => String(v).replace(/[|\\]/g, m => `\\${m}`).replace(/[<>]/g, m => (m === '<' ? '&lt;' : '&gt;')).replace(/[\r\n]+/g, ' ');
+
 function table(headers, rows) {
   if (!rows.length) return '_No data._\n';
-  return [`| ${headers.join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n') + '\n';
+  return [`| ${headers.join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`, ...rows.map(r => `| ${r.map(cell).join(' | ')} |`)].join('\n') + '\n';
 }
 
 function dataLabel(d) {
@@ -290,7 +372,7 @@ function scanLabel(sc) {
 function notes(summary) {
   const out = [];
   const now = Date.parse(summary.generatedAt);
-  const stale = summary.devices.filter(d => now - Date.parse(d.generatedAt) > 36 * 3600e3).map(d => d.device);
+  const stale = summary.devices.filter(d => (typeof d.stale === 'boolean' ? d.stale : now - Date.parse(d.generatedAt) > 36 * 3600e3)).map(d => d.device);
   if (stale.length) out.push(`Stale snapshots (older than 36h): ${stale.join(', ')}`);
   const failed = summary.devices.filter(d => d.codeburnStatus !== 'ok');
   if (failed.length) out.push(`Last codeburn run did not succeed on ${failed.map(d => `${d.device} (${d.codeburnStatus})`).join(', ')}; ${failed.some(d => d.data.state === 'preserved') ? 'earlier good data is shown where it exists' : 'no token data from them'}.`);
@@ -318,7 +400,8 @@ function renderMarkdown(summary) {
   for (const note of notes(summary)) out.push(`> ${note}`, '');
   for (const [label, w] of Object.entries(summary.windows)) {
     out.push(`## ${label} (${w.from}..${w.to})`, '');
-    if (w.coverage.missing.length) out.push(`> Incomplete: no trusted token data for the whole window from ${w.coverage.missing.join(', ')}; totals leave them out (missing, not zero).`, '');
+    if (w.coverage.missing.length) out.push(`> Incomplete: no trusted token data in this window from ${w.coverage.missing.join(', ')}; totals leave them out (missing, not zero).`, '');
+    if ((w.coverage.partial || []).length) out.push(`> Partly covered: totals include ${w.coverage.partial.map(p => `${p.device} for ${p.coveredFrom}..${p.coveredTo} only`).join(', ')}; their other days are missing, not zero.`, '');
     if (w.coverage.scanMissing.length) out.push(`> Incomplete: skill and MCP scan was off or does not cover the whole window for ${w.coverage.scanMissing.join(', ')}; no skill or MCP counts from them.`, '');
     if (w.coverage.scanPartial.length) out.push(`> Partial: some agents' sessions could not be read on ${w.coverage.scanPartial.join(', ')}; skill and MCP counts may be low.`, '');
     out.push(`Total ${usd(w.totals.cost)} over ${num(w.totals.calls)} calls; input (all) ${num(w.totals.inputAll)}, output ${num(w.totals.outputTokens)} tokens.`, '');
@@ -363,4 +446,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, summarize, renderMarkdown, loadSnapshots, trustedData, scanInfo, notes, SCHEMA };
+module.exports = { parseArgs, summarize, renderMarkdown, loadSnapshots, trustedData, scanInfo, notes, isDay, SCHEMA };
