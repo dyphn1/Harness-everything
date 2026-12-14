@@ -23,8 +23,17 @@
  * --check also runs `codeburn report --format json` for the same window and
  * records whether its totals match the snapshot (Phase 1 reconciliation).
  *
+ * Token and cost data is kept apart from the attempt that fetched it. When
+ * codeburn is missing, fails, returns an export this collector does not
+ * support, or --check finds a mismatch, the new data is not trusted: the
+ * snapshot keeps the last good codeburn data from this machine (marked
+ * "preserved", with its own as-of time and window) or none at all, and the
+ * failed attempt is recorded in sources.codeburn. Skill and MCP scan data is
+ * independent and always fresh.
+ *
  * Exit codes: 0 ok, 2 bad option, 3 codeburn missing or failed,
- * 4 another machine already writes this device label, 5 --check mismatch.
+ * 4 another machine already writes this device label, 5 --check mismatch,
+ * 6 codeburn export not in a supported format.
  */
 
 const fs = require('fs');
@@ -36,6 +45,8 @@ const scanners = require('./scanners');
 
 const SCHEMA = 'harness.usage.snapshot.v1';
 const SAFE_NAME = /^[\w.:@/+-]{1,80}$/;
+const SUPPORTED_EXPORTS = new Set(['codeburn.export.v3']);
+const RECORD_NUMBERS = ['inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost'];
 
 function parseArgs(argv) {
   const args = { days: 30, scan: true };
@@ -92,21 +103,49 @@ function codeburnRunner(args) {
   });
 }
 
+// The export contract this collector understands. A valid empty records[] is
+// zero usage; anything else that does not fit is invalid, never zero.
+function validateExport(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return 'export is not a JSON object';
+  if (!SUPPORTED_EXPORTS.has(data.schema)) return `unsupported export schema ${JSON.stringify(data.schema === undefined ? null : data.schema)} (supported: ${[...SUPPORTED_EXPORTS].join(', ')})`;
+  if (!Array.isArray(data.records)) return 'export has no records[] array';
+  for (let i = 0; i < data.records.length; i++) {
+    const r = data.records[i];
+    if (!r || typeof r !== 'object') return `record ${i} is not an object`;
+    if (!Number.isFinite(Date.parse(r.timestamp))) return `record ${i} has no valid timestamp`;
+    for (const f of ['provider', 'model']) if (typeof r[f] !== 'string' || !r[f]) return `record ${i} has no ${f}`;
+    for (const f of RECORD_NUMBERS) if (typeof r[f] !== 'number' || !Number.isFinite(r[f]) || r[f] < 0) return `record ${i} has no valid ${f}`;
+  }
+  return null;
+}
+
+function readExport(file) {
+  try { return { data: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (err) { return { error: 'export is not valid JSON' }; }
+}
+
 function runCodeburn(args, from, to, tmpDir) {
   if (args.codeburnJson) {
-    return { ok: true, source: 'file', data: JSON.parse(fs.readFileSync(args.codeburnJson, 'utf8')) };
+    const read = readExport(args.codeburnJson);
+    if (read.error) return { ok: false, status: 'invalid', source: 'file', error: read.error };
+    const invalid = validateExport(read.data);
+    if (invalid) return { ok: false, status: 'invalid', source: 'file', exportSchema: read.data && read.data.schema, error: invalid };
+    return { ok: true, status: 'ok', source: 'file', data: read.data };
   }
   const run = codeburnRunner(args);
   const version = run(['--version']);
   if (version.error || version.status !== 0) {
-    return { ok: false, error: 'codeburn not found; install with `npm install -g codeburn`' };
+    return { ok: false, status: 'missing', error: 'codeburn not found; install with `npm install -g codeburn`' };
   }
   const out = path.join(tmpDir, 'codeburn-export.json');
   const res = run(['--timezone', args.timezone, 'export', '-f', 'json', '-o', out, '--from', from, '--to', to]);
   if (res.status !== 0 || !fs.existsSync(out)) {
-    return { ok: false, version: version.stdout.trim(), error: `codeburn export failed (exit ${res.status})` };
+    return { ok: false, status: 'failed', version: version.stdout.trim(), error: `codeburn export failed (exit ${res.status})` };
   }
-  return { ok: true, source: 'cli', version: version.stdout.trim(), data: JSON.parse(fs.readFileSync(out, 'utf8')) };
+  const read = readExport(out);
+  if (read.error) return { ok: false, status: 'invalid', source: 'cli', version: version.stdout.trim(), error: read.error };
+  const invalid = validateExport(read.data);
+  if (invalid) return { ok: false, status: 'invalid', source: 'cli', version: version.stdout.trim(), exportSchema: read.data && read.data.schema, error: invalid };
+  return { ok: true, status: 'ok', source: 'cli', version: version.stdout.trim(), data: read.data };
 }
 
 function codeburnReport(args, from, to) {
@@ -156,7 +195,6 @@ function summarizeCodeburn(data, toDay, from = '0000-00-00', to = '9999-99-99') 
   const models = new Map();
   const categories = new Map();
   const sessions = new Map();
-  const unknownSchema = !data || !Array.isArray(data.records);
   for (const r of (data && data.records) || []) {
     const date = toDay(r.timestamp);
     if (!date || date < from || date > to) continue;
@@ -178,7 +216,6 @@ function summarizeCodeburn(data, toDay, from = '0000-00-00', to = '9999-99-99') 
     sessions.set(date, s);
   }
   return {
-    unknownSchema,
     models: rows(models, ['date', 'provider', 'model']),
     categories: rows(categories, ['date', 'provider', 'category']),
     sessions: [...sessions].map(([date, s]) => ({ date, sessions: s.size })),
@@ -190,6 +227,7 @@ function summarizeCodeburn(data, toDay, from = '0000-00-00', to = '9999-99-99') 
 function scanSessions(home, from, to, toDay, opts = {}) {
   const skills = new Map();
   const mcp = new Map();
+  const other = new Map();
   const ctx = {
     day: toDay,
     inWindow: d => Boolean(d) && d >= from && d <= to,
@@ -200,17 +238,24 @@ function scanSessions(home, from, to, toDay, opts = {}) {
     mcp: (date, provider, server, tool) => {
       if (server && tool) bump(mcp, [date, provider, safeName(server), safeName(tool)], { count: 1 });
     },
+    // A tool the scanner cannot prove is MCP (or a skill): counted, never attributed.
+    other: (date, provider, name) => {
+      if (name) bump(other, [date, provider, safeName(name)], { count: 1 });
+    },
+    // Lower bound for indexed store queries: two days before the window covers any timezone.
+    sinceMs: Date.parse(`${from}T00:00:00Z`) - 2 * 86400e3,
   };
   const hosts = {
     claude: scanners.scanClaude(home, ctx),
     codex: scanners.scanCodex(opts.codexHome || path.join(home, '.codex'), ctx),
-    opencode: scanners.scanOpencode(opts.opencodeDir || scanners.opencodeDataDir(home), ctx),
+    opencode: scanners.scanOpencode(opts.opencodeDir || scanners.opencodeDataDir(home), ctx, opts.opencodeConfigDir || scanners.opencodeConfigDir(home)),
     antigravity: scanners.scanAntigravity(home, ctx),
   };
   return {
     hosts,
     skills: rows(skills, ['date', 'provider', 'name', 'via']),
     mcp: rows(mcp, ['date', 'provider', 'server', 'tool']),
+    otherTools: rows(other, ['date', 'provider', 'name']),
   };
 }
 
@@ -220,7 +265,20 @@ function hostKey(home) {
   return sha(`${os.hostname()}\u0000${home}`, 12);
 }
 
-function collect(args) {
+function readPrior(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
+}
+
+// Codeburn data a snapshot may carry: fresh from this run, or the last good
+// data from an earlier snapshot of the same machine.
+function priorGoodData(prior, key) {
+  if (!prior || prior.schema !== SCHEMA || prior.hostKey !== key) return null;
+  const d = prior.codeburnData;
+  if (!d || (d.state !== 'fresh' && d.state !== 'preserved')) return null;
+  return { asOf: d.asOf, window: d.window, models: prior.models || [], categories: prior.categories || [], sessions: prior.sessions || [] };
+}
+
+function collect(args, prior = null) {
   const timezone = args.timezone || process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   args.timezone = timezone;
   const toDay = dayIn(timezone);
@@ -231,33 +289,48 @@ function collect(args) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-'));
   try {
     const cb = runCodeburn(args, from, to, tmp);
-    const summary = cb.ok ? summarizeCodeburn(cb.data, toDay, from, to) : { models: [], categories: [], sessions: [], unknownSchema: false };
+    const summary = cb.ok ? summarizeCodeburn(cb.data, toDay, from, to) : null;
     const check = args.check && cb.ok ? reconcile(codeburnReport(args, from, to), summary.models) : null;
+    const status = cb.ok && check && !check.ok ? 'mismatch' : cb.status;
+    const attemptedAt = new Date().toISOString();
+    let data;
+    if (status === 'ok') {
+      data = { state: 'fresh', asOf: attemptedAt, window: { from, to }, ...summary };
+    } else {
+      const good = priorGoodData(prior, hostKey(home));
+      data = good ? { state: 'preserved', ...good } : { state: 'none', asOf: null, window: null, models: [], categories: [], sessions: [] };
+    }
     const codexHome = args.home ? path.join(args.home, '.codex') : (process.env.CODEX_HOME || path.join(home, '.codex'));
     const scan = args.scan ? scanSessions(home, from, to, toDay, { codexHome }) : { hosts: {}, skills: [], mcp: [] };
     return {
       schema: SCHEMA,
       device,
       hostKey: hostKey(home),
-      generatedAt: new Date().toISOString(),
+      generatedAt: attemptedAt,
       timezone,
       window: { from, to, days: args.days },
       sources: {
+        // This run's attempt. ok means the data below is fresh from it.
         codeburn: {
-          ok: cb.ok,
+          ok: status === 'ok',
+          status,
+          attemptedAt,
           source: cb.source || null,
           version: cb.version || null,
-          exportSchema: cb.ok ? cb.data.schema || null : null,
-          error: cb.ok ? (summary.unknownSchema ? 'export has no records[]; schema changed?' : null) : cb.error,
+          exportSchema: cb.ok ? cb.data.schema : (cb.exportSchema || null),
+          error: status === 'ok' ? null : (status === 'mismatch' ? `codeburn report disagrees on ${check.mismatches.join(', ')}` : cb.error),
           check,
         },
         sessionScan: { enabled: args.scan, hosts: scan.hosts },
       },
-      models: summary.models,
-      categories: summary.categories,
-      sessions: summary.sessions,
+      // Trusted token and cost data: fresh, preserved from the last good run, or none.
+      codeburnData: { state: data.state, asOf: data.asOf, window: data.window },
+      models: data.models,
+      categories: data.categories,
+      sessions: data.sessions,
       skills: scan.skills,
       mcp: scan.mcp,
+      otherTools: scan.otherTools || [],
     };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -272,34 +345,32 @@ function main() {
   let args;
   try { args = parseArgs(process.argv.slice(2)); } catch (err) { console.error(err.message); process.exit(2); }
   if (args.help) { console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0]); return; }
-  const snapshot = collect(args);
+  const device = safeName(args.device || process.env.HARNESS_USAGE_DEVICE || `host-${sha(os.hostname())}`);
   const dir = path.join(args.out || defaultOut(), 'snapshots');
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${snapshot.device}.json`);
-  if (fs.existsSync(file) && !args.force) {
-    let prior = null;
-    try { prior = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { /* unreadable: overwrite */ }
-    if (prior && prior.hostKey && prior.hostKey !== snapshot.hostKey) {
-      console.error(`device label "${snapshot.device}" already belongs to another machine; pass a different --device, or --force to take it over`);
-      process.exit(4);
-    }
+  const file = path.join(dir, `${device}.json`);
+  const prior = readPrior(file);
+  if (prior && prior.hostKey && prior.hostKey !== hostKey(args.home || os.homedir()) && !args.force) {
+    console.error(`device label "${device}" already belongs to another machine; pass a different --device, or --force to take it over`);
+    process.exit(4);
   }
+  const snapshot = collect(args, prior);
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 2)}\n`);
   fs.renameSync(tmp, file);
   const cb = snapshot.sources.codeburn;
   console.log(`snapshot ${file}`);
   console.log(`  window ${snapshot.window.from}..${snapshot.window.to} (${snapshot.timezone})`);
-  console.log(`  codeburn ${cb.ok ? `ok ${cb.version || cb.source}` : `MISSING: ${cb.error}`}; model rows ${snapshot.models.length}`);
+  const data = snapshot.codeburnData;
+  console.log(`  codeburn ${cb.ok ? `ok ${cb.version || cb.source}` : `${cb.status.toUpperCase()}: ${cb.error}`}; data ${data.state}${data.state === 'preserved' ? ` (as of ${data.asOf}, ${data.window.from}..${data.window.to})` : ''}; model rows ${snapshot.models.length}`);
   console.log(`  scan ${JSON.stringify(snapshot.sources.sessionScan.hosts)}; skill rows ${snapshot.skills.length}; mcp rows ${snapshot.mcp.length}`);
   if (cb.check) {
     console.log(`  check vs codeburn report: ${cb.check.ok ? 'MATCH' : `MISMATCH ${cb.check.mismatches.join(', ')}`}`);
     if (!cb.check.ok && cb.check.snapshot) console.log(`    snapshot ${JSON.stringify(cb.check.snapshot)}\n    report   ${JSON.stringify(cb.check.report)}`);
   }
-  if (!cb.ok) process.exitCode = 3;
-  else if (cb.check && !cb.check.ok) process.exitCode = 5;
+  process.exitCode = { ok: 0, missing: 3, failed: 3, mismatch: 5, invalid: 6 }[cb.status] ?? 3;
 }
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, collect, summarizeCodeburn, scanSessions, reconcile, dayIn, SCHEMA };
+module.exports = { parseArgs, collect, summarizeCodeburn, scanSessions, reconcile, validateExport, dayIn, SCHEMA };

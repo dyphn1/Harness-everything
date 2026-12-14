@@ -21,7 +21,7 @@ function check(condition, message, detail = '') {
   if (condition) console.log(`  PASS ${message}`);
   else { console.error(`  FAIL ${message}${detail ? ` (${detail})` : ''}`); failed++; }
 }
-const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '', OPENCODE_DATA_DIR: '' } });
+const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '', OPENCODE_DATA_DIR: '', OPENCODE_CONFIG_DIR: '' } });
 const jsonl = (file, rows) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, rows.map(r => JSON.stringify(r)).join('\n') + '\n'); };
 
 function claudeFixture(home) {
@@ -55,6 +55,9 @@ function opencodeFixture(home) {
   const dir = path.join(home, '.local/share/opencode');
   const now = Date.parse(`${TODAY}T05:00:00.000Z`);
   const write = (file, obj) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), JSON.stringify(obj)); };
+  fs.mkdirSync(path.join(home, '.config/opencode'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.config/opencode/opencode.jsonc'),
+    '{\n  // MCP servers decide what counts as MCP\n  "mcp": { "github": { "type": "remote" }, "context7": { "type": "local" }, },\n}\n');
   write('storage/session/proj/ses_1.json', { id: 'ses_1', directory: '/private/oc', time: { created: now } });
   write('storage/message/ses_1/msg_a1.json', { id: 'msg_a1', sessionID: 'ses_1', role: 'assistant', time: { created: now } });
   write('storage/part/msg_u1/prt_0.json', { id: 'prt_0', messageID: 'msg_u1', type: 'text', text: 'PRIVATE PROMPT' });
@@ -64,6 +67,7 @@ function opencodeFixture(home) {
   tool('prt_3', 'github_search_issues', { q: 'PRIVATE-ARG' });
   tool('prt_4', 'bash', { command: 'PRIVATE-ARG' });
   tool('prt_5', 'todowrite', {});
+  tool('prt_7', 'my_custom_tool', { q: 'PRIVATE-ARG' }); // underscore, but no such MCP server
   tool('prt_6', 'skill', { name: 'too-old' }, Date.parse('2026-09-01T00:00:00Z'));
   let DatabaseSync = null;
   const warn = process.emitWarning;
@@ -73,6 +77,11 @@ function opencodeFixture(home) {
   const db = new DatabaseSync(path.join(dir, 'opencode.db'));
   db.exec('CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT); CREATE TABLE part (id TEXT, message_id TEXT, session_id TEXT, data TEXT); CREATE TABLE session_message (id TEXT, type TEXT, time_created INTEGER, data TEXT);');
   db.prepare('INSERT INTO message VALUES (?, ?, ?, ?)').run('msg_d1', 'ses_2', now, '{}');
+  // Older history: below the query bound, must not change the counts.
+  const old = Date.parse('2026-06-01T00:00:00Z');
+  db.prepare('INSERT INTO message VALUES (?, ?, ?, ?)').run('msg_old', 'ses_0', old, '{}');
+  db.prepare('INSERT INTO part VALUES (?, ?, ?, ?)').run('prt_old', 'msg_old', 'ses_0', JSON.stringify({ type: 'tool', tool: 'skill', state: { input: { name: 'diagnose' } } }));
+  db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?)').run('sm_old', 'assistant', old, JSON.stringify({ content: [{ type: 'tool', name: 'context7_resolve_library_id' }] }));
   const part = db.prepare('INSERT INTO part VALUES (?, ?, ?, ?)');
   part.run('prt_d1', 'msg_d1', 'ses_2', JSON.stringify({ type: 'tool', tool: 'skill', state: { input: { name: 'diagnose' } } }));
   // prt_1 was migrated from JSON storage and still exists there: counted once.
@@ -85,8 +94,11 @@ function opencodeFixture(home) {
 
 function antigravityFixture(home) {
   jsonl(path.join(home, '.gemini/antigravity/brain/cascade-1/.system_generated/logs/transcript.jsonl'), [
-    { type: 'USER_INPUT', timestamp: `${TODAY}T06:00:00.000Z`, text: 'PRIVATE PROMPT' },
+    { type: 'USER_INPUT', timestamp: `${TODAY}T06:00:00.000Z`, text: 'PRIVATE PROMPT, see /home/x/.gemini/skills/prompt-mention/SKILL.md', path: '/home/x/.gemini/skills/prompt-mention/SKILL.md' },
     { type: 'TOOL_CALL', timestamp: `${TODAY}T06:00:05.000Z`, args: { path: '/home/x/.gemini/skills/writing-plans/SKILL.md' } },
+    { type: 'TOOL_RESULT', timestamp: `${TODAY}T06:00:06.000Z`, output: 'the docs mention /home/x/.gemini/skills/result-mention/SKILL.md' },
+    { type: 'PLANNER_RESPONSE', timestamp: `${TODAY}T06:00:07.000Z`, file: '/home/x/.gemini/skills/model-mention/SKILL.md' },
+    { type: 'TOOL_CALL', args: { path: '/home/x/.gemini/skills/undated/SKILL.md' } },
   ]);
 }
 
@@ -130,6 +142,63 @@ function main() {
   check(b.status === 3, 'missing codeburn exits 3', String(b.status));
   const snapB = JSON.parse(fs.readFileSync(path.join(usage, 'snapshots', 'desktop-b.json'), 'utf8'));
   check(snapB.sources.codeburn.ok === false && /npm install -g codeburn/.test(snapB.sources.codeburn.error), 'missing codeburn is recorded, not hidden');
+  check(snapB.codeburnData.state === 'none' && snapB.models.length === 0, 'a failed first run has no token data, not zero data');
+
+  // P1: an export this collector does not support is invalid, never zero usage.
+  const exportJson = JSON.parse(fs.readFileSync(EXPORT, 'utf8'));
+  const variant = (name, body) => { const f = path.join(temp, `${name}.json`); fs.writeFileSync(f, typeof body === 'string' ? body : JSON.stringify(body)); return f; };
+  const badRecord = { ...exportJson, records: exportJson.records.map((r, i) => (i === 0 ? { ...r, cost: 'free' } : r)) };
+  const invalid = [
+    ['no records[]', variant('no-records', { ...exportJson, records: undefined })],
+    ['records not an array', variant('records-object', { ...exportJson, records: {} })],
+    ['unknown schema', variant('schema-v9', { ...exportJson, schema: 'codeburn.export.v9' })],
+    ['a record without a numeric cost', variant('bad-record', badRecord)],
+    ['broken JSON', variant('broken', '{"schema":')],
+  ];
+  const scratch = path.join(temp, 'scratch');
+  for (const [what, file] of invalid) {
+    const r = node(COLLECT, ['--home', home, '--out', scratch, '--today', TODAY, '--timezone', 'UTC', '--device', 'inv', '--codeburn-json', file, '--no-scan']);
+    const snapI = JSON.parse(fs.readFileSync(path.join(scratch, 'snapshots', 'inv.json'), 'utf8'));
+    check(r.status === 6 && snapI.sources.codeburn.status === 'invalid' && snapI.codeburnData.state === 'none', `invalid export (${what}) exits 6 with no token data`, `${r.status} ${snapI.sources.codeburn.error}`);
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+  const empty = node(COLLECT, ['--home', home, '--out', scratch, '--today', TODAY, '--timezone', 'UTC', '--device', 'empty', '--codeburn-json', variant('empty', { ...exportJson, records: [] }), '--no-scan']);
+  const snapE = JSON.parse(fs.readFileSync(path.join(scratch, 'snapshots', 'empty.json'), 'utf8'));
+  check(empty.status === 0 && snapE.codeburnData.state === 'fresh' && snapE.models.length === 0, 'a valid empty records[] is fresh zero usage');
+
+  // P1: a failed run or a --check mismatch keeps the last good data and says so.
+  const keep = path.join(temp, 'keep');
+  const keepArgs = ['--home', home, '--out', keep, '--today', TODAY, '--timezone', 'UTC', '--device', 'laptop-a', '--no-scan'];
+  const keepFile = path.join(keep, 'snapshots', 'laptop-a.json');
+  check(node(COLLECT, [...keepArgs, '--codeburn-json', EXPORT]).status === 0, 'baseline good snapshot');
+  const goodSnap = JSON.parse(fs.readFileSync(keepFile, 'utf8'));
+  const fail = node(COLLECT, [...keepArgs, '--codeburn', path.join(temp, 'no-such-codeburn')]);
+  const afterFail = JSON.parse(fs.readFileSync(keepFile, 'utf8'));
+  check(fail.status === 3 && afterFail.sources.codeburn.status === 'missing', 'a later failed run exits 3 and records the attempt');
+  check(afterFail.codeburnData.state === 'preserved' && afterFail.codeburnData.asOf === goodSnap.codeburnData.asOf
+    && JSON.stringify(afterFail.models) === JSON.stringify(goodSnap.models), 'the failed run keeps the last good token data with its own as-of time');
+  const goodTotals = goodSnap.models.reduce((n, m) => n + m.calls, 0);
+  const mismatchReport = variant('mismatch-report', { overview: { cost: 0, calls: goodTotals + 7, tokens: {} } });
+  const mm = node(COLLECT, [...keepArgs, '--codeburn-json', EXPORT, '--check', '--codeburn-report-json', mismatchReport]);
+  const afterMismatch = JSON.parse(fs.readFileSync(keepFile, 'utf8'));
+  check(mm.status === 5 && afterMismatch.sources.codeburn.status === 'mismatch' && afterMismatch.codeburnData.state === 'preserved', 'a --check mismatch exits 5 and keeps the last good data instead of the new data');
+  const invalidAfter = node(COLLECT, [...keepArgs, '--codeburn-json', invalid[0][1]]);
+  check(invalidAfter.status === 6 && JSON.parse(fs.readFileSync(keepFile, 'utf8')).codeburnData.state === 'preserved', 'an invalid export also keeps the last good data');
+  // A device with no trusted data, and a legacy snapshot whose run failed, add nothing to trusted totals.
+  const legacy = { ...goodSnap, device: 'legacy', hostKey: 'other', codeburnData: undefined, sources: { codeburn: { ok: true, error: 'export has no records[]; schema changed?' } } };
+  fs.writeFileSync(path.join(keep, 'snapshots', 'legacy.json'), JSON.stringify(legacy));
+  node(COLLECT, ['--home', path.join(temp, 'nohome'), '--out', keep, '--today', TODAY, '--timezone', 'UTC', '--device', 'never-good', '--codeburn', path.join(temp, 'no-such-codeburn'), '--no-scan']);
+  const ka = node(AGGREGATE, ['--in', keep, '--today', TODAY]);
+  const kSummary = JSON.parse(fs.readFileSync(path.join(keep, 'usage-summary.json'), 'utf8'));
+  const gSummary = require(AGGREGATE).summarize([goodSnap], TODAY);
+  check(ka.status === 0 && kSummary.windows['30d'].totals.calls === gSummary.windows['30d'].totals.calls && kSummary.windows['30d'].totals.cost === gSummary.windows['30d'].totals.cost,
+    'only trusted data reaches the totals', JSON.stringify(kSummary.windows['30d'].totals));
+  check(['legacy', 'never-good'].every(d => kSummary.windows['30d'].coverage.missing.includes(d)) && !kSummary.windows['30d'].coverage.missing.includes('laptop-a'), 'devices without trusted data are listed as missing, not zero');
+  const kDev = kSummary.devices.find(d => d.device === 'laptop-a');
+  check(kDev.codeburnStatus === 'invalid' && kDev.data.state === 'preserved' && kDev.codeburn === false, 'the summary shows the degraded device and its preserved data');
+  const kMd = fs.readFileSync(path.join(keep, 'usage-report.md'), 'utf8');
+  check(/Incomplete: no trusted token data/.test(kMd) && /preserved from/.test(kMd) && /did not succeed/.test(kMd), 'the report says which data is preserved and which is missing');
+  check(/Incomplete: no trusted token data/.test(fs.readFileSync(path.join(keep, 'usage-dashboard.html'), 'utf8')), 'the dashboard shows missing coverage');
 
   fs.writeFileSync(path.join(usage, 'snapshots', 'junk.json'), '{"schema":"other"}');
   const g = node(AGGREGATE, ['--in', usage, '--today', TODAY]);
@@ -140,6 +209,13 @@ function main() {
   check(opus('today').calls === 4 && opus('7d').calls === 4 && opus('30d').calls === 5, 'today/7d/30d windows cut by day');
   check(opus('today').inputAll === 8 + 1900 + 84500, 'input (all) adds cache write and cache read');
   check(summary.windows.today.skills.find(s => s.name === 'code-review').count === 2, 'skills sum across hosts');
+  check(summary.todaySource === 'override' && /historical view/.test(fs.readFileSync(path.join(usage, 'usage-report.md'), 'utf8')), '--today is labelled as a historical view');
+  const now = node(AGGREGATE, ['--in', usage, '--out', path.join(temp, 'now')]);
+  const nowSummary = JSON.parse(fs.readFileSync(path.join(temp, 'now', 'usage-summary.json'), 'utf8'));
+  const realToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  check(now.status === 0 && nowSummary.today === realToday && nowSummary.todaySource === 'current', 'without --today the windows end on the current date', nowSummary.today);
+  const mixed = require(AGGREGATE).summarize([{ ...snap, timezone: 'UTC' }, { ...snap, device: 'tz-b', timezone: 'Asia/Taipei' }], TODAY);
+  check(mixed.mixedTimezones === true && require(AGGREGATE).notes({ ...mixed, generatedAt: new Date().toISOString() }).some(n => /different timezones/.test(n)), 'mixed device timezones are flagged');
   const md = fs.readFileSync(path.join(usage, 'usage-report.md'), 'utf8');
   check(/## 30d/.test(md) && /### MCP tools/.test(md) && /desktop-b \| .* \| missing/.test(md), 'markdown report has windows, MCP tools and codeburn status');
 
@@ -180,15 +256,19 @@ function main() {
   check(skill2('brainstorming', 'opencode') === 1, 'OpenCode skill tool counts once, also when JSON and SQLite both hold it', String(skill2('brainstorming', 'opencode')));
   check(skill2('tdd', 'opencode') === 1, 'OpenCode read of SKILL.md counts');
   check(skill2('too-old', 'opencode') === 0, 'OpenCode parts outside the window are dropped');
-  check(mcp2('github', 'search_issues') === 1, 'OpenCode server_tool names split into server and tool');
+  check(mcp2('github', 'search_issues') === 1, 'OpenCode <server>_<tool> counts as MCP for a configured server');
+  const other2 = (snap2.otherTools || []).filter(r => r.provider === 'opencode' && r.name === 'my_custom_tool').reduce((n, r) => n + r.count, 0);
+  check(other2 === 1 && !(snap2.mcp || []).some(r => r.server === 'my'), 'an underscore tool with no configured server is not MCP');
   check(!(snap2.mcp || []).some(r => r.provider === 'opencode' && ['bash', 'todowrite'].includes(r.server)), 'OpenCode built-in tools are not MCP');
   if (hasSqlite) {
     check(skill2('diagnose', 'opencode') === 1, 'OpenCode SQLite part table is read');
-    check(mcp2('context7', 'resolve_library_id') === 1, 'OpenCode SQLite session_message table is read');
+    check(mcp2('context7', 'resolve_library_id') === 1, 'OpenCode SQLite session_message table is read; older history below the bound does not change counts');
   } else {
     console.log('  SKIP OpenCode SQLite checks (node:sqlite unavailable)');
   }
-  check(skill2('writing-plans', 'antigravity') === 1, 'Antigravity transcript SKILL.md path counts (experimental)');
+  check(skill2('writing-plans', 'antigravity') === 1 && snap2.skills.some(r => r.name === 'writing-plans' && r.via === 'experimental'), 'Antigravity tool-call SKILL.md path counts, marked experimental');
+  check(['prompt-mention', 'result-mention', 'model-mention', 'undated'].every(n => skill2(n, 'antigravity') === 0), 'Antigravity prompt, result and model text mentions and undated rows do not count');
+  check(snap2.sources.sessionScan.hosts.antigravity.undated === 1, 'undated Antigravity rows are counted as undated, not given a file date');
 
   const totals = f => snap2.models.reduce((n, m) => n + m[f], 0);
   const report = calls => ({ overview: { cost: totals('cost'), calls, tokens: { input: totals('inputTokens'), output: totals('outputTokens'), cacheRead: totals('cacheReadTokens'), cacheWrite: totals('cacheWriteTokens') } } });

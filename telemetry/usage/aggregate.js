@@ -13,6 +13,11 @@
  *
  * Input tokens are reported as "input (all)" = input + cache write + cache read,
  * because Claude's plain input count is near zero under prompt caching.
+ *
+ * Only trusted token data is summed: fresh from a successful run, or the last
+ * good data a failed run preserved. A device with no trusted data for a window
+ * is listed under that window's coverage.missing, never counted as zero.
+ * --today defaults to the current date in the snapshots' timezone.
  */
 
 const fs = require('fs');
@@ -78,12 +83,43 @@ function group(rows, keyFn, sumFields) {
 
 const round = (n, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
 
+// Token and cost data in a snapshot that may be summed. Snapshots written
+// before codeburnData existed are trusted only if their run fully succeeded.
+function trustedData(s) {
+  if (s.codeburnData && typeof s.codeburnData === 'object') {
+    const d = s.codeburnData;
+    if ((d.state === 'fresh' || d.state === 'preserved') && d.window && d.window.from && d.window.to) return d;
+    return { state: 'none', asOf: null, window: null };
+  }
+  const cb = (s.sources && s.sources.codeburn) || {};
+  const good = cb.ok === true && !cb.error && !(cb.check && cb.check.ok === false);
+  return good ? { state: 'fresh', asOf: s.generatedAt, window: { from: s.window.from, to: s.window.to } } : { state: 'none', asOf: null, window: null };
+}
+
+const covers = (win, from, to) => Boolean(win) && win.from <= from && win.to >= to;
+
+function currentDay(timezone) {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+  catch (_) { return new Date().toISOString().slice(0, 10); }
+}
+
 function summarize(snapshots, today, top = 10) {
-  const all = kind => snapshots.flatMap(s => (s[kind] || []).map(r => ({ ...r, device: s.device })));
+  const data = new Map(snapshots.map(s => [s.device, trustedData(s)]));
+  const tokenKinds = new Set(['models', 'categories']);
+  const all = kind => snapshots
+    .filter(s => !tokenKinds.has(kind) || data.get(s.device).state !== 'none')
+    .flatMap(s => (s[kind] || []).map(r => ({ ...r, device: s.device })));
   const windows = {};
   for (const [label, days] of WINDOWS) {
     const from = shiftDay(today, -(days - 1));
     const inside = kind => all(kind).filter(r => r.date >= from && r.date <= today);
+    const coverage = {
+      // No trusted token data for the whole window: totals leave these devices out.
+      missing: snapshots.filter(s => !covers(data.get(s.device).window, from, today)).map(s => s.device),
+      // Skill and MCP scan did not cover the whole window.
+      scanMissing: snapshots.filter(s => !covers(s.window, from, today)).map(s => s.device),
+    };
+    coverage.complete = coverage.missing.length === 0 && coverage.scanMissing.length === 0;
     const models = group(inside('models'), r => ({ provider: r.provider, model: r.model }),
       ['calls', 'inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost'])
       .map(m => ({ ...m, inputAll: m.inputTokens + m.cacheWriteTokens + m.cacheReadTokens, cost: round(m.cost) }))
@@ -95,7 +131,9 @@ function summarize(snapshots, today, top = 10) {
     const categories = group(inside('categories'), r => ({ category: r.category }), ['calls', 'cost'])
       .map(c => ({ ...c, cost: round(c.cost), costShare: totalCost ? round(c.cost / totalCost * 100, 1) : 0 }))
       .sort((a, b) => b.cost - a.cost);
-    const skills = group(inside('skills'), r => ({ name: r.name }), ['count']).sort((a, b) => b.count - a.count).slice(0, top);
+    const skills = group(inside('skills').map(r => ({ ...r, experimental: r.via === 'experimental' ? r.count : 0 })), r => ({ name: r.name }), ['count', 'experimental'])
+      .sort((a, b) => b.count - a.count).slice(0, top);
+    const otherTools = group(inside('otherTools'), r => ({ provider: r.provider, name: r.name }), ['count']).sort((a, b) => b.count - a.count).slice(0, top);
     const mcpTools = group(inside('mcp'), r => ({ server: r.server, tool: r.tool }), ['count']).sort((a, b) => b.count - a.count).slice(0, top);
     const mcpServers = group(inside('mcp'), r => ({ server: r.server }), ['count']).sort((a, b) => b.count - a.count);
     windows[label] = {
@@ -106,11 +144,12 @@ function summarize(snapshots, today, top = 10) {
         inputAll: models.reduce((s, m) => s + m.inputAll, 0),
         outputTokens: models.reduce((s, m) => s + m.outputTokens, 0),
       },
-      models, devices, categories, skills, mcpServers, mcpTools,
+      coverage, models, devices, categories, skills, mcpServers, mcpTools, otherTools,
     };
   }
   // Daily cost and calls per provider for the 30-day window: the dashboard's trend chart.
   const from30 = shiftDay(today, -29);
+  const timezones = [...new Set(snapshots.map(s => s.timezone || 'unknown'))].sort();
   const daily = group(all('models').filter(r => r.date >= from30 && r.date <= today), r => ({ date: r.date, provider: r.provider }), ['calls', 'cost'])
     .map(d => ({ ...d, cost: round(d.cost) }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.provider.localeCompare(b.provider));
@@ -118,15 +157,26 @@ function summarize(snapshots, today, top = 10) {
     schema: SCHEMA,
     generatedAt: new Date().toISOString(),
     today,
-    devices: snapshots.map(s => ({
-      device: s.device,
-      generatedAt: s.generatedAt,
-      window: s.window,
-      codeburn: s.sources && s.sources.codeburn ? s.sources.codeburn.ok : false,
-      codeburnError: s.sources && s.sources.codeburn ? s.sources.codeburn.error : 'missing',
-    })),
+    timezones,
+    // Day boundaries differ between devices: a "day" is not the same 24 hours everywhere.
+    mixedTimezones: timezones.length > 1,
+    devices: snapshots.map(s => {
+      const cb = (s.sources && s.sources.codeburn) || {};
+      const d = data.get(s.device);
+      return {
+        device: s.device,
+        generatedAt: s.generatedAt,
+        timezone: s.timezone || 'unknown',
+        window: s.window,
+        codeburn: cb.ok === true && d.state === 'fresh',
+        codeburnStatus: cb.status || (cb.ok ? 'ok' : 'missing'),
+        codeburnError: cb.error || (s.sources && s.sources.codeburn ? null : 'missing'),
+        data: { state: d.state, asOf: d.asOf || null, window: d.window || null },
+      };
+    }),
     windows,
     daily,
+    experimentalSkills: all('skills').some(r => r.via === 'experimental'),
   };
 }
 
@@ -138,21 +188,45 @@ function table(headers, rows) {
   return [`| ${headers.join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`, ...rows.map(r => `| ${r.join(' | ')} |`)].join('\n') + '\n';
 }
 
+function dataLabel(d) {
+  if (d.state === 'fresh') return 'fresh';
+  if (d.state === 'preserved') return `preserved from ${d.asOf} (${d.window.from}..${d.window.to})`;
+  return 'none';
+}
+
+// Warnings shared by the Markdown report and the dashboard.
+function notes(summary) {
+  const out = [];
+  const now = Date.parse(summary.generatedAt);
+  const stale = summary.devices.filter(d => now - Date.parse(d.generatedAt) > 36 * 3600e3).map(d => d.device);
+  if (stale.length) out.push(`Stale snapshots (older than 36h): ${stale.join(', ')}`);
+  const failed = summary.devices.filter(d => d.codeburnStatus !== 'ok');
+  if (failed.length) out.push(`Last codeburn run did not succeed on ${failed.map(d => `${d.device} (${d.codeburnStatus})`).join(', ')}; ${failed.some(d => d.data.state === 'preserved') ? 'earlier good data is shown where it exists' : 'no token data from them'}.`);
+  if (summary.mixedTimezones) out.push(`Devices use different timezones (${summary.timezones.join(', ')}), so day boundaries differ between them.`);
+  if (summary.todaySource === 'override') out.push(`Historical view: windows end on ${summary.today}, not today.`);
+  if (summary.experimentalSkills) out.push('Antigravity skill counts are experimental until checked against real transcripts.');
+  return out;
+}
+
 function renderMarkdown(summary) {
-  const out = [`# Agent usage report`, '', `Generated ${summary.generatedAt} for ${summary.today}.`, ''];
-  out.push('## Devices', '', table(['Device', 'Snapshot', 'Window', 'codeburn'],
-    summary.devices.map(d => [d.device, d.generatedAt, `${d.window.from}..${d.window.to}`, d.codeburn ? 'ok' : `missing (${d.codeburnError})`])));
-  const stale = summary.devices.filter(d => Date.parse(summary.generatedAt) - Date.parse(d.generatedAt) > 36 * 3600e3);
-  if (stale.length) out.push(`> Stale snapshots (older than 36h): ${stale.map(d => d.device).join(', ')}`, '');
+  const asOf = summary.todaySource === 'override' ? `historical view as of ${summary.today}` : `as of ${summary.today}`;
+  const out = [`# Agent usage report`, '', `Generated ${summary.generatedAt}, ${asOf} (${summary.timezones.join(', ')}).`, ''];
+  out.push('## Devices', '', table(['Device', 'Snapshot', 'Window', 'codeburn run', 'Token data'],
+    summary.devices.map(d => [d.device, d.generatedAt, `${d.window.from}..${d.window.to}`,
+      d.codeburnStatus === 'ok' ? 'ok' : `${d.codeburnStatus} (${d.codeburnError})`, dataLabel(d.data)])));
+  for (const note of notes(summary)) out.push(`> ${note}`, '');
   for (const [label, w] of Object.entries(summary.windows)) {
     out.push(`## ${label} (${w.from}..${w.to})`, '');
+    if (w.coverage.missing.length) out.push(`> Incomplete: no trusted token data for the whole window from ${w.coverage.missing.join(', ')}; totals leave them out (missing, not zero).`, '');
+    if (w.coverage.scanMissing.length) out.push(`> Incomplete: skill and MCP scan does not cover the whole window for ${w.coverage.scanMissing.join(', ')}.`, '');
     out.push(`Total ${usd(w.totals.cost)} over ${num(w.totals.calls)} calls; input (all) ${num(w.totals.inputAll)}, output ${num(w.totals.outputTokens)} tokens.`, '');
     out.push('### Models', '', table(['Provider', 'Model', 'Calls', 'Input (all)', 'Output', 'Cost', 'Share'],
       w.models.map(m => [m.provider, m.model, num(m.calls), num(m.inputAll), num(m.outputTokens), usd(m.cost), `${m.costShare}%`])));
     out.push('### Where the spend went (codeburn task category)', '', table(['Category', 'Calls', 'Cost', 'Share'],
       w.categories.map(c => [c.category, num(c.calls), usd(c.cost), `${c.costShare}%`])));
-    out.push('### Skills', '', table(['Skill', 'Uses'], w.skills.map(s => [s.name, num(s.count)])));
+    out.push('### Skills', '', table(['Skill', 'Uses', 'Of which experimental'], w.skills.map(s => [s.name, num(s.count), s.experimental ? num(s.experimental) : ''])));
     out.push('### MCP tools', '', table(['Server', 'Tool', 'Calls'], w.mcpTools.map(t => [t.server, t.tool, num(t.count)])));
+    if (w.otherTools.length) out.push('### Other tools (not shown to be MCP)', '', table(['Agent', 'Tool', 'Calls'], w.otherTools.map(t => [t.provider, t.name, num(t.count)])));
     if (summary.devices.length > 1) out.push('### Devices', '', table(['Device', 'Calls', 'Cost'], w.devices.map(d => [d.device, num(d.calls), usd(d.cost)])));
   }
   return out.join('\n');
@@ -170,13 +244,15 @@ function main() {
   const outDir = args.out || inDir;
   const { snapshots, skipped } = loadSnapshots(inDir);
   if (!snapshots.length) { console.error(`no snapshots under ${path.join(inDir, 'snapshots')}; run collect.js first`); process.exit(3); }
-  const today = args.today || snapshots.map(s => s.window.to).sort().pop();
+  const zones = [...new Set(snapshots.map(s => s.timezone).filter(Boolean))];
+  const today = args.today || currentDay(zones.length === 1 ? zones[0] : Intl.DateTimeFormat().resolvedOptions().timeZone);
   const summary = summarize(snapshots, today, args.top);
+  summary.todaySource = args.today ? 'override' : 'current';
   summary.skipped = skipped;
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'usage-summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
   fs.writeFileSync(path.join(outDir, 'usage-report.md'), renderMarkdown(summary));
-  if (args.html !== false) fs.writeFileSync(path.join(outDir, 'usage-dashboard.html'), renderHtml(summary));
+  if (args.html !== false) fs.writeFileSync(path.join(outDir, 'usage-dashboard.html'), renderHtml(summary, notes(summary)));
   console.log(`merged ${snapshots.length} snapshot(s)${skipped.length ? `, skipped ${skipped.length}` : ''}`);
   console.log(`  ${path.join(outDir, 'usage-report.md')}`);
   if (args.html !== false) console.log(`  ${path.join(outDir, 'usage-dashboard.html')}`);
@@ -185,4 +261,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, summarize, renderMarkdown, loadSnapshots, SCHEMA };
+module.exports = { parseArgs, summarize, renderMarkdown, loadSnapshots, trustedData, notes, SCHEMA };

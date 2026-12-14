@@ -124,6 +124,8 @@ function render(win){
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.win===win)));
   document.getElementById('range').textContent=w.from===w.to?w.from:w.from+' – '+w.to;
   const tiles=[['Cost',usd(w.totals.cost)],['Calls',num(w.totals.calls)],['Input tokens (incl. cache)',short(w.totals.inputAll)],['Output tokens',short(w.totals.outputTokens)]];
+  const cov=w.coverage||{missing:[],scanMissing:[]};
+  document.getElementById('coverage').innerHTML=(cov.missing.length?'<div class="warn" role="status">⚠ Incomplete: no trusted token data for this whole window from '+cov.missing.map(esc).join(', ')+'. Totals leave them out; that is missing, not zero.</div>':'')+(cov.scanMissing.length?'<div class="warn" role="status">⚠ Skill and MCP scan does not cover this whole window for '+cov.scanMissing.map(esc).join(', ')+'.</div>':'');
   document.getElementById('tiles').innerHTML=tiles.map(t=>'<div class="tile"><div class="label">'+t[0]+'</div><div class="value">'+t[1]+'</div></div>').join('');
   barList(document.getElementById('models'),w.models,{title:'Cost by model',empty:'No model usage in this window.',value:r=>r.cost,label:r=>r.model,color:r=>COLOR(r.provider),format:usd,
     tip:r=>esc(r.provider)+'<br>'+num(r.calls)+' calls · '+r.costShare+'% of cost<br>input incl. cache '+short(r.inputAll)+' · output '+short(r.outputTokens),
@@ -132,7 +134,7 @@ function render(win){
   barList(document.getElementById('categories'),w.categories,{title:'Cost by task category',empty:'No task data in this window.',value:r=>r.cost,label:r=>r.category,format:usd,
     tip:r=>num(r.calls)+' calls · '+r.costShare+'% of cost',headers:['Category','Calls','Cost','Share'],numeric:[0,1,1,1],row:r=>[r.category,num(r.calls),usd(r.cost),r.costShare+'%']});
   barList(document.getElementById('skills'),w.skills,{title:'Skill uses',empty:'No skill use found in this window.',value:r=>r.count,label:r=>r.name,format:num,
-    tip:r=>num(r.count)+' uses',headers:['Skill','Uses'],numeric:[0,1],row:r=>[r.name,num(r.count)]});
+    tip:r=>num(r.count)+' uses'+(r.experimental?'<br>'+num(r.experimental)+' experimental (Antigravity)':''),headers:['Skill','Uses','Of which experimental'],numeric:[0,1,1],row:r=>[r.name,num(r.count),r.experimental?num(r.experimental):'']});
   barList(document.getElementById('mcp'),w.mcpTools,{title:'MCP tool calls',empty:'No MCP calls found in this window.',value:r=>r.count,label:r=>r.server+' · '+r.tool,format:num,
     tip:r=>num(r.count)+' calls',headers:['Server','Tool','Calls'],numeric:[0,0,1],row:r=>[r.server,r.tool,num(r.count)]});
   try{localStorage.setItem('usage-window',win);}catch(_){}
@@ -148,15 +150,21 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
-function renderHtml(summary) {
+function dataLabel(d) {
+  if (!d || d.state === 'none') return 'none';
+  if (d.state === 'preserved') return `preserved from ${d.asOf.replace('T', ' ').slice(0, 16)} UTC (${d.window.from} – ${d.window.to})`;
+  return 'fresh';
+}
+
+// notes: warning lines from aggregate.js notes(summary).
+function renderHtml(summary, notesList = []) {
   const data = JSON.stringify(summary).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-  const stale = summary.devices.filter(d => Date.parse(summary.generatedAt) - Date.parse(d.generatedAt) > 36 * 3600e3).map(d => d.device);
-  const missing = summary.devices.filter(d => !d.codeburn).map(d => d.device);
-  const deviceRows = summary.devices.map(d => `<tr><td>${escapeHtml(d.device)}</td><td>${escapeHtml(d.generatedAt.replace('T', ' ').slice(0, 16))} UTC</td><td>${escapeHtml(`${d.window.from} – ${d.window.to}`)}</td><td>${d.codeburn ? 'ok' : escapeHtml(`missing: ${d.codeburnError || ''}`)}</td></tr>`).join('');
-  const notes = [
-    stale.length ? `<div class="warn" role="status">⚠ Snapshot older than 36 hours: ${stale.map(escapeHtml).join(', ')}</div>` : '',
-    missing.length ? `<div class="warn" role="status">⚠ codeburn did not run on: ${missing.map(escapeHtml).join(', ')} (tokens and cost are missing for these devices)</div>` : '',
-  ].join('');
+  const deviceRows = summary.devices.map(d => {
+    const status = d.codeburnStatus || (d.codeburn ? 'ok' : 'missing');
+    return `<tr><td>${escapeHtml(d.device)}</td><td>${escapeHtml(String(d.generatedAt).replace('T', ' ').slice(0, 16))} UTC</td><td>${escapeHtml(d.timezone || '')}</td><td>${escapeHtml(`${d.window.from} – ${d.window.to}`)}</td><td>${escapeHtml(status === 'ok' ? 'ok' : `${status}: ${d.codeburnError || ''}`)}</td><td>${escapeHtml(dataLabel(d.data))}</td></tr>`;
+  }).join('');
+  const notes = notesList.map(n => `<div class="warn" role="status">⚠ ${escapeHtml(n)}</div>`).join('');
+  const asOf = summary.todaySource === 'override' ? `historical view as of ${summary.today}` : `data up to ${summary.today}`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -169,7 +177,7 @@ function renderHtml(summary) {
 <body>
 <div class="viz-root"><div class="wrap">
 <header>
-  <div><h1>Agent usage</h1><div class="sub">${summary.devices.length} device(s) · data up to ${escapeHtml(summary.today)} · <span id="range"></span></div></div>
+  <div><h1>Agent usage</h1><div class="sub">${summary.devices.length} device(s) · ${escapeHtml(asOf)} · <span id="range"></span></div></div>
   <div class="seg" role="group" aria-label="Time window">
     <button type="button" data-win="today" aria-pressed="false">Today</button>
     <button type="button" data-win="7d" aria-pressed="true">7 days</button>
@@ -177,15 +185,16 @@ function renderHtml(summary) {
   </div>
 </header>
 ${notes}
+<div id="coverage"></div>
 <section class="tiles" id="tiles" aria-label="Totals"></section>
 <section class="card"><h2>Daily cost by agent</h2><div class="sub">Last 30 days, all devices</div><div id="daily"></div></section>
 <div class="grid2">
   <section class="card"><h2>Cost by model</h2><div class="sub">Bar color is the agent</div><div class="legend" id="models-legend"></div><div id="models"></div></section>
   <section class="card"><h2>Where the spend went</h2><div class="sub">codeburn task category (English keywords)</div><div id="categories"></div></section>
-  <section class="card"><h2>Skills</h2><div class="sub">Skill tool runs and SKILL.md reads, top 10</div><div id="skills"></div></section>
+  <section class="card"><h2>Skills</h2><div class="sub">Skill tool runs and SKILL.md reads, top 10; Antigravity counts are experimental</div><div id="skills"></div></section>
   <section class="card"><h2>MCP tools</h2><div class="sub">Calls per server and tool, top 10</div><div id="mcp"></div></section>
 </div>
-<section class="card" style="margin-top:12px"><h2>Devices</h2><table><thead><tr><th>Device</th><th>Snapshot</th><th>Window</th><th>codeburn</th></tr></thead><tbody>${deviceRows}</tbody></table></section>
+<section class="card" style="margin-top:12px"><h2>Devices</h2><table><thead><tr><th>Device</th><th>Snapshot</th><th>Timezone</th><th>Window</th><th>Last codeburn run</th><th>Token data</th></tr></thead><tbody>${deviceRows}</tbody></table></section>
 <p class="sub">Generated ${escapeHtml(summary.generatedAt)} by telemetry/usage/aggregate.js. Local file; makes no network requests.</p>
 </div></div>
 <div id="tip" role="tooltip"></div>

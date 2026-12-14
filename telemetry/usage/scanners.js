@@ -11,8 +11,11 @@
  * |-------------|-----------------------------------------------------------|--------------------------------|-------------------------------|
  * | Claude Code | ~/.claude/projects/**.jsonl                               | Skill tool, Read of SKILL.md    | mcp__server__tool             |
  * | Codex       | ~/.codex/{sessions,archived_sessions}/**rollout-*.jsonl   | SKILL.md path in a tool call    | mcp_tool_call_end invocation  |
- * | OpenCode    | <data>/storage/part/** JSON, <data>/opencode*.db SQLite   | skill tool, read of SKILL.md    | server_tool (non built-in)    |
- * | Antigravity | ~/.gemini/<app>/brain/<id>/.system_generated/logs/transcript.jsonl | SKILL.md path anywhere (experimental) | not yet (needs a real sample) |
+ * | OpenCode    | <data>/storage/part/** JSON, <data>/opencode*.db SQLite   | skill tool, read of SKILL.md    | <server>_<tool> for a server named in the OpenCode config |
+ * | Antigravity | ~/.gemini/<app>/brain/<id>/.system_generated/logs/transcript.jsonl | SKILL.md in a path field of a non-input row (experimental) | not yet (needs a real sample) |
+ *
+ * A tool name that cannot be shown to be a skill or an MCP tool is reported
+ * through ctx.other(), never guessed into the MCP counts.
  */
 
 const fs = require('fs');
@@ -118,7 +121,39 @@ function opencodeDataDir(home, env = process.env) {
   return path.join(xdg, 'opencode');
 }
 
-function opencodeTool(ctx, date, tool, input) {
+function opencodeConfigDir(home, env = process.env) {
+  if (env.OPENCODE_CONFIG_DIR) return env.OPENCODE_CONFIG_DIR;
+  const xdg = env.XDG_CONFIG_HOME && home === os.homedir() ? env.XDG_CONFIG_HOME : path.join(home, '.config');
+  return path.join(xdg, 'opencode');
+}
+
+// JSONC: drop // and /* */ comments outside strings, then trailing commas.
+function parseJsonc(text) {
+  let out = '';
+  for (let i = 0, inStr = false; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) { out += c; if (c === '\\') out += text[++i] || ''; else if (c === '"') inStr = false; continue; }
+    if (c === '"') { inStr = true; out += c; continue; }
+    if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; out += '\n'; continue; }
+    if (c === '/' && text[i + 1] === '*') { i = text.indexOf('*/', i + 2); if (i < 0) break; i++; continue; }
+    out += c;
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
+}
+
+// OpenCode names an MCP tool <server>_<tool>, with the server name's other
+// characters replaced by "_". Only servers declared in the config count.
+function opencodeMcpServers(configDir) {
+  const servers = new Set();
+  for (const name of ['opencode.json', 'opencode.jsonc', 'config.json']) {
+    let cfg;
+    try { cfg = parseJsonc(fs.readFileSync(path.join(configDir, name), 'utf8')); } catch (_) { continue; }
+    for (const key of Object.keys((cfg && cfg.mcp) || {})) servers.add(key.replace(/[^a-zA-Z0-9_-]/g, '_'));
+  }
+  return [...servers].sort((a, b) => b.length - a.length); // longest prefix wins
+}
+
+function opencodeTool(ctx, date, tool, input, servers = []) {
   const name = String(tool || '');
   if (!name) return;
   const lower = name.toLowerCase();
@@ -134,8 +169,9 @@ function opencodeTool(ctx, date, tool, input) {
     return;
   }
   if (OPENCODE_BUILTINS.has(lower)) return;
-  const cut = name.indexOf('_');
-  if (cut > 0 && cut < name.length - 1) ctx.mcp(date, 'opencode', name.slice(0, cut), name.slice(cut + 1));
+  const server = servers.find(sv => name.startsWith(`${sv}_`) && name.length > sv.length + 1);
+  if (server) ctx.mcp(date, 'opencode', server, name.slice(server.length + 1));
+  else if (ctx.other) ctx.other(date, 'opencode', name);
 }
 
 function partTime(part, fallback) {
@@ -143,7 +179,7 @@ function partTime(part, fallback) {
   return (t && (t.start || t.end)) || (part && part.time && (part.time.start || part.time.created)) || fallback;
 }
 
-function scanOpencodeFiles(dataDir, ctx, seenParts) {
+function scanOpencodeFiles(dataDir, ctx, seenParts, servers) {
   const msgTime = new Map();
   for (const file of walk(path.join(dataDir, 'storage', 'message'), n => n.endsWith('.json'))) {
     const m = readJson(file);
@@ -158,7 +194,7 @@ function scanOpencodeFiles(dataDir, ctx, seenParts) {
     seenParts.add(id);
     const date = ctx.day(partTime(part, msgTime.get(part.messageID || path.basename(path.dirname(file)))));
     if (!ctx.inWindow(date)) continue;
-    opencodeTool(ctx, date, part.tool, part.state && part.state.input);
+    opencodeTool(ctx, date, part.tool, part.state && part.state.input, servers);
   }
   return parts.length;
 }
@@ -179,7 +215,7 @@ function tableNames(db) {
 
 const blobText = v => (typeof v === 'string' ? v : Buffer.from(v || []).toString('utf8'));
 
-function scanOpencodeDb(file, ctx, seenParts) {
+function scanOpencodeDb(file, ctx, seenParts, servers) {
   const DatabaseSync = loadSqlite();
   if (!DatabaseSync) return { error: 'node:sqlite unavailable (Node >= 22.13 needed)' };
   let db;
@@ -187,8 +223,13 @@ function scanOpencodeDb(file, ctx, seenParts) {
   let rows = 0;
   try {
     const tables = tableNames(db);
+    // Rows are streamed, and bounded below by message time: a part never starts before its message.
+    // time_created is epoch milliseconds; the seconds form is accepted too.
+    const since = Number.isFinite(ctx.sinceMs) ? ctx.sinceMs : 0;
+    const bound = '(t >= ? OR (t < 1000000000000 AND t >= ?))';
     if (tables.has('part') && tables.has('message')) {
-      for (const r of db.prepare('SELECT p.id AS id, p.data AS data, m.time_created AS t FROM part p JOIN message m ON m.id = p.message_id').all()) {
+      const sql = `SELECT id, data, t FROM (SELECT p.id AS id, p.data AS data, m.time_created AS t FROM part p JOIN message m ON m.id = p.message_id) WHERE ${bound}`;
+      for (const r of db.prepare(sql).iterate(since, Math.floor(since / 1000))) {
         rows++;
         let part;
         try { part = JSON.parse(blobText(r.data)); } catch (_) { continue; }
@@ -198,18 +239,19 @@ function scanOpencodeDb(file, ctx, seenParts) {
         if (id && seenParts.has(id)) continue;
         if (id) seenParts.add(id);
         const date = ctx.day(partTime(part, Number(r.t)));
-        if (ctx.inWindow(date)) opencodeTool(ctx, date, part.tool, part.state && part.state.input);
+        if (ctx.inWindow(date)) opencodeTool(ctx, date, part.tool, part.state && part.state.input, servers);
       }
     }
     if (tables.has('session_message')) {
-      for (const r of db.prepare("SELECT data, time_created AS t FROM session_message WHERE type = 'assistant'").all()) {
+      const sql = `SELECT data, t FROM (SELECT data, time_created AS t FROM session_message WHERE type = 'assistant') WHERE ${bound}`;
+      for (const r of db.prepare(sql).iterate(since, Math.floor(since / 1000))) {
         rows++;
         let payload;
         try { payload = JSON.parse(blobText(r.data)); } catch (_) { continue; }
         const date = ctx.day(Number(r.t));
         if (!ctx.inWindow(date) || !Array.isArray(payload && payload.content)) continue;
         for (const c of payload.content) {
-          if (c && c.type === 'tool') opencodeTool(ctx, date, c.name || c.tool, c.state && c.state.input);
+          if (c && c.type === 'tool') opencodeTool(ctx, date, c.name || c.tool, c.state && c.state.input, servers);
         }
       }
     }
@@ -221,14 +263,15 @@ function scanOpencodeDb(file, ctx, seenParts) {
   }
 }
 
-function scanOpencode(dataDir, ctx) {
-  const result = { files: 0, databases: 0, errors: [] };
+function scanOpencode(dataDir, ctx, configDir) {
+  const servers = configDir ? opencodeMcpServers(configDir) : [];
+  const result = { files: 0, databases: 0, mcpServersConfigured: servers.length, errors: [] };
   const seenParts = new Set();
-  result.files = scanOpencodeFiles(dataDir, ctx, seenParts);
+  result.files = scanOpencodeFiles(dataDir, ctx, seenParts, servers);
   let dbs = [];
   try { dbs = fs.readdirSync(dataDir).filter(n => /^opencode.*\.db$/.test(n)); } catch (_) { /* none */ }
   for (const name of dbs) {
-    const r = scanOpencodeDb(path.join(dataDir, name), ctx, seenParts);
+    const r = scanOpencodeDb(path.join(dataDir, name), ctx, seenParts, servers);
     result.databases++;
     if (r.error) result.errors.push(r.error);
   }
@@ -245,27 +288,41 @@ function rowTime(row) {
   return null;
 }
 
+// Rows that carry what a person or the model wrote, not a tool call.
+const AGY_TEXT_ROW = /USER|INPUT|PROMPT|RESPONSE|MESSAGE|THOUGHT|PLANNER|NOTIFY|TEXT/i;
+// Keys whose string values are file paths a tool acted on.
+const AGY_PATH_KEY = /^(path|paths|file|files|filePath|file_path|filepath|absolutePath|AbsolutePath|absolute_path|targetFile|TargetFile|target_file|uri|Uri)$/;
+
+function pathValues(value, key, out, depth = 0) {
+  if (depth > 8 || value === null || value === undefined) return out;
+  if (typeof value === 'string') { if (key && AGY_PATH_KEY.test(key)) out.push(value); return out; }
+  if (Array.isArray(value)) { for (const v of value) pathValues(v, key, out, depth + 1); return out; }
+  if (typeof value === 'object') for (const [k, v] of Object.entries(value)) pathValues(v, k, out, depth + 1);
+  return out;
+}
+
+// Experimental until checked on real transcripts: counts a SKILL.md only in a
+// path field of a row that is not user or model text, and only when the row is
+// dated. Undated rows are counted in the result, never placed on a file date.
 function scanAntigravity(home, ctx) {
   const files = AGY_APPS.flatMap(app => walk(path.join(home, '.gemini', app, 'brain'),
     (n, full) => n === 'transcript.jsonl' && /[\\/]\.system_generated[\\/]logs[\\/]/.test(full), [], 0, 5));
+  let undated = 0;
   for (const file of files) {
-    let mtime = null;
-    try { mtime = fs.statSync(file).mtimeMs; } catch (_) { /* gone */ }
-    const seen = new Set();
-    readLines(file, (row, line) => {
-      const date = ctx.day(rowTime(row) || mtime);
+    readLines(file, row => {
+      if (!row || typeof row !== 'object' || AGY_TEXT_ROW.test(String(row.type || row.kind || row.step_type || ''))) return;
+      const names = new Set(pathValues(row, null, []).map(skillFromReadPath).filter(Boolean));
+      if (!names.size) return;
+      const date = ctx.day(rowTime(row));
+      if (!date) { undated++; return; }
       if (!ctx.inWindow(date)) return;
-      for (const name of skillsInText(line)) {
-        const key = `${date}:${name}:${line.length}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        ctx.skill(date, 'antigravity', name, 'read');
-      }
+      for (const name of names) ctx.skill(date, 'antigravity', name, 'experimental');
     });
   }
-  return { files: files.length, experimental: true };
+  return { files: files.length, experimental: true, undated };
 }
 
 module.exports = {
-  scanClaude, scanCodex, scanOpencode, scanAntigravity, opencodeDataDir, skillsInText, loadSqlite, walk, readLines, AGY_APPS,
+  scanClaude, scanCodex, scanOpencode, scanAntigravity, opencodeDataDir, opencodeConfigDir, opencodeMcpServers, parseJsonc,
+  skillsInText, loadSqlite, walk, readLines, AGY_APPS,
 };

@@ -68,20 +68,25 @@ The UI reads `usage-summary.json` (or the copy embedded in the dashboard as `<sc
 | `schema` | string | `harness.usage.summary.v1`; refuse anything else |
 | `generatedAt` | ISO time | When `aggregate.js` ran |
 | `today` | `YYYY-MM-DD` | Anchor day for all windows |
-| `devices[]` | `{device, generatedAt, window{from,to,days}, codeburn, codeburnError}` | One row per snapshot |
+| `todaySource` | `current` / `override` | `override` means a historical view (`--today`); label it |
+| `timezones[]`, `mixedTimezones` | string[], bool | Device timezones; flag when they differ |
+| `devices[]` | `{device, generatedAt, timezone, window{from,to,days}, codeburn, codeburnStatus, codeburnError, data{state, asOf, window}}` | One row per snapshot. `codeburnStatus` is the last run (`ok`, `missing`, `failed`, `invalid`, `mismatch`); `data.state` is the token data used (`fresh`, `preserved`, `none`) |
 | `windows.today` / `windows["7d"]` / `windows["30d"]` | object | Same shape for each window, below |
 | `.from`, `.to` | `YYYY-MM-DD` | Inclusive range |
+| `.coverage` | `{complete, missing[], scanMissing[]}` | Devices with no trusted token data (`missing`) or no scan (`scanMissing`) for the whole window. Show as incomplete, never as zero |
 | `.totals` | `{cost, calls, inputAll, outputTokens}` | `inputAll` = input + cache write + cache read |
 | `.models[]` | `{provider, model, calls, inputTokens, outputTokens, reasoningTokens, cacheWriteTokens, cacheReadTokens, inputAll, cost, costShare}` | Sorted by cost; `costShare` in percent |
 | `.devices[]` | `{device, calls, cost}` | Per-device split of the window |
 | `.categories[]` | `{category, calls, cost, costShare}` | codeburn task category |
-| `.skills[]` | `{name, count}` | Top N skill uses |
+| `.skills[]` | `{name, count, experimental}` | Top N skill uses; `experimental` is the part from Antigravity's unverified scan |
 | `.mcpServers[]` | `{server, count}` | All MCP servers |
 | `.mcpTools[]` | `{server, tool, count}` | Top N MCP tools |
-| `daily[]` | `{date, provider, calls, cost}` | 30-day trend, one row per day and agent with data |
+| `.otherTools[]` | `{provider, name, count}` | Tools not shown to be MCP or skills (OpenCode) |
+| `daily[]` | `{date, provider, calls, cost}` | 30-day trend from trusted data, one row per day and agent with data |
+| `experimentalSkills` | bool | Some skill counts are experimental |
 | `skipped[]` | `{file, reason}` | Files in `snapshots/` that were not merged |
 
-Rules for any UI: no network requests, no prompts or paths (the summary holds none), unknown providers fall into "other", a missing window renders as empty, not as an error.
+Rules for any UI: no network requests, no prompts or paths (the summary holds none), unknown providers fall into "other", a missing window renders as empty, not as an error, and a device in `coverage.missing` is shown as missing data, never as zero.
 
 ## Stitch brief
 
@@ -96,7 +101,7 @@ Screens:
 
 Later, Phase 4: a **Training actions** panel that lists Harness `system-one-*` scripts as buttons that copy the command, never run it from the page.
 
-States to design: empty (no snapshots), one device, stale device, codeburn missing on a device, very long model or skill names, 0 cost with non-zero calls (local models).
+States to design: empty (no snapshots), one device, stale device, codeburn missing on a device, a device showing preserved (older) data, incomplete window, historical view, mixed timezones, experimental counts, very long model or skill names, 0 cost with non-zero calls (local models).
 
 ### Prompt to paste into Stitch
 

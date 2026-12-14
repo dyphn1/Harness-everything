@@ -56,9 +56,22 @@ npm run usage:report               # writes usage-report.md, usage-summary.json 
 | `--home DIR` | collect | Read agent sessions under another home folder |
 | `--force` | collect | Take over a device label another machine wrote |
 | `--no-html` | aggregate | Skip `usage-dashboard.html` |
-| `--today YYYY-MM-DD` | aggregate | Anchor for today / 7d / 30d; default newest snapshot |
+| `--today YYYY-MM-DD` | aggregate | Anchor for today / 7d / 30d, shown as a historical view; default the current date in the snapshots' timezone |
 
-Exit codes: `0` ok, `2` bad option, `3` codeburn missing or failed (the snapshot is still written with the scan and the error recorded), `4` another machine already writes this device label (pass `--force` to take it over), `5` `--check` found a mismatch (the snapshot is still written).
+Exit codes: `0` ok, `2` bad option, `3` codeburn missing or failed, `4` another machine already writes this device label (pass `--force` to take it over), `5` `--check` found a mismatch, `6` the codeburn export is not in a supported format (`codeburn.export.v3` with a `records[]` array whose rows carry a timestamp, provider, model, token counts and cost).
+
+### When a run fails
+
+Token and cost data is kept apart from the run that fetched it:
+
+| Run result | `sources.codeburn.status` | Token data in the snapshot (`codeburnData.state`) |
+| --- | --- | --- |
+| Export valid, `--check` matched or not asked | `ok` | `fresh`: this run's data |
+| codeburn missing or failed | `missing` / `failed` | `preserved`: the last good data from this machine, with its own `asOf` and window; `none` if there never was any |
+| Export in an unsupported format | `invalid` | same as above; never read as zero usage |
+| `--check` disagrees with `codeburn report` | `mismatch` | same as above; the disagreeing data is not kept |
+
+The skill and MCP scan is independent and always fresh. `aggregate.js` sums only `fresh` and `preserved` data, lists devices without data for a window under `coverage.missing` (missing, not zero), and the report and dashboard say which devices are degraded.
 
 The dashboard and its data contract are in [usage-console-ui.md](usage-console-ui.md).
 
@@ -94,9 +107,9 @@ flowchart LR
 | Phase | Status | Done here | Left |
 | --- | --- | --- | --- |
 | P0 | Done | Whole path, 27 checks | |
-| P1 | Tooling done | `collect --check` reconciles against `codeburn report`; mismatch exits 5 | A week of real runs on each machine (needs real history) |
-| P2 | Partly done | OpenCode JSON storage and SQLite (legacy and v2 tables) scanned for skills and `server_tool` MCP calls; agy skill reads from `brain/*/…/transcript.jsonl` (experimental); `probe.js` prints a store's shape without content | agy MCP and tool-call format: run `probe.js --host antigravity` on a real machine and share the output |
-| P3 | Partly done | Stale-device warning; device-label guard (`hostKey`, exit 4) | Retention of old snapshots; agentsview option |
+| P1 | Tooling done | `collect --check` reconciles against `codeburn report`; mismatch exits 5; unsupported exports exit 6; failed runs keep the last good data | A week of real runs on each machine (needs real history) |
+| P2 | Partly done | OpenCode JSON storage and SQLite (legacy and v2 tables, streamed, bounded by date) scanned for skills, and for MCP calls of servers named in the OpenCode config; agy skill reads from path fields of tool rows in `brain/*/…/transcript.jsonl` (experimental, shown apart); `probe.js` prints a store's shape without content | agy MCP and tool-call format: run `probe.js --host antigravity` on a real machine and share the output |
+| P3 | Partly done | Stale-device warning; device-label guard (`hostKey`, exit 4); mixed device timezones flagged | Retention of old snapshots; agentsview option |
 | P4 | Not started | | #598 link and training actions |
 | P5 | Baseline done | Offline `usage-dashboard.html`; Stitch brief and data contract in [usage-console-ui.md](usage-console-ui.md) | Generate and export the Stitch screens |
 | P6 | Not started | | Plugin packaging |
@@ -138,7 +151,9 @@ No real agent history exists on the test machine, so Phase 0 used synthetic sess
 - **Skill detection is path-based.** A skill counts when the `Skill` tool runs or a `skills/<name>/SKILL.md` file is read. Skills loaded another way (inline in a system prompt, plugin bundles) are not seen.
 - **Codex MCP counts use `mcp_tool_call_end` only**, so a begin/end pair counts once.
 - **OpenCode** skill and MCP counts come from both storage layouts. A store migrated from JSON to SQLite may keep both copies, so each tool part is counted once by its id.
-- **Antigravity** skill counts are a guess from SKILL.md paths in transcript lines; MCP counts wait for real data from `probe.js`.
+- **OpenCode MCP attribution needs the config.** A tool counts as MCP only when its name starts with a server declared under `mcp` in the global OpenCode config (`~/.config/opencode/opencode.json[c]`, or `$OPENCODE_CONFIG_DIR`). Other tools with an underscore are reported as "other tools", not MCP. Servers declared only in a project config are not seen yet.
+- **Antigravity** skill counts are experimental: a SKILL.md counts only in a path field of a transcript row that is not user or model text, and only when the row has its own timestamp. They are marked experimental in the summary, report and dashboard. MCP counts wait for real data from `probe.js`.
+- **Days are local to each device.** Each snapshot is cut by its own `--timezone`; when devices differ, the report says so.
 - **`node:sqlite`** is used for OpenCode databases (Node 22.13+). On older Node the SQLite part is skipped and recorded in `sources.sessionScan`.
 - **Device labels must be unique;** the default is a hash of the hostname, and a label written by another machine stops the run (exit 4).
 - **Do not use `codeburn share`, `devices` or `sync`** for this console: they are LAN pairing or OTLP export paths this design does not need.
