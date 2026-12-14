@@ -1,0 +1,126 @@
+# Usage console UI (Phase 5)
+
+Tracking issue: [#676](https://github.com/dyphn1/harness-everything/issues/676). Data side: [usage-console.md](usage-console.md).
+
+The console UI has two layers:
+
+| Layer | Status | Where |
+| --- | --- | --- |
+| **Baseline dashboard** | Done. `aggregate.js` writes `usage-dashboard.html` next to the report. | [`telemetry/usage/dashboard.js`](../telemetry/usage/dashboard.js) |
+| **Stitch-designed UI** | Brief below; not generated yet. | Later: `ui/usage-console/` |
+
+Both read the same JSON, so the Stitch UI changes the look, not the data path.
+
+## Baseline dashboard
+
+```bash
+npm run usage:report          # also writes usage-dashboard.html; --no-html skips it
+open "$HARNESS_USAGE_DIR/usage-dashboard.html"   # Windows: start, Linux: xdg-open
+```
+
+- One HTML file. The summary is embedded, charts are inline SVG, and a Content-Security-Policy of `default-src 'none'` stops every network request. It opens from disk with no server.
+- Light and dark follow the system setting.
+- Every chart has a legend or direct labels, a hover tooltip and a "Table view", so nothing depends on color alone.
+
+```mermaid
+flowchart TB
+  H["Header: title, devices, data date | Today / 7 days / 30 days"]
+  W["Warnings: stale snapshot (over 36h), codeburn missing on a device"]
+  K["KPI tiles: Cost | Calls | Input tokens incl. cache | Output tokens"]
+  T["Daily cost by agent, 30 days (stacked bars, fixed agent colors)"]
+  G1["Cost by model (bar color = agent)"]
+  G2["Where the spend went (task category)"]
+  G3["Skills, top 10"]
+  G4["MCP tools, top 10"]
+  D["Devices table"]
+  H --> W --> K --> T --> G1 & G2
+  G1 --> G3
+  G2 --> G4
+  G3 & G4 --> D
+```
+
+| Question from #676 | Panel |
+| --- | --- |
+| Per-model use and tokens for today / 7d / 30d | Window switch, KPI tiles, Cost by model (tooltip and table carry calls, input incl. cache, output, share) |
+| Skill and MCP calls | Skills, MCP tools |
+| Where the spend goes | Where the spend went, Daily cost by agent |
+
+### Agent colors
+
+Fixed order, never reassigned when an agent has no data. Checked with the dataviz palette validator: every check passes in both modes; light mode warns on contrast, so every chart carries a legend or labels plus a table view.
+
+| Agent | Light | Dark |
+| --- | --- | --- |
+| claude | `#257de0` | `#338ced` |
+| codex | `#f47230` | `#e76624` |
+| opencode | `#00b894` | `#00a888` |
+| antigravity | `#f2a600` | `#d28e05` |
+| other | `#8c8c8c` | `#7a7a7a` |
+
+Chrome: surface `#ffffff` / `#191919`, page `#f9f9f9` / `#0b0b0b`, text `#191919` / `#efefef`, secondary text `#666666` / `#9c9c9c`, grid `#e7e7e7` / `#303030`, axis `#c2c2c2` / `#474747`. Font: system UI.
+
+## Data contract: `harness.usage.summary.v1`
+
+The UI reads `usage-summary.json` (or the copy embedded in the dashboard as `<script type="application/json" id="usage-data">`). Fields a UI may rely on:
+
+| Path | Type | Meaning |
+| --- | --- | --- |
+| `schema` | string | `harness.usage.summary.v1`; refuse anything else |
+| `generatedAt` | ISO time | When `aggregate.js` ran |
+| `today` | `YYYY-MM-DD` | Anchor day for all windows |
+| `devices[]` | `{device, generatedAt, window{from,to,days}, codeburn, codeburnError}` | One row per snapshot |
+| `windows.today` / `windows["7d"]` / `windows["30d"]` | object | Same shape for each window, below |
+| `.from`, `.to` | `YYYY-MM-DD` | Inclusive range |
+| `.totals` | `{cost, calls, inputAll, outputTokens}` | `inputAll` = input + cache write + cache read |
+| `.models[]` | `{provider, model, calls, inputTokens, outputTokens, reasoningTokens, cacheWriteTokens, cacheReadTokens, inputAll, cost, costShare}` | Sorted by cost; `costShare` in percent |
+| `.devices[]` | `{device, calls, cost}` | Per-device split of the window |
+| `.categories[]` | `{category, calls, cost, costShare}` | codeburn task category |
+| `.skills[]` | `{name, count}` | Top N skill uses |
+| `.mcpServers[]` | `{server, count}` | All MCP servers |
+| `.mcpTools[]` | `{server, tool, count}` | Top N MCP tools |
+| `daily[]` | `{date, provider, calls, cost}` | 30-day trend, one row per day and agent with data |
+| `skipped[]` | `{file, reason}` | Files in `snapshots/` that were not merged |
+
+Rules for any UI: no network requests, no prompts or paths (the summary holds none), unknown providers fall into "other", a missing window renders as empty, not as an error.
+
+## Stitch brief
+
+Goal: a desktop-first console that answers the three #676 questions at a glance, for one person who runs four coding agents on several machines. It is part of Harness Everything but must stand on its own (no Harness concepts on screen).
+
+Screens:
+
+1. **Overview** (the baseline layout above): window switch, KPI tiles, 30-day stacked trend, cost by model, task categories, top skills, top MCP tools, devices.
+2. **Model detail** (click a model): daily calls and cost for that model, input / cache write / cache read / output split, which devices used it.
+3. **Skills and MCP** (click a skill or tool): daily counts, which agents used it, skills never used in 30 days (needs the installed-skills list, a later data field).
+4. **Devices**: last snapshot time per device, stale warning, codeburn status, per-device cost.
+
+Later, Phase 4: a **Training actions** panel that lists Harness `system-one-*` scripts as buttons that copy the command, never run it from the page.
+
+States to design: empty (no snapshots), one device, stale device, codeburn missing on a device, very long model or skill names, 0 cost with non-zero calls (local models).
+
+### Prompt to paste into Stitch
+
+```text
+Design a desktop web dashboard called "Agent usage" for one developer who uses four AI coding agents (Claude Code, Codex, OpenCode, Antigravity) on several computers. Calm, data-dense, light and dark themes, system font, no illustrations.
+
+Top bar: title, "N devices · data up to <date>", and a segmented control Today / 7 days / 30 days (7 days selected).
+Row of four KPI tiles: Cost (USD), Calls, Input tokens (incl. cache), Output tokens.
+Full-width card: "Daily cost by agent", 30 thin stacked bars, one fixed color per agent (Claude blue #257de0, Codex orange #f47230, OpenCode green #00b894, Antigravity amber #f2a600), legend above, y-axis in dollars, hover tooltip listing each agent's cost and calls.
+Two-column grid of cards with horizontal bar lists (top 10, value label at bar end, "Table view" toggle under each):
+- "Cost by model" (bar color = agent),
+- "Where the spend went" (task categories such as coding, debugging, exploration),
+- "Skills" (uses per skill),
+- "MCP tools" (calls per server · tool).
+Bottom card: "Devices" table with device name, last snapshot time, window, codeburn status; a yellow left-border warning row when a snapshot is older than 36 hours.
+Also design: a model detail page, a skills and MCP detail page, a devices page, and the empty state "No snapshots yet: run npm run usage:collect".
+Rules: no dual axes, no pie charts, no gradients, 4px rounded bar ends, thin gridlines, colors never carry meaning alone (legend or labels plus a table view).
+```
+
+## Next steps
+
+| Step | Exit check |
+| --- | --- |
+| Generate the four screens in Stitch from the prompt | Screens cover every field in the data contract and the listed states |
+| Export to `ui/usage-console/` as static HTML/CSS/JS | Opens from disk; reads `usage-summary.json` by file picker or the embedded copy; no network requests |
+| Swap `dashboard.js` output for the Stitch build, or keep both | `npm run test:usage` still passes; the HTML still has no `http` sources |
+| Package with the plugin (Phase 6) | See [openai-plugin.md](openai-plugin.md) and host manifests |

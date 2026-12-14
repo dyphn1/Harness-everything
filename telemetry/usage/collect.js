@@ -6,19 +6,25 @@
  *
  * 1. Runs codeburn (MIT, getagentseal/codeburn) for per-call tokens, cost and
  *    task category across Claude Code, Codex, OpenCode and Antigravity.
- * 2. Scans Claude Code and Codex session files itself for per-name skill and
- *    MCP-tool counts, which codeburn does not export.
+ * 2. Scans local session stores for per-name skill and MCP-tool counts, which
+ *    codeburn does not export (see scanners.js for what each host gives).
  * 3. Writes one privacy-safe snapshot per device: no prompts, paths, project
  *    names, session IDs or tool arguments, only daily aggregates.
  *
  * Usage:
  *   node telemetry/usage/collect.js [--days 30] [--out DIR] [--device LABEL]
  *        [--timezone Asia/Taipei] [--codeburn CMD] [--codeburn-json FILE]
- *        [--home DIR] [--no-scan]
+ *        [--check] [--codeburn-report-json FILE] [--home DIR] [--no-scan] [--force]
  *
  * --out defaults to $HARNESS_USAGE_DIR, else ~/.agents/harness-everything/usage.
  * Point it at a synced folder (private git repo, Syncthing, cloud drive) to
  * combine machines; each device only ever writes its own file.
+ *
+ * --check also runs `codeburn report --format json` for the same window and
+ * records whether its totals match the snapshot (Phase 1 reconciliation).
+ *
+ * Exit codes: 0 ok, 2 bad option, 3 codeburn missing or failed,
+ * 4 another machine already writes this device label, 5 --check mismatch.
  */
 
 const fs = require('fs');
@@ -26,10 +32,10 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
+const scanners = require('./scanners');
 
 const SCHEMA = 'harness.usage.snapshot.v1';
 const SAFE_NAME = /^[\w.:@/+-]{1,80}$/;
-const SKILL_PATH = /[\\/]skills[\\/]([^\\/\s"'`]+)[\\/]SKILL\.md/g;
 
 function parseArgs(argv) {
   const args = { days: 30, scan: true };
@@ -42,13 +48,17 @@ function parseArgs(argv) {
     else if (key === '--timezone') args.timezone = next();
     else if (key === '--codeburn') args.codeburn = next();
     else if (key === '--codeburn-json') args.codeburnJson = next();
+    else if (key === '--codeburn-report-json') args.codeburnReportJson = next();
+    else if (key === '--check') args.check = true;
     else if (key === '--home') args.home = next();
     else if (key === '--today') args.today = next();
     else if (key === '--no-scan') args.scan = false;
+    else if (key === '--force') args.force = true;
     else if (key === '--help' || key === '-h') args.help = true;
     else throw new Error(`unknown option ${key}`);
   }
   if (!Number.isInteger(args.days) || args.days < 1 || args.days > 400) throw new Error('--days must be 1..400');
+  if (args.device !== undefined && !/^[\w.@:+-]{1,80}$/.test(args.device)) throw new Error('--device may use letters, digits and . _ - @ : + only');
   return args;
 }
 
@@ -58,7 +68,9 @@ const safeName = value => (SAFE_NAME.test(String(value || '')) ? String(value) :
 function dayIn(timezone) {
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
   return ts => {
-    const ms = typeof ts === 'number' ? ts : Date.parse(ts);
+    if (ts === null || ts === undefined || ts === '') return null;
+    let ms = typeof ts === 'number' ? ts : Date.parse(ts);
+    if (typeof ts === 'number' && ts < 1e12) ms = ts * 1000; // epoch seconds
     return Number.isFinite(ms) ? fmt.format(new Date(ms)) : null;
   };
 }
@@ -71,37 +83,73 @@ function shiftDay(ymd, delta) {
 
 // ---------- codeburn ----------
 
-function splitCommand(cmd) {
-  return String(cmd).trim().split(/\s+/).filter(Boolean);
+function codeburnRunner(args) {
+  const [bin, ...pre] = String(args.codeburn || process.env.HARNESS_CODEBURN || 'codeburn').trim().split(/\s+/).filter(Boolean);
+  const env = { ...process.env };
+  if (args.home) env.HOME = env.USERPROFILE = args.home;
+  return extra => spawnSync(bin, [...pre, ...extra], {
+    encoding: 'utf8', env, shell: process.platform === 'win32', maxBuffer: 256 * 1024 * 1024,
+  });
 }
 
 function runCodeburn(args, from, to, tmpDir) {
   if (args.codeburnJson) {
     return { ok: true, source: 'file', data: JSON.parse(fs.readFileSync(args.codeburnJson, 'utf8')) };
   }
-  const [bin, ...pre] = splitCommand(args.codeburn || process.env.HARNESS_CODEBURN || 'codeburn');
-  const out = path.join(tmpDir, 'codeburn-export.json');
-  const env = { ...process.env };
-  if (args.home) env.HOME = env.USERPROFILE = args.home;
-  const version = spawnSync(bin, [...pre, '--version'], { encoding: 'utf8', env, shell: process.platform === 'win32' });
+  const run = codeburnRunner(args);
+  const version = run(['--version']);
   if (version.error || version.status !== 0) {
     return { ok: false, error: 'codeburn not found; install with `npm install -g codeburn`' };
   }
-  const res = spawnSync(bin, [...pre, '--timezone', args.timezone, 'export', '-f', 'json', '-o', out, '--from', from, '--to', to], {
-    encoding: 'utf8', env, shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024,
-  });
+  const out = path.join(tmpDir, 'codeburn-export.json');
+  const res = run(['--timezone', args.timezone, 'export', '-f', 'json', '-o', out, '--from', from, '--to', to]);
   if (res.status !== 0 || !fs.existsSync(out)) {
     return { ok: false, version: version.stdout.trim(), error: `codeburn export failed (exit ${res.status})` };
   }
   return { ok: true, source: 'cli', version: version.stdout.trim(), data: JSON.parse(fs.readFileSync(out, 'utf8')) };
 }
 
-function bump(map, key, fields) {
-  const row = map.get(key.join('\u0000')) || Object.fromEntries(Object.keys(fields).map(k => [k, 0]));
-  for (const [k, v] of Object.entries(fields)) row[k] += Number(v) || 0;
-  map.set(key.join('\u0000'), row);
-  return row;
+function codeburnReport(args, from, to) {
+  if (args.codeburnReportJson) return JSON.parse(fs.readFileSync(args.codeburnReportJson, 'utf8'));
+  const res = codeburnRunner(args)(['--timezone', args.timezone, 'report', '--format', 'json', '--from', from, '--to', to]);
+  if (res.status !== 0) return null;
+  try { return JSON.parse(res.stdout); } catch (_) { return null; }
 }
+
+// Phase 1: the snapshot's totals must equal codeburn's own report for the same window.
+function reconcile(report, models) {
+  const ov = report && report.overview;
+  if (!ov) return { ok: false, mismatches: ['codeburn report gave no overview'] };
+  const sum = f => models.reduce((s, m) => s + (Number(m[f]) || 0), 0);
+  const snapshot = {
+    cost: sum('cost'), calls: sum('calls'), input: sum('inputTokens'), output: sum('outputTokens'),
+    cacheRead: sum('cacheReadTokens'), cacheWrite: sum('cacheWriteTokens'),
+  };
+  const tokens = ov.tokens || {};
+  const reportSide = {
+    cost: Number(ov.cost) || 0, calls: Number(ov.calls) || 0,
+    input: tokens.input ?? null, output: tokens.output ?? null,
+    cacheRead: tokens.cacheRead ?? null, cacheWrite: tokens.cacheWrite ?? null,
+  };
+  const mismatches = [];
+  if (Math.abs(snapshot.cost - reportSide.cost) > Math.max(0.01, reportSide.cost * 0.005)) mismatches.push('cost');
+  for (const f of ['calls', 'input', 'output', 'cacheRead', 'cacheWrite']) {
+    if (reportSide[f] !== null && snapshot[f] !== reportSide[f]) mismatches.push(f);
+  }
+  const round = n => Math.round(n * 1e4) / 1e4;
+  snapshot.cost = round(snapshot.cost);
+  reportSide.cost = round(reportSide.cost);
+  return { ok: mismatches.length === 0, mismatches, snapshot, report: reportSide };
+}
+
+function bump(map, key, fields) {
+  const k = key.join('\u0000');
+  const row = map.get(k) || Object.fromEntries(Object.keys(fields).map(f => [f, 0]));
+  for (const [f, v] of Object.entries(fields)) row[f] += Number(v) || 0;
+  map.set(k, row);
+}
+
+const rows = (map, names) => [...map].map(([k, v]) => ({ ...Object.fromEntries(k.split('\u0000').map((x, i) => [names[i], x])), ...v }));
 
 // codeburn records -> daily model and category rows. Project and session ID are dropped here.
 function summarizeCodeburn(data, toDay, from = '0000-00-00', to = '9999-99-99') {
@@ -129,7 +177,6 @@ function summarizeCodeburn(data, toDay, from = '0000-00-00', to = '9999-99-99') 
     s.add(sha(`${provider}:${r.sessionId}`, 12));
     sessions.set(date, s);
   }
-  const rows = (map, names) => [...map].map(([k, v]) => ({ ...Object.fromEntries(k.split('\u0000').map((x, i) => [names[i], x])), ...v }));
   return {
     unknownSchema,
     models: rows(models, ['date', 'provider', 'model']),
@@ -138,105 +185,40 @@ function summarizeCodeburn(data, toDay, from = '0000-00-00', to = '9999-99-99') 
   };
 }
 
-// ---------- session scan: skills and MCP tools ----------
+// ---------- session scan ----------
 
-function walk(dir, match, out = [], depth = 0) {
-  if (depth > 6) return out;
-  let entries;
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return out; }
-  for (const e of entries) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) walk(full, match, out, depth + 1);
-    else if (e.isFile() && match(e.name)) out.push(full);
-  }
-  return out;
-}
-
-function readLines(file, onRow) {
-  let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return; }
-  for (const line of text.split('\n')) {
-    if (!line) continue;
-    let row;
-    try { row = JSON.parse(line); } catch (_) { continue; }
-    onRow(row);
-  }
-}
-
-function skillsInText(text) {
-  const names = new Set();
-  for (const m of String(text || '').matchAll(SKILL_PATH)) names.add(m[1]);
-  return [...names];
-}
-
-function scanClaude(root, inWindow, toDay, add) {
-  const files = walk(path.join(root, '.claude', 'projects'), n => n.endsWith('.jsonl'));
-  const seen = new Set();
-  for (const file of files) {
-    readLines(file, row => {
-      if (row.type !== 'assistant' || !row.message || !Array.isArray(row.message.content)) return;
-      const date = toDay(row.timestamp);
-      if (!date || !inWindow(date)) return;
-      for (const c of row.message.content) {
-        if (!c || c.type !== 'tool_use' || !c.name) continue;
-        const id = c.id || `${row.uuid}:${c.name}`;
-        if (seen.has(id)) continue; // a streamed message can repeat a block
-        seen.add(id);
-        const input = c.input || {};
-        if (c.name === 'Skill') add('skills', date, 'claude', { name: String(input.skill || input.name || input.command || '').replace(/^\//, '').split(/\s/)[0], via: 'tool' });
-        else if (c.name === 'Read' && /[\\/]SKILL\.md$/.test(String(input.file_path || ''))) add('skills', date, 'claude', { name: path.basename(path.dirname(String(input.file_path))), via: 'read' });
-        else if (c.name.startsWith('mcp__')) {
-          const [, server, ...tool] = c.name.split('__');
-          add('mcp', date, 'claude', { server, tool: tool.join('__') });
-        }
-      }
-    });
-  }
-  return files.length;
-}
-
-function scanCodex(base, inWindow, toDay, add) {
-  const files = [path.join(base, 'sessions'), path.join(base, 'archived_sessions')]
-    .flatMap(dir => walk(dir, n => n.startsWith('rollout-') && n.endsWith('.jsonl')));
-  for (const file of files) {
-    readLines(file, row => {
-      const p = row.payload || {};
-      const date = toDay(row.timestamp);
-      if (!date || !inWindow(date)) return;
-      if (row.type === 'event_msg' && p.type === 'mcp_tool_call_end' && p.invocation) {
-        add('mcp', date, 'codex', { server: p.invocation.server, tool: p.invocation.tool });
-      } else if (row.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
-        for (const name of skillsInText(p.arguments || p.input)) add('skills', date, 'codex', { name, via: 'read' });
-      }
-    });
-  }
-  return files.length;
-}
-
-function scanSessions(home, from, to, toDay, codexHome = path.join(home, '.codex')) {
-  const inWindow = d => d >= from && d <= to;
-  const counts = { skills: new Map(), mcp: new Map() };
-  const add = (kind, date, provider, item) => {
-    if (kind === 'skills') {
-      if (!item.name) return;
-      bump(counts.skills, [date, provider, safeName(item.name), item.via], { count: 1 });
-    } else {
-      bump(counts.mcp, [date, provider, safeName(item.server), safeName(item.tool)], { count: 1 });
-    }
+function scanSessions(home, from, to, toDay, opts = {}) {
+  const skills = new Map();
+  const mcp = new Map();
+  const ctx = {
+    day: toDay,
+    inWindow: d => Boolean(d) && d >= from && d <= to,
+    skill: (date, provider, name, via) => {
+      const n = String(name || '').trim();
+      if (n) bump(skills, [date, provider, safeName(n), via], { count: 1 });
+    },
+    mcp: (date, provider, server, tool) => {
+      if (server && tool) bump(mcp, [date, provider, safeName(server), safeName(tool)], { count: 1 });
+    },
   };
-  const files = {
-    claude: scanClaude(home, inWindow, toDay, add),
-    codex: scanCodex(codexHome, inWindow, toDay, add),
+  const hosts = {
+    claude: scanners.scanClaude(home, ctx),
+    codex: scanners.scanCodex(opts.codexHome || path.join(home, '.codex'), ctx),
+    opencode: scanners.scanOpencode(opts.opencodeDir || scanners.opencodeDataDir(home), ctx),
+    antigravity: scanners.scanAntigravity(home, ctx),
   };
-  const rows = (map, names) => [...map].map(([k, v]) => ({ ...Object.fromEntries(k.split('\u0000').map((x, i) => [names[i], x])), ...v }));
   return {
-    files,
-    skills: rows(counts.skills, ['date', 'provider', 'name', 'via']),
-    mcp: rows(counts.mcp, ['date', 'provider', 'server', 'tool']),
+    hosts,
+    skills: rows(skills, ['date', 'provider', 'name', 'via']),
+    mcp: rows(mcp, ['date', 'provider', 'server', 'tool']),
   };
 }
 
 // ---------- main ----------
+
+function hostKey(home) {
+  return sha(`${os.hostname()}\u0000${home}`, 12);
+}
 
 function collect(args) {
   const timezone = args.timezone || process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -250,11 +232,13 @@ function collect(args) {
   try {
     const cb = runCodeburn(args, from, to, tmp);
     const summary = cb.ok ? summarizeCodeburn(cb.data, toDay, from, to) : { models: [], categories: [], sessions: [], unknownSchema: false };
+    const check = args.check && cb.ok ? reconcile(codeburnReport(args, from, to), summary.models) : null;
     const codexHome = args.home ? path.join(args.home, '.codex') : (process.env.CODEX_HOME || path.join(home, '.codex'));
-    const scan = args.scan ? scanSessions(home, from, to, toDay, codexHome) : { files: {}, skills: [], mcp: [] };
+    const scan = args.scan ? scanSessions(home, from, to, toDay, { codexHome }) : { hosts: {}, skills: [], mcp: [] };
     return {
       schema: SCHEMA,
       device,
+      hostKey: hostKey(home),
       generatedAt: new Date().toISOString(),
       timezone,
       window: { from, to, days: args.days },
@@ -265,8 +249,9 @@ function collect(args) {
           version: cb.version || null,
           exportSchema: cb.ok ? cb.data.schema || null : null,
           error: cb.ok ? (summary.unknownSchema ? 'export has no records[]; schema changed?' : null) : cb.error,
+          check,
         },
-        sessionScan: { enabled: args.scan, files: scan.files },
+        sessionScan: { enabled: args.scan, hosts: scan.hosts },
       },
       models: summary.models,
       categories: summary.categories,
@@ -291,6 +276,14 @@ function main() {
   const dir = path.join(args.out || defaultOut(), 'snapshots');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${snapshot.device}.json`);
+  if (fs.existsSync(file) && !args.force) {
+    let prior = null;
+    try { prior = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { /* unreadable: overwrite */ }
+    if (prior && prior.hostKey && prior.hostKey !== snapshot.hostKey) {
+      console.error(`device label "${snapshot.device}" already belongs to another machine; pass a different --device, or --force to take it over`);
+      process.exit(4);
+    }
+  }
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 2)}\n`);
   fs.renameSync(tmp, file);
@@ -298,10 +291,15 @@ function main() {
   console.log(`snapshot ${file}`);
   console.log(`  window ${snapshot.window.from}..${snapshot.window.to} (${snapshot.timezone})`);
   console.log(`  codeburn ${cb.ok ? `ok ${cb.version || cb.source}` : `MISSING: ${cb.error}`}; model rows ${snapshot.models.length}`);
-  console.log(`  scanned files ${JSON.stringify(snapshot.sources.sessionScan.files)}; skill rows ${snapshot.skills.length}; mcp rows ${snapshot.mcp.length}`);
+  console.log(`  scan ${JSON.stringify(snapshot.sources.sessionScan.hosts)}; skill rows ${snapshot.skills.length}; mcp rows ${snapshot.mcp.length}`);
+  if (cb.check) {
+    console.log(`  check vs codeburn report: ${cb.check.ok ? 'MATCH' : `MISMATCH ${cb.check.mismatches.join(', ')}`}`);
+    if (!cb.check.ok && cb.check.snapshot) console.log(`    snapshot ${JSON.stringify(cb.check.snapshot)}\n    report   ${JSON.stringify(cb.check.report)}`);
+  }
   if (!cb.ok) process.exitCode = 3;
+  else if (cb.check && !cb.check.ok) process.exitCode = 5;
 }
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, collect, summarizeCodeburn, scanSessions, skillsInText, SCHEMA };
+module.exports = { parseArgs, collect, summarizeCodeburn, scanSessions, reconcile, dayIn, SCHEMA };

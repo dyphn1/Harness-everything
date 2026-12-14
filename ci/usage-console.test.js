@@ -12,6 +12,7 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const COLLECT = path.join(ROOT, 'telemetry/usage/collect.js');
 const AGGREGATE = path.join(ROOT, 'telemetry/usage/aggregate.js');
+const PROBE = path.join(ROOT, 'telemetry/usage/probe.js');
 const EXPORT = path.join(ROOT, 'ci/fixtures/676-usage-console/codeburn-export.json');
 const TODAY = '2026-12-14';
 
@@ -20,7 +21,7 @@ function check(condition, message, detail = '') {
   if (condition) console.log(`  PASS ${message}`);
   else { console.error(`  FAIL ${message}${detail ? ` (${detail})` : ''}`); failed++; }
 }
-const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '' } });
+const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '', OPENCODE_DATA_DIR: '' } });
 const jsonl = (file, rows) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, rows.map(r => JSON.stringify(r)).join('\n') + '\n'); };
 
 function claudeFixture(home) {
@@ -47,6 +48,45 @@ function codexFixture(home) {
     { timestamp: ts(1), type: 'response_item', payload: { type: 'function_call', name: 'shell', call_id: 'c1', arguments: JSON.stringify({ command: ['bash', '-lc', 'cat /h/.codex/skills/code-review/SKILL.md'] }) } },
     { timestamp: ts(2), type: 'event_msg', payload: { type: 'mcp_tool_call_begin', call_id: 'c2', invocation } },
     { timestamp: ts(3), type: 'event_msg', payload: { type: 'mcp_tool_call_end', call_id: 'c2', invocation } },
+  ]);
+}
+
+function opencodeFixture(home) {
+  const dir = path.join(home, '.local/share/opencode');
+  const now = Date.parse(`${TODAY}T05:00:00.000Z`);
+  const write = (file, obj) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), JSON.stringify(obj)); };
+  write('storage/session/proj/ses_1.json', { id: 'ses_1', directory: '/private/oc', time: { created: now } });
+  write('storage/message/ses_1/msg_a1.json', { id: 'msg_a1', sessionID: 'ses_1', role: 'assistant', time: { created: now } });
+  write('storage/part/msg_u1/prt_0.json', { id: 'prt_0', messageID: 'msg_u1', type: 'text', text: 'PRIVATE PROMPT' });
+  const tool = (id, name, input, start = now) => write(`storage/part/msg_a1/${id}.json`, { id, messageID: 'msg_a1', type: 'tool', tool: name, state: { status: 'completed', input, time: { start, end: start + 10 } } });
+  tool('prt_1', 'skill', { name: 'brainstorming' });
+  tool('prt_2', 'read', { filePath: '/home/x/.config/opencode/skills/tdd/SKILL.md' });
+  tool('prt_3', 'github_search_issues', { q: 'PRIVATE-ARG' });
+  tool('prt_4', 'bash', { command: 'PRIVATE-ARG' });
+  tool('prt_5', 'todowrite', {});
+  tool('prt_6', 'skill', { name: 'too-old' }, Date.parse('2026-09-01T00:00:00Z'));
+  let DatabaseSync = null;
+  const warn = process.emitWarning;
+  process.emitWarning = () => {};
+  try { ({ DatabaseSync } = require('node:sqlite')); } catch (_) { /* older Node */ } finally { process.emitWarning = warn; }
+  if (!DatabaseSync) return false;
+  const db = new DatabaseSync(path.join(dir, 'opencode.db'));
+  db.exec('CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT); CREATE TABLE part (id TEXT, message_id TEXT, session_id TEXT, data TEXT); CREATE TABLE session_message (id TEXT, type TEXT, time_created INTEGER, data TEXT);');
+  db.prepare('INSERT INTO message VALUES (?, ?, ?, ?)').run('msg_d1', 'ses_2', now, '{}');
+  const part = db.prepare('INSERT INTO part VALUES (?, ?, ?, ?)');
+  part.run('prt_d1', 'msg_d1', 'ses_2', JSON.stringify({ type: 'tool', tool: 'skill', state: { input: { name: 'diagnose' } } }));
+  // prt_1 was migrated from JSON storage and still exists there: counted once.
+  part.run('prt_1', 'msg_d1', 'ses_2', JSON.stringify({ id: 'prt_1', type: 'tool', tool: 'skill', state: { input: { name: 'brainstorming' } } }));
+  db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?)').run('sm_1', 'assistant', now,
+    JSON.stringify({ content: [{ type: 'tool', name: 'context7_resolve_library_id', state: { input: { q: 'PRIVATE-ARG' } } }, { type: 'text', text: 'PRIVATE PROMPT' }] }));
+  db.close();
+  return true;
+}
+
+function antigravityFixture(home) {
+  jsonl(path.join(home, '.gemini/antigravity/brain/cascade-1/.system_generated/logs/transcript.jsonl'), [
+    { type: 'USER_INPUT', timestamp: `${TODAY}T06:00:00.000Z`, text: 'PRIVATE PROMPT' },
+    { type: 'TOOL_CALL', timestamp: `${TODAY}T06:00:05.000Z`, args: { path: '/home/x/.gemini/skills/writing-plans/SKILL.md' } },
   ]);
 }
 
@@ -102,6 +142,73 @@ function main() {
   check(summary.windows.today.skills.find(s => s.name === 'code-review').count === 2, 'skills sum across hosts');
   const md = fs.readFileSync(path.join(usage, 'usage-report.md'), 'utf8');
   check(/## 30d/.test(md) && /### MCP tools/.test(md) && /desktop-b \| .* \| missing/.test(md), 'markdown report has windows, MCP tools and codeburn status');
+
+  // Dashboard (Phase 5): written next to the report, data embedded, no network.
+  const htmlFile = path.join(usage, 'usage-dashboard.html');
+  const html = fs.existsSync(htmlFile) ? fs.readFileSync(htmlFile, 'utf8') : '';
+  check(html.includes('id="usage-data"') && html.includes('"harness.usage.summary.v1"'), 'aggregate writes usage-dashboard.html with the summary embedded');
+  check(!/(src|href)\s*=\s*["']?(https?:)?\/\//i.test(html) && !/@import|url\(\s*["']?https?:/i.test(html) && /default-src 'none'/.test(html), 'dashboard loads nothing over the network');
+  check(Array.isArray(summary.daily) && summary.daily.some(d => d.date === TODAY && d.provider === 'claude' && d.calls > 0), 'summary carries the 30-day daily series');
+  const noHtml = path.join(temp, 'no-html');
+  check(node(AGGREGATE, ['--in', usage, '--out', noHtml, '--today', TODAY, '--no-html']).status === 0 && !fs.existsSync(path.join(noHtml, 'usage-dashboard.html')), '--no-html skips the dashboard');
+  const evil = { ...summary, devices: [{ ...summary.devices[0], device: '</script><script>alert(1)</script>' }] };
+  const evilHtml = require(path.join(ROOT, 'telemetry/usage/dashboard.js')).renderHtml(evil);
+  check(!evilHtml.includes('</script><script>alert(1)'), 'names cannot break out of the embedded data');
+
+  // Device label guard (Phase 3): a second machine may not reuse a label.
+  const other = path.join(temp, 'other-home');
+  fs.mkdirSync(other, { recursive: true });
+  const taken = node(COLLECT, ['--home', other, '--out', usage, '--today', TODAY, '--device', 'laptop-a', '--codeburn-json', EXPORT, '--no-scan']);
+  check(taken.status === 4, 'a label written by another machine exits 4', String(taken.status));
+  check(node(COLLECT, ['--home', other, '--out', usage, '--today', TODAY, '--device', 'laptop-a', '--codeburn-json', EXPORT, '--no-scan', '--force']).status === 0, '--force takes the label over');
+  check(node(COLLECT, [...base, '--device', 'bad/label', '--codeburn-json', EXPORT]).status === 2, 'unsafe device labels are refused');
+
+  // OpenCode, Antigravity and --check (Phases 1 and 2), in a fresh home.
+  const home2 = path.join(temp, 'home2');
+  const usage2 = path.join(temp, 'usage2');
+  const hasSqlite = opencodeFixture(home2);
+  antigravityFixture(home2);
+  const base2 = ['--home', home2, '--out', usage2, '--timezone', 'UTC', '--today', TODAY, '--device', 'oc', '--codeburn-json', EXPORT];
+  const c = node(COLLECT, base2);
+  check(c.status === 0, 'collect scans OpenCode and Antigravity stores', c.stderr);
+  const raw2 = fs.readFileSync(path.join(usage2, 'snapshots', 'oc.json'), 'utf8');
+  const snap2 = JSON.parse(raw2);
+  check(!/PRIVATE|\/private\/oc|\/home\/x|ses_1|cascade-1/.test(raw2), 'OpenCode and Antigravity details stay out of the snapshot');
+  check(!c.stderr.includes('ExperimentalWarning'), 'no SQLite warning on stderr');
+  const skill2 = (name, provider) => (snap2.skills || []).filter(r => r.name === name && r.provider === provider).reduce((n, r) => n + r.count, 0);
+  const mcp2 = (server, tool) => (snap2.mcp || []).filter(r => r.provider === 'opencode' && r.server === server && r.tool === tool).reduce((n, r) => n + r.count, 0);
+  check(skill2('brainstorming', 'opencode') === 1, 'OpenCode skill tool counts once, also when JSON and SQLite both hold it', String(skill2('brainstorming', 'opencode')));
+  check(skill2('tdd', 'opencode') === 1, 'OpenCode read of SKILL.md counts');
+  check(skill2('too-old', 'opencode') === 0, 'OpenCode parts outside the window are dropped');
+  check(mcp2('github', 'search_issues') === 1, 'OpenCode server_tool names split into server and tool');
+  check(!(snap2.mcp || []).some(r => r.provider === 'opencode' && ['bash', 'todowrite'].includes(r.server)), 'OpenCode built-in tools are not MCP');
+  if (hasSqlite) {
+    check(skill2('diagnose', 'opencode') === 1, 'OpenCode SQLite part table is read');
+    check(mcp2('context7', 'resolve_library_id') === 1, 'OpenCode SQLite session_message table is read');
+  } else {
+    console.log('  SKIP OpenCode SQLite checks (node:sqlite unavailable)');
+  }
+  check(skill2('writing-plans', 'antigravity') === 1, 'Antigravity transcript SKILL.md path counts (experimental)');
+
+  const totals = f => snap2.models.reduce((n, m) => n + m[f], 0);
+  const report = calls => ({ overview: { cost: totals('cost'), calls, tokens: { input: totals('inputTokens'), output: totals('outputTokens'), cacheRead: totals('cacheReadTokens'), cacheWrite: totals('cacheWriteTokens') } } });
+  const good = path.join(temp, 'report-good.json');
+  const bad = path.join(temp, 'report-bad.json');
+  fs.writeFileSync(good, JSON.stringify(report(totals('calls'))));
+  fs.writeFileSync(bad, JSON.stringify(report(totals('calls') + 3)));
+  const ok = node(COLLECT, [...base2, '--check', '--codeburn-report-json', good, '--no-scan']);
+  const okSnap = JSON.parse(fs.readFileSync(path.join(usage2, 'snapshots', 'oc.json'), 'utf8'));
+  check(ok.status === 0 && okSnap.sources.codeburn.check && okSnap.sources.codeburn.check.ok === true, '--check records a match', ok.stderr);
+  const miss = node(COLLECT, [...base2, '--check', '--codeburn-report-json', bad, '--no-scan']);
+  const missSnap = JSON.parse(fs.readFileSync(path.join(usage2, 'snapshots', 'oc.json'), 'utf8'));
+  check(miss.status === 5 && missSnap.sources.codeburn.check.mismatches.includes('calls'), '--check mismatch exits 5 and names the field', String(miss.status));
+
+  // probe.js prints shape only.
+  const probe = node(PROBE, ['--host', 'codex', '--home', home]);
+  check(probe.status === 0 && /response_item|event_msg/.test(probe.stdout), 'probe prints the store shape', probe.stderr);
+  check(!/PRIVATE|\/private\/project|\/home\/x/.test(probe.stdout), 'probe prints no content');
+  const probeOc = node(PROBE, ['--host', 'opencode', '--home', home2]);
+  check(probeOc.status === 0 && !/PRIVATE/.test(probeOc.stdout), 'probe reads OpenCode without printing content', probeOc.stderr);
 
   fs.rmSync(temp, { recursive: true, force: true });
   if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }

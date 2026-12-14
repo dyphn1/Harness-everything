@@ -5,7 +5,7 @@
  * Merge per-device usage snapshots (#676) into one summary and report.
  *
  * Usage:
- *   node telemetry/usage/aggregate.js [--in DIR] [--out DIR] [--today YYYY-MM-DD] [--top 10]
+ *   node telemetry/usage/aggregate.js [--in DIR] [--out DIR] [--today YYYY-MM-DD] [--top 10] [--no-html]
  *
  * --in defaults to $HARNESS_USAGE_DIR, else ~/.agents/harness-everything/usage;
  * it reads every DIR/snapshots/*.json written by collect.js. Writes
@@ -18,6 +18,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { renderHtml } = require('./dashboard');
 
 const SCHEMA = 'harness.usage.summary.v1';
 const SNAPSHOT = 'harness.usage.snapshot.v1';
@@ -32,6 +33,7 @@ function parseArgs(argv) {
     else if (key === '--out') args.out = next();
     else if (key === '--today') args.today = next();
     else if (key === '--top') args.top = Number(next());
+    else if (key === '--no-html') args.html = false;
     else if (key === '--help' || key === '-h') args.help = true;
     else throw new Error(`unknown option ${key}`);
   }
@@ -107,6 +109,11 @@ function summarize(snapshots, today, top = 10) {
       models, devices, categories, skills, mcpServers, mcpTools,
     };
   }
+  // Daily cost and calls per provider for the 30-day window: the dashboard's trend chart.
+  const from30 = shiftDay(today, -29);
+  const daily = group(all('models').filter(r => r.date >= from30 && r.date <= today), r => ({ date: r.date, provider: r.provider }), ['calls', 'cost'])
+    .map(d => ({ ...d, cost: round(d.cost) }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.provider.localeCompare(b.provider));
   return {
     schema: SCHEMA,
     generatedAt: new Date().toISOString(),
@@ -119,6 +126,7 @@ function summarize(snapshots, today, top = 10) {
       codeburnError: s.sources && s.sources.codeburn ? s.sources.codeburn.error : 'missing',
     })),
     windows,
+    daily,
   };
 }
 
@@ -168,8 +176,10 @@ function main() {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'usage-summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
   fs.writeFileSync(path.join(outDir, 'usage-report.md'), renderMarkdown(summary));
+  if (args.html !== false) fs.writeFileSync(path.join(outDir, 'usage-dashboard.html'), renderHtml(summary));
   console.log(`merged ${snapshots.length} snapshot(s)${skipped.length ? `, skipped ${skipped.length}` : ''}`);
   console.log(`  ${path.join(outDir, 'usage-report.md')}`);
+  if (args.html !== false) console.log(`  ${path.join(outDir, 'usage-dashboard.html')}`);
   for (const [label, w] of Object.entries(summary.windows)) console.log(`  ${label}: ${usd(w.totals.cost)}, ${w.totals.calls} calls, ${w.skills.length} skills, ${w.mcpTools.length} mcp tools`);
 }
 

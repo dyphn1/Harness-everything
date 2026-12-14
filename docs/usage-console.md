@@ -7,7 +7,7 @@ One plain-script path that answers three questions for Claude Code, Codex, OpenC
 | Question | Source | Status |
 | --- | --- | --- |
 | Per-model calls, tokens and cost for today / 7d / 30d | codeburn `export` records | Phase 0 |
-| Which skills and MCP tools ran, by name | Own session scan (Claude Code, Codex) | Phase 0; OpenCode and agy in Phase 2 |
+| Which skills and MCP tools ran, by name | Own session scan | Claude Code, Codex, OpenCode done; Antigravity skills experimental, MCP pending (Phase 2) |
 | Where the spend went (task category) | codeburn `category` per call | Phase 0 (keyword classifier, see cautions) |
 
 ## Data flow
@@ -16,7 +16,7 @@ One plain-script path that answers three questions for Claude Code, Codex, OpenC
 flowchart LR
   subgraph M1["Machine A (cron / launchd)"]
     CB1["codeburn export -f json"] --> C1["collect.js"]
-    S1["~/.claude/projects<br/>~/.codex/sessions"] --> C1
+    S1["~/.claude/projects<br/>~/.codex/sessions<br/>OpenCode storage + db<br/>~/.gemini/antigravity*"] --> C1
   end
   subgraph M2["Machine B"]
     C2["collect.js"]
@@ -26,6 +26,7 @@ flowchart LR
   D --> A["aggregate.js"]
   A --> J["usage-summary.json"]
   A --> R["usage-report.md"]
+  A --> H["usage-dashboard.html<br/>(offline)"]
   J -. later .-> UI["Stitch UI / plugin"]
 ```
 
@@ -39,7 +40,7 @@ flowchart LR
 npm install -g codeburn            # once per machine (MIT, getagentseal/codeburn)
 export HARNESS_USAGE_DIR=~/Sync/agent-usage   # any synced folder; default ~/.agents/harness-everything/usage
 npm run usage:collect -- --device mbp-work --timezone Asia/Taipei
-npm run usage:report               # writes usage-report.md and usage-summary.json
+npm run usage:report               # writes usage-report.md, usage-summary.json and usage-dashboard.html
 ```
 
 | Option | Script | Meaning |
@@ -50,9 +51,16 @@ npm run usage:report               # writes usage-report.md and usage-summary.js
 | `--codeburn CMD` | collect | e.g. `"npx -y codeburn@0.9.28"` when not installed globally |
 | `--codeburn-json FILE` | collect | Use a saved `codeburn export -f json` file |
 | `--no-scan` | collect | Skip the skill/MCP session scan |
+| `--check` | collect | Also run `codeburn report --format json` for the same window and record whether totals match (cost within 0.5%, calls and tokens exact) |
+| `--codeburn-report-json FILE` | collect | Use a saved `codeburn report --format json` file for `--check` |
+| `--home DIR` | collect | Read agent sessions under another home folder |
+| `--force` | collect | Take over a device label another machine wrote |
+| `--no-html` | aggregate | Skip `usage-dashboard.html` |
 | `--today YYYY-MM-DD` | aggregate | Anchor for today / 7d / 30d; default newest snapshot |
 
-Exit codes: `0` ok, `2` bad option, `3` codeburn missing or failed (the snapshot is still written with the scan and the error recorded).
+Exit codes: `0` ok, `2` bad option, `3` codeburn missing or failed (the snapshot is still written with the scan and the error recorded), `4` another machine already writes this device label (pass `--force` to take it over), `5` `--check` found a mismatch (the snapshot is still written).
+
+The dashboard and its data contract are in [usage-console-ui.md](usage-console-ui.md).
 
 ### Schedule (no agent)
 
@@ -68,7 +76,7 @@ Run `usage:report` on whichever machine you read the report from.
 
 ```mermaid
 flowchart LR
-  P0["P0 whole path<br/>(this branch)"] --> P1["P1 real-data baseline"] --> P2["P2 coverage:<br/>OpenCode, agy"] --> P3["P3 cross-machine<br/>hardening"] --> P4["P4 Harness link:<br/>#598, training actions"] --> P5["P5 UI (Stitch)"] --> P6["P6 plugin"]
+  P0["P0 whole path"] --> P1["P1 real-data baseline"] --> P2["P2 coverage:<br/>OpenCode, agy"] --> P3["P3 cross-machine<br/>hardening"] --> P4["P4 Harness link:<br/>#598, training actions"] --> P5["P5 UI (Stitch)"] --> P6["P6 plugin"]
 ```
 
 | Phase | Goal | Exit check | Watch out for |
@@ -80,6 +88,29 @@ flowchart LR
 | **P4** Harness link | Same counts feed #598 observations and expose `system-one-*` training scripts as console actions | Observation collector keeps per-skill counts, not just a deduped list | Keep one source of truth for skill counts; do not double count |
 | **P5** UI | Static page (Stitch-designed) reading `usage-summary.json` | Page renders all three questions offline | No server; the JSON schema is the contract |
 | **P6** plugin | Ship as part of the Harness plugin / Claude Code mod | Install path verified on each host | Packaging rules in [openai-plugin.md](openai-plugin.md) and host manifests |
+
+### Phase status (2026-12-14)
+
+| Phase | Status | Done here | Left |
+| --- | --- | --- | --- |
+| P0 | Done | Whole path, 27 checks | |
+| P1 | Tooling done | `collect --check` reconciles against `codeburn report`; mismatch exits 5 | A week of real runs on each machine (needs real history) |
+| P2 | Partly done | OpenCode JSON storage and SQLite (legacy and v2 tables) scanned for skills and `server_tool` MCP calls; agy skill reads from `brain/*/…/transcript.jsonl` (experimental); `probe.js` prints a store's shape without content | agy MCP and tool-call format: run `probe.js --host antigravity` on a real machine and share the output |
+| P3 | Partly done | Stale-device warning; device-label guard (`hostKey`, exit 4) | Retention of old snapshots; agentsview option |
+| P4 | Not started | | #598 link and training actions |
+| P5 | Baseline done | Offline `usage-dashboard.html`; Stitch brief and data contract in [usage-console-ui.md](usage-console-ui.md) | Generate and export the Stitch screens |
+| P6 | Not started | | Plugin packaging |
+
+### Local verification (P1, P2)
+
+```bash
+npm run usage:collect -- --device mbp-work --timezone Asia/Taipei --check   # exit 0 and "check: match" expected
+npm run usage:report && open "$HARNESS_USAGE_DIR/usage-dashboard.html"
+node telemetry/usage/probe.js --host antigravity    # prints key paths and counts only; read it before sharing
+node telemetry/usage/probe.js --host opencode
+```
+
+If `--check` reports a mismatch, the snapshot lists both sides under `sources.codeburn.check`.
 
 ## Phase 0 results (2026-12-14, cloud Linux, Node 22.23.5)
 
@@ -106,7 +137,9 @@ No real agent history exists on the test machine, so Phase 0 used synthetic sess
 - **codeburn is a moving dependency.** The collector records codeburn's version and export schema and flags an export without `records[]`. Pin with `--codeburn "npx -y codeburn@0.9.28"` if a release breaks it.
 - **Skill detection is path-based.** A skill counts when the `Skill` tool runs or a `skills/<name>/SKILL.md` file is read. Skills loaded another way (inline in a system prompt, plugin bundles) are not seen.
 - **Codex MCP counts use `mcp_tool_call_end` only**, so a begin/end pair counts once.
-- **OpenCode and agy** get tokens and cost from codeburn now, but no skill/MCP counts until Phase 2.
-- **Device labels must be unique;** the default is a hash of the hostname.
+- **OpenCode** skill and MCP counts come from both storage layouts. A store migrated from JSON to SQLite may keep both copies, so each tool part is counted once by its id.
+- **Antigravity** skill counts are a guess from SKILL.md paths in transcript lines; MCP counts wait for real data from `probe.js`.
+- **`node:sqlite`** is used for OpenCode databases (Node 22.13+). On older Node the SQLite part is skipped and recorded in `sources.sessionScan`.
+- **Device labels must be unique;** the default is a hash of the hostname, and a label written by another machine stops the run (exit 4).
 - **Do not use `codeburn share`, `devices` or `sync`** for this console: they are LAN pairing or OTLP export paths this design does not need.
 - **agentsview** (kenn-io/agentsview, MIT) is the optional cross-machine layer if a shared folder is not enough: it reads all four hosts and pushes to PostgreSQL, but has no task categories or per-name skill/MCP counts.
