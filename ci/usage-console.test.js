@@ -356,7 +356,7 @@ function main() {
   claudeFixture(emptyHome);
   const broken = node(COLLECT, covBase);
   const brokenSnap = JSON.parse(fs.readFileSync(path.join(cov, 'snapshots', 'cov.json'), 'utf8'));
-  check(broken.status === 0 && brokenSnap.sources.sessionScan.state === 'partial' && brokenSnap.sources.sessionScan.hosts.opencode.state === 'failed' && brokenSnap.sources.sessionScan.hosts.opencode.errors.includes('corrupt database') && brokenSnap.sources.sessionScan.hosts.claude.state === 'ok',
+  check(broken.status === 0 && brokenSnap.sources.sessionScan.state === 'partial' && brokenSnap.sources.sessionScan.hosts.opencode.state === 'failed' && brokenSnap.sources.sessionScan.hosts.opencode.errors.some(e => e === 'corrupt database' || (!require(path.join(ROOT, 'telemetry/usage/scanners.js')).loadSqlite() && /node:sqlite unavailable/.test(e))) && brokenSnap.sources.sessionScan.hosts.claude.state === 'ok',
     'a corrupt OpenCode database with nothing read marks that host failed and the scan partial', JSON.stringify(brokenSnap.sources.sessionScan));
   check(brokenSnap.skills.some(r => r.provider === 'claude' && r.name === 'tdd'), 'other hosts still count when one scanner fails');
   cv = aggCov();
