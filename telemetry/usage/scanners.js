@@ -22,7 +22,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const SKILL_PATH = /[\\/]skills[\\/]([^\\/\s"'`]+)[\\/]SKILL\.md/g;
+// skills/<id>/SKILL.md (installed) or skills/<family>/<id>/SKILL.md (canonical source layout).
+const SKILL_PATH = /[\\/]skills[\\/](?:[^\\/\s"'`]+[\\/]){0,2}?([^\\/\s"'`]+)[\\/]SKILL\.md/g;
 const OPENCODE_BUILTINS = new Set([
   'bash', 'read', 'edit', 'write', 'glob', 'grep', 'task', 'fetch', 'search', 'todo', 'skill', 'patch',
   'list', 'webfetch', 'websearch', 'todowrite', 'todoread', 'multiedit', 'lsp_diagnostics', 'lsp_hover',
@@ -95,6 +96,21 @@ function scanClaude(home, ctx) {
 
 // ---------- Codex ----------
 
+// Function-call arguments arrive JSON-encoded, where a Windows path's "\" is
+// written "\\". Match against the decoded string values, not the encoding.
+function decodedStrings(value, out = [], depth = 0) {
+  if (depth > 8 || value === null || value === undefined) return out;
+  if (typeof value === 'string') {
+    const t = value.trim();
+    if (depth === 0 && (t.startsWith('{') || t.startsWith('['))) {
+      try { return decodedStrings(JSON.parse(t), out, depth + 1); } catch (_) { /* plain text */ }
+    }
+    out.push(value);
+  } else if (Array.isArray(value)) for (const v of value) decodedStrings(v, out, depth + 1);
+  else if (typeof value === 'object') for (const v of Object.values(value)) decodedStrings(v, out, depth + 1);
+  return out;
+}
+
 function scanCodex(codexHome, ctx) {
   const files = [path.join(codexHome, 'sessions'), path.join(codexHome, 'archived_sessions')]
     .flatMap(dir => walk(dir, n => n.startsWith('rollout-') && n.endsWith('.jsonl')));
@@ -106,7 +122,7 @@ function scanCodex(codexHome, ctx) {
       if (row.type === 'event_msg' && p.type === 'mcp_tool_call_end' && p.invocation) {
         ctx.mcp(date, 'codex', p.invocation.server, p.invocation.tool);
       } else if (row.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
-        for (const name of skillsInText(p.arguments || p.input)) ctx.skill(date, 'codex', name, 'read');
+        for (const name of skillsInText(decodedStrings(p.arguments || p.input).join('\n'))) ctx.skill(date, 'codex', name, 'read');
       }
     });
   }
@@ -324,5 +340,5 @@ function scanAntigravity(home, ctx) {
 
 module.exports = {
   scanClaude, scanCodex, scanOpencode, scanAntigravity, opencodeDataDir, opencodeConfigDir, opencodeMcpServers, parseJsonc,
-  skillsInText, loadSqlite, walk, readLines, AGY_APPS,
+  skillsInText, decodedStrings, loadSqlite, walk, readLines, AGY_APPS,
 };

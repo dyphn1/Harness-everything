@@ -148,7 +148,7 @@ No real agent history exists on the test machine, so Phase 0 used synthetic sess
 - **Codex input includes cached tokens upstream;** codeburn splits them, so `Input (all)` is comparable across hosts.
 - **Task categories are codeburn's English keyword classifier.** Chinese prompts fall into generic buckets; treat the category split as rough until a classifier that reads Chinese replaces it (see the zh routing work in #657).
 - **codeburn is a moving dependency.** The collector records codeburn's version and export schema and flags an export without `records[]`. Pin with `--codeburn "npx -y codeburn@0.9.28"` if a release breaks it.
-- **Skill detection is path-based.** A skill counts when the `Skill` tool runs or a `skills/<name>/SKILL.md` file is read. Skills loaded another way (inline in a system prompt, plugin bundles) are not seen.
+- **Skill detection is path-based.** A skill counts when the `Skill` tool runs or a `skills/<name>/SKILL.md` or `skills/<family>/<name>/SKILL.md` file is read, with `/` or `\` separators. Skills loaded another way (inline in a system prompt, plugin bundles) are not seen.
 - **Codex MCP counts use `mcp_tool_call_end` only**, so a begin/end pair counts once.
 - **OpenCode** skill and MCP counts come from both storage layouts. A store migrated from JSON to SQLite may keep both copies, so each tool part is counted once by its id.
 - **OpenCode MCP attribution needs the config.** A tool counts as MCP only when its name starts with a server declared under `mcp` in the global OpenCode config (`~/.config/opencode/opencode.json[c]`, or `$OPENCODE_CONFIG_DIR`). Other tools with an underscore are reported as "other tools", not MCP. Servers declared only in a project config are not seen yet.
@@ -156,5 +156,6 @@ No real agent history exists on the test machine, so Phase 0 used synthetic sess
 - **Days are local to each device.** Each snapshot is cut by its own `--timezone`; when devices differ, the report says so.
 - **`node:sqlite`** is used for OpenCode databases (Node 22.13+). On older Node the SQLite part is skipped and recorded in `sources.sessionScan`.
 - **Device labels must be unique;** the default is a hash of the hostname, and a label written by another machine stops the run (exit 4).
+- **Changing a machine's label** leaves its old snapshot file behind. `aggregate.js` keeps only the newest snapshot per machine (same `hostKey`), reports the older file as left out, and you can delete it.
 - **Do not use `codeburn share`, `devices` or `sync`** for this console: they are LAN pairing or OTLP export paths this design does not need.
 - **agentsview** (kenn-io/agentsview, MIT) is the optional cross-machine layer if a shared folder is not enough: it reads all four hosts and pushes to PostgreSQL, but has no task categories or per-name skill/MCP counts.

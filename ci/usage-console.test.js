@@ -48,6 +48,10 @@ function codexFixture(home) {
     { timestamp: ts(1), type: 'response_item', payload: { type: 'function_call', name: 'shell', call_id: 'c1', arguments: JSON.stringify({ command: ['bash', '-lc', 'cat /h/.codex/skills/code-review/SKILL.md'] }) } },
     { timestamp: ts(2), type: 'event_msg', payload: { type: 'mcp_tool_call_begin', call_id: 'c2', invocation } },
     { timestamp: ts(3), type: 'event_msg', payload: { type: 'mcp_tool_call_end', call_id: 'c2', invocation } },
+    // Canonical source layout skills/<family>/<id>/SKILL.md.
+    { timestamp: ts(4), type: 'response_item', payload: { type: 'function_call', name: 'shell', call_id: 'c3', arguments: JSON.stringify({ command: ['bash', '-lc', 'cat /repo/skills/verification/verify-loop/SKILL.md'] }) } },
+    // Windows path: JSON encoding doubles each backslash.
+    { timestamp: ts(5), type: 'response_item', payload: { type: 'function_call', name: 'shell', call_id: 'c4', arguments: JSON.stringify({ command: ['powershell', '-c', 'Get-Content C:\\Users\\x\\.codex\\skills\\win-skill\\SKILL.md'] }) } },
   ]);
 }
 
@@ -133,12 +137,15 @@ function main() {
   check(skill('debugging', 'claude') === 1, 'a Read of SKILL.md counts as a skill use');
   check(skill('code-review', 'claude') === 1 && skill('code-review', 'codex') === 1, 'every skill in a turn counts, on both hosts');
   check(skill('too-old') === 0, 'session rows outside the window are dropped');
+  check(skill('verify-loop', 'codex') === 1, 'a canonical skills/<family>/<id>/SKILL.md read counts under its id');
+  check(skill('win-skill', 'codex') === 1, 'a Windows SKILL.md path inside JSON-encoded arguments counts');
   check(skill('README.md') === 0 && !(snap.skills || []).some(s => s.name === 'project'), 'ordinary reads are not skills');
   const mcp = snap.mcp || [];
   check(mcp.some(r => r.provider === 'claude' && r.server === 'github' && r.tool === 'get_issue' && r.count === 1), 'Claude mcp__server__tool keeps the tool name');
   check(mcp.some(r => r.provider === 'codex' && r.tool === 'get_pull_request' && r.count === 1), 'a Codex MCP call counts once (end event only)');
 
-  const b = node(COLLECT, [...base, '--device', 'desktop-b', '--codeburn', path.join(temp, 'no-such-codeburn'), '--no-scan']);
+  // A second machine: its own home, so its own host key.
+  const b = node(COLLECT, [...base.map(x => (x === home ? path.join(temp, 'home-b') : x)), '--device', 'desktop-b', '--codeburn', path.join(temp, 'no-such-codeburn'), '--no-scan']);
   check(b.status === 3, 'missing codeburn exits 3', String(b.status));
   const snapB = JSON.parse(fs.readFileSync(path.join(usage, 'snapshots', 'desktop-b.json'), 'utf8'));
   check(snapB.sources.codeburn.ok === false && /npm install -g codeburn/.test(snapB.sources.codeburn.error), 'missing codeburn is recorded, not hidden');
@@ -209,6 +216,14 @@ function main() {
   check(opus('today').calls === 4 && opus('7d').calls === 4 && opus('30d').calls === 5, 'today/7d/30d windows cut by day');
   check(opus('today').inputAll === 8 + 1900 + 84500, 'input (all) adds cache write and cache read');
   check(summary.windows.today.skills.find(s => s.name === 'code-review').count === 2, 'skills sum across hosts');
+  // One machine collected under two labels counts once (newest snapshot wins).
+  const dup = path.join(temp, 'dup');
+  for (const label of ['old-label', 'new-label']) node(COLLECT, [...base.map(a => (a === usage ? dup : a)), '--device', label, '--codeburn-json', EXPORT, '--no-scan']);
+  node(AGGREGATE, ['--in', dup, '--today', TODAY]);
+  const dupSummary = JSON.parse(fs.readFileSync(path.join(dup, 'usage-summary.json'), 'utf8'));
+  check(dupSummary.devices.length === 1 && dupSummary.devices[0].device === 'new-label' && dupSummary.windows.today.totals.calls === snap.models.filter(m => m.date === TODAY).reduce((n, m) => n + m.calls, 0),
+    'a machine with two labels is counted once, newest label kept', JSON.stringify(dupSummary.devices.map(d => d.device)));
+  check(dupSummary.skipped.some(k => k.file === 'old-label.json' && /same machine/.test(k.reason)) && /changed its device label/.test(fs.readFileSync(path.join(dup, 'usage-report.md'), 'utf8')), 'the older label is reported as left out');
   check(summary.todaySource === 'override' && /historical view/.test(fs.readFileSync(path.join(usage, 'usage-report.md'), 'utf8')), '--today is labelled as a historical view');
   const now = node(AGGREGATE, ['--in', usage, '--out', path.join(temp, 'now')]);
   const nowSummary = JSON.parse(fs.readFileSync(path.join(temp, 'now', 'usage-summary.json'), 'utf8'));

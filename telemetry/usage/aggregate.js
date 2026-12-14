@@ -66,7 +66,19 @@ function loadSnapshots(dir) {
       skipped.push({ file: name, reason: 'unreadable json' });
     }
   }
-  return { snapshots: out, skipped };
+  // One machine, several labels (it was collected under another --device
+  // before): keep only its newest snapshot, or its usage would count twice.
+  const newest = new Map();
+  for (const snap of out) {
+    if (!snap.hostKey) continue;
+    const prev = newest.get(snap.hostKey);
+    if (!prev || String(snap.generatedAt) > String(prev.generatedAt)) newest.set(snap.hostKey, snap);
+  }
+  const kept = out.filter(snap => !snap.hostKey || newest.get(snap.hostKey) === snap);
+  for (const snap of out) {
+    if (!kept.includes(snap)) skipped.push({ file: `${snap.device}.json`, reason: `same machine as newer snapshot ${newest.get(snap.hostKey).device}` });
+  }
+  return { snapshots: kept, skipped };
 }
 
 function group(rows, keyFn, sumFields) {
@@ -204,6 +216,8 @@ function notes(summary) {
   if (failed.length) out.push(`Last codeburn run did not succeed on ${failed.map(d => `${d.device} (${d.codeburnStatus})`).join(', ')}; ${failed.some(d => d.data.state === 'preserved') ? 'earlier good data is shown where it exists' : 'no token data from them'}.`);
   if (summary.mixedTimezones) out.push(`Devices use different timezones (${summary.timezones.join(', ')}), so day boundaries differ between them.`);
   if (summary.todaySource === 'override') out.push(`Historical view: windows end on ${summary.today}, not today.`);
+  const sameMachine = (summary.skipped || []).filter(k => /^same machine as/.test(k.reason));
+  if (sameMachine.length) out.push(`Left out older snapshots of a machine that changed its device label: ${sameMachine.map(k => k.file).join(', ')}. Delete them once the new label is in use.`);
   if (summary.experimentalSkills) out.push('Antigravity skill counts are experimental until checked against real transcripts.');
   return out;
 }
