@@ -403,6 +403,73 @@ function main() {
   check(tzSummary.mixedTimezones === true && tzSummary.timezones.includes('UTC') && /another timezone than the latest run: tz \(UTC vs Asia\/Taipei\)/.test(fs.readFileSync(path.join(tz, 'usage-report.md'), 'utf8')),
     'the report names the timezone discrepancy');
 
+  // Re-review 3 P1: read errors and unsupported layouts are never a valid zero.
+  const { scanSessions } = require(COLLECT);
+  const ioHome = path.join(temp, 'io-home');
+  claudeFixture(ioHome);
+  codexFixture(ioHome);
+  const dayUtc = v => { const t = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null; };
+  const scanIo = () => scanSessions(ioHome, '2026-11-15', TODAY, dayUtc, { codexHome: path.join(ioHome, '.codex') });
+  const withFsFault = (pred, fn) => {
+    const orig = { readdirSync: fs.readdirSync, readFileSync: fs.readFileSync };
+    const fault = () => Object.assign(new Error('injected'), { code: 'EACCES' });
+    fs.readdirSync = function (p, ...rest) { if (pred('dir', String(p))) throw fault(); return orig.readdirSync.call(fs, p, ...rest); };
+    fs.readFileSync = function (p, ...rest) { if (pred('file', String(p))) throw fault(); return orig.readFileSync.call(fs, p, ...rest); };
+    try { return fn(); } finally { Object.assign(fs, orig); }
+  };
+  const clean = scanIo();
+  check(clean.state === 'complete' && clean.hosts.claude.state === 'ok' && clean.hosts.codex.state === 'ok', 'a clean scan of readable stores is complete', JSON.stringify(clean.hosts));
+  const deniedDir = withFsFault((kind, p) => kind === 'dir' && /[\\/]\.claude[\\/]projects$/.test(p), scanIo);
+  check(deniedDir.state === 'partial' && deniedDir.hosts.claude.state === 'failed' && deniedDir.hosts.claude.errors.includes('unreadable directory (EACCES)'),
+    'an unreadable store directory (EACCES) is failed, not not-found', JSON.stringify(deniedDir.hosts.claude));
+  check(deniedDir.hosts.codex.state === 'ok' && deniedDir.skills.some(r => r.provider === 'codex' && r.name === 'code-review'), 'other hosts keep their counts when one store is unreadable');
+  const deniedFile = withFsFault((kind, p) => kind === 'file' && /secret-session\.jsonl$/.test(p), scanIo);
+  check(deniedFile.state === 'partial' && deniedFile.hosts.claude.state === 'partial' && deniedFile.hosts.claude.errors.includes('unreadable file (EACCES)'),
+    'an unreadable session file makes the host partial, not ok', JSON.stringify(deniedFile.hosts.claude));
+  check(!JSON.stringify(deniedFile.hosts).includes(ioHome), 'scan errors carry no paths');
+
+  const tailFile = path.join(ioHome, '.claude/projects/-tail/tail.jsonl');
+  fs.mkdirSync(path.dirname(tailFile), { recursive: true });
+  fs.writeFileSync(tailFile, `${JSON.stringify({ type: 'user', timestamp: `${TODAY}T01:00:00.000Z` })}\n{"type":"assistant","times`);
+  let sc = scanIo();
+  check(sc.hosts.claude.state === 'ok' && sc.hosts.claude.truncatedTails === 1, 'an unfinished last row of a file being written is expected, not an error', JSON.stringify(sc.hosts.claude));
+  fs.writeFileSync(tailFile, `{"type":"user",bad}\n${JSON.stringify({ type: 'user', timestamp: `${TODAY}T01:00:00.000Z` })}\n`);
+  sc = scanIo();
+  check(sc.hosts.claude.state === 'partial' && sc.hosts.claude.errors.includes('malformed JSONL row'), 'a malformed complete row makes the host partial', JSON.stringify(sc.hosts.claude));
+  fs.rmSync(path.dirname(tailFile), { recursive: true, force: true });
+
+  const { loadSqlite } = require(path.join(ROOT, 'telemetry/usage/scanners.js'));
+  const DatabaseSync = loadSqlite();
+  if (DatabaseSync) {
+    const ocDir = path.join(ioHome, '.local/share/opencode');
+    fs.mkdirSync(ocDir, { recursive: true });
+    const db = new DatabaseSync(path.join(ocDir, 'opencode.db'));
+    db.exec('CREATE TABLE unrelated (id TEXT)');
+    db.close();
+    sc = scanSessions(ioHome, '2026-11-15', TODAY, dayUtc, { codexHome: path.join(ioHome, '.codex'), opencodeDir: ocDir, opencodeConfigDir: path.join(ioHome, 'no-config') });
+    check(sc.state === 'partial' && sc.hosts.opencode.state === 'partial' && sc.hosts.opencode.errors.includes('unsupported database layout') && sc.hosts.claude.state === 'ok',
+      'a valid OpenCode database with an unrelated table is partial, not ok', JSON.stringify(sc.hosts.opencode));
+    fs.rmSync(ocDir, { recursive: true, force: true });
+  } else {
+    console.log('  SKIP node:sqlite unavailable: unrelated-table check');
+  }
+  const absent = scanSessions(path.join(temp, 'nobody'), '2026-11-15', TODAY, dayUtc, { codexHome: path.join(temp, 'nobody', '.codex') });
+  check(absent.state === 'complete' && Object.values(absent.hosts).every(h => h.state === 'not-found' && h.errors.length === 0), 'genuinely absent stores are still not-found and complete');
+
+  // Antigravity MCP is unsupported: shown as not counted, never as zero.
+  const agyOut = path.join(temp, 'agy');
+  const agyHome = path.join(temp, 'agy-home');
+  antigravityFixture(agyHome);
+  node(COLLECT, ['--home', agyHome, '--out', agyOut, '--timezone', 'UTC', '--today', TODAY, '--device', 'agy', '--codeburn-json', EXPORT]);
+  node(AGGREGATE, ['--in', agyOut, '--today', TODAY]);
+  const agySummary = JSON.parse(fs.readFileSync(path.join(agyOut, 'usage-summary.json'), 'utf8'));
+  const agyCov = agySummary.windows['30d'].coverage;
+  check(agyCov.unsupported.some(u => u.device === 'agy' && u.host === 'antigravity' && u.metric === 'mcp') && agyCov.complete === true,
+    'Antigravity MCP is listed as unsupported; complete covers the supported metrics', JSON.stringify(agyCov));
+  check(/Not counted yet, so not zero: antigravity MCP calls/.test(fs.readFileSync(path.join(agyOut, 'usage-report.md'), 'utf8'))
+    && /Not counted yet, so not zero/.test(fs.readFileSync(path.join(agyOut, 'usage-dashboard.html'), 'utf8')), 'the report and dashboard say Antigravity MCP is not counted yet');
+  check(cv.summary.windows['30d'].coverage.unsupported.length === 0, 'no unsupported note when Antigravity is not installed');
+
   // probe.js prints shape only.
   const probe = node(PROBE, ['--host', 'codex', '--home', home]);
   check(probe.status === 0 && /response_item|event_msg/.test(probe.stdout), 'probe prints the store shape', probe.stderr);

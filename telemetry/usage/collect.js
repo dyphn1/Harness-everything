@@ -292,11 +292,13 @@ function scanSessions(home, from, to, toDay, opts = {}) {
 }
 
 // ok: read; not-found: nothing of this agent on disk (not installed, zero by
-// fact); partial: read with errors, so counts may be low.
+// fact); partial: read with errors, so counts may be low;
+// failed: errors and nothing read. Unsupported metrics (r.unsupported) are
+// kept as they are: not counted, which is not zero.
 function hostState(result) {
   const r = { ...result };
   const found = (Number(r.files) || 0) + (Number(r.databases) || 0);
-  if (Array.isArray(r.errors) && r.errors.length) r.state = 'partial';
+  if (Array.isArray(r.errors) && r.errors.length) r.state = found ? 'partial' : 'failed';
   else r.state = found ? 'ok' : 'not-found';
   return r;
 }

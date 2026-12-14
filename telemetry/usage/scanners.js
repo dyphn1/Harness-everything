@@ -12,7 +12,7 @@
  * | Claude Code | ~/.claude/projects/**.jsonl                               | Skill tool, Read of SKILL.md    | mcp__server__tool             |
  * | Codex       | ~/.codex/{sessions,archived_sessions}/**rollout-*.jsonl   | SKILL.md path in a tool call    | mcp_tool_call_end invocation  |
  * | OpenCode    | <data>/storage/part/** JSON, <data>/opencode*.db SQLite   | skill tool, read of SKILL.md    | <server>_<tool> for a server named in the OpenCode config |
- * | Antigravity | ~/.gemini/<app>/brain/<id>/.system_generated/logs/transcript.jsonl | SKILL.md in a path field of a non-input row (experimental) | not yet (needs a real sample) |
+ * | Antigravity | ~/.gemini/<app>/brain/<id>/.system_generated/logs/transcript.jsonl | SKILL.md in a path field of a non-input row (experimental) | unsupported: reported as not counted (needs a real sample) |
  *
  * A tool name that cannot be shown to be a skill or an MCP tool is reported
  * through ctx.other(), never guessed into the MCP counts.
@@ -31,31 +31,75 @@ const OPENCODE_BUILTINS = new Set([
 ]);
 const AGY_APPS = ['antigravity', 'antigravity-cli', 'antigravity-ide'];
 
-function walk(dir, match, out = [], depth = 0, maxDepth = 6) {
+// What a scanner could not read. Only a kind and an error code are kept, never
+// a path or content; repeats are counted. A store that does not exist
+// (ENOENT, ENOTDIR) is absence, not an error.
+function issues() {
+  const counts = new Map();
+  return {
+    add(kind) { counts.set(kind, (counts.get(kind) || 0) + 1); },
+    list() { return [...counts].map(([k, n]) => (n > 1 ? `${k} x${n}` : k)); },
+    // Rows at the end of a file still being written: expected, not an error.
+    truncatedTails: 0,
+  };
+}
+
+const ABSENT = new Set(['ENOENT', 'ENOTDIR']);
+const code = err => (err && /^[A-Z0-9_]+$/.test(String(err.code || '')) ? err.code : 'error');
+
+function walk(dir, match, out = [], depth = 0, maxDepth = 6, iss = null) {
   if (depth > maxDepth) return out;
   let entries;
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return out; }
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (err) {
+    if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable directory (${code(err)})`);
+    return out;
+  }
   for (const e of entries) {
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) walk(full, match, out, depth + 1, maxDepth);
+    if (e.isDirectory()) walk(full, match, out, depth + 1, maxDepth, iss);
     else if (e.isFile() && match(e.name, full)) out.push(full);
   }
   return out;
 }
 
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; }
+function readJson(file, iss = null) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (err) {
+    if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable file (${code(err)})`);
+    return null;
+  }
+  try { return JSON.parse(text); } catch (_) {
+    if (iss) iss.add('malformed JSON file');
+    return null;
+  }
 }
 
-function readLines(file, onRow) {
+// A line that does not parse is an error, except the last line of a file that
+// does not end in a newline: that is a row still being written.
+function readLines(file, onRow, iss = null) {
   let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return; }
-  for (const line of text.split('\n')) {
-    if (!line) continue;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (err) {
+    if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable file (${code(err)})`);
+    return;
+  }
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim()) continue;
     let row;
-    try { row = JSON.parse(line); } catch (_) { continue; }
+    try { row = JSON.parse(line); } catch (_) {
+      if (!iss) continue;
+      if (i === lines.length - 1) iss.truncatedTails++;
+      else iss.add('malformed JSONL row');
+      continue;
+    }
     onRow(row, line);
   }
+}
+
+// A scanner's result with what it could not read.
+function withIssues(result, iss) {
+  return { ...result, errors: iss.list(), truncatedTails: iss.truncatedTails };
 }
 
 function skillsInText(text) {
@@ -69,7 +113,8 @@ const skillFromReadPath = file => (/[\\/]SKILL\.md$/.test(String(file || '')) ? 
 // ---------- Claude Code ----------
 
 function scanClaude(home, ctx) {
-  const files = walk(path.join(home, '.claude', 'projects'), n => n.endsWith('.jsonl'));
+  const iss = issues();
+  const files = walk(path.join(home, '.claude', 'projects'), n => n.endsWith('.jsonl'), [], 0, 6, iss);
   const seen = new Set();
   for (const file of files) {
     readLines(file, row => {
@@ -89,9 +134,9 @@ function scanClaude(home, ctx) {
           ctx.mcp(date, 'claude', server, tool.join('__'));
         }
       }
-    });
+    }, iss);
   }
-  return { files: files.length };
+  return withIssues({ files: files.length }, iss);
 }
 
 // ---------- Codex ----------
@@ -112,8 +157,9 @@ function decodedStrings(value, out = [], depth = 0) {
 }
 
 function scanCodex(codexHome, ctx) {
+  const iss = issues();
   const files = [path.join(codexHome, 'sessions'), path.join(codexHome, 'archived_sessions')]
-    .flatMap(dir => walk(dir, n => n.startsWith('rollout-') && n.endsWith('.jsonl')));
+    .flatMap(dir => walk(dir, n => n.startsWith('rollout-') && n.endsWith('.jsonl'), [], 0, 6, iss));
   for (const file of files) {
     readLines(file, row => {
       const p = row.payload || {};
@@ -124,9 +170,9 @@ function scanCodex(codexHome, ctx) {
       } else if (row.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
         for (const name of skillsInText(decodedStrings(p.arguments || p.input).join('\n'))) ctx.skill(date, 'codex', name, 'read');
       }
-    });
+    }, iss);
   }
-  return { files: files.length };
+  return withIssues({ files: files.length }, iss);
 }
 
 // ---------- OpenCode ----------
@@ -159,11 +205,16 @@ function parseJsonc(text) {
 
 // OpenCode names an MCP tool <server>_<tool>, with the server name's other
 // characters replaced by "_". Only servers declared in the config count.
-function opencodeMcpServers(configDir) {
+function opencodeMcpServers(configDir, iss = null) {
   const servers = new Set();
   for (const name of ['opencode.json', 'opencode.jsonc', 'config.json']) {
+    let text;
+    try { text = fs.readFileSync(path.join(configDir, name), 'utf8'); } catch (err) {
+      if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable config (${code(err)})`);
+      continue;
+    }
     let cfg;
-    try { cfg = parseJsonc(fs.readFileSync(path.join(configDir, name), 'utf8')); } catch (_) { continue; }
+    try { cfg = parseJsonc(text); } catch (_) { if (iss) iss.add('malformed config'); continue; }
     for (const key of Object.keys((cfg && cfg.mcp) || {})) servers.add(key.replace(/[^a-zA-Z0-9_-]/g, '_'));
   }
   return [...servers].sort((a, b) => b.length - a.length); // longest prefix wins
@@ -195,15 +246,15 @@ function partTime(part, fallback) {
   return (t && (t.start || t.end)) || (part && part.time && (part.time.start || part.time.created)) || fallback;
 }
 
-function scanOpencodeFiles(dataDir, ctx, seenParts, servers) {
+function scanOpencodeFiles(dataDir, ctx, seenParts, servers, iss) {
   const msgTime = new Map();
-  for (const file of walk(path.join(dataDir, 'storage', 'message'), n => n.endsWith('.json'))) {
-    const m = readJson(file);
+  for (const file of walk(path.join(dataDir, 'storage', 'message'), n => n.endsWith('.json'), [], 0, 6, iss)) {
+    const m = readJson(file, iss);
     if (m && m.id && m.time) msgTime.set(m.id, m.time.created || m.time.completed);
   }
-  const parts = walk(path.join(dataDir, 'storage', 'part'), n => n.endsWith('.json'));
+  const parts = walk(path.join(dataDir, 'storage', 'part'), n => n.endsWith('.json'), [], 0, 6, iss);
   for (const file of parts) {
-    const part = readJson(file);
+    const part = readJson(file, iss);
     if (!part || part.type !== 'tool') continue;
     const id = part.id || path.basename(file, '.json');
     if (seenParts.has(id)) continue;
@@ -239,6 +290,7 @@ function scanOpencodeDb(file, ctx, seenParts, servers) {
   let rows = 0;
   try {
     const tables = tableNames(db);
+    if (!(tables.has('part') && tables.has('message')) && !tables.has('session_message')) return { rows, error: 'unsupported database layout' };
     // Rows are streamed, and bounded below by message time: a part never starts before its message.
     // time_created is epoch milliseconds; the seconds form is accepted too.
     const since = Number.isFinite(ctx.sinceMs) ? ctx.sinceMs : 0;
@@ -280,18 +332,21 @@ function scanOpencodeDb(file, ctx, seenParts, servers) {
 }
 
 function scanOpencode(dataDir, ctx, configDir) {
-  const servers = configDir ? opencodeMcpServers(configDir) : [];
-  const result = { files: 0, databases: 0, mcpServersConfigured: servers.length, errors: [] };
+  const iss = issues();
+  const servers = configDir ? opencodeMcpServers(configDir, iss) : [];
+  const result = { files: 0, databases: 0, mcpServersConfigured: servers.length };
   const seenParts = new Set();
-  result.files = scanOpencodeFiles(dataDir, ctx, seenParts, servers);
+  result.files = scanOpencodeFiles(dataDir, ctx, seenParts, servers, iss);
   let dbs = [];
-  try { dbs = fs.readdirSync(dataDir).filter(n => /^opencode.*\.db$/.test(n)); } catch (_) { /* none */ }
+  try { dbs = fs.readdirSync(dataDir).filter(n => /^opencode.*\.db$/.test(n)); } catch (err) {
+    if (!ABSENT.has(err && err.code)) iss.add(`unreadable directory (${code(err)})`);
+  }
   for (const name of dbs) {
     const r = scanOpencodeDb(path.join(dataDir, name), ctx, seenParts, servers);
     result.databases++;
-    if (r.error) result.errors.push(r.error);
+    if (r.error) iss.add(r.error);
   }
-  return result;
+  return withIssues(result, iss);
 }
 
 // ---------- Antigravity (experimental) ----------
@@ -321,8 +376,9 @@ function pathValues(value, key, out, depth = 0) {
 // path field of a row that is not user or model text, and only when the row is
 // dated. Undated rows are counted in the result, never placed on a file date.
 function scanAntigravity(home, ctx) {
+  const iss = issues();
   const files = AGY_APPS.flatMap(app => walk(path.join(home, '.gemini', app, 'brain'),
-    (n, full) => n === 'transcript.jsonl' && /[\\/]\.system_generated[\\/]logs[\\/]/.test(full), [], 0, 5));
+    (n, full) => n === 'transcript.jsonl' && /[\\/]\.system_generated[\\/]logs[\\/]/.test(full), [], 0, 5, iss));
   let undated = 0;
   for (const file of files) {
     readLines(file, row => {
@@ -333,12 +389,13 @@ function scanAntigravity(home, ctx) {
       if (!date) { undated++; return; }
       if (!ctx.inWindow(date)) return;
       for (const name of names) ctx.skill(date, 'antigravity', name, 'experimental');
-    });
+    }, iss);
   }
-  return { files: files.length, experimental: true, undated };
+  // MCP calls are not read from Antigravity yet: unsupported, which is not zero.
+  return withIssues({ files: files.length, experimental: true, undated, unsupported: ['mcp'] }, iss);
 }
 
 module.exports = {
   scanClaude, scanCodex, scanOpencode, scanAntigravity, opencodeDataDir, opencodeConfigDir, opencodeMcpServers, parseJsonc,
-  skillsInText, decodedStrings, loadSqlite, walk, readLines, AGY_APPS,
+  skillsInText, decodedStrings, loadSqlite, walk, readLines, readJson, issues, AGY_APPS,
 };

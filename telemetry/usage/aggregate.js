@@ -146,6 +146,19 @@ function trustedData(s) {
 // What the skill and MCP scan covered: complete, partial (a host failed) or
 // disabled. Snapshots from before scan states existed count as complete only
 // if the scan was on.
+function unsupportedMetrics(snapshots) {
+  const out = [];
+  for (const s of snapshots) {
+    const sc = scanInfo(s);
+    if (sc.state === 'disabled') continue;
+    for (const [host, r] of Object.entries(sc.hosts)) {
+      if (!r || r.state === 'not-found') continue;
+      for (const metric of r.unsupported || []) out.push({ device: s.device, host, metric });
+    }
+  }
+  return out;
+}
+
 function scanInfo(s) {
   const sc = (s.sources && s.sources.sessionScan) || {};
   if (sc.enabled !== true) return { state: 'disabled', window: null, hosts: sc.hosts || {} };
@@ -177,6 +190,9 @@ function summarize(snapshots, today, top = 10) {
       scanMissing: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'disabled' || !covers(sc.window, from, today); }).map(s => s.device),
       // Scan ran but some agent's data could not be read: counts may be low.
       scanPartial: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'partial' && covers(sc.window, from, today); }).map(s => s.device),
+      // Metrics an agent's scanner cannot read yet (Antigravity MCP): not counted, not zero.
+      // complete is about the supported metrics only.
+      unsupported: unsupportedMetrics(snapshots),
     };
     coverage.complete = coverage.missing.length === 0 && coverage.scanMissing.length === 0 && coverage.scanPartial.length === 0;
     const models = group(inside('models'), r => ({ provider: r.provider, model: r.model }),
@@ -236,7 +252,11 @@ function summarize(snapshots, today, top = 10) {
         },
         scan: (() => {
           const sc = scanInfo(s);
-          return { state: sc.state, window: sc.window, hosts: Object.fromEntries(Object.entries(sc.hosts).map(([h, r]) => [h, (r && r.state) || 'ok'])) };
+          return {
+            state: sc.state, window: sc.window,
+            hosts: Object.fromEntries(Object.entries(sc.hosts).map(([h, r]) => [h, (r && r.state) || 'ok'])),
+            errors: Object.fromEntries(Object.entries(sc.hosts).filter(([, r]) => r && Array.isArray(r.errors) && r.errors.length).map(([h, r]) => [h, r.errors])),
+          };
         })(),
       };
     }),
@@ -277,7 +297,10 @@ function notes(summary) {
   const shifted = summary.devices.filter(d => d.data && d.data.timezoneMismatch);
   if (shifted.length) out.push(`Token data kept from an earlier run uses another timezone than the latest run: ${shifted.map(d => `${d.device} (${d.data.timezone} vs ${d.timezone})`).join(', ')}. Its days were cut in ${shifted.map(d => d.data.timezone).join(', ')}, not relabelled.`);
   const scanOff = summary.devices.filter(d => d.scan && d.scan.state !== 'complete');
-  if (scanOff.length) out.push(`Skill and MCP scan is ${scanOff.map(d => `${d.scan.state} on ${d.device}${d.scan.state === 'partial' ? ` (${Object.entries(d.scan.hosts).filter(([, st]) => st === 'partial' || st === 'failed').map(([h, st]) => `${h} ${st}`).join(', ')})` : ''}`).join('; ')}; skill and MCP counts are incomplete.`);
+  if (scanOff.length) out.push(`Skill and MCP scan is ${scanOff.map(d => `${d.scan.state} on ${d.device}${d.scan.state === 'partial' ? ` (${Object.entries(d.scan.hosts).filter(([, st]) => st === 'partial' || st === 'failed').map(([h, st]) => `${h} ${st}${d.scan.errors && d.scan.errors[h] ? `: ${d.scan.errors[h].join(', ')}` : ''}`).join(', ')})` : ''}`).join('; ')}; skill and MCP counts are incomplete.`);
+  const unsupported = Object.values(summary.windows || {})[0];
+  const unsup = unsupported && unsupported.coverage && unsupported.coverage.unsupported || [];
+  if (unsup.length) out.push(`Not counted yet, so not zero: ${[...new Set(unsup.map(u => `${u.host} ${u.metric.toUpperCase()} calls`))].join(', ')} (${[...new Set(unsup.map(u => u.device))].join(', ')}).`);
   if (summary.mixedTimezones) out.push(`Devices use different timezones (${summary.timezones.join(', ')}), so day boundaries differ between them.`);
   if (summary.todaySource === 'override') out.push(`Historical view: windows end on ${summary.today}, not today.`);
   const sameMachine = (summary.skipped || []).filter(k => /^same machine as/.test(k.reason));
