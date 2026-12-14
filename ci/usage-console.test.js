@@ -298,6 +298,111 @@ function main() {
   const missSnap = JSON.parse(fs.readFileSync(path.join(usage2, 'snapshots', 'oc.json'), 'utf8'));
   check(miss.status === 5 && missSnap.sources.codeburn.check.mismatches.includes('calls'), '--check mismatch exits 5 and names the field', String(miss.status));
 
+  // Re-review P2: --check validates the report contract.
+  const reportFile = (name, body) => { const f = path.join(temp, `report-${name}.json`); fs.writeFileSync(f, typeof body === 'string' ? body : JSON.stringify(body)); return f; };
+  const checkRun = file => {
+    const r = node(COLLECT, [...base2, '--check', '--codeburn-report-json', file, '--no-scan']);
+    return { status: r.status, snap: JSON.parse(fs.readFileSync(path.join(usage2, 'snapshots', 'oc.json'), 'utf8')) };
+  };
+  check(node(COLLECT, [...base2, '--check', '--codeburn-report-json', good, '--no-scan']).status === 0, 'a matching report restores fresh data before the contract checks');
+  const goodAsOf = JSON.parse(fs.readFileSync(path.join(usage2, 'snapshots', 'oc.json'), 'utf8')).codeburnData.asOf;
+  const noTokens = report(totals('calls'));
+  delete noTokens.overview.tokens;
+  for (const [what, file] of [
+    ['an empty overview', reportFile('empty-overview', { overview: {} })],
+    ['missing token fields', reportFile('no-tokens', noTokens)],
+    ['malformed JSON', reportFile('malformed', '{"overview": ')],
+    ['a missing report file', path.join(temp, 'no-such-report.json')],
+  ]) {
+    const r = checkRun(file);
+    const cb = r.snap.sources.codeburn;
+    check(r.status === 5 && cb.status === 'mismatch' && cb.check.ok === false && r.snap.codeburnData.state === 'preserved' && r.snap.codeburnData.asOf === goodAsOf,
+      `${what} is not a MATCH and keeps the last good data`, `${r.status} ${cb.error}`);
+  }
+  check(/lacks input, output, cacheRead, cacheWrite/.test(checkRun(reportFile('no-tokens-2', noTokens)).snap.sources.codeburn.error), 'missing report fields are named as unverified');
+  const emptyExport = path.join(temp, 'export-empty.json');
+  fs.writeFileSync(emptyExport, JSON.stringify({ ...JSON.parse(fs.readFileSync(EXPORT, 'utf8')), records: [] }));
+  const zero = node(COLLECT, [...base2, '--device', 'zero', '--codeburn-json', emptyExport, '--check', '--codeburn-report-json',
+    reportFile('zero', { overview: { cost: 0, calls: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }), '--no-scan']);
+  check(zero.status === 0, 'a well-formed zero report matches an empty export', zero.stdout + zero.stderr);
+
+  // Re-review P1: a disabled or failed scan is never complete coverage.
+  const cov = path.join(temp, 'coverage');
+  const aggCov = () => {
+    node(AGGREGATE, ['--in', cov, '--today', TODAY]);
+    return {
+      summary: JSON.parse(fs.readFileSync(path.join(cov, 'usage-summary.json'), 'utf8')),
+      md: fs.readFileSync(path.join(cov, 'usage-report.md'), 'utf8'),
+      html: fs.readFileSync(path.join(cov, 'usage-dashboard.html'), 'utf8'),
+    };
+  };
+  const emptyHome = path.join(temp, 'empty-home');
+  fs.mkdirSync(emptyHome, { recursive: true });
+  const covBase = ['--home', emptyHome, '--out', cov, '--timezone', 'UTC', '--today', TODAY, '--device', 'cov', '--codeburn-json', EXPORT];
+  node(COLLECT, [...covBase, '--no-scan']);
+  let cv = aggCov();
+  let w = cv.summary.windows['30d'].coverage;
+  check(w.complete === false && w.scanMissing.includes('cov') && w.missing.length === 0, 'a valid export with --no-scan is incomplete: scan missing', JSON.stringify(w));
+  check(cv.summary.devices[0].scan.state === 'disabled' && /scan was off/.test(cv.md) && /scan was off/.test(cv.html) && /disabled on cov/.test(cv.md), 'the report and dashboard say the scan was off');
+  node(COLLECT, covBase);
+  cv = aggCov();
+  w = cv.summary.windows['30d'].coverage;
+  const zeroHosts = cv.summary.devices[0].scan.hosts;
+  check(w.complete === true && cv.summary.devices[0].scan.state === 'complete' && Object.values(zeroHosts).every(st => st === 'not-found') && cv.summary.windows['30d'].skills.length === 0,
+    'a scan that finds no agents is complete zero, told apart from a disabled scan', JSON.stringify(zeroHosts));
+  const brokenDir = path.join(emptyHome, '.local/share/opencode');
+  fs.mkdirSync(brokenDir, { recursive: true });
+  fs.writeFileSync(path.join(brokenDir, 'opencode.db'), 'not a database');
+  claudeFixture(emptyHome);
+  const broken = node(COLLECT, covBase);
+  const brokenSnap = JSON.parse(fs.readFileSync(path.join(cov, 'snapshots', 'cov.json'), 'utf8'));
+  check(broken.status === 0 && brokenSnap.sources.sessionScan.state === 'partial' && brokenSnap.sources.sessionScan.hosts.opencode.state === 'partial' && brokenSnap.sources.sessionScan.hosts.claude.state === 'ok',
+    'an OpenCode database error marks that host partial', JSON.stringify(brokenSnap.sources.sessionScan));
+  check(brokenSnap.skills.some(r => r.provider === 'claude' && r.name === 'tdd'), 'other hosts still count when one scanner fails');
+  cv = aggCov();
+  w = cv.summary.windows['30d'].coverage;
+  check(w.complete === false && w.scanPartial.includes('cov') && /Partial: some agents/.test(cv.md) && /Partial: some agents/.test(cv.html) && /opencode partial/.test(cv.md),
+    'a partial scan is shown as partial, not complete', JSON.stringify(w));
+
+  // Re-review P1: a failed run under a new label keeps the old label's good data.
+  const moved = path.join(temp, 'moved');
+  const movedHome = path.join(temp, 'moved-home');
+  fs.mkdirSync(movedHome, { recursive: true });
+  const movedBase = ['--home', movedHome, '--out', moved, '--today', TODAY, '--no-scan'];
+  node(COLLECT, [...movedBase, '--timezone', 'UTC', '--device', 'label-a', '--codeburn-json', EXPORT]);
+  const snapA = JSON.parse(fs.readFileSync(path.join(moved, 'snapshots', 'label-a.json'), 'utf8'));
+  const aggMoved = () => { node(AGGREGATE, ['--in', moved, '--today', TODAY]); return JSON.parse(fs.readFileSync(path.join(moved, 'usage-summary.json'), 'utf8')); };
+  const aSummary = aggMoved();
+  const failB = node(COLLECT, [...movedBase, '--timezone', 'UTC', '--device', 'label-b', '--codeburn', path.join(temp, 'no-such-codeburn')]);
+  const snapBMoved = JSON.parse(fs.readFileSync(path.join(moved, 'snapshots', 'label-b.json'), 'utf8'));
+  check(failB.status === 3 && snapBMoved.codeburnData.state === 'preserved' && snapBMoved.codeburnData.asOf === snapA.codeburnData.asOf,
+    'a failed run under a new label preserves the old label\'s good data', JSON.stringify(snapBMoved.codeburnData));
+  let mSummary = aggMoved();
+  check(mSummary.devices.length === 1 && mSummary.devices[0].device === 'label-b' && mSummary.devices[0].codeburnStatus === 'missing' && mSummary.devices[0].data.state === 'preserved'
+    && JSON.stringify(mSummary.windows['30d'].totals) === JSON.stringify(aSummary.windows['30d'].totals),
+  'success A then failed B: one machine, A\'s exact totals, B shown degraded', JSON.stringify(mSummary.windows['30d'].totals));
+  // The same holds when B's file carries no data (written before this fix): aggregate looks across labels.
+  fs.writeFileSync(path.join(moved, 'snapshots', 'label-b.json'), JSON.stringify({ ...snapBMoved, codeburnData: { state: 'none', asOf: null, window: null }, models: [], categories: [], sessions: [] }));
+  mSummary = aggMoved();
+  check(mSummary.devices.length === 1 && mSummary.devices[0].data.from === 'label-a' && JSON.stringify(mSummary.windows['30d'].totals) === JSON.stringify(aSummary.windows['30d'].totals),
+    'aggregate takes a machine\'s newest trusted data from any of its labels', JSON.stringify(mSummary.devices[0].data));
+  node(COLLECT, [...movedBase, '--timezone', 'UTC', '--device', 'label-b', '--codeburn-json', emptyExport]);
+  mSummary = aggMoved();
+  check(mSummary.devices.length === 1 && mSummary.devices[0].data.state === 'fresh' && mSummary.windows['30d'].totals.calls === 0, 'a later good run under the new label replaces the old data');
+
+  // Re-review P1: preserved buckets keep their timezone.
+  const tz = path.join(temp, 'tz');
+  const tzBase = ['--home', movedHome, '--out', tz, '--today', TODAY, '--device', 'tz', '--no-scan'];
+  node(COLLECT, [...tzBase, '--timezone', 'UTC', '--codeburn-json', EXPORT]);
+  node(COLLECT, [...tzBase, '--timezone', 'Asia/Taipei', '--codeburn', path.join(temp, 'no-such-codeburn')]);
+  const tzSnap = JSON.parse(fs.readFileSync(path.join(tz, 'snapshots', 'tz.json'), 'utf8'));
+  check(tzSnap.timezone === 'Asia/Taipei' && tzSnap.codeburnData.state === 'preserved' && tzSnap.codeburnData.timezone === 'UTC' && tzSnap.codeburnData.timezoneMismatch === true,
+    'success in UTC then a failed run in Asia/Taipei keeps the UTC buckets and flags it', JSON.stringify(tzSnap.codeburnData));
+  node(AGGREGATE, ['--in', tz, '--today', TODAY]);
+  const tzSummary = JSON.parse(fs.readFileSync(path.join(tz, 'usage-summary.json'), 'utf8'));
+  check(tzSummary.mixedTimezones === true && tzSummary.timezones.includes('UTC') && /another timezone than the latest run: tz \(UTC vs Asia\/Taipei\)/.test(fs.readFileSync(path.join(tz, 'usage-report.md'), 'utf8')),
+    'the report names the timezone discrepancy');
+
   // probe.js prints shape only.
   const probe = node(PROBE, ['--host', 'codex', '--home', home]);
   check(probe.status === 0 && /response_item|event_msg/.test(probe.stdout), 'probe prints the store shape', probe.stderr);

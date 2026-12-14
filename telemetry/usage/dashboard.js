@@ -124,8 +124,8 @@ function render(win){
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.win===win)));
   document.getElementById('range').textContent=w.from===w.to?w.from:w.from+' – '+w.to;
   const tiles=[['Cost',usd(w.totals.cost)],['Calls',num(w.totals.calls)],['Input tokens (incl. cache)',short(w.totals.inputAll)],['Output tokens',short(w.totals.outputTokens)]];
-  const cov=w.coverage||{missing:[],scanMissing:[]};
-  document.getElementById('coverage').innerHTML=(cov.missing.length?'<div class="warn" role="status">⚠ Incomplete: no trusted token data for this whole window from '+cov.missing.map(esc).join(', ')+'. Totals leave them out; that is missing, not zero.</div>':'')+(cov.scanMissing.length?'<div class="warn" role="status">⚠ Skill and MCP scan does not cover this whole window for '+cov.scanMissing.map(esc).join(', ')+'.</div>':'');
+  const cov=Object.assign({missing:[],scanMissing:[],scanPartial:[]},w.coverage||{});
+  document.getElementById('coverage').innerHTML=(cov.missing.length?'<div class="warn" role="status">⚠ Incomplete: no trusted token data for this whole window from '+cov.missing.map(esc).join(', ')+'. Totals leave them out; that is missing, not zero.</div>':'')+(cov.scanMissing.length?'<div class="warn" role="status">⚠ Skill and MCP scan was off or does not cover this whole window for '+cov.scanMissing.map(esc).join(', ')+'; no skill or MCP counts from them.</div>':'')+(cov.scanPartial.length?'<div class="warn" role="status">⚠ Partial: some agents\' sessions could not be read on '+cov.scanPartial.map(esc).join(', ')+'; skill and MCP counts may be low.</div>':'');
   document.getElementById('tiles').innerHTML=tiles.map(t=>'<div class="tile"><div class="label">'+t[0]+'</div><div class="value">'+t[1]+'</div></div>').join('');
   barList(document.getElementById('models'),w.models,{title:'Cost by model',empty:'No model usage in this window.',value:r=>r.cost,label:r=>r.model,color:r=>COLOR(r.provider),format:usd,
     tip:r=>esc(r.provider)+'<br>'+num(r.calls)+' calls · '+r.costShare+'% of cost<br>input incl. cache '+short(r.inputAll)+' · output '+short(r.outputTokens),
@@ -152,8 +152,14 @@ function escapeHtml(s) {
 
 function dataLabel(d) {
   if (!d || d.state === 'none') return 'none';
-  if (d.state === 'preserved') return `preserved from ${d.asOf.replace('T', ' ').slice(0, 16)} UTC (${d.window.from} – ${d.window.to})`;
+  if (d.state === 'preserved') return `preserved from ${d.asOf.replace('T', ' ').slice(0, 16)} UTC (${d.window.from} – ${d.window.to}${d.timezone ? `, days in ${d.timezone}` : ''}${d.from ? `, label ${d.from}` : ''})`;
   return 'fresh';
+}
+
+function scanLabel(sc) {
+  if (!sc) return 'unknown';
+  const hosts = Object.entries(sc.hosts || {}).map(([h, st]) => `${h} ${st}`).join(', ');
+  return hosts ? `${sc.state} (${hosts})` : sc.state;
 }
 
 // notes: warning lines from aggregate.js notes(summary).
@@ -161,7 +167,7 @@ function renderHtml(summary, notesList = []) {
   const data = JSON.stringify(summary).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const deviceRows = summary.devices.map(d => {
     const status = d.codeburnStatus || (d.codeburn ? 'ok' : 'missing');
-    return `<tr><td>${escapeHtml(d.device)}</td><td>${escapeHtml(String(d.generatedAt).replace('T', ' ').slice(0, 16))} UTC</td><td>${escapeHtml(d.timezone || '')}</td><td>${escapeHtml(`${d.window.from} – ${d.window.to}`)}</td><td>${escapeHtml(status === 'ok' ? 'ok' : `${status}: ${d.codeburnError || ''}`)}</td><td>${escapeHtml(dataLabel(d.data))}</td></tr>`;
+    return `<tr><td>${escapeHtml(d.device)}</td><td>${escapeHtml(String(d.generatedAt).replace('T', ' ').slice(0, 16))} UTC</td><td>${escapeHtml(d.timezone || '')}</td><td>${escapeHtml(`${d.window.from} – ${d.window.to}`)}</td><td>${escapeHtml(status === 'ok' ? 'ok' : `${status}: ${d.codeburnError || ''}`)}</td><td>${escapeHtml(dataLabel(d.data))}</td><td>${escapeHtml(scanLabel(d.scan))}</td></tr>`;
   }).join('');
   const notes = notesList.map(n => `<div class="warn" role="status">⚠ ${escapeHtml(n)}</div>`).join('');
   const asOf = summary.todaySource === 'override' ? `historical view as of ${summary.today}` : `data up to ${summary.today}`;
@@ -194,7 +200,7 @@ ${notes}
   <section class="card"><h2>Skills</h2><div class="sub">Skill tool runs and SKILL.md reads, top 10; Antigravity counts are experimental</div><div id="skills"></div></section>
   <section class="card"><h2>MCP tools</h2><div class="sub">Calls per server and tool, top 10</div><div id="mcp"></div></section>
 </div>
-<section class="card" style="margin-top:12px"><h2>Devices</h2><table><thead><tr><th>Device</th><th>Snapshot</th><th>Timezone</th><th>Window</th><th>Last codeburn run</th><th>Token data</th></tr></thead><tbody>${deviceRows}</tbody></table></section>
+<section class="card" style="margin-top:12px"><h2>Devices</h2><table><thead><tr><th>Device</th><th>Snapshot</th><th>Timezone</th><th>Window</th><th>Last codeburn run</th><th>Token data</th><th>Skill/MCP scan</th></tr></thead><tbody>${deviceRows}</tbody></table></section>
 <p class="sub">Generated ${escapeHtml(summary.generatedAt)} by telemetry/usage/aggregate.js. Local file; makes no network requests.</p>
 </div></div>
 <div id="tip" role="tooltip"></div>

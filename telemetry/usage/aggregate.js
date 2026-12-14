@@ -67,18 +67,48 @@ function loadSnapshots(dir) {
     }
   }
   // One machine, several labels (it was collected under another --device
-  // before): keep only its newest snapshot, or its usage would count twice.
-  const newest = new Map();
+  // before): count it once, under its newest snapshot, or its usage would count
+  // twice. Its token data is the newest trusted data among all its labels, so a
+  // failed run under a new label never hides the last good data of an old one.
+  const groups = new Map();
   for (const snap of out) {
     if (!snap.hostKey) continue;
-    const prev = newest.get(snap.hostKey);
-    if (!prev || String(snap.generatedAt) > String(prev.generatedAt)) newest.set(snap.hostKey, snap);
+    groups.set(snap.hostKey, (groups.get(snap.hostKey) || []).concat(snap));
   }
-  const kept = out.filter(snap => !snap.hostKey || newest.get(snap.hostKey) === snap);
+  const kept = [];
   for (const snap of out) {
-    if (!kept.includes(snap)) skipped.push({ file: `${snap.device}.json`, reason: `same machine as newer snapshot ${newest.get(snap.hostKey).device}` });
+    if (!snap.hostKey) { kept.push(snap); continue; }
+    const group = groups.get(snap.hostKey);
+    const newest = group.reduce((a, b) => (String(b.generatedAt) > String(a.generatedAt) ? b : a));
+    if (snap !== newest) {
+      skipped.push({ file: `${snap.device}.json`, reason: `same machine as newer snapshot ${newest.device}` });
+      continue;
+    }
+    kept.push(withNewestTrustedData(newest, group));
   }
   return { snapshots: kept, skipped };
+}
+
+// The newest snapshot of a machine, carrying the newest trusted token data
+// found under any of its labels. Status and scan data stay the newest run's.
+function withNewestTrustedData(newest, group) {
+  let best = newest;
+  let bestData = trustedData(newest);
+  for (const snap of group) {
+    const d = trustedData(snap);
+    if (d.state === 'none') continue;
+    if (bestData.state === 'none' || String(d.asOf) > String(bestData.asOf)) { best = snap; bestData = d; }
+  }
+  if (best === newest) return newest;
+  return {
+    ...newest,
+    codeburnData: {
+      state: 'preserved', asOf: bestData.asOf, window: bestData.window, timezone: bestData.timezone,
+      timezoneMismatch: Boolean(bestData.timezone && newest.timezone && bestData.timezone !== newest.timezone),
+      from: best.device,
+    },
+    models: best.models || [], categories: best.categories || [], sessions: best.sessions || [],
+  };
 }
 
 function group(rows, keyFn, sumFields) {
@@ -100,12 +130,27 @@ const round = (n, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
 function trustedData(s) {
   if (s.codeburnData && typeof s.codeburnData === 'object') {
     const d = s.codeburnData;
-    if ((d.state === 'fresh' || d.state === 'preserved') && d.window && d.window.from && d.window.to) return d;
-    return { state: 'none', asOf: null, window: null };
+    if ((d.state === 'fresh' || d.state === 'preserved') && d.window && d.window.from && d.window.to) {
+      const timezone = d.timezone || (d.state === 'fresh' ? s.timezone : null) || null;
+      return { ...d, timezone, timezoneMismatch: Boolean(timezone && s.timezone && timezone !== s.timezone) };
+    }
+    return { state: 'none', asOf: null, window: null, timezone: null };
   }
   const cb = (s.sources && s.sources.codeburn) || {};
   const good = cb.ok === true && !cb.error && !(cb.check && cb.check.ok === false);
-  return good ? { state: 'fresh', asOf: s.generatedAt, window: { from: s.window.from, to: s.window.to } } : { state: 'none', asOf: null, window: null };
+  return good
+    ? { state: 'fresh', asOf: s.generatedAt, window: { from: s.window.from, to: s.window.to }, timezone: s.timezone || null, timezoneMismatch: false }
+    : { state: 'none', asOf: null, window: null, timezone: null };
+}
+
+// What the skill and MCP scan covered: complete, partial (a host failed) or
+// disabled. Snapshots from before scan states existed count as complete only
+// if the scan was on.
+function scanInfo(s) {
+  const sc = (s.sources && s.sources.sessionScan) || {};
+  if (sc.enabled !== true) return { state: 'disabled', window: null, hosts: sc.hosts || {} };
+  const state = sc.state === 'partial' ? 'partial' : 'complete';
+  return { state, window: sc.window || s.window, hosts: sc.hosts || {} };
 }
 
 const covers = (win, from, to) => Boolean(win) && win.from <= from && win.to >= to;
@@ -128,10 +173,12 @@ function summarize(snapshots, today, top = 10) {
     const coverage = {
       // No trusted token data for the whole window: totals leave these devices out.
       missing: snapshots.filter(s => !covers(data.get(s.device).window, from, today)).map(s => s.device),
-      // Skill and MCP scan did not cover the whole window.
-      scanMissing: snapshots.filter(s => !covers(s.window, from, today)).map(s => s.device),
+      // Skill and MCP scan was off or did not cover the whole window: no counts from these.
+      scanMissing: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'disabled' || !covers(sc.window, from, today); }).map(s => s.device),
+      // Scan ran but some agent's data could not be read: counts may be low.
+      scanPartial: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'partial' && covers(sc.window, from, today); }).map(s => s.device),
     };
-    coverage.complete = coverage.missing.length === 0 && coverage.scanMissing.length === 0;
+    coverage.complete = coverage.missing.length === 0 && coverage.scanMissing.length === 0 && coverage.scanPartial.length === 0;
     const models = group(inside('models'), r => ({ provider: r.provider, model: r.model }),
       ['calls', 'inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost'])
       .map(m => ({ ...m, inputAll: m.inputTokens + m.cacheWriteTokens + m.cacheReadTokens, cost: round(m.cost) }))
@@ -161,7 +208,7 @@ function summarize(snapshots, today, top = 10) {
   }
   // Daily cost and calls per provider for the 30-day window: the dashboard's trend chart.
   const from30 = shiftDay(today, -29);
-  const timezones = [...new Set(snapshots.map(s => s.timezone || 'unknown'))].sort();
+  const timezones = [...new Set(snapshots.flatMap(s => [s.timezone || 'unknown', data.get(s.device).timezone].filter(Boolean)))].sort();
   const daily = group(all('models').filter(r => r.date >= from30 && r.date <= today), r => ({ date: r.date, provider: r.provider }), ['calls', 'cost'])
     .map(d => ({ ...d, cost: round(d.cost) }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.provider.localeCompare(b.provider));
@@ -183,7 +230,14 @@ function summarize(snapshots, today, top = 10) {
         codeburn: cb.ok === true && d.state === 'fresh',
         codeburnStatus: cb.status || (cb.ok ? 'ok' : 'missing'),
         codeburnError: cb.error || (s.sources && s.sources.codeburn ? null : 'missing'),
-        data: { state: d.state, asOf: d.asOf || null, window: d.window || null },
+        data: {
+          state: d.state, asOf: d.asOf || null, window: d.window || null,
+          timezone: d.timezone || null, timezoneMismatch: Boolean(d.timezoneMismatch), from: d.from || null,
+        },
+        scan: (() => {
+          const sc = scanInfo(s);
+          return { state: sc.state, window: sc.window, hosts: Object.fromEntries(Object.entries(sc.hosts).map(([h, r]) => [h, (r && r.state) || 'ok'])) };
+        })(),
       };
     }),
     windows,
@@ -202,8 +256,14 @@ function table(headers, rows) {
 
 function dataLabel(d) {
   if (d.state === 'fresh') return 'fresh';
-  if (d.state === 'preserved') return `preserved from ${d.asOf} (${d.window.from}..${d.window.to})`;
+  if (d.state === 'preserved') return `preserved from ${d.asOf} (${d.window.from}..${d.window.to}${d.timezone ? `, ${d.timezone}` : ''}${d.from ? `, label ${d.from}` : ''})`;
   return 'none';
+}
+
+function scanLabel(sc) {
+  if (!sc) return 'unknown';
+  const hosts = Object.entries(sc.hosts || {}).map(([h, st]) => `${h} ${st}`).join(', ');
+  return hosts ? `${sc.state} (${hosts})` : sc.state;
 }
 
 // Warnings shared by the Markdown report and the dashboard.
@@ -214,6 +274,10 @@ function notes(summary) {
   if (stale.length) out.push(`Stale snapshots (older than 36h): ${stale.join(', ')}`);
   const failed = summary.devices.filter(d => d.codeburnStatus !== 'ok');
   if (failed.length) out.push(`Last codeburn run did not succeed on ${failed.map(d => `${d.device} (${d.codeburnStatus})`).join(', ')}; ${failed.some(d => d.data.state === 'preserved') ? 'earlier good data is shown where it exists' : 'no token data from them'}.`);
+  const shifted = summary.devices.filter(d => d.data && d.data.timezoneMismatch);
+  if (shifted.length) out.push(`Token data kept from an earlier run uses another timezone than the latest run: ${shifted.map(d => `${d.device} (${d.data.timezone} vs ${d.timezone})`).join(', ')}. Its days were cut in ${shifted.map(d => d.data.timezone).join(', ')}, not relabelled.`);
+  const scanOff = summary.devices.filter(d => d.scan && d.scan.state !== 'complete');
+  if (scanOff.length) out.push(`Skill and MCP scan is ${scanOff.map(d => `${d.scan.state} on ${d.device}${d.scan.state === 'partial' ? ` (${Object.entries(d.scan.hosts).filter(([, st]) => st === 'partial' || st === 'failed').map(([h, st]) => `${h} ${st}`).join(', ')})` : ''}`).join('; ')}; skill and MCP counts are incomplete.`);
   if (summary.mixedTimezones) out.push(`Devices use different timezones (${summary.timezones.join(', ')}), so day boundaries differ between them.`);
   if (summary.todaySource === 'override') out.push(`Historical view: windows end on ${summary.today}, not today.`);
   const sameMachine = (summary.skipped || []).filter(k => /^same machine as/.test(k.reason));
@@ -225,14 +289,15 @@ function notes(summary) {
 function renderMarkdown(summary) {
   const asOf = summary.todaySource === 'override' ? `historical view as of ${summary.today}` : `as of ${summary.today}`;
   const out = [`# Agent usage report`, '', `Generated ${summary.generatedAt}, ${asOf} (${summary.timezones.join(', ')}).`, ''];
-  out.push('## Devices', '', table(['Device', 'Snapshot', 'Window', 'codeburn run', 'Token data'],
+  out.push('## Devices', '', table(['Device', 'Snapshot', 'Window', 'codeburn run', 'Token data', 'Skill/MCP scan'],
     summary.devices.map(d => [d.device, d.generatedAt, `${d.window.from}..${d.window.to}`,
-      d.codeburnStatus === 'ok' ? 'ok' : `${d.codeburnStatus} (${d.codeburnError})`, dataLabel(d.data)])));
+      d.codeburnStatus === 'ok' ? 'ok' : `${d.codeburnStatus} (${d.codeburnError})`, dataLabel(d.data), scanLabel(d.scan)])));
   for (const note of notes(summary)) out.push(`> ${note}`, '');
   for (const [label, w] of Object.entries(summary.windows)) {
     out.push(`## ${label} (${w.from}..${w.to})`, '');
     if (w.coverage.missing.length) out.push(`> Incomplete: no trusted token data for the whole window from ${w.coverage.missing.join(', ')}; totals leave them out (missing, not zero).`, '');
-    if (w.coverage.scanMissing.length) out.push(`> Incomplete: skill and MCP scan does not cover the whole window for ${w.coverage.scanMissing.join(', ')}.`, '');
+    if (w.coverage.scanMissing.length) out.push(`> Incomplete: skill and MCP scan was off or does not cover the whole window for ${w.coverage.scanMissing.join(', ')}; no skill or MCP counts from them.`, '');
+    if (w.coverage.scanPartial.length) out.push(`> Partial: some agents' sessions could not be read on ${w.coverage.scanPartial.join(', ')}; skill and MCP counts may be low.`, '');
     out.push(`Total ${usd(w.totals.cost)} over ${num(w.totals.calls)} calls; input (all) ${num(w.totals.inputAll)}, output ${num(w.totals.outputTokens)} tokens.`, '');
     out.push('### Models', '', table(['Provider', 'Model', 'Calls', 'Input (all)', 'Output', 'Cost', 'Share'],
       w.models.map(m => [m.provider, m.model, num(m.calls), num(m.inputAll), num(m.outputTokens), usd(m.cost), `${m.costShare}%`])));
@@ -275,4 +340,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, summarize, renderMarkdown, loadSnapshots, trustedData, notes, SCHEMA };
+module.exports = { parseArgs, summarize, renderMarkdown, loadSnapshots, trustedData, scanInfo, notes, SCHEMA };

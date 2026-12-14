@@ -70,10 +70,10 @@ The UI reads `usage-summary.json` (or the copy embedded in the dashboard as `<sc
 | `today` | `YYYY-MM-DD` | Anchor day for all windows |
 | `todaySource` | `current` / `override` | `override` means a historical view (`--today`); label it |
 | `timezones[]`, `mixedTimezones` | string[], bool | Device timezones; flag when they differ |
-| `devices[]` | `{device, generatedAt, timezone, window{from,to,days}, codeburn, codeburnStatus, codeburnError, data{state, asOf, window}}` | One row per snapshot. `codeburnStatus` is the last run (`ok`, `missing`, `failed`, `invalid`, `mismatch`); `data.state` is the token data used (`fresh`, `preserved`, `none`) |
+| `devices[]` | `{device, generatedAt, timezone, window{from,to,days}, codeburn, codeburnStatus, codeburnError, data{state, asOf, window, timezone, timezoneMismatch, from}, scan{state, window, hosts}}` | One row per machine. `codeburnStatus` is the last run (`ok`, `missing`, `failed`, `invalid`, `mismatch`); `data.state` is the token data used (`fresh`, `preserved`, `none`), `data.timezone` the timezone its days were cut in, `data.from` the older label it came from; `scan.state` is `complete`, `partial` or `disabled`, and `scan.hosts` maps each agent to `ok`, `not-found`, `partial` or `failed` |
 | `windows.today` / `windows["7d"]` / `windows["30d"]` | object | Same shape for each window, below |
 | `.from`, `.to` | `YYYY-MM-DD` | Inclusive range |
-| `.coverage` | `{complete, missing[], scanMissing[]}` | Devices with no trusted token data (`missing`) or no scan (`scanMissing`) for the whole window. Show as incomplete, never as zero |
+| `.coverage` | `{complete, missing[], scanMissing[], scanPartial[]}` | Devices with no trusted token data (`missing`), no scan (`scanMissing`) or a partial scan (`scanPartial`) for the whole window. Show as incomplete, never as zero |
 | `.totals` | `{cost, calls, inputAll, outputTokens}` | `inputAll` = input + cache write + cache read |
 | `.models[]` | `{provider, model, calls, inputTokens, outputTokens, reasoningTokens, cacheWriteTokens, cacheReadTokens, inputAll, cost, costShare}` | Sorted by cost; `costShare` in percent |
 | `.devices[]` | `{device, calls, cost}` | Per-device split of the window |
@@ -101,7 +101,7 @@ Screens:
 
 Later, Phase 4: a **Training actions** panel that lists Harness `system-one-*` scripts as buttons that copy the command, never run it from the page.
 
-States to design: empty (no snapshots), one device, stale device, codeburn missing on a device, a device showing preserved (older) data, incomplete window, historical view, mixed timezones, experimental counts, very long model or skill names, 0 cost with non-zero calls (local models).
+States to design: empty (no snapshots), one device, stale device, codeburn missing on a device, a device showing preserved (older) data, preserved data in another timezone, scan off or partial on a device, incomplete window, historical view, mixed timezones, experimental counts, very long model or skill names, 0 cost with non-zero calls (local models).
 
 ### Prompt to paste into Stitch
 

@@ -51,7 +51,7 @@ npm run usage:report               # writes usage-report.md, usage-summary.json 
 | `--codeburn CMD` | collect | e.g. `"npx -y codeburn@0.9.28"` when not installed globally |
 | `--codeburn-json FILE` | collect | Use a saved `codeburn export -f json` file |
 | `--no-scan` | collect | Skip the skill/MCP session scan |
-| `--check` | collect | Also run `codeburn report --format json` for the same window and record whether totals match (cost within 0.5%, calls and tokens exact) |
+| `--check` | collect | Also run `codeburn report --format json` for the same window and record whether totals match (cost within 0.5%, calls and tokens exact). Every overview field (cost, calls, input, output, cacheRead, cacheWrite) must be present: a missing field is unverified, and a report that is missing, unreadable or not JSON is not a match either |
 | `--codeburn-report-json FILE` | collect | Use a saved `codeburn report --format json` file for `--check` |
 | `--home DIR` | collect | Read agent sessions under another home folder |
 | `--force` | collect | Take over a device label another machine wrote |
@@ -69,9 +69,13 @@ Token and cost data is kept apart from the run that fetched it:
 | Export valid, `--check` matched or not asked | `ok` | `fresh`: this run's data |
 | codeburn missing or failed | `missing` / `failed` | `preserved`: the last good data from this machine, with its own `asOf` and window; `none` if there never was any |
 | Export in an unsupported format | `invalid` | same as above; never read as zero usage |
-| `--check` disagrees with `codeburn report` | `mismatch` | same as above; the disagreeing data is not kept |
+| `--check` disagrees with `codeburn report`, leaves a field out, or the report cannot be read | `mismatch` | same as above; the disagreeing data is not kept |
 
-The skill and MCP scan is independent and always fresh. `aggregate.js` sums only `fresh` and `preserved` data, lists devices without data for a window under `coverage.missing` (missing, not zero), and the report and dashboard say which devices are degraded.
+The last good data is found under any label of the same machine (`hostKey`), and keeps the timezone its days were cut in (`codeburnData.timezone`); `codeburnData.timezoneMismatch` is set when that differs from the latest run's, and the report says so instead of relabelling the days.
+
+The skill and MCP scan is independent and always fresh. Each agent's scan is recorded in `sources.sessionScan.hosts` as `ok`, `not-found` (nothing on disk: zero by fact), `partial` (read with errors) or `failed`; the scan as a whole is `complete`, `partial` or `disabled` (`--no-scan`).
+
+`aggregate.js` sums only `fresh` and `preserved` data, counts a machine once even under several labels, and per window lists devices without token data under `coverage.missing`, devices whose scan was off or did not cover the window under `coverage.scanMissing`, and devices whose scan was partial under `coverage.scanPartial`. A window is `complete` only when all three are empty. The report and dashboard say which devices are degraded.
 
 The dashboard and its data contract are in [usage-console-ui.md](usage-console-ui.md).
 
@@ -156,6 +160,6 @@ No real agent history exists on the test machine, so Phase 0 used synthetic sess
 - **Days are local to each device.** Each snapshot is cut by its own `--timezone`; when devices differ, the report says so.
 - **`node:sqlite`** is used for OpenCode databases (Node 22.13+). On older Node the SQLite part is skipped and recorded in `sources.sessionScan`.
 - **Device labels must be unique;** the default is a hash of the hostname, and a label written by another machine stops the run (exit 4).
-- **Changing a machine's label** leaves its old snapshot file behind. `aggregate.js` keeps only the newest snapshot per machine (same `hostKey`), reports the older file as left out, and you can delete it.
+- **Changing a machine's label** leaves its old snapshot file behind. `aggregate.js` counts the machine once (same `hostKey`) under its newest snapshot, uses the newest trusted token data from any of its labels, reports the older file as left out, and you can delete it once the new label has a good run.
 - **Do not use `codeburn share`, `devices` or `sync`** for this console: they are LAN pairing or OTLP export paths this design does not need.
 - **agentsview** (kenn-io/agentsview, MIT) is the optional cross-machine layer if a shared folder is not enough: it reads all four hosts and pushes to PostgreSQL, but has no task categories or per-name skill/MCP counts.

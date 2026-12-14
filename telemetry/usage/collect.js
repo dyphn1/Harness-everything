@@ -148,37 +148,61 @@ function runCodeburn(args, from, to, tmpDir) {
   return { ok: true, status: 'ok', source: 'cli', version: version.stdout.trim(), data: read.data };
 }
 
+// The report to check against, or { error } when it cannot be read: a broken
+// report must end as a failed check, never as an exception or a MATCH.
 function codeburnReport(args, from, to) {
-  if (args.codeburnReportJson) return JSON.parse(fs.readFileSync(args.codeburnReportJson, 'utf8'));
+  if (args.codeburnReportJson) {
+    let text;
+    try { text = fs.readFileSync(args.codeburnReportJson, 'utf8'); } catch (_) { return { error: 'codeburn report file unreadable' }; }
+    try { return JSON.parse(text); } catch (_) { return { error: 'codeburn report is not valid JSON' }; }
+  }
   const res = codeburnRunner(args)(['--timezone', args.timezone, 'report', '--format', 'json', '--from', from, '--to', to]);
-  if (res.status !== 0) return null;
-  try { return JSON.parse(res.stdout); } catch (_) { return null; }
+  if (res.status !== 0) return { error: `codeburn report failed (exit ${res.status})` };
+  try { return JSON.parse(res.stdout); } catch (_) { return { error: 'codeburn report is not valid JSON' }; }
 }
 
-// Phase 1: the snapshot's totals must equal codeburn's own report for the same window.
+// Phase 1: the snapshot's totals must equal codeburn's own report for the same
+// window. Every documented overview field must be a finite number: a field the
+// report leaves out is unverified, and an unverified check is not a MATCH.
+const REPORT_FIELDS = [
+  ['cost', ov => ov.cost], ['calls', ov => ov.calls],
+  ['input', ov => ov.tokens && ov.tokens.input], ['output', ov => ov.tokens && ov.tokens.output],
+  ['cacheRead', ov => ov.tokens && ov.tokens.cacheRead], ['cacheWrite', ov => ov.tokens && ov.tokens.cacheWrite],
+];
+
 function reconcile(report, models) {
+  if (report && report.error) return { ok: false, mismatches: [], unverified: [], error: report.error };
   const ov = report && report.overview;
-  if (!ov) return { ok: false, mismatches: ['codeburn report gave no overview'] };
+  if (!ov || typeof ov !== 'object') return { ok: false, mismatches: [], unverified: [], error: 'codeburn report gave no overview' };
   const sum = f => models.reduce((s, m) => s + (Number(m[f]) || 0), 0);
   const snapshot = {
     cost: sum('cost'), calls: sum('calls'), input: sum('inputTokens'), output: sum('outputTokens'),
     cacheRead: sum('cacheReadTokens'), cacheWrite: sum('cacheWriteTokens'),
   };
-  const tokens = ov.tokens || {};
-  const reportSide = {
-    cost: Number(ov.cost) || 0, calls: Number(ov.calls) || 0,
-    input: tokens.input ?? null, output: tokens.output ?? null,
-    cacheRead: tokens.cacheRead ?? null, cacheWrite: tokens.cacheWrite ?? null,
-  };
+  const reportSide = {};
+  const unverified = [];
+  for (const [f, get] of REPORT_FIELDS) {
+    const v = get(ov);
+    if (typeof v === 'number' && Number.isFinite(v)) reportSide[f] = v;
+    else { reportSide[f] = null; unverified.push(f); }
+  }
   const mismatches = [];
-  if (Math.abs(snapshot.cost - reportSide.cost) > Math.max(0.01, reportSide.cost * 0.005)) mismatches.push('cost');
+  if (reportSide.cost !== null && Math.abs(snapshot.cost - reportSide.cost) > Math.max(0.01, reportSide.cost * 0.005)) mismatches.push('cost');
   for (const f of ['calls', 'input', 'output', 'cacheRead', 'cacheWrite']) {
     if (reportSide[f] !== null && snapshot[f] !== reportSide[f]) mismatches.push(f);
   }
   const round = n => Math.round(n * 1e4) / 1e4;
   snapshot.cost = round(snapshot.cost);
-  reportSide.cost = round(reportSide.cost);
-  return { ok: mismatches.length === 0, mismatches, snapshot, report: reportSide };
+  if (reportSide.cost !== null) reportSide.cost = round(reportSide.cost);
+  return { ok: mismatches.length === 0 && unverified.length === 0, mismatches, unverified, snapshot, report: reportSide };
+}
+
+function checkError(check) {
+  if (check.error) return check.error;
+  const parts = [];
+  if (check.mismatches.length) parts.push(`codeburn report disagrees on ${check.mismatches.join(', ')}`);
+  if (check.unverified.length) parts.push(`codeburn report lacks ${check.unverified.join(', ')}`);
+  return parts.join('; ');
 }
 
 function bump(map, key, fields) {
@@ -245,18 +269,36 @@ function scanSessions(home, from, to, toDay, opts = {}) {
     // Lower bound for indexed store queries: two days before the window covers any timezone.
     sinceMs: Date.parse(`${from}T00:00:00Z`) - 2 * 86400e3,
   };
-  const hosts = {
-    claude: scanners.scanClaude(home, ctx),
-    codex: scanners.scanCodex(opts.codexHome || path.join(home, '.codex'), ctx),
-    opencode: scanners.scanOpencode(opts.opencodeDir || scanners.opencodeDataDir(home), ctx, opts.opencodeConfigDir || scanners.opencodeConfigDir(home)),
-    antigravity: scanners.scanAntigravity(home, ctx),
+  // Each host is scanned on its own: one that throws or reports errors is
+  // marked, and the others' results still count.
+  const run = (fn) => {
+    try { return hostState(fn()); } catch (_) { return { state: 'failed', error: 'scanner error' }; }
   };
+  const hosts = {
+    claude: run(() => scanners.scanClaude(home, ctx)),
+    codex: run(() => scanners.scanCodex(opts.codexHome || path.join(home, '.codex'), ctx)),
+    opencode: run(() => scanners.scanOpencode(opts.opencodeDir || scanners.opencodeDataDir(home), ctx, opts.opencodeConfigDir || scanners.opencodeConfigDir(home))),
+    antigravity: run(() => scanners.scanAntigravity(home, ctx)),
+  };
+  const states = Object.values(hosts).map(h => h.state);
   return {
     hosts,
+    // complete: every host was read (or is not installed); partial: some host failed.
+    state: states.some(x => x === 'failed' || x === 'partial') ? 'partial' : 'complete',
     skills: rows(skills, ['date', 'provider', 'name', 'via']),
     mcp: rows(mcp, ['date', 'provider', 'server', 'tool']),
     otherTools: rows(other, ['date', 'provider', 'name']),
   };
+}
+
+// ok: read; not-found: nothing of this agent on disk (not installed, zero by
+// fact); partial: read with errors, so counts may be low.
+function hostState(result) {
+  const r = { ...result };
+  const found = (Number(r.files) || 0) + (Number(r.databases) || 0);
+  if (Array.isArray(r.errors) && r.errors.length) r.state = 'partial';
+  else r.state = found ? 'ok' : 'not-found';
+  return r;
 }
 
 // ---------- main ----------
@@ -270,12 +312,21 @@ function readPrior(file) {
 }
 
 // Codeburn data a snapshot may carry: fresh from this run, or the last good
-// data from an earlier snapshot of the same machine.
-function priorGoodData(prior, key) {
-  if (!prior || prior.schema !== SCHEMA || prior.hostKey !== key) return null;
-  const d = prior.codeburnData;
-  if (!d || (d.state !== 'fresh' && d.state !== 'preserved')) return null;
-  return { asOf: d.asOf, window: d.window, models: prior.models || [], categories: prior.categories || [], sessions: prior.sessions || [] };
+// data from any earlier snapshot of the same machine, whatever its label. The
+// data keeps the timezone its day buckets were cut in.
+function priorGoodData(priors, key) {
+  let best = null;
+  for (const prior of [].concat(priors || [])) {
+    if (!prior || prior.schema !== SCHEMA || prior.hostKey !== key) continue;
+    const d = prior.codeburnData;
+    if (!d || (d.state !== 'fresh' && d.state !== 'preserved') || !d.asOf) continue;
+    if (best && String(best.asOf) >= String(d.asOf)) continue;
+    best = {
+      asOf: d.asOf, window: d.window, timezone: d.timezone || prior.timezone || null,
+      models: prior.models || [], categories: prior.categories || [], sessions: prior.sessions || [],
+    };
+  }
+  return best;
 }
 
 function collect(args, prior = null) {
@@ -295,13 +346,13 @@ function collect(args, prior = null) {
     const attemptedAt = new Date().toISOString();
     let data;
     if (status === 'ok') {
-      data = { state: 'fresh', asOf: attemptedAt, window: { from, to }, ...summary };
+      data = { state: 'fresh', asOf: attemptedAt, window: { from, to }, timezone, ...summary };
     } else {
       const good = priorGoodData(prior, hostKey(home));
-      data = good ? { state: 'preserved', ...good } : { state: 'none', asOf: null, window: null, models: [], categories: [], sessions: [] };
+      data = good ? { state: 'preserved', ...good } : { state: 'none', asOf: null, window: null, timezone: null, models: [], categories: [], sessions: [] };
     }
     const codexHome = args.home ? path.join(args.home, '.codex') : (process.env.CODEX_HOME || path.join(home, '.codex'));
-    const scan = args.scan ? scanSessions(home, from, to, toDay, { codexHome }) : { hosts: {}, skills: [], mcp: [] };
+    const scan = args.scan ? scanSessions(home, from, to, toDay, { codexHome }) : { state: 'disabled', hosts: {}, skills: [], mcp: [] };
     return {
       schema: SCHEMA,
       device,
@@ -318,13 +369,18 @@ function collect(args, prior = null) {
           source: cb.source || null,
           version: cb.version || null,
           exportSchema: cb.ok ? cb.data.schema : (cb.exportSchema || null),
-          error: status === 'ok' ? null : (status === 'mismatch' ? `codeburn report disagrees on ${check.mismatches.join(', ')}` : cb.error),
+          error: status === 'ok' ? null : (status === 'mismatch' ? checkError(check) : cb.error),
           check,
         },
-        sessionScan: { enabled: args.scan, hosts: scan.hosts },
+        // Skill and MCP scan: complete, partial (a host failed) or disabled (--no-scan).
+        sessionScan: { enabled: Boolean(args.scan), state: scan.state, window: args.scan ? { from, to } : null, hosts: scan.hosts },
       },
       // Trusted token and cost data: fresh, preserved from the last good run, or none.
-      codeburnData: { state: data.state, asOf: data.asOf, window: data.window },
+      // timezoneMismatch: preserved buckets were cut in another timezone than this run's.
+      codeburnData: {
+        state: data.state, asOf: data.asOf, window: data.window, timezone: data.timezone,
+        timezoneMismatch: Boolean(data.timezone && data.timezone !== timezone),
+      },
       models: data.models,
       categories: data.categories,
       sessions: data.sessions,
@@ -354,7 +410,14 @@ function main() {
     console.error(`device label "${device}" already belongs to another machine; pass a different --device, or --force to take it over`);
     process.exit(4);
   }
-  const snapshot = collect(args, prior);
+  // Last good data may sit under an older label of this machine.
+  const key = hostKey(args.home || os.homedir());
+  const priors = [];
+  for (const name of fs.readdirSync(dir).filter(n => n.endsWith('.json'))) {
+    const p = name === `${device}.json` ? prior : readPrior(path.join(dir, name));
+    if (p && p.hostKey === key) priors.push(p);
+  }
+  const snapshot = collect(args, priors);
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 2)}\n`);
   fs.renameSync(tmp, file);
@@ -363,9 +426,10 @@ function main() {
   console.log(`  window ${snapshot.window.from}..${snapshot.window.to} (${snapshot.timezone})`);
   const data = snapshot.codeburnData;
   console.log(`  codeburn ${cb.ok ? `ok ${cb.version || cb.source}` : `${cb.status.toUpperCase()}: ${cb.error}`}; data ${data.state}${data.state === 'preserved' ? ` (as of ${data.asOf}, ${data.window.from}..${data.window.to})` : ''}; model rows ${snapshot.models.length}`);
-  console.log(`  scan ${JSON.stringify(snapshot.sources.sessionScan.hosts)}; skill rows ${snapshot.skills.length}; mcp rows ${snapshot.mcp.length}`);
+  const hostStates = Object.entries(snapshot.sources.sessionScan.hosts).map(([h, r]) => `${h} ${r.state}`).join(', ');
+  console.log(`  scan ${snapshot.sources.sessionScan.state}${hostStates ? ` (${hostStates})` : ''}; skill rows ${snapshot.skills.length}; mcp rows ${snapshot.mcp.length}`);
   if (cb.check) {
-    console.log(`  check vs codeburn report: ${cb.check.ok ? 'MATCH' : `MISMATCH ${cb.check.mismatches.join(', ')}`}`);
+    console.log(`  check vs codeburn report: ${cb.check.ok ? 'MATCH' : `NOT MATCHED: ${checkError(cb.check)}`}`);
     if (!cb.check.ok && cb.check.snapshot) console.log(`    snapshot ${JSON.stringify(cb.check.snapshot)}\n    report   ${JSON.stringify(cb.check.report)}`);
   }
   process.exitCode = { ok: 0, missing: 3, failed: 3, mismatch: 5, invalid: 6 }[cb.status] ?? 3;
@@ -373,4 +437,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, collect, summarizeCodeburn, scanSessions, reconcile, validateExport, dayIn, SCHEMA };
+module.exports = { parseArgs, collect, summarizeCodeburn, scanSessions, reconcile, codeburnReport, priorGoodData, validateExport, dayIn, hostKey, SCHEMA };
