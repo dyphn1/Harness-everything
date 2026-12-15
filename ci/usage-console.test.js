@@ -108,6 +108,7 @@ function antigravityFixture(home) {
 
 function main() {
   console.log('=== Cross-agent usage console (#676) ===');
+  check(node(path.join(ROOT, 'ci/usage-skill-k1.test.js'), []).status === 0, 'K1 Claude/Codex skill-load scanner suite passes');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-test-'));
   const home = path.join(temp, 'home');
   const usage = path.join(temp, 'usage');

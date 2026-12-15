@@ -9,8 +9,8 @@
  *
  * | Host        | Store                                                     | Skills                         | MCP tools                     |
  * |-------------|-----------------------------------------------------------|--------------------------------|-------------------------------|
- * | Claude Code | ~/.claude/projects/**.jsonl                               | Skill tool, Read of SKILL.md    | mcp__server__tool             |
- * | Codex       | ~/.codex/{sessions,archived_sessions}/**rollout-*.jsonl   | SKILL.md path in a tool call    | mcp_tool_call_end invocation  |
+ * | Claude Code | ~/.claude/projects/**.jsonl                               | Skill tool, Read, Bash reader   | mcp__server__tool             |
+ * | Codex       | ~/.codex/{sessions,archived_sessions}/**rollout-*.jsonl   | SKILL.md reader command         | mcp_tool_call_end invocation  |
  * | OpenCode    | <data>/storage/part/** JSON, <data>/opencode*.db SQLite   | skill tool, read of SKILL.md    | <server>_<tool> for a server named in the OpenCode config |
  * | Antigravity | ~/.gemini/<app>/brain/<id>/.system_generated/logs/transcript.jsonl | SKILL.md in a path field of a non-input row (experimental) | unsupported: reported as not counted (needs a real sample) |
  *
@@ -27,8 +27,8 @@ const path = require('path');
 
 // skills/<id>/SKILL.md (installed) or skills/<family>/<id>/SKILL.md (canonical source layout).
 // A name with glob characters (skills/*/SKILL.md in a shell command) is no skill.
-const SKILL_PATH = /[\\/]skills[\\/](?:[^\\/\s"'`]+[\\/]){0,2}?([^\\/\s"'`*?[\]{}]+)[\\/]SKILL\.md/g;
-const SKILL_FILE = /[\\/]skills[\\/](?:[^\\/]+[\\/]){0,2}?([^\\/*?[\]{}]+)[\\/]SKILL\.md$/;
+const SKILL_PATH = /(?:^|[\\/])skills[\\/](?:[^\\/\s"'`]+[\\/]){0,2}?([^\\/\s"'`*?[\]{}]+)[\\/]SKILL\.md/g;
+const SKILL_FILE = /(?:^|[\\/])skills[\\/](?:[^\\/]+[\\/]){0,2}?([^\\/*?[\]{}]+)[\\/]SKILL\.md$/;
 const OPENCODE_BUILTINS = new Set([
   'bash', 'read', 'edit', 'write', 'glob', 'grep', 'task', 'fetch', 'search', 'todo', 'skill', 'patch',
   'list', 'webfetch', 'websearch', 'todowrite', 'todoread', 'multiedit', 'lsp_diagnostics', 'lsp_hover',
@@ -123,6 +123,54 @@ function skillsInText(text) {
 // template, a project root) is neither counted nor named.
 const skillFromReadPath = file => { const m = String(file || '').match(SKILL_FILE); return m ? m[1] : null; };
 
+// Split shell operators and whitespace while retaining quoted arguments as a
+// single token. Recognize common readers without treating search/edit/patch
+// commands, redirects, or arbitrary mentions as skill loads.
+function shellTokens(text) {
+  const source = String(text || '');
+  const tokens = [];
+  let token = '';
+  let quote = null;
+  const flush = () => { if (token) tokens.push(token); token = ''; };
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    if (quote) {
+      if (c === quote) quote = null;
+      else if (c === '\\' && quote === '"' && i + 1 < source.length && ['"', '\\', '$', '`'].includes(source[i + 1])) token += source[++i];
+      else token += c;
+    } else if (c === "'" || c === '"') quote = c;
+    else if (/\s/.test(c)) flush();
+    else if (c === ';' || c === '|' || c === '&' || c === '<' || c === '>') {
+      flush();
+      tokens.push(c);
+      if ((c === '|' || c === '&' || c === '<' || c === '>') && source[i + 1] === c) i++;
+    } else token += c;
+  }
+  flush();
+  return tokens;
+}
+
+function skillLoadsInCommand(text) {
+  const tokens = shellTokens(text);
+  const names = new Set();
+  let i = 0;
+  while (i < tokens.length) {
+    while (i < tokens.length && [';', '|', '&', '<', '>'].includes(tokens[i])) i++;
+    if (i >= tokens.length) break;
+    const command = String(tokens[i++]).split(/[\\/]/).pop().toLowerCase();
+    const args = [];
+    while (i < tokens.length && ![';', '|', '&', '<', '>'].includes(tokens[i])) args.push(tokens[i++]);
+    const reads = ['cat', 'head', 'tail', 'less', 'bat', 'nl', 'get-content', 'type'].includes(command)
+      || (command === 'sed' && args.includes('-n') && args.some(a => /(?:^|\d|[,;])p(?:$|\D)/.test(a)))
+      || (command === 'awk' && args.some(a => /\b(?:print|printf)\b/.test(a)));
+    if (reads) for (const arg of args) {
+      const name = skillFromReadPath(arg);
+      if (name) names.add(name);
+    }
+  }
+  return [...names];
+}
+
 // ---------- Claude Code ----------
 
 function scanClaude(home, ctx) {
@@ -142,6 +190,7 @@ function scanClaude(home, ctx) {
         const input = c.input || {};
         if (c.name === 'Skill') ctx.skill(date, 'claude', String(input.skill || input.name || input.command || '').replace(/^\//, '').split(/\s/)[0], 'tool');
         else if (c.name === 'Read' && skillFromReadPath(input.file_path)) ctx.skill(date, 'claude', skillFromReadPath(input.file_path), 'read');
+        else if (c.name === 'Bash') for (const name of skillLoadsInCommand(input.command)) ctx.skill(date, 'claude', name, 'read');
         else if (c.name.startsWith('mcp__')) {
           const [, server, ...tool] = c.name.split('__');
           ctx.mcp(date, 'claude', server, tool.join('__'));
@@ -181,7 +230,9 @@ function scanCodex(codexHome, ctx) {
       if (row.type === 'event_msg' && p.type === 'mcp_tool_call_end' && p.invocation) {
         ctx.mcp(date, 'codex', p.invocation.server, p.invocation.tool);
       } else if (row.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
-        for (const name of skillsInText(decodedStrings(p.arguments || p.input).join('\n'))) ctx.skill(date, 'codex', name, 'read');
+        const names = new Set();
+        for (const text of decodedStrings(p.arguments || p.input)) for (const name of skillLoadsInCommand(text)) names.add(name);
+        for (const name of names) ctx.skill(date, 'codex', name, 'read');
       }
     }, iss);
   }
@@ -414,5 +465,5 @@ function scanAntigravity(home, ctx) {
 
 module.exports = {
   scanClaude, scanCodex, scanOpencode, scanAntigravity, opencodeDataDir, opencodeConfigDir, opencodeMcpServers, parseJsonc,
-  skillsInText, skillFromReadPath, decodedStrings, loadSqlite, tableNames, blobText, walk, readLines, readJson, issues, AGY_APPS,
+  skillsInText, skillFromReadPath, skillLoadsInCommand, decodedStrings, loadSqlite, tableNames, blobText, walk, readLines, readJson, issues, AGY_APPS,
 };

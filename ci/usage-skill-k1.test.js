@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { scanClaude, scanCodex } = require('../telemetry/usage/scanners');
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-skill-k1-'));
+const home = path.join(root, 'home');
+const counts = [];
+const ctx = {
+  day: value => String(value || '').slice(0, 10),
+  inWindow: () => true,
+  skill: (date, provider, name, via) => counts.push({ date, provider, name, via }),
+  mcp: () => {},
+};
+const check = (condition, label, detail = '') => {
+  if (!condition) { console.error(`FAIL ${label}${detail ? `: ${detail}` : ''}`); process.exitCode = 1; }
+  else console.log(`PASS ${label}`);
+};
+const jsonl = (file, rows) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, rows.map(row => JSON.stringify(row)).join('\n') + '\n');
+};
+const claudeRow = (id, name, input) => ({ type: 'tool_use', id, name, input });
+
+function claude() {
+  const calls = [
+    claudeRow('c1', 'Bash', { command: 'cat /repo/skills/a/SKILL.md' }),
+    claudeRow('c2', 'Bash', { command: "sed -n '1,80p' skills/a/b/SKILL.md" }),
+    claudeRow('c3', 'Bash', { command: 'rg -n foo skills/*/SKILL.md' }),
+    claudeRow('c4', 'Bash', { command: 'git diff -- skills/a/SKILL.md' }),
+    claudeRow('c5', 'Write', { file_path: 'skills/write/SKILL.md', content: 'new' }),
+    claudeRow('c6', 'Edit', { file_path: 'skills/edit/SKILL.md', old_string: 'a', new_string: 'b' }),
+    claudeRow('c7', 'Read', { file_path: '/repo/skills/readme-skill/SKILL.md' }),
+    claudeRow('c8', 'Skill', { skill: 'tool-skill' }),
+    claudeRow('c9', 'Bash', { command: 'cat skills/duplicate/SKILL.md' }),
+    claudeRow('c10', 'Bash', { command: 'head skills/head-skill/SKILL.md' }),
+    claudeRow('c11', 'Bash', { command: 'tail skills/tail-skill/SKILL.md' }),
+    claudeRow('c12', 'Bash', { command: 'less skills/less-skill/SKILL.md' }),
+    claudeRow('c13', 'Bash', { command: 'bat skills/bat-skill/SKILL.md' }),
+    claudeRow('c14', 'Bash', { command: 'nl skills/nl-skill/SKILL.md' }),
+    claudeRow('c15', 'Bash', { command: "awk '{print $0}' skills/awk-skill/SKILL.md" }),
+    claudeRow('c16', 'Bash', { command: 'ls skills/listing/SKILL.md' }),
+    claudeRow('c17', 'Bash', { command: 'cat > skills/redirect/SKILL.md' }),
+  ];
+  const rows = calls.map((call, i) => ({ type: 'assistant', timestamp: '2026-12-15T00:00:00Z', uuid: `claude-${i}`, message: { content: [call] } }));
+  rows.push({ ...rows[8], uuid: 'claude-duplicate-row' });
+  jsonl(path.join(home, '.claude/projects/project/session.jsonl'), rows);
+  scanClaude(home, ctx);
+}
+
+function codex() {
+  const rows = [
+    { type: 'function_call', arguments: JSON.stringify({ command: 'cat /repo/skills/codex-abs/SKILL.md' }) },
+    { type: 'custom_tool_call', input: "sed -n '1,80p' skills/group/codex-rel/SKILL.md" },
+    { type: 'function_call', arguments: 'apply_patch <<PATCH\n*** Update File: skills/edit/SKILL.md\n+body\nPATCH' },
+    { type: 'function_call', arguments: 'cat skills/codex-a/SKILL.md; cat skills/codex-b/SKILL.md' },
+    { type: 'function_call', arguments: 'Get-Content C:\\x\\skills\\win-skill\\SKILL.md' },
+    { type: 'function_call', arguments: 'Get-Content "C:\\x\\skills\\quoted-win\\SKILL.md"' },
+    { type: 'function_call', arguments: 'type C:\\x\\skills\\type-skill\\SKILL.md' },
+    { type: 'function_call', arguments: 'cat docs/SKILL.md' },
+  ].map((payload, i) => ({ type: 'response_item', timestamp: '2026-12-15T00:00:00Z', payload: { ...payload, name: 'shell' } }));
+  rows.push({ type: 'event_msg', timestamp: '2026-12-15T00:00:00Z', payload: { type: 'item_completed', item: rows[0].payload } });
+  jsonl(path.join(home, '.codex/sessions/2026/12/15/rollout-fixture.jsonl'), rows);
+  scanCodex(path.join(home, '.codex'), ctx);
+}
+
+try {
+  claude();
+  codex();
+  const actual = counts.map(({ provider, name }) => `${provider}:${name}`).sort();
+  const expected = [
+    'claude:a', 'claude:b', 'claude:readme-skill', 'claude:tool-skill', 'claude:duplicate',
+    'claude:head-skill', 'claude:tail-skill', 'claude:less-skill', 'claude:bat-skill', 'claude:nl-skill', 'claude:awk-skill',
+    'codex:codex-abs', 'codex:codex-rel', 'codex:codex-a', 'codex:codex-b', 'codex:win-skill', 'codex:quoted-win', 'codex:type-skill',
+  ].sort();
+  check(JSON.stringify(actual) === JSON.stringify(expected), 'only reader calls count skills, with all supported host shapes and duplicate handling', JSON.stringify({ actual, expected }));
+  check(counts.filter(row => row.provider === 'codex' && row.name === 'codex-rel').length === 1, 'relative custom tool call counts once despite item_completed copy', JSON.stringify(counts));
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
