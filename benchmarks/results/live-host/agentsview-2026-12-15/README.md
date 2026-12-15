@@ -32,9 +32,17 @@ Screenshots use only the synthetic archive and summary:
 
 ### B1 rerun
 
-PENDING (coordinator rerun)
+Candidate `07435619`, same synthetic setup, consoles started with the checked-in `telemetry/usage/agentsview-routes.v0.51.0.json`:
 
-Required result: rerun Chromium against the B1 candidate and the checked-in route file; require zero shell CSP/page errors and confirm Devices spacing plus rendered Sessions, Usage and Activity. The sandboxed B1 worker cannot bind loopback, so no post-fix live-browser result is claimed here.
+| Check | Result |
+| --- | --- |
+| HTTP checks (A3 set: windows, deep-link dates, timezone mismatch, `/av` base path) | 37/37 pass |
+| Disconnect / reconnect | 3/3 pass |
+| Chromium smoke (A3 steps + computed Devices `margin-top`) | 13/13 pass; shell console/page errors: 0; Devices `margin-top` = `12px` from `/console.css` |
+| Sessions / Usage / Activity rendered with shared dates `2026-12-09 - 2026-12-15` | pass |
+| `node --test ci/usage-console-shell.test.js`, `npm run test:usage`, `verify:all -- --fast` | pass (5 PASS, 0 FAIL, 11 UNCHECKED by design of `--fast`) |
+
+Step log: [`evidence/smoke-log-rerun.json`](evidence/smoke-log-rerun.json). F-1 (inline style blocked by the shell CSP) does not recur.
 
 ## Open observations
 
