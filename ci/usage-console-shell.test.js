@@ -74,6 +74,16 @@ async function main() {
   const dashFile = path.join(usage, 'usage-dashboard.html');
   const summary = JSON.parse(fs.readFileSync(summaryFile, 'utf8'));
 
+  // Compact console counts use three significant figures, with the full
+  // integer retained separately by the rendered metric element.
+  check(typeof shell.compactNumber === 'function', 'console exports the compact count formatter');
+  if (typeof shell.compactNumber === 'function') {
+    for (const [value, expected] of [[0, '0'], [999, '999'], [1000, '1K'], [1234, '1.23K'], [999950, '1M'],
+      [2056822, '2.06M'], [532267875, '532M'], [1.5e9, '1.5B'], ['not a number', '–']]) {
+      check(shell.compactNumber(value) === expected, `compact count ${value} renders ${expected}`, shell.compactNumber(value));
+    }
+  }
+
   // #679 acceptance: identical totals to usage:report, no double counting, provenance kept.
   const src = adapter.loadSummary(summaryFile);
   const fromHtml = adapter.loadSummary(dashFile);
@@ -199,9 +209,29 @@ async function main() {
   });
   const zeroCostServer = shell.createConsoleServer(shell.resolveConfig({ summary: write(path.join(temp, 'zero-cost-local-model.json'), zeroCost), port: 7431, timezone: 'UTC' }));
   const zeroCostPage = await getWithoutListening(zeroCostServer, '/usage?window=today'); // portability-lint: allow HTTP paths and HTML, not file names
-  check(zeroCostPage.status === 200 && zeroCostPage.body.includes('local-test-model') && /Calls<\/div><div class="v">3<\/div>/.test(zeroCostPage.body)
+  check(zeroCostPage.status === 200 && zeroCostPage.body.includes('local-test-model') && /Calls<\/div><div class="v" title="3">3<\/div>/.test(zeroCostPage.body)
     && zeroCostPage.body.includes('$0.00') && !/No device has trusted token data/.test(zeroCostPage.body),
   'a supported local model with calls and zero cost renders calls and $0.00, not no-data');
+
+  const sevenDayHandler = await getWithoutListening(noListen, '/usage?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(!sevenDayHandler.body.includes('class="grid2"') && /<div class="tables">[\s\S]*<section class="card table-card"><h2>Models<\/h2>/.test(sevenDayHandler.body),
+    'usage tables render in a stacked full-width table container');
+  check(/\.tables\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(shellCss.body)
+    && /\.table-card\{[^}]*overflow-x:auto/.test(shellCss.body)
+    && /th,td\{[^}]*white-space:nowrap/.test(shellCss.body), 'table cards scroll horizontally and table cells do not wrap');
+  const exactTotal = Number(summary.windows['7d'].totals.calls);
+  const compactExactTotal = typeof shell.compactNumber === 'function' ? shell.compactNumber(exactTotal) : String(exactTotal);
+  check(sevenDayHandler.body.includes(`<div class="v" title="${exactTotal}">${compactExactTotal}</div>`),
+    'a compact call total retains its exact integer in the same element');
+
+  const unsupportedSummary = mutate(c => {
+    const unsupported = { device: 'laptop-a', host: 'antigravity', metric: 'mcp' };
+    c.windows['7d'].coverage.unsupported = [unsupported, unsupported];
+  });
+  const unsupportedServer = shell.createConsoleServer(shell.resolveConfig({ summary: write(path.join(temp, 'unsupported.json'), unsupportedSummary), port: 7431, timezone: 'UTC' }));
+  const unsupportedPage = await getWithoutListening(unsupportedServer, '/usage?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
+  const unsupportedNotices = unsupportedPage.body.match(/not counted yet/gi) || [];
+  check(unsupportedNotices.length === 1, 'each unsupported device/host/metric warning appears once', unsupportedPage.body);
 
   // Shell server: navigation, headers, disconnected and connected AgentsView.
   const deadPort = await (async () => { const s = http.createServer(); const p = await listen(s); await close(s); return p; })();
@@ -212,7 +242,10 @@ async function main() {
   for (const w of adapter.WINDOW_KEYS) {
     const r = await get(port, `/usage?window=${w}`); // portability-lint: allow HTTP paths and HTML, not file names
     const t = summary.windows[w].totals;
-    check(r.status === 200 && r.body.includes(`$${t.cost.toFixed(2)}`) && r.body.includes(Number(t.calls).toLocaleString('en-US')), `/usage?window=${w} shows the report totals (direct URL)`);
+    check(r.status === 200 && r.body.includes(`$${t.cost.toFixed(2)}`)
+      && r.body.includes(`title="${Number(t.calls)}"`)
+      && r.body.includes(`>${typeof shell.compactNumber === 'function' ? shell.compactNumber(Number(t.calls)) : Number(t.calls).toLocaleString('en-US')}<`),
+    `/usage?window=${w} shows compact and exact report call totals (direct URL)`);
     check(r.body.includes(`href="/agentsview?window=${w}"`), `${w}: the AgentsView tab keeps the window`); // portability-lint: allow HTTP paths and HTML, not file names
     checkShellHtmlHasNoInlineStyles(r, `/usage?window=${w}`);
   }
