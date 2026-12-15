@@ -1,0 +1,135 @@
+[
+  {
+    "step": "open usage 7d",
+    "url": "http://127.0.0.1:50442/usage?window=7d",
+    "status": 200,
+    "assertion": "h1 Harness usage and 7d figures",
+    "pass": true,
+    "h1": "Harness usage"
+  },
+  {
+    "step": "click today tab",
+    "url": "http://127.0.0.1:50442/usage?window=today",
+    "status": 200,
+    "assertion": "URL window=today and today range shown",
+    "pass": true
+  },
+  {
+    "step": "click 30d tab",
+    "url": "http://127.0.0.1:50442/usage?window=30d",
+    "status": 200,
+    "assertion": "URL window=30d and 30d range shown",
+    "pass": true
+  },
+  {
+    "step": "back",
+    "url": "http://127.0.0.1:50442/usage?window=today",
+    "status": 200,
+    "assertion": "URL and window range revert to today (h1 stays Harness usage by design)",
+    "pass": true,
+    "heading": "Harness usage",
+    "range": "Today: 2026-12-15 – 2026-12-15 · 1 device(s) · historical view as of 2026-12-15 · days in UTC"
+  },
+  {
+    "step": "forward",
+    "url": "http://127.0.0.1:50442/usage?window=30d",
+    "status": 200,
+    "assertion": "URL and window range return to 30d (h1 stays Harness usage by design)",
+    "pass": true,
+    "heading": "Harness usage",
+    "range": "30 days: 2026-11-16 – 2026-12-15 · 1 device(s) · historical view as of 2026-12-15 · days in UTC"
+  },
+  {
+    "step": "reload",
+    "url": "http://127.0.0.1:50442/usage?window=30d",
+    "status": 200,
+    "assertion": "URL stays 30d and page re-renders",
+    "pass": true,
+    "heading": "Harness usage"
+  },
+  {
+    "step": "open shell agentsview",
+    "url": "http://127.0.0.1:50442/agentsview?window=7d",
+    "status": 200,
+    "assertion": "connected (answering at), not Disconnected",
+    "pass": true
+  },
+  {
+    "step": "follow Sessions link",
+    "url": "http://127.0.0.1:50108/sessions?date_from=2026-12-09&date_to=2026-12-15",
+    "status": 200,
+    "assertion": "Sessions · AgentsView, view marker \"3 SESSIONS\" and shared dates 2026-12-09 - 2026-12-15",
+    "pass": true,
+    "title": "Sessions · AgentsView",
+    "pathOk": true,
+    "datesInUrl": true
+  },
+  {
+    "step": "follow Usage link",
+    "url": "http://127.0.0.1:50108/usage?from=2026-12-09&to=2026-12-15",
+    "status": 200,
+    "assertion": "Usage · AgentsView, view marker \"Total Cost\" and shared dates 2026-12-09 - 2026-12-15",
+    "pass": true,
+    "title": "Usage · AgentsView",
+    "pathOk": true,
+    "datesInUrl": true
+  },
+  {
+    "step": "follow Activity link",
+    "url": "http://127.0.0.1:50108/activity?preset=custom&from=2026-12-09&to=2026-12-15",
+    "status": 200,
+    "assertion": "Activity · AgentsView, view marker \"Agent-minutes\" and shared dates 2026-12-09 - 2026-12-15",
+    "pass": true,
+    "title": "Activity · AgentsView",
+    "pathOk": true,
+    "datesInUrl": true
+  },
+  {
+    "step": "shell console errors",
+    "url": "",
+    "status": 0,
+    "assertion": "no console/page errors from the shell",
+    "pass": false,
+    "shellErrors": [
+      {
+        "tag": "shell",
+        "url": "http://127.0.0.1:50442/usage?window=7d",
+        "text": "Applying inline style violates the following Content Security Policy directive 'style-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Duf2atnAuKYQJLP8weHjB4u7h1/rXqGctpxZ7QK2sds='), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked."
+      },
+      {
+        "tag": "shell",
+        "url": "http://127.0.0.1:50442/usage?window=today",
+        "text": "Applying inline style violates the following Content Security Policy directive 'style-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Duf2atnAuKYQJLP8weHjB4u7h1/rXqGctpxZ7QK2sds='), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked."
+      },
+      {
+        "tag": "shell",
+        "url": "http://127.0.0.1:50442/usage?window=30d",
+        "text": "Applying inline style violates the following Content Security Policy directive 'style-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Duf2atnAuKYQJLP8weHjB4u7h1/rXqGctpxZ7QK2sds='), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked."
+      },
+      {
+        "tag": "shell",
+        "url": "http://127.0.0.1:50442/usage?window=today",
+        "text": "Applying inline style violates the following Content Security Policy directive 'style-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Duf2atnAuKYQJLP8weHjB4u7h1/rXqGctpxZ7QK2sds='), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked."
+      },
+      {
+        "tag": "shell",
+        "url": "http://127.0.0.1:50442/usage?window=30d",
+        "text": "Applying inline style violates the following Content Security Policy directive 'style-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Duf2atnAuKYQJLP8weHjB4u7h1/rXqGctpxZ7QK2sds='), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked."
+      },
+      {
+        "tag": "shell",
+        "url": "http://127.0.0.1:50442/usage?window=30d",
+        "text": "Applying inline style violates the following Content Security Policy directive 'style-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Duf2atnAuKYQJLP8weHjB4u7h1/rXqGctpxZ7QK2sds='), or a nonce ('nonce-...') is required to enable inline execution. Note that hashes do not apply to event handlers, style attributes and javascript: navigations unless the 'unsafe-hashes' keyword is present. The action has been blocked."
+      }
+    ]
+  },
+  {
+    "step": "agentsview console errors",
+    "url": "http://127.0.0.1:50108",
+    "status": 0,
+    "assertion": "recorded separately (informational)",
+    "pass": true,
+    "avErrors": [],
+    "count": 0
+  }
+]

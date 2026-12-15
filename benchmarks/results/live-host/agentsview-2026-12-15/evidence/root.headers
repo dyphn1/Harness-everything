@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 5776
+Content-Security-Policy: default-src 'self' http://127.0.0.1:49713; script-src 'self' http://127.0.0.1:49713 'sha256-Eym3PxQdYuGzQsfi2PA2bxFhXVJD9GuQ/Ig3m6m3of8='; connect-src 'self' http: https: ws: wss:; img-src 'self' http://127.0.0.1:49713 data: blob:; style-src 'self' http://127.0.0.1:49713 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' http://127.0.0.1:49713 data: https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+Content-Type: text/html; charset=utf-8
+X-Frame-Options: DENY
+Date: Tue, 15 Dec 2026 14:41:08 GMT
+

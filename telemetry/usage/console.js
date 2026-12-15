@@ -200,7 +200,7 @@ main{max-width:1120px;margin:0 auto;padding:20px 24px}h1{font-size:20px;margin:0
 .src{border-left:3px solid var(--accent);padding:8px 12px;background:var(--surface);margin:8px 0;font-size:13px}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--grid)}
 th{color:var(--ink-2);font-weight:500}td.n,th.n{text-align:right}.muted{color:var(--ink-2)}a{color:var(--accent)}
-ul.links{list-style:none;padding:0}ul.links li{margin:6px 0}`;
+ul.links{list-style:none;padding:0}ul.links li{margin:6px 0}.devices{margin-top:12px}`;
 
 function page(title, active, windowKey, body) {
   const w = WINDOW_KEYS.includes(windowKey) ? windowKey : '7d';
@@ -281,7 +281,7 @@ ${tile('Cost (USD)', dash(f && usd(f.cost)))}${tile('Calls', dash(f && num(f.cal
 <section class="card"><h2>Skills</h2><div class="sub">Top list${model.experimentalSkills ? '; Antigravity counts are experimental' : ''}</div>${rows(['Skill', 'Uses', 'Experimental'], model.skills, [0, 1, 1], k => [k.name, num(k.count), k.experimental ? num(k.experimental) : ''])}</section>
 <section class="card"><h2>MCP tools</h2><div class="sub">Top list${unsupportedMcp.size ? `; ${esc([...unsupportedMcp].join(', '))} MCP not counted yet` : ''}</div>${rows(['Server', 'Tool', 'Calls'], model.mcpTools, [0, 0, 1], t => [t.server, t.tool, num(t.count)])}</section>
 </div>
-<section class="card" style="margin-top:12px"><h2>Devices</h2>${rows(['Device', 'Snapshot', 'Timezone', 'Last codeburn run', 'Token data', 'Skill/MCP scan', 'Stale'], model.devices, [0, 0, 0, 0, 0, 0, 0],
+<section class="card devices"><h2>Devices</h2>${rows(['Device', 'Snapshot', 'Timezone', 'Last codeburn run', 'Token data', 'Skill/MCP scan', 'Stale'], model.devices, [0, 0, 0, 0, 0, 0, 0],
     d => [d.device, String(d.snapshotAt).replace('T', ' ').slice(0, 16), d.timezone, d.codeburnStatus, dataLabel(d.data), d.scan ? d.scan.state : 'unknown', d.staleAtReport ? 'yes' : 'no'])}</section>
 <p class="sub">Not available from this summary, so not offered: custom date ranges, per-model, per-device or per-skill daily detail, and session lists. ${av ? `For sessions and drill-down use <a href="${esc(`/agentsview?window=${model.window.key}`)}">AgentsView</a>${probe && probe.state !== 'reachable' ? ' (not reachable right now)' : ''}.` : 'Sessions live in AgentsView; start this console with --agentsview to link to it.'}
 <a href="/dashboard">Full offline dashboard</a> (same summary).</p>`;

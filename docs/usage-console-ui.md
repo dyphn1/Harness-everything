@@ -8,7 +8,7 @@ The console UI has two layers:
 | --- | --- | --- |
 | **Baseline dashboard** | Done. `aggregate.js` writes `usage-dashboard.html` next to the report. | [`telemetry/usage/dashboard.js`](../telemetry/usage/dashboard.js) |
 | **Stitch-designed UI** | Brief below; not generated yet. | Later: `ui/usage-console/` |
-| **Console shell next to AgentsView** | Read-only adapter and loopback shell done; AgentsView runtime check still open ([#678](https://github.com/dyphn1/harness-everything/issues/678), [#679](https://github.com/dyphn1/harness-everything/issues/679)). | [`telemetry/usage/console.js`](../telemetry/usage/console.js), [`console-adapter.js`](../telemetry/usage/console-adapter.js) |
+| **Console shell next to AgentsView** | Read-only adapter and macOS external AgentsView v0.51.0 integration are in place; the post-fix Chromium rerun is pending. Windows and signature checks remain open ([#678](https://github.com/dyphn1/harness-everything/issues/678), [#679](https://github.com/dyphn1/harness-everything/issues/679)). | [`telemetry/usage/console.js`](../telemetry/usage/console.js), [`console-adapter.js`](../telemetry/usage/console-adapter.js), [live-host evidence](../benchmarks/results/live-host/agentsview-2026-12-15/README.md) |
 
 Both read the same JSON, so the Stitch UI changes the look, not the data path.
 
@@ -97,7 +97,7 @@ Rules for any UI: no network requests, no prompts or paths (the summary holds no
 npm run usage:report                                   # as before; the shell reads its output
 node telemetry/usage/console.js                        # http://127.0.0.1:7431/usage?window=7d
 node telemetry/usage/console.js --agentsview http://127.0.0.1:8080 \
-  --agentsview-routes agentsview-routes.json --timezone Asia/Taipei
+  --agentsview-routes telemetry/usage/agentsview-routes.v0.51.0.json --timezone Asia/Taipei
 ```
 
 | Part | What it does | What it never does |
@@ -114,6 +114,10 @@ Rules the shell keeps:
 - **Gaps stay visible.** Missing, partial, invalid, stale (summary older than 36 h), preserved data, timezone mismatches and unsupported metrics (Antigravity MCP) are shown as such. A window with no trusted data shows a dash, not $0.00. A missing or unreadable summary explains itself and leaves AgentsView links working.
 - **Filters it cannot answer are off.** Today / 7 days / 30 days only; no custom range, no per-model, per-device or per-skill daily detail; sessions are AgentsView's. An unknown `window` is a 400, not a guess.
 - **Disconnected AgentsView.** The shell probes the base URL once per page (1.5 s). When it does not answer, the AgentsView tab says "Disconnected" and the Harness panel works as before.
+- **Verified external boundary.** On macOS darwin arm64, AgentsView v0.51.0 was checksum-matched to upstream `SHA256SUMS`, started on loopback with an isolated synthetic archive, and exercised at both `/` and its native `--base-path /av`. The shell stays external: AgentsView's `X-Frame-Options: DENY` and `frame-ancestors 'none'` prohibit framing, and the Harness shell does not proxy its API. See the [captured run and browser evidence](../benchmarks/results/live-host/agentsview-2026-12-15/README.md).
+- **Ownership.** Upstream supplies the separately installed AgentsView runtime and owns its archive, data and authentication. Harness owns the companion shell, usage adapter and versioned route data. The shell reads only the Harness usage summary and opens AgentsView links; it does not read or copy the AgentsView archive.
+- **Upgrade.** For a target AgentsView release, verify its archive checksum against that release's upstream checksum file, then validate every route and query parameter against the running version. Add a new `agentsview-routes.v<VERSION>.json` rather than reusing a route file checked against another version, and update the invocation to that file.
+- **Fallback.** Without a route file, the shell links only to the AgentsView start page. If AgentsView is unavailable, its page reports the disconnection while the offline report, dashboard and Harness panel remain usable.
 
 ### AgentsView deep links
 
@@ -133,11 +137,10 @@ Paths are relative to `--agentsview` (so a `--base-path` mount works), must star
 
 | Step | Why it is not done here |
 | --- | --- |
-| Install the pinned v0.51.0 release by checksum, run it on loopback with a synthetic archive, record version, health/API, response headers, base-path, deep-link, reload and asset behavior | Needs the upstream release and a desktop session; no runtime evidence exists yet |
-| Fill and verify `agentsview-routes.json` from that run | Route paths must come from the running release, not from reading source |
-| Same-origin mount or frame | Only if the recorded headers allow it without weakening them; the shell works without either |
-| macOS and Windows behavior, browser smoke test | Needs those machines and a browser |
-| Check the adapter against the already validated real summary | Real usage data stays on the owner's machines |
+| Windows live-host behavior | Still needs a Windows runtime/browser run |
+| `SHA256SUMS.sig` verification | Still needs a trusted upstream signing identity; the macOS archive checksum matched `SHA256SUMS`, whose signature was not verified |
+| Auth-required mode | Still unverified; the observed default loopback API answered without credentials |
+| Same-origin Harness mount | Optional for the selected external-link architecture; native AgentsView `/av` base-path behavior was verified, while framing is prohibited by upstream headers |
 
 ## Stitch brief
 

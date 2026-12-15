@@ -44,6 +44,23 @@ function get(port, pathname, { method = 'GET', host } = {}) {
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 const close = server => new Promise(resolve => server.close(resolve));
 const write = (file, body) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body)); return file; };
+function checkShellHtmlHasNoInlineStyles(response, label) {
+  const html = response.headers['content-type']?.startsWith('text/html') && response.headers['content-security-policy'] === shell.CSP;
+  check(Boolean(html) && !/\bstyle\s*=/i.test(response.body), `${label}: shell HTML with its CSP has no inline style attributes`, response.headers['content-type']);
+}
+function getWithoutListening(server, pathname) {
+  const handler = server.listeners('request')[0];
+  return new Promise((resolve, reject) => {
+    const response = { status: 0, headers: {}, body: '' };
+    const res = {
+      headersSent: false,
+      writeHead(status, headers) { response.status = status; response.headers = headers; this.headersSent = true; },
+      end(body = '') { response.body = body; resolve(response); },
+      destroy(err) { reject(err || new Error('response destroyed')); },
+    };
+    Promise.resolve(handler({ method: 'GET', url: pathname, headers: { host: '127.0.0.1:7431' }, socket: { localPort: 7431 } }, res)).catch(reject);
+  });
+}
 
 async function main() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-console-shell-'));
@@ -159,6 +176,33 @@ async function main() {
   const rootAv = { base: shell.parseAgentsViewUrl('http://127.0.0.1:9'), ...shell.validateRoutes({ routes: { usage: '/usage?from={from}&to={to}' } }) }; // portability-lint: allow HTTP paths, not file names
   check(shell.agentsViewLink(rootAv, 'usage', aligned).href === `http://127.0.0.1:9/usage?from=${aligned.window.from}&to=${aligned.window.to}`, 'the same route works at the root base path'); // portability-lint: allow HTTP paths, not file names
 
+  // Run the shell request handler without opening a socket. This keeps the
+  // CSP/HTML regression and zero-cost witness executable in restricted sandboxes.
+  const noListen = shell.createConsoleServer(shell.resolveConfig({ summary: summaryFile, port: 7431, timezone: 'UTC' }));
+  const shellCss = await getWithoutListening(noListen, '/console.css');
+  check(shellCss.headers['content-type']?.startsWith('text/css') && shellCss.body.includes('.devices{margin-top:12px}'), 'Devices spacing is served by /console.css');
+  for (const w of adapter.WINDOW_KEYS) checkShellHtmlHasNoInlineStyles(await getWithoutListening(noListen, `/usage?window=${w}`), `/usage?window=${w} (handler)`); // portability-lint: allow HTTP paths and HTML, not file names
+  checkShellHtmlHasNoInlineStyles(await getWithoutListening(noListen, '/agentsview'), '/agentsview (handler)');
+  checkShellHtmlHasNoInlineStyles(await getWithoutListening(noListen, '/usage?window=90d'), '400 unknown window (handler)'); // portability-lint: allow HTTP paths and HTML, not file names
+  const missingNoListen = shell.createConsoleServer(shell.resolveConfig({ summary: path.join(temp, 'missing.json'), port: 7431, timezone: 'UTC' }));
+  checkShellHtmlHasNoInlineStyles(await getWithoutListening(missingNoListen, '/usage?window=7d'), 'missing summary (handler)'); // portability-lint: allow HTTP paths and HTML, not file names
+  const invalidNoListenFile = write(path.join(temp, 'invalid-no-listen.json'), mutate(c => { c.windows.today.totals.cost = 'invalid'; }));
+  const invalidNoListen = shell.createConsoleServer(shell.resolveConfig({ summary: invalidNoListenFile, port: 7431, timezone: 'UTC' }));
+  checkShellHtmlHasNoInlineStyles(await getWithoutListening(invalidNoListen, '/usage?window=7d'), 'invalid summary (handler)'); // portability-lint: allow HTTP paths and HTML, not file names
+  const zeroCost = mutate(c => {
+    const w = c.windows.today;
+    w.coverage.missing = [];
+    w.coverage.complete = true;
+    w.totals = { cost: 0, calls: 3, inputAll: 0, outputTokens: 0 };
+    w.models = [{ provider: 'codex', model: 'local-test-model', calls: 3, inputTokens: 0, outputTokens: 0, reasoningTokens: 0,
+      cacheWriteTokens: 0, cacheReadTokens: 0, inputAll: 0, cost: 0, costShare: 0 }];
+  });
+  const zeroCostServer = shell.createConsoleServer(shell.resolveConfig({ summary: write(path.join(temp, 'zero-cost-local-model.json'), zeroCost), port: 7431, timezone: 'UTC' }));
+  const zeroCostPage = await getWithoutListening(zeroCostServer, '/usage?window=today'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(zeroCostPage.status === 200 && zeroCostPage.body.includes('local-test-model') && /Calls<\/div><div class="v">3<\/div>/.test(zeroCostPage.body)
+    && zeroCostPage.body.includes('$0.00') && !/No device has trusted token data/.test(zeroCostPage.body),
+  'a supported local model with calls and zero cost renders calls and $0.00, not no-data');
+
   // Shell server: navigation, headers, disconnected and connected AgentsView.
   const deadPort = await (async () => { const s = http.createServer(); const p = await listen(s); await close(s); return p; })();
   const offline = shell.createConsoleServer(shell.resolveConfig({ summary: summaryFile, port: 0, timezone: 'UTC', agentsview: `http://127.0.0.1:${deadPort}`, routesFile: write(path.join(temp, 'routes.json'), { agentsviewVersion: '0.51.0', verified: false, routes: { sessions: '/sessions' } }) }));
@@ -170,6 +214,7 @@ async function main() {
     const t = summary.windows[w].totals;
     check(r.status === 200 && r.body.includes(`$${t.cost.toFixed(2)}`) && r.body.includes(Number(t.calls).toLocaleString('en-US')), `/usage?window=${w} shows the report totals (direct URL)`);
     check(r.body.includes(`href="/agentsview?window=${w}"`), `${w}: the AgentsView tab keeps the window`); // portability-lint: allow HTTP paths and HTML, not file names
+    checkShellHtmlHasNoInlineStyles(r, `/usage?window=${w}`);
   }
   const u7 = await get(port, '/usage?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
   check(/Source: Harness usage report/.test(u7.body) && /never added to it/.test(u7.body), 'the panel names its source and says it is not summed with AgentsView');
@@ -177,8 +222,11 @@ async function main() {
   check(/historical view/.test(u7.body), 'the panel shows the historical view');
   check(u7.headers['content-security-policy'] === shell.CSP && /default-src 'none'/.test(shell.CSP) && !/script-src/.test(shell.CSP) && u7.headers['x-frame-options'] === 'DENY' && u7.headers['cache-control'] === 'no-store', 'shell pages carry a no-script CSP and no framing');
   check(!/<script/i.test(u7.body) && !/(src|href)\s*=\s*["']?(https?:)?\/\//i.test(u7.body), 'the usage panel has no scripts and no off-machine references');
-  check((await get(port, '/usage?window=90d')).status === 400, 'an unsupported window is refused, not guessed'); // portability-lint: allow HTTP paths and HTML, not file names
+  const badWindow = await get(port, '/usage?window=90d'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(badWindow.status === 400, 'an unsupported window is refused, not guessed');
+  checkShellHtmlHasNoInlineStyles(badWindow, '400 unknown window');
   const avPage = await get(port, '/agentsview?window=30d'); // portability-lint: allow HTTP paths and HTML, not file names
+  checkShellHtmlHasNoInlineStyles(avPage, '/agentsview');
   check(avPage.status === 200 && /Disconnected/.test(avPage.body) && /not reachable/.test(avPage.body), 'AgentsView down: the shell says so and still answers');
   check(avPage.body.includes(`href="http://127.0.0.1:${deadPort}/sessions"`) && /Usage: deep link not set/.test(avPage.body) && /not yet checked/.test(avPage.body), 'configured links are external, missing ones are not invented, unchecked routes are flagged'); // portability-lint: allow HTTP paths and HTML, not file names
   check(/rel="noopener noreferrer"/.test(avPage.body) && /target="_blank"/.test(avPage.body), 'AgentsView opens in its own tab without a referrer');
@@ -199,6 +247,7 @@ async function main() {
   const p2 = await listen(noSrc);
   const empty = await get(p2, '/usage?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
   check(empty.status === 200 && /No usage summary yet/.test(empty.body) && !/\$0\.00/.test(empty.body), 'a missing summary is explained, never shown as $0.00');
+  checkShellHtmlHasNoInlineStyles(empty, 'missing summary');
   const noAv = await get(p2, '/agentsview');
   check(noAv.status === 200 && /not configured/.test(noAv.body), 'AgentsView not configured is explained');
   check((await get(p2, '/dashboard')).status === 404, 'no dashboard without a summary');
@@ -217,6 +266,7 @@ async function main() {
   check(JSON.parse((await get(p5, '/healthz')).body).summary === 'invalid', 'health reports an invalid summary');
   const iu = await get(p5, '/usage?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
   check(iu.status === 200 && /missing fields this console needs/.test(iu.body) && /coverage\.partial\[0\]/.test(iu.body) && !/NaN/.test(iu.body), 'an invalid summary shows a diagnostic with the field, not a 500 or NaN');
+  checkShellHtmlHasNoInlineStyles(iu, 'invalid summary');
   const ia = await get(p5, '/agentsview?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
   check(ia.status === 200 && ia.body.includes(`href="http://127.0.0.1:${fakeAvPort}/av/usage"`) && ia.body.includes(`href="http://127.0.0.1:${fakeAvPort}/av/sessions"`) && /no dates are handed over/.test(ia.body), 'AgentsView links still work, without dates'); // portability-lint: allow HTTP paths and HTML, not file names
   const idash = await get(p5, '/dashboard');
