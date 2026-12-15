@@ -218,6 +218,37 @@ function decodedStrings(value, out = [], depth = 0) {
   return out;
 }
 
+// Codex exec calls store JavaScript source in `input`, with the actual shell
+// command nested in a `cmd` or `command` string. Extract only those property
+// values; classifying the whole wrapper as shell text misses real reads and
+// can mistake unrelated wrapper text for commands.
+function embeddedShellCommands(source) {
+  const text = String(source || '');
+  const commands = [];
+  const properties = /(?:^|[,{]\s*)(?:"(?:cmd|command)"|'(?:cmd|command)'|(?:cmd|command))\s*:\s*/g;
+  for (const match of text.matchAll(properties)) {
+    let i = match.index + match[0].length;
+    const quote = text[i];
+    if (quote !== '"' && quote !== "'") continue;
+    const start = i++;
+    let escaped = false;
+    for (; i < text.length; i++) {
+      const c = text[i];
+      if (escaped) escaped = false;
+      else if (c === '\\') escaped = true;
+      else if (c === quote) break;
+    }
+    if (i >= text.length) continue;
+    const literal = text.slice(start, i + 1);
+    if (quote === '"') {
+      try { commands.push(JSON.parse(literal)); } catch (_) { /* malformed wrapper */ }
+    } else {
+      commands.push(literal.slice(1, -1).replace(/\\(\\|')/g, '$1').replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t'));
+    }
+  }
+  return commands;
+}
+
 function scanCodex(codexHome, ctx) {
   const iss = issues();
   const files = [path.join(codexHome, 'sessions'), path.join(codexHome, 'archived_sessions')]
@@ -231,7 +262,12 @@ function scanCodex(codexHome, ctx) {
         ctx.mcp(date, 'codex', p.invocation.server, p.invocation.tool);
       } else if (row.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
         const names = new Set();
-        for (const text of decodedStrings(p.arguments || p.input)) for (const name of skillLoadsInCommand(text)) names.add(name);
+        for (const text of [...decodedStrings(p.arguments), ...decodedStrings(p.input)]) {
+          const embedded = embeddedShellCommands(text);
+          for (const command of embedded.length ? embedded : [text]) {
+            for (const name of skillLoadsInCommand(command)) names.add(name);
+          }
+        }
         for (const name of names) ctx.skill(date, 'codex', name, 'read');
       }
     }, iss);

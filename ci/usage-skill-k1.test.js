@@ -61,7 +61,14 @@ function codex() {
     { type: 'function_call', arguments: 'Get-Content "C:\\x\\skills\\quoted-win\\SKILL.md"' },
     { type: 'function_call', arguments: 'type C:\\x\\skills\\type-skill\\SKILL.md' },
     { type: 'function_call', arguments: 'cat docs/SKILL.md' },
-  ].map((payload, i) => ({ type: 'response_item', timestamp: '2026-12-15T00:00:00Z', payload: { ...payload, name: 'shell' } }));
+    { type: 'function_call', arguments: JSON.stringify({ cmd: 'cat $HOME/.codex/skills/json-cmd/SKILL.md; cat $HOME/.codex/skills/unquoted-home/SKILL.md' }) },
+    { type: 'custom_tool_call', name: 'exec', input: 'const r=await tools.exec_command({cmd:"cat ~/Desktop/a.md; cat ~/.codex/plugins/cache/h/h/1.3.2/skills/environment-detection/SKILL.md; uname -sm; command -v git gh node python3"})' },
+    { type: 'custom_tool_call', name: 'exec', input: 'text((await tools.exec_command({cmd:"cat \\"$HOME/.codex/harness-everything/compat-hooks/runtime/1.3.2-x/skills/tdd/SKILL.md\\"; tail -30 a.js; rg -n \'f\' b.js",max_output_tokens:2000})).output)' },
+    { type: 'custom_tool_call', name: 'exec', input: 'text((await tools.exec_command({cmd:"rt=\\"$HOME/.codex/harness-everything/compat-hooks/runtime/1.3.2-x\\"; cat \\"$rt/skills/verification-loop/SKILL.md\\"; git -C w status --porcelain",max_output_tokens:2000})).output)' },
+    { type: 'custom_tool_call', name: 'exec', input: 'const r=await tools.exec_command({cmd:"cat ~/.codex/plugins/cache/ponytail/ponytail/5.3.3/skills/ponytail/SKILL.md; rg -n \'since|until\' x.js; node \\"$HOME/.codex/h…"})' },
+    { type: 'custom_tool_call', name: 'exec', input: 'const r=await tools.exec_command({cmd:"cat skills/js-newline/SKILL.md\\ncat C:\\\\repo\\\\skills\\\\js-backslash\\\\SKILL.md"})' },
+    { type: 'custom_tool_call', name: 'exec', input: 'const note="cat skills/not-a-command/SKILL.md"; const r=await tools.exec_command({cmd:"pwd"})' },
+  ].map((payload, i) => ({ type: 'response_item', timestamp: '2026-12-15T00:00:00Z', payload: { ...payload, name: payload.name || 'shell' } }));
   rows.push({ type: 'event_msg', timestamp: '2026-12-15T00:00:00Z', payload: { type: 'item_completed', item: rows[0].payload } });
   jsonl(path.join(home, '.codex/sessions/2026/12/15/rollout-fixture.jsonl'), rows);
   scanCodex(path.join(home, '.codex'), ctx);
@@ -75,6 +82,9 @@ try {
     'claude:a', 'claude:b', 'claude:readme-skill', 'claude:tool-skill', 'claude:duplicate',
     'claude:head-skill', 'claude:tail-skill', 'claude:less-skill', 'claude:bat-skill', 'claude:nl-skill', 'claude:awk-skill',
     'codex:codex-abs', 'codex:codex-rel', 'codex:codex-a', 'codex:codex-b', 'codex:win-skill', 'codex:quoted-win', 'codex:type-skill',
+    'codex:environment-detection', 'codex:tdd', 'codex:verification-loop', 'codex:ponytail',
+    'codex:json-cmd', 'codex:unquoted-home',
+    'codex:js-newline', 'codex:js-backslash',
   ].sort();
   check(JSON.stringify(actual) === JSON.stringify(expected), 'only reader calls count skills, with all supported host shapes and duplicate handling', JSON.stringify({ actual, expected }));
   check(counts.filter(row => row.provider === 'codex' && row.name === 'codex-rel').length === 1, 'relative custom tool call counts once despite item_completed copy', JSON.stringify(counts));
