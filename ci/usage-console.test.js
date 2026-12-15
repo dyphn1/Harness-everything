@@ -623,6 +623,68 @@ function main() {
   const probeOut = node(PROBE, ['--host', 'claude', '--home', probeHome]);
   check(probeOut.status === 0 && !/ZQ/.test(probeOut.stdout) && /type = user|type = assistant|<key>/.test(probeOut.stdout), 'probe prints no data-derived keys, file names or one-off values', probeOut.stdout.split('\n').filter(l => /ZQ/.test(l)).join(' / '));
 
+  // Re-review of a3c0b72. Two machines with distinct OS ids that share a
+  // hostname and home share the old key: they stay two machines.
+  const writeSnaps = (dir, snaps) => {
+    fs.mkdirSync(path.join(dir, 'snapshots'), { recursive: true });
+    for (const sn of snaps) fs.writeFileSync(path.join(dir, 'snapshots', `${sn.device}.json`), JSON.stringify(sn));
+    const res = node(AGGREGATE, ['--in', dir, '--today', TODAY]);
+    return { res, summary: res.status === 0 ? JSON.parse(fs.readFileSync(path.join(dir, 'usage-summary.json'), 'utf8')) : null, md: res.status === 0 ? fs.readFileSync(path.join(dir, 'usage-report.md'), 'utf8') : '' };
+  };
+  const scanOn = (win) => ({ ...accSnap.sources, sessionScan: { enabled: true, state: 'complete', window: win, hosts: { claude: { state: 'ok', files: 1, errors: [], truncatedTails: 0, rowsRead: 1 } } } });
+  const fullWin = { from: '2026-11-15', to: TODAY };
+  const twinA = { ...accSnap, device: 'twin-a', hostKey: 'keyAAAAAAAAA', legacyHostKeys: ['sharedLLLLLL'], generatedAt: '2026-12-14T01:00:00.000Z', sources: scanOn(fullWin), skills: [{ date: TODAY, provider: 'claude', name: 'plan', via: 'tool', count: 2 }], mcp: [{ date: TODAY, provider: 'claude', server: 'gh', tool: 'pr', count: 1 }] };
+  const twinB = { ...twinA, device: 'twin-b', hostKey: 'keyBBBBBBBBB', generatedAt: '2026-12-14T02:00:00.000Z', skills: [{ date: TODAY, provider: 'claude', name: 'plan', via: 'tool', count: 3 }], mcp: [{ date: TODAY, provider: 'claude', server: 'gh', tool: 'pr', count: 4 }] };
+  const solo = writeSnaps(path.join(temp, 'twin-solo'), [twinA]).summary;
+  const twins = writeSnaps(path.join(temp, 'twins'), [twinA, twinB]);
+  const tw = twins.summary && twins.summary.windows['30d'];
+  check(twins.summary && twins.summary.devices.length === 2 && Math.abs(tw.totals.cost - 2 * solo.windows['30d'].totals.cost) < 2e-4 && tw.totals.calls === 2 * solo.windows['30d'].totals.calls,
+    'two machines with distinct ids and a shared old key stay two devices with an exact sum, even with no old snapshot', JSON.stringify(twins.summary && twins.summary.devices.map(d => d.device)));
+  check(tw && tw.skills.find(k => k.name === 'plan').count === 5 && tw.mcpTools.find(t => t.tool === 'pr').count === 5, 'each twin keeps its own skill and MCP counts');
+  const oldTwin = { ...accSnap, device: 'old-twin', hostKey: 'sharedLLLLLL', legacyHostKeys: undefined, generatedAt: '2026-12-13T00:00:00.000Z' };
+  const amb = writeSnaps(path.join(temp, 'twins-legacy'), [twinA, twinB, oldTwin]);
+  check(amb.summary && amb.summary.devices.map(d => d.device).sort().join() === 'twin-a,twin-b' && amb.summary.skipped.some(k => k.file === 'old-twin.json' && Array.isArray(k.unresolvedLegacy) && k.unresolvedLegacy.join() === 'twin-a,twin-b'),
+    'an old snapshot two machines could claim does not merge them and is reported unresolved', JSON.stringify(amb.summary && amb.summary.skipped));
+  check(Math.abs(amb.summary.windows['30d'].totals.cost - tw.totals.cost) < 1e-6 && /could have written: old-twin\.json \(twin-a or twin-b\)/.test(amb.md), 'the unresolved old snapshot is named in the report and adds nothing to the totals');
+  const uniq = writeSnaps(path.join(temp, 'twins-unique'), [twinA, { ...oldTwin, hostKey: 'sharedLLLLLL' }]);
+  check(uniq.summary && uniq.summary.devices.length === 1 && uniq.summary.devices[0].device === 'twin-a', 'an old snapshot with one claimant still joins that machine');
+  const { ownership } = require(COLLECT);
+  const legacyOnDisk = { hostKey: 'L', device: 'old' };
+  check(ownership([legacyOnDisk], 'A', 'L').owns(legacyOnDisk) && !ownership([legacyOnDisk, { hostKey: 'B', legacyHostKeys: ['L'] }], 'A', 'L').owns(legacyOnDisk)
+    && !ownership([{ hostKey: 'B', legacyHostKeys: ['L'] }], 'A', 'L').owns({ hostKey: 'B', legacyHostKeys: ['L'] }) && ownership([], 'A', 'L').owns({ hostKey: 'A', legacyHostKeys: ['L'] }),
+    'collect takes an old snapshot as its own only when no other machine also claims the old key');
+  // The label guard in collect: an old snapshot under this machine's old key, claimed by another machine, is not taken over.
+  const guardDir = path.join(temp, 'guard');
+  fs.mkdirSync(path.join(guardDir, 'snapshots'), { recursive: true });
+  fs.writeFileSync(path.join(guardDir, 'snapshots', 'shared.json'), JSON.stringify({ ...accSnap, device: 'shared', hostKey: legacyHostKey(accHome), legacyHostKeys: undefined }));
+  fs.writeFileSync(path.join(guardDir, 'snapshots', 'other.json'), JSON.stringify({ ...accSnap, device: 'other', hostKey: 'otherKEY0000', legacyHostKeys: [legacyHostKey(accHome)] }));
+  const guardRes = node(COLLECT, ['--home', accHome, '--out', guardDir, '--timezone', 'UTC', '--today', TODAY, '--device', 'shared', '--no-scan', '--codeburn-json', EXPORT]);
+  check(hostKey(accHome) === legacyHostKey(accHome) || (guardRes.status === 4 && /earlier version/.test(guardRes.stderr)), 'collect does not take over an old snapshot another machine also claims', `${guardRes.status} ${guardRes.stderr}`);
+
+  // A scan that reached only part of a window: its rows are counted and the report says so.
+  const shortScan = { ...accSnap, device: 'short-scan', hostKey: 'shortKEY0000', legacyHostKeys: [], sources: scanOn({ from: '2026-12-08', to: TODAY }), skills: [{ date: '2026-12-11', provider: 'claude', name: 'plan', via: 'tool', count: 7 }], mcp: [{ date: '2026-12-11', provider: 'claude', server: 'gh', tool: 'pr', count: 2 }] };
+  const ss = writeSnaps(path.join(temp, 'short-scan'), [shortScan]);
+  const ss30 = ss.summary.windows['30d'].coverage;
+  check(ss.summary.windows['30d'].skills[0].count === 7 && ss30.scanWindowPartial.some(p => p.device === 'short-scan' && p.coveredFrom === '2026-12-08') && !ss30.scanMissing.includes('short-scan') && !ss30.complete,
+    'a 7-day scan in the 30-day window keeps its counts and is listed as partly covered, not missing', JSON.stringify(ss30));
+  check(/skill and MCP counts include short-scan for 2026-12-08\.\.2026-12-14 only/.test(ss.md) && !/no skill or MCP counts from them/.test(ss.md.split('## 30d')[1] || ''), 'the report says which days the skill and MCP counts cover');
+  const offScan = writeSnaps(path.join(temp, 'off-scan'), [{ ...shortScan, device: 'off-scan', sources: { ...accSnap.sources, sessionScan: { enabled: false } }, skills: [], mcp: [] }]).summary;
+  check(offScan.windows['30d'].coverage.scanMissing.includes('off-scan') && offScan.windows['30d'].coverage.scanWindowPartial.length === 0, 'a disabled scan is still missing, not partly covered');
+
+  // Malformed rows and windows are left out and reported, never abort the report.
+  const malformed = { ...accSnap, device: 'malformed', hostKey: 'malfKEY00000', legacyHostKeys: [], models: [...accSnap.models, { date: TODAY, provider: 123, model: 'm', calls: 1, cost: 1 }, { date: TODAY, model: 'n', calls: 1, cost: 1 }, { date: 'yesterday', provider: 'claude', model: 'm', calls: 1, cost: 1 }] };
+  const otherDev = { ...accSnap, device: 'clean', hostKey: 'cleanKEY0000', legacyHostKeys: [], models: accSnap.models.map(m => ({ ...m, provider: 'codex' })) };
+  const mal = writeSnaps(path.join(temp, 'malformed'), [malformed, otherDev]);
+  const cleanOnly = writeSnaps(path.join(temp, 'malformed-ref'), [{ ...malformed, models: accSnap.models }, otherDev]).summary;
+  check(mal.res.status === 0 && mal.summary && Math.abs(mal.summary.windows['30d'].totals.cost - cleanOnly.windows['30d'].totals.cost) < 1e-6,
+    'malformed model rows beside normal same-day rows do not abort the report or change valid totals', mal.res.stderr);
+  check(mal.summary.windows['30d'].coverage.invalid.some(i => i.device === 'malformed' && i.rows === 3) && !mal.summary.windows['30d'].coverage.complete && /malformed snapshot data: 3 row\(s\) from malformed/.test(mal.md),
+    'dropped malformed rows are counted and stop the window claiming complete coverage', JSON.stringify(mal.summary.windows['30d'].coverage.invalid));
+  const badWin = writeSnaps(path.join(temp, 'bad-window'), [{ ...accSnap, device: 'bad-window', hostKey: 'badwKEY00000', legacyHostKeys: [], codeburnData: { ...accSnap.codeburnData, state: 'fresh', window: { from: 'x', to: TODAY } }, sources: scanOn({ from: TODAY, to: '2026-01-01' }) }]).summary;
+  const bw = badWin.windows['30d'].coverage;
+  check(bw.missing.includes('bad-window') && bw.scanMissing.includes('bad-window') && !bw.complete && badWin.windows['30d'].totals.calls === 0 && bw.invalid.some(i => i.windows.length === 2),
+    'an invalid token or scan window cannot claim coverage and adds nothing', JSON.stringify(bw));
+
   fs.rmSync(temp, { recursive: true, force: true });
   if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }
   console.log('\nAll usage console checks passed');

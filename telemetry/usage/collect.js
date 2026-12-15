@@ -389,8 +389,20 @@ function legacyHostKey(home) {
   return sha(`${os.hostname()}\u0000${home || os.homedir()}`, 12);
 }
 
-const sameMachine = (snap, keys) => Boolean(snap && snap.hostKey) && keys.includes(snap.hostKey);
 const machineKeys = home => [...new Set([hostKey(home), legacyHostKey(home)])];
+
+// Which snapshots in the folder are this machine's. Its own key always is. A
+// snapshot an earlier version wrote (no legacyHostKeys field) under this
+// machine's old key is too, unless another machine's snapshot also lists that
+// old key: two machines with one hostname and home (a restored image) share it,
+// and then nobody can tell whose the old snapshot was, so neither takes it.
+function ownership(snaps, mine, old) {
+  const contested = old !== mine && [].concat(snaps || []).some(p => p && Array.isArray(p.legacyHostKeys) && p.hostKey && p.hostKey !== mine
+    && (p.hostKey === old || p.legacyHostKeys.includes(old)));
+  const owns = p => Boolean(p && p.hostKey) && (p.hostKey === mine
+    || (old !== mine && p.hostKey === old && !Array.isArray(p.legacyHostKeys) && !contested));
+  return { owns, contested };
+}
 
 function defaultDevice() {
   const id = thisMachine();
@@ -506,17 +518,17 @@ function main() {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${device}.json`);
   const prior = readPrior(file);
-  const keys = machineKeys(args.home);
-  if (prior && prior.hostKey && !keys.includes(prior.hostKey) && !args.force) {
-    console.error(`device label "${device}" already belongs to another machine; pass a different --device, or --force to take it over`);
+  const all = fs.readdirSync(dir).filter(n => n.endsWith('.json')).map(name => (name === `${device}.json` ? prior : readPrior(path.join(dir, name))));
+  const { owns, contested } = ownership(all, hostKey(args.home), legacyHostKey(args.home));
+  if (prior && prior.hostKey && !owns(prior) && !args.force) {
+    const legacy = contested && !Array.isArray(prior.legacyHostKeys) && prior.hostKey === legacyHostKey(args.home);
+    console.error(legacy
+      ? `device label "${device}" holds a snapshot from an earlier version that another machine with the same hostname could also have written; pass a different --device, or --force if it is this machine's`
+      : `device label "${device}" already belongs to another machine; pass a different --device, or --force to take it over`);
     process.exit(4);
   }
   // Last good data may sit under an older label of this machine.
-  const priors = [];
-  for (const name of fs.readdirSync(dir).filter(n => n.endsWith('.json'))) {
-    const p = name === `${device}.json` ? prior : readPrior(path.join(dir, name));
-    if (sameMachine(p, keys)) priors.push(p);
-  }
+  const priors = all.filter(owns);
   const snapshot = collect(args, priors);
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 2)}\n`);
@@ -539,5 +551,5 @@ if (require.main === module) main();
 
 module.exports = {
   parseArgs, collect, summarizeCodeburn, scanSessions, reconcile, codeburnReport, priorGoodData, validateExport, dayIn,
-  hostKey, legacyHostKey, machineKeys, machineId, winQuote, codeburnRunner, isDay, SCHEMA,
+  hostKey, legacyHostKey, machineKeys, ownership, machineId, winQuote, codeburnRunner, isDay, SCHEMA,
 };

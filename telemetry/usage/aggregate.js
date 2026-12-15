@@ -63,24 +63,50 @@ function isTimezone(v) {
 // A snapshot is a file anyone with the folder can edit: labels must be the
 // collector's safe names, timezones real, and numbers finite and not negative.
 const SAFE_LABEL = /^[\w.:@/+-]{1,80}$/;
-const COUNT_FIELDS = ['calls', 'count', 'inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost'];
-function sanitizeRows(rows) {
-  if (!Array.isArray(rows)) return [];
-  return rows.filter(r => r && typeof r === 'object' && typeof r.date === 'string').map(r => {
-    const out = { ...r };
-    for (const k of Object.keys(out)) {
-      if (COUNT_FIELDS.includes(k)) { const n = Number(out[k]); out[k] = Number.isFinite(n) && n >= 0 ? n : 0; }
-      else if (k !== 'date' && typeof out[k] === 'string' && !SAFE_LABEL.test(out[k])) out[k] = 'other';
+const COUNT_FIELDS = ['calls', 'count', 'inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost', 'sessions'];
+// The name fields each kind of row must carry as strings. A row without them,
+// or without a real date, is dropped and counted, never guessed at.
+const REQUIRED = {
+  models: ['provider', 'model'], categories: ['provider', 'category'], sessions: [],
+  skills: ['provider', 'name'], mcp: ['provider', 'server', 'tool'], otherTools: ['provider', 'name'],
+};
+function sanitizeRows(rows, kind, bad) {
+  if (!Array.isArray(rows)) { if (rows !== undefined && rows !== null) bad.count++; return []; }
+  const out = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object' || Array.isArray(r) || !isDay(r.date) || REQUIRED[kind].some(f => typeof r[f] !== 'string' || !r[f])) { bad.count++; continue; }
+    const row = { ...r };
+    for (const k of Object.keys(row)) {
+      if (COUNT_FIELDS.includes(k)) { const n = Number(row[k]); row[k] = Number.isFinite(n) && n >= 0 ? n : 0; }
+      else if (k !== 'date' && typeof row[k] === 'string' && !SAFE_LABEL.test(row[k])) row[k] = 'other';
     }
-    return out;
-  });
+    out.push(row);
+  }
+  return out;
 }
+
+// A window a snapshot claims: two real days in order, or nothing.
+const isWindow = w => Boolean(w) && typeof w === 'object' && isDay(w.from) && isDay(w.to) && w.from <= w.to;
 
 function sanitize(snap) {
   const s = { ...snap };
+  const bad = { count: 0, windows: [] };
   if (s.timezone && !isTimezone(s.timezone)) s.timezone = 'unknown';
-  if (s.codeburnData && s.codeburnData.timezone && !isTimezone(s.codeburnData.timezone)) s.codeburnData = { ...s.codeburnData, timezone: 'unknown' };
-  for (const k of ['models', 'categories', 'sessions', 'skills', 'mcp', 'otherTools']) s[k] = sanitizeRows(s[k]);
+  if (s.codeburnData && typeof s.codeburnData === 'object') {
+    const d = { ...s.codeburnData };
+    if (d.timezone && !isTimezone(d.timezone)) d.timezone = 'unknown';
+    // Data that claims to be trusted but names no real window cannot be placed in
+    // any window, so it counts as no data rather than as complete coverage.
+    if ((d.state === 'fresh' || d.state === 'preserved') && !isWindow(d.window)) { bad.windows.push('token data'); d.state = 'invalid'; }
+    s.codeburnData = d;
+  }
+  const scan = s.sources && s.sources.sessionScan;
+  if (scan && scan.enabled === true && scan.window !== undefined && scan.window !== null && !isWindow(scan.window)) {
+    bad.windows.push('skill and MCP scan');
+    s.sources = { ...s.sources, sessionScan: { ...scan, enabled: true, state: 'invalid', window: null } };
+  }
+  for (const k of Object.keys(REQUIRED)) s[k] = sanitizeRows(s[k], k, bad);
+  s.invalid = { rows: bad.count, windows: bad.windows };
   return s;
 }
 
@@ -113,30 +139,43 @@ function loadSnapshots(dir) {
   // before): count it once, under its newest snapshot, or its usage would count
   // twice. Its token data is the newest trusted data among all its labels, so a
   // failed run under a new label never hides the last good data of an old one.
-  // A snapshot lists the keys earlier versions wrote for its machine
-  // (legacyHostKeys), so old and new snapshots of one machine join one group.
-  const parent = new Map();
-  const root = k => { while (parent.has(k) && parent.get(k) !== k) k = parent.get(k); return k; };
-  const join = (a, b) => { const ra = root(a); const rb = root(b); if (ra !== rb) parent.set(rb, ra); };
+  // Machines are grouped by hostKey alone. A snapshot an earlier version wrote
+  // (no legacyHostKeys field) is joined to the one machine whose snapshots list
+  // its key; two machines can list the same old key (same hostname and home,
+  // as on a restored image), and then the old snapshot is left out as
+  // unresolved rather than merging them or guessing which one it was.
+  const groups = new Map();
+  const add = (k, snap) => groups.set(k, (groups.get(k) || []).concat(snap));
+  const legacy = new Map();
   for (const snap of out) {
     if (!snap.hostKey) continue;
-    if (!parent.has(snap.hostKey)) parent.set(snap.hostKey, snap.hostKey);
-    for (const k of Array.isArray(snap.legacyHostKeys) ? snap.legacyHostKeys : []) {
-      if (typeof k !== 'string') continue;
-      if (!parent.has(k)) parent.set(k, k);
-      join(snap.hostKey, k);
+    if (Array.isArray(snap.legacyHostKeys)) add(snap.hostKey, snap);
+    else legacy.set(snap.hostKey, (legacy.get(snap.hostKey) || []).concat(snap));
+  }
+  const claimants = new Map();
+  for (const [key, group] of groups) {
+    for (const k of new Set([key, ...group.flatMap(g => g.legacyHostKeys.filter(x => typeof x === 'string'))])) {
+      claimants.set(k, (claimants.get(k) || new Set()).add(key));
     }
   }
-  const groups = new Map();
-  for (const snap of out) {
-    if (!snap.hostKey) continue;
-    const r = root(snap.hostKey);
-    groups.set(r, (groups.get(r) || []).concat(snap));
+  const unresolved = new Set();
+  for (const [key, olds] of legacy) {
+    const owners = [...(claimants.get(key) || [])];
+    if (owners.length === 1) { for (const snap of olds) add(owners[0], snap); continue; }
+    if (owners.length === 0) { for (const snap of olds) add(key, snap); continue; }
+    const labels = owners.map(o => groups.get(o).reduce((a, b) => (String(b.generatedAt) > String(a.generatedAt) ? b : a)).device).sort();
+    for (const snap of olds) {
+      unresolved.add(snap);
+      skipped.push({ file: `${snap.device}.json`, reason: `unresolved legacy snapshot: written by an earlier version and could belong to ${labels.join(' or ')}`, unresolvedLegacy: labels });
+    }
   }
+  const groupOf = new Map();
+  for (const group of groups.values()) for (const snap of group) groupOf.set(snap, group);
   const kept = [];
   for (const snap of out) {
     if (!snap.hostKey) { kept.push(snap); continue; }
-    const group = groups.get(root(snap.hostKey));
+    if (unresolved.has(snap)) continue;
+    const group = groupOf.get(snap);
     const newest = group.reduce((a, b) => (String(b.generatedAt) > String(a.generatedAt) ? b : a));
     if (snap !== newest) {
       skipped.push({ file: `${snap.device}.json`, reason: `same machine as newer snapshot ${newest.device}` });
@@ -229,6 +268,7 @@ function unsupportedMetrics(snapshots) {
 function scanInfo(s) {
   const sc = (s.sources && s.sources.sessionScan) || {};
   if (sc.enabled !== true) return { state: 'disabled', window: null, hosts: sc.hosts || {} };
+  if (sc.state === 'invalid') return { state: 'invalid', window: null, hosts: sc.hosts || {} };
   const state = sc.state === 'partial' ? 'partial' : 'complete';
   return { state, window: sc.window || s.window, hosts: sc.hosts || {} };
 }
@@ -258,15 +298,21 @@ function summarize(snapshots, today, top = 10) {
       // rows for coveredFrom..coveredTo only; the other days are missing, not zero.
       partial: snapshots.filter(s => { const win = data.get(s.device).window; return overlaps(win, from, today) && !covers(win, from, today); })
         .map(s => { const win = data.get(s.device).window; return { device: s.device, coveredFrom: win.from > from ? win.from : from, coveredTo: win.to < today ? win.to : today }; }),
-      // Skill and MCP scan was off or did not cover the whole window: no counts from these.
-      scanMissing: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'disabled' || !covers(sc.window, from, today); }).map(s => s.device),
+      // Skill and MCP scan was off, unusable, or did not reach this window at all: no counts from these.
+      scanMissing: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'disabled' || sc.state === 'invalid' || !overlaps(sc.window, from, today); }).map(s => s.device),
+      // Scan reached only part of the window: its counts for coveredFrom..coveredTo are
+      // included; the other days are missing, not zero.
+      scanWindowPartial: snapshots.filter(s => { const sc = scanInfo(s); return (sc.state === 'complete' || sc.state === 'partial') && overlaps(sc.window, from, today) && !covers(sc.window, from, today); })
+        .map(s => { const win = scanInfo(s).window; return { device: s.device, coveredFrom: win.from > from ? win.from : from, coveredTo: win.to < today ? win.to : today }; }),
       // Scan ran but some agent's data could not be read: counts may be low.
-      scanPartial: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'partial' && covers(sc.window, from, today); }).map(s => s.device),
+      scanPartial: snapshots.filter(s => { const sc = scanInfo(s); return sc.state === 'partial' && overlaps(sc.window, from, today); }).map(s => s.device),
+      // Rows or windows in a snapshot that were malformed and left out: its counts may be low.
+      invalid: snapshots.filter(s => s.invalid && (s.invalid.rows || s.invalid.windows.length)).map(s => ({ device: s.device, rows: s.invalid.rows, windows: s.invalid.windows })),
       // Metrics an agent's scanner cannot read yet (Antigravity MCP): not counted, not zero.
       // complete is about the supported metrics only.
       unsupported: unsupportedMetrics(snapshots),
     };
-    coverage.complete = coverage.missing.length === 0 && coverage.partial.length === 0 && coverage.scanMissing.length === 0 && coverage.scanPartial.length === 0;
+    coverage.complete = ['missing', 'partial', 'scanMissing', 'scanWindowPartial', 'scanPartial', 'invalid'].every(k => coverage[k].length === 0);
     const rawModels = group(inside('models'), r => ({ provider: r.provider, model: r.model }),
       ['calls', 'inputTokens', 'outputTokens', 'reasoningTokens', 'cacheWriteTokens', 'cacheReadTokens', 'cost']);
     // Totals come from unrounded sums, so they agree with the per-device rows.
@@ -325,6 +371,7 @@ function summarize(snapshots, today, top = 10) {
         codeburn: cb.ok === true && d.state === 'fresh',
         codeburnStatus: cb.status || (cb.ok ? 'ok' : 'missing'),
         codeburnError: cb.error || (s.sources && s.sources.codeburn ? null : 'missing'),
+        invalid: s.invalid || { rows: 0, windows: [] },
         data: {
           state: d.state, asOf: d.asOf || null, window: d.window || null,
           timezone: d.timezone || null, timezoneMismatch: Boolean(d.timezoneMismatch), from: d.from || null,
@@ -387,6 +434,10 @@ function notes(summary) {
   if (summary.todaySource === 'override') out.push(`Historical view: windows end on ${summary.today}, not today.`);
   const sameMachine = (summary.skipped || []).filter(k => /^same machine as/.test(k.reason));
   if (sameMachine.length) out.push(`Left out older snapshots of a machine that changed its device label: ${sameMachine.map(k => k.file).join(', ')}. Delete them once the new label is in use.`);
+  const invalid = summary.devices.filter(d => d.invalid && (d.invalid.rows || (d.invalid.windows || []).length));
+  if (invalid.length) out.push(`Left out malformed snapshot data: ${invalid.map(d => [d.invalid.rows ? `${d.invalid.rows} row(s)` : '', ...(d.invalid.windows || []).map(w => `${w} window`)].filter(Boolean).join(' and ') + ` from ${d.device}`).join('; ')}; counts from them may be low.`);
+  const legacy = (summary.skipped || []).filter(k => k.unresolvedLegacy);
+  if (legacy.length) out.push(`Left out snapshots from an earlier version that more than one machine could have written: ${legacy.map(k => `${k.file} (${k.unresolvedLegacy.join(' or ')})`).join(', ')}. Delete each, or keep it only on the machine it came from, so it is not counted twice or under the wrong machine.`);
   if (summary.experimentalSkills) out.push('Antigravity skill counts are experimental until checked against real transcripts.');
   return out;
 }
@@ -402,7 +453,9 @@ function renderMarkdown(summary) {
     out.push(`## ${label} (${w.from}..${w.to})`, '');
     if (w.coverage.missing.length) out.push(`> Incomplete: no trusted token data in this window from ${w.coverage.missing.join(', ')}; totals leave them out (missing, not zero).`, '');
     if ((w.coverage.partial || []).length) out.push(`> Partly covered: totals include ${w.coverage.partial.map(p => `${p.device} for ${p.coveredFrom}..${p.coveredTo} only`).join(', ')}; their other days are missing, not zero.`, '');
-    if (w.coverage.scanMissing.length) out.push(`> Incomplete: skill and MCP scan was off or does not cover the whole window for ${w.coverage.scanMissing.join(', ')}; no skill or MCP counts from them.`, '');
+    if (w.coverage.scanMissing.length) out.push(`> Incomplete: skill and MCP scan was off or does not reach this window for ${w.coverage.scanMissing.join(', ')}; no skill or MCP counts from them.`, '');
+    if ((w.coverage.scanWindowPartial || []).length) out.push(`> Partly covered: skill and MCP counts include ${w.coverage.scanWindowPartial.map(p => `${p.device} for ${p.coveredFrom}..${p.coveredTo} only`).join(', ')}; their other days are missing, not zero.`, '');
+    if ((w.coverage.invalid || []).length) out.push(`> Incomplete: malformed data left out from ${w.coverage.invalid.map(i => i.device).join(', ')}; counts may be low.`, '');
     if (w.coverage.scanPartial.length) out.push(`> Partial: some agents' sessions could not be read on ${w.coverage.scanPartial.join(', ')}; skill and MCP counts may be low.`, '');
     out.push(`Total ${usd(w.totals.cost)} over ${num(w.totals.calls)} calls; input (all) ${num(w.totals.inputAll)}, output ${num(w.totals.outputTokens)} tokens.`, '');
     out.push('### Models', '', table(['Provider', 'Model', 'Calls', 'Input (all)', 'Output', 'Cost', 'Share'],
