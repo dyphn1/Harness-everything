@@ -60,7 +60,7 @@ npm run usage:report               # writes usage-report.md, usage-summary.json 
 | `--today YYYY-MM-DD` | collect | Last day of the window instead of today (for tests and back-fills) |
 | `--no-html` | aggregate | Skip `usage-dashboard.html` |
 | `--today YYYY-MM-DD` | aggregate | Anchor for today / 7d / 30d, shown as a historical view; default the current date in the snapshots' timezone |
-| `--top N` | aggregate | Rows in each top list (skills, MCP tools, other tools), 1..1000, default 10 |
+| `--top N` | aggregate | Rows in each top list (skills, MCP tools, other tools), 1..1000, default 50 |
 
 Environment: `HARNESS_USAGE_DIR` (folder), `HARNESS_USAGE_DEVICE` (label), `HARNESS_CODEBURN` (same as `--codeburn`), `CODEX_HOME`, `OPENCODE_DATA_DIR`, `OPENCODE_CONFIG_DIR` (where those agents keep their data). A bad date, an unknown timezone or an option without a value exits 2.
 

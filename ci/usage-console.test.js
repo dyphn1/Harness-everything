@@ -625,16 +625,21 @@ function main() {
 
   // Re-review of a3c0b72. Two machines with distinct OS ids that share a
   // hostname and home share the old key: they stay two machines.
-  const writeSnaps = (dir, snaps) => {
+  const writeSnaps = (dir, snaps, aggregateArgs = []) => {
     fs.mkdirSync(path.join(dir, 'snapshots'), { recursive: true });
     for (const sn of snaps) fs.writeFileSync(path.join(dir, 'snapshots', `${sn.device}.json`), JSON.stringify(sn));
-    const res = node(AGGREGATE, ['--in', dir, '--today', TODAY]);
+    const res = node(AGGREGATE, ['--in', dir, '--today', TODAY, ...aggregateArgs]);
     return { res, summary: res.status === 0 ? JSON.parse(fs.readFileSync(path.join(dir, 'usage-summary.json'), 'utf8')) : null, md: res.status === 0 ? fs.readFileSync(path.join(dir, 'usage-report.md'), 'utf8') : '' };
   };
   const scanOn = (win) => ({ ...accSnap.sources, sessionScan: { enabled: true, state: 'complete', window: win, hosts: { claude: { state: 'ok', files: 1, errors: [], truncatedTails: 0, rowsRead: 1 } } } });
   const fullWin = { from: '2026-11-15', to: TODAY };
   const twinA = { ...accSnap, device: 'twin-a', hostKey: 'keyAAAAAAAAA', legacyHostKeys: ['sharedLLLLLL'], generatedAt: '2026-12-14T01:00:00.000Z', sources: scanOn(fullWin), skills: [{ date: TODAY, provider: 'claude', name: 'plan', via: 'tool', count: 2 }], mcp: [{ date: TODAY, provider: 'claude', server: 'gh', tool: 'pr', count: 1 }] };
   const twinB = { ...twinA, device: 'twin-b', hostKey: 'keyBBBBBBBBB', generatedAt: '2026-12-14T02:00:00.000Z', skills: [{ date: TODAY, provider: 'claude', name: 'plan', via: 'tool', count: 3 }], mcp: [{ date: TODAY, provider: 'claude', server: 'gh', tool: 'pr', count: 4 }] };
+  const manySkills = { ...twinA, device: 'many-skills', skills: Array.from({ length: 12 }, (_, i) => ({ date: TODAY, provider: 'claude', name: `skill-${i + 1}`, via: 'tool', count: 12 - i })) };
+  const topDefault = writeSnaps(path.join(temp, 'top-default'), [manySkills]);
+  check(topDefault.summary.windows['30d'].skills.length === 12, 'aggregate default keeps all 12 distinct skills', String(topDefault.summary.windows['30d'].skills.length));
+  const topThree = writeSnaps(path.join(temp, 'top-three'), [manySkills], ['--top', '3']);
+  check(topThree.summary.windows['30d'].skills.length === 3, '--top 3 still limits the skill list to 3');
   const solo = writeSnaps(path.join(temp, 'twin-solo'), [twinA]).summary;
   const twins = writeSnaps(path.join(temp, 'twins'), [twinA, twinB]);
   const tw = twins.summary && twins.summary.windows['30d'];

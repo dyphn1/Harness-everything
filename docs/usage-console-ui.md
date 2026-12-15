@@ -31,8 +31,8 @@ flowchart TB
   T["Daily cost by agent, 30 days (stacked bars, fixed agent colors)"]
   G1["Cost by model (bar color = agent)"]
   G2["Where the spend went (task category)"]
-  G3["Skills, top 10"]
-  G4["MCP tools, top 10"]
+  G3["Skills, top 50"]
+  G4["MCP tools, top 50"]
   D["Devices table"]
   H --> W --> K --> T --> G1 & G2
   G1 --> G3
@@ -166,7 +166,7 @@ Design a desktop web dashboard called "Agent usage" for one developer who uses f
 Top bar: title, "N devices · data up to <date>", and a segmented control Today / 7 days / 30 days (7 days selected).
 Row of four KPI tiles: Cost (USD), Calls, Input tokens (incl. cache), Output tokens.
 Full-width card: "Daily cost by agent", 30 thin stacked bars, one fixed color per agent (Claude blue #257de0, Codex orange #f47230, OpenCode green #00b894, Antigravity amber #f2a600), legend above, y-axis in dollars, hover tooltip listing each agent's cost and calls.
-Two-column grid of cards with horizontal bar lists (top 10, value label at bar end, "Table view" toggle under each):
+Two-column grid of cards with horizontal bar lists (top 50, value label at bar end, "Table view" toggle under each):
 - "Cost by model" (bar color = agent),
 - "Where the spend went" (task categories such as coding, debugging, exploration),
 - "Skills" (uses per skill),

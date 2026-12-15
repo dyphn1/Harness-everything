@@ -310,8 +310,8 @@ ${tile('Cost (USD)', dash(f && usd(f.cost)))}${tile('Calls', dash(f && num(f.cal
 <div class="tables">
 <section class="card table-card"><h2>Models</h2>${rows(['Agent', 'Model', 'Calls', 'Input (all)', 'Output', 'Cost'], model.models, [0, 0, 1, 1, 1, 1], m => [m.provider, m.model, num(m.calls), num(m.inputAll), num(m.outputTokens), usd(m.cost)])}</section>
 <section class="card table-card"><h2>Where the spend went</h2><div class="sub">codeburn task category</div>${rows(['Category', 'Calls', 'Cost', 'Share'], model.categories, [0, 1, 1, 1], c => [c.category, num(c.calls), usd(c.cost), `${c.costShare}%`])}</section>
-<section class="card table-card"><h2>Skills</h2><div class="sub">Top list${model.experimentalSkills ? '; Antigravity counts are experimental' : ''}</div>${rows(['Skill', 'Uses', 'Experimental'], model.skills, [0, 1, 1], k => [k.name, num(k.count), k.experimental ? num(k.experimental) : ''])}</section>
-<section class="card table-card"><h2>MCP tools</h2><div class="sub">Top list</div>${rows(['Server', 'Tool', 'Calls'], model.mcpTools, [0, 0, 1], t => [t.server, t.tool, num(t.count)])}</section>
+<section class="card table-card"><h2>Skills</h2><div class="sub">Top 50 by uses in this window${model.experimentalSkills ? '; Antigravity counts are experimental' : ''}</div>${rows(['Skill', 'Uses', 'Experimental'], model.skills, [0, 1, 1], k => [k.name, num(k.count), k.experimental ? num(k.experimental) : ''])}</section>
+<section class="card table-card"><h2>MCP tools</h2><div class="sub">Top 50 by calls in this window</div>${rows(['Server', 'Tool', 'Calls'], model.mcpTools, [0, 0, 1], t => [t.server, t.tool, num(t.count)])}</section>
 </div>
 <div class="tables"><section class="card table-card devices"><h2>Devices</h2>${rows(['Device', 'Snapshot', 'Timezone', 'Last codeburn run', 'Token data', 'Skill/MCP scan', 'Stale'], model.devices, [0, 0, 0, 0, 0, 0, 0],
     d => [d.device, String(d.snapshotAt).replace('T', ' ').slice(0, 16), d.timezone, d.codeburnStatus, dataLabel(d.data), d.scan ? d.scan.state : 'unknown', d.staleAtReport ? 'yes' : 'no'])}</section>
