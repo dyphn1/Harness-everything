@@ -714,6 +714,13 @@ function main() {
   check(relClean.windows['30d'].coverage.invalid.length === 0, 'a clean relabel reports no malformed data');
 
   fs.rmSync(temp, { recursive: true, force: true });
+
+  // Console shell (#678) and usage adapter (#679) run in their own file.
+  const shell = spawnSync(process.execPath, [path.join(ROOT, 'ci/usage-console-shell.test.js')], { encoding: 'utf8' });
+  process.stdout.write(shell.stdout || '');
+  process.stderr.write(shell.stderr || '');
+  check(shell.status === 0, 'console shell and usage adapter checks pass (ci/usage-console-shell.test.js)');
+
   if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }
   console.log('\nAll usage console checks passed');
 }

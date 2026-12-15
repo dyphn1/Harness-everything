@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+'use strict';
+
+// Console shell (#678) and read-only usage adapter (#679): the adapter shows the
+// same totals as usage:report, keeps gaps visible, and the loopback shell serves
+// it with links out to AgentsView, working whether AgentsView answers or not.
+// Run by ci/usage-console.test.js, so `npm run test:usage` covers it.
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const COLLECT = path.join(ROOT, 'telemetry/usage/collect.js');
+const AGGREGATE = path.join(ROOT, 'telemetry/usage/aggregate.js');
+const CONSOLE = path.join(ROOT, 'telemetry/usage/console.js');
+const EXPORT = path.join(ROOT, 'ci/fixtures/676-usage-console/codeburn-export.json');
+const TODAY = '2026-12-14';
+
+const adapter = require('../telemetry/usage/console-adapter');
+const shell = require('../telemetry/usage/console');
+
+let failed = 0;
+function check(condition, message, detail = '') {
+  if (condition) console.log(`  PASS ${message}`);
+  else { console.error(`  FAIL ${message}${detail ? ` (${detail})` : ''}`); failed++; }
+}
+const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '', OPENCODE_DATA_DIR: '', OPENCODE_CONFIG_DIR: '' } });
+
+function get(port, pathname, { method = 'GET', host } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: pathname, method, headers: { host: host || `127.0.0.1:${port}` } }, res => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', c => { body += c; });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
+const close = server => new Promise(resolve => server.close(resolve));
+const write = (file, body) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body)); return file; };
+
+async function main() {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-console-shell-'));
+  const usage = path.join(temp, 'usage');
+  const base = ['--home', path.join(temp, 'home-a'), '--out', usage, '--today', TODAY, '--timezone', 'UTC'];
+  node(COLLECT, [...base, '--device', 'laptop-a', '--codeburn-json', EXPORT, '--no-scan']);
+  node(COLLECT, [...base.map(x => (x.endsWith('home-a') ? path.join(temp, 'home-b') : x)), '--device', 'desktop-b', '--codeburn', path.join(temp, 'no-such-codeburn'), '--no-scan']);
+  const agg = node(AGGREGATE, ['--in', usage, '--today', TODAY]);
+  check(agg.status === 0, 'fixture summary built by usage:report', agg.stderr);
+  const summaryFile = path.join(usage, 'usage-summary.json');
+  const dashFile = path.join(usage, 'usage-dashboard.html');
+  const summary = JSON.parse(fs.readFileSync(summaryFile, 'utf8'));
+
+  // #679 acceptance: identical totals to usage:report, no double counting, provenance kept.
+  const src = adapter.loadSummary(summaryFile);
+  const fromHtml = adapter.loadSummary(dashFile);
+  check(src.status === 'ok' && fromHtml.status === 'ok', 'adapter reads usage-summary.json and the dashboard\'s embedded copy', `${src.status} ${fromHtml.status} ${src.problems}`);
+  for (const w of adapter.WINDOW_KEYS) {
+    const m = adapter.buildConsoleModel(src.summary, { window: w });
+    const h = adapter.buildConsoleModel(fromHtml.summary, { window: w });
+    check(JSON.stringify(m.figures) === JSON.stringify(summary.windows[w].totals) && JSON.stringify(h.figures) === JSON.stringify(m.figures),
+      `${w}: console totals equal the report totals`, JSON.stringify({ m: m.figures, r: summary.windows[w].totals }));
+    const modelSum = m.models.reduce((n, r) => n + r.calls, 0);
+    check(modelSum === m.figures.calls, `${w}: model rows add up to the total, nothing counted twice`);
+  }
+  const m7 = adapter.buildConsoleModel(src.summary, { window: '7d', now: Date.parse('2026-12-14T12:00:00Z') });
+  check(m7.source.id === 'harness-usage' && /codeburn/.test(m7.source.basis) && m7.source.schema === 'harness.usage.summary.v1', 'the model names its source and schema');
+  check(m7.state === 'incomplete' && m7.gaps.some(g => g.kind === 'missing' && g.devices.includes('desktop-b')), 'a device without trusted data is a visible gap, not zero');
+  check(m7.capabilities.customRange === false && m7.capabilities.sessionDrilldown === false && m7.capabilities.perModelDaily === false, 'unsupported filters are declared off');
+  check(adapter.buildConsoleModel(src.summary, { window: 'custom' }).window.key === '7d', 'an unknown window falls back to 7d in the adapter');
+  check(m7.source.historical === true, 'an --today summary is marked historical');
+
+  // States: missing, unreadable, schema mismatch, invalid, no data, stale, preserved, timezone, unsupported.
+  check(adapter.loadSummary(path.join(temp, 'nope.json')).status === 'missing', 'missing file is reported as missing');
+  check(adapter.loadSummary(write(path.join(temp, 'broken.json'), '{"schema":')).status === 'not-json', 'broken JSON is reported');
+  check(adapter.loadSummary(write(path.join(temp, 'v9.json'), { ...summary, schema: 'harness.usage.summary.v9' })).status === 'schema-mismatch', 'another schema is refused');
+  check(adapter.loadSummary(write(path.join(temp, 'plain.html'), '<html></html>')).status === 'no-embedded-data', 'an html file without embedded data is reported');
+  const broken = JSON.parse(JSON.stringify(summary));
+  delete broken.windows['30d'].coverage;
+  broken.windows.today.totals.cost = 'free';
+  const inv = adapter.loadSummary(write(path.join(temp, 'invalid.json'), broken));
+  check(inv.status === 'invalid' && inv.problems.includes('windows.30d.coverage') && inv.problems.includes('windows.today.totals'), 'missing or mistyped fields are listed', JSON.stringify(inv.problems));
+  const allMissing = JSON.parse(JSON.stringify(summary));
+  allMissing.windows.today.coverage.missing = allMissing.devices.map(d => d.device);
+  const nd = adapter.buildConsoleModel(allMissing, { window: 'today' });
+  check(nd.state === 'no-data' && nd.figures === null, 'no trusted data in a window gives no figures, not $0.00');
+  check(adapter.buildConsoleModel(summary, { window: '7d', now: Date.parse(summary.generatedAt) + 40 * 3600e3 }).source.stale === true
+    && adapter.buildConsoleModel(summary, { window: '7d', now: Date.parse(summary.generatedAt) + 3600e3 }).source.stale === false, 'a summary older than 36h is marked stale');
+  const odd = JSON.parse(JSON.stringify(summary));
+  odd.devices[0].data = { ...odd.devices[0].data, state: 'preserved', timezoneMismatch: true, timezone: 'Asia/Taipei', asOf: '2026-12-10T00:00:00.000Z' };
+  odd.windows['7d'].coverage.unsupported = [{ device: 'laptop-a', host: 'antigravity', metric: 'mcp' }];
+  const om = adapter.buildConsoleModel(odd, { window: '7d', displayTimezone: 'UTC' });
+  check(om.unsupported.length === 1 && /not counted yet, not zero/.test(om.unsupported[0].text), 'unsupported Antigravity MCP is shown as not counted');
+  check(om.dates.aligned === false && /another timezone/.test(om.dates.reason), 'kept data in another timezone stops date hand-over');
+  check(adapter.dateAlignment(summary, 'UTC').aligned === true && adapter.dateAlignment(summary, 'Asia/Taipei').aligned === false
+    && adapter.dateAlignment({ ...summary, mixedTimezones: true, timezones: ['UTC', 'Asia/Taipei'] }, 'UTC').aligned === false, 'dates align only when both sides cut days in one timezone');
+
+  // #678 shell: options and route templates.
+  const bad = [['--agentsview', 'http://example.com:8080'], ['--agentsview', 'file:///tmp/x'], ['--agentsview', 'http://u:p@127.0.0.1:1'], ['--port', '70000'], ['--timezone', 'Mars/Base'], ['--agentsview-routes', 'x.json'], ['--summary']];
+  for (const args of bad) check(node(CONSOLE, args).status === 2, `console refuses ${args.join(' ')}`);
+  for (const [routes, what] of [[{ routes: { usage: 'https://evil.test/' } }, 'absolute URL'], [{ routes: { usage: '//evil.test/' } }, 'protocol-relative URL'], [{ routes: { usage: '/u?x={token}' } }, 'unknown placeholder'], [{ routes: { shell: '/x' } }, 'unknown section'], [{ routes: { usage: '/javascript:alert(1)' } }, 'scheme-like path']]) { // portability-lint: allow HTTP paths and HTML, not file names
+    let threw = false;
+    try { shell.validateRoutes(routes); } catch (_) { threw = true; }
+    check(threw, `route template rejected: ${what}`);
+  }
+  check(shell.isLoopbackHost('127.0.0.1') && shell.isLoopbackHost('[::1]') && shell.isLoopbackHost('localhost') && !shell.isLoopbackHost('127.0.0.1.evil.test') && !shell.isLoopbackHost('0.0.0.0'), 'only loopback hosts count as local');
+  const av = { base: shell.parseAgentsViewUrl('http://127.0.0.1:9/av'), ...shell.validateRoutes({ agentsviewVersion: '0.51.0', routes: { usage: '/usage?from={from}&to={to}', sessions: '/sessions' } }) }; // portability-lint: allow HTTP paths and HTML, not file names
+  const aligned = adapter.buildConsoleModel(summary, { window: '7d', displayTimezone: 'UTC' });
+  const linkA = shell.agentsViewLink(av, 'usage', aligned);
+  check(linkA.href === `http://127.0.0.1:9/av/usage?from=${aligned.window.from}&to=${aligned.window.to}` && linkA.datesPassed, 'aligned dates are passed under the base path', linkA.href);
+  const linkB = shell.agentsViewLink(av, 'usage', adapter.buildConsoleModel(summary, { window: '7d', displayTimezone: 'Asia/Taipei' }));
+  check(linkB.href === 'http://127.0.0.1:9/av/usage' && !linkB.datesPassed, 'misaligned dates are dropped from the link', linkB.href);
+  check(shell.agentsViewLink(av, 'activity', aligned).href === null, 'a section without a route gets no invented link');
+
+  // Shell server: navigation, headers, disconnected and connected AgentsView.
+  const deadPort = await (async () => { const s = http.createServer(); const p = await listen(s); await close(s); return p; })();
+  const offline = shell.createConsoleServer(shell.resolveConfig({ summary: summaryFile, port: 0, timezone: 'UTC', agentsview: `http://127.0.0.1:${deadPort}`, routesFile: write(path.join(temp, 'routes.json'), { agentsviewVersion: '0.51.0', verified: false, routes: { sessions: '/sessions' } }) }));
+  const port = await listen(offline);
+  const root = await get(port, '/');
+  check(root.status === 302 && root.headers.location === '/usage?window=7d', '/ redirects to the 7-day usage view'); // portability-lint: allow HTTP paths and HTML, not file names
+  for (const w of adapter.WINDOW_KEYS) {
+    const r = await get(port, `/usage?window=${w}`); // portability-lint: allow HTTP paths and HTML, not file names
+    const t = summary.windows[w].totals;
+    check(r.status === 200 && r.body.includes(`$${t.cost.toFixed(2)}`) && r.body.includes(Number(t.calls).toLocaleString('en-US')), `/usage?window=${w} shows the report totals (direct URL)`);
+    check(r.body.includes(`href="/agentsview?window=${w}"`), `${w}: the AgentsView tab keeps the window`); // portability-lint: allow HTTP paths and HTML, not file names
+  }
+  const u7 = await get(port, '/usage?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(/Source: Harness usage report/.test(u7.body) && /never added to it/.test(u7.body), 'the panel names its source and says it is not summed with AgentsView');
+  check(/desktop-b/.test(u7.body) && /left out, not zero/.test(u7.body), 'the panel shows the missing device');
+  check(/historical view/.test(u7.body), 'the panel shows the historical view');
+  check(u7.headers['content-security-policy'] === shell.CSP && /default-src 'none'/.test(shell.CSP) && !/script-src/.test(shell.CSP) && u7.headers['x-frame-options'] === 'DENY' && u7.headers['cache-control'] === 'no-store', 'shell pages carry a no-script CSP and no framing');
+  check(!/<script/i.test(u7.body) && !/(src|href)\s*=\s*["']?(https?:)?\/\//i.test(u7.body), 'the usage panel has no scripts and no off-machine references');
+  check((await get(port, '/usage?window=90d')).status === 400, 'an unsupported window is refused, not guessed'); // portability-lint: allow HTTP paths and HTML, not file names
+  const avPage = await get(port, '/agentsview?window=30d'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(avPage.status === 200 && /Disconnected/.test(avPage.body) && /not reachable/.test(avPage.body), 'AgentsView down: the shell says so and still answers');
+  check(avPage.body.includes(`href="http://127.0.0.1:${deadPort}/sessions"`) && /Usage: deep link not set/.test(avPage.body) && /not yet checked/.test(avPage.body), 'configured links are external, missing ones are not invented, unchecked routes are flagged'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(/rel="noopener noreferrer"/.test(avPage.body) && /target="_blank"/.test(avPage.body), 'AgentsView opens in its own tab without a referrer');
+  const health = JSON.parse((await get(port, '/healthz')).body);
+  check(health.summary === 'ok' && health.agentsview === 'unreachable', 'health reports summary and AgentsView state', JSON.stringify(health));
+  const dash = await get(port, '/dashboard');
+  check(dash.status === 200 && dash.body.includes('id="usage-data"') && /default-src 'none'/.test(dash.headers['content-security-policy']), 'the offline dashboard is served from the same summary');
+  check((await get(port, '/usage', { method: 'POST' })).status === 405 && (await get(port, '/usage', { method: 'DELETE' })).headers.allow === 'GET, HEAD', 'the shell is read-only');
+  check((await get(port, '/usage', { host: `evil.test:${port}` })).status === 421 && (await get(port, '/usage', { host: 'localhost:1' })).status === 421, 'foreign Host headers are refused');
+  check((await get(port, '/usage', { host: `localhost:${port}` })).status === 200, 'localhost is accepted');
+  const head = await get(port, '/usage?window=7d', { method: 'HEAD' }); // portability-lint: allow HTTP paths and HTML, not file names
+  check(head.status === 200 && head.body === '', 'HEAD answers without a body');
+  check((await get(port, '/nope')).status === 404, 'unknown paths are 404');
+  await close(offline);
+
+  // Source unavailable: the shell keeps working and shows no figures.
+  const noSrc = shell.createConsoleServer(shell.resolveConfig({ summary: path.join(temp, 'missing.json'), port: 0, timezone: 'UTC' }));
+  const p2 = await listen(noSrc);
+  const empty = await get(p2, '/usage?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(empty.status === 200 && /No usage summary yet/.test(empty.body) && !/\$0\.00/.test(empty.body), 'a missing summary is explained, never shown as $0.00');
+  const noAv = await get(p2, '/agentsview');
+  check(noAv.status === 200 && /not configured/.test(noAv.body), 'AgentsView not configured is explained');
+  check((await get(p2, '/dashboard')).status === 404, 'no dashboard without a summary');
+  const badSchema = shell.createConsoleServer(shell.resolveConfig({ summary: path.join(temp, 'v9.json'), port: 0, timezone: 'UTC' }));
+  const p3 = await listen(badSchema);
+  check(/format this console does not support/.test((await get(p3, '/usage')).body), 'a schema mismatch is explained on the page');
+  await close(noSrc);
+  await close(badSchema);
+
+  // AgentsView answering: reachable, dates handed over in the same timezone.
+  const fake = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<html></html>'); });
+  const fakePort = await listen(fake);
+  const online = shell.createConsoleServer(shell.resolveConfig({ summary: summaryFile, port: 0, timezone: 'UTC', agentsview: `http://localhost:${fakePort}/`, routesFile: write(path.join(temp, 'routes2.json'), { verified: true, routes: { usage: '/usage?from={from}&to={to}' } }) })); // portability-lint: allow HTTP paths and HTML, not file names
+  const p4 = await listen(online);
+  const on = await get(p4, '/agentsview?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(/answering at/.test(on.body) && !/Disconnected/.test(on.body) && on.body.includes(`/usage?from=${summary.windows['7d'].from}&amp;to=${summary.windows['7d'].to}`) && /handed over as UTC days/.test(on.body), 'AgentsView up: reachable, with the window\'s dates in its link'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(JSON.parse((await get(p4, '/healthz')).body).agentsview === 'reachable', 'health reports AgentsView reachable');
+  await close(online);
+  await close(fake);
+
+  // The CLI starts, prints its loopback URL and stops on SIGTERM.
+  const cli = await new Promise(resolve => {
+    const { spawn } = require('child_process');
+    const child = spawn(process.execPath, [CONSOLE, '--summary', summaryFile, '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    const timer = setTimeout(() => child.kill('SIGKILL'), 10000);
+    child.stdout.on('data', d => { out += d; if (/http:\/\/127\.0\.0\.1:\d+\//.test(out)) child.kill('SIGTERM'); });
+    child.on('exit', code => { clearTimeout(timer); resolve({ code, out }); });
+  });
+  check(/http:\/\/127\.0\.0\.1:\d+\/usage\?window=7d/.test(cli.out) && /read-only/.test(cli.out), 'the CLI listens on 127.0.0.1 and says it is read-only', cli.out);
+
+  fs.rmSync(temp, { recursive: true, force: true });
+  if (failed) { console.error(`\n${failed} console shell check(s) failed`); process.exit(1); }
+  console.log('\nAll console shell checks passed');
+}
+
+main().catch(err => { console.error(err); process.exit(1); });

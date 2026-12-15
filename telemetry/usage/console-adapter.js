@@ -1,0 +1,206 @@
+'use strict';
+
+/**
+ * Read-only adapter from harness.usage.summary.v1 to the operations console (#679).
+ *
+ * The usage summary written by aggregate.js is the only Harness reporting source:
+ * this file never parses agent sessions, never writes anything and never joins
+ * AgentsView data. It loads usage-summary.json (or the copy embedded in
+ * usage-dashboard.html), checks it against the fields the console relies on, and
+ * turns one window into a view model that keeps provenance, coverage gaps and
+ * unsupported metrics visible instead of showing them as zero.
+ *
+ *   const { loadSummary, buildConsoleModel } = require('./console-adapter');
+ *   const src = loadSummary('/path/usage-summary.json');
+ *   if (src.status === 'ok') buildConsoleModel(src.summary, { window: '7d' });
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { notes } = require('./aggregate');
+
+const SUPPORTED_SCHEMA = 'harness.usage.summary.v1';
+const WINDOW_KEYS = ['today', '7d', '30d'];
+const WINDOW_LABELS = { today: 'Today', '7d': '7 days', '30d': '30 days' };
+const MAX_BYTES = 64 * 1024 * 1024;
+const STALE_HOURS = 36;
+
+// Where the figures come from. AgentsView has its own usage report and pricing:
+// the console labels both and never adds one to the other.
+const SOURCE = Object.freeze({
+  id: 'harness-usage',
+  label: 'Harness usage report',
+  basis: 'codeburn export per device + Harness skill/MCP session scan, merged by telemetry/usage/aggregate.js',
+  schema: SUPPORTED_SCHEMA,
+});
+
+// What the summary can answer. Filters it cannot answer stay disabled in the UI.
+const CAPABILITIES = Object.freeze({
+  windows: WINDOW_KEYS,
+  customRange: false,
+  perProviderDaily: true, // daily[] holds 30 days per agent, cost and calls only
+  perModelDaily: false,
+  perDeviceDaily: false,
+  perSkillDaily: false,
+  topN: true, // skills, MCP tools and other tools are top-N lists, not full lists
+  sessionDrilldown: false, // sessions live in AgentsView
+});
+
+const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+const isStr = v => typeof v === 'string';
+const isDay = v => isStr(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+function extractEmbedded(html) {
+  const m = /<script type="application\/json" id="usage-data">([\s\S]*?)<\/script>/.exec(html);
+  return m ? m[1] : null;
+}
+
+/**
+ * Loads a summary file. Never throws: the status says what went wrong.
+ * status: ok | missing | unreadable | not-json | no-embedded-data | schema-mismatch | invalid
+ */
+function loadSummary(file) {
+  const out = { file, status: 'ok', summary: null, error: null, problems: [] };
+  let text;
+  try {
+    const st = fs.statSync(file);
+    if (!st.isFile()) return { ...out, status: 'unreadable', error: 'not a file' };
+    if (st.size > MAX_BYTES) return { ...out, status: 'unreadable', error: `larger than ${MAX_BYTES} bytes` };
+    text = fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    return { ...out, status: err.code === 'ENOENT' ? 'missing' : 'unreadable', error: err.code || err.message };
+  }
+  if (/\.html?$/i.test(path.extname(file))) {
+    const embedded = extractEmbedded(text);
+    if (embedded === null) return { ...out, status: 'no-embedded-data', error: 'no <script id="usage-data"> block' };
+    text = embedded;
+  }
+  let data;
+  try { data = JSON.parse(text); } catch (err) { return { ...out, status: 'not-json', error: err.message }; }
+  if (!isObj(data) || data.schema !== SUPPORTED_SCHEMA) {
+    return { ...out, status: 'schema-mismatch', error: `expected ${SUPPORTED_SCHEMA}, found ${isObj(data) && isStr(data.schema) ? data.schema : 'no schema'}` };
+  }
+  const problems = validateSummary(data);
+  if (problems.length) return { ...out, status: 'invalid', error: `${problems.length} problem(s)`, problems };
+  return { ...out, summary: data };
+}
+
+/** Lists every field the console needs that is missing or of the wrong type. */
+function validateSummary(s) {
+  const p = [];
+  const need = (ok, where) => { if (!ok) p.push(where); };
+  if (!isObj(s)) return ['summary is not an object'];
+  need(s.schema === SUPPORTED_SCHEMA, 'schema');
+  need(isStr(s.generatedAt) && !Number.isNaN(Date.parse(s.generatedAt)), 'generatedAt');
+  need(isDay(s.today), 'today');
+  need(s.todaySource === undefined || s.todaySource === 'current' || s.todaySource === 'override', 'todaySource');
+  need(Array.isArray(s.timezones) && s.timezones.every(isStr), 'timezones');
+  need(typeof s.mixedTimezones === 'boolean', 'mixedTimezones');
+  need(Array.isArray(s.devices), 'devices');
+  (Array.isArray(s.devices) ? s.devices : []).forEach((d, i) => {
+    const at = `devices[${i}]`;
+    if (!isObj(d)) { p.push(at); return; }
+    need(isStr(d.device), `${at}.device`);
+    need(isStr(d.generatedAt), `${at}.generatedAt`);
+    need(isObj(d.data) && ['fresh', 'preserved', 'none'].includes(d.data.state), `${at}.data.state`);
+    need(isStr(d.codeburnStatus), `${at}.codeburnStatus`);
+    need(isObj(d.scan) && isStr(d.scan.state), `${at}.scan.state`);
+  });
+  need(isObj(s.windows), 'windows');
+  for (const key of WINDOW_KEYS) {
+    const w = isObj(s.windows) ? s.windows[key] : undefined;
+    const at = `windows.${key}`;
+    if (!isObj(w)) { p.push(at); continue; }
+    need(isDay(w.from) && isDay(w.to), `${at}.from/to`);
+    need(isObj(w.totals) && ['cost', 'calls', 'inputAll', 'outputTokens'].every(k => isNum(w.totals[k])), `${at}.totals`);
+    const c = w.coverage;
+    need(isObj(c) && typeof c.complete === 'boolean' && ['missing', 'partial', 'scanMissing', 'scanWindowPartial', 'scanPartial', 'invalid', 'unsupported'].every(k => Array.isArray(c[k])), `${at}.coverage`);
+    for (const list of ['models', 'devices', 'categories', 'skills', 'mcpServers', 'mcpTools', 'otherTools']) need(Array.isArray(w[list]), `${at}.${list}`);
+    (Array.isArray(w.models) ? w.models : []).forEach((m, i) => need(isObj(m) && isStr(m.model) && isNum(m.calls) && isNum(m.cost) && isNum(m.inputAll), `${at}.models[${i}]`));
+  }
+  need(s.daily === undefined || (Array.isArray(s.daily) && s.daily.every(d => isObj(d) && isDay(d.date) && isNum(d.cost) && isNum(d.calls))), 'daily');
+  return p;
+}
+
+function hoursSince(iso, now) {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? null : Math.max(0, (now - t) / 3600e3);
+}
+
+/**
+ * Dates can be handed to another view only when everything was cut in one
+ * timezone and that timezone is the one the other view uses.
+ */
+function dateAlignment(summary, displayTimezone) {
+  const zones = summary.timezones || [];
+  const shifted = (summary.devices || []).filter(d => d.data && d.data.timezoneMismatch).map(d => d.device);
+  if (summary.mixedTimezones || zones.length !== 1) return { aligned: false, timezone: null, reason: `devices use different timezones (${zones.join(', ') || 'unknown'})` };
+  if (shifted.length) return { aligned: false, timezone: zones[0], reason: `kept data on ${shifted.join(', ')} was cut in another timezone` };
+  if (!displayTimezone) return { aligned: false, timezone: zones[0], reason: 'the other view\'s timezone is not known' };
+  if (zones[0] !== displayTimezone) return { aligned: false, timezone: zones[0], reason: `usage days are cut in ${zones[0]}, the console runs in ${displayTimezone}` };
+  return { aligned: true, timezone: zones[0], reason: null };
+}
+
+/**
+ * One window of the summary as the console shows it.
+ * figures is null when no device has trusted token data in the window: show a
+ * dash, never $0.00.
+ */
+function buildConsoleModel(summary, opts = {}) {
+  const key = WINDOW_KEYS.includes(opts.window) ? opts.window : '7d';
+  const now = opts.now === undefined ? Date.now() : opts.now;
+  const w = summary.windows[key];
+  const c = w.coverage;
+  const devices = summary.devices.map(d => ({
+    device: d.device,
+    timezone: d.timezone || 'unknown',
+    snapshotAt: d.generatedAt,
+    staleAtReport: d.stale === true,
+    codeburnStatus: d.codeburnStatus,
+    data: d.data,
+    scan: d.scan,
+  }));
+  const noData = devices.length === 0 || devices.every(d => c.missing.includes(d.device));
+  const ageHours = hoursSince(summary.generatedAt, now);
+  const gaps = [];
+  if (c.missing.length) gaps.push({ kind: 'missing', devices: c.missing, text: `No trusted token data from ${c.missing.join(', ')} in this window: left out, not zero.` });
+  for (const x of c.partial) gaps.push({ kind: 'partial', devices: [x.device], text: `${x.device} counted for ${x.coveredFrom} – ${x.coveredTo} only; other days are missing, not zero.` });
+  if (c.scanMissing.length) gaps.push({ kind: 'scan-missing', devices: c.scanMissing, text: `No skill or MCP scan from ${c.scanMissing.join(', ')} in this window.` });
+  for (const x of c.scanWindowPartial) gaps.push({ kind: 'scan-window-partial', devices: [x.device], text: `Skill and MCP counts from ${x.device} cover ${x.coveredFrom} – ${x.coveredTo} only.` });
+  if (c.scanPartial.length) gaps.push({ kind: 'scan-partial', devices: c.scanPartial, text: `Some agents' sessions could not be read on ${c.scanPartial.join(', ')}; skill and MCP counts may be low.` });
+  for (const x of c.invalid) gaps.push({ kind: 'invalid', devices: [x.device], text: `Malformed data from ${x.device} was left out; counts may be low.` });
+  return {
+    source: {
+      ...SOURCE,
+      generatedAt: summary.generatedAt,
+      ageHours,
+      // The summary itself is old: the snapshots inside may be older still.
+      stale: ageHours === null || ageHours > STALE_HOURS,
+      today: summary.today,
+      historical: summary.todaySource === 'override',
+      timezones: summary.timezones,
+      mixedTimezones: summary.mixedTimezones,
+    },
+    window: { key, label: WINDOW_LABELS[key], from: w.from, to: w.to },
+    state: devices.length === 0 ? 'no-devices' : noData ? 'no-data' : c.complete ? 'complete' : 'incomplete',
+    figures: noData ? null : { ...w.totals },
+    gaps,
+    unsupported: c.unsupported.map(u => ({ ...u, text: `${u.host} ${String(u.metric).toUpperCase()} calls on ${u.device}: not counted yet, not zero` })),
+    notes: notes(summary),
+    devices,
+    models: w.models,
+    perDevice: w.devices,
+    categories: w.categories,
+    skills: w.skills,
+    experimentalSkills: summary.experimentalSkills === true,
+    mcpServers: w.mcpServers,
+    mcpTools: w.mcpTools,
+    otherTools: w.otherTools,
+    daily: Array.isArray(summary.daily) ? summary.daily.filter(d => d.date >= w.from && d.date <= w.to) : [],
+    capabilities: CAPABILITIES,
+    dates: dateAlignment(summary, opts.displayTimezone),
+  };
+}
+
+module.exports = { SUPPORTED_SCHEMA, WINDOW_KEYS, WINDOW_LABELS, SOURCE, CAPABILITIES, loadSummary, validateSummary, buildConsoleModel, dateAlignment, extractEmbedded };

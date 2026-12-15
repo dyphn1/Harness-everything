@@ -8,6 +8,7 @@ The console UI has two layers:
 | --- | --- | --- |
 | **Baseline dashboard** | Done. `aggregate.js` writes `usage-dashboard.html` next to the report. | [`telemetry/usage/dashboard.js`](../telemetry/usage/dashboard.js) |
 | **Stitch-designed UI** | Brief below; not generated yet. | Later: `ui/usage-console/` |
+| **Console shell next to AgentsView** | Read-only adapter and loopback shell done; AgentsView runtime check still open ([#678](https://github.com/dyphn1/harness-everything/issues/678), [#679](https://github.com/dyphn1/harness-everything/issues/679)). | [`telemetry/usage/console.js`](../telemetry/usage/console.js), [`console-adapter.js`](../telemetry/usage/console-adapter.js) |
 
 Both read the same JSON, so the Stitch UI changes the look, not the data path.
 
@@ -87,6 +88,56 @@ The UI reads `usage-summary.json` (or the copy embedded in the dashboard as `<sc
 | `skipped[]` | `{file, reason}` | Files in `snapshots/` that were not merged |
 
 Rules for any UI: no network requests, no prompts or paths (the summary holds none), unknown providers fall into "other", a missing window renders as empty, not as an error, and a device in `coverage.missing` is shown as missing data, never as zero; a device in `coverage.partial` is named with the days it covers.
+
+## Console shell and AgentsView (#678, #679)
+
+[#678](https://github.com/dyphn1/harness-everything/issues/678) picks option A: a companion shell next to an **unmodified, pinned** AgentsView release. [#679](https://github.com/dyphn1/harness-everything/issues/679) puts the Harness usage summary into it read-only.
+
+```bash
+npm run usage:report                                   # as before; the shell reads its output
+node telemetry/usage/console.js                        # http://127.0.0.1:7431/usage?window=7d
+node telemetry/usage/console.js --agentsview http://127.0.0.1:8080 \
+  --agentsview-routes agentsview-routes.json --timezone Asia/Taipei
+```
+
+| Part | What it does | What it never does |
+| --- | --- | --- |
+| `console-adapter.js` (#679) | Loads `usage-summary.json` or the copy inside `usage-dashboard.html`; refuses any schema but `harness.usage.summary.v1`; lists every missing or mistyped field it needs; builds one window (`today`, `7d`, `30d`) with source, gaps, unsupported metrics, capabilities and date alignment | Parse sessions, write files, read AgentsView data, add its figures to AgentsView's |
+| `console.js` (#678 shell) | Serves `/usage?window=…` (Harness panel), `/agentsview?window=…` (status and links), `/dashboard` (the baseline dashboard from the same summary), `/healthz` | Embed, proxy or frame AgentsView, change its headers, run scripts or actions |
+
+Rules the shell keeps:
+
+- **Loopback only.** It binds `127.0.0.1`, answers only `Host` headers that name loopback on its own port (421 otherwise, against DNS rebinding), and `--agentsview` must be a loopback URL with no credentials.
+- **Read-only.** GET and HEAD only (405 otherwise). It has no action capability; the script runner is [#680](https://github.com/dyphn1/harness-everything/issues/680).
+- **No scripts.** Shell pages send `default-src 'none'; style-src 'self'; frame-ancestors 'none'` and `X-Frame-Options: DENY`. The window switch and tabs are plain links, so direct URLs, reload and back/forward work without JavaScript. `/dashboard` keeps the dashboard's own inline-only CSP.
+- **Two sources, two labels.** The panel names its source (Harness usage report: codeburn export plus Harness session scan) and says its figures are not AgentsView's and are never added to them.
+- **Gaps stay visible.** Missing, partial, invalid, stale (summary older than 36 h), preserved data, timezone mismatches and unsupported metrics (Antigravity MCP) are shown as such. A window with no trusted data shows a dash, not $0.00. A missing or unreadable summary explains itself and leaves AgentsView links working.
+- **Filters it cannot answer are off.** Today / 7 days / 30 days only; no custom range, no per-model, per-device or per-skill daily detail; sessions are AgentsView's. An unknown `window` is a 400, not a guess.
+- **Disconnected AgentsView.** The shell probes the base URL once per page (1.5 s). When it does not answer, the AgentsView tab says "Disconnected" and the Harness panel works as before.
+
+### AgentsView deep links
+
+The shell does not guess AgentsView's URLs. Without `--agentsview-routes` it links only to the AgentsView start page. Once the routes are checked against the running release, record them:
+
+```json
+{
+  "agentsviewVersion": "0.51.0",
+  "verified": true,
+  "routes": { "sessions": "/…", "usage": "/…?from={from}&to={to}", "activity": "/…" }
+}
+```
+
+Paths are relative to `--agentsview` (so a `--base-path` mount works), must start with one `/`, and may use `{from}` and `{to}` only. Dates are handed over only when every device's usage days were cut in one timezone and it equals `--timezone`; otherwise the link drops its query and the page says why. With `"verified": false` the page flags the links as unchecked.
+
+### Still open for #678 (needs a real machine)
+
+| Step | Why it is not done here |
+| --- | --- |
+| Install the pinned v0.51.0 release by checksum, run it on loopback with a synthetic archive, record version, health/API, response headers, base-path, deep-link, reload and asset behavior | Needs the upstream release and a desktop session; no runtime evidence exists yet |
+| Fill and verify `agentsview-routes.json` from that run | Route paths must come from the running release, not from reading source |
+| Same-origin mount or frame | Only if the recorded headers allow it without weakening them; the shell works without either |
+| macOS and Windows behavior, browser smoke test | Needs those machines and a browser |
+| Check the adapter against the already validated real summary | Real usage data stays on the owner's machines |
 
 ## Stitch brief
 
