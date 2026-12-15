@@ -130,8 +130,16 @@ function codeburnRunner(args, platform = process.platform) {
   const win = platform === 'win32';
   return extra => {
     const argv = [...pre, ...extra];
-    return spawnSync(win ? winQuote(bin) : bin, win ? argv.map(winQuote) : argv, {
-      encoding: 'utf8', env, shell: win, maxBuffer: 256 * 1024 * 1024,
+    if (win) {
+      // Invoke cmd.exe explicitly with windowsVerbatimArguments instead of
+      // shell: true so Node 24+ does not emit DEP0190 while still running .cmd shims.
+      const cmdLine = [bin, ...argv].map(winQuote).join(' ');
+      return spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"${cmdLine}"`], {
+        encoding: 'utf8', env, windowsVerbatimArguments: true, maxBuffer: 256 * 1024 * 1024,
+      });
+    }
+    return spawnSync(bin, argv, {
+      encoding: 'utf8', env, maxBuffer: 256 * 1024 * 1024,
     });
   };
 }

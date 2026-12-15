@@ -252,19 +252,32 @@ try {
   assert.ok(missingRoot.stderr.includes(JSON.stringify(nonexistentRoot)), 'missing-root error must name the resolved root');
   assert.equal(fs.existsSync(nonexistentRoot), false, 'a nonexistent root must not be created');
 
+  const tryFileSymlink = (target, linkPath, label) => {
+    try {
+      fs.symlinkSync(target, linkPath, 'file');
+      return true;
+    } catch (err) {
+      if (!err || (err.code !== 'EPERM' && err.code !== 'EACCES')) throw err;
+      console.log(`  SKIP ${label}: file symlink creation unavailable (${err.code})`);
+      return false;
+    }
+  };
+
   const symlinkIndex = seedLedger('symlinked index repo');
   const externalSentinel = path.join(temp, 'external index sentinel');
   fs.writeFileSync(externalSentinel, 'external index bytes\n');
   fs.unlinkSync(symlinkIndex.index);
-  fs.symlinkSync(externalSentinel, symlinkIndex.index, 'file');
-  assertUnsafeRefused(symlinkIndex, [symlinkIndex.index, symlinkIndex.record, externalSentinel], [symlinkIndex.dir]);
+  if (tryFileSymlink(externalSentinel, symlinkIndex.index, 'symlinked index subcase')) {
+    assertUnsafeRefused(symlinkIndex, [symlinkIndex.index, symlinkIndex.record, externalSentinel], [symlinkIndex.dir]);
+  }
 
   const danglingIndex = seedLedger('dangling index repo');
   const danglingTarget = path.join(temp, 'missing external index');
   fs.unlinkSync(danglingIndex.index);
-  fs.symlinkSync(danglingTarget, danglingIndex.index, 'file');
-  assert.equal(fs.existsSync(danglingTarget), false, 'the dangling-link control target is absent');
-  assertUnsafeRefused(danglingIndex, [danglingIndex.index, danglingIndex.record], [danglingIndex.dir]);
+  if (tryFileSymlink(danglingTarget, danglingIndex.index, 'dangling index subcase')) {
+    assert.equal(fs.existsSync(danglingTarget), false, 'the dangling-link control target is absent');
+    assertUnsafeRefused(danglingIndex, [danglingIndex.index, danglingIndex.record], [danglingIndex.dir]);
+  }
 
   const nonRegularIndex = seedLedger('nonregular index repo');
   fs.unlinkSync(nonRegularIndex.index);

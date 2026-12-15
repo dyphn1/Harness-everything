@@ -590,7 +590,8 @@ function main() {
   // A relabel names where preserved data came from.
   const rel = path.join(temp, 'relabel');
   node(COLLECT, ['--home', accHome, '--out', rel, '--timezone', 'UTC', '--today', TODAY, '--device', 'A', '--no-scan', '--codeburn-json', EXPORT]);
-  node(COLLECT, ['--home', accHome, '--out', rel, '--timezone', 'UTC', '--today', TODAY, '--device', 'B', '--no-scan', '--codeburn', path.join(temp, 'no-such-codeburn')]);
+  const noBurnRes = node(COLLECT, ['--home', accHome, '--out', rel, '--timezone', 'UTC', '--today', TODAY, '--device', 'B', '--no-scan', '--codeburn', path.join(temp, 'no-such-codeburn')]);
+  check(!/DEP0190/.test(noBurnRes.stderr), 'Windows codeburn runner does not trigger DEP0190', noBurnRes.stderr);
   const relSnap = JSON.parse(fs.readFileSync(path.join(rel, 'snapshots', 'B.json'), 'utf8'));
   node(AGGREGATE, ['--in', rel, '--today', TODAY]);
   const relSummary = JSON.parse(fs.readFileSync(path.join(rel, 'usage-summary.json'), 'utf8'));
