@@ -310,6 +310,18 @@ function partTime(part, fallback) {
   return (t && (t.start || t.end)) || (part && part.time && (part.time.start || part.time.created)) || fallback;
 }
 
+function opencodePartKeys(part, rowId, callId) {
+  const ids = [rowId, part && part.id].filter(Boolean).map(id => `part:${id}`);
+  const calls = [callId, part && (part.call_id || part.callID)].filter(Boolean).map(id => `call:${id}`);
+  return [...new Set([...ids, ...calls])];
+}
+
+function markOpencodePart(seenParts, keys) {
+  const seen = keys.some(key => seenParts.has(key));
+  for (const key of keys) seenParts.add(key);
+  return seen;
+}
+
 function scanOpencodeFiles(dataDir, ctx, seenParts, servers, iss) {
   const msgTime = new Map();
   for (const file of walk(path.join(dataDir, 'storage', 'message'), n => n.endsWith('.json'), [], 0, 6, iss)) {
@@ -320,11 +332,10 @@ function scanOpencodeFiles(dataDir, ctx, seenParts, servers, iss) {
   for (const file of parts) {
     const part = readJson(file, iss);
     if (!part || part.type !== 'tool') continue;
-    const id = part.id || path.basename(file, '.json');
-    if (seenParts.has(id)) continue;
-    seenParts.add(id);
+    const keys = opencodePartKeys(part, path.basename(file, '.json'));
     const date = ctx.day(partTime(part, msgTime.get(part.messageID || path.basename(path.dirname(file)))));
     if (!ctx.inWindow(date)) continue;
+    if (markOpencodePart(seenParts, keys)) continue;
     opencodeTool(ctx, date, part.tool, part.state && part.state.input, servers);
   }
   return parts.length;
@@ -356,7 +367,7 @@ function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
   let rows = 0;
   try {
     const tables = tableNames(db);
-    if (!(tables.has('part') && tables.has('message')) && !tables.has('session_message')) return { rows, error: 'unsupported database layout' };
+    if (!(tables.has('part') && tables.has('message')) && !tables.has('session_message') && !tables.has('session_part')) return { rows, error: 'unsupported database layout' };
     // Rows are streamed, and bounded below by message time: a part never starts before its message.
     // time_created is epoch milliseconds; the seconds form is accepted too.
     const since = Number.isFinite(ctx.sinceMs) ? ctx.sinceMs : 0;
@@ -370,11 +381,22 @@ function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
         if (iss) iss.read++;
         if (!part || part.type !== 'tool') continue;
         // A store migrated from JSON to SQLite can keep both copies: count each part once.
-        const id = r.id || part.id;
-        if (id && seenParts.has(id)) continue;
-        if (id) seenParts.add(id);
         const date = ctx.day(partTime(part, Number(r.t)));
-        if (ctx.inWindow(date)) opencodeTool(ctx, date, part.tool, part.state && part.state.input, servers);
+        if (!ctx.inWindow(date) || markOpencodePart(seenParts, opencodePartKeys(part, r.id))) continue;
+        opencodeTool(ctx, date, part.tool, part.state && part.state.input, servers);
+      }
+    }
+    if (tables.has('session_part')) {
+      const sql = `SELECT message_id, session_id, ordinal, type, call_id, time_created, time_updated, data FROM session_part WHERE type = 'tool' AND (time_created >= ? OR (time_created < 1000000000000 AND time_created >= ?))`;
+      for (const r of db.prepare(sql).iterate(since, Math.floor(since / 1000))) {
+        rows++;
+        let part;
+        try { part = JSON.parse(blobText(r.data)); } catch (_) { if (iss) iss.add('malformed database row'); continue; }
+        if (iss) iss.read++;
+        if (!part || part.type !== 'tool') continue;
+        const date = ctx.day(Number(r.time_created));
+        if (!ctx.inWindow(date) || markOpencodePart(seenParts, opencodePartKeys(part, null, r.call_id))) continue;
+        opencodeTool(ctx, date, part.name || part.tool, part.state && part.state.input, servers);
       }
     }
     if (tables.has('session_message')) {
@@ -387,7 +409,10 @@ function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
         const date = ctx.day(Number(r.t));
         if (!ctx.inWindow(date) || !Array.isArray(payload && payload.content)) continue;
         for (const c of payload.content) {
-          if (c && c.type === 'tool') opencodeTool(ctx, date, c.name || c.tool, c.state && c.state.input, servers);
+          if (c && c.type === 'tool') {
+            if (markOpencodePart(seenParts, opencodePartKeys(c))) continue;
+            opencodeTool(ctx, date, c.name || c.tool, c.state && c.state.input, servers);
+          }
         }
       }
     }
