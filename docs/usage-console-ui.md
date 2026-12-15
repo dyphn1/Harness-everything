@@ -31,8 +31,8 @@ flowchart TB
   T["Daily cost by agent, 30 days (stacked bars, fixed agent colors)"]
   G1["Cost by model (bar color = agent)"]
   G2["Where the spend went (task category)"]
-  G3["Skills, top 10"]
-  G4["MCP tools, top 10"]
+  G3["Skills, top 50"]
+  G4["MCP tools, top 50"]
   D["Devices table"]
   H --> W --> K --> T --> G1 & G2
   G1 --> G3
@@ -113,6 +113,7 @@ Rules the shell keeps:
 - **Two sources, two labels.** The panel names its source (Harness usage report: codeburn export plus Harness session scan) and says its figures are not AgentsView's and are never added to them.
 - **Gaps stay visible.** Missing, partial, invalid, stale (summary older than 36 h), preserved data, timezone mismatches and unsupported metrics (Antigravity MCP) are shown as such. A window with no trusted data shows a dash, not $0.00. A missing or unreadable summary explains itself and leaves AgentsView links working.
 - **Filters it cannot answer are off.** Today / 7 days / 30 days only; no custom range, no per-model, per-device or per-skill daily detail; sessions are AgentsView's. An unknown `window` is a 400, not a guess.
+- **Compact counts.** Calls and tokens use three significant figures with K/M/B suffixes from 1,000 up; smaller values stay exact, and each displayed count keeps its exact integer in a `title` attribute.
 - **Disconnected AgentsView.** The shell probes the base URL once per page (1.5 s). When it does not answer, the AgentsView tab says "Disconnected" and the Harness panel works as before.
 - **Verified external boundary.** On macOS darwin arm64, AgentsView v0.51.0 was checksum-matched to upstream `SHA256SUMS`, started on loopback with an isolated synthetic archive, and exercised at both `/` and its native `--base-path /av`. The shell stays external: AgentsView's `X-Frame-Options: DENY` and `frame-ancestors 'none'` prohibit framing, and the Harness shell does not proxy its API. See the [captured run and browser evidence](../benchmarks/results/live-host/agentsview-2026-12-15/README.md).
 - **Ownership.** Upstream supplies the separately installed AgentsView runtime and owns its archive, data and authentication. Harness owns the companion shell, usage adapter and versioned route data. The shell reads only the Harness usage summary and opens AgentsView links; it does not read or copy the AgentsView archive.
@@ -165,7 +166,7 @@ Design a desktop web dashboard called "Agent usage" for one developer who uses f
 Top bar: title, "N devices · data up to <date>", and a segmented control Today / 7 days / 30 days (7 days selected).
 Row of four KPI tiles: Cost (USD), Calls, Input tokens (incl. cache), Output tokens.
 Full-width card: "Daily cost by agent", 30 thin stacked bars, one fixed color per agent (Claude blue #257de0, Codex orange #f47230, OpenCode green #00b894, Antigravity amber #f2a600), legend above, y-axis in dollars, hover tooltip listing each agent's cost and calls.
-Two-column grid of cards with horizontal bar lists (top 10, value label at bar end, "Table view" toggle under each):
+Two-column grid of cards with horizontal bar lists (top 50, value label at bar end, "Table view" toggle under each):
 - "Cost by model" (bar color = agent),
 - "Where the spend went" (task categories such as coding, debugging, exploration),
 - "Skills" (uses per skill),

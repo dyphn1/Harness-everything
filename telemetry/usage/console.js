@@ -141,7 +141,23 @@ function resolveConfig(args) {
 }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = n => Number(n).toLocaleString('en-US');
+// Counts are expected to be non-negative integers. Keep their exact value in
+// the title; the visible label uses three significant figures from 1K upward.
+function compactNumber(n) {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return '–';
+  const sign = n < 0 ? '-' : '';
+  const value = Math.abs(n);
+  if (value < 1e3) return `${sign}${String(value)}`;
+  const units = ['', 'K', 'M', 'B'];
+  let unit = Math.min(Math.floor(Math.log10(value) / 3), units.length - 1);
+  let rounded = Number((value / (1e3 ** unit)).toPrecision(3));
+  if (rounded >= 1000 && unit < units.length - 1) {
+    unit++;
+    rounded = Number((value / (1e3 ** unit)).toPrecision(3));
+  }
+  return `${sign}${String(rounded)}${units[unit]}`;
+}
+const num = n => ({ text: compactNumber(n), exact: Number.isFinite(n) ? String(n) : null });
 const usd = n => `$${Number(n).toFixed(2)}`;
 const when = iso => (iso ? `${esc(String(iso).replace('T', ' ').slice(0, 16))} UTC` : 'unknown');
 
@@ -195,10 +211,10 @@ main{max-width:1120px;margin:0 auto;padding:20px 24px}h1{font-size:20px;margin:0
 .seg a{color:var(--ink-2);text-decoration:none;padding:6px 14px}.seg a[aria-current="true"]{color:var(--ink);font-weight:600;background:var(--grid)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
 .tile,.card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:16px}.tile .v{font-size:26px;font-weight:600}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-top:12px}
+.tables{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}.table-card{min-width:0;overflow-x:auto}
 .warn{border-left:3px solid var(--warn);padding:6px 10px;background:var(--surface);margin:6px 0;font-size:13px}
 .src{border-left:3px solid var(--accent);padding:8px 12px;background:var(--surface);margin:8px 0;font-size:13px}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--grid)}
+table{border-collapse:collapse;width:100%;min-width:max-content;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--grid);white-space:nowrap}
 th{color:var(--ink-2);font-weight:500}td.n,th.n{text-align:right}.muted{color:var(--ink-2)}a{color:var(--accent)}
 ul.links{list-style:none;padding:0}ul.links li{margin:6px 0}.devices{margin-top:12px}`;
 
@@ -246,7 +262,12 @@ function sourceProblem(src) {
 
 function rows(headers, list, numeric, map) {
   if (!list.length) return '<p class="muted">No data in this window.</p>';
-  return `<table><thead><tr>${headers.map((h, i) => `<th${numeric[i] ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${list.map(r => `<tr>${map(r).map((c, i) => `<td${numeric[i] ? ' class="n"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table><thead><tr>${headers.map((h, i) => `<th${numeric[i] ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${list.map(r => `<tr>${map(r).map((c, i) => {
+    const metric = c && typeof c === 'object' && Object.hasOwn(c, 'text');
+    const value = metric ? c.text : c;
+    const title = metric && c.exact !== null ? ` title="${esc(c.exact)}"` : '';
+    return `<td${numeric[i] ? ' class="n"' : ''}${title}>${esc(value)}</td>`;
+  }).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 function dataLabel(d) {
@@ -258,9 +279,20 @@ function dataLabel(d) {
 function renderUsage(model, av, probe) {
   const s = model.source;
   const f = model.figures;
-  const tile = (label, value) => `<div class="tile"><div class="sub">${esc(label)}</div><div class="v">${value === null ? '–' : esc(value)}</div></div>`;
+  const tile = (label, value) => {
+    const metric = value && typeof value === 'object' && Object.hasOwn(value, 'text');
+    const text = metric ? value.text : value;
+    const title = metric && value.exact !== null ? ` title="${esc(value.exact)}"` : '';
+    return `<div class="tile"><div class="sub">${esc(label)}</div><div class="v"${title}>${text === null ? '–' : esc(text)}</div></div>`;
+  };
   const dash = v => (f ? v : null);
-  const unsupportedMcp = new Set(model.unsupported.filter(u => u.metric === 'mcp').map(u => u.host));
+  const unsupportedKeys = new Set();
+  const unsupported = model.unsupported.filter(u => {
+    const key = JSON.stringify([u.device, u.host, u.metric]);
+    if (unsupportedKeys.has(key)) return false;
+    unsupportedKeys.add(key);
+    return true;
+  });
   return `<h1>Harness usage</h1>
 <div class="sub">${esc(model.window.label)}: ${esc(model.window.from)} – ${esc(model.window.to)} · ${model.devices.length} device(s) · ${s.historical ? `historical view as of ${esc(s.today)}` : `data up to ${esc(s.today)}`} · days in ${esc(s.timezones.join(', ') || 'unknown')}</div>
 ${windowSwitch('/usage', model.window.key)}
@@ -269,20 +301,21 @@ These figures are not AgentsView's usage report and are never added to it; Agent
 ${s.stale ? `<div class="warn" role="status">This summary is more than 36 hours old. Run npm run usage:report again for current figures.</div>` : ''}
 ${model.state === 'no-data' ? '<div class="warn" role="status">No device has trusted token data in this window, so no figures are shown.</div>' : ''}
 ${model.state === 'no-devices' ? '<div class="warn" role="status">The summary has no devices.</div>' : ''}
-${model.notes.map(n => `<div class="warn" role="status">${esc(n)}</div>`).join('')}
+${model.notes.filter(n => !n.startsWith('Not counted yet, so not zero:')).map(n => `<div class="warn" role="status">${esc(n)}</div>`).join('')}
 ${model.gaps.map(g => `<div class="warn" role="status">${esc(g.text)}</div>`).join('')}
-${model.unsupported.map(u => `<div class="warn" role="status">${esc(u.text)}</div>`).join('')}
+${unsupported.map(u => `<div class="warn" role="status">${esc(u.text)}</div>`).join('')}
 <section class="tiles" aria-label="Totals">
 ${tile('Cost (USD)', dash(f && usd(f.cost)))}${tile('Calls', dash(f && num(f.calls)))}${tile('Input tokens incl. cache', dash(f && num(f.inputAll)))}${tile('Output tokens', dash(f && num(f.outputTokens)))}
 </section>
-<div class="grid2">
-<section class="card"><h2>Models</h2>${rows(['Agent', 'Model', 'Calls', 'Input (all)', 'Output', 'Cost'], model.models, [0, 0, 1, 1, 1, 1], m => [m.provider, m.model, num(m.calls), num(m.inputAll), num(m.outputTokens), usd(m.cost)])}</section>
-<section class="card"><h2>Where the spend went</h2><div class="sub">codeburn task category</div>${rows(['Category', 'Calls', 'Cost', 'Share'], model.categories, [0, 1, 1, 1], c => [c.category, num(c.calls), usd(c.cost), `${c.costShare}%`])}</section>
-<section class="card"><h2>Skills</h2><div class="sub">Top list${model.experimentalSkills ? '; Antigravity counts are experimental' : ''}</div>${rows(['Skill', 'Uses', 'Experimental'], model.skills, [0, 1, 1], k => [k.name, num(k.count), k.experimental ? num(k.experimental) : ''])}</section>
-<section class="card"><h2>MCP tools</h2><div class="sub">Top list${unsupportedMcp.size ? `; ${esc([...unsupportedMcp].join(', '))} MCP not counted yet` : ''}</div>${rows(['Server', 'Tool', 'Calls'], model.mcpTools, [0, 0, 1], t => [t.server, t.tool, num(t.count)])}</section>
+<div class="tables">
+<section class="card table-card"><h2>Models</h2>${rows(['Agent', 'Model', 'Calls', 'Input (all)', 'Output', 'Cost'], model.models, [0, 0, 1, 1, 1, 1], m => [m.provider, m.model, num(m.calls), num(m.inputAll), num(m.outputTokens), usd(m.cost)])}</section>
+<section class="card table-card"><h2>Where the spend went</h2><div class="sub">codeburn task category</div>${rows(['Category', 'Calls', 'Cost', 'Share'], model.categories, [0, 1, 1, 1], c => [c.category, num(c.calls), usd(c.cost), `${c.costShare}%`])}</section>
+<section class="card table-card"><h2>Skills</h2><div class="sub">Top 50 by uses in this window${model.experimentalSkills ? '; Antigravity counts are experimental' : ''}</div>${rows(['Skill', 'Uses', 'Experimental'], model.skills, [0, 1, 1], k => [k.name, num(k.count), k.experimental ? num(k.experimental) : ''])}</section>
+<section class="card table-card"><h2>MCP tools</h2><div class="sub">Top 50 by calls in this window</div>${rows(['Server', 'Tool', 'Calls'], model.mcpTools, [0, 0, 1], t => [t.server, t.tool, num(t.count)])}</section>
 </div>
-<section class="card devices"><h2>Devices</h2>${rows(['Device', 'Snapshot', 'Timezone', 'Last codeburn run', 'Token data', 'Skill/MCP scan', 'Stale'], model.devices, [0, 0, 0, 0, 0, 0, 0],
+<div class="tables"><section class="card table-card devices"><h2>Devices</h2>${rows(['Device', 'Snapshot', 'Timezone', 'Last codeburn run', 'Token data', 'Skill/MCP scan', 'Stale'], model.devices, [0, 0, 0, 0, 0, 0, 0],
     d => [d.device, String(d.snapshotAt).replace('T', ' ').slice(0, 16), d.timezone, d.codeburnStatus, dataLabel(d.data), d.scan ? d.scan.state : 'unknown', d.staleAtReport ? 'yes' : 'no'])}</section>
+</div>
 <p class="sub">Not available from this summary, so not offered: custom date ranges, per-model, per-device or per-skill daily detail, and session lists. ${av ? `For sessions and drill-down use <a href="${esc(`/agentsview?window=${model.window.key}`)}">AgentsView</a>${probe && probe.state !== 'reachable' ? ' (not reachable right now)' : ''}.` : 'Sessions live in AgentsView; start this console with --agentsview to link to it.'}
 <a href="/dashboard">Full offline dashboard</a> (same summary).</p>`;
 }
@@ -427,4 +460,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, resolveConfig, validateRoutes, parseAgentsViewUrl, isLoopbackHost, agentsViewLink, probeAgentsView, createConsoleServer, CSP, DEFAULT_PORT };
+module.exports = { parseArgs, resolveConfig, validateRoutes, parseAgentsViewUrl, isLoopbackHost, agentsViewLink, probeAgentsView, createConsoleServer, compactNumber, CSP, DEFAULT_PORT };
