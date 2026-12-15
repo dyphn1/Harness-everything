@@ -49,7 +49,12 @@ const CAPABILITIES = Object.freeze({
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isStr = v => typeof v === 'string';
-const isDay = v => isStr(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
+// A real calendar day: 2026-02-30 and 2026-99-99 are not.
+const isDay = v => {
+  if (!isStr(v) || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v;
+};
 
 function extractEmbedded(html) {
   const m = /<script type="application\/json" id="usage-data">([\s\S]*?)<\/script>/.exec(html);
@@ -185,7 +190,8 @@ function validateSummary(s) {
     rowsOf(w.mcpTools, `${at}.mcpTools`, { server: isStr, tool: isStr, count: isNum });
     rowsOf(w.otherTools, `${at}.otherTools`, { provider: isStr, name: isStr, count: isNum });
   }
-  if (s.daily !== undefined) rowsOf(s.daily, 'daily', { date: isDay, provider: isStr, calls: isNum, cost: isNum });
+  // aggregate.js always writes daily (an empty array when there is no data); the dashboard needs it.
+  rowsOf(s.daily, 'daily', { date: isDay, provider: isStr, calls: isNum, cost: isNum });
   if (s.skipped !== undefined) rowsOf(s.skipped, 'skipped', { file: isStr, reason: isStr, unresolvedLegacy: v => v === undefined || (Array.isArray(v) && v.every(isStr)) });
   return p;
 }

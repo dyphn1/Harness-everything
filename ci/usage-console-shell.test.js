@@ -102,6 +102,10 @@ async function main() {
     ['unsupported row without host', c => { c.windows.today.coverage.unsupported = [{ device: 'laptop-a', metric: 'mcp' }]; }, 'windows.today.coverage.unsupported[0].host'],
     ['daily row with a text cost', c => { c.daily[0].cost = '1'; }, 'daily[0].cost'],
     ['skipped row without reason', c => { c.skipped = [{ file: 'x.json' }]; }, 'skipped[0].reason'],
+    ['no daily series', c => { delete c.daily; }, 'daily'],
+    ['today not a calendar day', c => { c.today = '2026-99-99'; }, 'today'],
+    ['window day Feb 30', c => { c.windows['7d'].from = '2026-02-30'; }, 'windows.7d.from/to'],
+    ['daily row on a day that does not exist', c => { c.daily[0].date = '2026-13-01'; }, 'daily[0].date'],
   ];
   for (const [what, fn, field] of mutations) {
     const r = adapter.loadSummary(write(path.join(temp, `mut-${what.replace(/\W+/g, '-')}.json`), mutate(fn)));
@@ -110,6 +114,8 @@ async function main() {
   const zero = mutate(c => { const w = c.windows.today; w.coverage.missing = []; w.coverage.complete = true; w.totals = { cost: 0, calls: 0, inputAll: 0, outputTokens: 0 }; w.models = []; });
   const zm = adapter.loadSummary(write(path.join(temp, 'zero.json'), zero));
   check(zm.status === 'ok' && JSON.stringify(adapter.buildConsoleModel(zm.summary, { window: 'today' }).figures) === JSON.stringify({ cost: 0, calls: 0, inputAll: 0, outputTokens: 0 }), 'a genuine zero window stays valid and shows zero');
+  const emptyDaily = adapter.loadSummary(write(path.join(temp, 'empty-daily.json'), mutate(c => { c.daily = []; })));
+  check(emptyDaily.status === 'ok', 'an empty daily series is valid', JSON.stringify(emptyDaily.problems));
   const allMissing = JSON.parse(JSON.stringify(summary));
   allMissing.windows.today.coverage.missing = allMissing.devices.map(d => d.device);
   const nd = adapter.buildConsoleModel(allMissing, { window: 'today' });
@@ -221,6 +227,14 @@ async function main() {
   const sd = await get(p6, '/dashboard');
   check(sd.status === 404 && !sd.body.includes('<b>9</b>'), 'a malformed display value never reaches the dashboard HTML');
   await close(sinkSrv);
+  for (const [file, what] of [['mut-no-daily-series.json', 'no daily series'], ['mut-today-not-a-calendar-day.json', 'an impossible today']]) {
+    const srv = shell.createConsoleServer(shell.resolveConfig({ summary: path.join(temp, file), port: 0, timezone: 'UTC', agentsview: `http://127.0.0.1:${fakeAvPort}/av/`, routesFile: path.join(temp, 'routes3.json') }));
+    const pp = await listen(srv);
+    const d = await get(pp, '/dashboard');
+    const a = await get(pp, '/agentsview?window=7d'); // portability-lint: allow HTTP paths, not file names
+    check(d.status === 404 && /missing fields this console needs/.test(d.body) && a.status === 200 && a.body.includes(`/av/sessions"`), `${what}: controlled dashboard error, AgentsView links unaffected`);
+    await close(srv);
+  }
   await close(fakeAv);
 
   // AgentsView answering: reachable, dates handed over in the same timezone.
