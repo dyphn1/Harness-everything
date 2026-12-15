@@ -21,7 +21,7 @@ function check(condition, message, detail = '') {
   if (condition) console.log(`  PASS ${message}`);
   else { console.error(`  FAIL ${message}${detail ? ` (${detail})` : ''}`); failed++; }
 }
-const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '', OPENCODE_DATA_DIR: '', OPENCODE_CONFIG_DIR: '' } });
+const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '', HERMES_HOME: '', OPENCODE_DATA_DIR: '', OPENCODE_CONFIG_DIR: '' } });
 const jsonl = (file, rows) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, rows.map(r => JSON.stringify(r)).join('\n') + '\n'); };
 
 function claudeFixture(home) {
@@ -110,6 +110,7 @@ function main() {
   console.log('=== Cross-agent usage console (#676) ===');
   check(node(path.join(ROOT, 'ci/usage-skill-k1.test.js'), []).status === 0, 'K1 Claude/Codex skill-load scanner suite passes');
   check(node(path.join(ROOT, 'ci/usage-skill-k3.test.js'), []).status === 0, 'OpenCode V2 SQLite skill-use coverage');
+  check(spawnSync(process.execPath, [path.join(__dirname, 'usage-skill-k2.test.js')], { encoding: 'utf8' }).status === 0, 'Hermes scanner suite passes');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-test-'));
   const home = path.join(temp, 'home');
   const usage = path.join(temp, 'usage');
