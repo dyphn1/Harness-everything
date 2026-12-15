@@ -76,6 +76,8 @@
     "telemetry:benchmark": "node telemetry/scripts/benchmark.js",
     "usage:collect": "node telemetry/usage/collect.js",
     "usage:report": "node telemetry/usage/aggregate.js",
+    "usage:console": "node telemetry/usage/launch.js",
+    "usage:browser": "node telemetry/usage/launch.js --open",
     "test:usage": "node ci/usage-console.test.js",
     "test:contract-integrity": "node ci/contract-integrity.test.js",
     "contract:integrity": "node contract-integrity/scripts/audit.js",

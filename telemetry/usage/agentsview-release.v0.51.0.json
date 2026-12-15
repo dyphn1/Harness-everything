@@ -1,0 +1,14 @@
+{
+  "version": "0.51.0",
+  "upstream": "kenn-io/agentsview",
+  "tag": "v0.51.0",
+  "routesFile": "agentsview-routes.v0.51.0.json",
+  "platforms": {
+    "darwin-arm64": { "asset": "agentsview_0.51.0_darwin_arm64.tar.gz", "size": 62474601, "sha256": "ec09ad5edec11f0c691b17ad87c607cf0ba37100340141d7e7710381af367020", "archive": "tar.gz" },
+    "darwin-x64": { "asset": "agentsview_0.51.0_darwin_amd64.tar.gz", "size": 67388645, "sha256": "f8bb0f3e7358c23e7381c4e40d3b7b4d0431519443dc42967875a0e7095ade60", "archive": "tar.gz" },
+    "linux-x64": { "asset": "agentsview_0.51.0_linux_amd64.tar.gz", "size": 71075551, "sha256": "da370af547cf244d7365ffb59625f9d28a0c7b85ba66b3fc58fae5f7c409283a", "archive": "tar.gz" },
+    "linux-arm64": { "asset": "agentsview_0.51.0_linux_arm64.tar.gz", "size": 66271688, "sha256": "51986982082b1258f4f309ac4857910bec169033783e336bc43f943e982d1818", "archive": "tar.gz" },
+    "win32-x64": { "asset": "agentsview_0.51.0_windows_amd64.zip", "size": 69724382, "sha256": "fef906e107204db08022dc397460cdb2b764100ffeb043a4741885aa4c296ffa", "archive": "zip" },
+    "win32-arm64": { "asset": "agentsview_0.51.0_windows_arm64.zip", "size": 64469167, "sha256": "4bd0b8e77cdad067709cc227a28d942c9f3b9061053866ecaa831654a30c151d", "archive": "zip" }
+  }
+}

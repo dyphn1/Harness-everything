@@ -43,6 +43,8 @@ npm run usage:collect -- --device mbp-work --timezone Asia/Taipei
 npm run usage:report               # writes usage-report.md, usage-summary.json and usage-dashboard.html
 ```
 
+To start the local console with the optional pinned AgentsView integration, run `npm run usage:console`. Use `npm run usage:browser` to open its 7-day view after startup. A stale summary is refreshed first; if AgentsView cannot be found or installed, the console still starts with AgentsView disconnected. Press Ctrl+C to stop the local servers. The existing collect, report and offline dashboard commands above remain available independently.
+
 | Option | Script | Meaning |
 | --- | --- | --- |
 | `--out DIR` | collect, aggregate | Where snapshots (collect) or the report files (aggregate) go; default `$HARNESS_USAGE_DIR`, else `~/.agents/harness-everything/usage` |

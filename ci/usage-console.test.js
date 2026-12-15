@@ -730,6 +730,11 @@ function main() {
   process.stderr.write(shell.stderr || '');
   check(shell.status === 0, 'console shell and usage adapter checks pass (ci/usage-console-shell.test.js)');
 
+  const launch = spawnSync(process.execPath, [path.join(ROOT, 'ci/usage-console-launch.test.js')], { encoding: 'utf8' });
+  process.stdout.write(launch.stdout || '');
+  process.stderr.write(launch.stderr || '');
+  check(launch.status === 0, 'usage console launcher checks pass (ci/usage-console-launch.test.js)');
+
   if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }
   console.log('\nAll usage console checks passed');
 }
