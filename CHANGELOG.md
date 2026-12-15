@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.16.0](https://github.com/dyphn1/Harness-everything/compare/v1.15.3...v1.16.0) (2026-12-15)
+
+### Features
+
+* **telemetry:** add agent-free cross-agent usage collector and report ([1ca0c4b](https://github.com/dyphn1/Harness-everything/commit/1ca0c4b7b91e2772ff6ae44fd8dc845729785289)), closes [#676](https://github.com/dyphn1/Harness-everything/issues/676)
+* **usage:** reconcile with codeburn, scan OpenCode and agy, offline dashboard ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([78dafcf](https://github.com/dyphn1/Harness-everything/commit/78dafcf6b245a71ede98581304f82d2f6c0b5253))
+
+### Bug Fixes
+
+* **usage:** address independent acceptance findings ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([f5eaf52](https://github.com/dyphn1/Harness-everything/commit/f5eaf5287a9430da1de409016b867fef420c76b2))
+* **usage:** avoid dep0190 on windows and skip eperm file-symlink subcases ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([a3c0b72](https://github.com/dyphn1/Harness-everything/commit/a3c0b72dad47cedc49056ec9dbc249d1278b740a))
+* **usage:** count canonical and Windows skill paths; one snapshot per machine ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([e79e230](https://github.com/dyphn1/Harness-everything/commit/e79e23081e6d1bde03e8955dbff1699070aa9a7b))
+* **usage:** count rows only inside their source window and keep preserved data's validation ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([2ed6c4b](https://github.com/dyphn1/Harness-everything/commit/2ed6c4b44b655b9550b808d3c2cb993c85560970))
+* **usage:** honest scan coverage, cross-label last good data, strict --check ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([49d9ed3](https://github.com/dyphn1/Harness-everything/commit/49d9ed3044acb5401d91ddd7e05582b2a0516251))
+* **usage:** keep twin machines apart and align scan and malformed-data coverage ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([72f41e0](https://github.com/dyphn1/Harness-everything/commit/72f41e03f91fca8762501bd3362217e0872779be))
+* **usage:** never trust invalid or failed codeburn data; harden scanners ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([a75b111](https://github.com/dyphn1/Harness-everything/commit/a75b111884388ed92a2a09e5a9192128ece73c6a))
+* **usage:** read errors and unsupported layouts are never a valid zero ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([7d03f87](https://github.com/dyphn1/Harness-everything/commit/7d03f87838c87fa470bfdfe41dc056d44be94ab0))
+* **usage:** report malformed rows in supported OpenCode databases ([#676](https://github.com/dyphn1/Harness-everything/issues/676)) ([2623e87](https://github.com/dyphn1/Harness-everything/commit/2623e87000998bb5c1deabd392a8c3a1d67efaa0))
+
 ## [1.15.3](https://github.com/dyphn1/Harness-everything/compare/v1.15.2...v1.15.3) (2026-12-12)
 
 ### Bug Fixes
