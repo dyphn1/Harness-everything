@@ -86,40 +86,107 @@ function loadSummary(file) {
   return { ...out, summary: data };
 }
 
-/** Lists every field the console needs that is missing or of the wrong type. */
+/**
+ * Lists every field the console, aggregate.notes() and the dashboard read that is
+ * missing or of the wrong type, with its path. Every row of every list is checked:
+ * a malformed value is reported, never read as zero or dropped.
+ */
 function validateSummary(s) {
   const p = [];
-  const need = (ok, where) => { if (!ok) p.push(where); };
   if (!isObj(s)) return ['summary is not an object'];
+  const need = (ok, where) => { if (!ok) p.push(where); };
+  const isIso = v => isStr(v) && !Number.isNaN(Date.parse(v));
+  const strOrNull = v => v === null || v === undefined || isStr(v);
+  const isRange = v => isObj(v) && isDay(v.from) && isDay(v.to);
+  // fields: { name: check } for every element of an array.
+  const rowsOf = (list, at, fields) => {
+    if (!Array.isArray(list)) { p.push(at); return; }
+    list.forEach((r, i) => {
+      if (!isObj(r)) { p.push(`${at}[${i}]`); return; }
+      for (const [k, ok] of Object.entries(fields)) if (!ok(r[k])) p.push(`${at}[${i}].${k}`);
+    });
+  };
+  const strList = (list, at) => {
+    if (!Array.isArray(list)) { p.push(at); return; }
+    list.forEach((v, i) => need(isStr(v), `${at}[${i}]`));
+  };
+
   need(s.schema === SUPPORTED_SCHEMA, 'schema');
-  need(isStr(s.generatedAt) && !Number.isNaN(Date.parse(s.generatedAt)), 'generatedAt');
+  need(isIso(s.generatedAt), 'generatedAt');
   need(isDay(s.today), 'today');
   need(s.todaySource === undefined || s.todaySource === 'current' || s.todaySource === 'override', 'todaySource');
-  need(Array.isArray(s.timezones) && s.timezones.every(isStr), 'timezones');
+  strList(s.timezones, 'timezones');
   need(typeof s.mixedTimezones === 'boolean', 'mixedTimezones');
-  need(Array.isArray(s.devices), 'devices');
+  need(s.experimentalSkills === undefined || typeof s.experimentalSkills === 'boolean', 'experimentalSkills');
+
+  if (!Array.isArray(s.devices)) p.push('devices');
   (Array.isArray(s.devices) ? s.devices : []).forEach((d, i) => {
     const at = `devices[${i}]`;
     if (!isObj(d)) { p.push(at); return; }
     need(isStr(d.device), `${at}.device`);
-    need(isStr(d.generatedAt), `${at}.generatedAt`);
-    need(isObj(d.data) && ['fresh', 'preserved', 'none'].includes(d.data.state), `${at}.data.state`);
+    need(isIso(d.generatedAt), `${at}.generatedAt`);
+    need(d.stale === undefined || typeof d.stale === 'boolean', `${at}.stale`);
+    need(d.timezone === undefined || isStr(d.timezone), `${at}.timezone`);
+    need(isRange(d.window), `${at}.window`);
     need(isStr(d.codeburnStatus), `${at}.codeburnStatus`);
-    need(isObj(d.scan) && isStr(d.scan.state), `${at}.scan.state`);
+    need(strOrNull(d.codeburnError), `${at}.codeburnError`);
+    if (d.invalid !== undefined) {
+      if (!isObj(d.invalid)) p.push(`${at}.invalid`);
+      else { need(isNum(d.invalid.rows), `${at}.invalid.rows`); strList(d.invalid.windows, `${at}.invalid.windows`); }
+    }
+    const data = d.data;
+    if (!isObj(data) || !['fresh', 'preserved', 'none'].includes(data.state)) p.push(`${at}.data.state`);
+    else {
+      if (data.state === 'preserved') {
+        need(isIso(data.asOf), `${at}.data.asOf`);
+        need(isRange(data.window), `${at}.data.window`);
+      } else need(data.window === null || data.window === undefined || isRange(data.window), `${at}.data.window`);
+      need(strOrNull(data.timezone), `${at}.data.timezone`);
+      need(strOrNull(data.from), `${at}.data.from`);
+      need(data.timezoneMismatch === undefined || typeof data.timezoneMismatch === 'boolean', `${at}.data.timezoneMismatch`);
+    }
+    const sc = d.scan;
+    if (!isObj(sc) || !['complete', 'partial', 'invalid', 'disabled'].includes(sc.state)) p.push(`${at}.scan.state`);
+    else {
+      if (!isObj(sc.hosts) || !Object.values(sc.hosts).every(isStr)) p.push(`${at}.scan.hosts`);
+      need(sc.window === null || sc.window === undefined || isRange(sc.window), `${at}.scan.window`);
+      if (sc.errors !== undefined) {
+        if (!isObj(sc.errors)) p.push(`${at}.scan.errors`);
+        else for (const [h, list] of Object.entries(sc.errors)) strList(list, `${at}.scan.errors.${h}`);
+      }
+    }
   });
-  need(isObj(s.windows), 'windows');
+
+  if (!isObj(s.windows)) p.push('windows');
   for (const key of WINDOW_KEYS) {
     const w = isObj(s.windows) ? s.windows[key] : undefined;
     const at = `windows.${key}`;
     if (!isObj(w)) { p.push(at); continue; }
     need(isDay(w.from) && isDay(w.to), `${at}.from/to`);
-    need(isObj(w.totals) && ['cost', 'calls', 'inputAll', 'outputTokens'].every(k => isNum(w.totals[k])), `${at}.totals`);
+    if (!isObj(w.totals)) p.push(`${at}.totals`);
+    else for (const k of ['cost', 'calls', 'inputAll', 'outputTokens']) need(isNum(w.totals[k]), `${at}.totals.${k}`);
     const c = w.coverage;
-    need(isObj(c) && typeof c.complete === 'boolean' && ['missing', 'partial', 'scanMissing', 'scanWindowPartial', 'scanPartial', 'invalid', 'unsupported'].every(k => Array.isArray(c[k])), `${at}.coverage`);
-    for (const list of ['models', 'devices', 'categories', 'skills', 'mcpServers', 'mcpTools', 'otherTools']) need(Array.isArray(w[list]), `${at}.${list}`);
-    (Array.isArray(w.models) ? w.models : []).forEach((m, i) => need(isObj(m) && isStr(m.model) && isNum(m.calls) && isNum(m.cost) && isNum(m.inputAll), `${at}.models[${i}]`));
+    if (!isObj(c)) p.push(`${at}.coverage`);
+    else {
+      need(typeof c.complete === 'boolean', `${at}.coverage.complete`);
+      for (const k of ['missing', 'scanMissing', 'scanPartial']) strList(c[k], `${at}.coverage.${k}`);
+      for (const k of ['partial', 'scanWindowPartial']) rowsOf(c[k], `${at}.coverage.${k}`, { device: isStr, coveredFrom: isDay, coveredTo: isDay });
+      rowsOf(c.invalid, `${at}.coverage.invalid`, { device: isStr, rows: isNum, windows: v => Array.isArray(v) && v.every(isStr) });
+      rowsOf(c.unsupported, `${at}.coverage.unsupported`, { device: isStr, host: isStr, metric: isStr });
+    }
+    rowsOf(w.models, `${at}.models`, {
+      provider: isStr, model: isStr, calls: isNum, inputTokens: isNum, outputTokens: isNum, reasoningTokens: isNum,
+      cacheWriteTokens: isNum, cacheReadTokens: isNum, inputAll: isNum, cost: isNum, costShare: isNum,
+    });
+    rowsOf(w.devices, `${at}.devices`, { device: isStr, calls: isNum, cost: isNum });
+    rowsOf(w.categories, `${at}.categories`, { category: isStr, calls: isNum, cost: isNum, costShare: isNum });
+    rowsOf(w.skills, `${at}.skills`, { name: isStr, count: isNum, experimental: isNum });
+    rowsOf(w.mcpServers, `${at}.mcpServers`, { server: isStr, count: isNum });
+    rowsOf(w.mcpTools, `${at}.mcpTools`, { server: isStr, tool: isStr, count: isNum });
+    rowsOf(w.otherTools, `${at}.otherTools`, { provider: isStr, name: isStr, count: isNum });
   }
-  need(s.daily === undefined || (Array.isArray(s.daily) && s.daily.every(d => isObj(d) && isDay(d.date) && isNum(d.cost) && isNum(d.calls))), 'daily');
+  if (s.daily !== undefined) rowsOf(s.daily, 'daily', { date: isDay, provider: isStr, calls: isNum, cost: isNum });
+  if (s.skipped !== undefined) rowsOf(s.skipped, 'skipped', { file: isStr, reason: isStr, unresolvedLegacy: v => v === undefined || (Array.isArray(v) && v.every(isStr)) });
   return p;
 }
 

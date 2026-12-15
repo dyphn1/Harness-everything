@@ -76,6 +76,12 @@ function validateRoutes(doc) {
   for (const [key, tpl] of Object.entries(routes)) {
     if (!AGENTSVIEW_SECTIONS.some(([k]) => k === key)) throw new Error(`unknown AgentsView section "${key}" (expected sessions, usage or activity)`);
     if (typeof tpl !== 'string' || !tpl.startsWith('/') || tpl.startsWith('//') || /[\s\\]/.test(tpl) || /^\/[^?#]*:/.test(tpl)) throw new Error(`route "${key}" must be a path starting with one /`);
+    // No dot segments, plain or percent-encoded, and no encoded slashes: a route
+    // must stay under the --agentsview base path.
+    const routePath = tpl.split(/[?#]/)[0];
+    let decoded;
+    try { decoded = decodeURIComponent(routePath); } catch (_) { throw new Error(`route "${key}" has a broken percent-encoding`); }
+    if (/%2f|%5c/i.test(routePath) || decoded.split('/').some(seg => seg === '.' || seg === '..')) throw new Error(`route "${key}" must not use . or .. segments`);
     for (const m of tpl.matchAll(/\{([^}]*)\}/g)) if (!PLACEHOLDERS.has(m[1])) throw new Error(`route "${key}" uses {${m[1]}}; only {from} and {to} are allowed`);
     out[key] = tpl;
   }
@@ -156,6 +162,13 @@ function probeAgentsView(av) {
   });
 }
 
+// The link must land on the base origin under the base path, whatever the template says.
+function underBase(av, relative) {
+  let u;
+  try { u = new URL(`.${relative}`, av.base); } catch (_) { return null; }
+  return u.origin === av.base.origin && u.pathname.startsWith(av.base.pathname) ? u.href : null;
+}
+
 function agentsViewLink(av, key, model) {
   const tpl = av.routes[key];
   if (!tpl) return { href: null, datesPassed: false };
@@ -164,10 +177,11 @@ function agentsViewLink(av, key, model) {
   if (usesDates && !aligned) {
     // Drop the date part rather than hand over days cut in another timezone.
     const bare = tpl.split('?')[0].replace(/\{(from|to)\}/g, '');
-    return { href: new URL(`.${bare}`, av.base).href, datesPassed: false };
+    return { href: underBase(av, bare), datesPassed: false };
   }
   const filled = tpl.replace(/\{(from|to)\}/g, (_, k) => encodeURIComponent(model.window[k]));
-  return { href: new URL(`.${filled}`, av.base).href, datesPassed: usesDates };
+  const href = underBase(av, filled);
+  return { href, datesPassed: Boolean(href) && usesDates };
 }
 
 const CSS = `:root{color-scheme:light dark;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink-2:#666;--grid:#e7e7e7;--ring:rgba(11,11,11,.10);--warn:#fbb315;--accent:#257de0}
@@ -303,6 +317,20 @@ ${av.verified ? '' : `<div class="warn" role="status">${Object.keys(av.routes).l
 <p class="sub">${datesNote}</p>`;
 }
 
+// Load, validate and build the window. Validation should catch every bad shape;
+// if building or rendering still fails, the page reports the summary as invalid
+// instead of failing as a whole.
+function usableSummary(file, windowKey, timezone) {
+  const src = loadSummary(file);
+  if (src.status !== 'ok') return src;
+  try {
+    const model = buildConsoleModel(src.summary, { window: windowKey, displayTimezone: timezone });
+    return { ...src, model, body: (av, probe) => renderUsage(model, av, probe) };
+  } catch (err) {
+    return { ...src, status: 'invalid', error: `cannot build the view: ${err.message}` };
+  }
+}
+
 function send(req, res, status, type, body, extra = {}) {
   const headers = {
     'content-type': type,
@@ -341,27 +369,32 @@ function createConsoleServer(cfg) {
           `<h1>Unknown window</h1><p>This summary has ${WINDOW_KEYS.map(k => `<a href="${esc(`${base}?window=${k}`)}">${esc(WINDOW_LABELS[k])}</a>`).join(', ')} only; custom ranges are not supported.</p>`));
       }
       if (url.pathname === '/usage') {
-        const src = loadSummary(cfg.summary);
+        const src = usableSummary(cfg.summary, windowKey, cfg.timezone);
         const probe = cfg.agentsview ? await probeAgentsView(cfg.agentsview) : null;
-        const body = src.status === 'ok'
-          ? renderUsage(buildConsoleModel(src.summary, { window: windowKey, displayTimezone: cfg.timezone }), cfg.agentsview, probe)
-          : `<h1>Harness usage</h1>${windowSwitch('/usage', windowKey)}${sourceProblem(src)}`;
+        let body = null;
+        if (src.status === 'ok') {
+          try { body = src.body(cfg.agentsview, probe); } catch (err) { Object.assign(src, { status: 'invalid', error: `cannot render: ${err.message}` }); }
+        }
+        if (body === null) body = `<h1>Harness usage</h1>${windowSwitch('/usage', windowKey)}${sourceProblem(src)}`;
         return send(req, res, 200, 'text/html; charset=utf-8', page('Harness usage', 'usage', windowKey, body));
       }
       if (url.pathname === '/agentsview') {
-        const src = loadSummary(cfg.summary);
-        const model = src.status === 'ok' ? buildConsoleModel(src.summary, { window: windowKey, displayTimezone: cfg.timezone }) : null;
+        const src = usableSummary(cfg.summary, windowKey, cfg.timezone);
+        const model = src.status === 'ok' ? src.model : null;
         const probe = await probeAgentsView(cfg.agentsview);
         return send(req, res, 200, 'text/html; charset=utf-8', page('AgentsView', 'agentsview', windowKey, renderAgentsView(cfg.agentsview, probe, model, windowKey)));
       }
       if (url.pathname === '/dashboard') {
-        const src = loadSummary(cfg.summary);
-        if (src.status !== 'ok') return send(req, res, 404, 'text/html; charset=utf-8', page('Dashboard', 'usage', '7d', `<h1>Dashboard</h1>${sourceProblem(src)}`));
-        const { notes } = require('./aggregate');
-        return send(req, res, 200, 'text/html; charset=utf-8', renderHtml(src.summary, notes(src.summary)), { 'content-security-policy': DASHBOARD_CSP });
+        const src = usableSummary(cfg.summary, '7d', cfg.timezone);
+        let html = null;
+        if (src.status === 'ok') {
+          try { const { notes } = require('./aggregate'); html = renderHtml(src.summary, notes(src.summary)); } catch (err) { Object.assign(src, { status: 'invalid', error: `cannot render: ${err.message}` }); }
+        }
+        if (html === null) return send(req, res, 404, 'text/html; charset=utf-8', page('Dashboard', 'usage', '7d', `<h1>Dashboard</h1>${sourceProblem(src)}`));
+        return send(req, res, 200, 'text/html; charset=utf-8', html, { 'content-security-policy': DASHBOARD_CSP });
       }
       if (url.pathname === '/healthz') {
-        const src = loadSummary(cfg.summary);
+        const src = usableSummary(cfg.summary, '7d', cfg.timezone);
         const probe = await probeAgentsView(cfg.agentsview);
         return send(req, res, 200, 'application/json; charset=utf-8', `${JSON.stringify({ ok: true, source: SOURCE.id, summary: src.status, agentsview: probe.state })}\n`);
       }

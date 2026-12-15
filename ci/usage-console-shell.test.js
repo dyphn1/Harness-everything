@@ -85,7 +85,31 @@ async function main() {
   delete broken.windows['30d'].coverage;
   broken.windows.today.totals.cost = 'free';
   const inv = adapter.loadSummary(write(path.join(temp, 'invalid.json'), broken));
-  check(inv.status === 'invalid' && inv.problems.includes('windows.30d.coverage') && inv.problems.includes('windows.today.totals'), 'missing or mistyped fields are listed', JSON.stringify(inv.problems));
+  check(inv.status === 'invalid' && inv.problems.includes('windows.30d.coverage') && inv.problems.includes('windows.today.totals.cost'), 'missing or mistyped fields are listed', JSON.stringify(inv.problems));
+  // Review P2-1: malformed rows and fields are invalid with their path, never zero or dropped.
+  const mutate = fn => { const c = JSON.parse(JSON.stringify(summary)); fn(c); return c; };
+  const firstWith = list => summary.windows['30d'][list].length > 0;
+  check(firstWith('categories') && firstWith('models'), 'fixture has category and model rows to break');
+  const mutations = [
+    ['coverage.partial = [null]', c => { c.windows['7d'].coverage.partial = [null]; }, 'windows.7d.coverage.partial[0]'],
+    ['categories = [null]', c => { c.windows['7d'].categories = [null]; }, 'windows.7d.categories[0]'],
+    ['device without window', c => { delete c.devices[0].window; }, 'devices[0].window'],
+    ['partial scan without hosts', c => { c.devices[0].scan = { state: 'partial', window: null }; }, 'devices[0].scan.hosts'],
+    ['model without outputTokens', c => { delete c.windows['30d'].models[0].outputTokens; }, 'windows.30d.models[0].outputTokens'],
+    ['category costShare not a number', c => { c.windows['30d'].categories[0].costShare = '<b>9</b>'; }, 'windows.30d.categories[0].costShare'],
+    ['model costShare not a number', c => { c.windows['30d'].models[0].costShare = 'NaN'; }, 'windows.30d.models[0].costShare'],
+    ['preserved data without window', c => { c.devices[0].data = { ...c.devices[0].data, state: 'preserved', asOf: '2026-12-10T00:00:00.000Z', window: null }; }, 'devices[0].data.window'],
+    ['unsupported row without host', c => { c.windows.today.coverage.unsupported = [{ device: 'laptop-a', metric: 'mcp' }]; }, 'windows.today.coverage.unsupported[0].host'],
+    ['daily row with a text cost', c => { c.daily[0].cost = '1'; }, 'daily[0].cost'],
+    ['skipped row without reason', c => { c.skipped = [{ file: 'x.json' }]; }, 'skipped[0].reason'],
+  ];
+  for (const [what, fn, field] of mutations) {
+    const r = adapter.loadSummary(write(path.join(temp, `mut-${what.replace(/\W+/g, '-')}.json`), mutate(fn)));
+    check(r.status === 'invalid' && r.problems.includes(field), `${what}: invalid, names ${field}`, `${r.status} ${JSON.stringify(r.problems)}`);
+  }
+  const zero = mutate(c => { const w = c.windows.today; w.coverage.missing = []; w.coverage.complete = true; w.totals = { cost: 0, calls: 0, inputAll: 0, outputTokens: 0 }; w.models = []; });
+  const zm = adapter.loadSummary(write(path.join(temp, 'zero.json'), zero));
+  check(zm.status === 'ok' && JSON.stringify(adapter.buildConsoleModel(zm.summary, { window: 'today' }).figures) === JSON.stringify({ cost: 0, calls: 0, inputAll: 0, outputTokens: 0 }), 'a genuine zero window stays valid and shows zero');
   const allMissing = JSON.parse(JSON.stringify(summary));
   allMissing.windows.today.coverage.missing = allMissing.devices.map(d => d.device);
   const nd = adapter.buildConsoleModel(allMissing, { window: 'today' });
@@ -117,6 +141,17 @@ async function main() {
   const linkB = shell.agentsViewLink(av, 'usage', adapter.buildConsoleModel(summary, { window: '7d', displayTimezone: 'Asia/Taipei' }));
   check(linkB.href === 'http://127.0.0.1:9/av/usage' && !linkB.datesPassed, 'misaligned dates are dropped from the link', linkB.href);
   check(shell.agentsViewLink(av, 'activity', aligned).href === null, 'a section without a route gets no invented link');
+  // Review P2-2: routes stay under the base path.
+  for (const tpl of ['/../sessions', '/%2e%2e/sessions', '/%2E%2e/x', '/a/./b', '/a/%2e/b', '/a%2f..%2fb', '/a/%5c../b', '/a/%zz']) {
+    let threw = false;
+    try { shell.validateRoutes({ routes: { sessions: tpl } }); } catch (_) { threw = true; }
+    check(threw, `route template rejected: ${tpl}`); // portability-lint: allow HTTP paths, not file names
+  }
+  const sneaky = { ...av, routes: { sessions: '/../sessions', usage: '/../usage?from={from}&to={to}' } }; // portability-lint: allow HTTP paths, not file names
+  check(shell.agentsViewLink(sneaky, 'sessions', aligned).href === null && shell.agentsViewLink(sneaky, 'usage', aligned).href === null
+    && shell.agentsViewLink(sneaky, 'usage', adapter.buildConsoleModel(summary, { window: '7d', displayTimezone: 'Asia/Taipei' })).href === null, 'a link that would leave the base path is not made');
+  const rootAv = { base: shell.parseAgentsViewUrl('http://127.0.0.1:9'), ...shell.validateRoutes({ routes: { usage: '/usage?from={from}&to={to}' } }) }; // portability-lint: allow HTTP paths, not file names
+  check(shell.agentsViewLink(rootAv, 'usage', aligned).href === `http://127.0.0.1:9/usage?from=${aligned.window.from}&to=${aligned.window.to}`, 'the same route works at the root base path'); // portability-lint: allow HTTP paths, not file names
 
   // Shell server: navigation, headers, disconnected and connected AgentsView.
   const deadPort = await (async () => { const s = http.createServer(); const p = await listen(s); await close(s); return p; })();
@@ -166,6 +201,27 @@ async function main() {
   check(/format this console does not support/.test((await get(p3, '/usage')).body), 'a schema mismatch is explained on the page');
   await close(noSrc);
   await close(badSchema);
+
+  // An invalid summary: diagnostics instead of a 500, AgentsView links still work.
+  const fakeAv = http.createServer((req, res) => { res.writeHead(200); res.end(); });
+  const fakeAvPort = await listen(fakeAv);
+  const invFile = path.join(temp, 'mut-coverage-partial-null-.json');
+  const invalidSrv = shell.createConsoleServer(shell.resolveConfig({ summary: invFile, port: 0, timezone: 'UTC', agentsview: `http://127.0.0.1:${fakeAvPort}/av/`, routesFile: write(path.join(temp, 'routes3.json'), { routes: { usage: '/usage?from={from}&to={to}', sessions: '/sessions' } }) })); // portability-lint: allow HTTP paths and HTML, not file names
+  const p5 = await listen(invalidSrv);
+  check(JSON.parse((await get(p5, '/healthz')).body).summary === 'invalid', 'health reports an invalid summary');
+  const iu = await get(p5, '/usage?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(iu.status === 200 && /missing fields this console needs/.test(iu.body) && /coverage\.partial\[0\]/.test(iu.body) && !/NaN/.test(iu.body), 'an invalid summary shows a diagnostic with the field, not a 500 or NaN');
+  const ia = await get(p5, '/agentsview?window=7d'); // portability-lint: allow HTTP paths and HTML, not file names
+  check(ia.status === 200 && ia.body.includes(`href="http://127.0.0.1:${fakeAvPort}/av/usage"`) && ia.body.includes(`href="http://127.0.0.1:${fakeAvPort}/av/sessions"`) && /no dates are handed over/.test(ia.body), 'AgentsView links still work, without dates'); // portability-lint: allow HTTP paths and HTML, not file names
+  const idash = await get(p5, '/dashboard');
+  check(idash.status === 404 && /missing fields this console needs/.test(idash.body), 'the dashboard gives a controlled source error');
+  await close(invalidSrv);
+  const sinkSrv = shell.createConsoleServer(shell.resolveConfig({ summary: path.join(temp, 'mut-category-costShare-not-a-number.json'), port: 0, timezone: 'UTC' }));
+  const p6 = await listen(sinkSrv);
+  const sd = await get(p6, '/dashboard');
+  check(sd.status === 404 && !sd.body.includes('<b>9</b>'), 'a malformed display value never reaches the dashboard HTML');
+  await close(sinkSrv);
+  await close(fakeAv);
 
   // AgentsView answering: reachable, dates handed over in the same timezone.
   const fake = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<html></html>'); });

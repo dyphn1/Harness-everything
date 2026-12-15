@@ -102,7 +102,7 @@ node telemetry/usage/console.js --agentsview http://127.0.0.1:8080 \
 
 | Part | What it does | What it never does |
 | --- | --- | --- |
-| `console-adapter.js` (#679) | Loads `usage-summary.json` or the copy inside `usage-dashboard.html`; refuses any schema but `harness.usage.summary.v1`; lists every missing or mistyped field it needs; builds one window (`today`, `7d`, `30d`) with source, gaps, unsupported metrics, capabilities and date alignment | Parse sessions, write files, read AgentsView data, add its figures to AgentsView's |
+| `console-adapter.js` (#679) | Loads `usage-summary.json` or the copy inside `usage-dashboard.html`; refuses any schema but `harness.usage.summary.v1`; checks every row and field that the panel, `aggregate.notes()` and the dashboard read, and lists each bad one by path (a malformed value is `invalid`, never zero or dropped); builds one window (`today`, `7d`, `30d`) with source, gaps, unsupported metrics, capabilities and date alignment | Parse sessions, write files, read AgentsView data, add its figures to AgentsView's |
 | `console.js` (#678 shell) | Serves `/usage?window=…` (Harness panel), `/agentsview?window=…` (status and links), `/dashboard` (the baseline dashboard from the same summary), `/healthz` | Embed, proxy or frame AgentsView, change its headers, run scripts or actions |
 
 Rules the shell keeps:
@@ -127,7 +127,7 @@ The shell does not guess AgentsView's URLs. Without `--agentsview-routes` it lin
 }
 ```
 
-Paths are relative to `--agentsview` (so a `--base-path` mount works), must start with one `/`, and may use `{from}` and `{to}` only. Dates are handed over only when every device's usage days were cut in one timezone and it equals `--timezone`; otherwise the link drops its query and the page says why. With `"verified": false` the page flags the links as unchecked.
+Paths are relative to `--agentsview` (so a `--base-path` mount works), must start with one `/`, may not use `.` or `..` segments (plain or percent-encoded) or encoded slashes, and may use `{from}` and `{to}` only; a link that would still land outside the base path is not shown. Dates are handed over only when every device's usage days were cut in one timezone and it equals `--timezone`; otherwise the link drops its query and the page says why. With `"verified": false` the page flags the links as unchecked.
 
 ### Still open for #678 (needs a real machine)
 

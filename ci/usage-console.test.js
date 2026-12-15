@@ -713,6 +713,15 @@ function main() {
     'the preserved token data\'s malformed rows stay reported, so the window is not complete', JSON.stringify(relDirty.windows['30d'].coverage));
   check(relClean.windows['30d'].coverage.invalid.length === 0, 'a clean relabel reports no malformed data');
 
+  // Every summary this suite wrote, across fresh, preserved, partial, invalid-row,
+  // scan and timezone cases, passes the console adapter's validation (#679).
+  const summaries = [];
+  const walk = dir => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (e.name === 'usage-summary.json') summaries.push(f); } };
+  walk(temp);
+  const { loadSummary } = require(path.join(ROOT, 'telemetry/usage/console-adapter.js'));
+  const rejected = summaries.map(f => [f, loadSummary(f)]).filter(([, r]) => r.status !== 'ok').map(([f, r]) => `${path.relative(temp, f)}: ${r.status} ${r.problems.join(',')}`);
+  check(summaries.length >= 5 && rejected.length === 0, `all ${summaries.length} summaries aggregate wrote pass the console adapter`, rejected.join('; '));
+
   fs.rmSync(temp, { recursive: true, force: true });
 
   // Console shell (#678) and usage adapter (#679) run in their own file.
