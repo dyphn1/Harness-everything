@@ -74,9 +74,18 @@ check('manifest validation rejects duplicate, unknown, wrong-owner, wrong-versio
     const target = fs.readFileSync(symlink, 'utf8');
     fs.rmSync(symlink);
     fs.writeFileSync(path.join(temp, 'target.js'), target);
-    fs.symlinkSync(path.join(temp, 'target.js'), symlink);
-    assert.equal(stageSpec.validateProviderManifest(base, { ownerRoot: copied }).errors.some(error => /symlinked provider entry/.test(error)), true);
-    fs.rmSync(symlink);
+    let linked = false;
+    try {
+      fs.symlinkSync(path.join(temp, 'target.js'), symlink);
+      linked = true;
+    } catch (err) {
+      if (!err || (err.code !== 'EPERM' && err.code !== 'EACCES')) throw err;
+      console.log(`  SKIP symlinked provider entry subcase: symlink creation unavailable (${err.code})`);
+    }
+    if (linked) {
+      assert.equal(stageSpec.validateProviderManifest(base, { ownerRoot: copied }).errors.some(error => /symlinked provider entry/.test(error)), true);
+      fs.rmSync(symlink);
+    }
     fs.mkdirSync(symlink);
     assert.equal(stageSpec.validateProviderManifest(base, { ownerRoot: copied }).errors.some(error => /not a regular file/.test(error)), true);
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }

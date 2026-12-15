@@ -1,0 +1,418 @@
+'use strict';
+
+/**
+ * Per-host session scanners for the usage console (#676).
+ *
+ * Each scanner reads one host's local session store and reports only
+ * (date, provider, name) counts for skills and MCP tools. Nothing else from a
+ * session (prompts, paths, arguments, IDs) leaves the scanner.
+ *
+ * | Host        | Store                                                     | Skills                         | MCP tools                     |
+ * |-------------|-----------------------------------------------------------|--------------------------------|-------------------------------|
+ * | Claude Code | ~/.claude/projects/**.jsonl                               | Skill tool, Read of SKILL.md    | mcp__server__tool             |
+ * | Codex       | ~/.codex/{sessions,archived_sessions}/**rollout-*.jsonl   | SKILL.md path in a tool call    | mcp_tool_call_end invocation  |
+ * | OpenCode    | <data>/storage/part/** JSON, <data>/opencode*.db SQLite   | skill tool, read of SKILL.md    | <server>_<tool> for a server named in the OpenCode config |
+ * | Antigravity | ~/.gemini/<app>/brain/<id>/.system_generated/logs/transcript.jsonl | SKILL.md in a path field of a non-input row (experimental) | unsupported: reported as not counted (needs a real sample) |
+ *
+ * "SKILL.md" means a skills/<name>/SKILL.md or skills/<family>/<name>/SKILL.md
+ * path; a SKILL.md outside a skills/ folder is not a skill.
+ *
+ * A tool name that cannot be shown to be a skill or an MCP tool is reported
+ * through ctx.other(), never guessed into the MCP counts.
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+// skills/<id>/SKILL.md (installed) or skills/<family>/<id>/SKILL.md (canonical source layout).
+// A name with glob characters (skills/*/SKILL.md in a shell command) is no skill.
+const SKILL_PATH = /[\\/]skills[\\/](?:[^\\/\s"'`]+[\\/]){0,2}?([^\\/\s"'`*?[\]{}]+)[\\/]SKILL\.md/g;
+const SKILL_FILE = /[\\/]skills[\\/](?:[^\\/]+[\\/]){0,2}?([^\\/*?[\]{}]+)[\\/]SKILL\.md$/;
+const OPENCODE_BUILTINS = new Set([
+  'bash', 'read', 'edit', 'write', 'glob', 'grep', 'task', 'fetch', 'search', 'todo', 'skill', 'patch',
+  'list', 'webfetch', 'websearch', 'todowrite', 'todoread', 'multiedit', 'lsp_diagnostics', 'lsp_hover',
+  'codesearch', 'invalid', 'apply_patch', 'question',
+]);
+const AGY_APPS = ['antigravity', 'antigravity-cli', 'antigravity-ide'];
+
+// What a scanner could not read. Only a kind and an error code are kept, never
+// a path or content; repeats are counted. A store that does not exist
+// (ENOENT, ENOTDIR) is absence, not an error.
+function issues() {
+  const counts = new Map();
+  return {
+    add(kind) { counts.set(kind, (counts.get(kind) || 0) + 1); },
+    list() { return [...counts].map(([k, n]) => (n > 1 ? `${k} x${n}` : k)); },
+    // Rows at the end of a file still being written: expected, not an error.
+    truncatedTails: 0,
+    // Records parsed: with errors, none read means the host failed, some means partial.
+    read: 0,
+  };
+}
+
+const ABSENT = new Set(['ENOENT', 'ENOTDIR']);
+const code = err => (err && /^[A-Z0-9_]+$/.test(String(err.code || '')) ? err.code : 'error');
+
+function walk(dir, match, out = [], depth = 0, maxDepth = 6, iss = null) {
+  if (depth > maxDepth) return out;
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (err) {
+    if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable directory (${code(err)})`);
+    return out;
+  }
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) walk(full, match, out, depth + 1, maxDepth, iss);
+    else if (e.isFile() && match(e.name, full)) out.push(full);
+  }
+  return out;
+}
+
+// A file written on Windows may start with a byte order mark.
+const stripBom = text => (text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+
+function readJson(file, iss = null) {
+  let text;
+  try { text = stripBom(fs.readFileSync(file, 'utf8')); } catch (err) {
+    if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable file (${code(err)})`);
+    return null;
+  }
+  try { const v = JSON.parse(text); if (iss) iss.read++; return v; } catch (_) {
+    if (iss) iss.add('malformed JSON file');
+    return null;
+  }
+}
+
+// A line that does not parse is an error, except the last line of a file that
+// does not end in a newline: that is a row still being written.
+function readLines(file, onRow, iss = null) {
+  let text;
+  try { text = stripBom(fs.readFileSync(file, 'utf8')); } catch (err) {
+    if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable file (${code(err)})`);
+    return;
+  }
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    let row;
+    try { row = JSON.parse(line); } catch (_) {
+      if (!iss) continue;
+      if (i === lines.length - 1) iss.truncatedTails++;
+      else iss.add('malformed JSONL row');
+      continue;
+    }
+    if (iss) iss.read++;
+    onRow(row, line);
+  }
+}
+
+// A scanner's result with what it could not read.
+function withIssues(result, iss) {
+  return { ...result, errors: iss.list(), truncatedTails: iss.truncatedTails, rowsRead: iss.read };
+}
+
+function skillsInText(text) {
+  const names = new Set();
+  for (const m of String(text || '').matchAll(SKILL_PATH)) names.add(m[1]);
+  return [...names];
+}
+
+// Only a SKILL.md under a skills/ folder is a skill; any other SKILL.md (a
+// template, a project root) is neither counted nor named.
+const skillFromReadPath = file => { const m = String(file || '').match(SKILL_FILE); return m ? m[1] : null; };
+
+// ---------- Claude Code ----------
+
+function scanClaude(home, ctx) {
+  const iss = issues();
+  const files = walk(path.join(home, '.claude', 'projects'), n => n.endsWith('.jsonl'), [], 0, 6, iss);
+  const seen = new Set();
+  for (const file of files) {
+    readLines(file, row => {
+      if (row.type !== 'assistant' || !row.message || !Array.isArray(row.message.content)) return;
+      const date = ctx.day(row.timestamp);
+      if (!ctx.inWindow(date)) return;
+      for (const c of row.message.content) {
+        if (!c || c.type !== 'tool_use' || !c.name) continue;
+        const id = c.id || `${row.uuid}:${c.name}`;
+        if (seen.has(id)) continue; // a streamed message can repeat a block
+        seen.add(id);
+        const input = c.input || {};
+        if (c.name === 'Skill') ctx.skill(date, 'claude', String(input.skill || input.name || input.command || '').replace(/^\//, '').split(/\s/)[0], 'tool');
+        else if (c.name === 'Read' && skillFromReadPath(input.file_path)) ctx.skill(date, 'claude', skillFromReadPath(input.file_path), 'read');
+        else if (c.name.startsWith('mcp__')) {
+          const [, server, ...tool] = c.name.split('__');
+          ctx.mcp(date, 'claude', server, tool.join('__'));
+        }
+      }
+    }, iss);
+  }
+  return withIssues({ files: files.length }, iss);
+}
+
+// ---------- Codex ----------
+
+// Function-call arguments arrive JSON-encoded, where a Windows path's "\" is
+// written "\\". Match against the decoded string values, not the encoding.
+function decodedStrings(value, out = [], depth = 0) {
+  if (depth > 8 || value === null || value === undefined) return out;
+  if (typeof value === 'string') {
+    const t = value.trim();
+    if (depth === 0 && (t.startsWith('{') || t.startsWith('['))) {
+      try { return decodedStrings(JSON.parse(t), out, depth + 1); } catch (_) { /* plain text */ }
+    }
+    out.push(value);
+  } else if (Array.isArray(value)) for (const v of value) decodedStrings(v, out, depth + 1);
+  else if (typeof value === 'object') for (const v of Object.values(value)) decodedStrings(v, out, depth + 1);
+  return out;
+}
+
+function scanCodex(codexHome, ctx) {
+  const iss = issues();
+  const files = [path.join(codexHome, 'sessions'), path.join(codexHome, 'archived_sessions')]
+    .flatMap(dir => walk(dir, n => n.startsWith('rollout-') && n.endsWith('.jsonl'), [], 0, 6, iss));
+  for (const file of files) {
+    readLines(file, row => {
+      const p = row.payload || {};
+      const date = ctx.day(row.timestamp);
+      if (!ctx.inWindow(date)) return;
+      if (row.type === 'event_msg' && p.type === 'mcp_tool_call_end' && p.invocation) {
+        ctx.mcp(date, 'codex', p.invocation.server, p.invocation.tool);
+      } else if (row.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
+        for (const name of skillsInText(decodedStrings(p.arguments || p.input).join('\n'))) ctx.skill(date, 'codex', name, 'read');
+      }
+    }, iss);
+  }
+  return withIssues({ files: files.length }, iss);
+}
+
+// ---------- OpenCode ----------
+
+function opencodeDataDir(home, env = process.env) {
+  if (env.OPENCODE_DATA_DIR) return env.OPENCODE_DATA_DIR;
+  const xdg = env.XDG_DATA_HOME && home === os.homedir() ? env.XDG_DATA_HOME : path.join(home, '.local', 'share');
+  return path.join(xdg, 'opencode');
+}
+
+function opencodeConfigDir(home, env = process.env) {
+  if (env.OPENCODE_CONFIG_DIR) return env.OPENCODE_CONFIG_DIR;
+  const xdg = env.XDG_CONFIG_HOME && home === os.homedir() ? env.XDG_CONFIG_HOME : path.join(home, '.config');
+  return path.join(xdg, 'opencode');
+}
+
+// JSONC: drop // and /* */ comments outside strings, then trailing commas.
+function parseJsonc(text) {
+  let out = '';
+  for (let i = 0, inStr = false; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) { out += c; if (c === '\\') out += text[++i] || ''; else if (c === '"') inStr = false; continue; }
+    if (c === '"') { inStr = true; out += c; continue; }
+    if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; out += '\n'; continue; }
+    if (c === '/' && text[i + 1] === '*') { i = text.indexOf('*/', i + 2); if (i < 0) break; i++; continue; }
+    out += c;
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
+}
+
+// OpenCode names an MCP tool <server>_<tool>, with the server name's other
+// characters replaced by "_". Only servers declared in the config count.
+function opencodeMcpServers(configDir, iss = null) {
+  const servers = new Set();
+  for (const name of ['opencode.json', 'opencode.jsonc', 'config.json']) {
+    let text;
+    try { text = fs.readFileSync(path.join(configDir, name), 'utf8'); } catch (err) {
+      if (iss && !ABSENT.has(err && err.code)) iss.add(`unreadable config (${code(err)})`);
+      continue;
+    }
+    let cfg;
+    try { cfg = parseJsonc(text); } catch (_) { if (iss) iss.add('malformed config'); continue; }
+    for (const key of Object.keys((cfg && cfg.mcp) || {})) servers.add(key.replace(/[^a-zA-Z0-9_-]/g, '_'));
+  }
+  return [...servers].sort((a, b) => b.length - a.length); // longest prefix wins
+}
+
+function opencodeTool(ctx, date, tool, input, servers = []) {
+  const name = String(tool || '');
+  if (!name) return;
+  const lower = name.toLowerCase();
+  if (lower === 'skill') { ctx.skill(date, 'opencode', input && (input.name || input.skill), 'tool'); return; }
+  if (lower === 'read') {
+    const skill = skillFromReadPath(input && (input.filePath || input.file_path || input.path));
+    if (skill) ctx.skill(date, 'opencode', skill, 'read');
+    return;
+  }
+  if (name.startsWith('mcp__')) {
+    const [, server, ...rest] = name.split('__');
+    ctx.mcp(date, 'opencode', server, rest.join('__'));
+    return;
+  }
+  if (OPENCODE_BUILTINS.has(lower)) return;
+  const server = servers.find(sv => name.startsWith(`${sv}_`) && name.length > sv.length + 1);
+  if (server) ctx.mcp(date, 'opencode', server, name.slice(server.length + 1));
+  else if (ctx.other) ctx.other(date, 'opencode', name);
+}
+
+function partTime(part, fallback) {
+  const t = part && part.state && part.state.time;
+  return (t && (t.start || t.end)) || (part && part.time && (part.time.start || part.time.created)) || fallback;
+}
+
+function scanOpencodeFiles(dataDir, ctx, seenParts, servers, iss) {
+  const msgTime = new Map();
+  for (const file of walk(path.join(dataDir, 'storage', 'message'), n => n.endsWith('.json'), [], 0, 6, iss)) {
+    const m = readJson(file, iss);
+    if (m && m.id && m.time) msgTime.set(m.id, m.time.created || m.time.completed);
+  }
+  const parts = walk(path.join(dataDir, 'storage', 'part'), n => n.endsWith('.json'), [], 0, 6, iss);
+  for (const file of parts) {
+    const part = readJson(file, iss);
+    if (!part || part.type !== 'tool') continue;
+    const id = part.id || path.basename(file, '.json');
+    if (seenParts.has(id)) continue;
+    seenParts.add(id);
+    const date = ctx.day(partTime(part, msgTime.get(part.messageID || path.basename(path.dirname(file)))));
+    if (!ctx.inWindow(date)) continue;
+    opencodeTool(ctx, date, part.tool, part.state && part.state.input, servers);
+  }
+  return parts.length;
+}
+
+function loadSqlite() {
+  const original = process.emitWarning;
+  process.emitWarning = (warning, ...rest) => {
+    const type = typeof rest[0] === 'string' ? rest[0] : rest[0] && rest[0].type;
+    if (type === 'ExperimentalWarning' || /SQLite/i.test(String(warning))) return;
+    original.call(process, warning, ...rest);
+  };
+  try { return require('node:sqlite').DatabaseSync; } catch (_) { return null; } finally { process.emitWarning = original; }
+}
+
+function tableNames(db) {
+  return new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name));
+}
+
+const blobText = v => (typeof v === 'string' ? v : Buffer.from(v || []).toString('utf8'));
+
+function scanOpencodeDb(file, ctx, seenParts, servers, iss = null) {
+  const DatabaseSync = loadSqlite();
+  if (!DatabaseSync) return { error: 'node:sqlite unavailable (Node >= 22.13 needed)' };
+  let db;
+  try { db = new DatabaseSync(file, { readOnly: true }); } catch (err) {
+    return { error: /not a database|malformed|corrupt/i.test(String(err && err.message)) ? 'corrupt database' : 'cannot open database' };
+  }
+  let rows = 0;
+  try {
+    const tables = tableNames(db);
+    if (!(tables.has('part') && tables.has('message')) && !tables.has('session_message')) return { rows, error: 'unsupported database layout' };
+    // Rows are streamed, and bounded below by message time: a part never starts before its message.
+    // time_created is epoch milliseconds; the seconds form is accepted too.
+    const since = Number.isFinite(ctx.sinceMs) ? ctx.sinceMs : 0;
+    const bound = '(t >= ? OR (t < 1000000000000 AND t >= ?))';
+    if (tables.has('part') && tables.has('message')) {
+      const sql = `SELECT id, data, t FROM (SELECT p.id AS id, p.data AS data, m.time_created AS t FROM part p JOIN message m ON m.id = p.message_id) WHERE ${bound}`;
+      for (const r of db.prepare(sql).iterate(since, Math.floor(since / 1000))) {
+        rows++;
+        let part;
+        try { part = JSON.parse(blobText(r.data)); } catch (_) { if (iss) iss.add('malformed database row'); continue; }
+        if (iss) iss.read++;
+        if (!part || part.type !== 'tool') continue;
+        // A store migrated from JSON to SQLite can keep both copies: count each part once.
+        const id = r.id || part.id;
+        if (id && seenParts.has(id)) continue;
+        if (id) seenParts.add(id);
+        const date = ctx.day(partTime(part, Number(r.t)));
+        if (ctx.inWindow(date)) opencodeTool(ctx, date, part.tool, part.state && part.state.input, servers);
+      }
+    }
+    if (tables.has('session_message')) {
+      const sql = `SELECT data, t FROM (SELECT data, time_created AS t FROM session_message WHERE type = 'assistant') WHERE ${bound}`;
+      for (const r of db.prepare(sql).iterate(since, Math.floor(since / 1000))) {
+        rows++;
+        let payload;
+        try { payload = JSON.parse(blobText(r.data)); } catch (_) { if (iss) iss.add('malformed database row'); continue; }
+        if (iss) iss.read++;
+        const date = ctx.day(Number(r.t));
+        if (!ctx.inWindow(date) || !Array.isArray(payload && payload.content)) continue;
+        for (const c of payload.content) {
+          if (c && c.type === 'tool') opencodeTool(ctx, date, c.name || c.tool, c.state && c.state.input, servers);
+        }
+      }
+    }
+    return { rows };
+  } catch (err) {
+    return { rows, error: /not a database|malformed|corrupt/i.test(String(err && err.message)) ? 'corrupt database' : 'unexpected schema' };
+  } finally {
+    db.close();
+  }
+}
+
+function scanOpencode(dataDir, ctx, configDir) {
+  const iss = issues();
+  const servers = configDir ? opencodeMcpServers(configDir, iss) : [];
+  const result = { files: 0, databases: 0, mcpServersConfigured: servers.length };
+  const seenParts = new Set();
+  result.files = scanOpencodeFiles(dataDir, ctx, seenParts, servers, iss);
+  let dbs = [];
+  try { dbs = fs.readdirSync(dataDir).filter(n => /^opencode.*\.db$/.test(n)); } catch (err) {
+    if (!ABSENT.has(err && err.code)) iss.add(`unreadable directory (${code(err)})`);
+  }
+  for (const name of dbs) {
+    const r = scanOpencodeDb(path.join(dataDir, name), ctx, seenParts, servers, iss);
+    result.databases++;
+    if (r.error) iss.add(r.error);
+  }
+  return withIssues(result, iss);
+}
+
+// ---------- Antigravity (experimental) ----------
+
+function rowTime(row) {
+  for (const key of ['timestamp', 'createdAt', 'created_at', 'time', 'ts']) {
+    const v = row && row[key];
+    if (typeof v === 'string' || typeof v === 'number') return v;
+  }
+  return null;
+}
+
+// Rows that carry what a person or the model wrote, not a tool call.
+const AGY_TEXT_ROW = /USER|INPUT|PROMPT|RESPONSE|MESSAGE|THOUGHT|PLANNER|NOTIFY|TEXT/i;
+// Keys whose string values are file paths a tool acted on.
+const AGY_PATH_KEY = /^(path|paths|file|files|filePath|file_path|filepath|absolutePath|AbsolutePath|absolute_path|targetFile|TargetFile|target_file|uri|Uri)$/;
+
+function pathValues(value, key, out, depth = 0) {
+  if (depth > 8 || value === null || value === undefined) return out;
+  if (typeof value === 'string') { if (key && AGY_PATH_KEY.test(key)) out.push(value); return out; }
+  if (Array.isArray(value)) { for (const v of value) pathValues(v, key, out, depth + 1); return out; }
+  if (typeof value === 'object') for (const [k, v] of Object.entries(value)) pathValues(v, k, out, depth + 1);
+  return out;
+}
+
+// Experimental until checked on real transcripts: counts a SKILL.md only in a
+// path field of a row that is not user or model text, and only when the row is
+// dated. Undated rows are counted in the result, never placed on a file date.
+function scanAntigravity(home, ctx) {
+  const iss = issues();
+  const files = AGY_APPS.flatMap(app => walk(path.join(home, '.gemini', app, 'brain'),
+    (n, full) => n === 'transcript.jsonl' && /[\\/]\.system_generated[\\/]logs[\\/]/.test(full), [], 0, 5, iss));
+  let undated = 0;
+  for (const file of files) {
+    readLines(file, row => {
+      if (!row || typeof row !== 'object' || AGY_TEXT_ROW.test(String(row.type || row.kind || row.step_type || ''))) return;
+      const names = new Set(pathValues(row, null, []).map(skillFromReadPath).filter(Boolean));
+      if (!names.size) return;
+      const date = ctx.day(rowTime(row));
+      if (!date) { undated++; return; }
+      if (!ctx.inWindow(date)) return;
+      for (const name of names) ctx.skill(date, 'antigravity', name, 'experimental');
+    }, iss);
+  }
+  // MCP calls are not read from Antigravity yet: unsupported, which is not zero.
+  return withIssues({ files: files.length, experimental: true, undated, unsupported: ['mcp'] }, iss);
+}
+
+module.exports = {
+  scanClaude, scanCodex, scanOpencode, scanAntigravity, opencodeDataDir, opencodeConfigDir, opencodeMcpServers, parseJsonc,
+  skillsInText, skillFromReadPath, decodedStrings, loadSqlite, tableNames, blobText, walk, readLines, readJson, issues, AGY_APPS,
+};

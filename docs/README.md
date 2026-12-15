@@ -52,6 +52,8 @@ flowchart LR
 | Security audit | [security-audit.md](security-audit.md) | Repository security review notes and boundaries |
 | Privacy notice | [PRIVACY.md](../PRIVACY.md) | Data handling, local-only state, and observation opt-out |
 | Telemetry | [telemetry.md](telemetry.md) | Telemetry policy and local observation boundaries |
+| Usage console | [usage-console.md](usage-console.md) | Cross-agent model, skill/MCP and task usage from codeburn plus a session scan, phased plan |
+| Usage console UI | [usage-console-ui.md](usage-console-ui.md) | Offline dashboard, summary data contract and Stitch design brief for the usage console |
 | System One observations | [system-one-observations.md](system-one-observations.md) | Local turn observation schema and redaction rules |
 | Benchmarks | [benchmarks/README.md](../benchmarks/README.md) | Paired behavioral benchmark status and recording workflow |
 | Release evidence | [release-evidence.md](release-evidence.md) | Observed npm/GitHub release verification ledger |
