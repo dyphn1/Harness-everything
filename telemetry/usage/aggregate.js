@@ -70,11 +70,15 @@ const REQUIRED = {
   models: ['provider', 'model'], categories: ['provider', 'category'], sessions: [],
   skills: ['provider', 'name'], mcp: ['provider', 'server', 'tool'], otherTools: ['provider', 'name'],
 };
+// Token rows (from codeburn) and scan rows (from the session scan) can come
+// from different runs once data is preserved, so their problems are kept apart.
+const TOKEN_KINDS = new Set(['models', 'categories', 'sessions']);
 function sanitizeRows(rows, kind, bad) {
-  if (!Array.isArray(rows)) { if (rows !== undefined && rows !== null) bad.count++; return []; }
+  const side = TOKEN_KINDS.has(kind) ? 'token' : 'scan';
+  if (!Array.isArray(rows)) { if (rows !== undefined && rows !== null) bad[side]++; return []; }
   const out = [];
   for (const r of rows) {
-    if (!r || typeof r !== 'object' || Array.isArray(r) || !isDay(r.date) || REQUIRED[kind].some(f => typeof r[f] !== 'string' || !r[f])) { bad.count++; continue; }
+    if (!r || typeof r !== 'object' || Array.isArray(r) || !isDay(r.date) || REQUIRED[kind].some(f => typeof r[f] !== 'string' || !r[f])) { bad[side]++; continue; }
     const row = { ...r };
     for (const k of Object.keys(row)) {
       if (COUNT_FIELDS.includes(k)) { const n = Number(row[k]); row[k] = Number.isFinite(n) && n >= 0 ? n : 0; }
@@ -90,7 +94,7 @@ const isWindow = w => Boolean(w) && typeof w === 'object' && isDay(w.from) && is
 
 function sanitize(snap) {
   const s = { ...snap };
-  const bad = { count: 0, windows: [] };
+  const bad = { token: 0, scan: 0, windows: [] };
   if (s.timezone && !isTimezone(s.timezone)) s.timezone = 'unknown';
   if (s.codeburnData && typeof s.codeburnData === 'object') {
     const d = { ...s.codeburnData };
@@ -106,7 +110,7 @@ function sanitize(snap) {
     s.sources = { ...s.sources, sessionScan: { ...scan, enabled: true, state: 'invalid', window: null } };
   }
   for (const k of Object.keys(REQUIRED)) s[k] = sanitizeRows(s[k], k, bad);
-  s.invalid = { rows: bad.count, windows: bad.windows };
+  s.invalid = { rows: bad.token + bad.scan, tokenRows: bad.token, scanRows: bad.scan, windows: bad.windows };
   return s;
 }
 
@@ -214,7 +218,16 @@ function withNewestTrustedData(newest, group) {
       from: best.device,
     },
     models: best.models || [], categories: best.categories || [], sessions: best.sessions || [],
+    // The token rows' problems travel with them; the scan's stay this run's.
+    invalid: mergeInvalid(best.invalid, newest.invalid),
   };
+}
+
+function mergeInvalid(tokenSide, scanSide) {
+  const t = tokenSide || {}; const sc = scanSide || {};
+  const tokenRows = Number(t.tokenRows) || 0; const scanRows = Number(sc.scanRows) || 0;
+  const windows = [...(t.windows || []).filter(w => w === 'token data'), ...(sc.windows || []).filter(w => w !== 'token data')];
+  return { rows: tokenRows + scanRows, tokenRows, scanRows, windows };
 }
 
 function group(rows, keyFn, sumFields) {
@@ -284,9 +297,19 @@ function currentDay(timezone) {
 function summarize(snapshots, today, top = 10) {
   const data = new Map(snapshots.map(s => [s.device, trustedData(s)]));
   const tokenKinds = new Set(['models', 'categories']);
-  const all = kind => snapshots
-    .filter(s => !tokenKinds.has(kind) || data.get(s.device).state !== 'none')
-    .flatMap(s => (s[kind] || []).map(r => ({ ...r, device: s.device })));
+  // A row counts only inside the window its source vouches for: token rows inside
+  // the trusted data's window, scan rows inside a usable scan's window. A row a
+  // snapshot carries outside it, or from a scan that was off or invalid, is ignored.
+  const sourceWindow = (s, kind) => {
+    if (tokenKinds.has(kind)) { const d = data.get(s.device); return d.state === 'none' ? null : d.window; }
+    const sc = scanInfo(s);
+    return sc.state === 'complete' || sc.state === 'partial' ? sc.window : null;
+  };
+  const all = kind => snapshots.flatMap(s => {
+    const win = sourceWindow(s, kind);
+    if (!win) return [];
+    return (s[kind] || []).filter(r => r.date >= win.from && r.date <= win.to).map(r => ({ ...r, device: s.device }));
+  });
   const windows = {};
   for (const [label, days] of WINDOWS) {
     const from = shiftDay(today, -(days - 1));

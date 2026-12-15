@@ -685,6 +685,34 @@ function main() {
   check(bw.missing.includes('bad-window') && bw.scanMissing.includes('bad-window') && !bw.complete && badWin.windows['30d'].totals.calls === 0 && bw.invalid.some(i => i.windows.length === 2),
     'an invalid token or scan window cannot claim coverage and adds nothing', JSON.stringify(bw));
 
+  // Re-review of 72f41e0: rows count only inside the window their source vouches for.
+  const plan = n => [{ date: TODAY, provider: 'claude', name: 'plan', via: 'tool', count: n }];
+  const gate = writeSnaps(path.join(temp, 'scan-gate'), [
+    { ...accSnap, device: 'gate-invalid', hostKey: 'gateINV00000', legacyHostKeys: [], sources: scanOn({ from: 'x', to: TODAY }), skills: plan(11), mcp: [{ date: TODAY, provider: 'claude', server: 'gh', tool: 'pr', count: 11 }] },
+    { ...accSnap, device: 'gate-off', hostKey: 'gateOFF00000', legacyHostKeys: [], sources: { ...accSnap.sources, sessionScan: { enabled: false } }, skills: plan(13) },
+    { ...accSnap, device: 'gate-short', hostKey: 'gateSHT00000', legacyHostKeys: [], sources: scanOn({ from: '2026-12-08', to: TODAY }), skills: [...plan(7), { date: '2026-11-20', provider: 'claude', name: 'plan', via: 'tool', count: 5 }] },
+    { ...twinA, device: 'gate-clean', hostKey: 'gateCLN00000' },
+  ]).summary;
+  const g30 = gate.windows['30d'];
+  check(g30.skills.find(k => k.name === 'plan').count === 7 + 2 && !g30.mcpTools.some(t => t.count >= 11),
+    'an invalid or disabled scan adds no rows, and a 7-day scan adds only its in-window rows; a clean device is unchanged', JSON.stringify(g30.skills));
+  const outside = { ...accSnap, device: 'tok-out', hostKey: 'tokOUT000000', legacyHostKeys: [], codeburnData: { ...accSnap.codeburnData, state: 'fresh', window: { from: '2026-12-10', to: TODAY } },
+    models: [...accSnap.models.filter(m => m.date >= '2026-12-10'), { date: '2026-11-20', provider: 'claude', model: 'outside-model', calls: 99, cost: 99 }] };
+  const tokOut = writeSnaps(path.join(temp, 'tok-out'), [outside]).summary;
+  check(!tokOut.windows['30d'].models.some(m => m.model === 'outside-model') && tokOut.windows['30d'].totals.calls < 99, 'a token row outside its trusted data window is not summed');
+
+  // A relabel that preserves older token data keeps that data's malformed-row status.
+  const relA = { ...accSnap, device: 'rel-a', hostKey: 'relKEY000000', legacyHostKeys: [], generatedAt: '2026-12-14T01:00:00.000Z', models: [...accSnap.models, { date: TODAY, provider: 7, model: 'm', calls: 1, cost: 1 }] };
+  const relB = { ...accSnap, device: 'rel-b', hostKey: 'relKEY000000', legacyHostKeys: [], generatedAt: '2026-12-14T02:00:00.000Z',
+    sources: { ...scanOn(fullWin), codeburn: { ok: false, status: 'failed', error: 'codeburn exited 1' } }, codeburnData: { state: 'none', asOf: null, window: null, timezone: null }, models: [], categories: [], sessions: [] };
+  const relDirty = writeSnaps(path.join(temp, 'rel-dirty'), [relA, relB]).summary;
+  const relClean = writeSnaps(path.join(temp, 'rel-clean'), [{ ...relA, models: accSnap.models }, relB]).summary;
+  check(relDirty.devices.length === 1 && relDirty.devices[0].device === 'rel-b' && relDirty.devices[0].data.from === 'rel-a' && Math.abs(relDirty.windows['30d'].totals.cost - relClean.windows['30d'].totals.cost) < 1e-6,
+    'a failed run under a new label keeps the older label\'s good token counts', JSON.stringify(relDirty.devices));
+  check(relDirty.windows['30d'].coverage.invalid.some(i => i.device === 'rel-b' && i.rows === 1) && !relDirty.windows['30d'].coverage.complete,
+    'the preserved token data\'s malformed rows stay reported, so the window is not complete', JSON.stringify(relDirty.windows['30d'].coverage));
+  check(relClean.windows['30d'].coverage.invalid.length === 0, 'a clean relabel reports no malformed data');
+
   fs.rmSync(temp, { recursive: true, force: true });
   if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }
   console.log('\nAll usage console checks passed');
