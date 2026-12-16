@@ -248,7 +248,7 @@ async function main() {
     };
     let probes = 0;
     const d = deps(temp, { fetch: async () => { throw new Error('offline fetch failure'); }, probe: async () => { probes++; return { status: 200, version: pin.version }; }, consoleModule: fakeConsole });
-    const running = await launch.launch({ noRefresh: true, noInstall: false, agentsviewPort: 8080, port: 0 }, d);
+    const running = await launch.launch({ agentsview: true, noRefresh: true, noInstall: false, agentsviewPort: 8080, port: 0 }, d);
     assert.equal(consoleStarted, 1);
     assert.equal(probes, 0, 'failed installation stays disconnected instead of reusing a server');
     assert.equal(running.agentsview.state, 'unavailable');
@@ -321,7 +321,7 @@ async function main() {
           return fakeProcess(0);
         },
       });
-      const running = await launch.launch({ noRefresh: true, noInstall: true, agentsviewBin: '/agentsview', agentsviewPort: 8080, port: 0 }, d);
+      const running = await launch.launch({ agentsview: true, noRefresh: true, noInstall: true, agentsviewBin: '/agentsview', agentsviewPort: 8080, port: 0 }, d);
       const result = { running, consoleArgs, serveChild, logs: d.logs, temp, clock };
       return result;
     }
@@ -364,6 +364,120 @@ async function main() {
     assert.deepEqual(argv, ['serve', '--host', '127.0.0.1', '--port', '8080', '--no-browser', '--no-update-check']);
     assert.equal(probes, 2);
     fs.rmSync(temp, { recursive: true, force: true });
+  });
+
+
+  check('AgentsView is opt-in: default is console-only; --agentsview, --agentsview-bin and --agentsview-port opt in', () => {
+    assert.equal(launch.parseArgs([]).agentsview, false);
+    assert.equal(launch.parseArgs(['--open']).agentsview, false);
+    assert.equal(launch.parseArgs(['--no-install']).agentsview, false);
+    assert.equal(launch.parseArgs(['--agentsview']).agentsview, true);
+    assert.equal(launch.parseArgs(['--agentsview-bin', '/x/agentsview']).agentsview, true);
+    assert.equal(launch.parseArgs(['--agentsview-port', '9000']).agentsview, true);
+    const pkg = require('../package.json');
+    assert.equal(pkg.scripts['usage:console'], 'node telemetry/usage/launch.js');
+    assert.equal(pkg.scripts['usage:browser'], 'node telemetry/usage/launch.js --open --agentsview');
+  });
+
+  await checkAsync('console-only launch never probes, downloads or starts AgentsView', async () => {
+    const temp = makeTemp();
+    let consoleArgs;
+    const touched = [];
+    const fakeConsole = {
+      parseArgs: args => args,
+      resolveConfig: args => args,
+      createConsoleServer: config => {
+        consoleArgs = config;
+        const server = new EventEmitter();
+        server.listen = (_port, _host, ready) => { server.listening = true; setImmediate(ready); };
+        server.address = () => ({ port: 7432 });
+        server.close = done => { server.listening = false; done(); };
+        return server;
+      },
+    };
+    const d = deps(temp, {
+      consoleModule: fakeConsole,
+      probe: async () => { touched.push('probe'); return { status: 200, version: pin.version }; },
+      fetch: async () => { touched.push('fetch'); throw new Error('must not download'); },
+      spawn: (command) => { touched.push(`spawn ${command}`); return fakeProcess(0); },
+    });
+    const running = await launch.launch({ ...launch.parseArgs(['--no-refresh']), port: 0 }, d);
+    assert.deepEqual(touched, []);
+    assert.equal(running.agentsview.state, 'off');
+    assert.equal(consoleArgs.includes('--agentsview'), false);
+    assert.equal(fs.existsSync(d.installHome), false, 'no install directory is created');
+    assert.ok(d.logs.some(line => line.startsWith('AgentsView: off') && line.includes('--agentsview')));
+    await running.stop();
+    fs.rmSync(temp, { recursive: true, force: true });
+  });
+
+  await checkAsync('a real spawn ENOENT after resolution returns console-only instead of crashing', async () => {
+    const temp = makeTemp();
+    const missing = path.join(temp, 'gone', 'agentsview');
+    const d = deps(temp, { spawn: require('node:child_process').spawn, probe: async () => null, sleep: ms => new Promise(resolve => setTimeout(resolve, Math.min(ms, 20))) });
+    const result = await launch.startAgentsView(missing, 8080, pin, d);
+    assert.equal(result.state, 'unavailable');
+    assert.equal(result.child, null);
+    assert.equal(result.url, null);
+    assert.ok(d.logs.some(line => line.startsWith('AgentsView could not be started:') && /ENOENT/.test(line) && line.includes('Disconnected')));
+    fs.rmSync(temp, { recursive: true, force: true });
+  });
+
+  await checkAsync('a synchronous spawn throw (e.g. EACCES) also returns console-only', async () => {
+    const temp = makeTemp();
+    const d = deps(temp, { spawn: () => { const err = new Error('spawn EACCES'); err.code = 'EACCES'; throw err; } });
+    const result = await launch.startAgentsView('/agentsview', 8080, pin, d);
+    assert.equal(result.state, 'unavailable');
+    assert.equal(result.child, null);
+    assert.ok(d.logs.some(line => line.includes('EACCES') && line.includes('Disconnected')));
+    fs.rmSync(temp, { recursive: true, force: true });
+  });
+
+  await checkAsync('spawn error after a successful version check: launcher serves /usage, /agentsview explains, shutdown is clean', async () => {
+    const temp = makeTemp();
+    const http = require('node:http');
+    const get = (port, p) => new Promise((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port, path: p }, res => { let body = ''; res.setEncoding('utf8'); res.on('data', c => { body += c; }); res.on('end', () => resolve({ status: res.statusCode, body })); }).on('error', reject);
+    });
+    let serveChild;
+    const unhandled = [];
+    const onUnhandled = err => unhandled.push(err);
+    process.on('uncaughtException', onUnhandled);
+    const d = deps(temp, {
+      consoleModule: require('../telemetry/usage/console'),
+      probe: async () => null,
+      sleep: ms => new Promise(resolve => setTimeout(resolve, Math.min(ms, 20))),
+      spawn: (command, argv) => {
+        if (argv[0] === '--version') return fakeProcess(0, 'AgentsView v0.51.0\n');
+        serveChild = new EventEmitter();
+        serveChild.exitCode = null; serveChild.killed = false; serveChild.pid = undefined;
+        serveChild.kill = () => { throw new Error('a child that never spawned must not be signalled'); };
+        setImmediate(() => { const err = new Error('spawn /agentsview ENOENT'); err.code = 'ENOENT'; serveChild.emit('error', err); });
+        return serveChild;
+      },
+    });
+    let running;
+    try {
+      running = await launch.launch({ agentsview: true, noRefresh: true, noInstall: true, agentsviewBin: '/agentsview', agentsviewPort: 8080, port: 0, timezone: 'UTC' }, d);
+      assert.equal(running.agentsview.state, 'unavailable');
+      assert.equal(running.agentsview.child, null);
+      const port = running.server.address().port;
+      // portability-lint: allow HTTP paths, not file names
+      const usage = await get(port, '/usage?window=7d');
+      assert.equal(usage.status, 200);
+      // portability-lint: allow HTTP paths, not file names
+      const av = await get(port, '/agentsview?window=7d');
+      assert.equal(av.status, 200);
+      assert.match(av.body, /not configured/);
+      assert.ok(d.logs.some(line => line.startsWith('AgentsView: unavailable')));
+      await running.stop();
+      assert.equal(running.server.listening, false);
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('uncaughtException', onUnhandled);
+      if (running && running.server.listening) running.server.close();
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
   });
 
   await checkAsync('--open uses the platform command and URL as argv without a shell', async () => {

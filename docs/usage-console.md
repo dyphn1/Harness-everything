@@ -43,7 +43,7 @@ npm run usage:collect -- --device mbp-work --timezone Asia/Taipei
 npm run usage:report               # writes usage-report.md, usage-summary.json and usage-dashboard.html
 ```
 
-To start the local console with the optional pinned AgentsView integration, run `npm run usage:console`. Use `npm run usage:browser` to open its 7-day view after startup. A stale summary is refreshed first; if AgentsView cannot be found or installed, the console still starts with AgentsView disconnected. Press Ctrl+C to stop the local servers. The existing collect, report and offline dashboard commands above remain available independently.
+To start the local console, run `npm run usage:console`. It refreshes a stale summary and serves the usage figures from that summary alone; it does not look for, download or start AgentsView. To also browse sessions in the pinned AgentsView release, run `npm run usage:browser` (equivalent to `node telemetry/usage/launch.js --open --agentsview`): it finds or installs AgentsView v0.51.0, starts it on loopback next to the console and opens the 7-day view. If AgentsView cannot be found, installed or started, the console keeps running with AgentsView disconnected. Press Ctrl+C to stop the local servers. The existing collect, report and offline dashboard commands above remain available independently.
 
 | Option | Script | Meaning |
 | --- | --- | --- |

@@ -323,8 +323,8 @@ ${tile('Cost (USD)', dash(f && usd(f.cost)))}${tile('Calls', dash(f && num(f.cal
 function renderAgentsView(av, probe, model, windowKey) {
   if (!av) {
     return `<h1>AgentsView</h1>
-<div class="warn" role="status">AgentsView is not configured. Start it on this machine, then restart the console with --agentsview http://127.0.0.1:PORT.</div>
-<p class="sub">The console never starts, installs or embeds AgentsView; it only links to a copy you run.</p>`;
+<div class="warn" role="status">AgentsView is not configured. The usage figures do not need it. To browse sessions in AgentsView, run npm run usage:browser, or start AgentsView yourself and pass --agentsview http://127.0.0.1:PORT to this console.</div>
+<p class="sub">The console itself never starts, installs or embeds AgentsView; it only links to a copy that is running.</p>`;
   }
   const statusLine = {
     reachable: `answering at ${esc(av.base.origin)}`,

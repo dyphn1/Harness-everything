@@ -18,7 +18,7 @@ const POLL_INTERVAL_MS = 250;
 const STOP_GRACE_MS = 3000;
 
 function parseArgs(argv) {
-  const args = { open: false, noRefresh: false, noInstall: false, agentsviewPort: 8080, port: 7431 };
+  const args = { open: false, agentsview: false, noRefresh: false, noInstall: false, agentsviewPort: 8080, port: 7431 };
   const values = new Map([
     ['--agentsview-bin', 'agentsviewBin'], ['--agentsview-port', 'agentsviewPort'],
     ['--port', 'port'], ['--timezone', 'timezone'],
@@ -26,6 +26,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
     if (key === '--open') args.open = true;
+    else if (key === '--agentsview') args.agentsview = true;
     else if (key === '--no-refresh') args.noRefresh = true;
     else if (key === '--no-install') args.noInstall = true;
     else if (key === '--help' || key === '-h') args.help = true;
@@ -34,6 +35,8 @@ function parseArgs(argv) {
       if (value === undefined || value === '') throw new Error(`${key} needs a value`);
       const name = values.get(key);
       args[name] = name === 'port' || name === 'agentsviewPort' ? Number(value) : value;
+      // Naming an AgentsView binary or port is an explicit request for AgentsView.
+      if (name === 'agentsviewBin' || name === 'agentsviewPort') args.agentsview = true;
     } else throw new Error(`unknown option ${key}`);
   }
   for (const key of ['port', 'agentsviewPort']) {
@@ -315,10 +318,30 @@ async function startAgentsView(binary, port, pin, deps) {
     return { state: 'unavailable', source: 'unavailable', child: null, url: null };
   }
   if (!binary) return { state: 'unavailable', source: 'unavailable', child: null, url: null };
-  const child = deps.spawn(binary, ['serve', '--host', '127.0.0.1', '--port', String(port), '--no-browser', '--no-update-check'], { stdio: 'ignore', detached: false });
+  const unavailable = reason => {
+    deps.log(`AgentsView could not be started: ${reason}; continuing console-only (Disconnected).`);
+    return { state: 'unavailable', source: 'unavailable', child: null, url: null };
+  };
+  let child;
+  try {
+    child = deps.spawn(binary, ['serve', '--host', '127.0.0.1', '--port', String(port), '--no-browser', '--no-update-check'], { stdio: 'ignore', detached: false });
+  } catch (err) {
+    return unavailable(err && err.message ? err.message : String(err));
+  }
   let exited = false;
+  let spawnError = null;
+  let waiting = true;
+  // Node reports ENOENT/EACCES and similar as an 'error' event with no 'exit'; without a
+  // listener it would crash the launcher and take the console down with it.
+  child.on('error', err => {
+    const first = !spawnError;
+    spawnError = err || new Error('unknown spawn error');
+    if (first && !waiting) deps.log(`AgentsView error: ${spawnError.message || spawnError}; console remains running.`);
+  });
   child.once('exit', (code, signal) => { exited = true; deps.log(`AgentsView exited${code === null ? '' : ` (${code})`}${signal ? ` by ${signal}` : ''}; console remains running.`); });
-  const ready = await waitForVersion(versionUrl, pin.version, deps, deps.now() + READINESS_TIMEOUT_MS, () => !exited && child.exitCode === null);
+  const ready = await waitForVersion(versionUrl, pin.version, deps, deps.now() + READINESS_TIMEOUT_MS, () => !spawnError && !exited && child.exitCode === null);
+  waiting = false;
+  if (spawnError) return unavailable(spawnError.message || String(spawnError));
   if (!ready && !exited && child.exitCode === null) {
     deps.log('AgentsView is still starting (first run indexes your sessions); the console will connect when it answers.');
     return { state: 'starting', source: 'started', child, url: base };
@@ -348,6 +371,7 @@ function openBrowser(url, deps) {
 
 async function stopChild(child, deps) {
   if (!child || child.exitCode !== null || child.killed) return;
+  if ('pid' in child && child.pid === undefined) return; // never spawned; no exit will follow
   child.kill('SIGTERM');
   const exited = await Promise.race([
     new Promise(resolve => child.once('exit', () => resolve(true))),
@@ -366,14 +390,22 @@ async function launch(args, overrides = {}) {
     ...overrides,
   };
   if (!deps.installHome) deps.installHome = deps.env.HARNESS_AGENTSVIEW_HOME || deps.path.join(deps.home, '.agents', 'harness-everything', 'agentsview');
-  const pin = JSON.parse(await deps.fs.promises.readFile(PIN_FILE, 'utf8'));
-  const routes = JSON.parse(await deps.fs.promises.readFile(ROUTES_FILE, 'utf8'));
-  validateVersionPair(pin, routes);
-  const binary = await resolveBinary(args, deps, pin);
+  // AgentsView is opt-in: without --agentsview the launcher never reads the pin, looks for,
+  // downloads or starts AgentsView, and the console runs on the usage summary alone.
+  let binary = { bin: null, source: 'off', asset: null };
+  let pin = null;
+  if (args.agentsview) {
+    pin = JSON.parse(await deps.fs.promises.readFile(PIN_FILE, 'utf8'));
+    const routes = JSON.parse(await deps.fs.promises.readFile(ROUTES_FILE, 'utf8'));
+    validateVersionPair(pin, routes);
+    binary = await resolveBinary(args, deps, pin);
+  }
   const summary = await refreshSummary(args, deps);
-  const agentsview = binary.failure
-    ? { state: 'unavailable', source: 'unavailable', child: null, url: null }
-    : await startAgentsView(binary.bin, args.agentsviewPort, pin, deps);
+  const agentsview = !args.agentsview
+    ? { state: 'off', source: 'off', child: null, url: null }
+    : binary.failure
+      ? { state: 'unavailable', source: 'unavailable', child: null, url: null }
+      : await startAgentsView(binary.bin, args.agentsviewPort, pin, deps);
   const timezone = args.timezone || new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const consoleArgs = ['--summary', summary.file, '--port', String(args.port), '--timezone', timezone];
   if (agentsview.url) consoleArgs.push('--agentsview', agentsview.url, '--agentsview-routes', ROUTES_FILE);
@@ -393,8 +425,8 @@ async function launch(args, overrides = {}) {
   const actualPort = server.address().port;
   const consoleUrl = `http://127.0.0.1:${actualPort}`;
   const usageUrl = `${consoleUrl}/usage?window=7d`;
-  const avSource = agentsview.source === 'reused' ? 'reused' : agentsview.state === 'unavailable' ? 'unavailable' : agentsview.state === 'starting' ? 'starting' : binary.source;
-  deps.log(`AgentsView: ${avSource}${agentsview.url ? ` — ${agentsview.url}` : ''}`);
+  const avSource = agentsview.state === 'off' ? 'off' : agentsview.source === 'reused' ? 'reused' : agentsview.state === 'unavailable' ? 'unavailable' : agentsview.state === 'starting' ? 'starting' : binary.source;
+  deps.log(`AgentsView: ${avSource}${agentsview.url ? ` — ${agentsview.url}` : ''}${agentsview.state === 'off' ? ' (add --agentsview, or run usage:browser, to start it)' : ''}`);
   deps.log(`Console: ${usageUrl}`);
   deps.log(`Summary: ${summary.file} (age ${summary.age}${summary.refreshed ? ', refreshed' : ''})`);
   if (args.open && !(await openBrowser(usageUrl, deps))) deps.log(`Warning: could not open ${usageUrl}`);
@@ -411,7 +443,7 @@ async function launch(args, overrides = {}) {
 async function main() {
   let args;
   try { args = parseArgs(process.argv.slice(2)); } catch (err) { console.error(err.message); process.exitCode = 2; return; }
-  if (args.help) { console.log('Usage: node telemetry/usage/launch.js [--open] [--agentsview-bin PATH] [--agentsview-port PORT] [--port PORT] [--timezone TZ] [--no-refresh] [--no-install]'); return; }
+  if (args.help) { console.log('Usage: node telemetry/usage/launch.js [--open] [--agentsview] [--agentsview-bin PATH] [--agentsview-port PORT] [--port PORT] [--timezone TZ] [--no-refresh] [--no-install]\nWithout --agentsview only the usage console starts; AgentsView is not looked for, downloaded or started.'); return; }
   try {
     const running = await launch(args);
     console.log('Read-only local console; press Ctrl+C to stop it and any AgentsView child started by this command.');
