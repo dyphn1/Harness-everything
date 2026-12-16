@@ -129,25 +129,30 @@ const skillFromReadPath = file => { const m = String(file || '').match(SKILL_FIL
 // line. A backslash-newline joins lines. Heredoc bodies are data, not
 // commands, and are skipped. Recognize common readers without treating
 // search/edit/patch commands, redirects, or arbitrary mentions as skill loads.
-const OPERATORS = [';', '|', '&', '<', '>'];
+// Operators are returned as { op } objects, never as strings, so a quoted
+// ";" or "|" stays an ordinary word. Separators end a command; redirects
+// take the next word as their target.
+const SEPARATORS = new Set([';', '|', '||', '&', '&&']);
+const isOp = t => t !== null && typeof t === 'object';
 function shellTokens(text) {
   const source = String(text || '');
   const tokens = [];
   let token = '';
+  let quoted = false;
   let quote = null;
   const heredocs = [];
-  const flush = () => { if (token) tokens.push(token); token = ''; };
+  const flush = () => { if (token || quoted) tokens.push(token); token = ''; quoted = false; };
+  const op = value => { flush(); tokens.push({ op: value }); };
   for (let i = 0; i < source.length; i++) {
     const c = source[i];
     if (quote) {
       if (c === quote) quote = null;
       else if (c === '\\' && quote === '"' && i + 1 < source.length && ['"', '\\', '$', '`'].includes(source[i + 1])) token += source[++i];
       else token += c;
-    } else if (c === "'" || c === '"') quote = c;
+    } else if (c === "'" || c === '"') { quote = c; quoted = true; }
     else if (c === '\\' && source[i + 1] === '\n') i++;
     else if (c === '\n') {
-      flush();
-      tokens.push(';');
+      op(';');
       // Skip the bodies of heredocs opened on the line just ended.
       while (heredocs.length) {
         const { word, strip } = heredocs.shift();
@@ -163,11 +168,12 @@ function shellTokens(text) {
         }
       }
     } else if (/\s/.test(c)) flush();
-    else if (c === '#' && token === '') {
+    else if (c === '#' && token === '' && !quoted) {
       while (i + 1 < source.length && source[i + 1] !== '\n') i++;
-    } else if (c === '<' && source[i + 1] === '<' && source[i + 2] !== '<') {
-      flush();
-      tokens.push('<');
+    } else if (c === '<' && source[i + 1] === '<' && source[i + 2] === '<') {
+      op('<<<'); i += 2;
+    } else if (c === '<' && source[i + 1] === '<') {
+      op('<<');
       let j = i + 2;
       const strip = source[j] === '-';
       if (strip) j++;
@@ -175,11 +181,17 @@ function shellTokens(text) {
       const m = source.slice(j).match(/^(?:'([^'\n]*)'|"([^"\n]*)"|\\?([^\s;|&<>()]+))/);
       if (m) { heredocs.push({ word: m[1] ?? m[2] ?? m[3], strip }); i = j + m[0].length - 1; }
       else i++;
-    } else if (OPERATORS.includes(c)) {
-      flush();
-      tokens.push(c);
-      if ((c === '|' || c === '&' || c === '<' || c === '>') && source[i + 1] === c) i++;
-    } else token += c;
+    } else if (c === '>' || c === '<') {
+      let value = c;
+      if (source[i + 1] === '>' && c === '>') { value = '>>'; i++; }
+      if (source[i + 1] === '&') { value += '&'; i++; }
+      op(value);
+    } else if (c === '|' || c === '&') {
+      if (c === '&' && source[i + 1] === '>') { op('&>'); i++; if (source[i + 1] === '>') i++; }
+      else if (source[i + 1] === c) { op(c + c); i++; }
+      else op(c);
+    } else if (c === ';') op(';');
+    else token += c;
   }
   flush();
   return tokens;
@@ -211,11 +223,23 @@ function skillLoadsInCommand(text, cwd = '') {
   let dir = cwd || '';
   let i = 0;
   while (i < tokens.length) {
-    while (i < tokens.length && OPERATORS.includes(tokens[i])) i++;
+    while (i < tokens.length && isOp(tokens[i]) && SEPARATORS.has(tokens[i].op)) i++;
     if (i >= tokens.length) break;
-    const command = String(tokens[i++]).replace(/^\(+/, '').split(/[\\/]/).pop().toLowerCase();
-    const args = [];
-    while (i < tokens.length && !OPERATORS.includes(tokens[i])) args.push(tokens[i++]);
+    // Words of one command, and the targets of its input redirects. Output
+    // redirect targets are written, not read, and are dropped.
+    const words = [];
+    const inputs = [];
+    while (i < tokens.length && !(isOp(tokens[i]) && SEPARATORS.has(tokens[i].op))) {
+      const t = tokens[i++];
+      if (!isOp(t)) { words.push(t); continue; }
+      const target = i < tokens.length && !isOp(tokens[i]) ? tokens[i] : null;
+      if (target === null || t.op === '<<') continue;
+      i++;
+      if (t.op === '<') inputs.push(target);
+    }
+    if (!words.length) continue;
+    const command = String(words[0]).replace(/^\(+/, '').split(/[\\/]/).pop().toLowerCase();
+    const args = words.slice(1);
     if (['cd', 'pushd', 'set-location', 'sl', 'chdir'].includes(command)) {
       const target = args.find(a => !a.startsWith('-'));
       if (target === undefined) dir = null;
@@ -226,7 +250,7 @@ function skillLoadsInCommand(text, cwd = '') {
     const reads = ['cat', 'head', 'tail', 'less', 'bat', 'nl', 'get-content', 'type', 'gc'].includes(command)
       || (command === 'sed' && args.includes('-n') && args.some(a => /(?:^|\d|[,;])p(?:$|\D)/.test(a)))
       || (command === 'awk' && args.some(a => /\b(?:print|printf)\b/.test(a)));
-    if (reads) for (const arg of args) {
+    if (reads) for (const arg of [...args, ...inputs]) {
       const name = skillFromReadPath(dir ? joinCwd(dir, arg) : arg);
       if (name) names.add(name);
     }
@@ -281,35 +305,115 @@ function decodedStrings(value, out = [], depth = 0) {
   return out;
 }
 
-// Codex exec calls store JavaScript source in `input`, with the actual shell
-// command nested in a `cmd` or `command` string. Extract only those property
-// values; classifying the whole wrapper as shell text misses real reads and
-// can mistake unrelated wrapper text for commands.
-function embeddedShellCommands(source) {
+// Codex exec calls store a JavaScript snippet in `input`, and the shell
+// command it runs sits in the `cmd` (or `command`) property of an
+// exec_command({...}) call. This is a small lexer, not an evaluator: it skips
+// comments and string or template literals, and takes a command only when it
+// is a static string in the object literal passed straight to a call named
+// exec_command. Any other string in the snippet, an object that is built
+// elsewhere and passed by name, or text in a comment is never a command.
+const JS_ESCAPES = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' };
+function jsTokens(source) {
   const text = String(source || '');
-  const commands = [];
-  const properties = /(?:^|[,{]\s*)(?:"(?:cmd|command)"|'(?:cmd|command)'|(?:cmd|command))\s*:\s*/g;
-  for (const match of text.matchAll(properties)) {
-    let i = match.index + match[0].length;
-    const quote = text[i];
-    if (quote !== '"' && quote !== "'") continue;
-    const start = i++;
-    let escaped = false;
-    for (; i < text.length; i++) {
+  const tokens = [];
+  let i = 0;
+  // Reads a quoted or template literal starting at text[i]. Returns the
+  // decoded value, or null when a template has ${...} parts.
+  const literal = () => {
+    const quote = text[i++];
+    let value = '';
+    let dynamic = false;
+    while (i < text.length && text[i] !== quote) {
       const c = text[i];
-      if (escaped) escaped = false;
-      else if (c === '\\') escaped = true;
-      else if (c === quote) break;
+      if (c === '\\') {
+        const n = text[i + 1];
+        i += 2;
+        if (n === undefined) break;
+        if (n === '\n') continue;
+        if (n === 'x' && /^[0-9a-f]{2}$/i.test(text.slice(i, i + 2))) { value += String.fromCharCode(parseInt(text.slice(i, i + 2), 16)); i += 2; }
+        else if (n === 'u' && text[i] === '{') {
+          const close = text.indexOf('}', i);
+          const code = close > 0 ? parseInt(text.slice(i + 1, close), 16) : NaN;
+          if (Number.isFinite(code) && code <= 0x10ffff) { value += String.fromCodePoint(code); i = close + 1; } else dynamic = true;
+        } else if (n === 'u' && /^[0-9a-f]{4}$/i.test(text.slice(i, i + 4))) { value += String.fromCharCode(parseInt(text.slice(i, i + 4), 16)); i += 4; }
+        else value += JS_ESCAPES[n] !== undefined ? JS_ESCAPES[n] : n;
+      } else if (quote === '`' && c === '$' && text[i + 1] === '{') {
+        dynamic = true;
+        i += 2;
+        // Skip the expression, with any nested braces, strings and templates.
+        let depth = 1;
+        while (i < text.length && depth > 0) {
+          const d = text[i];
+          if (d === '"' || d === "'" || d === '`') { literal(); continue; }
+          if (d === '{') depth++;
+          else if (d === '}') depth--;
+          i++;
+        }
+      } else if (quote !== '`' && c === '\n') { dynamic = true; break; }
+      else { value += c; i++; }
     }
-    if (i >= text.length) continue;
-    const literal = text.slice(start, i + 1);
-    if (quote === '"') {
-      try { commands.push(JSON.parse(literal)); } catch (_) { /* malformed wrapper */ }
-    } else {
-      commands.push(literal.slice(1, -1).replace(/\\(\\|')/g, '$1').replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t'));
-    }
+    i++;
+    return dynamic ? null : value;
+  };
+  while (i < text.length) {
+    const c = text[i];
+    if (/\s/.test(c)) i++;
+    else if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; }
+    else if (c === '/' && text[i + 1] === '*') { const close = text.indexOf('*/', i + 2); i = close < 0 ? text.length : close + 2; }
+    else if (c === '"' || c === "'" || c === '`') tokens.push({ type: 'string', value: literal() });
+    else if (/[A-Za-z_$]/.test(c)) {
+      const m = text.slice(i).match(/^[A-Za-z0-9_$]+/)[0];
+      tokens.push({ type: 'name', value: m });
+      i += m.length;
+    } else if (c === '.' && text[i + 1] === '.' && text[i + 2] === '.') { tokens.push({ type: 'punct', value: '...' }); i += 3; }
+    else { tokens.push({ type: 'punct', value: c }); i++; }
   }
-  return commands;
+  return tokens;
+}
+
+function embeddedShellCommands(source) {
+  const tokens = jsTokens(source);
+  const out = [];
+  const isPunct = (t, v) => t && t.type === 'punct' && t.value === v;
+  for (let k = 0; k < tokens.length; k++) {
+    const t = tokens[k];
+    if (t.type !== 'name' || t.value !== 'exec_command') continue;
+    const before = tokens[k - 1];
+    if (before && before.type === 'name' && before.value === 'function') continue;
+    if (!isPunct(tokens[k + 1], '(') || !isPunct(tokens[k + 2], '{')) continue;
+    // Walk the object literal's top-level properties.
+    const props = {};
+    let j = k + 3;
+    let closed = false;
+    while (j < tokens.length) {
+      if (isPunct(tokens[j], '}')) { closed = true; break; }
+      const key = tokens[j];
+      const keyName = key.type === 'name' || (key.type === 'string' && key.value !== null) ? key.value : null;
+      let value;
+      if (keyName !== null && isPunct(tokens[j + 1], ':')) {
+        const v = tokens[j + 2];
+        const after = tokens[j + 3];
+        if (v && v.type === 'string' && v.value !== null && (isPunct(after, ',') || isPunct(after, '}'))) value = v.value;
+        j += 2;
+      }
+      // Skip to the comma or closing brace that ends this property.
+      let depth = 0;
+      for (; j < tokens.length; j++) {
+        const x = tokens[j];
+        if (x.type !== 'punct') continue;
+        if ('([{'.includes(x.value)) depth++;
+        else if (')]}'.includes(x.value)) { if (depth === 0) break; depth--; }
+        else if (x.value === ',' && depth === 0) break;
+      }
+      if (keyName !== null && value !== undefined && !(keyName in props)) props[keyName] = value;
+      if (isPunct(tokens[j], ',')) j++;
+    }
+    if (!closed) continue;
+    const command = props.cmd !== undefined ? props.cmd : props.command;
+    if (command === undefined) continue;
+    out.push({ command, cwd: props.workdir || props.cwd || props.working_directory || '' });
+  }
+  return out;
 }
 
 // Only tools that run a shell command, or read a file by path, can load a
@@ -360,7 +464,7 @@ function codexSkillLoads(p) {
     } else if (Array.isArray(args)) add(commandFromArgv(args));
     else add(raw);
   } else if (CODEX_JS_EXEC_TOOLS.has(tool)) {
-    for (const command of embeddedShellCommands(p.input !== undefined ? p.input : p.arguments)) add(command);
+    for (const { command, cwd } of embeddedShellCommands(p.input !== undefined ? p.input : p.arguments)) add(command, cwd);
   } else if (CODEX_READ_TOOLS.has(tool)) {
     const args = parseArgs(p.type === 'custom_tool_call' ? p.input : p.arguments);
     if (args && !Array.isArray(args)) {
@@ -641,5 +745,5 @@ function scanAntigravity(home, ctx) {
 
 module.exports = {
   scanClaude, scanCodex, scanOpencode, scanAntigravity, opencodeDataDir, opencodeConfigDir, opencodeMcpServers, parseJsonc,
-  skillsInText, skillFromReadPath, skillLoadsInCommand, decodedStrings, loadSqlite, tableNames, blobText, walk, readLines, readJson, issues, AGY_APPS,
+  skillsInText, skillFromReadPath, skillLoadsInCommand, embeddedShellCommands, decodedStrings, loadSqlite, tableNames, blobText, walk, readLines, readJson, issues, AGY_APPS,
 };

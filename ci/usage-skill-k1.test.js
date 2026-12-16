@@ -51,6 +51,10 @@ function claude() {
     claudeRow('c22', 'Bash', { command: 'cd "$DIR"; cat SKILL.md' }),
     claudeRow('c23', 'Bash', { command: 'cat > notes.md <<EOF\ncat skills/heredoc-body/SKILL.md\nEOF\ncat skills/after-heredoc/SKILL.md' }),
     claudeRow('c24', 'Bash', { command: 'echo "cat skills/echoed/SKILL.md"' }),
+    claudeRow('c25', 'Bash', { command: 'echo ";" cat skills/quoted-semicolon/SKILL.md' }),
+    claudeRow('c26', 'Bash', { command: "printf '%s' '|' cat skills/quoted-pipe/SKILL.md" }),
+    claudeRow('c27', 'Bash', { command: 'cat < skills/stdin-claude/SKILL.md' }),
+    claudeRow('c28', 'Bash', { command: 'cat notes.md >> skills/appended/SKILL.md 2> skills/stderr/SKILL.md' }),
   ];
   const rows = calls.map((call, i) => ({ type: 'assistant', timestamp: '2026-12-15T00:00:00Z', uuid: `claude-${i}`, message: { content: [call] } }));
   rows.push({ ...rows[8], uuid: 'claude-duplicate-row' });
@@ -75,6 +79,19 @@ function codex() {
     { type: 'custom_tool_call', name: 'exec', input: 'const r=await tools.exec_command({cmd:"cat ~/.codex/plugins/cache/ponytail/ponytail/5.3.3/skills/ponytail/SKILL.md; rg -n \'since|until\' x.js; node \\"$HOME/.codex/h…"})' },
     { type: 'custom_tool_call', name: 'exec', input: 'const r=await tools.exec_command({cmd:"cat skills/js-newline/SKILL.md\\ncat C:\\\\repo\\\\skills\\\\js-backslash\\\\SKILL.md"})' },
     { type: 'custom_tool_call', name: 'exec', input: 'const note="cat skills/not-a-command/SKILL.md"; const r=await tools.exec_command({cmd:"pwd"})' },
+    // A cmd property counts only inside an exec_command({...}) call: not in an
+    // object built elsewhere, not in a comment, not in a plain string.
+    { type: 'custom_tool_call', name: 'exec', input: 'const example = {cmd:"cat skills/not-executed/SKILL.md"}; text(example);' },
+    { type: 'custom_tool_call', name: 'exec', input: '// tools.exec_command({cmd:"cat skills/commented/SKILL.md"})\ntext(await tools.exec_command({cmd:"pwd"}))' },
+    { type: 'custom_tool_call', name: 'exec', input: '/* exec_command({cmd:"cat skills/block-comment/SKILL.md"}) */ const s = "exec_command({cmd:\\"cat skills/in-string/SKILL.md\\"})"; text(s)' },
+    { type: 'custom_tool_call', name: 'exec', input: 'text(await tools.exec_command({cmd:`cat skills/${name}/SKILL.md`}))' },
+    { type: 'custom_tool_call', name: 'exec', input: 'text(await tools.exec_command({cmd:"cat skills/real/SKILL.md"}))' },
+    { type: 'custom_tool_call', name: 'exec', input: 'text(await tools.exec_command({cmd:"cat SKILL.md",workdir:"/repo/skills/nested-cwd"}))' },
+    { type: 'custom_tool_call', name: 'exec', input: 'text(await tools.exec_command({cmd:"echo \\";\\" cat skills/exec-quoted-semicolon/SKILL.md"}))' },
+    // Quoted operators are words; input redirection reads, output does not.
+    { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'echo ";" cat skills/fiction-separator/SKILL.md' }) },
+    { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'cat < skills/stdin/SKILL.md' }) },
+    { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'echo hi > skills/written/SKILL.md' }) },
     // Non-execution tools: their text mentions a read, but nothing was read.
     { type: 'function_call', name: 'mcp__github__create_issue', arguments: JSON.stringify({ body: 'cat skills/fiction/SKILL.md' }) },
     { type: 'custom_tool_call', name: 'apply_patch', input: '*** Begin Patch\n*** Add File: docs/howto.md\n+cat skills/patch-body/SKILL.md\n*** End Patch' },
@@ -107,6 +124,7 @@ try {
     'codex:js-newline', 'codex:js-backslash',
     'claude:after-newline', 'claude:cd-relative', 'claude:cd-up', 'claude:after-heredoc',
     'codex:argv-script', 'codex:argv-words', 'codex:workdir-skill', 'codex:win-cd', 'codex:local-shell', 'codex:read-tool',
+    'claude:stdin-claude', 'codex:real', 'codex:nested-cwd', 'codex:stdin',
   ].sort();
   check(JSON.stringify(actual) === JSON.stringify(expected), 'only reader calls count skills, with all supported host shapes and duplicate handling', JSON.stringify({ actual, expected }));
   check(counts.filter(row => row.provider === 'codex' && row.name === 'codex-rel').length === 1, 'relative custom tool call counts once despite item_completed copy', JSON.stringify(counts));
