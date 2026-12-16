@@ -106,6 +106,12 @@ function httpsGet(url, options = {}) {
   });
 }
 
+// A response that is thrown away is drained with an error listener, so a
+// reset while draining can't crash the launcher.
+function drain(response) {
+  if (typeof response.on === 'function') response.on('error', () => {});
+  if (response.resume) response.resume();
+}
 async function requestHttps(url, fetchFn, redirects = 0) {
   if (new URL(url).protocol !== 'https:') throw new Error('refusing non-HTTPS AgentsView download or redirect');
   const response = await fetchFn(url);
@@ -115,10 +121,10 @@ async function requestHttps(url, fetchFn, redirects = 0) {
     if (!location || redirects >= 5) throw new Error('AgentsView download redirect was invalid or exceeded the limit');
     const next = new URL(location, url);
     if (next.protocol !== 'https:') throw new Error('refusing non-HTTPS AgentsView download redirect');
-    if (response.resume) response.resume();
+    drain(response);
     return requestHttps(next.href, fetchFn, redirects + 1);
   }
-  if (status !== 200) { if (response.resume) response.resume(); throw new Error(`AgentsView download failed (HTTP ${status})`); }
+  if (status !== 200) { drain(response); throw new Error(`AgentsView download failed (HTTP ${status})`); }
   return response;
 }
 
@@ -134,12 +140,22 @@ async function writeDownload(response, outputPath, expectedSize, fsApi, progress
   // Wait until the file is really ours before any bytes flow. Otherwise an
   // early error (the size cap on a small first chunk) can land before the
   // open finishes, and the empty file it then creates is never removed.
+  // The response can fail while the open is pending (a connection reset just
+  // after the headers), before the pipeline has its own listener. Hold that
+  // error from the start; the listener stays on so a late one is absorbed too.
+  let sourceError = null;
+  if (typeof response.on === 'function') response.on('error', err => { if (!sourceError) sourceError = err; });
   const out = fsApi.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 });
   try {
     await once(out, 'open');
   } catch (err) {
     if (typeof response.destroy === 'function') response.destroy();
     throw err;
+  }
+  if (sourceError) {
+    out.destroy();
+    await fsApi.promises.rm(outputPath, { force: true });
+    throw sourceError;
   }
   const meter = new Transform({
     transform(chunk, _encoding, done) {

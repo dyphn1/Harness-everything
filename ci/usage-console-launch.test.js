@@ -1,4 +1,5 @@
 'use strict';
+const { spawnSync } = require('node:child_process');
 
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -568,6 +569,80 @@ async function main() {
       if (running && running.server.listening) running.server.close();
       fs.rmSync(temp, { recursive: true, force: true });
     }
+  });
+
+  // The witness runs in its own process with an outside time limit: an
+  // unhandled stream error there kills the launcher, which an in-process
+  // listener could hide.
+  const boundedLaunch = (temp, fetchBody) => {
+    const script = path.join(temp, 'witness.js');
+    fs.writeFileSync(script, `
+      'use strict';
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const http = require('node:http');
+      const { PassThrough } = require('node:stream');
+      const { EventEmitter } = require('node:events');
+      const launch = require(${JSON.stringify(require.resolve('../telemetry/usage/launch'))});
+      const temp = ${JSON.stringify(temp)};
+      const logs = [];
+      // A slow disk: the real open finishes 50 ms late.
+      const slowFs = { ...fs, createWriteStream: (file, opts) => fs.createWriteStream(file, { ...opts, fs: { ...fs,
+        open: (p, flags, mode, cb) => setTimeout(() => fs.open(p, flags, mode, cb), 50) } }) };
+      const fakeChild = () => { const c = new EventEmitter(); c.stdout = new PassThrough(); c.stderr = new PassThrough(); c.kill = () => true;
+        setImmediate(() => { c.stdout.end(); c.stderr.end(); c.emit('close', 0, null); }); return c; };
+      const spawned = [];
+      const fetch = async () => { const response = new PassThrough(); response.statusCode = 200; response.headers = {}; (${fetchBody})(response); return response; };
+      const get = (port, p) => new Promise((resolve, reject) => {
+        http.get({ host: '127.0.0.1', port, path: p }, res => { res.resume(); res.on('end', () => resolve(res.statusCode)); }).on('error', reject);
+      });
+      const files = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter(f => fs.statSync(path.join(dir, f)).isFile()) : [];
+      (async () => {
+        const installHome = path.join(temp, 'home', 'agentsview');
+        const running = await launch.launch({ ...launch.parseArgs(['--agentsview', '--no-refresh']), port: 0, timezone: 'UTC' }, {
+          fs: slowFs, path, home: path.join(temp, 'fake-home'), platform: 'darwin', arch: 'arm64',
+          env: { PATH: path.join(temp, 'empty-path'), HARNESS_USAGE_DIR: path.join(temp, 'usage') },
+          installHome, now: () => Date.parse('2026-12-15T00:00:00Z'), sleep: async () => {},
+          repoRoot: ${JSON.stringify(path.resolve(__dirname, '..'))}, log: line => logs.push(line), progress: () => {},
+          probe: async () => null, fetch, consoleModule: require(${JSON.stringify(require.resolve('../telemetry/usage/console'))}),
+          spawn: (command, argv) => { spawned.push(argv && argv[0]); return fakeChild(); },
+        });
+        // portability-lint: allow HTTP paths, not file names
+        const usage = await get(running.server.address().port, '/usage?window=7d');
+        await running.stop();
+        await new Promise(r => setTimeout(r, 120));
+        process.stdout.write(JSON.stringify({ state: running.agentsview.state, usage, serve: spawned.filter(v => v === 'serve').length,
+          reason: logs.find(l => l.startsWith('AgentsView unavailable:')) || '', left: files(installHome) }));
+      })().catch(err => { process.stderr.write(String(err && err.stack || err)); process.exit(3); });
+    `);
+    return spawnSync(process.execPath, [script], { encoding: 'utf8', timeout: 20000 });
+  };
+
+  await checkAsync('a response reset while the destination open is pending keeps the launcher up and leaves no partial file', async () => {
+    const temp = makeTemp();
+    try {
+      const run = boundedLaunch(temp, "r => setTimeout(() => r.destroy(Object.assign(new Error('remote abort'), { code: 'ECONNRESET' })), 5)");
+      assert.equal(run.status, 0, `witness exited ${run.status} ${run.signal || ''}: ${run.stderr}`);
+      const result = JSON.parse(run.stdout);
+      assert.equal(result.state, 'unavailable');
+      assert.equal(result.usage, 200);
+      assert.equal(result.serve, 0);
+      assert.match(result.reason, /ECONNRESET|remote abort/);
+      assert.deepEqual(result.left, []);
+    } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+  });
+
+  await checkAsync('a response reset in the middle of the download, after the open, keeps the launcher up and removes the partial file', async () => {
+    const temp = makeTemp();
+    try {
+      const run = boundedLaunch(temp, "r => setTimeout(() => { r.write(Buffer.from('part')); setTimeout(() => r.destroy(Object.assign(new Error('remote abort'), { code: 'ECONNRESET' })), 30); }, 100)");
+      assert.equal(run.status, 0, `witness exited ${run.status} ${run.signal || ''}: ${run.stderr}`);
+      const result = JSON.parse(run.stdout);
+      assert.equal(result.state, 'unavailable');
+      assert.equal(result.usage, 200);
+      assert.match(result.reason, /ECONNRESET|remote abort/);
+      assert.deepEqual(result.left, []);
+    } finally { fs.rmSync(temp, { recursive: true, force: true }); }
   });
 
   await checkAsync('--open uses the platform command and URL as argv without a shell', async () => {
