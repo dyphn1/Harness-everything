@@ -9,6 +9,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { Transform } = require('node:stream');
+const { once } = require('node:events');
 const { pipeline } = require('node:stream/promises');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -130,9 +131,16 @@ async function writeDownload(response, outputPath, expectedSize, fsApi, progress
   const hash = crypto.createHash('sha256');
   let size = 0;
   let nextPercent = 10;
-  let owned = false;
+  // Wait until the file is really ours before any bytes flow. Otherwise an
+  // early error (the size cap on a small first chunk) can land before the
+  // open finishes, and the empty file it then creates is never removed.
   const out = fsApi.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 });
-  out.once('open', () => { owned = true; });
+  try {
+    await once(out, 'open');
+  } catch (err) {
+    if (typeof response.destroy === 'function') response.destroy();
+    throw err;
+  }
   const meter = new Transform({
     transform(chunk, _encoding, done) {
       const data = Buffer.from(chunk);
@@ -153,7 +161,7 @@ async function writeDownload(response, outputPath, expectedSize, fsApi, progress
     return hash.digest('hex');
   } catch (err) {
     out.destroy();
-    if (owned) await fsApi.promises.rm(outputPath, { force: true });
+    await fsApi.promises.rm(outputPath, { force: true });
     throw err;
   }
 }

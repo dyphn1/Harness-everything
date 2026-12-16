@@ -110,6 +110,24 @@ async function main() {
     fs.rmSync(temp, { recursive: true, force: true });
   });
 
+  await checkAsync('download size cap removes the file even when the open finishes after the cap error', async () => {
+    const temp = makeTemp();
+    const dest = path.join(temp, 'asset');
+    const { Writable } = require('node:stream');
+    // A slow disk: the file appears and 'open' fires only after 30 ms, well
+    // after a body that is over the cap in its first two chunks has failed.
+    const slowFs = { ...fs, createWriteStream: (file) => {
+      const w = new Writable({ write(_chunk, _e, done) { done(); } });
+      setTimeout(() => { fs.writeFileSync(file, '', { flag: 'wx' }); w.emit('open'); }, 30);
+      return w;
+    } };
+    const response = Readable.from([Buffer.from('1234'), Buffer.from('5678')]);
+    await assert.rejects(launch.writeDownload(response, dest, 5, slowFs), /pinned.*size/);
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.equal(fs.existsSync(dest), false);
+    fs.rmSync(temp, { recursive: true, force: true });
+  });
+
   await checkAsync('pinned AgentsView assets above 50 MiB install when the exact size and digest match', async () => {
     const temp = makeTemp();
     const assetSize = pin.platforms['darwin-arm64'].size;
