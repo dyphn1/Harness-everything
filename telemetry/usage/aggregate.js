@@ -5,7 +5,7 @@
  * Merge per-device usage snapshots (#676) into one summary and report.
  *
  * Usage:
- *   node telemetry/usage/aggregate.js [--in DIR] [--out DIR] [--today YYYY-MM-DD] [--top 10] [--no-html]
+ *   node telemetry/usage/aggregate.js [--in DIR] [--out DIR] [--today YYYY-MM-DD] [--top 50] [--no-html]
  *
  * --in defaults to $HARNESS_USAGE_DIR, else ~/.agents/harness-everything/usage;
  * it reads every DIR/snapshots/*.json written by collect.js. Writes
@@ -32,7 +32,7 @@ const SNAPSHOT = 'harness.usage.snapshot.v1';
 const WINDOWS = [['today', 1], ['7d', 7], ['30d', 30]];
 
 function parseArgs(argv) {
-  const args = { top: 10 };
+  const args = { top: 50 };
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
     const next = () => argv[++i];
@@ -294,7 +294,7 @@ function currentDay(timezone) {
   catch (_) { return new Date().toISOString().slice(0, 10); }
 }
 
-function summarize(snapshots, today, top = 10) {
+function summarize(snapshots, today, top = 50) {
   const data = new Map(snapshots.map(s => [s.device, trustedData(s)]));
   const tokenKinds = new Set(['models', 'categories']);
   // A row counts only inside the window its source vouches for: token rows inside

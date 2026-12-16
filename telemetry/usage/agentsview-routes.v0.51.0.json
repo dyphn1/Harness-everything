@@ -1,0 +1,9 @@
+{
+  "agentsviewVersion": "0.51.0",
+  "verified": true,
+  "routes": {
+    "sessions": "/sessions?date_from={from}&date_to={to}",
+    "usage": "/usage?from={from}&to={to}",
+    "activity": "/activity?preset=custom&from={from}&to={to}"
+  }
+}
