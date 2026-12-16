@@ -361,6 +361,20 @@ function jsTokens(source) {
     else if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; }
     else if (c === '/' && text[i + 1] === '*') { const close = text.indexOf('*/', i + 2); i = close < 0 ? text.length : close + 2; }
     else if (c === '"' || c === "'" || c === '`') tokens.push({ type: 'string', value: literal() });
+    else if (c === '/' && regexAllowed(tokens[tokens.length - 1])) {
+      // A regex literal: skip to its closing slash (not one inside [...]),
+      // then its flags. It never ends a line, so a newline stops it too.
+      let inClass = false;
+      for (i++; i < text.length && text[i] !== '\n'; i++) {
+        const d = text[i];
+        if (d === '\\') i++;
+        else if (d === '[') inClass = true;
+        else if (d === ']') inClass = false;
+        else if (d === '/' && !inClass) { i++; break; }
+      }
+      while (i < text.length && /[A-Za-z]/.test(text[i])) i++;
+      tokens.push({ type: 'regex' });
+    }
     else if (/[A-Za-z_$]/.test(c)) {
       const m = text.slice(i).match(/^[A-Za-z0-9_$]+/)[0];
       tokens.push({ type: 'name', value: m });
@@ -369,6 +383,17 @@ function jsTokens(source) {
     else { tokens.push({ type: 'punct', value: c }); i++; }
   }
   return tokens;
+}
+
+// A slash starts a regex literal, not a division, at the start of the
+// source, after punctuation other than a closing bracket, and after a keyword
+// that is followed by an expression.
+const REGEX_AFTER_WORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await']);
+function regexAllowed(prev) {
+  if (!prev) return true;
+  if (prev.type === 'punct') return !')]}'.includes(prev.value);
+  if (prev.type === 'name') return REGEX_AFTER_WORDS.has(prev.value);
+  return false;
 }
 
 function embeddedShellCommands(source) {
@@ -387,6 +412,7 @@ function embeddedShellCommands(source) {
     let closed = false;
     while (j < tokens.length) {
       if (isPunct(tokens[j], '}')) { closed = true; break; }
+      const start = j;
       const key = tokens[j];
       const keyName = key.type === 'name' || (key.type === 'string' && key.value !== null) ? key.value : null;
       let value;
@@ -405,8 +431,13 @@ function embeddedShellCommands(source) {
         else if (')]}'.includes(x.value)) { if (depth === 0) break; depth--; }
         else if (x.value === ',' && depth === 0) break;
       }
+      // An unmatched ) or ] (from a regex literal, which the lexer does not
+      // read as one, or from broken source) ends this candidate: the object
+      // can't be read safely. Every pass must also move forward.
+      if (j < tokens.length && !isPunct(tokens[j], ',') && !isPunct(tokens[j], '}')) break;
       if (keyName !== null && value !== undefined && !(keyName in props)) props[keyName] = value;
       if (isPunct(tokens[j], ',')) j++;
+      if (j <= start) break;
     }
     if (!closed) continue;
     const command = props.cmd !== undefined ? props.cmd : props.command;

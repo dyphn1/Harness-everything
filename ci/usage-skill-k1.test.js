@@ -4,6 +4,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const { scanClaude, scanCodex } = require('../telemetry/usage/scanners');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-skill-k1-'));
@@ -111,7 +112,46 @@ function codex() {
   scanCodex(path.join(home, '.codex'), ctx);
 }
 
+// A transcript row that the JS lexer can't read must not stall the scan:
+// collection runs scanners one after another in the same process, so a loop
+// would block every later row and host. The scan runs in a child process with
+// an outside time limit.
+function lexerTerminates() {
+  const boundHome = path.join(root, 'bound-home');
+  const exec = input => ({ type: 'response_item', timestamp: '2026-12-15T00:00:00Z', payload: { type: 'custom_tool_call', name: 'exec', input } });
+  jsonl(path.join(boundHome, '.codex/sessions/2026/12/15/rollout-bound.jsonl'), [
+    // Valid JS: the regex holds an unmatched ")" that once looped forever.
+    exec('text(await tools.exec_command({cmd:"pwd",justification:/\\)/.source}))'),
+    // Broken source: an unmatched closer inside the object, then the end.
+    exec('text(await tools.exec_command({cmd:"cat skills/broken/SKILL.md", x: a)}'),
+    exec('text(await tools.exec_command({cmd:"pwd", x: ]'),
+    exec('text(await tools.exec_command({'),
+    // A regex with a quote must not open a string that hides real code.
+    exec('const q = /\'/; const s = \'; tools.exec_command({cmd:"cat skills/hidden/SKILL.md"})\'; text(s)'),
+    // A later legitimate read still counts.
+    exec('text(await tools.exec_command({cmd:"cat skills/after-bad-row/SKILL.md",note:/[)\\]]/g}))'),
+  ]);
+  jsonl(path.join(boundHome, '.claude/projects/project/session.jsonl'), [
+    { type: 'assistant', timestamp: '2026-12-15T00:00:00Z', uuid: 'bound-1', message: { content: [claudeRow('b1', 'Bash', { command: 'cat skills/other-host/SKILL.md' })] } },
+  ]);
+  const script = `
+    const { scanClaude, scanCodex } = require(${JSON.stringify(require.resolve('../telemetry/usage/scanners'))});
+    const home = ${JSON.stringify(boundHome)};
+    const out = [];
+    const ctx = { day: v => String(v || '').slice(0, 10), inWindow: () => true, mcp: () => {},
+      skill: (d, provider, name) => out.push(provider + ':' + name) };
+    scanCodex(require('path').join(home, '.codex'), ctx);
+    scanClaude(home, ctx);
+    process.stdout.write(JSON.stringify(out.sort()));
+  `;
+  const run = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 15000 });
+  check(run.status === 0 && !run.error, 'scan of unreadable exec snippets ends within the time limit', JSON.stringify({ status: run.status, signal: run.signal, error: run.error && run.error.code, stderr: run.stderr }));
+  const got = run.status === 0 ? run.stdout : '';
+  check(got === JSON.stringify(['claude:other-host', 'codex:after-bad-row']), 'unreadable snippets add nothing, and later rows and hosts still count', got);
+}
+
 try {
+  lexerTerminates();
   claude();
   codex();
   const actual = counts.map(({ provider, name }) => `${provider}:${name}`).sort();
