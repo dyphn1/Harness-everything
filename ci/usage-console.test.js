@@ -21,7 +21,7 @@ function check(condition, message, detail = '') {
   if (condition) console.log(`  PASS ${message}`);
   else { console.error(`  FAIL ${message}${detail ? ` (${detail})` : ''}`); failed++; }
 }
-const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '', OPENCODE_DATA_DIR: '', OPENCODE_CONFIG_DIR: '' } });
+const node = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, HARNESS_USAGE_DIR: '', HERMES_HOME: '', OPENCODE_DATA_DIR: '', OPENCODE_CONFIG_DIR: '' } });
 const jsonl = (file, rows) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, rows.map(r => JSON.stringify(r)).join('\n') + '\n'); };
 
 function claudeFixture(home) {
@@ -108,6 +108,17 @@ function antigravityFixture(home) {
 
 function main() {
   console.log('=== Cross-agent usage console (#676) ===');
+  // Child suites print their own PASS/FAIL lines; pass them through so a CI
+  // failure shows which check failed and why.
+  const suite = (label, run) => {
+    const result = run();
+    process.stdout.write(result.stdout || '');
+    process.stderr.write(result.stderr || '');
+    check(result.status === 0, label, result.error ? result.error.message : `exit ${result.status}`);
+  };
+  suite('K1 Claude/Codex skill-load scanner suite passes', () => node(path.join(ROOT, 'ci/usage-skill-k1.test.js'), []));
+  suite('OpenCode V2 SQLite skill-use coverage', () => node(path.join(ROOT, 'ci/usage-skill-k3.test.js'), []));
+  suite('Hermes scanner suite passes', () => spawnSync(process.execPath, [path.join(__dirname, 'usage-skill-k2.test.js')], { encoding: 'utf8' }));
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-test-'));
   const home = path.join(temp, 'home');
   const usage = path.join(temp, 'usage');

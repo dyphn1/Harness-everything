@@ -47,6 +47,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const scanners = require('./scanners');
+const { scanHermes } = require('./scan-hermes');
 
 const SCHEMA = 'harness.usage.snapshot.v1';
 const SAFE_NAME = /^[\w.:@/+-]{1,80}$/;
@@ -314,6 +315,8 @@ function scanSessions(home, from, to, toDay, opts = {}) {
     },
     // Lower bound for indexed store queries: two days before the window covers any timezone.
     sinceMs: Date.parse(`${from}T00:00:00Z`) - 2 * 86400e3,
+    // Upper bound also includes a timezone margin; each scanner applies inWindow to rows.
+    untilMs: Date.parse(`${to}T00:00:00Z`) + 2 * 86400e3,
   };
   // Each host is scanned on its own: one that throws or reports errors is
   // marked, and the others' results still count.
@@ -325,6 +328,7 @@ function scanSessions(home, from, to, toDay, opts = {}) {
     codex: run(() => scanners.scanCodex(opts.codexHome || path.join(home, '.codex'), ctx)),
     opencode: run(() => scanners.scanOpencode(opts.opencodeDir || scanners.opencodeDataDir(home), ctx, opts.opencodeConfigDir || scanners.opencodeConfigDir(home))),
     antigravity: run(() => scanners.scanAntigravity(home, ctx)),
+    hermes: run(() => scanHermes(opts.hermesHome || process.env.HERMES_HOME || path.join(home, '.hermes'), ctx)),
   };
   const states = Object.values(hosts).map(h => h.state);
   return {
@@ -461,6 +465,7 @@ function collect(args, prior = null) {
     const env = args.home ? {} : process.env;
     const scan = args.scan ? scanSessions(home, from, to, toDay, {
       codexHome, opencodeDir: scanners.opencodeDataDir(home, env), opencodeConfigDir: scanners.opencodeConfigDir(home, env),
+      hermesHome: env.HERMES_HOME || path.join(home, '.hermes'),
     }) : { state: 'disabled', hosts: {}, skills: [], mcp: [] };
     return {
       schema: SCHEMA,
