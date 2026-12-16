@@ -123,14 +123,19 @@ function skillsInText(text) {
 // template, a project root) is neither counted nor named.
 const skillFromReadPath = file => { const m = String(file || '').match(SKILL_FILE); return m ? m[1] : null; };
 
-// Split shell operators and whitespace while retaining quoted arguments as a
-// single token. Recognize common readers without treating search/edit/patch
-// commands, redirects, or arbitrary mentions as skill loads.
+// Split a shell command into words and operator tokens, keeping quoted
+// arguments whole. Unquoted newlines separate commands like ";". An unquoted
+// "#" at the start of a word starts a comment that runs to the end of the
+// line. A backslash-newline joins lines. Heredoc bodies are data, not
+// commands, and are skipped. Recognize common readers without treating
+// search/edit/patch commands, redirects, or arbitrary mentions as skill loads.
+const OPERATORS = [';', '|', '&', '<', '>'];
 function shellTokens(text) {
   const source = String(text || '');
   const tokens = [];
   let token = '';
   let quote = null;
+  const heredocs = [];
   const flush = () => { if (token) tokens.push(token); token = ''; };
   for (let i = 0; i < source.length; i++) {
     const c = source[i];
@@ -139,8 +144,38 @@ function shellTokens(text) {
       else if (c === '\\' && quote === '"' && i + 1 < source.length && ['"', '\\', '$', '`'].includes(source[i + 1])) token += source[++i];
       else token += c;
     } else if (c === "'" || c === '"') quote = c;
-    else if (/\s/.test(c)) flush();
-    else if (c === ';' || c === '|' || c === '&' || c === '<' || c === '>') {
+    else if (c === '\\' && source[i + 1] === '\n') i++;
+    else if (c === '\n') {
+      flush();
+      tokens.push(';');
+      // Skip the bodies of heredocs opened on the line just ended.
+      while (heredocs.length) {
+        const { word, strip } = heredocs.shift();
+        let lineStart = i + 1;
+        for (;;) {
+          if (lineStart >= source.length) { i = source.length; break; }
+          let lineEnd = source.indexOf('\n', lineStart);
+          if (lineEnd < 0) lineEnd = source.length;
+          const line = source.slice(lineStart, lineEnd).replace(/\r$/, '');
+          i = lineEnd;
+          if ((strip ? line.replace(/^\t+/, '') : line) === word) break;
+          lineStart = lineEnd + 1;
+        }
+      }
+    } else if (/\s/.test(c)) flush();
+    else if (c === '#' && token === '') {
+      while (i + 1 < source.length && source[i + 1] !== '\n') i++;
+    } else if (c === '<' && source[i + 1] === '<' && source[i + 2] !== '<') {
+      flush();
+      tokens.push('<');
+      let j = i + 2;
+      const strip = source[j] === '-';
+      if (strip) j++;
+      while (j < source.length && (source[j] === ' ' || source[j] === '\t')) j++;
+      const m = source.slice(j).match(/^(?:'([^'\n]*)'|"([^"\n]*)"|\\?([^\s;|&<>()]+))/);
+      if (m) { heredocs.push({ word: m[1] ?? m[2] ?? m[3], strip }); i = j + m[0].length - 1; }
+      else i++;
+    } else if (OPERATORS.includes(c)) {
       flush();
       tokens.push(c);
       if ((c === '|' || c === '&' || c === '<' || c === '>') && source[i + 1] === c) i++;
@@ -150,21 +185,49 @@ function shellTokens(text) {
   return tokens;
 }
 
-function skillLoadsInCommand(text) {
+const isAbsolutePath = p => /^(?:[\\/]|~(?:[\\/]|$)|[A-Za-z]:[\\/]|\$(?:HOME|\{HOME\})(?:[\\/]|$))/.test(p);
+
+// Resolve a relative path against a statically known working directory. "."
+// and ".." segments are folded so that "skills/a/../b/SKILL.md" names b.
+function joinCwd(cwd, file) {
+  if (!cwd || isAbsolutePath(file)) return file;
+  const parts = `${cwd}/${file}`.split(/[\\/]+/);
+  const out = [];
+  for (const part of parts) {
+    if (part === '.' || part === '') { if (!out.length && part === '') out.push(''); continue; }
+    if (part === '..' && out.length && out[out.length - 1] !== '..' && out[out.length - 1] !== '') { out.pop(); continue; }
+    out.push(part);
+  }
+  return out.join('/');
+}
+
+// cwd: the directory the command starts in when the host recorded one, else
+// ''. A cd whose target is not a plain literal (a variable, "-", a command
+// substitution) makes the directory unknown; relative reads after it are then
+// matched as written, as before.
+function skillLoadsInCommand(text, cwd = '') {
   const tokens = shellTokens(text);
   const names = new Set();
+  let dir = cwd || '';
   let i = 0;
   while (i < tokens.length) {
-    while (i < tokens.length && [';', '|', '&', '<', '>'].includes(tokens[i])) i++;
+    while (i < tokens.length && OPERATORS.includes(tokens[i])) i++;
     if (i >= tokens.length) break;
-    const command = String(tokens[i++]).split(/[\\/]/).pop().toLowerCase();
+    const command = String(tokens[i++]).replace(/^\(+/, '').split(/[\\/]/).pop().toLowerCase();
     const args = [];
-    while (i < tokens.length && ![';', '|', '&', '<', '>'].includes(tokens[i])) args.push(tokens[i++]);
-    const reads = ['cat', 'head', 'tail', 'less', 'bat', 'nl', 'get-content', 'type'].includes(command)
+    while (i < tokens.length && !OPERATORS.includes(tokens[i])) args.push(tokens[i++]);
+    if (['cd', 'pushd', 'set-location', 'sl', 'chdir'].includes(command)) {
+      const target = args.find(a => !a.startsWith('-'));
+      if (target === undefined) dir = null;
+      else if (/[$`*?]/.test(target) && !/^\$(?:HOME|\{HOME\})(?:[\\/]|$)/.test(target)) dir = null;
+      else dir = dir === null ? (isAbsolutePath(target) ? target : null) : joinCwd(dir, target);
+      continue;
+    }
+    const reads = ['cat', 'head', 'tail', 'less', 'bat', 'nl', 'get-content', 'type', 'gc'].includes(command)
       || (command === 'sed' && args.includes('-n') && args.some(a => /(?:^|\d|[,;])p(?:$|\D)/.test(a)))
       || (command === 'awk' && args.some(a => /\b(?:print|printf)\b/.test(a)));
     if (reads) for (const arg of args) {
-      const name = skillFromReadPath(arg);
+      const name = skillFromReadPath(dir ? joinCwd(dir, arg) : arg);
       if (name) names.add(name);
     }
   }
@@ -249,6 +312,65 @@ function embeddedShellCommands(source) {
   return commands;
 }
 
+// Only tools that run a shell command, or read a file by path, can load a
+// skill. Any other tool (an MCP call, apply_patch, a write or plan tool) may
+// carry text that mentions "cat skills/x/SKILL.md" in a body or a patch, and
+// that text is never a load. For shell tools only the command field is
+// classified; for the JavaScript exec tool only the nested exec_command cmd
+// strings are, never other string literals in the snippet.
+const CODEX_SHELL_TOOLS = new Set(['shell', 'shell_command', 'exec_command', 'local_shell', 'container.exec', 'bash']);
+const CODEX_JS_EXEC_TOOLS = new Set(['exec']);
+const CODEX_READ_TOOLS = new Set(['read_file', 'read', 'view']);
+const SHELL_PROGRAMS = new Set(['bash', 'sh', 'zsh', 'dash', 'pwsh', 'powershell', 'powershell.exe', 'pwsh.exe', 'cmd', 'cmd.exe']);
+
+function parseArgs(value) {
+  if (value && typeof value === 'object') return value;
+  if (typeof value !== 'string') return null;
+  const t = value.trim();
+  if (!t.startsWith('{') && !t.startsWith('[')) return null;
+  try { return JSON.parse(t); } catch (_) { return null; }
+}
+
+// A command given as argv: ["bash", "-lc", "script"] runs the script; any
+// other argv is one command whose words are already split.
+function commandFromArgv(argv) {
+  if (!Array.isArray(argv) || !argv.every(a => typeof a === 'string') || !argv.length) return null;
+  const program = argv[0].split(/[\\/]/).pop().toLowerCase();
+  const flag = argv.findIndex((a, i) => i > 0 && /^(?:-[a-z]*c[a-z]*|-command|\/c)$/i.test(a));
+  if (SHELL_PROGRAMS.has(program) && flag > 0 && flag + 1 < argv.length) return argv.slice(flag + 1).join(' ');
+  return argv.map(a => (/[\s;|&<>#'"]/.test(a) ? `'${a.replace(/'/g, "'\\''")}'` : a)).join(' ');
+}
+
+function codexSkillLoads(p) {
+  const tool = String(p.name || (p.type === 'local_shell_call' ? 'local_shell' : '')).toLowerCase();
+  const names = new Set();
+  const add = (command, cwd) => {
+    if (typeof command !== 'string') return;
+    for (const name of skillLoadsInCommand(command, typeof cwd === 'string' ? cwd : '')) names.add(name);
+  };
+  if (p.type === 'local_shell_call') {
+    const action = p.action || {};
+    add(commandFromArgv(action.command) || action.command, action.working_directory || action.workdir);
+  } else if (CODEX_SHELL_TOOLS.has(tool)) {
+    const raw = p.type === 'custom_tool_call' ? p.input : p.arguments;
+    const args = parseArgs(raw);
+    if (args && !Array.isArray(args)) {
+      const command = args.cmd !== undefined ? args.cmd : args.command;
+      add(Array.isArray(command) ? commandFromArgv(command) : command, args.workdir || args.cwd || args.working_directory);
+    } else if (Array.isArray(args)) add(commandFromArgv(args));
+    else add(raw);
+  } else if (CODEX_JS_EXEC_TOOLS.has(tool)) {
+    for (const command of embeddedShellCommands(p.input !== undefined ? p.input : p.arguments)) add(command);
+  } else if (CODEX_READ_TOOLS.has(tool)) {
+    const args = parseArgs(p.type === 'custom_tool_call' ? p.input : p.arguments);
+    if (args && !Array.isArray(args)) {
+      const name = skillFromReadPath(args.file_path || args.filePath || args.path);
+      if (name) names.add(name);
+    }
+  }
+  return names;
+}
+
 function scanCodex(codexHome, ctx) {
   const iss = issues();
   const files = [path.join(codexHome, 'sessions'), path.join(codexHome, 'archived_sessions')]
@@ -260,15 +382,8 @@ function scanCodex(codexHome, ctx) {
       if (!ctx.inWindow(date)) return;
       if (row.type === 'event_msg' && p.type === 'mcp_tool_call_end' && p.invocation) {
         ctx.mcp(date, 'codex', p.invocation.server, p.invocation.tool);
-      } else if (row.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call')) {
-        const names = new Set();
-        for (const text of [...decodedStrings(p.arguments), ...decodedStrings(p.input)]) {
-          const embedded = embeddedShellCommands(text);
-          for (const command of embedded.length ? embedded : [text]) {
-            for (const name of skillLoadsInCommand(command)) names.add(name);
-          }
-        }
-        for (const name of names) ctx.skill(date, 'codex', name, 'read');
+      } else if (row.type === 'response_item' && (p.type === 'function_call' || p.type === 'custom_tool_call' || p.type === 'local_shell_call')) {
+        for (const name of codexSkillLoads(p)) ctx.skill(date, 'codex', name, 'read');
       }
     }, iss);
   }

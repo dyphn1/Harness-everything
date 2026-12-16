@@ -108,9 +108,17 @@ function antigravityFixture(home) {
 
 function main() {
   console.log('=== Cross-agent usage console (#676) ===');
-  check(node(path.join(ROOT, 'ci/usage-skill-k1.test.js'), []).status === 0, 'K1 Claude/Codex skill-load scanner suite passes');
-  check(node(path.join(ROOT, 'ci/usage-skill-k3.test.js'), []).status === 0, 'OpenCode V2 SQLite skill-use coverage');
-  check(spawnSync(process.execPath, [path.join(__dirname, 'usage-skill-k2.test.js')], { encoding: 'utf8' }).status === 0, 'Hermes scanner suite passes');
+  // Child suites print their own PASS/FAIL lines; pass them through so a CI
+  // failure shows which check failed and why.
+  const suite = (label, run) => {
+    const result = run();
+    process.stdout.write(result.stdout || '');
+    process.stderr.write(result.stderr || '');
+    check(result.status === 0, label, result.error ? result.error.message : `exit ${result.status}`);
+  };
+  suite('K1 Claude/Codex skill-load scanner suite passes', () => node(path.join(ROOT, 'ci/usage-skill-k1.test.js'), []));
+  suite('OpenCode V2 SQLite skill-use coverage', () => node(path.join(ROOT, 'ci/usage-skill-k3.test.js'), []));
+  suite('Hermes scanner suite passes', () => spawnSync(process.execPath, [path.join(__dirname, 'usage-skill-k2.test.js')], { encoding: 'utf8' }));
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-test-'));
   const home = path.join(temp, 'home');
   const usage = path.join(temp, 'usage');

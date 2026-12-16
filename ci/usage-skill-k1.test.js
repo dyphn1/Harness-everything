@@ -44,6 +44,13 @@ function claude() {
     claudeRow('c15', 'Bash', { command: "awk '{print $0}' skills/awk-skill/SKILL.md" }),
     claudeRow('c16', 'Bash', { command: 'ls skills/listing/SKILL.md' }),
     claudeRow('c17', 'Bash', { command: 'cat > skills/redirect/SKILL.md' }),
+    claudeRow('c18', 'Bash', { command: 'rg foo README.md\ncat skills/after-newline/SKILL.md' }),
+    claudeRow('c19', 'Bash', { command: 'cat file.txt # skills/comment/SKILL.md' }),
+    claudeRow('c20', 'Bash', { command: 'cd skills/cd-relative; cat SKILL.md' }),
+    claudeRow('c21', 'Bash', { command: 'cd skills/cd-a && cat ../cd-up/SKILL.md' }),
+    claudeRow('c22', 'Bash', { command: 'cd "$DIR"; cat SKILL.md' }),
+    claudeRow('c23', 'Bash', { command: 'cat > notes.md <<EOF\ncat skills/heredoc-body/SKILL.md\nEOF\ncat skills/after-heredoc/SKILL.md' }),
+    claudeRow('c24', 'Bash', { command: 'echo "cat skills/echoed/SKILL.md"' }),
   ];
   const rows = calls.map((call, i) => ({ type: 'assistant', timestamp: '2026-12-15T00:00:00Z', uuid: `claude-${i}`, message: { content: [call] } }));
   rows.push({ ...rows[8], uuid: 'claude-duplicate-row' });
@@ -68,6 +75,19 @@ function codex() {
     { type: 'custom_tool_call', name: 'exec', input: 'const r=await tools.exec_command({cmd:"cat ~/.codex/plugins/cache/ponytail/ponytail/5.3.3/skills/ponytail/SKILL.md; rg -n \'since|until\' x.js; node \\"$HOME/.codex/h…"})' },
     { type: 'custom_tool_call', name: 'exec', input: 'const r=await tools.exec_command({cmd:"cat skills/js-newline/SKILL.md\\ncat C:\\\\repo\\\\skills\\\\js-backslash\\\\SKILL.md"})' },
     { type: 'custom_tool_call', name: 'exec', input: 'const note="cat skills/not-a-command/SKILL.md"; const r=await tools.exec_command({cmd:"pwd"})' },
+    // Non-execution tools: their text mentions a read, but nothing was read.
+    { type: 'function_call', name: 'mcp__github__create_issue', arguments: JSON.stringify({ body: 'cat skills/fiction/SKILL.md' }) },
+    { type: 'custom_tool_call', name: 'apply_patch', input: '*** Begin Patch\n*** Add File: docs/howto.md\n+cat skills/patch-body/SKILL.md\n*** End Patch' },
+    { type: 'function_call', name: 'write_file', arguments: JSON.stringify({ path: 'docs/x.md', content: 'cat skills/write-body/SKILL.md' }) },
+    { type: 'function_call', name: 'update_plan', arguments: JSON.stringify({ plan: [{ step: 'cat skills/plan-step/SKILL.md' }] }) },
+    // Execution tools: only the command field counts, with workdir and argv shapes.
+    { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', 'cat skills/argv-script/SKILL.md'], workdir: '/repo' }) },
+    { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['cat', '/repo/skills/argv-words/SKILL.md'] }) },
+    { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'cat SKILL.md', workdir: '/repo/skills/workdir-skill' }) },
+    { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'pwd', justification: 'cat skills/justification/SKILL.md' }) },
+    { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'cd C:\\repo\\skills\\win-cd; Get-Content SKILL.md' }) },
+    { type: 'local_shell_call', action: { type: 'exec', command: ['sh', '-c', 'head skills/local-shell/SKILL.md'] } },
+    { type: 'function_call', name: 'read_file', arguments: JSON.stringify({ path: '/repo/skills/read-tool/SKILL.md', note: 'cat skills/read-note/SKILL.md' }) },
   ].map((payload, i) => ({ type: 'response_item', timestamp: '2026-12-15T00:00:00Z', payload: { ...payload, name: payload.name || 'shell' } }));
   rows.push({ type: 'event_msg', timestamp: '2026-12-15T00:00:00Z', payload: { type: 'item_completed', item: rows[0].payload } });
   jsonl(path.join(home, '.codex/sessions/2026/12/15/rollout-fixture.jsonl'), rows);
@@ -85,6 +105,8 @@ try {
     'codex:environment-detection', 'codex:tdd', 'codex:verification-loop', 'codex:ponytail',
     'codex:json-cmd', 'codex:unquoted-home',
     'codex:js-newline', 'codex:js-backslash',
+    'claude:after-newline', 'claude:cd-relative', 'claude:cd-up', 'claude:after-heredoc',
+    'codex:argv-script', 'codex:argv-words', 'codex:workdir-skill', 'codex:win-cd', 'codex:local-shell', 'codex:read-tool',
   ].sort();
   check(JSON.stringify(actual) === JSON.stringify(expected), 'only reader calls count skills, with all supported host shapes and duplicate handling', JSON.stringify({ actual, expected }));
   check(counts.filter(row => row.provider === 'codex' && row.name === 'codex-rel').length === 1, 'relative custom tool call counts once despite item_completed copy', JSON.stringify(counts));

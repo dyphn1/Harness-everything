@@ -5,8 +5,13 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
 const { scanSessions, SCHEMA } = require('../telemetry/usage/collect.js');
+const { loadSqlite } = require('../telemetry/usage/scanners.js');
+
+// node:sqlite arrived after the Node 22.0.0 runtime floor. The scanner loads it
+// optionally; this suite must too, and on a Node without it checks the
+// fallback contract instead of crashing.
+const DatabaseSync = loadSqlite();
 
 const TODAY = '2026-12-14';
 const from = '2026-11-15';
@@ -32,7 +37,43 @@ function call(id, name, args) {
   return { id: `item-${id}`, call_id: id, type: 'function', function: { name, arguments: JSON.stringify(args) } };
 }
 
+function claudeFixture(home) {
+  const claudeFile = path.join(home, '.claude', 'projects', 'fixture', 'session.jsonl');
+  fs.mkdirSync(path.dirname(claudeFile), { recursive: true });
+  fs.writeFileSync(claudeFile, `${JSON.stringify({ type: 'assistant', timestamp: `${TODAY}T10:00:00Z`, message: { content: [{ type: 'tool_use', id: 'claude-1', name: 'Skill', input: { skill: 'tdd' } }] } })}\n`);
+}
+
+// Runtime floor (no node:sqlite): a missing database is not-found, an existing
+// one fails with an explicit reason, and other hosts still count.
+function floorChecks() {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-hermes-floor-'));
+  const home = path.join(temp, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  claudeFixture(home);
+  const original = process.env.HERMES_HOME;
+  try {
+    process.env.HERMES_HOME = path.join(temp, 'absent', '.hermes');
+    const absent = scanSessions(home, from, TODAY, toDay, ctxOptions);
+    assert.strictEqual(absent.hosts.hermes.state, 'not-found', 'without node:sqlite a missing Hermes database is still not-found');
+    const present = path.join(temp, 'present', '.hermes');
+    fs.mkdirSync(present, { recursive: true });
+    fs.writeFileSync(path.join(present, 'state.db'), 'SQLite format 3\u0000');
+    process.env.HERMES_HOME = present;
+    const scan = scanSessions(home, from, TODAY, toDay, ctxOptions);
+    assert.strictEqual(scan.hosts.hermes.state, 'failed', `without node:sqlite an existing Hermes database fails that host: ${JSON.stringify(scan.hosts.hermes)}`);
+    assert(scan.hosts.hermes.errors.some(error => /node:sqlite unavailable/.test(error)), 'the reason names the missing node:sqlite');
+    assert.strictEqual(scan.hosts.claude.state, 'ok', 'other hosts are unaffected');
+    assert(scan.skills.some(row => row.provider === 'claude' && row.name === 'tdd'), 'other hosts still contribute skill counts');
+  } finally {
+    if (original === undefined) delete process.env.HERMES_HOME;
+    else process.env.HERMES_HOME = original;
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+  console.log(`All Hermes usage checks passed (node:sqlite unavailable on Node ${process.versions.node}: fallback contract checked)`);
+}
+
 function main() {
+  if (!DatabaseSync) return floorChecks();
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-hermes-'));
   const home = path.join(temp, 'home');
   const override = path.join(temp, 'override');
@@ -73,9 +114,7 @@ function main() {
 
     const brokenHome = path.join(temp, 'broken');
     fs.mkdirSync(brokenHome, { recursive: true });
-    const claudeFile = path.join(home, '.claude', 'projects', 'fixture', 'session.jsonl');
-    fs.mkdirSync(path.dirname(claudeFile), { recursive: true });
-    fs.writeFileSync(claudeFile, `${JSON.stringify({ type: 'assistant', timestamp: `${TODAY}T10:00:00Z`, message: { content: [{ type: 'tool_use', id: 'claude-1', name: 'Skill', input: { skill: 'tdd' } }] } })}\n`);
+    claudeFixture(home);
     fs.mkdirSync(path.join(brokenHome, '.hermes'), { recursive: true });
     fs.writeFileSync(path.join(brokenHome, '.hermes', 'state.db'), 'not a sqlite database');
     process.env.HERMES_HOME = path.join(brokenHome, '.hermes');
