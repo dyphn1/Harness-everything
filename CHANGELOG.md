@@ -2,6 +2,32 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.17.0](https://github.com/dyphn1/Harness-everything/compare/v1.16.0...v1.17.0) (2026-12-16)
+
+### Features
+
+* **usage:** list up to 50 skills and MCP tools per window by default ([4f8a2d2](https://github.com/dyphn1/Harness-everything/commit/4f8a2d211308d49db31acf10838517e37b2046be))
+* **usage:** one-command local console with pinned AgentsView (usage:console, usage:browser) ([3b7d52e](https://github.com/dyphn1/Harness-everything/commit/3b7d52e3279755185b69e4e2477b934d58769bff))
+* **usage:** read-only usage adapter and local console shell ([#678](https://github.com/dyphn1/Harness-everything/issues/678), [#679](https://github.com/dyphn1/Harness-everything/issues/679)) ([3cb1f13](https://github.com/dyphn1/Harness-everything/commit/3cb1f13a3c224fcb794e95579ea98da6f37f751c))
+* **usage:** scan Hermes skill_view calls as a session-scan host ([#683](https://github.com/dyphn1/Harness-everything/issues/683)) ([255588c](https://github.com/dyphn1/Harness-everything/commit/255588ceae376589fa18af96624f40e8c98f4141))
+
+### Bug Fixes
+
+* **usage:** count codex skill loads only from shell commands and keep hermes tests on the node floor ([0a8960a](https://github.com/dyphn1/Harness-everything/commit/0a8960a921a3d5dbd500f9d1b685dd844c16cb6c))
+* **usage:** count exec_command cmds only inside the call and keep quoted operators as words ([6528cd7](https://github.com/dyphn1/Harness-everything/commit/6528cd7342ed4d2472fbadc1dc42b867cb060cef))
+* **usage:** count shell and relative SKILL.md reads as skill loads, not edits ([#683](https://github.com/dyphn1/Harness-everything/issues/683)) ([a594c59](https://github.com/dyphn1/Harness-everything/commit/a594c59bceb35245daa9d367e7b53aa46d3156cc))
+* **usage:** hold a download response error while the destination file opens ([7e473dc](https://github.com/dyphn1/Harness-everything/commit/7e473dc9577fe1b636e48d2027663472c5779980))
+* **usage:** keep the console shell CSP-clean and record the AgentsView v0.51.0 integration ([#678](https://github.com/dyphn1/Harness-everything/issues/678), [#679](https://github.com/dyphn1/Harness-everything/issues/679)) ([0743561](https://github.com/dyphn1/Harness-everything/commit/07435619b70b076f6c4bc8c130d0811fca8d44e3))
+* **usage:** keep the console up when the agentsview download cannot be written ([eb5a357](https://github.com/dyphn1/Harness-everything/commit/eb5a35720c37c2b674527b38daf1e37c163e0d52))
+* **usage:** make usage:console console-only and keep the console up when agentsview fails to spawn ([9f0920a](https://github.com/dyphn1/Harness-everything/commit/9f0920abca744c70d4dfa5f0932d3323acdfdb59))
+* **usage:** read the shell command inside Codex exec tool calls before classifying skill loads ([#683](https://github.com/dyphn1/Harness-everything/issues/683)) ([7dc633e](https://github.com/dyphn1/Harness-everything/commit/7dc633e55a665f59647c1d05827eed095650d7ac))
+* **usage:** require the daily series and real calendar days in the console adapter ([5d75bd1](https://github.com/dyphn1/Harness-everything/commit/5d75bd1b1ca3897b30c207357c9cdd23b158b1e1))
+* **usage:** scan OpenCode V2 session_part for skill and read tools ([#683](https://github.com/dyphn1/Harness-everything/issues/683)) ([77cfcd7](https://github.com/dyphn1/Harness-everything/commit/77cfcd7179ff3da79f38e0fad221b5bc1503c6b5))
+* **usage:** stack console tables full width and show counts as K/M/B ([c687781](https://github.com/dyphn1/Harness-everything/commit/c68778104269d759aaffd3c8e6e3bd98de075130))
+* **usage:** stop the exec snippet lexer from looping on an unmatched closer ([7b68d4b](https://github.com/dyphn1/Harness-everything/commit/7b68d4b402a9a25f0f0d10d38a04ae4a9a1e72bc))
+* **usage:** validate every summary row and keep agentsview links under the base path ([b736b4d](https://github.com/dyphn1/Harness-everything/commit/b736b4da38de8415cda841c0bfd877edb7ff9e6e))
+* **usage:** wait for the agentsview download file to open before streaming ([2d20d4a](https://github.com/dyphn1/Harness-everything/commit/2d20d4ace0c4b2201359a3ba2e1799e19538c3f5))
+
 ## [1.16.0](https://github.com/dyphn1/Harness-everything/compare/v1.15.3...v1.16.0) (2026-12-15)
 
 ### Features
