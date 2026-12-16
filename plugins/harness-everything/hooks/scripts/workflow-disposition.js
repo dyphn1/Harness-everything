@@ -7,6 +7,7 @@ const { loadWorkflow, saveWorkflow, matchingRun, OPEN_STATES, WORKFLOW_CONTROLLE
 const { getWorkspaceRoot, readCurrentSession } = require('./lib/harness-state');
 const { atomicWriteJson, readJson } = require('./lib/fable-contracts');
 const { resolveBinding, bindingIdentity, selectedArtifact } = require('./lib/binding-resolver');
+const { SKIP_REASONS, STRATEGY: SIGNAL_STRATEGY, UNSKIPPABLE_STEP_TYPES } = require('./lib/step-signals');
 
 let obligationApi;
 function workflowObligations() {
@@ -25,7 +26,7 @@ const activeStepSnapshot = (...args) => workflowObligations().activeStepSnapshot
 const ALLOWED_DISPOSITIONS = Object.freeze({
   obligation: new Set(['pass', 'escaped', 'blocked']),
   binding: new Set(['loaded', 'not-needed', 'unavailable']),
-  step: new Set(['pass', 'blocked']),
+  step: new Set(['pass', 'blocked', 'skipped']),
 });
 
 function parseArgs(argv) {
@@ -36,6 +37,7 @@ function parseArgs(argv) {
     ['--obligation-id', 'obligationId'], ['--disposition', 'disposition'],
     ['--step-id', 'stepId'], ['--binding-id', 'bindingId'],
     ['--requirements-json', 'requirementsJson'], ['--strategy', 'strategy'],
+    ['--skip-reason', 'skipReason'],
   ]);
   for (let i = 1; i < argv.length; i++) {
     const key = flags.get(argv[i]);
@@ -77,7 +79,7 @@ const COMMAND_HELP = {
     example: 'stage-binding --session-id <session-id> --stage-id implement --binding-id tdd --disposition loaded --evidence <evidence>',
   },
   step: {
-    usage: 'step --step-id <id> --disposition <pass|blocked> --evidence <text> [--reason-code <reason>] [--session-id <id>]',
+    usage: 'step --step-id <id> --disposition <pass|blocked|skipped> --evidence <text> [--reason-code <reason>] [--skip-reason <reason>] [--session-id <id>]',
     required: '--step-id, --disposition, --evidence',
     example: 'step --session-id <session-id> --step-id req-fix --disposition pass --evidence <evidence>',
   },
@@ -115,6 +117,10 @@ function commandUsage(command) {
   }
   if (command === 'escape') {
     lines.push(`Allowed --reason-code: ${[...workflowObligations().ALLOWED_ESCAPE_REASONS].join('|')}`);
+  }
+  if (command === 'step') {
+    lines.push(`Allowed --skip-reason for skipped (${SIGNAL_STRATEGY} only; --evidence optional; ${[...UNSKIPPABLE_STEP_TYPES].join(', ')} steps cannot be skipped):`);
+    for (const [reason, meaning] of Object.entries(SKIP_REASONS)) lines.push(`  ${reason}: ${meaning}`);
   }
   lines.push(`Example: workflow-disposition.js ${help.example}`);
   return lines.join('\n');
@@ -242,13 +248,17 @@ function stageBindingDisposition(context, args) {
   };
 }
 
-function activeStepCommandHints(sessionId, activeStep) {
+function activeStepCommandHints(sessionId, activeStep, strategy = null) {
   if (!activeStep) return null;
   const controller = path.resolve(__filename);
-  return {
+  const hints = {
     resolveBinding: `node "${controller}" binding --session-id "${sessionId}" --step-id "${activeStep.id}" --binding-id "<active-binding-id>" --disposition <loaded|not-needed|unavailable> --evidence "<binding evidence>"`,
     passStep: `node "${controller}" step --session-id "${sessionId}" --step-id "${activeStep.id}" --disposition pass --evidence "<completion evidence>"`,
   };
+  if (strategy === SIGNAL_STRATEGY && !UNSKIPPABLE_STEP_TYPES.has(activeStep.stepType)) {
+    hints.skipStep = `node "${controller}" step --session-id "${sessionId}" --step-id "${activeStep.id}" --disposition skipped --skip-reason <${Object.keys(SKIP_REASONS).join('|')}>`;
+  }
+  return hints;
 }
 
 function activatePlan(workflow, plan) {
@@ -323,7 +333,7 @@ function main() {
         revision: workflow.revision,
         obligations: obligations ? obligations.obligations.map(item => ({ id: item.id, status: item.status })) : [],
         activeStep,
-        activeStepCommands: activeStepCommandHints(sessionId, activeStep),
+        activeStepCommands: activeStepCommandHints(sessionId, activeStep, workflow.strategy),
       }) + '\n');
       return;
     }
@@ -393,7 +403,7 @@ function main() {
         evidence: result.binding.evidence,
       },
       activeStep: result.activeStep,
-      activeStepCommands: activeStepCommandHints(sessionId, result.activeStep),
+      activeStepCommands: activeStepCommandHints(sessionId, result.activeStep, workflow.strategy),
     }) + '\n');
     return;
   } else if (args.command === 'step') {
@@ -402,6 +412,7 @@ function main() {
     const result = updateStep(context, args.stepId, args.disposition, {
       evidence: args.evidence,
       reasonCode: args.reasonCode,
+      skipReason: args.skipReason,
     });
     process.stdout.write(JSON.stringify({
       state: workflow.state,
@@ -412,7 +423,7 @@ function main() {
         evidence: result.step.evidence,
       },
       activeStep: result.activeStep,
-      activeStepCommands: activeStepCommandHints(sessionId, result.activeStep),
+      activeStepCommands: activeStepCommandHints(sessionId, result.activeStep, workflow.strategy),
     }) + '\n');
     return;
   } else if (args.command === 'revision') {

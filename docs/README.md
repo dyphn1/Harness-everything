@@ -28,6 +28,7 @@ flowchart LR
 | --- | --- | --- |
 | Routing | [routing.md](routing.md) | Keyword routing signals, tier selection, and turn label line |
 | Workflow runtime | [workflow-runtime.md](workflow-runtime.md) | Ordered requirement steps, bindings, and isolation rules |
+| Step signals (reference) | [iterative-single-step-signals.md](iterative-single-step-signals.md) | Observed facts vs closed choices for iterative-single steps (#687) |
 | Audit | [audit.md](audit.md) | Self-audit checks and hook mechanism verification |
 | Enforcement & locks | [enforcement-locks.md](enforcement-locks.md) | Active permission/safety boundaries and retired lock behavior |
 | Contract integrity | [contract-integrity.md](contract-integrity.md) | Workflow and skill contract verification |

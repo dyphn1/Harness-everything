@@ -80,6 +80,10 @@ The previous mutation-probe subsystem and `.mutation-probes.lock` were removed b
 
 Direct edits can still update `lastMutationAt`. Shell outcomes can update handoff evidence heuristically. Missing or ambiguous evidence degrades reminder quality, not execution availability.
 
+### Step signals (iterative-single reference)
+
+`iterative-single` steps also record script-observed facts and one closed choice (why a step was skipped), then cross-check them. These signals are data for training and never block. See [iterative-single-step-signals.md](iterative-single-step-signals.md).
+
 ## Completion
 
 `workflow-stop-gate.js` and `stop-gate.js` are reminder surfaces. When verification or Fable stage evidence is incomplete they report the missing evidence and return success to the host.
