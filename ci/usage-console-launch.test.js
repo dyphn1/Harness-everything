@@ -480,6 +480,78 @@ async function main() {
     }
   });
 
+  await checkAsync('writeDownload leaves an existing destination alone and rejects EEXIST even before the first chunk', async () => {
+    const temp = makeTemp();
+    const dest = path.join(temp, 'existing.tar.gz');
+    fs.writeFileSync(dest, 'keep me');
+    const delayed = { [Symbol.asyncIterator]: async function* () { await new Promise(r => setTimeout(r, 100)); yield Buffer.from('abc'); } };
+    await assert.rejects(launch.writeDownload(delayed, dest, 3, fs), err => err.code === 'EEXIST');
+    assert.equal(fs.readFileSync(dest, 'utf8'), 'keep me', 'an existing file is not deleted');
+    fs.rmSync(temp, { recursive: true, force: true });
+  });
+
+  await checkAsync('writeDownload rejects a write failure in the middle of the download and removes its own partial file', async () => {
+    const temp = makeTemp();
+    const dest = path.join(temp, 'partial.tar.gz');
+    const { Writable } = require('node:stream');
+    let writes = 0;
+    const failingFs = { ...fs, createWriteStream: (file, options) => {
+      const real = fs.createWriteStream(file, options);
+      const w = new Writable({ write(chunk, _e, done) { if (++writes === 2) return done(Object.assign(new Error('disk full'), { code: 'ENOSPC' })); real.write(chunk, done); }, final(done) { real.end(done); }, destroy(err, done) { real.destroy(); done(err); } });
+      real.once('open', () => w.emit('open'));
+      return w;
+    } };
+    const body = { [Symbol.asyncIterator]: async function* () { yield Buffer.from('ab'); await new Promise(r => setTimeout(r, 20)); yield Buffer.from('cd'); } };
+    await assert.rejects(launch.writeDownload(body, dest, 4, failingFs), err => err.code === 'ENOSPC');
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(fs.existsSync(dest), false, 'the partial file this call created is removed');
+    fs.rmSync(temp, { recursive: true, force: true });
+  });
+
+  await checkAsync('a destination open error during download keeps the launcher up: /usage works, /agentsview explains, no AgentsView started', async () => {
+    const temp = makeTemp();
+    const http = require('node:http');
+    const get = (port, p) => new Promise((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port, path: p }, res => { let body = ''; res.setEncoding('utf8'); res.on('data', c => { body += c; }); res.on('end', () => resolve({ status: res.statusCode, body })); }).on('error', reject);
+    });
+    const unhandled = [];
+    const onUnhandled = err => unhandled.push(err);
+    process.on('uncaughtException', onUnhandled);
+    process.on('unhandledRejection', onUnhandled);
+    const spawned = [];
+    // The open fails asynchronously (no such directory), while the response body is still delayed.
+    const openFails = { ...fs, createWriteStream: (_file, options) => fs.createWriteStream(path.join(temp, 'no-such-dir', 'x'), options) };
+    const d = deps(temp, {
+      fs: openFails,
+      consoleModule: require('../telemetry/usage/console'),
+      fetch: async () => ({ status: 200, headers: {}, [Symbol.asyncIterator]: async function* () { await new Promise(r => setTimeout(r, 100)); yield Buffer.from('late'); } }),
+      spawn: (command, argv) => { spawned.push([command, argv && argv[0]]); return fakeProcess(0); },
+    });
+    let running;
+    try {
+      running = await launch.launch({ ...launch.parseArgs(['--agentsview', '--no-refresh']), port: 0, timezone: 'UTC' }, d);
+      assert.equal(running.agentsview.state, 'unavailable');
+      assert.equal(running.agentsview.child, null);
+      assert.ok(d.logs.some(line => line.startsWith('AgentsView unavailable:') && /ENOENT/.test(line)));
+      assert.equal(spawned.filter(([, verb]) => verb === 'serve').length, 0, 'no AgentsView child is started');
+      const port = running.server.address().port;
+      // portability-lint: allow HTTP paths, not file names
+      assert.equal((await get(port, '/usage?window=7d')).status, 200);
+      // portability-lint: allow HTTP paths, not file names
+      const av = await get(port, '/agentsview?window=7d');
+      assert.equal(av.status, 200);
+      assert.match(av.body, /not configured/);
+      await running.stop();
+      await new Promise(r => setTimeout(r, 150));
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('uncaughtException', onUnhandled);
+      process.off('unhandledRejection', onUnhandled);
+      if (running && running.server.listening) running.server.close();
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
   await checkAsync('--open uses the platform command and URL as argv without a shell', async () => {
     for (const [platform, command, argv] of [
       ['darwin', 'open', ['http://127.0.0.1:7431/usage?window=7d']],

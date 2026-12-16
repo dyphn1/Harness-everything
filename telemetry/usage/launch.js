@@ -8,6 +8,8 @@ const https = require('node:https');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
+const { Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 
 const ROOT = path.resolve(__dirname, '../..');
 const PIN_FILE = path.join(__dirname, 'agentsview-release.v0.51.0.json');
@@ -119,36 +121,39 @@ async function requestHttps(url, fetchFn, redirects = 0) {
   return response;
 }
 
+// Copy the response into a new file through one error-aware pipeline, so an
+// open, write or close failure on the destination (EACCES, EEXIST, ENOSPC) at
+// any point, including while waiting for the next chunk, rejects this promise
+// instead of surfacing as an unhandled 'error' event. Only a file this call
+// created is removed; an existing file (EEXIST) is left as it was.
 async function writeDownload(response, outputPath, expectedSize, fsApi, progress = () => {}) {
   const hash = crypto.createHash('sha256');
   let size = 0;
   let nextPercent = 10;
+  let owned = false;
   const out = fsApi.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 });
-  const waitDrain = () => new Promise((resolve, reject) => {
-    const cleanup = () => { out.removeListener('drain', onDrain); out.removeListener('error', onError); };
-    const onDrain = () => { cleanup(); resolve(); };
-    const onError = err => { cleanup(); reject(err); };
-    out.once('drain', onDrain); out.once('error', onError);
-  });
-  try {
-    for await (const chunk of response) {
+  out.once('open', () => { owned = true; });
+  const meter = new Transform({
+    transform(chunk, _encoding, done) {
       const data = Buffer.from(chunk);
       size += data.length;
-      if (size > expectedSize) throw new Error(`AgentsView download exceeds the pinned ${expectedSize}-byte size`);
+      if (size > expectedSize) return done(new Error(`AgentsView download exceeds the pinned ${expectedSize}-byte size`));
       hash.update(data);
-      if (!out.write(data)) await waitDrain();
       const percent = Math.floor(size * 100 / expectedSize);
       while (nextPercent <= percent && nextPercent <= 100) {
         progress(`AgentsView download: ${nextPercent}%`);
         nextPercent += 10;
       }
-    }
-    await new Promise((resolve, reject) => out.end(err => err ? reject(err) : resolve()));
+      done(null, data);
+    },
+  });
+  try {
+    await pipeline(response, meter, out);
     if (size !== expectedSize) throw new Error(`AgentsView download size mismatch: expected ${expectedSize} bytes, got ${size}; downloaded archive deleted`);
     return hash.digest('hex');
   } catch (err) {
     out.destroy();
-    await fsApi.promises.rm(outputPath, { force: true });
+    if (owned) await fsApi.promises.rm(outputPath, { force: true });
     throw err;
   }
 }
@@ -156,9 +161,8 @@ async function writeDownload(response, outputPath, expectedSize, fsApi, progress
 async function downloadAsset(url, expectedHash, expectedSize, fetchFn, dest, fsApi, progress = () => {}) {
   await fsApi.promises.mkdir(path.dirname(dest), { recursive: true });
   const response = await requestHttps(url, fetchFn);
-  let digest;
-  try { digest = await writeDownload(response, dest, expectedSize, fsApi, progress); }
-  catch (err) { await fsApi.promises.rm(dest, { force: true }); throw err; }
+  // writeDownload removes a partial file it created and leaves any other file alone.
+  const digest = await writeDownload(response, dest, expectedSize, fsApi, progress);
   if (digest !== expectedHash) {
     await fsApi.promises.rm(dest, { force: true });
     throw new Error(`AgentsView SHA-256 mismatch: expected ${expectedHash}, got ${digest}; downloaded archive deleted`);
