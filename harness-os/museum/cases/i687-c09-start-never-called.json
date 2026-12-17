@@ -1,0 +1,84 @@
+{
+ "v": 1,
+ "id": "i687-c09-start-never-called",
+ "title": "Code changes while every step is still pending are flagged as work outside a step",
+ "origin": "#687 section 1, task C09: plan recorded, start never called, about 20 minutes of edits with every step pending",
+ "sop": "iterative-single",
+ "events": [
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 0,
+   "at": "2026-12-17T00:00:00.000Z",
+   "kind": "run.start",
+   "source": "test",
+   "host": "claude-code"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 1,
+   "at": "2026-12-17T00:00:01.000Z",
+   "kind": "route",
+   "source": "test",
+   "sop": "iterative-single",
+   "reason": "test"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 2,
+   "at": "2026-12-17T00:00:02.000Z",
+   "kind": "tool.write",
+   "source": "test",
+   "file": "0123456789abcdef"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 3,
+   "at": "2026-12-17T00:00:03.000Z",
+   "kind": "tool.write",
+   "source": "test",
+   "file": "1123456789abcdef"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 4,
+   "at": "2026-12-17T00:00:04.000Z",
+   "kind": "tool.write",
+   "source": "test",
+   "file": "2123456789abcdef"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 5,
+   "at": "2026-12-17T00:00:05.000Z",
+   "kind": "tool.check",
+   "source": "test",
+   "ok": true,
+   "tree": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "check": "00000000000000c9"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 6,
+   "at": "2026-12-17T00:00:06.000Z",
+   "kind": "run.terminal",
+   "source": "test",
+   "terminal": "abandoned"
+  }
+ ],
+ "expect": {
+  "active": null,
+  "terminal": "abandoned",
+  "divergences": 1,
+  "stepStatus": {
+   "implement": "pending",
+   "verify": "pending"
+  }
+ }
+}

@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 'use strict';
 
-// Harness OS CLI (phase 0).
+// Harness OS CLI (phases 0-1).
 //   hos phases                              print the roadmap phases and their status
 //   hos replay <events.jsonl> [--sop id]    replay a recorded run; prints record, next action, divergences
 //   hos migrate <step-facts.jsonl> --run id [--state workflow.json] [--write]
 //                                           convert reference-branch facts into replayable events
 //   hos check [--run id] -- <cmd> [args]    run a verification command and record a tree-bound check
 //   hos gate pre-push                       the git floor (reads git's pre-push stdin)
+//   hos gate ci --head sha [--base sha] [--public true]
+//                                           CI evidence gate (report mode unless HARNESS_OS_CI_GATE=block)
+//   hos evidence write [--commit rev] [--run id]   attach an evidence pack to a commit (git note)
+//   hos evidence show [--commit rev]        print the pack on a commit and whether it is satisfied
+//   hos evidence push [--remote name]       push refs/notes/harness-os so CI can read it
+//   hos compile <sop> <target> [--write]    compile an SOP spec (targets: git, ci)
 //   hos museum                              run every pitfall replay case
 
 const fs = require('fs');
@@ -61,9 +67,58 @@ function main(argv) {
       return result.status === null ? 1 : result.status;
     }
     case 'gate': {
-      if (rest[0] !== 'pre-push') throw new Error('usage: hos gate pre-push');
-      const gate = hos.gates.gitFloor;
-      return gate.runPrePush({ cwd: process.cwd(), stdinText: gate.readStdin() }).exitCode;
+      if (rest[0] === 'pre-push') {
+        const gate = hos.gates.gitFloor;
+        return gate.runPrePush({ cwd: process.cwd(), stdinText: gate.readStdin() }).exitCode;
+      }
+      if (rest[0] === 'ci') {
+        const head = arg(rest, '--head');
+        if (!head) throw new Error('usage: hos gate ci --head <sha> [--base <sha>] [--public true]');
+        const result = hos.gates.ciEvidenceGate({ cwd: process.cwd(), head, base: arg(rest, '--base'), publicRepo: arg(rest, '--public') === 'true' });
+        process.stdout.write(result.summary);
+        if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, result.summary);
+        return result.exitCode;
+      }
+      throw new Error('usage: hos gate <pre-push|ci>');
+    }
+    case 'evidence': {
+      const cwd = process.cwd();
+      const commit = arg(rest, '--commit', 'HEAD');
+      if (rest[0] === 'write') {
+        const pack = hos.evidence.packForCommit({ cwd, commit, run: arg(rest, '--run') });
+        const written = hos.evidence.writeNote({ cwd, commit, pack });
+        const satisfied = hos.evidence.packSatisfies(pack);
+        process.stderr.write(`harness-os: evidence pack on ${written.commit.slice(0, 12)} (${pack.checks.length} check(s), ${satisfied ? 'satisfied' : 'NOT satisfied'})\n`);
+        return satisfied ? 0 : 1;
+      }
+      if (rest[0] === 'show') {
+        const note = hos.evidence.readNote({ cwd, commit });
+        print({ ...note, satisfied: note.pack ? hos.evidence.packSatisfies(note.pack) : false });
+        return note.pack ? 0 : 1;
+      }
+      if (rest[0] === 'push') {
+        const remote = arg(rest, '--remote', 'origin');
+        hos.recorder.tree.git(cwd, ['push', remote, `${hos.evidence.NOTES_REF}:${hos.evidence.NOTES_REF}`]);
+        process.stderr.write(`harness-os: pushed ${hos.evidence.NOTES_REF} to ${remote}\n`);
+        return 0;
+      }
+      throw new Error('usage: hos evidence <write|show|push>');
+    }
+    case 'compile': {
+      const [sopId, target] = rest;
+      if (!sopId || !target) throw new Error('usage: hos compile <sop> <target> [--write]');
+      const output = hos.sop.compile(hos.sop.loadSpec(sopId), target);
+      if (rest.includes('--write') && output.files) {
+        const root = hos.recorder.tree.git(process.cwd(), ['rev-parse', '--show-toplevel']);
+        for (const file of output.files) {
+          fs.mkdirSync(path.dirname(path.join(root, file.path)), { recursive: true });
+          fs.writeFileSync(path.join(root, file.path), file.content);
+          process.stderr.write(`wrote ${file.path}\n`);
+        }
+      } else {
+        print(output);
+      }
+      return 0;
     }
     case 'museum': {
       const results = hos.museum.runMuseum();
@@ -71,7 +126,7 @@ function main(argv) {
       return results.every(result => result.ok) ? 0 : 1;
     }
     default:
-      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|museum> (see harness-os/README.md)\n');
+      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|museum> (see harness-os/README.md)\n');
       return command ? 2 : 0;
   }
 }

@@ -4,7 +4,7 @@ description: Harness OS (v2 architecture) roadmap — every phase mapped to its 
 
 # Harness OS roadmap
 
-Status: **skeleton.** Phase 0 is built and tested; phases 1–5 exist as typed interfaces, schemas and loud stubs. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
+Status: **skeleton.** Phases 0 and 1 are built and tested (the CI gate in report mode); phases 2–5 exist as typed interfaces, schemas and loud stubs. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
 
 North star: a self-evolving agent OS. Progress comes only from facts, on any host, model and language. Every run leaves a replayable record, a nightly learning loop replays SOP variants, and a winning variant waits for a human to approve it.
 
@@ -23,8 +23,8 @@ These never move, in any phase:
 | --- | --- | --- |
 | 1. Every run is a replayable program | `recorder/`, `controller/`, `replay/` | 0 |
 | 2. SOP compiler | `sop/`, `hosts/` | 0 (spec + git target), 2 (host targets) |
-| 3. git is the shared floor | `gates/` | 0 (pre-push), 1 (CI) |
-| 4. Evidence packs replace declarations | `evidence/` | 1 |
+| 3. git is the shared floor | `gates/` | 0 (pre-push), 1 (CI, report mode) |
+| 4. Evidence packs replace declarations | `evidence/` | 1 (built) |
 | 5. Model ladder | `models/` | 3 |
 | 6. Language only at the edges | `language/` | 3 |
 | 7. Replay lab + red team | `lab/`, `learning/` | 4 |
@@ -79,11 +79,21 @@ What is real:
 | | |
 | --- | --- |
 | Modules | `evidence/`, `museum/`, `gates/` |
-| Entry | Phase 0 exit met |
-| Exit | Every #687 case reproduces as a museum replay; CI rejects a merge whose head tree has no valid evidence pack |
+| Entry | Phase 0 exit met. Started early on the owner's go (2026-12-17); the CI gate stays in report mode until the phase 0 shadow fortnight is done |
+| Exit | Every replayable #687 case reproduces as a museum replay; CI rejects a merge whose head tree has no valid evidence pack (`HARNESS_OS_CI_GATE=block`) |
 | Metrics | Merges with an evidence pack; museum case count; CI evidence-gate false rejects |
 
-Stubbed: `evidence.writeNote/readNote` (git notes ref `refs/notes/harness-os`), `gates.ciEvidenceGate`, compiler target `ci`. Built already: `evidence.buildPack`, `evidence.packSatisfies`.
+Built:
+
+- `evidence.writeNote/readNote`: a pack is a git note on the commit (`refs/notes/harness-os`), bound to the commit's tree. Writing a pack for another tree is refused; `hos evidence write|show|push`.
+- `gates/ci-evidence.js`: CI re-reads the pack for a pull request's head. Code changes need a pack on the head tree whose newest result per check passed; private-data paths are re-checked on the server.
+- Compiler target `ci`: emits `.github/workflows/harness-os-evidence.yml`. A contract test keeps the checked-in file identical to the compiler output.
+- Replay divergences `work-outside-step` and `delivery-failed`.
+- Museum cases from #687: `i687-c09-start-never-called`, `i687-c02-skill-loaded-not-done`, `i687-665-complete-while-pending`, `i687-invisible-reminder`.
+
+Mode: the workflow runs in report mode (always green, decision in the job summary). A maintainer sets the repository variable `HARNESS_OS_CI_GATE=block` to make it reject merges; for it to stop a merge, the `evidence-pack` job also has to be a required status check in branch protection.
+
+#687 scope: sections 1 and 2 (labelled workflow not followed, one segment only, loaded-not-done, invisible reminders) are run-level facts and are in the museum. Sections 3 and 4 (skill selection, why no workflow was chosen) are routing and statistics questions; they land with the language edge (phase 3) and the learning loop (phase 4), not as replay cases.
 
 ## Phase 2 — SOP compiler
 

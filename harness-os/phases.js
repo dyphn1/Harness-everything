@@ -23,9 +23,9 @@ const PHASES = Object.freeze([
     name: 'Evidence packs + replay of #687 cases',
     moves: [4, 8],
     modules: ['evidence', 'museum', 'gates'],
-    status: 'stubbed',
-    entry: ['phase 0 exit met'],
-    exit: ['every #687 case reproduces as a museum replay', 'CI rejects a merge whose head tree has no valid evidence pack'],
+    status: 'built',
+    entry: ['phase 0 exit met (started early on the owner\'s go, 2026-12-17; the CI gate runs in report mode until then)'],
+    exit: ['every replayable #687 case reproduces as a museum replay', 'CI rejects a merge whose head tree has no valid evidence pack (HARNESS_OS_CI_GATE=block)'],
     metrics: ['merges with evidence pack (%)', 'museum cases', 'CI evidence-gate false rejects'],
   },
   {

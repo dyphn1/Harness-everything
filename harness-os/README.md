@@ -23,14 +23,14 @@ harness-os/
                step-facts migration, recordCheck
   controller/  pure deterministic fold + fact predicates + next action
   replay/      replayer: controller vs recorded runtime, divergences
-  gates/       git floor (pre-push), private-data policy, CI gate stub
-  evidence/    evidence packs (build/validate real; git notes stub)
-  sop/         spec format + specs/iterative-single.json, compiler (git target real), step cards stub
+  gates/       git floor (pre-push), CI evidence gate (report mode), private-data policy
+  evidence/    evidence packs, stored as git notes (refs/notes/harness-os)
+  sop/         spec format + specs/iterative-single.json, compiler (git and ci targets real), step cards stub
   hosts/       adapter contract, claude-code/codex/git adapters, conformance kit, opt-in record hook
   models/      model ladder contract (no-op default)
   language/    language edge (script detector real; routing stub)
   lab/         counterfactual replay (real), paired evaluation + red team (stubs)
-  museum/      pitfall museum runner + synthetic replay cases
+  museum/      pitfall museum runner + synthetic replay cases (incl. #687)
   learning/    revision proposals with human approval; nightly loop stub
   bin/hos.js   CLI
   test/        node:test contract tests (run by ci/mechanism-hos-skeleton.test.js)
@@ -41,16 +41,16 @@ harness-os/
 
 Every stub throws `NotImplementedError` naming the phase that will build it; none returns a fake default. The only no-ops are explicit ones that say why (`models.pickModel` returns `{ model: null, reason: 'ladder-disabled' }`, the git adapter reports `delivered: false`).
 
-| Built (phase 0) | Stubbed (phase) |
+| Built (phases 0–1) | Stubbed (phase) |
 | --- | --- |
-| event format, ledger, tree binding, migration, `recordCheck` | `evidence.writeNote/readNote` (1) |
-| controller fold, predicates, next action, run record | `gates.ciEvidenceGate`, compiler `ci` target (1) |
-| replayer + divergences | compiler `claude-code`/`codex`/`cursor`/`agents-md` targets, adapter `deliver()` (2) |
-| git floor pre-push + private-data rule | step cards, `language.routeUtterance`, `models.climb/pickFromHistory` (3) |
-| SOP spec checks, git compile target | `lab.pairedEvaluation`, `lab.redTeam`, `learning.nightly`, `learning.orphanSkillReport` (4) |
-| adapter contract, conformance kit, opt-in record hook | |
-| evidence pack build/validate, counterfactual replay, proposal lifecycle | |
-| pitfall museum runner + 6 synthetic cases | |
+| event format, ledger, tree binding, migration, `recordCheck` | compiler `claude-code`/`codex`/`cursor`/`agents-md` targets, adapter `deliver()` (2) |
+| controller fold, predicates, next action, run record | step cards, `language.routeUtterance`, `models.climb/pickFromHistory` (3) |
+| replayer + divergences (incl. `work-outside-step`, `delivery-failed`) | `lab.pairedEvaluation`, `lab.redTeam`, `learning.nightly`, `learning.orphanSkillReport` (4) |
+| git floor pre-push + private-data rule | |
+| evidence packs in git notes, CI evidence gate (report mode), compiler `git` and `ci` targets | |
+| SOP spec checks, adapter contract, conformance kit, opt-in record hook | |
+| counterfactual replay, proposal lifecycle | |
+| pitfall museum runner + 10 synthetic cases (4 from #687) | |
 
 ## CLI
 
@@ -61,16 +61,22 @@ node harness-os/bin/hos.js check --run dev -- npm test     # records a check bou
 node harness-os/bin/hos.js replay <events.jsonl>
 node harness-os/bin/hos.js migrate <step-facts.jsonl> --run <id> [--state workflow.json] [--write]
 node harness-os/bin/hos.js gate pre-push < <git pre-push stdin>
+node harness-os/bin/hos.js evidence write [--commit HEAD]   # attach a pack to a commit (git note)
+node harness-os/bin/hos.js evidence show [--commit HEAD]
+node harness-os/bin/hos.js evidence push [--remote origin]  # push refs/notes/harness-os for CI
+node harness-os/bin/hos.js gate ci --head <sha> [--base <sha>] [--public true]
+node harness-os/bin/hos.js compile iterative-single ci --write  # regenerate the CI workflow
 ```
 
 ## Opting in (phase 0 shadow fortnight)
 
-Nothing below is installed by this branch.
+Nothing below is installed on your machine by this branch. The one thing that runs on its own is the report-mode CI job from phase 1, which never fails a build.
 
 1. Git floor, report-only first: add `HARNESS_OS_GIT_FLOOR=report node harness-os/bin/hos.js gate pre-push` to your own pre-push hook. Drop the variable to make it block.
 2. Run checks through `hos check -- <command>` so each pass is bound to a tree.
 3. Optional recorder: register `node harness-os/hosts/record-hook.js --host claude-code` as a PostToolUse hook and set `HARNESS_OS_RECORDER=1`.
 4. Public repos: `git config harness-os.visibility public` turns on the private-data rule.
+5. Evidence for CI (phase 1): after `hos check` passes and you commit, run `hos evidence write` and `hos evidence push`. The `Harness OS evidence gate` job reports in the pull request's job summary; a maintainer sets `HARNESS_OS_CI_GATE=block` to enforce it.
 
 ## Tests
 

@@ -96,4 +96,4 @@ function readStdin() {
   try { return fs.readFileSync(0, 'utf8'); } catch (_) { return ''; }
 }
 
-module.exports = { decide, parsePrePushLines, runPrePush, readStdin };
+module.exports = { decide, parsePrePushLines, changedFilesFor, allChecks, isPublicRepo, runPrePush, readStdin };

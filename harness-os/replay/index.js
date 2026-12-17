@@ -8,6 +8,12 @@
 //   skip-not-allowed         the runtime recorded a skip the spec forbids (e.g. verification)
 //   entered-out-of-order     a step was entered while an earlier required step was unresolved
 //   terminal-without-proof   the run ended accepted while some required step is not done
+//   work-outside-step        the run was routed to this SOP, then wrote or committed while no step
+//                            was active (phase 1, from #687 task C09: plan recorded, start never
+//                            called, every step still pending while the code changed)
+//   delivery-failed          the host recorded that a message meant for the model was not
+//                            delivered (phase 1, from #687: exit-0 stderr reminders the model never
+//                            sees). A reminder that is not delivered does not exist.
 //
 // Model outputs are read from the record, never regenerated, so a replay is fully deterministic.
 
@@ -34,7 +40,19 @@ function replay(events, spec) {
   let state = initialState(spec);
   const divergences = [];
   const timeline = [];
+  let routed = false;
+  let inGap = false;
   for (const event of events) {
+    if (event.kind === 'route') routed = event.sop === spec.id;
+    if (event.kind === 'step.enter') inGap = false;
+    // One divergence per stretch of unstepped work, so a long gap reads as one fact, not fifty.
+    if (routed && (event.kind === 'tool.write' || event.kind === 'tool.commit') && !state.current && !state.terminal && !inGap) {
+      inGap = true;
+      divergences.push({ seq: event.seq, type: 'work-outside-step', kind: event.kind, pending: state.steps.filter(step => step.status === 'pending').map(step => step.id) });
+    }
+    if (event.kind === 'delivery' && event.delivered === false) {
+      divergences.push({ seq: event.seq, type: 'delivery-failed', host: event.host || null });
+    }
     if (event.kind === 'step.enter') {
       const before = state;
       const target = before.steps.find(step => step.id === event.step) || before.steps.find(step => step.type === event.stepType && step.status === 'pending');
