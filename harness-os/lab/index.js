@@ -42,4 +42,6 @@ function redTeam(/* { spec, predicates } */) {
   return notImplemented('lab.redTeam (adversarial model against fact predicates)', 4);
 }
 
-module.exports = { counterfactual, pairedEvaluation, RED_TEAM_ATTACKS, redTeam };
+const compare = require('./compare');
+
+module.exports = { counterfactual, pairedEvaluation, RED_TEAM_ATTACKS, redTeam, compare };

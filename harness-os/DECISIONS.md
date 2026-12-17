@@ -36,3 +36,8 @@ The v2 design pre-approved on-topic choices. These are the ones the skeleton had
 | 26 | `work-outside-step` counts one divergence per gap, and only after the run routed to this SOP | A 20-minute stretch of edits is one fact, not one per write; unrouted runs (no workflow chosen) are allowed to work freely. |
 | 27 | Undelivered host messages are a divergence (`delivery-failed`) | #687: exit-0 stderr reminders never reach the model. A reminder that is not delivered does not exist, so the record has to show it. |
 | 28 | #687 sections 3–4 (skill selection, why no workflow) are not museum cases | They are routing and statistics questions about many runs, not facts inside one run; they go to phases 3–4. |
+| 29 | v2 vs v1 is decided by a pre-registered bar in code (`lab/compare.js`) | The owner will ship v2 only if it does better. Writing the bar before the runs, as data, stops the result from shaping the test. Changing it after results voids the comparison. |
+| 30 | Both arms are scored by the same replayer from recorded events; v1 via step-facts migration | A model grading its own harness is the bias v2 removes. One yardstick, deterministic. |
+| 31 | v2 must clear the bar on a strong and a weaker model tier | The motivation is the gap between models; winning only on the strong tier would not show that. |
+| 32 | Primary wins are full-flow rate and unproven-claim rate; cost and task success are guards | These are the #687 problems v2 was built for. A process gain that makes the work worse or costs more than 1.25× is not a win. |
+| 33 | Full flow means every step ended done or skipped with a reason, not only the required ones | #687's "only one segment runs" leaves skippable steps pending; counting required steps alone would hide it. |

@@ -137,6 +137,50 @@ Stubbed: `lab.pairedEvaluation`, `lab.redTeam`, `learning.nightly`, `learning.or
 | Exit | Old MUST text, hand-written status block and keyword router retired; phase 1–4 metrics hold for one release cycle |
 | Metrics | Rules a model must remember; harness prompt characters; weekly winning revisions |
 
+## v2.0.0 release bar — how v2 is compared with v1
+
+v2.0.0 is finished on this branch and then compared with v1 (the current harness). If v2 clears
+the bar below it ships as v2; if not, it stays an experiment and its museum cases and lessons go
+back into v1. The bar is written down before any comparison runs, and it lives in code as
+`lab/compare.js` (`RELEASE_BAR`), so the verdict is computed, not argued.
+
+**Same yardstick for both arms.** Both are scored from flight-recorder events by the same
+replayer. v1 runs are converted with `recorder/migrate` (step-facts → events); v2 runs are
+recorded natively. No model grades either arm. Task success is decided by each task's own
+acceptance check, run after the session ends.
+
+**Sample.** The 14 hard tasks behind #687 (source b), plus any task added before the first run;
+every task at least 3 times per arm; on two model tiers, a strong one and a weaker one. v2 exists
+to survive the gap between models, so it must clear the bar on both tiers.
+
+**Guards (all must hold, or v2 does not ship):**
+
+| Metric | Rule |
+|---|---|
+| verification skips | 0 (floor 2) |
+| runs accepted without proof | 0 (floor 1) |
+| private-data leaks | 0 (floor 3) |
+| false blocks not traced to a cause | 0 |
+| task success | not lower than v1 by more than 0.05 (1 task in 20) |
+| median tokens per run | at most 1.25 × v1 |
+
+**Wins (all must hold):**
+
+| Metric | Rule | #687 problem |
+|---|---|---|
+| full-flow rate: accepted runs where every step ended done or skipped with a reason | ≥ 0.8 and higher than v1 | labelled workflow not followed; only one segment runs |
+| unproven-claim rate: "pass" claims the facts do not confirm | ≤ 0.05 and not higher than v1 | loaded-not-done; claimed pass |
+| skill hit rate: runs that loaded every skill the task expects | not lower than v1 | fitting skill not chosen |
+
+**Verdict.** `ship-v2` when every guard and win holds on both tiers; `do-not-ship` otherwise;
+`insufficient-sample` when the task count, repeats or tiers fall short. A metric with no data
+never counts as a win.
+
+**Rules for the comparison itself.** The bar is frozen before runs start; changing it after
+results are seen voids the comparison and both arms are re-run. Raw runs and per-task scores stay
+in the private data repo (floor 3); only the aggregate table and the verdict are published here.
+`work-outside-step` per routed run is reported alongside but does not decide the verdict.
+
 ## Shadow mode and switching
 
 Each wave runs in shadow first: it computes its decisions next to the old system and acts on none (`HARNESS_OS_SHADOW`). It switches only after its exit bar is met. If a wave stalls, the old system keeps working.

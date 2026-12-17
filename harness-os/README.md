@@ -29,7 +29,7 @@ harness-os/
   hosts/       adapter contract, claude-code/codex/git adapters, conformance kit, opt-in record hook
   models/      model ladder contract (no-op default)
   language/    language edge (script detector real; routing stub)
-  lab/         counterfactual replay (real), paired evaluation + red team (stubs)
+  lab/         counterfactual replay and the v2.0.0 release bar (real), paired evaluation + red team (stubs)
   museum/      pitfall museum runner + synthetic replay cases (incl. #687)
   learning/    revision proposals with human approval; nightly loop stub
   bin/hos.js   CLI
@@ -49,7 +49,7 @@ Every stub throws `NotImplementedError` naming the phase that will build it; non
 | git floor pre-push + private-data rule | |
 | evidence packs in git notes, CI evidence gate (report mode), compiler `git` and `ci` targets | |
 | SOP spec checks, adapter contract, conformance kit, opt-in record hook | |
-| counterfactual replay, proposal lifecycle | |
+| counterfactual replay, proposal lifecycle, v2.0.0 release bar (`lab/compare`) | |
 | pitfall museum runner + 10 synthetic cases (4 from #687) | |
 
 ## CLI
