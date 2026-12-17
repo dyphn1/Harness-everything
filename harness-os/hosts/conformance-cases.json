@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "cases": [
+    { "name": "edit-writes-file", "payload": { "hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": { "file_path": "/repo/src/a.js" }, "tool_response": {} }, "expectKinds": ["tool.write"] },
+    { "name": "failed-edit-writes-nothing", "payload": { "hook_event_name": "PostToolUseFailure", "tool_name": "Write", "tool_input": { "file_path": "/repo/src/a.js" } }, "expectKinds": [] },
+    { "name": "test-command-is-check", "payload": { "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": { "command": "npm test" }, "tool_response": { "exitCode": 0 } }, "expectKinds": ["tool.check"] },
+    { "name": "commit-is-commit", "payload": { "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": { "command": "git commit -m x" }, "tool_response": { "exitCode": 0 } }, "expectKinds": ["tool.commit"] },
+    { "name": "read-only-shell-is-nothing", "payload": { "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": { "command": "git status && ls" }, "tool_response": { "exitCode": 0 } }, "expectKinds": [] },
+    { "name": "mutating-shell", "payload": { "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": { "command": "mkdir build" }, "tool_response": { "exitCode": 0 } }, "expectKinds": ["tool.shell"] },
+    { "name": "skill-load", "payload": { "hook_event_name": "PostToolUse", "tool_name": "Skill", "tool_input": { "skill": "harness:TDD" }, "tool_response": {} }, "expectKinds": ["tool.skill"] },
+    { "name": "apply-patch-two-files", "payload": { "hook_event_name": "PostToolUse", "tool_name": "apply_patch", "tool_input": { "command": "*** Begin Patch\n*** Update File: a.js\n*** Add File: b.js\n*** End Patch" }, "tool_response": {} }, "expectKinds": ["tool.write", "tool.write"] }
+  ]
+}

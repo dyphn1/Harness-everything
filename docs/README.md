@@ -75,6 +75,7 @@ flowchart LR
 
 | Topic | Document | What it covers |
 | --- | --- | --- |
+| Harness OS (v2 skeleton) | [harness-os/ROADMAP.md](../harness-os/ROADMAP.md) | Phases, modules, entry/exit criteria and metrics for the v2 architecture; not loaded by the runtime |
 | System One cycle | [system-one-cycle.md](system-one-cycle.md) | Monthly local observation, labeling, training, and publish runbook |
 | System One routing | [system-one-routing.md](system-one-routing.md) | Experimental routing model integration and output contract |
 | System One observations | [system-one-observations.md](system-one-observations.md) | Local observation store used by the training cycle |

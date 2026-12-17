@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dyphn1/harness-everything/harness-os/schemas/evidence-pack.schema.json",
+  "title": "Evidence pack",
+  "description": "What 'done' means (move 4): bound to a tree hash, stored in git notes. Hashes, check ids and verdicts only, never code or data content.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "tree",
+    "checks",
+    "createdAt"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "tree": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "commit": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "run": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 20
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check",
+          "ok",
+          "tree"
+        ],
+        "properties": {
+          "check": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "tree": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+          },
+          "at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "review": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "reviewer",
+            "independent"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "approve",
+                "request-changes",
+                "inconclusive"
+              ]
+            },
+            "reviewer": {
+              "type": "string"
+            },
+            "independent": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "metrics": {
+      "type": "object"
+    }
+  }
+}

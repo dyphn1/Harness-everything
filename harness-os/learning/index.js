@@ -1,0 +1,68 @@
+'use strict';
+
+// Learning loop (Harness², wave 4) and self-hosting (wave 5). The nightly loop proposes SOP
+// revisions; floor 4 says a human approves every behaviour change, so the only state transition
+// this module can make without a human is draft -> evaluated. apply() refuses anything unapproved.
+
+const { assertValid } = require('../core/schema');
+const { ContractError, notImplemented } = require('../core/errors');
+
+const TRANSITIONS = Object.freeze({
+  draft: ['evaluated', 'rejected'],
+  evaluated: ['approved', 'rejected'],
+  approved: ['applied'],
+  rejected: [],
+  applied: [],
+});
+
+function createProposal({ id, sop, baseVersion, ops }) {
+  return assertValid('revision-proposal', { v: 1, id, sop, baseVersion, ops, evaluation: null, state: 'draft', approvedBy: null, approvedAt: null });
+}
+
+function transition(proposal, to, fields = {}) {
+  if (!(TRANSITIONS[proposal.state] || []).includes(to)) throw new ContractError(`proposal ${proposal.id}: ${proposal.state} -> ${to} not allowed`);
+  const next = { ...proposal, ...fields, state: to };
+  if (to === 'evaluated' && !next.evaluation) throw new ContractError(`proposal ${proposal.id}: evaluated needs an evaluation`);
+  if (to === 'approved' && (!next.approvedBy || !next.approvedAt)) throw new ContractError(`proposal ${proposal.id}: approval needs a human approver and time`);
+  return assertValid('revision-proposal', next);
+}
+
+// Applies ops to a spec copy. Floor 4: only an approved proposal; the result must still be a
+// valid spec (so a proposal can never make verification skippable).
+function apply(proposal, spec) {
+  if (proposal.state !== 'approved') throw new ContractError(`proposal ${proposal.id} is ${proposal.state}; only approved proposals apply`);
+  if (proposal.sop !== spec.id || proposal.baseVersion !== spec.version) throw new ContractError(`proposal ${proposal.id} targets ${proposal.sop}@${proposal.baseVersion}, spec is ${spec.id}@${spec.version}`);
+  const next = JSON.parse(JSON.stringify(spec));
+  for (const op of proposal.ops) applyOp(next, op);
+  next.version = spec.version + 1;
+  const { assertSpec } = require('../sop/spec');
+  return assertSpec(next);
+}
+
+function applyOp(doc, op) {
+  const parts = op.path.split('/').slice(1).map(part => part.replace(/~1/g, '/').replace(/~0/g, '~'));
+  const last = parts.pop();
+  let target = doc;
+  for (const part of parts) {
+    if (target == null || !(part in target)) throw new ContractError(`path ${op.path} does not exist`);
+    target = target[part];
+  }
+  if (op.op === 'remove') {
+    if (Array.isArray(target)) target.splice(Number(last), 1); else delete target[last];
+  } else if (op.op === 'add' && Array.isArray(target)) {
+    target.splice(last === '-' ? target.length : Number(last), 0, op.value);
+  } else {
+    target[last] = op.value;
+  }
+}
+
+function nightly(/* { runs, specs } */) {
+  return notImplemented('learning.nightly (replay variants over the week of runs, emit proposals)', 4);
+}
+
+// Monthly: skills never mounted by any step, with a suggested step to mount them on (decision 6).
+function orphanSkillReport(/* { runs, skills } */) {
+  return notImplemented('learning.orphanSkillReport', 4);
+}
+
+module.exports = { TRANSITIONS, createProposal, transition, apply, nightly, orphanSkillReport };

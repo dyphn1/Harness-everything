@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dyphn1/harness-everything/harness-os/schemas/step-card.schema.json",
+  "title": "Step card",
+  "description": "What the model sees for the current step only. Rendered from a template per language and capability profile; 600-character budget on work turns.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "sop",
+    "step",
+    "lang",
+    "profile",
+    "text"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "sop": {
+      "type": "string"
+    },
+    "step": {
+      "type": "string"
+    },
+    "lang": {
+      "enum": [
+        "en",
+        "zh",
+        "ja"
+      ]
+    },
+    "profile": {
+      "enum": [
+        "strong",
+        "standard",
+        "light"
+      ]
+    },
+    "level": {
+      "enum": [
+        "L1",
+        "L2",
+        "L3"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

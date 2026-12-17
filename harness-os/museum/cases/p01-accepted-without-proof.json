@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "id": "p01-accepted-without-proof",
+ "title": "A run declared accepted while a required step is unproven is flagged",
+ "origin": "P1/P4: completion declared by the worker",
+ "sop": "iterative-single",
+ "events": [
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 0,
+   "at": "2026-12-17T00:00:00.000Z",
+   "kind": "run.start",
+   "source": "test",
+   "host": "claude-code"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 1,
+   "at": "2026-12-17T00:00:01.000Z",
+   "kind": "route",
+   "source": "test",
+   "sop": "iterative-single",
+   "reason": "test"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 2,
+   "at": "2026-12-17T00:00:02.000Z",
+   "kind": "step.enter",
+   "source": "test",
+   "step": "implement",
+   "stepType": "behavior-change"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 3,
+   "at": "2026-12-17T00:00:03.000Z",
+   "kind": "tool.write",
+   "source": "test",
+   "file": "0123456789abcdef"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 4,
+   "at": "2026-12-17T00:00:04.000Z",
+   "kind": "step.exit",
+   "source": "test",
+   "step": "implement",
+   "disposition": "pass"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 5,
+   "at": "2026-12-17T00:00:05.000Z",
+   "kind": "run.terminal",
+   "source": "test",
+   "terminal": "accepted"
+  }
+ ],
+ "expect": {
+  "terminal": "accepted",
+  "divergences": 2,
+  "next": "terminal",
+  "stepStatus": {
+   "implement": "active",
+   "verify": "pending"
+  }
+ }
+}
