@@ -25,13 +25,14 @@ harness-os/
   replay/      replayer: controller vs recorded runtime, divergences
   gates/       git floor (pre-push), CI evidence gate (report mode), private-data policy
   evidence/    evidence packs, stored as git notes (refs/notes/harness-os)
-  sop/         spec format + specs/iterative-single.json, compiler (all targets), step cards (en, standard)
+  sop/         spec format + specs/iterative-single.json, compiler (all targets), step cards and the
+               route card (en/zh/ja x strong/standard/light)
   hosts/       adapter contract, claude-code/codex/git adapters with delivery, conformance kit,
                opt-in record hook, runtime hook entry
   runtime/     live runtime: controller in the session, auto step entry, closed-choice CLI, modes
   generated/   compiler output for claude-code, codex, cursor, agents-md (checked in, not registered)
-  models/      model ladder contract (no-op default)
-  language/    language edge (script detector real; routing stub)
+  models/      capability profiles measured from the ledger, model ladder (advice), climb
+  language/    language edge: script detector, utterance events, card templates, closed routing
   lab/         counterfactual replay and the v2.0.0 release bar (real), paired evaluation + red team (stubs)
   museum/      pitfall museum runner + synthetic replay cases (incl. #687)
   learning/    revision proposals with human approval; nightly loop stub
@@ -44,9 +45,9 @@ harness-os/
 
 Every stub throws `NotImplementedError` naming the phase that will build it; none returns a fake default. The only no-ops are explicit ones that say why (`models.pickModel` returns `{ model: null, reason: 'ladder-disabled' }`, the git adapter reports `delivered: false`).
 
-| Built (phases 0–2) | Stubbed (phase) |
+| Built (phases 0–3) | Stubbed (phase) |
 | --- | --- |
-| event format, ledger, tree binding, migration, `recordCheck` | step cards in other languages and profiles, `language.routeUtterance`, `models.climb/pickFromHistory` (3) |
+| event format, ledger, tree binding, migration, `recordCheck` | |
 | controller fold, predicates, next action, run record | |
 | replayer + divergences (incl. `work-outside-step`, `delivery-failed`) | `lab.pairedEvaluation`, `lab.redTeam`, `learning.nightly`, `learning.orphanSkillReport` (4) |
 | git floor pre-push + private-data rule | |
@@ -54,7 +55,8 @@ Every stub throws `NotImplementedError` naming the phase that will build it; non
 | SOP spec checks, adapter contract, conformance kit (events and delivery), opt-in record hook | |
 | compiler targets `claude-code`, `codex`, `cursor`, `agents-md`; adapter `deliver()`/`channelFor()`; step cards (en, standard) | |
 | live runtime: auto step entry, one card per step change, Stop refusal in enforce mode, `hos run`/`step`/`status` | |
-| counterfactual replay, proposal lifecycle, v2.0.0 release bar (`lab/compare`) | |
+| counterfactual replay, proposal lifecycle, v2.0.0 release bar (`lab/compare`) with the language gap reported beside it | |
+| cards per language (en/zh/ja) and profile (strong/standard/light), route card asked once per unrouted run, `hos run none`, measured profiles (`hos profiles`), `pickFromHistory`, `climb` | |
 | pitfall museum runner + 10 synthetic cases (4 from #687) | |
 
 ## CLI
@@ -72,9 +74,11 @@ node harness-os/bin/hos.js evidence push [--remote origin]  # push refs/notes/ha
 node harness-os/bin/hos.js gate ci --head <sha> [--base <sha>] [--public true]
 node harness-os/bin/hos.js compile iterative-single all --write # regenerate every compiled file
 node harness-os/bin/hos.js run start iterative-single           # route the current run to an SOP
+node harness-os/bin/hos.js run none no-fit | task-too-small     # answer the route card: no SOP for this run
 node harness-os/bin/hos.js status                               # the step card for where the run stands
 node harness-os/bin/hos.js step pass | skip <reason> | blocked  # resolve the step with a closed choice
 node harness-os/bin/hos.js run end accepted                     # refused until the facts say so
+node harness-os/bin/hos.js profiles --ladder small,mid,big --write # measure model profiles; kept in .git
 ```
 
 ## Opting in (phase 0 shadow fortnight)
@@ -87,6 +91,7 @@ Nothing below is installed on your machine by this branch. The one thing that ru
 4. Public repos: `git config harness-os.visibility public` turns on the private-data rule.
 5. Evidence for CI (phase 1): after `hos check` passes and you commit, run `hos evidence write` and `hos evidence push`. The `Harness OS evidence gate` job reports in the pull request's job summary; a maintainer sets `HARNESS_OS_CI_GATE=block` to enforce it.
 6. Live runtime (phase 2): merge `generated/claude-code/hooks.json` (or `generated/codex/hooks.json`) into your own host hooks and set `HARNESS_OS_RUNTIME=shadow` first; `advise` shows step cards, `enforce` also refuses to end a turn while a routed run is open. Start a run with `hos run start iterative-single`. Hosts without hooks can use `generated/cursor/` or `generated/agents-md/`.
+7. Profiles and ladder (phase 3): once some runs are recorded, `hos profiles --ladder <cheapest,...,strongest> --write`. Cards then follow each model's record; `HARNESS_OS_PROFILE=strong|standard|light` pins one level.
 
 ## Tests
 

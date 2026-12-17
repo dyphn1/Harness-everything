@@ -4,7 +4,7 @@ description: Harness OS (v2 architecture) roadmap — every phase mapped to its 
 
 # Harness OS roadmap
 
-Status: **skeleton.** Phases 0, 1 and 2 are built and tested (the CI gate in report mode, the live runtime off unless `HARNESS_OS_RUNTIME` is set); phases 3–5 exist as typed interfaces, schemas and loud stubs. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
+Status: **skeleton.** Phases 0, 1, 2 and 3 are built and tested (the CI gate in report mode, the live runtime off unless `HARNESS_OS_RUNTIME` is set); phases 4–5 exist as typed interfaces, schemas and loud stubs. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
 
 North star: a self-evolving agent OS. Progress comes only from facts, on any host, model and language. Every run leaves a replayable record, a nightly learning loop replays SOP variants, and a winning variant waits for a human to approve it.
 
@@ -127,7 +127,20 @@ Not done for the exit: the generated hooks are not registered in `hooks/hooks.js
 | Exit | zh/en/ja eval gap narrowing release over release; accepted rate not below the old system |
 | Metrics | Accepted rate per model per step type; language gap in percentage points; cost per accepted run |
 
-Stubbed: `models.climb`, `models.pickFromHistory`, `language.routeUtterance`, `sop.cards.renderStepCard`. Built already: capability-profile schema, no-op `pickModel` (host keeps its model), deterministic script detector for tagging `utterance` events.
+Built:
+
+- **Cards per language and profile.** `language/templates.js` holds en, zh and ja templates; `sop/cards.js` renders `strong` (what finishes the step), `standard` (plus the skill the step binds, #687 s3) and `light` (plus one line on how). Commands and step ids never change with the language. Every combination fits the 600-character budget (tested).
+- **Language edge.** The runtime records each prompt as an `utterance` event (language + hash only) and renders cards in the language of the newest prompt.
+- **Route card.** An unrouted run that changes files is asked once, as a closed choice: an SOP, `hos run none no-fit`, or `hos run none task-too-small` (#687 s4). The answer is a `route` event, so "nothing fits" and "too small" are counted apart.
+- **Model ladder and profiles.** `hos profiles [--ladder a,b,c] [--write]` measures each model's accepted-step rate from this repo's ledger and keeps the result in `.git`. Cards use the model's profile (`HARNESS_OS_PROFILE` overrides); `pickFromHistory` picks the cheapest model above the bar per step type; an escalate card names the next rung (`climb`).
+- **Language gap.** `lab/compare.js` reports full-flow rate by language and the spread in points, next to the release bar.
+- Hosts also get a `SessionStart` hook (records the model, shows the card on resume).
+
+Not done:
+
+- The exit (zh/en/ja gap narrowing release over release) needs eval runs in the private data repo; nothing has been measured yet.
+- No host lets a hook switch models mid-session, so the ladder is advice on the card, not a switch.
+- Profiles are empty until runs are recorded with the runtime on.
 
 ## Phase 4 — Replay lab + red team + learning loop
 

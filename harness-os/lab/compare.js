@@ -10,6 +10,7 @@
 
 const { replay } = require('../replay');
 const { loadSpec } = require('../sop/spec');
+const { runLanguage } = require('../language');
 
 const RELEASE_BAR = Object.freeze({
   version: 1,
@@ -58,6 +59,7 @@ function scoreArm(arm, { specLoader = loadSpec } = {}) {
   const tokens = [];
   const repeats = new Map();
   const specs = new Map();
+  const byLang = {};
   for (const run of arm.runs) {
     totals.runs += 1;
     repeats.set(run.task, (repeats.get(run.task) || 0) + 1);
@@ -75,7 +77,12 @@ function scoreArm(arm, { specLoader = loadSpec } = {}) {
       totals.workOutsideStep += types.filter(type => type === 'work-outside-step').length;
       // Full flow (#687 s1-2): accepted, and every step of the SOP ended done or skipped with a
       // reason. A run that does one segment and stops leaves steps pending and does not count.
-      if (result.state.terminal === 'accepted' && result.state.steps.every(step => step.status === 'done' || step.status === 'skipped')) totals.fullFlow += 1;
+      const full = result.state.terminal === 'accepted' && result.state.steps.every(step => step.status === 'done' || step.status === 'skipped');
+      if (full) totals.fullFlow += 1;
+      const lang = runLanguage(events);
+      const slot = byLang[lang] || (byLang[lang] = { routed: 0, fullFlow: 0 });
+      slot.routed += 1;
+      if (full) slot.fullFlow += 1;
     }
     const expected = (tasks.get(run.task) || {}).expectedSkills || [];
     if (expected.length) {
@@ -108,7 +115,18 @@ function scoreArm(arm, { specLoader = loadSpec } = {}) {
       'skill-hit-rate': ratio(totals.skillHits, totals.skillTasks),
       'work-outside-step-per-routed-run': ratio(totals.workOutsideStep, totals.routed),
     },
+    // Report only, not in RELEASE_BAR (phase 3): full-flow rate by the language of the user's
+    // messages, and the spread between the best and worst language in percentage points.
+    languages: languageGap(byLang),
   };
+}
+
+function languageGap(byLang) {
+  const rates = {};
+  for (const [lang, slot] of Object.entries(byLang)) rates[lang] = ratio(slot.fullFlow, slot.routed);
+  const known = Object.values(rates).filter(value => value !== null);
+  const gapPoints = known.length > 1 ? Math.round((Math.max(...known) - Math.min(...known)) * 1000) / 10 : null;
+  return { fullFlowRate: rates, gapPoints };
 }
 
 // Each rule is a fixed comparison; unknown values never pass a rule (no data, no win).
@@ -144,4 +162,4 @@ function releaseVerdict(pairs, bar = RELEASE_BAR) {
   return { verdict, barVersion: bar.version, tiers };
 }
 
-module.exports = { RELEASE_BAR, RULES, scoreArm, judgeTier, releaseVerdict };
+module.exports = { RELEASE_BAR, RULES, scoreArm, judgeTier, releaseVerdict, languageGap };

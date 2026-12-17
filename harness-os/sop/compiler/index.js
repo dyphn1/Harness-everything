@@ -32,8 +32,8 @@ const RUNTIME_HOOK = '${CLAUDE_PLUGIN_ROOT}/harness-os/hosts/runtime-hook.js';
 const POST_TOOL_MATCHER = 'Bash|PowerShell|Edit|MultiEdit|Write|NotebookEdit|apply_patch|Skill|Read';
 // Hook events each host gets. Codex has no Stop hook here (its contract is a known gap).
 const HOST_HOOKS = Object.freeze({
-  'claude-code': ['UserPromptSubmit', 'PostToolUse', 'Stop'],
-  codex: ['UserPromptSubmit', 'PostToolUse'],
+  'claude-code': ['SessionStart', 'UserPromptSubmit', 'PostToolUse', 'Stop'],
+  codex: ['SessionStart', 'UserPromptSubmit', 'PostToolUse'],
 });
 
 function hookEntry(host, hook) {

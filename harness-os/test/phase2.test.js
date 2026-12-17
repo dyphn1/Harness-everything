@@ -63,9 +63,9 @@ test('compiler: every generated file is checked in unchanged, and none is regist
     }
   }
   const claude = JSON.parse(hos.sop.compile(SPEC, 'claude-code').files[0].content);
-  assert.deepEqual(Object.keys(claude.hooks), ['UserPromptSubmit', 'PostToolUse', 'Stop']);
+  assert.deepEqual(Object.keys(claude.hooks), ['SessionStart', 'UserPromptSubmit', 'PostToolUse', 'Stop']);
   const codex = JSON.parse(hos.sop.compile(SPEC, 'codex').files[0].content);
-  assert.deepEqual(Object.keys(codex.hooks), ['UserPromptSubmit', 'PostToolUse']);
+  assert.deepEqual(Object.keys(codex.hooks), ['SessionStart', 'UserPromptSubmit', 'PostToolUse']);
   const registered = fs.readFileSync(path.join(__dirname, '..', '..', 'hooks', 'hooks.json'), 'utf8');
   assert.doesNotMatch(registered, /runtime-hook\.js/, 'switching hosts to the compiled runtime is a maintainer decision (floor 4)');
 });

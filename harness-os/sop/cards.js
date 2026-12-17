@@ -1,65 +1,87 @@
 'use strict';
 
-// Step cards (moves 2 and 6). The model sees only the current step, rendered from a fixed
-// template, never written by a prompt. Budget: 0 characters on chat turns (no card at all), at
-// most 600 on work turns.
+// Step cards (moves 2, 5 and 6). The model sees only the current step, rendered from a template
+// per language (language/templates.js) and capability profile, never written by a prompt.
+// Budget: 0 characters on chat turns (no card at all), at most 600 on work turns.
 //
-// Phase 2 builds the English template for the `standard` capability profile: what the step is,
-// the facts that finish it, and the closed choices the model has (pass, skip with a listed
-// reason, blocked). Other languages and the `strong`/`light` profiles are phase 3 (language edge
-// and model ladder); asking for one is a loud stub, never a silent fallback to English.
+//   strong    what finishes the step and the closed choices, nothing else
+//   standard  plus the skill the step binds (#687: fitting skills not chosen)
+//   light     plus one line on how to do the step, for models whose record says they need it
+//
+// The route card (phase 3) is the one card shown before an SOP is chosen: once per run, at the
+// first change to files, as a closed multiple-choice question.
 
-const { notImplemented } = require('../core/errors');
-const { PREDICATES } = require('../core/enums');
+const { TEMPLATES } = require('../language/templates');
+const { assertValid } = require('../core/schema');
+const { CAPABILITY_PROFILES, LANGUAGES, SKIP_REASONS } = require('../core/enums');
 
 const CARD_BUDGET_CHARS = 600;
+const ROUTE_NONE_REASONS = Object.freeze(['no-fit', 'task-too-small']);
 
-const PREDICATE_TEXT = Object.freeze({
-  'wrote-files': 'you changed files in this step',
-  'check-ran': 'a test or check ran in this step',
-  'check-passed-on-latest-tree': 'the newest test run after your last edit passed',
-  'commit-made': 'a commit succeeded in this step',
-  'no-writes': 'no files changed in this step',
-  'independent-review': 'a reviewer who wrote no code here returned a verdict',
-});
+function template(lang) {
+  if (!LANGUAGES.includes(lang)) throw new Error(`no card template for language ${lang}; known: ${LANGUAGES.join(', ')}`);
+  return TEMPLATES[lang];
+}
+
+function checkProfile(profile) {
+  if (!CAPABILITY_PROFILES.includes(profile)) throw new Error(`unknown capability profile ${profile}; known: ${CAPABILITY_PROFILES.join(', ')}`);
+}
+
+function within(card, budget, label) {
+  if (card.length > budget) throw new Error(`card ${label} is ${card.length} chars, over the ${budget} budget`);
+  return card;
+}
 
 // action: the controller's nextAction ({ action: work|enter|terminal-candidate|escalate|terminal, step? })
 // hos: the command prefix the model runs (an absolute `node .../hos.js` the host can execute).
-function renderStepCard({ spec, action, lang = 'en', profile = 'standard', hos = 'hos', budget = CARD_BUDGET_CHARS }) {
-  if (lang !== 'en') return notImplemented(`sop.renderStepCard lang=${lang} (language templates)`, 3);
-  if (profile !== 'standard') return notImplemented(`sop.renderStepCard profile=${profile} (capability profiles)`, 3);
+// climbTo: the next model on the ladder, named on an escalate card when one is configured.
+function renderStepCard({ spec, action, lang = 'en', profile = 'standard', hos = 'hos', climbTo = null, budget = CARD_BUDGET_CHARS }) {
+  const t = template(lang);
+  checkProfile(profile);
   if (!action || action.action === 'terminal') return null;
   const head = `[harness-os] ${spec.id} v${spec.version}`;
   let lines;
   if (action.action === 'terminal-candidate') {
     lines = action.terminal === 'accepted'
-      ? [`${head}: every step is resolved by facts.`, `Finish the run: ${hos} run end accepted`]
-      : [`${head}: a step is blocked.`, `End the run: ${hos} run end blocked`];
+      ? [`${head}: ${t.allResolved}`, `${t.finish}: ${hos} run end accepted`]
+      : [`${head}: ${t.aStepBlocked}`, `${t.endRun}: ${hos} run end blocked`];
   } else if (action.action === 'escalate') {
-    lines = [
-      `${head}: the same check keeps failing on an unchanged tree (no progress).`,
-      'Change approach: zoom out, ask for a stronger model, or stop.',
-      `To stop: ${hos} step blocked`,
-    ];
+    lines = [`${head}: ${t.noProgress}`, t.changeApproach];
+    if (climbTo) lines.push(`${t.climbTo}: ${climbTo}`);
+    lines.push(`${t.toStop}: ${hos} step blocked`);
   } else {
     const index = spec.steps.findIndex(step => step.id === action.step);
     const def = spec.steps[index];
     if (!def) throw new Error(`renderStepCard: ${spec.id} has no step ${action.step}`);
-    const verb = action.action === 'work' ? 'current step' : 'next step';
-    const done = def.done.map(id => PREDICATE_TEXT[id] || (PREDICATES[id] && PREDICATES[id].description) || id).join('; ');
-    lines = [
-      `${head}, ${verb} ${index + 1}/${spec.steps.length}: ${def.id} (${def.type})`,
-      `Done when: ${done}.`,
-      `When done: ${hos} step pass`,
-      def.skippable
-        ? `If it does not fit: ${hos} step skip <${def.skipReasons.join('|')}>`
-        : 'This step cannot be skipped.',
-      `If you cannot finish it: ${hos} step blocked`,
-    ];
+    const where = action.action === 'work' ? t.current : t.next;
+    const done = def.done.map(id => t.predicates[id] || id).join(t.listSep);
+    const skills = (def.bindings && def.bindings.required) || [];
+    lines = [`${head}, ${where} ${index + 1}/${spec.steps.length}: ${def.id} (${def.type})`, `${t.doneWhen}: ${done}${t.stop}`];
+    if (profile !== 'strong' && skills.length) lines.push(`${t.skill}: ${skills.join(', ')}`);
+    if (profile === 'light' && t.hints[def.type]) lines.push(`${t.howTo}: ${t.hints[def.type]}`);
+    lines.push(`${t.whenDone}: ${hos} step pass`);
+    lines.push(def.skippable ? `${t.ifNotFit}: ${hos} step skip <${def.skipReasons.join('|')}>` : t.noSkip);
+    lines.push(`${t.ifStuck}: ${hos} step blocked`);
   }
-  const card = lines.join('\n');
-  if (card.length > budget) throw new Error(`step card for ${spec.id}/${action.step || action.action} is ${card.length} chars, over the ${budget} budget`);
-  return card;
+  return within(lines.join('\n'), budget, `${spec.id}/${action.step || action.action}/${lang}/${profile}`);
 }
 
-module.exports = { CARD_BUDGET_CHARS, PREDICATE_TEXT, renderStepCard };
+// The closed question asked once per run when files change and no SOP is chosen. The answer is a
+// command, so it lands in the ledger as a `route` event with a closed reason (decision 47).
+function renderRouteCard({ specs, lang = 'en', hos = 'hos', budget = CARD_BUDGET_CHARS }) {
+  const t = template(lang);
+  const lines = [`[harness-os] ${t.routeHead}`];
+  for (const spec of specs) lines.push(`- ${spec.title}: ${hos} run start ${spec.id}`);
+  lines.push(`- ${t.routeNone}: ${hos} run none no-fit`);
+  lines.push(`- ${t.routeSmall}: ${hos} run none task-too-small`);
+  return within(lines.join('\n'), budget, `route/${lang}`);
+}
+
+// Schema-valid record of a card (schemas/step-card.schema.json), for ledgers and replay cases.
+function buildStepCard({ spec, action, lang = 'en', profile = 'standard', hos = 'hos', climbTo = null }) {
+  const text = renderStepCard({ spec, action, lang, profile, hos, climbTo });
+  if (!text) return null;
+  return assertValid('step-card', { v: 1, sop: spec.id, step: action.step || action.action, lang, profile, text });
+}
+
+module.exports = { CARD_BUDGET_CHARS, ROUTE_NONE_REASONS, SKIP_REASONS, renderStepCard, renderRouteCard, buildStepCard };

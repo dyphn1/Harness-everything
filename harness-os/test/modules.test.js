@@ -22,12 +22,6 @@ function assertStub(fn, phase) {
 }
 
 test('every stub fails loudly with its roadmap phase', () => {
-  const spec = hos.sop.loadSpec('iterative-single');
-  assertStub(() => hos.sop.cards.renderStepCard({ spec, action: { action: 'enter', step: 'verify' }, lang: 'zh' }), 3);
-  assertStub(() => hos.sop.cards.renderStepCard({ spec, action: { action: 'enter', step: 'verify' }, profile: 'light' }), 3);
-  assertStub(() => hos.models.climb({}), 3);
-  assertStub(() => hos.models.pickFromHistory({}), 3);
-  assertStub(() => hos.language.routeUtterance({}), 3);
   assertStub(() => hos.lab.pairedEvaluation({}), 4);
   assertStub(() => hos.lab.redTeam({}), 4);
   assertStub(() => hos.learning.nightly({}), 4);

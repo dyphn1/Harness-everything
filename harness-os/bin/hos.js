@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Harness OS CLI (phases 0-2).
+// Harness OS CLI (phases 0-3).
 //   hos phases                              print the roadmap phases and their status
 //   hos replay <events.jsonl> [--sop id]    replay a recorded run; prints record, next action, divergences
 //   hos migrate <step-facts.jsonl> --run id [--state workflow.json] [--write]
@@ -16,11 +16,15 @@
 //   hos compile <sop> <target|all> [--write] compile an SOP spec (targets: git, ci, claude-code, codex,
 //                                           cursor, agents-md)
 //   hos run start <sop> [--run id]          route the current run to an SOP (phase 2 runtime)
+//   hos run none <no-fit|task-too-small> [--run id]
+//                                           answer the route card: no SOP for this run (phase 3)
 //   hos run end <accepted|blocked|exhausted|abandoned> [--run id]
 //                                           end the run; refuses accepted until the facts say so
 //   hos step pass | skip <reason> | blocked [--run id]
 //                                           resolve the current (or next) step with a closed choice
 //   hos status [--run id]                   print the step card for where the run stands
+//   hos profiles [--ladder a,b,c] [--write] measure capability profiles from this repo's local runs;
+//                                           --write keeps them (and the ladder) in .git for step cards
 //   hos museum                              run every pitfall replay case
 
 const fs = require('fs');
@@ -154,25 +158,47 @@ function main(argv) {
       const file = hos.recorder.ledger.runFile(dir, runId);
       const events = hos.recorder.ledger.readEvents(file);
       const base = { events, host: hostOf(runId) || 'claude-code', now: () => new Date().toISOString() };
+      const config = hos.runtime.readConfig(dir);
+      if (process.env.HARNESS_OS_PROFILE) config.profile = process.env.HARNESS_OS_PROFILE;
       if (command === 'status') {
-        const card = hos.runtime.statusCard({ events });
+        const card = hos.runtime.statusCard({ events, config });
         process.stdout.write(`${card || 'no SOP routed for this run'}\n`);
         return 0;
       }
       let result;
       if (command === 'run' && rest[0] === 'start') result = hos.runtime.startRun({ ...base, sop: rest[1] });
+      else if (command === 'run' && rest[0] === 'none') result = hos.runtime.startRun({ ...base, sop: 'none', reason: rest[1] });
       else if (command === 'run' && rest[0] === 'end') result = hos.runtime.endRun({ ...base, terminal: rest[1] });
       else if (command === 'step' && rest[0] === 'pass') result = hos.runtime.resolveStep({ ...base, disposition: 'pass' });
       else if (command === 'step' && rest[0] === 'skip') result = hos.runtime.resolveStep({ ...base, disposition: 'skipped', skipReason: rest[1] });
       else if (command === 'step' && rest[0] === 'blocked') result = hos.runtime.resolveStep({ ...base, disposition: 'blocked' });
-      else throw new Error('usage: hos run <start sop|end terminal> | hos step <pass|skip reason|blocked>');
+      else throw new Error('usage: hos run <start sop|none reason|end terminal> | hos step <pass|skip reason|blocked>');
       if (result.append.length) hos.recorder.ledger.appendEvents(dir, runId, result.append);
       process.stderr.write(`harness-os: ${result.message}\n`);
       if (result.ok && command === 'step') {
-        const card = hos.runtime.statusCard({ events: [...events, ...result.append] });
+        const card = hos.runtime.statusCard({ events: [...events, ...result.append], config });
         if (card) process.stdout.write(`${card}\n`);
       }
       return result.ok ? 0 : 1;
+    }
+    case 'profiles': {
+      const dir = ledgerDir();
+      const config = hos.runtime.readConfig(dir);
+      const ladderArg = arg(rest, '--ladder');
+      const ladder = ladderArg ? ladderArg.split(',').map(value => value.trim()).filter(Boolean) : config.ladder || [];
+      const runs = [];
+      for (const runId of hos.recorder.ledger.listRuns(dir)) {
+        const events = hos.recorder.ledger.readEvents(hos.recorder.ledger.runFile(dir, runId));
+        const sop = hos.runtime.routedSop(events);
+        if (sop) runs.push({ events, spec: hos.sop.loadSpec(sop) });
+      }
+      const profiles = hos.models.measureProfiles({ runs, ladder });
+      print({ runs: runs.length, ladder, profiles });
+      if (rest.includes('--write')) {
+        hos.runtime.writeConfig(dir, { ...config, ladder, profiles });
+        process.stderr.write('harness-os: profiles kept in .git/harness-os/profiles.json\n');
+      }
+      return 0;
     }
     case 'museum': {
       const results = hos.museum.runMuseum();
@@ -180,7 +206,7 @@ function main(argv) {
       return results.every(result => result.ok) ? 0 : 1;
     }
     default:
-      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|run|step|status|museum> (see harness-os/README.md)\n');
+      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|run|step|status|profiles|museum> (see harness-os/README.md)\n');
       return command ? 2 : 0;
   }
 }

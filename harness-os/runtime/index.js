@@ -1,10 +1,12 @@
 'use strict';
 
-// Live runtime (phase 2). The same controller the replayer uses, now run inside a session:
+// Live runtime (phases 2-3). The same controller the replayer uses, now run inside a session:
 //
 //   - host hooks feed tool events into the ledger and get back at most one step card per turn;
 //   - when a routed run does work while no step is active, the controller enters the next step
 //     itself (decision 34). #687 C09 ("plan recorded, start never called") cannot happen here;
+//   - phase 3: an unrouted run that changes files gets one route card (a closed multiple-choice
+//     question); cards follow the prompt's language and the model's measured profile;
 //   - the model resolves steps with closed choices (`hos step pass|skip <reason>|blocked`) and
 //     ends the run with `hos run end`, which refuses `accepted` until the facts say so (floor 1).
 //
@@ -20,12 +22,17 @@ const fs = require('fs');
 const path = require('path');
 const { fold, nextAction } = require('../controller');
 const { loadSpec } = require('../sop/spec');
-const { renderStepCard } = require('../sop/cards');
-const { TERMINALS } = require('../core/enums');
+const { renderStepCard, renderRouteCard } = require('../sop/cards');
+const { TERMINALS, CAPABILITY_PROFILES } = require('../core/enums');
+const { listSpecs } = require('../sop/spec');
+const { utteranceEvent, routeUtterance, runLanguage } = require('../language');
+const models = require('../models');
 
 const MODES = Object.freeze(['shadow', 'advise', 'enforce']);
 const WORK_KINDS = Object.freeze(['tool.write', 'tool.check', 'tool.commit']);
 const CURRENT_FILE = 'CURRENT';
+const CONFIG_FILE = 'profiles.json';
+const ROUTE_QUESTION = 'route-question';
 const HOS_BIN = path.resolve(__dirname, '..', 'bin', 'hos.js');
 const DEFAULT_HOS = `node "${HOS_BIN}"`;
 
@@ -54,6 +61,31 @@ function writeCurrent(dir, run) {
   fs.writeFileSync(path.join(dir, CURRENT_FILE), `${run}\n`);
 }
 
+// Ladder and measured profiles live next to the ledger, inside .git (floor 3).
+function readConfig(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, '..', CONFIG_FILE), 'utf8')); } catch (_) { return {}; }
+}
+
+function writeConfig(dir, config) {
+  fs.mkdirSync(path.join(dir, '..'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '..', CONFIG_FILE), `${JSON.stringify(config, null, 2)}\n`);
+}
+
+function runModel(events) {
+  const start = events.find(event => event.kind === 'run.start');
+  return start && start.model ? start.model : null;
+}
+
+// How a card is rendered for this run: the prompt's language, the model's measured profile (or
+// HARNESS_OS_PROFILE), and the next rung of the ladder for escalate cards.
+function cardStyle(events, config = {}) {
+  const model = runModel(events);
+  const forced = CAPABILITY_PROFILES.includes(config.profile) ? config.profile : null;
+  const profile = forced || models.profileFor({ model, profiles: config.profiles || [] });
+  const climbTo = config.ladder && config.ladder.length ? models.climb({ current: model, ladder: config.ladder }).model : null;
+  return { lang: runLanguage(events), profile, climbTo };
+}
+
 function stateFor(events, specLoader = loadSpec) {
   const sop = routedSop(events);
   if (!sop) return { sop: null, spec: null, state: null, next: null };
@@ -62,16 +94,29 @@ function stateFor(events, specLoader = loadSpec) {
   return { sop, spec, state, next: nextAction(state, spec) };
 }
 
-// One host hook call. events: the run so far; normalized: what the adapter made of this payload.
-// Returns { append: [event partials], card, channel, deliver: boolean, gate }.
-function onHook({ host, hook, events, normalized = [], mode, stopHookActive = false, now, specLoader = loadSpec, hos = DEFAULT_HOS }) {
+// One host hook call. events: the run so far; normalized: what the adapter made of this payload;
+// prompt: the user's message on UserPromptSubmit (only its language and hash are kept).
+// Returns { append: [event partials], card, channel, deliver, gate, reason }.
+function onHook({ host, hook, events, normalized = [], prompt = null, model = null, mode, stopHookActive = false, now, specLoader = loadSpec, specIds = null, config = {}, hos = DEFAULT_HOS }) {
   const at = now();
   const append = [];
-  if (!events.length) append.push({ at, kind: 'run.start', source: host, host });
+  if (!events.length) append.push({ at, kind: 'run.start', source: host, host, ...(model ? { model } : {}) });
+  if (prompt !== null && hook === 'UserPromptSubmit') append.push(utteranceEvent({ text: prompt, at, source: host }));
+  const turnStart = hook === 'UserPromptSubmit' || hook === 'SessionStart';
   const before = stateFor(events, specLoader);
   if (!before.sop || before.state.terminal) {
     append.push(...normalized);
-    return { append, card: null, channel: null, deliver: false, gate: null };
+    const all = [...events, ...append];
+    // Route question: once per run, only after files changed, only if nothing was chosen yet.
+    const answered = all.some(event => event.kind === 'route');
+    const asked = all.some(event => event.kind === 'delivery' && event.reason === ROUTE_QUESTION);
+    const worked = hook === 'PostToolUse' ? normalized.some(event => event.kind === 'tool.write') : turnStart && all.some(event => event.kind === 'tool.write');
+    if (!before.state && !answered && !asked && worked) {
+      const specs = (specIds || listSpecs()).map(id => specLoader(id));
+      const card = renderRouteCard({ specs, lang: runLanguage(all), hos });
+      return { append, card, channel: 'context', deliver: mode !== 'shadow', gate: null, reason: ROUTE_QUESTION };
+    }
+    return { append, card: null, channel: null, deliver: false, gate: null, reason: null };
   }
   const { spec } = before;
   let entered = null;
@@ -82,41 +127,45 @@ function onHook({ host, hook, events, normalized = [], mode, stopHookActive = fa
     append.push(entered);
   }
   append.push(...normalized);
-  const after = stateFor([...events, ...append], specLoader);
+  const all = [...events, ...append];
+  const after = stateFor(all, specLoader);
   const action = after.next;
+  const style = { ...cardStyle(all, config), hos };
   let card = null;
   let channel = 'context';
   let gate = null;
-  if (hook === 'UserPromptSubmit' || hook === 'SessionStart') {
-    card = renderStepCard({ spec, action, hos });
+  if (turnStart) {
+    card = renderStepCard({ spec, action, ...style });
   } else if (hook === 'PostToolUse') {
     const escalated = action.action === 'escalate' && before.next.action !== 'escalate';
-    if (entered || escalated) card = renderStepCard({ spec, action, hos });
+    if (entered || escalated) card = renderStepCard({ spec, action, ...style });
   } else if (hook === 'Stop') {
     channel = 'stop-block';
     const unfinished = action.action !== 'terminal';
     const wouldBlock = unfinished && !stopHookActive;
-    if (wouldBlock) card = renderStepCard({ spec, action, hos });
+    if (wouldBlock) card = renderStepCard({ spec, action, ...style });
     gate = { at, kind: 'gate.decision', source: host, gate: mode === 'enforce' ? 'stop' : 'stop-shadow', decision: wouldBlock ? 'block' : 'allow' };
     append.push(gate);
   }
   const deliver = Boolean(card) && (channel === 'stop-block' ? mode === 'enforce' : mode !== 'shadow');
-  return { append, card, channel, deliver, gate };
+  return { append, card, channel, deliver, gate, reason: 'step-card' };
 }
 
 function refuse(message) {
   return { ok: false, append: [], message };
 }
 
-function startRun({ events, sop, host = 'claude-code', now, specLoader = loadSpec }) {
-  specLoader(sop); // unknown SOP throws before anything is written
+// choice: an SOP id, or 'none' with a closed reason (the answer to the route card).
+function startRun({ events, sop, reason = null, host = 'claude-code', now, specIds = null }) {
   const at = now();
+  const routed = routeUtterance({ choice: sop, reason, sops: specIds || listSpecs(), at, source: host });
+  if (!routed.ok) return refuse(routed.message);
   const append = [];
   if (!events.length) append.push({ at, kind: 'run.start', source: host, host });
   const current = routedSop(events);
-  if (current === sop) return { ok: true, append, message: `run already follows ${sop}` };
-  append.push({ at, kind: 'route', source: host, sop, reason: 'explicit' });
-  return { ok: true, append, message: `run now follows ${sop}` };
+  if (sop !== 'none' && current === sop) return { ok: true, append, message: `run already follows ${sop}` };
+  append.push(routed.event);
+  return { ok: true, append, message: sop === 'none' ? `no SOP for this run (${reason})` : `run now follows ${sop}` };
 }
 
 // disposition: pass | skipped | blocked. Acts on the active step, or the step the controller would
@@ -156,10 +205,10 @@ function endRun({ events, terminal, host = 'claude-code', now, specLoader = load
   return { ok: true, append: [{ at: now(), kind: 'run.terminal', source: host, terminal }], message: `run ended: ${terminal}` };
 }
 
-function statusCard({ events, specLoader = loadSpec, hos = DEFAULT_HOS }) {
+function statusCard({ events, specLoader = loadSpec, config = {}, hos = DEFAULT_HOS }) {
   const { sop, spec, next } = stateFor(events, specLoader);
   if (!sop) return null;
-  return renderStepCard({ spec, action: next, hos });
+  return renderStepCard({ spec, action: next, ...cardStyle(events, config), hos });
 }
 
-module.exports = { MODES, WORK_KINDS, CURRENT_FILE, HOS_BIN, DEFAULT_HOS, runtimeMode, routedSop, runSlug, readCurrent, writeCurrent, stateFor, onHook, startRun, resolveStep, endRun, statusCard };
+module.exports = { MODES, WORK_KINDS, CURRENT_FILE, CONFIG_FILE, ROUTE_QUESTION, HOS_BIN, DEFAULT_HOS, runtimeMode, routedSop, runSlug, readCurrent, writeCurrent, readConfig, writeConfig, runModel, cardStyle, stateFor, onHook, startRun, resolveStep, endRun, statusCard };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Host hook entry for the live runtime (phase 2). Generated host configs call:
+// Host hook entry for the live runtime (phases 2-3). Generated host configs call:
 //   node <root>/harness-os/hosts/runtime-hook.js --host <claude-code|codex> --hook <HookEvent>
 // Off unless HARNESS_OS_RUNTIME is shadow, advise or enforce. Fail-open: any error leaves the host
 // exactly as it would be without this hook.
@@ -36,12 +36,16 @@ function main() {
   }) : [];
   const events = ledger.readEvents(ledger.runFile(dir, run));
   const now = () => new Date().toISOString();
-  const result = runtime.onHook({ host, hook, events, normalized, mode, stopHookActive: Boolean(payload.stop_hook_active), now });
+  const prompt = hook === 'UserPromptSubmit' && typeof payload.prompt === 'string' ? payload.prompt : null;
+  const model = typeof payload.model === 'string' && payload.model ? payload.model : null;
+  const config = runtime.readConfig(dir);
+  if (process.env.HARNESS_OS_PROFILE) config.profile = process.env.HARNESS_OS_PROFILE;
+  const result = runtime.onHook({ host, hook, events, normalized, prompt, model, config, mode, stopHookActive: Boolean(payload.stop_hook_active), now });
   const append = [...result.append];
   let stdout = '';
   if (result.deliver && adapter.channelFor(hook) === result.channel) {
     const delivery = adapter.deliver(result.card, { hook, channel: result.channel });
-    append.push({ at: now(), kind: 'delivery', source: host, delivered: delivery.delivered });
+    append.push({ at: now(), kind: 'delivery', source: host, delivered: delivery.delivered, ...(result.reason ? { reason: result.reason } : {}) });
     stdout = delivery.stdout || '';
   }
   ledger.appendEvents(dir, run, append);

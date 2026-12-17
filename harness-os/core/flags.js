@@ -9,6 +9,7 @@ const FLAGS = Object.freeze({
   GIT_FLOOR: 'HARNESS_OS_GIT_FLOOR', // phase 0: "report" turns an installed pre-push check into report-only
   SHADOW: 'HARNESS_OS_SHADOW',       // waves 1-4: compute decisions next to the old system, act on none
   RUNTIME: 'HARNESS_OS_RUNTIME',     // phase 2: off | shadow | advise | enforce (runtime/index.js)
+  PROFILE: 'HARNESS_OS_PROFILE',     // phase 3: force strong | standard | light cards (runtime/index.js)
 });
 
 function isEnabled(flag, env = process.env) {

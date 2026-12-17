@@ -43,7 +43,7 @@ const PHASES = Object.freeze([
     name: 'Model ladder + language edge',
     moves: [5, 6],
     modules: ['models', 'language', 'sop'],
-    status: 'stubbed',
+    status: 'built',
     entry: ['phase 2 exit met', 'capability profiles measured from ledger runs'],
     exit: ['zh/en/ja eval gap narrowing release over release', 'accepted rate not below the old system'],
     metrics: ['accepted rate per model per step type', 'language gap (percentage points)', 'cost per accepted run'],
