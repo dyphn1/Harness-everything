@@ -2,17 +2,28 @@
 
 const { defineAdapter } = require('./adapter');
 const { normalizeToolPayload } = require('./tool-payload');
-const { notImplemented } = require('../core/errors');
+const { contextOutput } = require('./delivery');
 
-// Codex: Stop-hook contract and CLAUDE_PLUGIN_ROOT handling are known gaps (P7, P8), which is why
-// required gates never live here — the git floor carries them.
+// Codex: only SessionStart and UserPromptSubmit carry additionalContext to the model here (the same
+// JSON shape hooks/scripts/codex-user-prompt.js already relies on). Its Stop-hook contract and
+// CLAUDE_PLUGIN_ROOT handling are known gaps (P7, P8), so there is no stop-block channel and
+// required gates never live here: the git floor carries them. A card made after a tool call waits
+// for the next prompt instead of being written where the model would not see it.
+const CHANNELS = Object.freeze({ SessionStart: 'context', UserPromptSubmit: 'context' });
+
 module.exports = defineAdapter({
   name: 'codex',
   capabilities: ['post-tool-events', 'pre-tool-block', 'turn-context', 'git'],
+  channels: CHANNELS,
+  channelFor(hook) {
+    return CHANNELS[hook] || null;
+  },
   normalize(payload, ctx = {}) {
     return normalizeToolPayload(payload, { ...ctx, source: 'codex' });
   },
-  deliver() {
-    return notImplemented('hosts.codex.deliver (step card via user-prompt hook)', 2);
+  deliver(card, { hook } = {}) {
+    const channel = CHANNELS[hook];
+    if (!card || !channel) return { delivered: false, reason: 'no-channel', stdout: '' };
+    return { delivered: true, stdout: contextOutput(hook, card) };
   },
 });

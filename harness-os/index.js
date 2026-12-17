@@ -16,6 +16,7 @@ module.exports = {
   evidence: require('./evidence'),
   sop: require('./sop'),
   hosts: require('./hosts'),
+  runtime: require('./runtime'),
   models: require('./models'),
   language: require('./language'),
   lab: require('./lab'),

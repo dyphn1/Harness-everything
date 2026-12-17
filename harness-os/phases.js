@@ -32,9 +32,9 @@ const PHASES = Object.freeze([
     id: 2,
     name: 'SOP compiler',
     moves: [2],
-    modules: ['sop', 'hosts'],
-    status: 'stubbed',
-    entry: ['phase 1 exit met', 'iterative-single spec frozen at a version'],
+    modules: ['sop', 'hosts', 'runtime', 'runtime'],
+    status: 'built',
+    entry: ['phase 1 built', 'iterative-single spec frozen at v1', 'started early on the owner\'s go; everything new off unless HARNESS_OS_RUNTIME is set'],
     exit: ['iterative-single compiles to claude-code, codex and git', 'conformance passes on all three targets', 'behaviour matches the hand-written hooks it retires'],
     metrics: ['hand-written hook scripts retired', 'conformance pass rate per host', 'injected characters per work turn'],
   },
@@ -90,6 +90,6 @@ const FLOORS = Object.freeze([
   'Behaviour changes are approved by a human; the controller is deterministic.',
 ]);
 
-const MODULE_DIRS = Object.freeze(['core', 'schemas', 'recorder', 'controller', 'replay', 'gates', 'evidence', 'sop', 'hosts', 'models', 'language', 'lab', 'museum', 'learning']);
+const MODULE_DIRS = Object.freeze(['core', 'schemas', 'recorder', 'controller', 'replay', 'gates', 'evidence', 'sop', 'hosts', 'runtime', 'models', 'language', 'lab', 'museum', 'learning']);
 
 module.exports = { PHASES, MOVES, FLOORS, MODULE_DIRS };

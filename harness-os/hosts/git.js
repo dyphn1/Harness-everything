@@ -7,6 +7,7 @@ const { defineAdapter } = require('./adapter');
 module.exports = defineAdapter({
   name: 'git',
   capabilities: ['git'],
+  channelFor() { return null; },
   normalize() { return []; },
   deliver() { return { delivered: false, reason: 'git-has-no-model-channel' }; },
 });

@@ -4,7 +4,7 @@ description: Harness OS (v2 architecture) roadmap — every phase mapped to its 
 
 # Harness OS roadmap
 
-Status: **skeleton.** Phases 0 and 1 are built and tested (the CI gate in report mode); phases 2–5 exist as typed interfaces, schemas and loud stubs. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
+Status: **skeleton.** Phases 0, 1 and 2 are built and tested (the CI gate in report mode, the live runtime off unless `HARNESS_OS_RUNTIME` is set); phases 3–5 exist as typed interfaces, schemas and loud stubs. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
 
 North star: a self-evolving agent OS. Progress comes only from facts, on any host, model and language. Every run leaves a replayable record, a nightly learning loop replays SOP variants, and a winning variant waits for a human to approve it.
 
@@ -22,7 +22,7 @@ These never move, in any phase:
 | Move (v2 design) | Module | First phase |
 | --- | --- | --- |
 | 1. Every run is a replayable program | `recorder/`, `controller/`, `replay/` | 0 |
-| 2. SOP compiler | `sop/`, `hosts/` | 0 (spec + git target), 2 (host targets) |
+| 2. SOP compiler | `sop/`, `hosts/`, `runtime/` | 0 (spec + git target), 2 (host targets + live runtime, built) |
 | 3. git is the shared floor | `gates/` | 0 (pre-push), 1 (CI, report mode) |
 | 4. Evidence packs replace declarations | `evidence/` | 1 (built) |
 | 5. Model ladder | `models/` | 3 |
@@ -44,6 +44,9 @@ flowchart LR
   LL -->|proposal, human approves| S
   S --> X["SOP compiler<br/>sop/compiler"]
   X --> H
+  H -->|hook events| RT["Live runtime<br/>runtime/"]
+  RT --> C
+  RT -->|one step card| H
   R --> G["Git floor<br/>gates/"]
   R --> E["Evidence packs<br/>evidence/"]
   E --> G
@@ -95,16 +98,25 @@ Mode: the workflow runs in report mode (always green, decision in the job summar
 
 #687 scope: sections 1 and 2 (labelled workflow not followed, one segment only, loaded-not-done, invisible reminders) are run-level facts and are in the museum. Sections 3 and 4 (skill selection, why no workflow was chosen) are routing and statistics questions; they land with the language edge (phase 3) and the learning loop (phase 4), not as replay cases.
 
-## Phase 2 — SOP compiler
+## Phase 2 — SOP compiler + live runtime
 
 | | |
 | --- | --- |
-| Modules | `sop/`, `hosts/` |
-| Entry | Phase 1 exit met; iterative-single spec frozen at a version |
+| Modules | `sop/`, `hosts/`, `runtime/` |
+| Entry | Phase 1 built; iterative-single spec frozen at v1. Started on the owner's go (2026-12-17), before the phase 0 shadow fortnight ended; everything new is off unless `HARNESS_OS_RUNTIME` is set |
 | Exit | iterative-single compiles to Claude Code, Codex and git; conformance passes on all three; behaviour matches the hand-written hooks it retires |
 | Metrics | Hand-written hook scripts retired; conformance pass rate per host; injected characters per work turn |
 
-Stubbed: compiler targets `claude-code`, `codex`, `cursor`, `agents-md`; adapter `deliver()` for each host. Built already: spec format and checks, `git` target, adapter contract, conformance kit (Claude Code and Codex pass the normalisation cases today).
+Built:
+
+- Step cards (`sop/cards.js`): English, `standard` profile. A card names the step, the facts that finish it and the closed choices (`hos step pass`, `hos step skip <listed reason>`, `hos step blocked`). At most 600 characters; no card at all on turns where no SOP is routed. Other languages and profiles stay phase 3.
+- Live runtime (`runtime/`, `hosts/runtime-hook.js`): the controller now runs inside a session. When a routed run does work while no step is active, the controller enters the next step itself, so #687 C09 cannot recur. One card per prompt and one per step change, not one per tool call. `hos run end accepted` is refused until the facts say every step is resolved.
+- Modes (`HARNESS_OS_RUNTIME`): `shadow` records and decides, shows nothing; `advise` delivers cards; `enforce` also refuses to end a turn while the routed run is open (Claude Code only, never twice in a row). Unset means off.
+- Delivery: `deliver()` and `channelFor(hook)` for Claude Code (context on SessionStart, UserPromptSubmit, PostToolUse; stop-block on Stop) and Codex (context on SessionStart and UserPromptSubmit only). Delivery conformance checks the exact output shape per hook. Every delivered card is a `delivery` event.
+- Compiler targets `claude-code`, `codex` (hooks files that run the runtime), `cursor` and `agents-md` (the SOP as text with the same cards, for hosts without hooks; the git floor gates there). Output is checked in under `harness-os/generated/` and kept identical by a contract test; `hos compile <sop> all --write` regenerates everything.
+- CLI: `hos run start|end`, `hos step pass|skip|blocked`, `hos status`; `hos check` records into the current run.
+
+Not done for the exit: the generated hooks are not registered in `hooks/hooks.json`, so no hand-written hook is retired yet. Retiring needs a shadow comparison on real sessions (the runtime in `shadow` next to `workflow-gate.js` and the kernel router's workflow contract), then a maintainer switches one host at a time. Routing is still explicit (`hos run start <sop>`); choosing the SOP from the user's words is phase 3.
 
 ## Phase 3 — Model ladder + language edge
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Harness OS CLI (phases 0-1).
+// Harness OS CLI (phases 0-2).
 //   hos phases                              print the roadmap phases and their status
 //   hos replay <events.jsonl> [--sop id]    replay a recorded run; prints record, next action, divergences
 //   hos migrate <step-facts.jsonl> --run id [--state workflow.json] [--write]
@@ -13,7 +13,14 @@
 //   hos evidence write [--commit rev] [--run id]   attach an evidence pack to a commit (git note)
 //   hos evidence show [--commit rev]        print the pack on a commit and whether it is satisfied
 //   hos evidence push [--remote name]       push refs/notes/harness-os so CI can read it
-//   hos compile <sop> <target> [--write]    compile an SOP spec (targets: git, ci)
+//   hos compile <sop> <target|all> [--write] compile an SOP spec (targets: git, ci, claude-code, codex,
+//                                           cursor, agents-md)
+//   hos run start <sop> [--run id]          route the current run to an SOP (phase 2 runtime)
+//   hos run end <accepted|blocked|exhausted|abandoned> [--run id]
+//                                           end the run; refuses accepted until the facts say so
+//   hos step pass | skip <reason> | blocked [--run id]
+//                                           resolve the current (or next) step with a closed choice
+//   hos status [--run id]                   print the step card for where the run stands
 //   hos museum                              run every pitfall replay case
 
 const fs = require('fs');
@@ -24,6 +31,21 @@ const hos = require('../index');
 function arg(argv, name, fallback = null) {
   const index = argv.indexOf(name);
   return index > -1 ? argv[index + 1] : fallback;
+}
+
+function ledgerDir(cwd = process.cwd()) {
+  return hos.recorder.ledger.ledgerDir(hos.recorder.tree.gitDir(cwd));
+}
+
+// The host that started a run, so CLI events carry the same source as the hook's.
+function hostOf(runId, cwd = process.cwd()) {
+  try {
+    const events = hos.recorder.ledger.readEvents(hos.recorder.ledger.runFile(ledgerDir(cwd), runId));
+    const start = events.find(event => event.kind === 'run.start');
+    return start ? start.host : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function print(value) {
@@ -62,7 +84,8 @@ function main(argv) {
     case 'check': {
       const sep = rest.indexOf('--');
       if (sep < 0 || !rest[sep + 1]) throw new Error('usage: hos check [--run id] -- <command> [args]');
-      const result = hos.recorder.recordCheck({ cwd: process.cwd(), runId: arg(rest.slice(0, sep), '--run', 'manual'), command: rest[sep + 1], args: rest.slice(sep + 2) });
+      const runId = arg(rest.slice(0, sep), '--run') || hos.runtime.readCurrent(ledgerDir()) || 'manual';
+      const result = hos.recorder.recordCheck({ cwd: process.cwd(), runId, command: rest[sep + 1], args: rest.slice(sep + 2), source: hostOf(runId) || 'git' });
       process.stderr.write(`harness-os: check ${result.ok ? 'passed' : 'failed'}${result.tree ? ` on tree ${result.tree.slice(0, 12)}` : ' (tree changed during the check; not bound)'}\n`);
       return result.status === null ? 1 : result.status;
     }
@@ -106,19 +129,50 @@ function main(argv) {
     }
     case 'compile': {
       const [sopId, target] = rest;
-      if (!sopId || !target) throw new Error('usage: hos compile <sop> <target> [--write]');
-      const output = hos.sop.compile(hos.sop.loadSpec(sopId), target);
-      if (rest.includes('--write') && output.files) {
+      if (!sopId || !target) throw new Error('usage: hos compile <sop> <target|all> [--write]');
+      const spec = hos.sop.loadSpec(sopId);
+      const targets = target === 'all' ? Object.keys(hos.sop.compiler.TARGETS) : [target];
+      const outputs = targets.map(name => hos.sop.compile(spec, name));
+      if (rest.includes('--write')) {
         const root = hos.recorder.tree.git(process.cwd(), ['rev-parse', '--show-toplevel']);
-        for (const file of output.files) {
+        for (const file of outputs.flatMap(output => output.files || [])) {
           fs.mkdirSync(path.dirname(path.join(root, file.path)), { recursive: true });
           fs.writeFileSync(path.join(root, file.path), file.content);
           process.stderr.write(`wrote ${file.path}\n`);
         }
       } else {
-        print(output);
+        print(outputs.length === 1 ? outputs[0] : outputs);
       }
       return 0;
+    }
+    case 'run':
+    case 'step':
+    case 'status': {
+      const dir = ledgerDir();
+      const runId = arg(rest, '--run') || hos.runtime.readCurrent(dir);
+      if (!runId) throw new Error('no current run: a host hook sets one, or pass --run <id>');
+      const file = hos.recorder.ledger.runFile(dir, runId);
+      const events = hos.recorder.ledger.readEvents(file);
+      const base = { events, host: hostOf(runId) || 'claude-code', now: () => new Date().toISOString() };
+      if (command === 'status') {
+        const card = hos.runtime.statusCard({ events });
+        process.stdout.write(`${card || 'no SOP routed for this run'}\n`);
+        return 0;
+      }
+      let result;
+      if (command === 'run' && rest[0] === 'start') result = hos.runtime.startRun({ ...base, sop: rest[1] });
+      else if (command === 'run' && rest[0] === 'end') result = hos.runtime.endRun({ ...base, terminal: rest[1] });
+      else if (command === 'step' && rest[0] === 'pass') result = hos.runtime.resolveStep({ ...base, disposition: 'pass' });
+      else if (command === 'step' && rest[0] === 'skip') result = hos.runtime.resolveStep({ ...base, disposition: 'skipped', skipReason: rest[1] });
+      else if (command === 'step' && rest[0] === 'blocked') result = hos.runtime.resolveStep({ ...base, disposition: 'blocked' });
+      else throw new Error('usage: hos run <start sop|end terminal> | hos step <pass|skip reason|blocked>');
+      if (result.append.length) hos.recorder.ledger.appendEvents(dir, runId, result.append);
+      process.stderr.write(`harness-os: ${result.message}\n`);
+      if (result.ok && command === 'step') {
+        const card = hos.runtime.statusCard({ events: [...events, ...result.append] });
+        if (card) process.stdout.write(`${card}\n`);
+      }
+      return result.ok ? 0 : 1;
     }
     case 'museum': {
       const results = hos.museum.runMuseum();
@@ -126,7 +180,7 @@ function main(argv) {
       return results.every(result => result.ok) ? 0 : 1;
     }
     default:
-      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|museum> (see harness-os/README.md)\n');
+      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|run|step|status|museum> (see harness-os/README.md)\n');
       return command ? 2 : 0;
   }
 }

@@ -22,10 +22,9 @@ function assertStub(fn, phase) {
 }
 
 test('every stub fails loudly with its roadmap phase', () => {
-  for (const target of ['claude-code', 'codex', 'cursor', 'agents-md']) assertStub(() => hos.sop.compiler.compile(hos.sop.loadSpec('iterative-single'), target), 2);
-  assertStub(() => hos.sop.cards.renderStepCard({}), 3);
-  assertStub(() => hos.hosts.getAdapter('claude-code').deliver({}), 2);
-  assertStub(() => hos.hosts.getAdapter('codex').deliver({}), 2);
+  const spec = hos.sop.loadSpec('iterative-single');
+  assertStub(() => hos.sop.cards.renderStepCard({ spec, action: { action: 'enter', step: 'verify' }, lang: 'zh' }), 3);
+  assertStub(() => hos.sop.cards.renderStepCard({ spec, action: { action: 'enter', step: 'verify' }, profile: 'light' }), 3);
   assertStub(() => hos.models.climb({}), 3);
   assertStub(() => hos.models.pickFromHistory({}), 3);
   assertStub(() => hos.language.routeUtterance({}), 3);

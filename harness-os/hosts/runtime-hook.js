@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+'use strict';
+
+// Host hook entry for the live runtime (phase 2). Generated host configs call:
+//   node <root>/harness-os/hosts/runtime-hook.js --host <claude-code|codex> --hook <HookEvent>
+// Off unless HARNESS_OS_RUNTIME is shadow, advise or enforce. Fail-open: any error leaves the host
+// exactly as it would be without this hook.
+
+const fs = require('fs');
+
+function arg(name, fallback) {
+  const index = process.argv.indexOf(name);
+  return index > -1 ? process.argv[index + 1] : fallback;
+}
+
+function main() {
+  const runtime = require('../runtime');
+  const mode = runtime.runtimeMode();
+  if (mode === 'off') return;
+  const host = arg('--host', 'claude-code');
+  const hook = arg('--hook', 'PostToolUse');
+  const payload = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
+  const { getAdapter } = require('./index');
+  const { ledger, tree } = require('../recorder');
+  const adapter = getAdapter(host);
+  const cwd = payload.cwd || process.cwd();
+  const dir = ledger.ledgerDir(tree.gitDir(cwd));
+  const run = runtime.runSlug(payload.session_id || payload.sessionId);
+  runtime.writeCurrent(dir, run);
+  let isVerification = () => false;
+  try { ({ isVerificationCommand: isVerification } = require('../../scripts/lib/verification-contract')); } catch (_) { /* optional */ }
+  const normalized = hook === 'PostToolUse' ? adapter.normalize(payload, {
+    cwd,
+    isVerification: command => isVerification(command, { cwd }),
+    treeHash: d => { try { return tree.workingTreeHash(d); } catch (_) { return null; } },
+  }) : [];
+  const events = ledger.readEvents(ledger.runFile(dir, run));
+  const now = () => new Date().toISOString();
+  const result = runtime.onHook({ host, hook, events, normalized, mode, stopHookActive: Boolean(payload.stop_hook_active), now });
+  const append = [...result.append];
+  let stdout = '';
+  if (result.deliver && adapter.channelFor(hook) === result.channel) {
+    const delivery = adapter.deliver(result.card, { hook, channel: result.channel });
+    append.push({ at: now(), kind: 'delivery', source: host, delivered: delivery.delivered });
+    stdout = delivery.stdout || '';
+  }
+  ledger.appendEvents(dir, run, append);
+  if (stdout) process.stdout.write(stdout);
+}
+
+try { main(); } catch (_) { /* fail-open */ }
+process.exit(0);
