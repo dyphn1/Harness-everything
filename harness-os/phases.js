@@ -53,7 +53,7 @@ const PHASES = Object.freeze([
     name: 'Replay lab + red team + learning loop',
     moves: [7],
     modules: ['lab', 'learning'],
-    status: 'stubbed',
+    status: 'built',
     entry: ['phase 3 exit met', 'enough recorded runs in the private data repo'],
     exit: ['one auto-generated revision wins paired evaluation and is approved by a human', 'every red-team bypass becomes an invariant and a museum case'],
     metrics: ['revisions proposed / won / approved', 'red-team bypasses found / closed', 'false accept and false reject rates'],

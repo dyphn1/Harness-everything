@@ -32,6 +32,9 @@ function runCase(testCase) {
   if ('terminal' in expect && result.state.terminal !== expect.terminal) failures.push(`terminal: expected ${expect.terminal}, got ${result.state.terminal}`);
   if ('next' in expect && result.next.action !== expect.next) failures.push(`next: expected ${expect.next}, got ${result.next.action}`);
   if ('divergences' in expect && result.divergences.length !== expect.divergences) failures.push(`divergences: expected ${expect.divergences}, got ${result.divergences.length} (${result.divergences.map(item => item.type).join(', ')})`);
+  for (const type of expect.divergenceTypes || []) {
+    if (!result.divergences.some(item => item.type === type)) failures.push(`divergence ${type}: expected, not found (${result.divergences.map(item => item.type).join(', ') || 'none'})`);
+  }
   for (const [stepId, status] of Object.entries(expect.stepStatus || {})) {
     const step = result.state.steps.find(item => item.id === stepId);
     if (!step || step.status !== status) failures.push(`step ${stepId}: expected ${status}, got ${step ? step.status : 'missing'}`);

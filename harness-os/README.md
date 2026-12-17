@@ -33,9 +33,9 @@ harness-os/
   generated/   compiler output for claude-code, codex, cursor, agents-md (checked in, not registered)
   models/      capability profiles measured from the ledger, model ladder (advice), climb
   language/    language edge: script detector, utterance events, card templates, closed routing
-  lab/         counterfactual replay and the v2.0.0 release bar (real), paired evaluation + red team (stubs)
+  lab/         counterfactual replay, paired evaluation, red-team attack corpus, v2.0.0 release bar
   museum/      pitfall museum runner + synthetic replay cases (incl. #687)
-  learning/    revision proposals with human approval; nightly loop stub
+  learning/    revision proposals (human applies), nightly loop, orphan-skill report
   bin/hos.js   CLI
   test/        node:test contract tests (run by ci/mechanism-hos-skeleton.test.js)
   fixtures/    synthetic data only
@@ -43,19 +43,20 @@ harness-os/
 
 ## Real vs stubbed
 
-Every stub throws `NotImplementedError` naming the phase that will build it; none returns a fake default. The only no-ops are explicit ones that say why (`models.pickModel` returns `{ model: null, reason: 'ladder-disabled' }`, the git adapter reports `delivered: false`).
+No entry point is a stub any more: phases 0–4 are built, and `NotImplementedError` stays for anything phase 5 adds. Nothing returns a fake default. The only no-ops are explicit ones that say why (`models.pickModel` returns `{ model: null, reason: 'ladder-disabled' }` until a ladder is set, the git adapter reports `delivered: false`).
 
-| Built (phases 0–3) | Stubbed (phase) |
+| Built (phases 0–4) | Planned (phase) |
 | --- | --- |
 | event format, ledger, tree binding, migration, `recordCheck` | |
 | controller fold, predicates, next action, run record | |
-| replayer + divergences (incl. `work-outside-step`, `delivery-failed`) | `lab.pairedEvaluation`, `lab.redTeam`, `learning.nightly`, `learning.orphanSkillReport` (4) |
+| replayer + divergences (incl. `work-outside-step`, `delivery-failed`) | retiring the old MUST text, status block and keyword router (5) |
 | git floor pre-push + private-data rule | |
 | evidence packs in git notes, CI evidence gate (report mode), compiler `git` and `ci` targets | |
 | SOP spec checks, adapter contract, conformance kit (events and delivery), opt-in record hook | |
 | compiler targets `claude-code`, `codex`, `cursor`, `agents-md`; adapter `deliver()`/`channelFor()`; step cards (en, standard) | |
 | live runtime: auto step entry, one card per step change, Stop refusal in enforce mode, `hos run`/`step`/`status` | |
 | counterfactual replay, proposal lifecycle, v2.0.0 release bar (`lab/compare`) with the language gap reported beside it | |
+| paired evaluation (counterfactual or sampled), red team (15 attacks, 4 named blind spots), nightly proposals, orphan-skill report | |
 | cards per language (en/zh/ja) and profile (strong/standard/light), route card asked once per unrouted run, `hos run none`, measured profiles (`hos profiles`), `pickFromHistory`, `climb` | |
 | pitfall museum runner + 10 synthetic cases (4 from #687) | |
 
@@ -79,6 +80,10 @@ node harness-os/bin/hos.js status                               # the step card 
 node harness-os/bin/hos.js step pass | skip <reason> | blocked  # resolve the step with a closed choice
 node harness-os/bin/hos.js run end accepted                     # refused until the facts say so
 node harness-os/bin/hos.js profiles --ladder small,mid,big --write # measure model profiles; kept in .git
+node harness-os/bin/hos.js lab redteam                          # attack corpus; exit 1 on any bypass
+node harness-os/bin/hos.js lab paired --variant my-spec.json    # variant vs shipped SOP over local runs
+node harness-os/bin/hos.js learn nightly --write                # proposals into .git (never applied)
+node harness-os/bin/hos.js learn orphans                        # skills no SOP step binds
 ```
 
 ## Opting in (phase 0 shadow fortnight)

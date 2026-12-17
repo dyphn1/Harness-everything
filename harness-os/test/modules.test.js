@@ -21,11 +21,9 @@ function assertStub(fn, phase) {
   });
 }
 
-test('every stub fails loudly with its roadmap phase', () => {
-  assertStub(() => hos.lab.pairedEvaluation({}), 4);
-  assertStub(() => hos.lab.redTeam({}), 4);
-  assertStub(() => hos.learning.nightly({}), 4);
-  assertStub(() => hos.learning.orphanSkillReport({}), 4);
+test('stubs fail loudly with their roadmap phase (phases 0-4 are built, so none is left to call)', () => {
+  const { notImplemented } = require('../core/errors');
+  assertStub(() => notImplemented('example phase 5 feature', 5), 5);
 });
 
 test('sop specs: shipped specs are valid; verification can never be made skippable', () => {

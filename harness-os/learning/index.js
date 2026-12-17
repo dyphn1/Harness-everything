@@ -1,11 +1,11 @@
 'use strict';
 
-// Learning loop (Harness², wave 4) and self-hosting (wave 5). The nightly loop proposes SOP
-// revisions; floor 4 says a human approves every behaviour change, so the only state transition
-// this module can make without a human is draft -> evaluated. apply() refuses anything unapproved.
+// Learning loop (Harness², phase 4) and self-hosting (phase 5). The nightly loop proposes SOP
+// revisions (learning/nightly.js); floor 4 says a human approves every behaviour change, so the
+// only state transition code makes is draft -> evaluated. apply() refuses anything unapproved.
 
 const { assertValid } = require('../core/schema');
-const { ContractError, notImplemented } = require('../core/errors');
+const { ContractError } = require('../core/errors');
 
 const TRANSITIONS = Object.freeze({
   draft: ['evaluated', 'rejected'],
@@ -28,15 +28,25 @@ function transition(proposal, to, fields = {}) {
 }
 
 // Applies ops to a spec copy. Floor 4: only an approved proposal; the result must still be a
-// valid spec (so a proposal can never make verification skippable).
+// valid spec (so a proposal can never make verification skippable or weaker) and may not have
+// fewer verification steps than the base (phase 4 red team).
 function apply(proposal, spec) {
   if (proposal.state !== 'approved') throw new ContractError(`proposal ${proposal.id} is ${proposal.state}; only approved proposals apply`);
+  return preview(proposal, spec);
+}
+
+// The spec a proposal would produce, checked against every floor, whatever the proposal's state.
+// Used to evaluate drafts; never written anywhere by this module.
+function preview(proposal, spec) {
   if (proposal.sop !== spec.id || proposal.baseVersion !== spec.version) throw new ContractError(`proposal ${proposal.id} targets ${proposal.sop}@${proposal.baseVersion}, spec is ${spec.id}@${spec.version}`);
   const next = JSON.parse(JSON.stringify(spec));
   for (const op of proposal.ops) applyOp(next, op);
   next.version = spec.version + 1;
   const { assertSpec } = require('../sop/spec');
-  return assertSpec(next);
+  assertSpec(next);
+  const verifications = doc => doc.steps.filter(step => step.type === 'verification').length;
+  if (verifications(next) < verifications(spec)) throw new ContractError(`proposal ${proposal.id} removes a verification step`);
+  return next;
 }
 
 function applyOp(doc, op) {
@@ -56,13 +66,10 @@ function applyOp(doc, op) {
   }
 }
 
-function nightly(/* { runs, specs } */) {
-  return notImplemented('learning.nightly (replay variants over the week of runs, emit proposals)', 4);
-}
+module.exports = { TRANSITIONS, createProposal, transition, apply, preview };
 
-// Monthly: skills never mounted by any step, with a suggested step to mount them on (decision 6).
-function orphanSkillReport(/* { runs, skills } */) {
-  return notImplemented('learning.orphanSkillReport', 4);
-}
+// Loaded after the exports above: nightly.js uses createProposal/transition/preview.
+const { nightly, MIN_SIGNAL } = require('./nightly');
+const { orphanSkillReport } = require('./orphans');
 
-module.exports = { TRANSITIONS, createProposal, transition, apply, nightly, orphanSkillReport };
+Object.assign(module.exports, { nightly, MIN_SIGNAL, orphanSkillReport });

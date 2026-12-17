@@ -5,7 +5,10 @@
 //  - a verification step can never be skippable (floor 2);
 //  - a skippable step must list its closed skip reasons;
 //  - every predicate in `done` must exist in the closed vocabulary;
-//  - step ids are unique.
+//  - step ids are unique;
+//  - a verification step is finished only by `check-passed-on-latest-tree`, and a spec that changes
+//    behaviour has a verification step after its last behaviour change (phase 4 red team: a
+//    revision could otherwise weaken or drop verification and still pass every other check).
 
 const fs = require('fs');
 const path = require('path');
@@ -14,6 +17,7 @@ const { ContractError } = require('../core/errors');
 const { UNSKIPPABLE_STEP_TYPES, PREDICATES } = require('../core/enums');
 
 const SPEC_DIR = path.join(__dirname, 'specs');
+const VERIFIED = 'check-passed-on-latest-tree';
 
 function checkSpec(spec) {
   const result = validate('sop-spec', spec);
@@ -27,6 +31,11 @@ function checkSpec(spec) {
       if (step.skippable && !(step.skipReasons && step.skipReasons.length)) errors.push(`${step.id}: skippable step needs closed skipReasons`);
       if (!step.skippable && step.skipReasons && step.skipReasons.length) errors.push(`${step.id}: non-skippable step lists skipReasons`);
       for (const predicate of step.done) if (!PREDICATES[predicate]) errors.push(`${step.id}: unknown predicate ${predicate}`);
+      if (step.type === 'verification' && !step.done.includes(VERIFIED)) errors.push(`${step.id}: verification steps must require ${VERIFIED}`);
+    }
+    const lastChange = spec.steps.map(step => step.type).lastIndexOf('behavior-change');
+    if (lastChange >= 0 && !spec.steps.slice(lastChange + 1).some(step => step.type === 'verification')) {
+      errors.push('a spec that changes behaviour needs a verification step after its last behavior-change step');
     }
   }
   return { ok: errors.length === 0, errors };

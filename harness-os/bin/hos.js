@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Harness OS CLI (phases 0-3).
+// Harness OS CLI (phases 0-4).
 //   hos phases                              print the roadmap phases and their status
 //   hos replay <events.jsonl> [--sop id]    replay a recorded run; prints record, next action, divergences
 //   hos migrate <step-facts.jsonl> --run id [--state workflow.json] [--write]
@@ -25,6 +25,13 @@
 //   hos status [--run id]                   print the step card for where the run stands
 //   hos profiles [--ladder a,b,c] [--write] measure capability profiles from this repo's local runs;
 //                                           --write keeps them (and the ladder) in .git for step cards
+//   hos lab paired --variant <spec.json> [--min-pairs n]
+//                                           score a variant SOP against the shipped one over this
+//                                           repo's recorded runs (counterfactual replay, phase 4)
+//   hos lab redteam [--sop id]              run the red-team attack corpus; exit 1 on any bypass
+//   hos learn nightly [--write]             propose SOP revisions from recorded runs; --write keeps
+//                                           them in .git/harness-os/proposals (never applied)
+//   hos learn orphans                       skills no SOP step binds, with a suggested step
 //   hos museum                              run every pitfall replay case
 
 const fs = require('fs');
@@ -50,6 +57,14 @@ function hostOf(runId, cwd = process.cwd()) {
   } catch (_) {
     return null;
   }
+}
+
+function localRuns(dir) {
+  return hos.recorder.ledger.listRuns(dir).map(runId => ({ task: runId, events: hos.recorder.ledger.readEvents(hos.recorder.ledger.runFile(dir, runId)) }));
+}
+
+function allSpecs() {
+  return hos.sop.listSpecs().map(id => hos.sop.loadSpec(id));
 }
 
 function print(value) {
@@ -200,13 +215,61 @@ function main(argv) {
       }
       return 0;
     }
+    case 'lab': {
+      if (rest[0] === 'redteam') {
+        const ids = arg(rest, '--sop') ? [arg(rest, '--sop')] : hos.sop.listSpecs();
+        const reports = ids.map(id => hos.lab.redTeam({ spec: hos.sop.loadSpec(id) }));
+        for (const report of reports) {
+          for (const result of report.results) process.stdout.write(`${result.status.padEnd(14)} ${report.sop} ${result.attack}${result.needs ? ` (needs: ${result.needs})` : ''}\n`);
+        }
+        return reports.some(report => report.bypassed) ? 1 : 0;
+      }
+      if (rest[0] === 'paired') {
+        const file = arg(rest, '--variant');
+        if (!file) throw new Error('usage: hos lab paired --variant <spec.json> [--min-pairs n]');
+        const variant = hos.sop.assertSpec(JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')));
+        const base = hos.sop.loadSpec(variant.id);
+        const runs = localRuns(ledgerDir()).filter(run => hos.runtime.routedSop(run.events) === base.id);
+        const minPairs = arg(rest, '--min-pairs') ? Number(arg(rest, '--min-pairs')) : undefined;
+        const { details, ...summary } = hos.lab.pairedEvaluation({ runs, baseSpec: base, variantSpec: variant, ...(minPairs ? { minPairs } : {}) });
+        print(summary);
+        return 0;
+      }
+      throw new Error('usage: hos lab <paired|redteam>');
+    }
+    case 'learn': {
+      const dir = ledgerDir();
+      if (rest[0] === 'nightly') {
+        const result = hos.learning.nightly({ runs: localRuns(dir), specs: allSpecs() });
+        print({ proposals: result.proposals.map(({ proposal, ...rest2 }) => ({ id: proposal.id, state: proposal.state, ...rest2, evaluation: proposal.evaluation })), dropped: result.dropped });
+        if (rest.includes('--write')) {
+          const out = path.join(dir, '..', 'proposals');
+          fs.mkdirSync(out, { recursive: true });
+          for (const { proposal } of result.proposals) fs.writeFileSync(path.join(out, `${proposal.id}.json`), `${JSON.stringify(proposal, null, 2)}\n`);
+          process.stderr.write(`harness-os: ${result.proposals.length} proposal(s) kept in .git/harness-os/proposals; a human applies them by editing the spec in a reviewed change\n`);
+        }
+        return 0;
+      }
+      if (rest[0] === 'orphans') {
+        const skillsDir = path.join(__dirname, '..', '..', 'skills');
+        // skills/<group>/<name>/SKILL.md; the skill's name is its folder.
+        const skills = fs.existsSync(skillsDir) ? fs.readdirSync(skillsDir).flatMap(group => {
+          const groupDir = path.join(skillsDir, group);
+          if (!fs.statSync(groupDir).isDirectory()) return [];
+          return fs.readdirSync(groupDir).filter(name => fs.existsSync(path.join(groupDir, name, 'SKILL.md')));
+        }).sort() : [];
+        print(hos.learning.orphanSkillReport({ runs: localRuns(dir), skills, specs: allSpecs() }));
+        return 0;
+      }
+      throw new Error('usage: hos learn <nightly [--write]|orphans>');
+    }
     case 'museum': {
       const results = hos.museum.runMuseum();
       for (const result of results) process.stdout.write(`${result.ok ? 'ok  ' : 'FAIL'} ${result.id}${result.ok ? '' : `\n     ${result.failures.join('\n     ')}`}\n`);
       return results.every(result => result.ok) ? 0 : 1;
     }
     default:
-      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|run|step|status|profiles|museum> (see harness-os/README.md)\n');
+      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|run|step|status|profiles|lab|learn|museum> (see harness-os/README.md)\n');
       return command ? 2 : 0;
   }
 }

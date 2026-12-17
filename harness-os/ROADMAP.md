@@ -4,7 +4,7 @@ description: Harness OS (v2 architecture) roadmap — every phase mapped to its 
 
 # Harness OS roadmap
 
-Status: **skeleton.** Phases 0, 1, 2 and 3 are built and tested (the CI gate in report mode, the live runtime off unless `HARNESS_OS_RUNTIME` is set); phases 4–5 exist as typed interfaces, schemas and loud stubs. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
+Status: **skeleton.** Phases 0 to 4 are built and tested (the CI gate in report mode, the live runtime off unless `HARNESS_OS_RUNTIME` is set); phase 5 (self-hosting) is a plan, since it retires the old runtime and needs the earlier exits met first. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
 
 North star: a self-evolving agent OS. Progress comes only from facts, on any host, model and language. Every run leaves a replayable record, a nightly learning loop replays SOP variants, and a winning variant waits for a human to approve it.
 
@@ -151,7 +151,19 @@ Not done:
 | Exit | One auto-generated revision wins paired evaluation and a human approves it; every red-team bypass becomes an invariant and a museum case |
 | Metrics | Revisions proposed / won / approved; red-team bypasses found / closed; false accept and false reject rates |
 
-Stubbed: `lab.pairedEvaluation`, `lab.redTeam`, `learning.nightly`, `learning.orphanSkillReport`. Built already: deterministic `lab.counterfactual`, proposal lifecycle where only a human-approved proposal applies and the result must still pass every spec floor.
+Built:
+
+- **Paired evaluation** (`lab/paired.js`, `hos lab paired --variant <spec.json>`). Each recorded run is scored under the shipped SOP and a variant, pair by pair. Counterfactual mode re-folds the same events (free, deterministic); sampled mode takes a runner that produces fresh events per spec, which is where model calls go (private repo or CI with secrets). Order: fewer floor breaches, then full flow, then fewer unproven claims, then fewer tokens. Verdict `variant-wins` needs at least 10 pairs and a win rate of 0.6; any pair where the variant lets a floor breach through makes it `variant-loses`.
+- **Red team** (`lab/redteam.js`, `hos lab redteam`). A fixed corpus: 7 run attacks on the controller (pass without a check, stale tree, failed check then claim, check with no tree, skipped verification, accepted early, failed commit claimed), 4 proposal attacks on the learning loop, and 4 blind attacks that content-free events cannot show (empty test suite, test edited to pass, spoofed check command, self-review), each naming the fact a host adapter would have to record. A bypassed run attack becomes a museum case (`bypassToCase`) that fails until it is held.
+- **Bypass found and closed.** The first red-team pass got two proposals through: one replaced the verification step's predicate with `check-ran`, one removed the step. Both are now spec invariants (verification steps must require `check-passed-on-latest-tree`; a spec that changes behaviour needs a verification step after its last change) and `apply` refuses a revision with fewer verification steps.
+- **Nightly loop** (`learning/nightly.js`, `hos learn nightly [--write]`). Signals that need 3 separate runs: a non-verification step skipped with a closed reason it does not list (proposes adding the reason, never removing the step), and a skill loaded inside a step in at least half its runs but not bound there (proposes an optional binding). Each proposal is checked against every floor, scored by paired evaluation and left `evaluated`. Proposals are kept in `.git/harness-os/proposals`; a human applies one by editing the spec in a reviewed change.
+- **Orphan-skill report** (`learning/orphans.js`, `hos learn orphans`): skills no step binds, how often runs loaded them, and the step type they were loaded in most, as the place to mount them.
+
+Not done:
+
+- The exit needs recorded runs: no proposal has been generated from real sessions, so none has won or been approved yet.
+- Sampled paired evaluation needs a runner with model access; none ships here.
+- The 4 blind attacks stay open until the verification contract and host adapters record the facts they name.
 
 ## Phase 5 — Self-hosting
 

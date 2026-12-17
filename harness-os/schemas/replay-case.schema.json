@@ -69,6 +69,14 @@
             "terminal",
             "terminal-candidate"
           ]
+        },
+        "divergenceTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "description": "Divergence types that must appear (any count). Red-team cases use it: the attack must be flagged."
         }
       }
     }
