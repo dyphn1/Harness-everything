@@ -487,3 +487,121 @@ test('verify failing command creates a draft and still propagates exit code and 
   assert.ok(Array.isArray(draft.samples));
   assert.equal(draft.samples[draft.samples.length - 1].exitCode, 3);
 });
+
+test('F6: exp approve preserves draft scope machine without flags', () => {
+  const { repo, env, home } = fixture();
+  const drafts = path.join(repo, '.harness', 'drafts');
+  fs.mkdirSync(drafts, { recursive: true });
+  fs.writeFileSync(path.join(drafts, 'm-default.json'), JSON.stringify({
+    id: 'm-default',
+    scope: 'machine',
+    status: 'draft',
+    address: { phase: ['pre-action'], action: ['Bash', 'PowerShell'], command: '\\bcodex\\b.*\\bexec\\b' },
+    text: 'Pass < /dev/null to codex exec.',
+    witness: 'codex exec "hi" < /dev/null exits 0',
+    source: 'auto-draft:f6',
+  }, null, 2));
+
+  const res = run(['exp', 'approve', 'm-default'], { cwd: repo, env });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /approved m-default -> machine/);
+  assert.ok(fs.existsSync(path.join(home, 'experiences', 'm-default.json')));
+  assert.ok(!fs.existsSync(path.join(repo, '.harness', 'experiences', 'm-default.json')));
+  assert.ok(!fs.existsSync(path.join(drafts, 'm-default.json')));
+  const stored = JSON.parse(fs.readFileSync(path.join(home, 'experiences', 'm-default.json'), 'utf8'));
+  assert.equal(stored.scope, 'machine');
+  assert.equal(stored.status, 'active');
+});
+
+test('F6: exp approve --repo overrides draft scope machine', () => {
+  const { repo, env, home } = fixture();
+  const drafts = path.join(repo, '.harness', 'drafts');
+  fs.mkdirSync(drafts, { recursive: true });
+  fs.writeFileSync(path.join(drafts, 'm-override-repo.json'), JSON.stringify({
+    id: 'm-override-repo',
+    scope: 'machine',
+    status: 'draft',
+    address: { phase: ['pre-action'], action: ['Bash', 'PowerShell'], command: '\\bcodex\\b.*\\bexec\\b' },
+    text: 'Pass < /dev/null to codex exec.',
+    witness: 'codex exec "hi" < /dev/null exits 0',
+    source: 'auto-draft:f6',
+  }, null, 2));
+
+  const res = run(['exp', 'approve', 'm-override-repo', '--repo'], { cwd: repo, env });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /approved m-override-repo -> repo/);
+  assert.ok(fs.existsSync(path.join(repo, '.harness', 'experiences', 'm-override-repo.json')));
+  assert.ok(!fs.existsSync(path.join(home, 'experiences', 'm-override-repo.json')));
+  assert.ok(!fs.existsSync(path.join(drafts, 'm-override-repo.json')));
+  const stored = JSON.parse(fs.readFileSync(path.join(repo, '.harness', 'experiences', 'm-override-repo.json'), 'utf8'));
+  assert.equal(stored.scope, 'repo');
+  assert.equal(stored.status, 'active');
+});
+
+test('F6: exp approve rejects conflicting --machine and --repo flags', () => {
+  const { repo, env } = fixture();
+  const drafts = path.join(repo, '.harness', 'drafts');
+  fs.mkdirSync(drafts, { recursive: true });
+  fs.writeFileSync(path.join(drafts, 'm-conflict.json'), JSON.stringify({
+    id: 'm-conflict',
+    scope: 'machine',
+    status: 'draft',
+    address: { phase: ['pre-action'], action: ['Bash', 'PowerShell'], command: '\\bcodex\\b.*\\bexec\\b' },
+    text: 'Pass < /dev/null to codex exec.',
+    witness: 'codex exec "hi" < /dev/null exits 0',
+    source: 'auto-draft:f6',
+  }, null, 2));
+
+  const res = run(['exp', 'approve', 'm-conflict', '--machine', '--repo'], { cwd: repo, env });
+  assert.notEqual(res.status, 0);
+  assert.ok(fs.existsSync(path.join(drafts, 'm-conflict.json')));
+});
+
+test('F6: exp approve outside a repo reads HARNESS_HOME drafts for machine scope and requires repo for repo scope', () => {
+  const { root, env, home } = fixture();
+  const outside = path.join(root, 'outside');
+  fs.mkdirSync(outside, { recursive: true });
+  const homeDrafts = path.join(home, 'drafts');
+  fs.mkdirSync(homeDrafts, { recursive: true });
+  const baseDraft = {
+    scope: 'machine',
+    status: 'draft',
+    address: { phase: ['pre-action'], action: ['Bash', 'PowerShell'], command: '\\bcodex\\b.*\\bexec\\b' },
+    text: 'Pass < /dev/null to codex exec.',
+    witness: 'codex exec "hi" < /dev/null exits 0',
+    source: 'auto-draft:f6',
+  };
+
+  // Out-of-repo machine draft approved without flags -> machine store
+  fs.writeFileSync(path.join(homeDrafts, 'out-machine.json'), JSON.stringify({ ...baseDraft, id: 'out-machine' }, null, 2));
+  const resOut = run(['exp', 'approve', 'out-machine'], { cwd: outside, env });
+  assert.equal(resOut.status, 0, resOut.stderr);
+  assert.match(resOut.stdout, /approved out-machine -> machine/);
+  assert.ok(fs.existsSync(path.join(home, 'experiences', 'out-machine.json')));
+  assert.ok(!fs.existsSync(path.join(homeDrafts, 'out-machine.json')));
+  const storedOut = JSON.parse(fs.readFileSync(path.join(home, 'experiences', 'out-machine.json'), 'utf8'));
+  assert.equal(storedOut.scope, 'machine');
+  assert.equal(storedOut.status, 'active');
+
+  // Out-of-repo draft with scope repo (or default missing scope) fails with not in a git repository
+  fs.writeFileSync(path.join(homeDrafts, 'out-repo.json'), JSON.stringify({ ...baseDraft, id: 'out-repo', scope: 'repo' }, null, 2));
+  const resOutRepo = run(['exp', 'approve', 'out-repo'], { cwd: outside, env });
+  assert.equal(resOutRepo.status, 1);
+  assert.match(resOutRepo.stderr, /not in a git repository/);
+  assert.ok(fs.existsSync(path.join(homeDrafts, 'out-repo.json')));
+
+  const noScopeDraft = { ...baseDraft, id: 'out-default-repo' };
+  delete noScopeDraft.scope;
+  fs.writeFileSync(path.join(homeDrafts, 'out-default-repo.json'), JSON.stringify(noScopeDraft, null, 2));
+  const resOutDefaultRepo = run(['exp', 'approve', 'out-default-repo'], { cwd: outside, env });
+  assert.equal(resOutDefaultRepo.status, 1);
+  assert.match(resOutDefaultRepo.stderr, /not in a git repository/);
+  assert.ok(fs.existsSync(path.join(homeDrafts, 'out-default-repo.json')));
+
+  // Out-of-repo machine draft with --repo override fails with not in a git repository
+  fs.writeFileSync(path.join(homeDrafts, 'out-force-repo.json'), JSON.stringify({ ...baseDraft, id: 'out-force-repo' }, null, 2));
+  const resOutForceRepo = run(['exp', 'approve', 'out-force-repo', '--repo'], { cwd: outside, env });
+  assert.equal(resOutForceRepo.status, 1);
+  assert.match(resOutForceRepo.stderr, /not in a git repository/);
+  assert.ok(fs.existsSync(path.join(homeDrafts, 'out-force-repo.json')));
+});

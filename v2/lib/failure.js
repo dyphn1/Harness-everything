@@ -6,8 +6,18 @@ const path = require('node:path');
 const { harnessHome, repoRoot, stateDir } = require('./paths');
 const experience = require('./experience');
 
+function redact(value) {
+  return String(value || '')
+    .replace(/(\bauthorization\s*:\s*bearer\s+)\S+/gi, '$1<REDACTED>')
+    .replace(/(--?(?:password|token|secret|key|auth)[=:\s]+)\S+/gi, '$1<REDACTED>')
+    .replace(/(\b[A-Z_]*(?:TOKEN|SECRET|KEY|PASSWORD)=)\S+/g, '$1<REDACTED>')
+    .replace(/\bgh[pousr]_\w+/g, '<REDACTED>')
+    .replace(/\bsk-[\w-]+/g, '<REDACTED>')
+    .replace(/\/Users\/[^\s:'"`]+/g, '~');
+}
+
 function denoise(text) {
-  return String(text || '')
+  return redact(text)
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
     .replace(/"(?:\\.|[^"\\]){1,200}"/g, '"<STR>"').replace(/'(?:\\.|[^'\\]){1,200}'/g, "'<STR>'")
     .replace(/[A-Za-z]:\\(?:[\w. ()-]+\\)*[\w. ()-]+/g, '<PATH>')
@@ -65,10 +75,11 @@ function fingerprint(event = {}) {
   const error_class = classifyError(errorText, event);
   const lines = errorText.split(/\r?\n/).filter(x => x.trim() && !/^Exit code \d+$/.test(x.trim()) && !/^Command failed:/.test(x.trim()) && !/^>\s/.test(x.trim()));
   const chosen = lines.find(x => /\[[a-z0-9-]+\]/i.test(x)) || lines.find(x => /error|fail|✖|ENOENT|ETIMEDOUT|rejected|not found|denied|subject-case|exception/i.test(x)) || lines[0] || '';
-  const skeleton = denoise(chosen);
+  const diagnostic = redact(chosen).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').slice(0, 200);
+  const skeleton = denoise(diagnostic);
   const action_class = actionClass(event);
   const fingerprint_id = crypto.createHash('sha256').update(`${error_class}\0${skeleton}\0${action_class}`).digest('hex').slice(0, 12);
-  return { error_class, skeleton, action_class, fingerprint_id };
+  return { error_class, diagnostic, skeleton, action_class, fingerprint_id };
 }
 
 function proposeAddress(event = {}, fp = {}, fp3 = fingerprint(event)) {
@@ -76,7 +87,7 @@ function proposeAddress(event = {}, fp = {}, fp3 = fingerprint(event)) {
   const shell = action === 'Bash' || action === 'PowerShell';
   const address = { phase: ['pre-action'], action: shell ? ['Bash', 'PowerShell'] : ['Edit', 'Write'] };
   const cmd = String(event.cmd || '');
-  const final = cmd.split(/&&|\|\||[;|]/).pop().trim();
+  const final = cmd.replace(/^(?:[A-Za-z_]\w*=\S*\s+)+/, '').split(/&&|\|\||[;|]/).pop().trim();
   const tokens = final.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
   let executable = (tokens[0] || '').replace(/^['"]|['"]$/g, '');
   let sub = '';
@@ -89,7 +100,10 @@ function proposeAddress(event = {}, fp = {}, fp3 = fingerprint(event)) {
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (shell && exe && !address.command) address.command = sub ? `\\b${esc(exe)}\\b.*\\b${esc(sub)}\\b` : `\\b${esc(exe)}\\b`;
   if (exe === 'codex') address.command_not = '\\/dev\\/null';
-  if (!shell) address.path = `\\.${esc(path.extname(event.path || '').slice(1) || '')}$`;
+  if (!shell) {
+    const extension = path.extname(event.path || '');
+    address.path = extension ? `\\.${esc(extension.slice(1))}$` : `(?:^|/)${esc(path.basename(event.path || ''))}$`;
+  }
   if (fp.worktree === 'linked' && (fp3.error_class === 'git-rejected-or-worktree' || exe === 'git')) address.worktree = ['linked'];
   const errorText = String(event.error || '');
   if (fp.os === 'win32' && (fp3.error_class === 'command-not-found' || /\.cmd|spawn|ENOENT|EPERM|realpath/i.test(errorText))) address.os = ['win32'];
@@ -107,13 +121,24 @@ function captureFailure(cwd, event = {}, { env = process.env, fp } = {}) {
   const proposed = proposeAddress(event, fp || {}, f);
   const id = `draft-${f.error_class}-${f.fingerprint_id}`;
   const root = repoRoot(cwd);
+  const redactPath = value => {
+    if (!value) return null;
+    if (root) {
+      const relative = path.relative(root, String(value));
+      if (relative && !relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative)) return relative.split(path.sep).join('/');
+      if (path.resolve(value) === root) return '.';
+    }
+    return redact(value);
+  };
+  const safeCmd = redact(event.cmd || '');
+  const safePath = redactPath(event.path);
   const experiencesDir = root && path.join(root, '.harness', 'experiences');
   if (experiencesDir && fs.existsSync(experiencesDir)) {
     for (const name of fs.readdirSync(experiencesDir).filter(name => name.endsWith('.json'))) {
       try {
         const entry = JSON.parse(fs.readFileSync(path.join(experiencesDir, name), 'utf8'));
-        if (entry.status === 'active' && entry.fingerprint_id === f.fingerprint_id) {
-          const record = { ts, session, host: fp?.host || 'unknown', item: event.item || null, action: event.action || 'Bash', cmd: event.cmd || null, path: event.path || null, exitCode: event.exitCode ?? null, ...f, draft_id: null, delivered_exp_ids: event.delivered_exp_ids || [] };
+        if (experience.load({ cwd, env }).some(entry => entry.fingerprint_id === f.fingerprint_id)) {
+          const record = { ts, session, host: fp?.host || 'unknown', item: event.item || null, action: event.action || 'Bash', cmd: safeCmd || null, path: safePath, exitCode: event.exitCode ?? null, ...f, draft_id: null, delivered_exp_ids: event.delivered_exp_ids || [] };
           const state = stateDir(cwd, env);
           fs.appendFileSync(path.join(state, 'failures.jsonl'), `${JSON.stringify(record)}\n`, 'utf8');
           return { record, draftId: null, error_class: f.error_class, isNew: false };
@@ -124,12 +149,18 @@ function captureFailure(cwd, event = {}, { env = process.env, fp } = {}) {
   const draftsDir = root ? path.join(root, '.harness', 'drafts') : path.join(harnessHome(env), 'drafts');
   const draftPath = path.join(draftsDir, `${id}.json`);
   fs.mkdirSync(draftsDir, { recursive: true });
+  if (root) {
+    const exclude = spawnGitPath(root);
+    const rule = '.harness/drafts/';
+    const existing = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8').split(/\r?\n/) : [];
+    if (!existing.includes(rule)) fs.appendFileSync(exclude, `${existing.length && existing.at(-1) ? '\n' : ''}${rule}\n`, 'utf8');
+  }
   let draft;
   let isNew = !fs.existsSync(draftPath);
   if (isNew) {
     draft = { id, scope: proposed.scope, status: 'draft', address: proposed.address,
-      text: `TODO: ${f.error_class} on ${f.action_class} — ${f.skeleton}`, witness: '',
-      witness_candidate: `${String(event.cmd || '').slice(0, 100)} exits 0`, source: `auto-draft:${f.fingerprint_id}`,
+      text: `TODO: ${f.error_class} on ${f.action_class} — ${f.diagnostic}`, witness: '',
+      witness_candidate: `${safeCmd.slice(0, 100)} exits 0`, source: `auto-draft:${f.fingerprint_id}`,
       error_class: f.error_class, skeleton: f.skeleton, action_class: f.action_class, fingerprint_id: f.fingerprint_id,
       occurrences: 1, first_seen: ts, last_seen: ts, samples: [] };
   } else {
@@ -138,15 +169,23 @@ function captureFailure(cwd, event = {}, { env = process.env, fp } = {}) {
     draft.last_seen = ts;
   }
   const sample = { ts, session, exitCode: event.exitCode ?? null };
-  if (event.cmd) sample.cmd = event.cmd;
-  if (event.path) sample.path = event.path;
+  if (event.cmd) sample.cmd = safeCmd;
+  if (event.path) sample.path = safePath;
   draft.samples = [...(Array.isArray(draft.samples) ? draft.samples : []), sample].slice(-5);
   fs.writeFileSync(draftPath, `${JSON.stringify(draft, null, 2)}\n`, 'utf8');
-  const record = { ts, session, host: fp?.host || 'unknown', item: event.item || null, action: event.action || 'Bash', cmd: event.cmd || null,
-    path: event.path || null, exitCode: event.exitCode ?? null, ...f, draft_id: id, delivered_exp_ids: event.delivered_exp_ids || [] };
+  const record = { ts, session, host: fp?.host || 'unknown', item: event.item || null, action: event.action || 'Bash', cmd: safeCmd || null,
+    path: safePath, exitCode: event.exitCode ?? null, ...f, draft_id: id, delivered_exp_ids: event.delivered_exp_ids || [] };
   const state = stateDir(cwd, env);
   fs.appendFileSync(path.join(state, 'failures.jsonl'), `${JSON.stringify(record)}\n`, 'utf8');
   return { record, draftId: id, error_class: f.error_class, isNew };
 }
 
-module.exports = { denoise, classifyError, actionClass, fingerprint, proposeAddress, captureFailure };
+function spawnGitPath(root) {
+  const { spawnSync } = require('node:child_process');
+  const result = spawnSync('git', ['-C', root, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`unable to locate git info/exclude: ${result.stderr || result.error}`);
+  const target = result.stdout.trim();
+  return path.isAbsolute(target) ? target : path.resolve(root, target);
+}
+
+module.exports = { redact, denoise, classifyError, actionClass, fingerprint, proposeAddress, captureFailure };

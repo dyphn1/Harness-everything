@@ -17,7 +17,7 @@ const cwd = process.cwd();
 const env = process.env;
 
 function usage() {
-  process.stderr.write('usage: harness sense [--json] | exp list [--drafts] [--all] | exp approve <id> [--machine] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|done ...\n');
+  process.stderr.write('usage: harness sense [--json] | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|done ...\n');
 }
 
 function dieUsage() {
@@ -110,8 +110,7 @@ function cmdSense() {
   process.stdout.write(out + '\n');
 }
 
-function findDraft(id) {
-  const root = repoRoot(cwd);
+function findDraft(id, root = repoRoot(cwd)) {
   const candidates = [];
   if (root) candidates.push(path.join(root, '.harness', 'drafts', `${id}.json`));
   candidates.push(path.join(harnessHome(env), 'drafts', `${id}.json`));
@@ -164,17 +163,18 @@ function cmdExp() {
   if (sub === 'approve') {
     const id = argv[2];
     const machine = argv.includes('--machine');
+    const repo = argv.includes('--repo');
     const witnessArg = argValue('--witness');
     const textArg = argValue('--text');
     if (!id || id.startsWith('-')) dieUsage();
-    const root = repoRoot(cwd);
-    if (!root) {
-      process.stderr.write('Harness: not in a git repository\n');
+    if (machine && repo) {
+      process.stderr.write('Harness: cannot combine --machine and --repo\n');
       process.exit(1);
     }
+    const root = repoRoot(cwd);
     let found;
     try {
-      found = findDraft(id);
+      found = findDraft(id, root);
     } catch (error) {
       process.stderr.write(`Harness: cannot read draft ${id} (${error.message})\n`);
       process.exit(1);
@@ -184,12 +184,21 @@ function cmdExp() {
       process.exit(1);
     }
     const { file: draftFile, entry } = found;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      process.stderr.write('Harness: entry must be an object\n');
+      process.exit(1);
+    }
+    const scope = machine ? 'machine' : repo ? 'repo' : (entry.scope || 'repo');
+    if (scope === 'repo' && !root) {
+      process.stderr.write('Harness: not in a git repository\n');
+      process.exit(1);
+    }
     if (textArg !== null) entry.text = textArg;
     if (witnessArg !== null) entry.witness = witnessArg;
     entry.status = 'active';
-    entry.scope = machine ? 'machine' : 'repo';
+    entry.scope = scope;
     const errors = validate(entry);
-    const nameOk = entry && entry.id === id;
+    const nameOk = entry.id === id;
     const text = typeof entry.text === 'string' ? entry.text.trim() : '';
     const witness = typeof entry.witness === 'string' ? entry.witness.trim() : '';
     if (!witness) errors.push('active entry requires non-empty witness');
@@ -206,13 +215,13 @@ function cmdExp() {
     delete entry.last_seen;
     delete entry.samples;
     delete entry.witness_candidate;
-    const targetDir = machine
+    const targetDir = scope === 'machine'
       ? path.join(harnessHome(env), 'experiences')
       : path.join(root, '.harness', 'experiences');
     fs.mkdirSync(targetDir, { recursive: true });
     fs.writeFileSync(path.join(targetDir, `${id}.json`), JSON.stringify(entry, null, 2) + '\n');
     fs.rmSync(draftFile);
-    process.stdout.write(`approved ${id} -> ${machine ? 'machine' : 'repo'}\n`);
+    process.stdout.write(`approved ${id} -> ${scope}\n`);
     return;
   }
   if (sub === 'reject') {

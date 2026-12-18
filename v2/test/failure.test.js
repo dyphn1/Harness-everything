@@ -90,3 +90,63 @@ test('interrupted failures are ignored and out-of-repo drafts use HARNESS_HOME',
   const captured = failure.captureFailure(cwd, { cmd:'npm test', action:'Bash', exitCode:1, error:'AssertionError: failed' }, { env });
   assert.ok(fs.existsSync(path.join(env.HARNESS_HOME, 'drafts', `${captured.draftId}.json`)));
 });
+
+test('F1: redact secrets and home paths from drafts, samples, and failure records', () => {
+  const { cwd, env } = fixture();
+  const captured = failure.captureFailure(cwd, { action:'Bash', exitCode:1,
+    cmd:'curl -H "Authorization: Bearer sk-live-SUPERSECRET999" --password=MySecretPass!42 GITHUB_TOKEN=ghp_SecretTokenValue1234567890abcd',
+    path:'/Users/alice/secret-repo/credentials.env',
+    error:'Authorization: Bearer sk-live-SUPERSECRET999 --password=MySecretPass!42 GITHUB_TOKEN=ghp_SecretTokenValue1234567890abcd /Users/alice/private/file' }, { env });
+  const draftText = fs.readFileSync(path.join(cwd, '.harness/drafts', `${captured.draftId}.json`), 'utf8');
+  const recordText = fs.readFileSync(path.join(stateDir(cwd, env), 'failures.jsonl'), 'utf8');
+  for (const value of ['SUPERSECRET999', 'MySecretPass!42', 'SecretTokenValue', '/Users/alice']) {
+    assert.equal(draftText.includes(value), false, value);
+    assert.equal(recordText.includes(value), false, value);
+  }
+  assert.match(draftText, /~/);
+});
+
+test('D2: keep diagnostic case and numbers in draft text while fingerprint skeleton normalizes them', () => {
+  const event = { action:'Bash', cmd:'npm test', exitCode:1,
+    error:'test runner refused: set CI=1 for deterministic runs (CI=1 npm test) [ci-env]' };
+  const fp = failure.fingerprint(event);
+  assert.match(fp.diagnostic, /CI=1/);
+  assert.match(fp.diagnostic, /\[ci-env\]/);
+  assert.doesNotMatch(fp.skeleton, /CI=1/);
+  assert.match(fp.skeleton, /ci=<n>/i);
+  const { cwd, env } = fixture();
+  const result = failure.captureFailure(cwd, event, { env });
+  const draft = JSON.parse(fs.readFileSync(path.join(cwd, '.harness/drafts', `${result.draftId}.json`), 'utf8'));
+  assert.match(draft.text, /CI=1/);
+});
+
+test('F4: address recognizes leading env assignments and extensionless paths', () => {
+  const envCommand = { action:'Bash', cmd:'NODE_ENV=test npm test', error:'[ci-env]', exitCode:3 };
+  const commandAddress = failure.proposeAddress(envCommand, {}, failure.fingerprint(envCommand)).address.command;
+  assert.match('NODE_ENV=test npm test', new RegExp(commandAddress, 'i'));
+  const fileEvent = { action:'Edit', path:'/repo/Makefile', error:'old_string not found in file', exitCode:1 };
+  const fileAddress = failure.proposeAddress(fileEvent, {}, failure.fingerprint(fileEvent)).address.path;
+  assert.match('/repo/Makefile', new RegExp(fileAddress, 'i'));
+});
+
+test('F5: runtime-stale matching experience does not suppress a replacement draft', () => {
+  const { cwd, env } = fixture();
+  const event = { action:'Bash', cmd:'mycli run', error:'failed', exitCode:1 };
+  const fp = failure.fingerprint(event);
+  const dir = path.join(cwd, '.harness', 'experiences'); fs.mkdirSync(dir, { recursive:true });
+  const file = path.join(dir, 'stale-match.json');
+  fs.writeFileSync(file, JSON.stringify({ id:'stale-match', scope:'repo', status:'active', address:{phase:['pre-action'],command:'mycli'}, text:'Run mycli safely.', witness:'mycli run exits 0', source:'test', fingerprint_id:fp.fingerprint_id }));
+  experience.markRuntimeStale(cwd, 'stale-match', 'counter-example', 'changed', env);
+  const result = failure.captureFailure(cwd, event, { env });
+  assert.ok(result.draftId);
+});
+
+test('F7: draft directory is git-excluded when repository has no gitignore', () => {
+  const { cwd, env } = fixture();
+  fs.writeFileSync(path.join(cwd, '.gitignore'), '');
+  spawnSync('git', ['-C', cwd, 'add', '.gitignore'], { encoding:'utf8' });
+  spawnSync('git', ['-C', cwd, '-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '-m', 'empty ignore'], { encoding:'utf8' });
+  const captured = failure.captureFailure(cwd, { action:'Bash', cmd:'npm test', error:'AssertionError: failed', exitCode:1 }, { env });
+  assert.ok(captured.draftId);
+  assert.equal(spawnSync('git', ['-C', cwd, 'status', '--porcelain'], { encoding:'utf8' }).stdout.trim(), '');
+});
