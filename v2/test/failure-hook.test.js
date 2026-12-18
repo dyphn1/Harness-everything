@@ -87,6 +87,28 @@ test('UserPromptSubmit delivers an entry whose command address appears in the pr
   assert.equal(miss.stdout, '');
 });
 
+test('prompt matching is clause-local, bounded, and preserves command_not', t => {
+  const entries = [
+    { id: 'codex', scope: 'repo', status: 'active', address: { phase: ['pre-action'], action: ['Bash'], command: '\\bcodex\\b.*\\bexec\\b', command_not: '\\/dev\\/null' }, text: 'Use the codex task.', witness: 'codex task succeeds', source: 'test' },
+    { id: 'migrate', scope: 'repo', status: 'active', address: { phase: ['pre-action'], action: ['Bash'], command: '\\bnode\\b.*\\bmigrate\\.js\\b' }, text: 'Use the migration tip.', witness: 'node bin/migrate.js succeeds', source: 'test' },
+  ];
+  const f = fixture(t); fs.mkdirSync(path.join(f.repo, '.harness/experiences'), { recursive: true }); for (const e of entries) fs.writeFileSync(path.join(f.repo, '.harness/experiences', `${e.id}.json`), JSON.stringify(e));
+  const prompt = text => f.run({ ...f.common, hook_event_name: 'UserPromptSubmit', prompt: text });
+  assert.equal(prompt('Explain codex here. Do not run commands.').stdout, '');
+  assert.equal(prompt('Run codex exec "review" < /dev/null now.').stdout, '');
+  // known limit (owner decision, review S3-R F2b): a prose mention inside one clause still delivers
+  assert.match(prompt('Document node scripts like migrate.js.').stdout, /migration tip/);
+  assert.match(prompt('Run the migration named t08 with node bin/migrate.js.').stdout, /migration tip/);
+});
+
+test('successful compound shell captures tagged diagnostic silently', t => {
+  const f = fixture(t);
+  const result = f.run({ ...f.common, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test 2>&1; echo done' }, tool_response: { stdout: 'not ok 1 [ci-env]', stderr: '', interrupted: false } });
+  assert.equal(result.stdout, ''); assert.equal(f.lines('failures.jsonl').length, 1);
+  f.run({ ...f.common, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'echo "[note]"' }, tool_response: { stdout: '[note]', stderr: '' } });
+  assert.equal(f.lines('failures.jsonl').length, 1);
+});
+
 test('a failure whose fingerprint is already an approved experience is recorded but not drafted again (D)', t => {
   const f = fixture(t);
   failed(f, 'commit rejected: subject must be lower-case [subject-case]');

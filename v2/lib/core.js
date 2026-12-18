@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sense, summary } = require('./sense');
-const { load, match, render } = require('./experience');
+const { load, match, render, markRuntimeStale } = require('./experience');
 const { stateDir, repoRoot } = require('./paths');
 const witness = require('./witness');
 const board = require('./board');
@@ -63,23 +63,34 @@ function handle(event) {
     return { context, stopReason: null };
   }
   if (hook === 'prompt') {
-    const entries = exps.filter(entry => {
+    const candidates = exps.map(entry => {
       const a = entry.address;
-      if (!a.phase?.includes('pre-action') || typeof a.command !== 'string') return false;
+      if (!a.phase?.includes('pre-action') || typeof a.command !== 'string') return null;
       const constraints = { ...a, phase: ['prompt'] };
       delete constraints.action; delete constraints.path; delete constraints.content;
-      delete constraints.command_not; delete constraints.content_not;
+      delete constraints.content_not;
       const promptEntry = { ...entry, address: constraints };
-      return match([promptEntry], { phase: 'prompt', command: event.command || '', fp }).length > 0;
-    }).slice(0, 3);
+      const clauses = String(event.command || '').split(/\.(?=\s|$)|[;,\n]+/);
+      const hit = clauses.some(clause => {
+        const re = new RegExp(a.command, 'i');
+        const found = re.exec(clause);
+        return found && found[0].length <= 60 && match([promptEntry], { phase: 'prompt', command: found[0], fp }).length > 0;
+      });
+      return hit ? promptEntry : null;
+    }).filter(Boolean);
+    // rank the prompt-addressed copies (phase 'prompt'); command_not is checked against the whole prompt
+    const entries = match(candidates, { phase: 'prompt', command: event.command || '', fp });
     const context = render(entries) || null;
     if (context) deliver('prompt', entries.map(e => e.id), 'additionalContext');
     return { context, stopReason: null };
   }
   if (hook === 'post-action') {
     if (event.interrupted) return { context: null, stopReason: null };
-    if (event.failed) {
-      const failedEvent = { action: event.action, cmd: event.command || '', path: event.path, error: event.error || '', exitCode: event.exitCode };
+    const compoundDiagnostic = !event.failed && ['Bash', 'PowerShell'].includes(event.action)
+      && /;|\|\||\|\s/.test(event.command || '')
+      && /\[[a-z0-9-]+\]/i.test(`${event.error || ''}\n${event.stdout || ''}\n${event.stderr || ''}`);
+    if (event.failed || compoundDiagnostic) {
+      const failedEvent = { action: event.action, cmd: event.command || '', path: event.path, error: event.error || `${event.stderr || ''}\n${event.stdout || ''}`, exitCode: compoundDiagnostic ? 0 : event.exitCode };
       if (event.action === 'Bash' || event.action === 'PowerShell') {
         witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 1 });
         if (card && witness.matchesAccept(event.command || '', card.accept)) {
@@ -91,7 +102,8 @@ function handle(event) {
       try { deliveries = fs.readFileSync(deliveryFile, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)); } catch {}
       const deliveredIds = [...new Set(deliveries.filter(row => row.session === session).flatMap(row => row.exp_ids || []))];
       const captured = failure.captureFailure(cwd, { ...failedEvent, session, delivered_exp_ids: deliveredIds }, { env, fp });
-      detectCounterExample(deliveredIds, { ...failedEvent, cwd, env });
+      const deliveredEntries = exps.filter(entry => deliveredIds.includes(entry.id));
+      for (const hit of detectCounterExample(deliveredEntries, failedEvent.error)) markRuntimeStale(cwd, hit.id, hit.reason, hit.evidence, env);
       const state = readStreak();
       const errorClass = captured?.error_class;
       if (errorClass && state.lastFailureClass === errorClass) state.consecutiveClassCount++;

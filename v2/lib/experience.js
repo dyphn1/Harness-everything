@@ -6,12 +6,7 @@ const { spawnSync } = require('node:child_process');
 const { harnessHome, repoRoot, stateDir } = require('./paths');
 
 const TOOL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const INVALID_INVOCATION_RE = /\b(unknown option|unrecognized (?:option|flag|argument)|invalid (?:option|flag)|command not found|ENOENT|deprecated|removed)\b/i;
-const STOP_TOKENS = new Set([
-  'the', 'and', 'for', 'with', 'option', 'flag', 'argument', 'command',
-  'unknown', 'invalid', 'unrecognized', 'not', 'found', 'enoent', 'deprecated',
-  'removed', 'error', 'failed', 'on', 'in', 'to', 'of', 'is', 'are',
-]);
+const INVALID_INVOCATION_RE = /\b(unknown option|unrecognized (?:option|flag|argument)|invalid (?:option|flag)|command not found|spawn(?:Sync)?\s+\S+\s+ENOENT)\b/i;
 
 function validate(obj) {
   const errors = [];
@@ -232,46 +227,16 @@ function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function extractContradictionTokens(errStr, cmdStr) {
+function extractContradictionTokens(errorText) {
   const tokens = new Set();
-  const add = (tok) => {
-    if (typeof tok !== 'string') return;
-    const clean = tok.trim().toLowerCase();
-    if (!clean || STOP_TOKENS.has(clean)) return;
-    if (!clean.startsWith('-') && clean.length < 2) return;
-    tokens.add(clean);
-  };
-
-  for (const flag of errStr.match(/--[a-z0-9-]+/gi) || []) add(flag);
-
-  for (const m of errStr.matchAll(/["'`]([^"'`\r\n]{1,64})["'`]/g)) {
-    const inner = m[1].trim();
-    if (!inner) continue;
-    if (/^-[a-z0-9-]$/i.test(inner) || /^--[a-z0-9-]+$/i.test(inner)) add(inner);
-    else if (!/\s/.test(inner)) add(inner);
+  for (const flag of errorText.match(/--[a-z0-9-]+/gi) || []) tokens.add(flag.toLowerCase());
+  for (const match of errorText.matchAll(/(?:^|\s)["'`]([^"'`\r\n]{1,64})["'`]/g)) {
+    const token = match[1].trim();
+    if (token && !/\s/.test(token)) tokens.add(token.toLowerCase());
   }
-
-  for (const re of [
-    /([A-Za-z0-9._-]+):\s*command not found/gi,
-    /\bspawn(?:Sync)?\s+([A-Za-z0-9._-]+)\s+ENOENT\b/gi,
-    /\b([A-Za-z0-9._-]+)\s+is not recognized\b/gi,
-  ]) {
-    for (const m of errStr.matchAll(re)) add(m[1]);
+  for (const re of [/([A-Za-z0-9._-]+):\s*command not found/gi, /\bspawn(?:Sync)?\s+([A-Za-z0-9._-]+)\s+ENOENT\b/gi]) {
+    for (const match of errorText.matchAll(re)) tokens.add(match[1].toLowerCase());
   }
-
-  if (typeof cmdStr === 'string' && cmdStr.trim()) {
-    const parts = cmdStr.trim().split(/\s+/);
-    for (const part of parts.slice(0, 3)) {
-      const stripped = part.replace(/^["']|["']$/g, '');
-      if (!stripped || stripped.includes('=')) continue;
-      const base = path.basename(stripped);
-      if (!base || STOP_TOKENS.has(base.toLowerCase())) continue;
-      if (new RegExp(`(?:^|[^a-z0-9_.-])${escapeRegExp(base)}(?=$|[^a-z0-9_.-])`, 'i').test(errStr)) {
-        add(base);
-      }
-    }
-  }
-
   return [...tokens];
 }
 
@@ -283,49 +248,20 @@ function tokenInEntry(token, entry) {
   return boundary.test(haystack);
 }
 
-function detectCounterExample(delivered, failureRecOrEvent, errorText) {
-  const errStr = String(
-    errorText !== undefined
-      ? errorText
-      : (failureRecOrEvent && (failureRecOrEvent.error ?? failureRecOrEvent.skeleton)) || ''
-  );
+function detectCounterExample(entries, errorText) {
+  const errStr = String(errorText || '');
   if (!INVALID_INVOCATION_RE.test(errStr)) return [];
-
-  const list = Array.isArray(delivered) ? delivered : [];
-  if (!list.length) return [];
-
-  const cwd = failureRecOrEvent && typeof failureRecOrEvent.cwd === 'string' ? failureRecOrEvent.cwd : null;
-  const env = (failureRecOrEvent && failureRecOrEvent.env) || process.env;
-  let byId = null;
-  const entries = [];
-  for (const item of list) {
-    if (typeof item === 'string') {
-      if (!byId && cwd) byId = loadRaw({ cwd, env }).byId;
-      const found = byId && byId.get(item);
-      if (found) entries.push(found);
-    } else if (item && typeof item === 'object' && item.id) {
-      entries.push(item);
-    }
-  }
-  if (!entries.length) return [];
-
-  const cmdStr = failureRecOrEvent && (failureRecOrEvent.cmd ?? failureRecOrEvent.command);
-  const tokens = extractContradictionTokens(errStr, cmdStr);
+  const tokens = extractContradictionTokens(errStr);
   if (!tokens.length) return [];
-
   const evidence = errStr.trim().replace(/\s+/g, ' ').slice(0, 200);
   const hits = [];
   const seen = new Set();
-  for (const entry of entries) {
-    if (seen.has(entry.id)) continue;
-    if (tokens.some(tok => tokenInEntry(tok, entry))) {
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry || !entry.id || seen.has(entry.id)) continue;
+    if (tokens.some(token => tokenInEntry(token, entry))) {
       seen.add(entry.id);
       hits.push({ id: entry.id, reason: 'counter-example', evidence });
     }
-  }
-
-  if (cwd && hits.length) {
-    for (const hit of hits) markRuntimeStale(cwd, hit.id, hit.reason, hit.evidence, env);
   }
   return hits;
 }

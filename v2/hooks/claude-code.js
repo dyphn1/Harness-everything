@@ -31,6 +31,8 @@ function main() {
       content: toolInput.new_string ?? toolInput.content ?? edits,
       failed: name === 'PostToolUseFailure',
       error: input.error || '',
+      stdout: input.tool_response?.stdout || '',
+      stderr: input.tool_response?.stderr || '',
       interrupted: input.is_interrupt === true || input.tool_response?.interrupted === true,
       exitCode: name === 'PostToolUseFailure' ? (Number((input.error || '').match(/Exit code (\d+)/)?.[1]) || 1) : (input.tool_response?.interrupted ? 130 : 0),
       stopActive: input.stop_hook_active === true,
