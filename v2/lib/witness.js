@@ -1,0 +1,272 @@
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { repoRoot, stateDir } = require('./paths');
+
+const TEST_CMD_RE =
+  /\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|verify)[\w:-]*|\bnode\s+--test\b|\bpytest\b|\bgo\s+test\b|\bcargo\s+test\b|\b(jest|vitest|mocha)\b/;
+const DOC_RE = /\.(md|txt|rst)$/i;
+
+function canonicalExisting(p) {
+  const resolved = path.resolve(p);
+  try {
+    return fs.realpathSync.native(resolved);
+  } catch {
+    const parts = [];
+    let cur = resolved;
+    while (true) {
+      const parent = path.dirname(cur);
+      if (parent === cur) return resolved;
+      parts.unshift(path.basename(cur));
+      cur = parent;
+      try {
+        return path.join(fs.realpathSync.native(cur), ...parts);
+      } catch {
+        // Walk up until an existing ancestor is found.
+      }
+    }
+  }
+}
+
+function resolveInsideRepo(root, filePath, cwd) {
+  if (typeof filePath !== 'string' || !filePath) return null;
+  const abs = path.isAbsolute(filePath)
+    ? filePath
+    : path.resolve(cwd || process.cwd(), filePath);
+  const canon = canonicalExisting(abs);
+  const rel = path.relative(root, canon);
+  if (!rel || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    return null;
+  }
+  const posixRel = rel.split(path.sep).join('/');
+  if (posixRel === '.harness' || posixRel.startsWith('.harness/')) {
+    return null;
+  }
+  return posixRel;
+}
+
+function appendJsonl(filePath, obj) {
+  fs.appendFileSync(filePath, JSON.stringify(obj) + '\n', 'utf8');
+}
+
+function readJsonl(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  const raw = fs.readFileSync(filePath, 'utf8');
+  const rows = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    rows.push(JSON.parse(trimmed));
+  }
+  return rows;
+}
+
+function treeHash(cwd) {
+  const root = repoRoot(cwd);
+  if (!root) return null;
+
+  const baseEnv = { ...process.env };
+  delete baseEnv.GIT_INDEX_FILE;
+
+  const idxRes = spawnSync('git', ['rev-parse', '--git-path', 'index'], {
+    cwd: root,
+    env: baseEnv,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (idxRes.error || idxRes.status !== 0) return null;
+  const idxRel = (idxRes.stdout || '').trim();
+  if (!idxRel) return null;
+  const indexPath = path.resolve(root, idxRel);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-tree-'));
+  const tmpIndex = path.join(tmpDir, 'index');
+  try {
+    if (fs.existsSync(indexPath)) {
+      fs.copyFileSync(indexPath, tmpIndex);
+    }
+    const gitEnv = { ...baseEnv, GIT_INDEX_FILE: tmpIndex };
+    const addRes = spawnSync('git', ['add', '-A'], {
+      cwd: root,
+      env: gitEnv,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    if (addRes.error || addRes.status !== 0) return null;
+
+    const wtRes = spawnSync('git', ['write-tree'], {
+      cwd: root,
+      env: gitEnv,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    if (wtRes.error || wtRes.status !== 0) return null;
+    const hash = (wtRes.stdout || '').trim();
+    return hash || null;
+  } catch {
+    return null;
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function isTestCommand(cmd, fp) {
+  if (typeof cmd !== 'string' || !cmd) return false;
+  if (fp && typeof fp.test_cmd === 'string' && fp.test_cmd.length > 0 && cmd.includes(fp.test_cmd)) {
+    return true;
+  }
+  return TEST_CMD_RE.test(cmd);
+}
+
+function record(cwd, rec) {
+  const ts = rec.ts || new Date().toISOString();
+  const session = rec.session;
+  let entry;
+
+  if (rec.kind === 'session-start') {
+    const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
+    entry = { ts, session, kind: 'session-start', treeHash: th };
+  } else if (rec.kind === 'run') {
+    const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
+    entry = {
+      ts,
+      session,
+      kind: 'run',
+      cmd: rec.cmd,
+      exitCode: rec.exitCode,
+      treeHash: th,
+    };
+  } else if (rec.kind === 'edit') {
+    const root = repoRoot(cwd);
+    if (!root) return null;
+    const relPath = resolveInsideRepo(root, rec.path, cwd);
+    if (!relPath) return null;
+    const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
+    entry = { ts, session, kind: 'edit', path: relPath, treeHash: th };
+  } else {
+    throw new Error(`Unknown witness record kind: ${rec.kind}`);
+  }
+
+  appendJsonl(path.join(stateDir(cwd), 'witness.jsonl'), entry);
+  return entry;
+}
+
+function diffTreeHasNonDoc(cwd, start, end) {
+  const root = repoRoot(cwd);
+  if (!root) return false;
+  const res = spawnSync(
+    'git',
+    ['-c', 'core.quotePath=false', 'diff-tree', '-r', '--name-only', start, end],
+    { cwd: root, encoding: 'utf8', windowsHide: true }
+  );
+  if (res.error || res.status !== 0) return false;
+  for (const line of (res.stdout || '').split(/\r?\n/)) {
+    const file = line.trim();
+    if (file && !DOC_RE.test(file)) return true;
+  }
+  return false;
+}
+
+function gap(cwd, session, fp) {
+  if (!fp || fp.test_cmd === null || fp.test_cmd === undefined) return null;
+
+  const dir = stateDir(cwd);
+  const sessRecs = readJsonl(path.join(dir, 'witness.jsonl')).filter(
+    (r) => r.session === session
+  );
+  const H = treeHash(cwd);
+
+  const hasNonDocEdit = sessRecs.some(
+    (r) => r.kind === 'edit' && typeof r.path === 'string' && !DOC_RE.test(r.path)
+  );
+  let changed = hasNonDocEdit;
+  if (!changed) {
+    const startRec = sessRecs.find((r) => r.kind === 'session-start');
+    const start = startRec ? startRec.treeHash : null;
+    if (start !== null && start !== undefined && H !== null && H !== start) {
+      changed = diffTreeHasNonDoc(cwd, start, H);
+    }
+  }
+  if (!changed) return null;
+
+  let lastEdit = -1;
+  for (let i = sessRecs.length - 1; i >= 0; i -= 1) {
+    if (sessRecs[i].kind === 'edit') {
+      lastEdit = i;
+      break;
+    }
+  }
+
+  for (let i = lastEdit + 1; i < sessRecs.length; i += 1) {
+    const r = sessRecs[i];
+    if (
+      r.kind === 'run' &&
+      isTestCommand(r.cmd, fp) &&
+      r.exitCode === 0 &&
+      (H === null || r.treeHash === H)
+    ) {
+      return null;
+    }
+  }
+
+  return `Harness: files changed but no passing test run on the current tree (${fp.test_cmd}). Run it, or say why not.`;
+}
+
+function deliver(cwd, rec) {
+  const entry = {
+    ts: rec.ts || new Date().toISOString(),
+    session: rec.session,
+    phase: rec.phase,
+    exp_ids: Array.isArray(rec.exp_ids) ? rec.exp_ids : [],
+    channel: rec.channel,
+  };
+  appendJsonl(path.join(stateDir(cwd), 'deliveries.jsonl'), entry);
+  return entry;
+}
+
+function observe(cwd, obs) {
+  const session = obs && obs.session;
+  const dir = stateDir(cwd);
+  const seen = new Set();
+  const delivered_exp_ids = [];
+
+  for (const d of readJsonl(path.join(dir, 'deliveries.jsonl'))) {
+    if (d.session !== session || !Array.isArray(d.exp_ids)) continue;
+    for (const id of d.exp_ids) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        delivered_exp_ids.push(id);
+      }
+    }
+  }
+
+  const final_tree_hash =
+    obs && obs.final_tree_hash !== undefined ? obs.final_tree_hash : treeHash(cwd);
+  const witness_pass =
+    obs && typeof obs.witness_pass === 'boolean'
+      ? obs.witness_pass
+      : gap(cwd, session, obs && obs.fp) === null;
+
+  const entry = {
+    ts: (obs && obs.ts) || new Date().toISOString(),
+    session,
+    host: (obs && (obs.host ?? (obs.fp && obs.fp.host))) ?? 'unknown',
+    delivered_exp_ids,
+    final_tree_hash,
+    witness_pass,
+  };
+  appendJsonl(path.join(dir, 'observations.jsonl'), entry);
+  return entry;
+}
+
+module.exports = {
+  treeHash,
+  isTestCommand,
+  record,
+  gap,
+  observe,
+  deliver,
+};
