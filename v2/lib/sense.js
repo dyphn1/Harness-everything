@@ -66,7 +66,7 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
     if (!repo_name) repo_name = path.basename(root) || null;
   }
   const key = crypto.createHash('sha256').update([osName, shell, hostId, root, worktree, node].join('\0')).digest('hex').slice(0, 16);
-  const fingerprint = { os: osName, shell, host: hostId, repo_root: root, repo_name, worktree, cwd_rel: root ? (path.relative(root, absCwd) || '.') : '.', pkg_manager: null, test_cmd: null, node, key };
+  const fingerprint = { os: osName, shell, host: hostId, repo_root: root, repo_name, worktree, cwd_rel: root ? (path.relative(root, absCwd).split(path.sep).join('/') || '.') : '.', pkg_manager: null, test_cmd: null, node, key };
   if (!root) return fingerprint;
 
   const home = harnessHome(env);
