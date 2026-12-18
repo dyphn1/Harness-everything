@@ -410,12 +410,13 @@ function cmdVerify() {
   if (sep < 0 || sep + 1 >= argv.length) dieUsage();
   const args = argv.slice(sep + 1);
   const cmd = args.join(' ');
-  // One argument = a shell string; several = argv kept intact (shell only on Windows so npm.cmd resolves).
-  // shortcut: Windows multi-arg runs are re-joined by cmd.exe, so args with spaces lose quoting there.
+  // One argument = a shell string; several = argv kept intact. On Windows only a bare command name
+  // (npm, npx: .cmd shims need PATHEXT) goes through cmd.exe; a path or .exe keeps its argv quoting.
+  const needsShell = process.platform === 'win32' && !/[\\/]/.test(args[0]) && !/\.(exe|com)$/i.test(args[0]);
   // shortcut: piped then written to terminal (no live streaming) so we can capture output for failure drafts.
   const result = args.length === 1
     ? spawnSync(args[0], { shell: true, stdio: ['inherit', 'pipe', 'pipe'], env, encoding: 'utf8' })
-    : spawnSync(args[0], args.slice(1), { shell: process.platform === 'win32', stdio: ['inherit', 'pipe', 'pipe'], env, encoding: 'utf8' });
+    : spawnSync(args[0], args.slice(1), { shell: needsShell, stdio: ['inherit', 'pipe', 'pipe'], env, encoding: 'utf8' });
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   const exitCode = typeof result.status === 'number' ? result.status : 1;
