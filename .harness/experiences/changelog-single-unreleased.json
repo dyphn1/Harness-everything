@@ -1,0 +1,14 @@
+{
+  "id": "changelog-single-unreleased",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Edit", "Write"],
+    "path": "^CHANGELOG\\.md$",
+    "content": "##\\s*\\[Unreleased\\]"
+  },
+  "text": "Do not add a second ## [Unreleased] heading to CHANGELOG.md. Find the existing Unreleased section first, add human notes under it, and run npm run test:release before pushing.",
+  "witness": "npm run test:release",
+  "source": "E-0026"
+}

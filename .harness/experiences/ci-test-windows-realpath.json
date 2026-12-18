@@ -1,0 +1,15 @@
+{
+  "id": "ci-test-windows-realpath",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Edit", "Write"],
+    "path": "^(ci|v2/test)/.*\\.test\\.m?js$",
+    "content": "\\brealpathSync\\s*\\(",
+    "content_not": "realpathSync\\.native"
+  },
+  "text": "Plain fs.realpathSync does not expand Windows 8.3 short names (e.g. RUNNER~1). Use fs.realpathSync.native (or the product canonicalizer) inside path comparisons, and keep raw roots for state keys.",
+  "witness": "fs.realpathSync.native used at path-comparison sites",
+  "source": "E-0011"
+}

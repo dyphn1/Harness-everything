@@ -1,0 +1,14 @@
+{
+  "id": "linked-worktree-git-ops",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Bash", "PowerShell"],
+    "command": "\\bgit\\s+(commit|push)\\b",
+    "worktree": ["linked"]
+  },
+  "text": "Run git commit and git push inside the linked worktree directory, never via -C to the main checkout or a parent repo. Confirm the target branch and worktree HEAD before pushing.",
+  "witness": "git rev-parse --show-toplevel && git branch --show-current",
+  "source": "#690"
+}
