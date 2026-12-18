@@ -23,7 +23,7 @@ test('sense detects package managers, host override, linked worktrees and summar
   assert.equal(fp.test_cmd, 'npm test'); assert.equal(fp.pkg_manager, 'npm'); assert.equal(fp.host, 'codex');
   fs.writeFileSync(path.join(repo, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
   fp = sense({ cwd: repo, env }); assert.equal(fp.test_cmd, 'pnpm test');
-  assert.match(summary(fp), /OS darwin; host unknown/); assert.ok(summary(fp).length <= 600);
+  assert.match(summary(fp), new RegExp(`OS ${process.platform}; host unknown`)); assert.ok(summary(fp).length <= 600);
   const linked = path.join(dir, 'linked'); git(repo, ['worktree', 'add', '-b', 'linked', linked]);
   assert.equal(sense({ cwd: linked, env }).worktree, 'linked');
 });
