@@ -87,6 +87,10 @@ function treeHash(cwd) {
   try {
     if (fs.existsSync(indexPath)) {
       fs.copyFileSync(indexPath, tmpIndex);
+      // Keep the real index mtime: git re-reads entries not older than the index ("racy git"),
+      // and a fresh copy mtime would hide same-size edits made in the same second.
+      const st = fs.statSync(indexPath);
+      fs.utimesSync(tmpIndex, st.atime, st.mtime);
     }
     const gitEnv = { ...baseEnv, GIT_INDEX_FILE: tmpIndex };
     const addRes = spawnSync('git', ['add', '-A'], {

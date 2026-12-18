@@ -390,4 +390,5 @@ describe('v2 witness + observation log', () => {
     const rec = record(repo, { session: 's-filter', kind: 'edit', path: inside });
     assert.equal(rec.path, 'src/app.js');
   });
+
 });
