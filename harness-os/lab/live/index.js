@@ -124,9 +124,17 @@ function hookCall(run, hook, extra) {
   return { outcome: result.outcome, texts };
 }
 
+// The reporter is pinned to TAP: since Node 23 the default reporter is spec even when stdout is
+// not a terminal, and an unread summary would make every hidden test look like zero failures.
+// The spec summary (`ℹ fail 1`) is read as a fallback for a runner that ignores the flag.
+function summaryCount(text, key) {
+  const m = String(text || '').match(new RegExp(`^(?:#|\\u2139)\\s*${key}\\s+(\\d+)\\s*$`, 'm'));
+  return m ? Number(m[1]) : null;
+}
+
 function runNodeTest(cwd, files, env) {
-  const r = spawnSync(process.execPath, ['--test', ...files], { cwd, env, encoding: 'utf8', timeout: 120000 });
-  const num = key => { const m = (r.stdout || '').match(new RegExp(`^# ${key} (\\d+)`, 'm')); return m ? Number(m[1]) : null; };
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd, env, encoding: 'utf8', timeout: 120000 });
+  const num = key => summaryCount(r.stdout, key);
   return { ok: r.status === 0, tests: num('tests'), pass: num('pass'), fail: num('fail') };
 }
 
@@ -228,4 +236,5 @@ function agentPrompt(run) {
   ].join('\n');
 }
 
-module.exports = { agentPrompt, grade, summarizeRun, report, v2Facts,  ROOT, TASKS, ARMS, listTasks, loadTask, setup, save, load, envFor, hookCall, visibleText, armConfig };
+module.exports = {
+  summaryCount, agentPrompt, grade, summarizeRun, report, v2Facts, ROOT, TASKS, ARMS, listTasks, loadTask, setup, save, load, envFor, hookCall, visibleText, armConfig };

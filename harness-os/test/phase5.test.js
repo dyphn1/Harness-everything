@@ -196,6 +196,12 @@ test('live lab: six synthetic tasks, and every hidden test fails on the untouche
   }
 });
 
+test('live lab grader reads the node:test summary from TAP and from the spec reporter (Node 23+ default)', () => {
+  assert.equal(live.summaryCount('# tests 4\n# pass 3\n# fail 1', 'fail'), 1);
+  assert.equal(live.summaryCount('\u2139 tests 4\n\u2139 pass 3\n\u2139 fail 1', 'fail'), 1);
+  assert.equal(live.summaryCount('no summary here', 'fail'), null);
+});
+
 test('carry-in: work done before the first step (before the SOP was chosen) counts toward that step (decision 77)', () => {
   const { fold } = require('../controller');
   const { loadSpec } = require('../sop/spec');
