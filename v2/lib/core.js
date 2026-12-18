@@ -6,6 +6,7 @@ const { sense, summary } = require('./sense');
 const { load, match, render } = require('./experience');
 const { stateDir, repoRoot } = require('./paths');
 const witness = require('./witness');
+const board = require('./board');
 
 // Experience `path` regexes are repo-relative with '/'; hosts give absolute (possibly aliased) paths.
 function repoRel(cwd, file) {
@@ -21,7 +22,7 @@ function repoRel(cwd, file) {
 }
 
 function handle(event) {
-  const { host = 'unknown', hook, session, cwd } = event;
+  const { host = 'unknown', hook, session, cwd, env = process.env } = event;
   if (!cwd || !session || !hook) return { context: null, stopReason: null };
   const fp = sense({ cwd, host });
   const exps = load({ cwd });
@@ -30,30 +31,48 @@ function handle(event) {
   const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')).cwd; } catch { return null; } };
   const saveSensed = () => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ cwd: path.resolve(cwd) })); };
   const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
+  const boardDir = board.findBoard(cwd, env);
+  const item = boardDir && board.resolveItem(boardDir, cwd, env);
+  const card = item && board.loadCard(boardDir, item);
 
   if (hook === 'session-start') {
     witness.record(cwd, { session, kind: 'session-start' });
     const entries = match(exps, { phase: hook, fp });
     deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
-    return { context: [summary(fp, exps), render(entries)].filter(Boolean).join('\n'), stopReason: null };
+    const itemView = card ? board.view(boardDir, item, { cwd }) : null;
+    return { context: [summary(fp, exps), render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
   }
   if (hook === 'pre-action') {
     const changed = readSensed() !== path.resolve(cwd);
     const entries = match(exps, { phase: hook, action: event.action, command: event.command, path: repoRel(cwd, event.path), content: event.content, fp });
-    const context = [changed ? summary(fp, exps) : null, entries.length ? render(entries) : null].filter(Boolean).join('\n') || null;
+    const attemptedPath = event.path && repoRel(cwd, event.path);
+    const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
+    const outOfSet = card ? [...new Set([...(attemptedOut ? [attemptedPath] : []), ...board.writeSetDiff(cwd, card)])] : [];
+    const hint = outOfSet.length
+      ? `Harness board: edit is outside item ${item}'s write_set (${outOfSet.join(', ')}).`
+      : null;
+    const context = [changed ? summary(fp, exps) : null, entries.length ? render(entries) : null, hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
     return { context, stopReason: null };
   }
   if (hook === 'post-action') {
-    if (event.action === 'Bash' || event.action === 'PowerShell') witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 0 });
+    if (event.action === 'Bash' || event.action === 'PowerShell') {
+      witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 0 });
+      if (card && event.exitCode === 0 && witness.matchesCommand(event.command || '', card.accept)) {
+        witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: 0, treeHash: witness.treeHash(cwd) });
+      }
+    }
     else witness.record(cwd, { session, kind: 'edit', path: event.path });
     return { context: null, stopReason: null };
   }
   if (hook === 'stop') {
-    const reason = witness.gap(cwd, session, fp);
-    witness.observe(cwd, { session, host, fp, witness_pass: reason === null });
+    const reason = card ? (() => {
+      const status = board.deriveStatus(boardDir, item, cwd);
+      return status.status === 'done' ? null : `Harness: item ${item} is not done (${status.status}). Run its accept command on the current tree.`;
+    })() : witness.gap(cwd, session, fp);
+    witness.observe(cwd, { session, host, fp, item: item || undefined, witness_pass: reason === null });
     if (reason && !event.stopActive) {
       deliver(hook, [], 'stop-reason');
       return { context: null, stopReason: reason };

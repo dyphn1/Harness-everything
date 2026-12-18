@@ -29,6 +29,7 @@ function main() {
       content: toolInput.new_string ?? toolInput.content ?? edits,
       exitCode: name === 'PostToolUseFailure' ? (Number((input.error || '').match(/Exit code (\d+)/)?.[1]) || 1) : (input.tool_response?.interrupted ? 130 : 0),
       stopActive: input.stop_hook_active === true,
+      env: process.env,
     });
     if (result.context) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: name, additionalContext: result.context } }));
     else if (result.stopReason) process.stdout.write(JSON.stringify({ decision: 'block', reason: result.stopReason }));

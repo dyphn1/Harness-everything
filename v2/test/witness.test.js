@@ -514,4 +514,17 @@ describe('v2 witness + observation log', () => {
       .map(JSON.parse);
     assert.deepEqual(obsLines, [oWithItem, oWithoutItem]);
   });
+
+  it('treeHash ignores .harness/board and .harness/drafts even when the repo does not gitignore them', () => {
+    fs.writeFileSync(path.join(repo, '.gitignore'), '*.log\n', 'utf8');
+    git(repo, ['add', '-A']); git(repo, ['commit', '-m', 'chore: drop ignore']);
+    const before = treeHash(repo);
+    fs.mkdirSync(path.join(repo, '.harness', 'board', 'witness'), { recursive: true });
+    fs.writeFileSync(path.join(repo, '.harness', 'board', 'witness', 'a.jsonl'), '{"kind":"accept"}\n', 'utf8');
+    fs.mkdirSync(path.join(repo, '.harness', 'drafts'), { recursive: true });
+    fs.writeFileSync(path.join(repo, '.harness', 'drafts', 'd.json'), '{}', 'utf8');
+    assert.equal(treeHash(repo), before);
+    fs.writeFileSync(path.join(repo, 'src', 'app.js'), 'exports.ok = false;\n', 'utf8');
+    assert.notEqual(treeHash(repo), before);
+  });
 });

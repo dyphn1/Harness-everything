@@ -96,6 +96,15 @@ function treeHash(cwd) {
       windowsHide: true,
     });
     if (addRes.error || addRes.status !== 0) return null;
+    // Harness bookkeeping (board witness, drafts) must never change the tree it witnesses,
+    // whether or not the repo gitignores it (an ignored pathspec would make `git add` fail).
+    const rmRes = spawnSync('git', ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', '.harness/board', '.harness/drafts'], {
+      cwd: root,
+      env: gitEnv,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    if (rmRes.error || rmRes.status !== 0) return null;
 
     const wtRes = spawnSync('git', ['write-tree'], {
       cwd: root,

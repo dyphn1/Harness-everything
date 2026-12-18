@@ -7,14 +7,15 @@ const { spawnSync } = require('node:child_process');
 const { sense, summary } = require('../lib/sense');
 const { load, validate, match, render } = require('../lib/experience');
 const { harnessHome, repoRoot } = require('../lib/paths');
-const { record, observe, isTestCommand } = require('../lib/witness');
+const { record, observe, isTestCommand, recordItemAccept, treeHash } = require('../lib/witness');
+const board = require('../lib/board');
 
 const argv = process.argv.slice(2);
 const cwd = process.cwd();
 const env = process.env;
 
 function usage() {
-  process.stderr.write('usage: harness sense [--json] | exp list [--drafts] | exp approve <id> [--machine] | exp reject <id> | verify -- <cmd...>\n');
+  process.stderr.write('usage: harness sense [--json] | exp list [--drafts] | exp approve <id> [--machine] | exp reject <id> | verify [--item <id>] -- <cmd...> | board init|add|show|view|done ...\n');
 }
 
 function dieUsage() {
@@ -24,6 +25,16 @@ function dieUsage() {
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function readStdin() {
+  return fs.readFileSync(0, 'utf8');
+}
+
+function argValue(name) {
+  const i = argv.indexOf(name);
+  if (i < 0 || i + 1 >= argv.length) return null;
+  return argv[i + 1];
 }
 
 function listDrafts() {
@@ -129,7 +140,146 @@ function cmdExp() {
   dieUsage();
 }
 
+function cmdBoard() {
+  const sub = argv[1];
+  if (sub === 'init') {
+    const force = argv.includes('--force');
+    const overview = argValue('--overview') || '';
+    const root = repoRoot(cwd);
+    if (!root) {
+      process.stderr.write('Harness: not in a git repository\n');
+      process.exit(1);
+    }
+    const dir = path.join(root, '.harness', 'board');
+    if (fs.existsSync(dir) && !force) {
+      process.stderr.write(`Harness: board already exists at ${dir} (use --force to overwrite)\n`);
+      process.exit(1);
+    }
+    try {
+      const out = board.init(cwd, { overview, force });
+      process.stdout.write(out + '\n');
+    } catch (error) {
+      process.stderr.write(`Harness: ${error.message}\n`);
+      process.exit(1);
+    }
+    return;
+  }
+
+  if (sub === 'add') {
+    const id = argv[2];
+    const jsonArg = argValue('--json');
+    if (!id || id.startsWith('-') || !jsonArg) dieUsage();
+    const boardDir = board.findBoard(cwd, env);
+    if (!boardDir) {
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
+      process.exit(1);
+    }
+    let card;
+    try {
+      const raw = jsonArg === '-' ? readStdin() : fs.readFileSync(path.resolve(cwd, jsonArg), 'utf8');
+      card = JSON.parse(raw);
+    } catch (error) {
+      process.stderr.write(`Harness: cannot read card JSON (${error.message})\n`);
+      process.exit(1);
+    }
+    if (!card || typeof card !== 'object' || Array.isArray(card) || card.id !== id) {
+      process.stderr.write(`Harness: card id must match ${id}\n`);
+      process.exit(1);
+    }
+    try {
+      board.addCard(boardDir, card);
+      process.stdout.write(`added ${id}\n`);
+    } catch (error) {
+      process.stderr.write(`Harness: ${error.message}\n`);
+      process.exit(1);
+    }
+    return;
+  }
+
+  if (sub === 'show') {
+    const boardDir = board.findBoard(cwd, env);
+    if (!boardDir) {
+      process.stderr.write('Harness: no board found\n');
+      process.exit(1);
+    }
+    if (argv.includes('--json')) {
+      const cards = board.listCards(boardDir).map((card) => {
+        const derived = board.deriveStatus(boardDir, card.id, cwd);
+        return { ...card, derived_status: derived.status, last_accept: derived.lastAccept, tree_hash: derived.treeHash };
+      });
+      process.stdout.write(JSON.stringify({ board: boardDir, cards }, null, 2) + '\n');
+      return;
+    }
+    process.stdout.write(board.show(boardDir, { cwd }) + '\n');
+    return;
+  }
+
+  if (sub === 'view') {
+    const id = argv[2];
+    if (!id || id.startsWith('-')) dieUsage();
+    const boardDir = board.findBoard(cwd, env);
+    if (!boardDir) {
+      process.stderr.write('Harness: no board found\n');
+      process.exit(1);
+    }
+    const out = board.view(boardDir, id, { cwd });
+    if (out === null) {
+      process.stderr.write(`Harness: unknown item ${id}\n`);
+      process.exit(1);
+    }
+    process.stdout.write(out + '\n');
+    return;
+  }
+
+  if (sub === 'done') {
+    const id = argv[2];
+    if (!id || id.startsWith('-')) dieUsage();
+    const boardDir = board.findBoard(cwd, env);
+    if (!boardDir) {
+      process.stderr.write('Harness: no board found\n');
+      process.exit(1);
+    }
+    const card = board.loadCard(boardDir, id);
+    if (!card) {
+      process.stderr.write(`Harness: unknown item ${id}\n`);
+      process.exit(1);
+    }
+    const derived = board.deriveStatus(boardDir, id, cwd);
+    process.stdout.write(`${id}: ${derived.status}\n`);
+    process.exit(derived.status === 'done' ? 0 : 1);
+  }
+
+  dieUsage();
+}
+
 function cmdVerify() {
+  const itemId = argValue('--item');
+  if (itemId) {
+    const boardDir = board.findBoard(cwd, env);
+    if (!boardDir) {
+      process.stderr.write('Harness: no board found\n');
+      process.exit(1);
+    }
+    const card = board.loadCard(boardDir, itemId);
+    if (!card) {
+      process.stderr.write(`Harness: unknown item ${itemId}\n`);
+      process.exit(1);
+    }
+    const started = Date.now();
+    const result = spawnSync(card.accept, { shell: true, stdio: 'inherit', cwd, env });
+    const exitCode = typeof result.status === 'number' ? result.status : 1;
+    const durationMs = Date.now() - started;
+    const currentHash = treeHash(cwd);
+    const outOfScope = board.writeSetDiff(cwd, card);
+    const session = env.HARNESS_SESSION_ID || 'cli';
+    recordItemAccept(boardDir, itemId, { session, cmd: card.accept, exitCode, treeHash: currentHash, durationMs, outOfScope });
+    const fp = sense({ cwd, env });
+    record(cwd, { session, kind: 'run', cmd: card.accept, exitCode, treeHash: currentHash });
+    observe(cwd, { session, host: fp.host, fp, item: itemId, witness_pass: exitCode === 0, final_tree_hash: currentHash });
+    process.stderr.write(`harness: item ${itemId} witness (${exitCode === 0 ? 'pass' : 'fail'})\n`);
+    process.exit(exitCode);
+  }
+
   const sep = argv.indexOf('--');
   if (sep < 0 || sep + 1 >= argv.length) dieUsage();
   const args = argv.slice(sep + 1);
@@ -154,6 +304,7 @@ function main() {
   if (verb === 'sense') return cmdSense();
   if (verb === 'exp') return cmdExp();
   if (verb === 'verify') return cmdVerify();
+  if (verb === 'board') return cmdBoard();
   dieUsage();
 }
 
