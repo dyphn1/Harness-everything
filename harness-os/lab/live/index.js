@@ -149,7 +149,9 @@ function grade(run) {
     fs.mkdirSync(path.dirname(hidden), { recursive: true });
     fs.copyFileSync(path.join(task.dir, task.hidden), hidden);
     const env = envFor(run);
-    const visible = spawnSync('npm', ['test', '--silent'], { cwd: copy, env, encoding: 'utf8', timeout: 120000 });
+    // npm is npm.cmd on Windows, which Node only starts through a shell (the arguments are fixed).
+    const win = process.platform === 'win32';
+    const visible = spawnSync(win ? 'npm.cmd' : 'npm', ['test', '--silent'], { cwd: copy, env, encoding: 'utf8', timeout: 120000, shell: win });
     const hiddenResult = runNodeTest(copy, [hidden], env);
     return { visible: visible.status === 0, hidden: hiddenResult, success: visible.status === 0 && hiddenResult.ok };
   } finally {
