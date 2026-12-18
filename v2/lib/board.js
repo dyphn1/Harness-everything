@@ -5,6 +5,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { repoRoot } = require('./paths');
 const { treeHash, canonicalExisting } = require('./witness');
+const witness = require('./witness');
 
 function commonRoot(cwd) {
   const root = repoRoot(cwd);
@@ -62,9 +63,24 @@ function validateCard(card) {
   if (card.slots !== undefined && (!Array.isArray(card.slots) || card.slots.some((s) => !s || typeof s.name !== 'string' || !['L1', 'L2', 'L3'].includes(s.level) || typeof s.value !== 'string' || s.value.length > 300))) errors.push('slots require name, valid level, and value up to 300 characters');
   if (card.notes !== undefined && (!Array.isArray(card.notes) || card.notes.some((n) => typeof n !== 'string' || n.length > 200))) errors.push('notes must be strings up to 200 characters');
   if (Array.isArray(card.write_set) && typeof card.accept === 'string') {
-    const tokens = card.accept.match(/[A-Za-z0-9_./-]+/g) || [];
-    const paths = tokens.filter((t) => t.includes('/') || /\.(?:js|cjs|mjs|ts|py|sh)$/i.test(t));
-    for (const token of paths) if (card.write_set.some((p) => token === p || (p.endsWith('/') && token.startsWith(p)))) errors.push(`accept references write_set path: ${token}`);
+    const tokens = card.accept.match(/(?:[A-Za-z]:)?[A-Za-z0-9_./\\*+-]+/g) || [];
+    const normalize = (p) => path.posix.normalize(p.replace(/\\/g, '/').replace(/^\.\//, '')).replace(/\/$/, '');
+    const paths = tokens.filter((t) => t.includes('/') || /\.(?:js|cjs|mjs|ts|py|sh)$/i.test(t) || t === '.');
+    for (const raw of paths) {
+      const token = normalize(raw);
+      const candidates = [token];
+      if (token === 'node' && paths.length > 1) continue;
+      if (!/\.[A-Za-z0-9]+$/.test(token) && /\bnode(?:\.exe)?\s+/.test(card.accept)) candidates.push(`${token}.js`, `${token}.cjs`, `${token}.mjs`);
+      if (card.write_set.some((p) => {
+        const entry = normalize(p);
+        return entry === '.' || candidates.some((candidate) => {
+          const glob = candidate.includes('*') || candidate.includes('?')
+            ? new RegExp(`^${candidate.split('').map((ch) => ch === '*' ? '.*' : ch === '?' ? '.' : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('')}$`)
+            : null;
+          return candidate === entry || candidate.startsWith(`${entry}/`) || (glob && glob.test(entry));
+        });
+      })) errors.push(`accept references write_set path: ${raw}`);
+    }
   }
   return errors;
 }
@@ -96,24 +112,18 @@ function listCards(boardDir) {
   return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
 }
 
-function readAccept(boardDir, id) {
-  const file = path.join(boardDir, 'witness', `${id}.jsonl`);
-  if (!fs.existsSync(file)) return [];
-  return fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line)).filter((r) => r.kind === 'accept');
-}
-
 function deriveStatus(boardDir, id, cwd = process.cwd(), seen = new Set()) {
   const card = loadCard(boardDir, id);
   if (!card) return { status: 'open', lastAccept: null, treeHash: treeHash(cwd) };
-  const lastAccept = readAccept(boardDir, id).at(-1) || null;
+  const lastAccept = witness.readItemWitness(boardDir, id).filter((r) => r.kind === 'accept').at(-1) || null;
   const hash = treeHash(cwd);
   let status;
-  if (lastAccept && lastAccept.exitCode === 0) status = hash === null || lastAccept.treeHash === hash ? 'done' : 'stale';
+  if (lastAccept && lastAccept.exitCode === 0) status = hash !== null && lastAccept.treeHash === hash ? 'done' : 'stale';
   else if (lastAccept) status = 'failing';
   else {
     const blocked = (card.depends_on || []).some((dep) => {
       if (seen.has(dep)) return true;
-      const depLast = readAccept(boardDir, dep).at(-1);
+      const depLast = witness.readItemWitness(boardDir, dep).filter((r) => r.kind === 'accept').at(-1);
       return !depLast || depLast.exitCode !== 0;
     });
     status = blocked ? 'blocked' : 'open';
@@ -135,12 +145,23 @@ function view(boardDir, id, { cwd = process.cwd() } = {}) {
   if (!card) return null;
   const status = deriveStatus(boardDir, id, cwd).status;
   const overview = (fs.existsSync(path.join(boardDir, 'overview.md')) ? fs.readFileSync(path.join(boardDir, 'overview.md'), 'utf8') : '').split(/\r?\n/).filter((line) => line.trim()).slice(0, 5);
-  const slots = (card.slots || []).map((s) => `- [${s.level === 'L3' ? 'L3-HYPOTHESIS' : s.level}] ${s.name}: ${s.value}`);
-  const notes = (card.notes || []).map((n) => `- ${n}`);
+  const slots = (card.slots || []).map((s) => ({ ...s }));
+  const notes = [...(card.notes || [])];
   const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd).status}] ${c.owner}: ${c.title}`);
-  let output = `## Overview\n${overview.join('\n')}\n## Card: ${id} [${status}]\nTitle: ${card.title}\nOwner: ${card.owner}\nWrite set: ${(card.write_set || []).join(', ')}\nAccept: ${card.accept}\nDepends on: ${(card.depends_on || []).join(', ') || 'none'}\n${slots.join('\n')}\n${notes.join('\n')}\n## Neighbours\n${neighbors.join('\n')}\nDone when: \`${card.accept}\` exits 0 on the final tree. Run it yourself; stop once it is green.`.trim();
-  while ((output.length > 1600 || approxTokens(output) > 500) && neighbors.length) { neighbors.pop(); output = output.replace(/\n## Neighbours[\s\S]*?\nDone when:/, `\n## Neighbours\n${neighbors.join('\n')}${neighbors.length < listCards(boardDir).length - 1 ? '\n(+more)' : ''}\nDone when:`); }
-  if (output.length > 1600 || approxTokens(output) > 500) output = output.slice(0, 1500);
+  const footer = `Done when: \`${card.accept}\` exits 0 on the final tree. Run it yourself; stop once it is green.`;
+  const shorten = (value, max) => max <= 0 ? '' : [...value].slice(0, max).join('') + '…';
+  const render = () => `## Overview\n${overview.join('\n')}\n## Card: ${id} [${status}]\nTitle: ${card.title}\nOwner: ${card.owner}\nWrite set: ${(card.write_set || []).join(', ')}\nAccept: ${card.accept}\nDepends on: ${(card.depends_on || []).join(', ') || 'none'}\n${slots.map((s) => `- [${s.level === 'L3' ? 'L3-HYPOTHESIS' : s.level}] ${s.name}: ${s.value}`).join('\n')}\n${notes.map((n) => `- ${n}`).join('\n')}\n## Neighbours\n${neighbors.join('\n')}${neighbors.length < listCards(boardDir).length - 1 ? '\n(+more)' : ''}\n${footer}`.trim();
+  let output = render();
+  while ((output.length > 1600 || approxTokens(output) > 500) && neighbors.length) { neighbors.pop(); output = render(); }
+  for (const note of notes) {
+    if (output.length <= 1600 && approxTokens(output) <= 500) break;
+    const i = notes.indexOf(note);
+    while ((output.length > 1600 || approxTokens(output) > 500) && notes[i].length) { notes[i] = shorten(notes[i], Math.max(0, [...notes[i]].length - 40)); output = render(); }
+  }
+  for (const slot of slots) {
+    while ((output.length > 1600 || approxTokens(output) > 500) && [...slot.value].length) { slot.value = shorten(slot.value, Math.max(0, [...slot.value].length - 40)); output = render(); }
+  }
+  while ((output.length > 1600 || approxTokens(output) > 500) && overview.length) { overview.pop(); output = render(); }
   return output;
 }
 

@@ -60,8 +60,8 @@ function handle(event) {
   if (hook === 'post-action') {
     if (event.action === 'Bash' || event.action === 'PowerShell') {
       witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 0 });
-      if (card && event.exitCode === 0 && witness.matchesCommand(event.command || '', card.accept)) {
-        witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: 0, treeHash: witness.treeHash(cwd) });
+      if (card && witness.matchesAccept(event.command || '', card.accept)) {
+        witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: event.exitCode ?? 0, treeHash: witness.treeHash(cwd) });
       }
     }
     else witness.record(cwd, { session, kind: 'edit', path: event.path });

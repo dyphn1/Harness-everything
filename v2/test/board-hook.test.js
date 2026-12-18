@@ -59,3 +59,49 @@ test('no board retains solo stop behavior', (t) => {
   fs.writeFileSync(path.join(f.repo, 'a.js'), 'changed');
   assert.match(JSON.parse(run({ hook_event_name: 'Stop' })).reason, /no passing test run/);
 });
+
+// Review S2-R class A/B/C regressions (F1 F2 F3 F4 F5 F6).
+test('chained, masked or relocated accept commands never forge done (F1)', (t) => {
+  for (const command of ['true || node --test v2/test/card.test.js', 'node --test v2/test/card.test.js || true', 'cd /tmp && node --test v2/test/card.test.js']) {
+    const f = fixture(t);
+    f.run({ hook_event_name: 'SessionStart' });
+    f.run({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command }, tool_response: {} });
+    assert.notEqual(board.deriveStatus(f.boardDir, 'card-1', f.repo).status, 'done', command);
+    assert.match(f.run({ hook_event_name: 'Stop', stop_hook_active: false }).reason, /not done/, command);
+  }
+  const f = fixture(t);
+  f.run({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'CI=1 node --test v2/test/card.test.js' }, tool_response: {} });
+  assert.equal(board.deriveStatus(f.boardDir, 'card-1', f.repo).status, 'done');
+});
+
+test('a failing accept after a pass is recorded and turns the item failing (F6)', (t) => {
+  const f = fixture(t);
+  f.run({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'node --test v2/test/card.test.js' }, tool_response: {} });
+  f.run({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'node --test v2/test/card.test.js' }, error: 'Exit code 1' });
+  assert.equal(board.deriveStatus(f.boardDir, 'card-1', f.repo).status, 'failing');
+});
+
+test('no tree hash (cwd outside git) never counts as done, and a malformed witness line does not crash (F2, F5)', (t) => {
+  const f = fixture(t);
+  f.run({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'node --test v2/test/card.test.js' }, tool_response: {} });
+  fs.appendFileSync(path.join(f.boardDir, 'witness', 'card-1.jsonl'), '{not json\n');
+  assert.equal(board.deriveStatus(f.boardDir, 'card-1', f.repo).status, 'done');
+  assert.notEqual(board.deriveStatus(f.boardDir, 'card-1', f.root).status, 'done');
+});
+
+test('view keeps the Done when footer within budget for CJK-heavy cards (F3)', (t) => {
+  const f = fixture(t);
+  const long = '測試內容'.repeat(70);
+  board.addCard(f.boardDir, { id: 'cjk', title: '中文標題', owner: 'worker', write_set: ['b.js'], accept: 'node accept/cjk.js', slots: [1, 2, 3].map((n) => ({ name: `s${n}`, level: 'L1', value: long.slice(0, 290) })), notes: [long.slice(0, 190), long.slice(0, 190)] });
+  for (let i = 0; i < 20; i++) board.addCard(f.boardDir, { id: `n${i}`, title: `鄰居項目${'很長'.repeat(30)}`, owner: 'worker', write_set: [`n${i}.js`], accept: 'node accept/n.js' });
+  const out = board.view(f.boardDir, 'cjk', { cwd: f.repo });
+  assert.ok(out.length <= 1600); assert.match(out, /Done when:/);
+});
+
+test('accept paths inside the write set are rejected after normalization (F4)', () => {
+  const base = { id: 'x', title: 't', owner: 'w' };
+  for (const [write_set, accept] of [[['src'], 'node src/a.test.js'], [['src/a.js'], 'node ./src/a.js'], [['src/a.js'], 'node src\\a.js'], [['src/'], 'node src/../src/a.js']]) {
+    assert.notDeepEqual(board.validateCard({ ...base, write_set, accept }), [], `${write_set} / ${accept}`);
+  }
+  assert.deepEqual(board.validateCard({ ...base, write_set: ['src/a.js'], accept: 'node accept/a.js' }), []);
+});

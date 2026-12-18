@@ -142,6 +142,13 @@ function matchesCommand(cmd, targetCmd) {
   return boundaryRe.test(stripped);
 }
 
+function matchesAccept(cmd, accept) {
+  if (typeof cmd !== 'string' || typeof accept !== 'string') return false;
+  const tokens = cmd.trim().split(/\s+/);
+  while (tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=.*$/.test(tokens[0])) tokens.shift();
+  return tokens.join(' ') === accept.trim();
+}
+
 function isTestCommand(cmd, fp) {
   if (typeof cmd !== 'string' || !cmd) return false;
   if (fp && matchesCommand(cmd, fp.test_cmd)) return true;
@@ -359,6 +366,7 @@ module.exports = {
   canonicalExisting,
   treeHash,
   matchesCommand,
+  matchesAccept,
   isTestCommand,
   record,
   recordItemAccept,
