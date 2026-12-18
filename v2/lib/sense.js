@@ -1,0 +1,102 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { harnessHome, repoRoot } = require('./paths');
+
+const runGit = (cwd, args) => {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return r.status === 0 ? r.stdout.trim() : null;
+};
+function shellName(env) {
+  const value = `${env.SHELL || ''} ${env.ComSpec || ''} ${env.PSModulePath || ''}`.toLowerCase();
+  if (value.includes('zsh')) return 'zsh';
+  if (value.includes('bash')) return 'bash';
+  if (value.includes('powershell') || env.PSModulePath) return 'pwsh';
+  if (value.includes('cmd.exe')) return 'cmd';
+  return 'unknown';
+}
+function hostName(env, host) {
+  if (host) return host;
+  if (env.CLAUDECODE === '1') return 'claude-code';
+  if (Object.keys(env).some(k => k.startsWith('CODEX_'))) return 'codex';
+  if (Object.keys(env).some(k => k.startsWith('OPENCODE'))) return 'opencode';
+  if (Object.keys(env).some(k => k.startsWith('ANTIGRAVITY') || k.startsWith('AGY'))) return 'agy';
+  return 'unknown';
+}
+function filesAt(root) {
+  const files = new Set();
+  for (const name of ['package.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock', 'pyproject.toml', 'pytest.ini', 'Cargo.toml', 'go.mod']) {
+    if (fs.existsSync(path.join(root, name))) files.add(name);
+  }
+  return files;
+}
+function pkgInfo(root, files) {
+  let pkg = null;
+  if (files.has('package.json')) {
+    try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch {}
+  }
+  if (pkg?.scripts?.test) {
+    const manager = files.has('pnpm-lock.yaml') ? 'pnpm' : files.has('yarn.lock') ? 'yarn' : (files.has('bun.lockb') || files.has('bun.lock')) ? 'bun' : 'npm';
+    return { pkg_manager: manager, test_cmd: `${manager} test` };
+  }
+  if (files.has('pyproject.toml') || files.has('pytest.ini')) return { pkg_manager: 'pip', test_cmd: 'pytest' };
+  if (files.has('Cargo.toml')) return { pkg_manager: 'cargo', test_cmd: 'cargo test' };
+  if (files.has('go.mod')) return { pkg_manager: 'go', test_cmd: 'go test ./...' };
+  return { pkg_manager: null, test_cmd: null };
+}
+function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
+  const root = repoRoot(cwd);
+  const absCwd = path.resolve(cwd);
+  const node = process.version.replace(/^v/, '');
+  const osName = process.platform;
+  const shell = shellName(env);
+  const hostId = hostName(env, host);
+  const gitDir = root && runGit(cwd, ['rev-parse', '--git-dir']);
+  const commonDir = root && runGit(cwd, ['rev-parse', '--git-common-dir']);
+  const worktree = !root ? 'none' : path.resolve(cwd, gitDir || '') !== path.resolve(cwd, commonDir || '') ? 'linked' : 'main';
+  let repo_name = null;
+  if (root) {
+    const remote = runGit(cwd, ['config', '--get', 'remote.origin.url']);
+    if (remote) repo_name = remote.replace(/[?#].*$/, '').split(/[/:\\]/).pop().replace(/\.git$/i, '') || null;
+    if (!repo_name) repo_name = path.basename(root) || null;
+  }
+  const key = crypto.createHash('sha256').update([osName, shell, hostId, root, worktree, node].join('\0')).digest('hex').slice(0, 16);
+  const fingerprint = { os: osName, shell, host: hostId, repo_root: root, repo_name, worktree, cwd_rel: root ? (path.relative(root, absCwd) || '.') : '.', pkg_manager: null, test_cmd: null, node, key };
+  if (!root) return fingerprint;
+
+  const home = harnessHome(env);
+  const cacheFile = path.join(home, 'cache', `sense-${key}.json`);
+  const files = filesAt(root);
+  const signature = {};
+  for (const name of files) signature[name] = fs.statSync(path.join(root, name)).mtimeMs;
+  const headPath = runGit(cwd, ['rev-parse', '--git-path', 'HEAD']);
+  if (headPath) {
+    const absoluteHead = path.isAbsolute(headPath) ? headPath : path.resolve(cwd, headPath);
+    try { signature['git:HEAD'] = fs.statSync(absoluteHead).mtimeMs; } catch {}
+  }
+  try {
+    const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+    if (JSON.stringify(cached.signature) === JSON.stringify(signature)) {
+      fingerprint.pkg_manager = cached.pkg_manager;
+      fingerprint.test_cmd = cached.test_cmd;
+      return fingerprint;
+    }
+  } catch {}
+  const info = pkgInfo(root, files);
+  fingerprint.pkg_manager = info.pkg_manager;
+  fingerprint.test_cmd = info.test_cmd;
+  fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
+  fs.writeFileSync(cacheFile, JSON.stringify({ signature, ...info }));
+  return fingerprint;
+}
+function summary(fp, exps = []) {
+  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${fp.test_cmd || 'none'}`];
+  if (exps.length) lines.push(`${exps.length} experience${exps.length === 1 ? '' : 's'} available`);
+  return lines.join('\n').slice(0, 600);
+}
+
+module.exports = { sense, summary };
