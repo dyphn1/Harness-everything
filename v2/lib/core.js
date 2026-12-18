@@ -62,6 +62,20 @@ function handle(event) {
     saveSensed();
     return { context, stopReason: null };
   }
+  if (hook === 'prompt') {
+    const entries = exps.filter(entry => {
+      const a = entry.address;
+      if (!a.phase?.includes('pre-action') || typeof a.command !== 'string') return false;
+      const constraints = { ...a, phase: ['prompt'] };
+      delete constraints.action; delete constraints.path; delete constraints.content;
+      delete constraints.command_not; delete constraints.content_not;
+      const promptEntry = { ...entry, address: constraints };
+      return match([promptEntry], { phase: 'prompt', command: event.command || '', fp }).length > 0;
+    }).slice(0, 3);
+    const context = render(entries) || null;
+    if (context) deliver('prompt', entries.map(e => e.id), 'additionalContext');
+    return { context, stopReason: null };
+  }
   if (hook === 'post-action') {
     if (event.interrupted) return { context: null, stopReason: null };
     if (event.failed) {

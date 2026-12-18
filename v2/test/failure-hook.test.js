@@ -75,3 +75,27 @@ test('successful post tool stays silent and Stop keeps Slice 1 witness behavior'
   assert.deepEqual(f.lines('failures.jsonl'), []);
   assert.equal(f.run({ ...f.common, hook_event_name: 'Stop' }).stdout, '');
 });
+
+// S3-FIX class C (prompt-time delivery) and D (no redraft for an approved fingerprint), driven through the real hook.
+test('UserPromptSubmit delivers an entry whose command address appears in the prompt, and only that entry (C)', t => {
+  const migrate = { id: 'migrate-env', scope: 'repo', status: 'active', address: { phase: ['pre-action'], action: ['Bash', 'PowerShell'], command: '\\bnode\\b.*\\bmigrate\\.js\\b' }, text: 'migrate.js needs --env local.', witness: 'node bin/migrate.js x --env local exits 0', source: 'test' };
+  const f = fixture(t, migrate);
+  const hit = f.run({ ...f.common, hook_event_name: 'UserPromptSubmit', prompt: 'Run the migration named t08 with node bin/migrate.js.' });
+  assert.match(JSON.parse(hit.stdout).hookSpecificOutput.additionalContext, /--env local/);
+  assert.ok(f.lines('deliveries.jsonl').some(d => d.phase === 'prompt' && d.exp_ids.includes('migrate-env')));
+  const miss = f.run({ ...f.common, hook_event_name: 'UserPromptSubmit', prompt: 'Generate the report named t07 with node bin/report.js.' });
+  assert.equal(miss.stdout, '');
+});
+
+test('a failure whose fingerprint is already an approved experience is recorded but not drafted again (D)', t => {
+  const f = fixture(t);
+  failed(f, 'commit rejected: subject must be lower-case [subject-case]');
+  const draftDir = path.join(f.repo, '.harness/drafts'); const [name] = fs.readdirSync(draftDir);
+  const draft = JSON.parse(fs.readFileSync(path.join(draftDir, name), 'utf8'));
+  const expDir = path.join(f.repo, '.harness/experiences'); fs.mkdirSync(expDir, { recursive: true });
+  fs.writeFileSync(path.join(expDir, name), JSON.stringify({ ...draft, status: 'active', text: 'Use a lower-case subject.', witness: 'git commit exits 0' }));
+  fs.rmSync(path.join(draftDir, name));
+  failed(f, 'commit rejected: subject must be lower-case [subject-case]');
+  assert.deepEqual(fs.existsSync(draftDir) ? fs.readdirSync(draftDir) : [], []);
+  assert.equal(f.lines('failures.jsonl').length, 2);
+});

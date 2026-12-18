@@ -58,6 +58,18 @@ test('denoise normalizes ANSI, quoting, paths, hashes, UUIDs, and numbers', () =
   assert.match(failure.denoise('Error at src/file.js:12:4'), /:<n>/);
 });
 
+test('S3-FIX A/B: tagged diagnostics beat npm banners; node scripts and final compound segments classify precisely', () => {
+  const fp = failure.fingerprint({ action: 'Bash', cmd: 'npm test', exitCode: 1, error: '> pkg@1 test\n> node bin/test.js\n[ci-env] missing tool' });
+  assert.equal(fp.skeleton, '[ci-env] missing tool');
+  const migrate = failure.fingerprint({ action: 'Bash', cmd: 'node bin/migrate.js t04', error: 'Error: failed' });
+  const report = failure.fingerprint({ action: 'Bash', cmd: 'node bin/report.js t03', error: 'Error: failed' });
+  assert.notEqual(migrate.fingerprint_id, report.fingerprint_id);
+  const addr = failure.proposeAddress({ action: 'Bash', cmd: 'node bin/migrate.js t04', error: 'Error: failed' }, {}, migrate).address;
+  assert.match('Run the migration named t08 with node bin/migrate.js.', new RegExp(addr.command));
+  assert.doesNotMatch('node bin/report.js t03', new RegExp(addr.command));
+  assert.equal(failure.fingerprint({ action: 'Bash', cmd: 'ls reports && node bin/report.js t03', error: 'Error: failed' }).action_class, 'Bash:node-report');
+});
+
 test('capture dedupes records, preserves edited draft text, stays silent, and does not alter treeHash', () => {
   const { cwd, env } = fixture();
   const before = witness.treeHash(cwd);

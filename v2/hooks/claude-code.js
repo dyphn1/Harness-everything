@@ -13,6 +13,7 @@ function main() {
     let hook;
     let action;
     if (name === 'SessionStart') hook = 'session-start';
+    else if (name === 'UserPromptSubmit') hook = 'prompt';
     else if (name === 'PreToolUse') hook = 'pre-action';
     else if (name === 'PostToolUse' || name === 'PostToolUseFailure') hook = 'post-action';
     else if (name === 'Stop') hook = 'stop';
@@ -25,6 +26,7 @@ function main() {
     const result = core.handle({
       host: 'claude-code', hook, session: input.session_id, cwd: input.cwd, action,
       command: toolInput.command,
+      command: hook === 'prompt' ? input.prompt : toolInput.command,
       path: toolInput.file_path ? path.resolve(input.cwd, toolInput.file_path) : undefined,
       content: toolInput.new_string ?? toolInput.content ?? edits,
       failed: name === 'PostToolUseFailure',

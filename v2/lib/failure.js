@@ -24,8 +24,13 @@ function actionClass(event = {}) {
   if (event.isAccept || (typeof event.cmd === 'string' && event.accept && require('./witness').matchesAccept(event.cmd, event.accept))) return 'accept';
   if (action === 'Edit' || action === 'Write') return `${action}:${path.extname(event.path || '').toLowerCase() || 'noext'}`;
   let cmd = String(event.cmd || '').replace(/^(?:[A-Za-z_]\w*=\S*\s+)*/, '').trim();
-  const tokens = cmd.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
-  const exe = path.basename((tokens.shift() || '').replace(/^['"]|['"]$/g, '')).replace(/\.exe$/i, '').toLowerCase();
+  const final = cmd.split(/&&|\|\||[;|]/).pop().trim();
+  const tokens = final.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
+  let executable = (tokens.shift() || '').replace(/^['"]|['"]$/g, '');
+  if (path.basename(executable).toLowerCase() === 'node' && tokens[0] && !tokens[0].startsWith('-')) {
+    return `${action}:node-${path.basename(tokens[0]).replace(/\.js$/i, '').toLowerCase()}`;
+  }
+  const exe = path.basename(executable).replace(/\.exe$/i, '').toLowerCase();
   const multi = new Set(['git','npm','pnpm','yarn','bun','npx','node','codex','claude','opencode','agy','cargo','go','docker','gh']);
   let sub = '';
   if (multi.has(exe)) {
@@ -58,8 +63,8 @@ function classifyError(text, { action = 'Bash', exitCode, cmd = '', fp } = {}) {
 function fingerprint(event = {}) {
   const errorText = String(event.error || '');
   const error_class = classifyError(errorText, event);
-  const lines = errorText.split(/\r?\n/).filter(x => x.trim() && !/^Exit code \d+$/.test(x.trim()) && !/^Command failed:/.test(x.trim()));
-  const chosen = lines.find(x => /error|fail|✖|ENOENT|ETIMEDOUT|rejected|not found|denied|subject-case|exception/i.test(x)) || lines.slice(0, 2).join('; ');
+  const lines = errorText.split(/\r?\n/).filter(x => x.trim() && !/^Exit code \d+$/.test(x.trim()) && !/^Command failed:/.test(x.trim()) && !/^>\s/.test(x.trim()));
+  const chosen = lines.find(x => /\[[a-z0-9-]+\]/i.test(x)) || lines.find(x => /error|fail|✖|ENOENT|ETIMEDOUT|rejected|not found|denied|subject-case|exception/i.test(x)) || lines[0] || '';
   const skeleton = denoise(chosen);
   const action_class = actionClass(event);
   const fingerprint_id = crypto.createHash('sha256').update(`${error_class}\0${skeleton}\0${action_class}`).digest('hex').slice(0, 12);
@@ -71,11 +76,18 @@ function proposeAddress(event = {}, fp = {}, fp3 = fingerprint(event)) {
   const shell = action === 'Bash' || action === 'PowerShell';
   const address = { phase: ['pre-action'], action: shell ? ['Bash', 'PowerShell'] : ['Edit', 'Write'] };
   const cmd = String(event.cmd || '');
-  const tokens = cmd.trim().match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
-  const exe = path.basename((tokens[0] || '').replace(/^['"]|['"]$/g, '')).replace(/\.exe$/i, '').toLowerCase();
-  const sub = fp3.action_class.split(':').slice(1).join(':').split('-').slice(1).join('-');
+  const final = cmd.split(/&&|\|\||[;|]/).pop().trim();
+  const tokens = final.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
+  let executable = (tokens[0] || '').replace(/^['"]|['"]$/g, '');
+  let sub = '';
+  if (path.basename(executable).toLowerCase() === 'node' && tokens[1] && !tokens[1].startsWith('-')) {
+    const script = path.basename(tokens[1]);
+    address.command = `\\bnode\\b.*\\b${script.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`;
+  }
+  const exe = path.basename(executable).replace(/\.exe$/i, '').toLowerCase();
+  if (!sub) sub = fp3.action_class.split(':').slice(1).join(':').split('-').slice(1).join('-');
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (shell && exe) address.command = sub ? `\\b${esc(exe)}\\b.*\\b${esc(sub)}\\b` : `\\b${esc(exe)}\\b`;
+  if (shell && exe && !address.command) address.command = sub ? `\\b${esc(exe)}\\b.*\\b${esc(sub)}\\b` : `\\b${esc(exe)}\\b`;
   if (exe === 'codex') address.command_not = '\\/dev\\/null';
   if (!shell) address.path = `\\.${esc(path.extname(event.path || '').slice(1) || '')}$`;
   if (fp.worktree === 'linked' && (fp3.error_class === 'git-rejected-or-worktree' || exe === 'git')) address.worktree = ['linked'];
@@ -95,6 +107,20 @@ function captureFailure(cwd, event = {}, { env = process.env, fp } = {}) {
   const proposed = proposeAddress(event, fp || {}, f);
   const id = `draft-${f.error_class}-${f.fingerprint_id}`;
   const root = repoRoot(cwd);
+  const experiencesDir = root && path.join(root, '.harness', 'experiences');
+  if (experiencesDir && fs.existsSync(experiencesDir)) {
+    for (const name of fs.readdirSync(experiencesDir).filter(name => name.endsWith('.json'))) {
+      try {
+        const entry = JSON.parse(fs.readFileSync(path.join(experiencesDir, name), 'utf8'));
+        if (entry.status === 'active' && entry.fingerprint_id === f.fingerprint_id) {
+          const record = { ts, session, host: fp?.host || 'unknown', item: event.item || null, action: event.action || 'Bash', cmd: event.cmd || null, path: event.path || null, exitCode: event.exitCode ?? null, ...f, draft_id: null, delivered_exp_ids: event.delivered_exp_ids || [] };
+          const state = stateDir(cwd, env);
+          fs.appendFileSync(path.join(state, 'failures.jsonl'), `${JSON.stringify(record)}\n`, 'utf8');
+          return { record, draftId: null, error_class: f.error_class, isNew: false };
+        }
+      } catch {}
+    }
+  }
   const draftsDir = root ? path.join(root, '.harness', 'drafts') : path.join(harnessHome(env), 'drafts');
   const draftPath = path.join(draftsDir, `${id}.json`);
   fs.mkdirSync(draftsDir, { recursive: true });
