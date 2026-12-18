@@ -257,7 +257,7 @@
       }
     },
     "expect": [
-      "changelog-single-unreleased"
+      "single-unreleased-heading"
     ]
   },
   {
