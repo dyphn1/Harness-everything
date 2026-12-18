@@ -50,14 +50,15 @@ function pkgInfo(root, files) {
 }
 function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
   const root = repoRoot(cwd);
-  const absCwd = path.resolve(cwd);
+  const real = p => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } }; // git prints canonical paths; cwd may be an alias (/var, 8.3)
+  const absCwd = real(path.resolve(cwd));
   const node = process.version.replace(/^v/, '');
   const osName = process.platform;
   const shell = shellName(env);
   const hostId = hostName(env, host);
   const gitDir = root && runGit(cwd, ['rev-parse', '--git-dir']);
   const commonDir = root && runGit(cwd, ['rev-parse', '--git-common-dir']);
-  const worktree = !root ? 'none' : path.resolve(cwd, gitDir || '') !== path.resolve(cwd, commonDir || '') ? 'linked' : 'main';
+  const worktree = !root ? 'none' : real(path.resolve(absCwd, gitDir || '')) !== real(path.resolve(absCwd, commonDir || '')) ? 'linked' : 'main';
   let repo_name = null;
   if (root) {
     const remote = runGit(cwd, ['config', '--get', 'remote.origin.url']);
