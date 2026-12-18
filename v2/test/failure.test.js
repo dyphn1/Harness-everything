@@ -1,0 +1,80 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const failure = require('../lib/failure');
+const experience = require('../lib/experience');
+const witness = require('../lib/witness');
+const { stateDir } = require('../lib/paths');
+
+function fixture(repo = true) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-failure-'));
+  const env = { ...process.env, HARNESS_HOME: path.join(home, 'home') };
+  fs.mkdirSync(env.HARNESS_HOME, { recursive: true });
+  const cwd = path.join(home, 'work'); fs.mkdirSync(cwd);
+  if (repo) {
+    spawnSync('git', ['init', cwd], { encoding: 'utf8' });
+    fs.writeFileSync(path.join(cwd, '.gitignore'), '.harness/drafts/\n');
+    spawnSync('git', ['-C', cwd, 'add', '.gitignore']);
+    spawnSync('git', ['-C', cwd, '-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '-m', 'init'], { encoding: 'utf8' });
+  }
+  return { home, env, cwd };
+}
+
+const cases = [
+  { cmd: 'git commit -m "feat(v2): Add Slice 3 spec"', error: 'Exit code 1\n✖   subject must not be sentence-case, start-case, pascal-case, upper-case [subject-case]', exitCode: 1, fp: { os:'darwin', worktree:'main', host:'claude-code' }, klass:'git-hook-or-lint', action:'Bash:git-commit' },
+  { cmd: 'git -C /Users/dev/repo push origin feat/s3', error: '! [rejected] feat/s3 -> feat/s3 (non-fast-forward)\nerror: failed to push some refs', exitCode: 1, fp: { os:'darwin', worktree:'linked', host:'claude-code' }, klass:'git-rejected-or-worktree', action:'Bash:git-push' },
+  { cmd: 'node --test v2/test/cli.test.js', error: 'Error: spawnSync npm ENOENT', exitCode: 1, fp: { os:'win32', worktree:'main', host:'claude-code' }, klass:'command-not-found', action:'PowerShell:node-test', tool:'PowerShell' },
+  { cmd: 'codex exec "review file"', error: 'Command timed out after 120000ms (ETIMEDOUT)', exitCode: 124, fp: { os:'darwin', worktree:'main', host:'claude-code' }, klass:'timeout-or-hang', action:'Bash:codex-exec' },
+];
+
+test('four worked incidents fingerprint, propose a valid matching address, and reject near misses', () => {
+  for (const [i, row] of cases.entries()) {
+    const event = { ...row, action: row.tool || 'Bash' };
+    const fp3 = failure.fingerprint(event);
+    assert.equal(fp3.error_class, row.klass);
+    assert.equal(fp3.action_class, row.action);
+    assert.ok(fp3.skeleton.length <= 160);
+    const proposed = failure.proposeAddress(event, row.fp, fp3);
+    const draft = { id:'example-draft', scope:proposed.scope, status:'draft', address:proposed.address, text:'TODO', witness:'', source:'test' };
+    assert.deepEqual(experience.validate(draft), []);
+    const good = experience.match([draft], { phase:'pre-action', action:event.action, command:event.cmd, path:event.path, fp:row.fp });
+    assert.equal(good.length, 1);
+    const badCommand = i === 1 ? 'git status' : i === 3 ? 'codex exec "review file" < /dev/null' : null;
+    if (badCommand) assert.equal(experience.match([draft], { phase:'pre-action', action:event.action, command:badCommand, fp:row.fp }).length, 0);
+  }
+  const push = failure.proposeAddress(cases[1], cases[1].fp);
+  const entry = {id:'x',scope:'repo',status:'draft',address:push.address,text:'x',witness:'',source:'x'};
+  assert.equal(experience.match([entry], {phase:'pre-action',action:'Bash',command:'git status',fp:cases[1].fp}).length, 0);
+  assert.equal(experience.match([entry], {phase:'pre-action',action:'Bash',command:'git push origin branch',fp:{ ...cases[1].fp, worktree:'main' }}).length, 0);
+});
+
+test('denoise normalizes ANSI, quoting, paths, hashes, UUIDs, and numbers', () => {
+  assert.equal(failure.denoise('\x1b[31mERROR\x1b[0m "/Users/a/b.js" C:\\work\\x.js ./src/x 123 0xdeadbeef 12345678-1234-1234-1234-123456789abc'), 'error "<str>" <path><path> <n> <hex> <hex>');
+  assert.match(failure.denoise('Error at src/file.js:12:4'), /:<n>/);
+});
+
+test('capture dedupes records, preserves edited draft text, stays silent, and does not alter treeHash', () => {
+  const { cwd, env } = fixture();
+  const before = witness.treeHash(cwd);
+  const a = failure.captureFailure(cwd, { ...cases[0], action:'Bash', session:'s', ts:'2026-12-19T00:00:00Z' }, { env, fp:cases[0].fp });
+  const file = path.join(cwd, '.harness', 'drafts', `${a.draftId}.json`);
+  const draft = JSON.parse(fs.readFileSync(file, 'utf8')); draft.text = 'human edit'; fs.writeFileSync(file, JSON.stringify(draft));
+  const b = failure.captureFailure(cwd, { ...cases[0], action:'Bash', session:'s', ts:'2026-12-19T00:00:01Z' }, { env, fp:cases[0].fp });
+  const updated = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(a.draftId, b.draftId); assert.equal(updated.occurrences, 2); assert.equal(updated.samples.length, 2); assert.equal(updated.text, 'human edit');
+  assert.equal(fs.readFileSync(path.join(stateDir(cwd, env), 'failures.jsonl'), 'utf8').trim().split(/\r?\n/).length, 2);
+  assert.equal(witness.treeHash(cwd), before);
+});
+
+test('interrupted failures are ignored and out-of-repo drafts use HARNESS_HOME', () => {
+  const { cwd, env } = fixture(false);
+  assert.equal(failure.captureFailure(cwd, { cmd:'npm test', action:'Bash', exitCode:130, interrupted:true, error:'cancelled' }, { env }), null);
+  assert.equal(fs.existsSync(path.join(env.HARNESS_HOME, 'state', 'no-repo', 'failures.jsonl')), false);
+  const captured = failure.captureFailure(cwd, { cmd:'npm test', action:'Bash', exitCode:1, error:'AssertionError: failed' }, { env });
+  assert.ok(fs.existsSync(path.join(env.HARNESS_HOME, 'drafts', `${captured.draftId}.json`)));
+});

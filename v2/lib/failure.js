@@ -1,0 +1,126 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { harnessHome, repoRoot, stateDir } = require('./paths');
+const experience = require('./experience');
+
+function denoise(text) {
+  return String(text || '')
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
+    .replace(/"(?:\\.|[^"\\]){1,200}"/g, '"<STR>"').replace(/'(?:\\.|[^'\\]){1,200}'/g, "'<STR>'")
+    .replace(/[A-Za-z]:\\(?:[\w. ()-]+\\)*[\w. ()-]+/g, '<PATH>')
+    .replace(/\.\.?\/[\w./@-]+/g, '<PATH>')
+    .replace(/(?<![\w./])\/[\w.@-]+(?:\/[\w.@-]+)+/g, '<PATH>')
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '<HEX>')
+    .replace(/\b0x[0-9a-f]+\b/gi, '<HEX>').replace(/\b[0-9a-f]{7,40}\b/gi, '<HEX>')
+    .replace(/:\d+(?::\d+)?/g, ':<N>').replace(/\b\d+(?:\.\d+)?(?:ms|s|kb|mb|b)?\b/gi, '<N>')
+    .replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 160);
+}
+
+function actionClass(event = {}) {
+  const action = event.action || 'Bash';
+  if (event.isAccept || (typeof event.cmd === 'string' && event.accept && require('./witness').matchesAccept(event.cmd, event.accept))) return 'accept';
+  if (action === 'Edit' || action === 'Write') return `${action}:${path.extname(event.path || '').toLowerCase() || 'noext'}`;
+  let cmd = String(event.cmd || '').replace(/^(?:[A-Za-z_]\w*=\S*\s+)*/, '').trim();
+  const tokens = cmd.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
+  const exe = path.basename((tokens.shift() || '').replace(/^['"]|['"]$/g, '')).replace(/\.exe$/i, '').toLowerCase();
+  const multi = new Set(['git','npm','pnpm','yarn','bun','npx','node','codex','claude','opencode','agy','cargo','go','docker','gh']);
+  let sub = '';
+  if (multi.has(exe)) {
+    if (exe === 'node' && tokens.some(token => token === '--test')) sub = 'test';
+    for (let i = 0; i < tokens.length; i++) {
+      if (sub) break;
+      const token = tokens[i].replace(/^['"]|['"]$/g, '');
+      if ((exe === 'git' && token === '-C') || /^-[^-]/.test(token) && ['-f'].includes(token)) { i++; continue; }
+      if (token.startsWith('-')) continue;
+      sub = token.toLowerCase().replace(/[^a-z0-9-].*$/, ''); break;
+    }
+  }
+  return `${action}:${exe || 'unknown'}${sub ? `-${sub}` : ''}`;
+}
+
+function classifyError(text, { action = 'Bash', exitCode, cmd = '', fp } = {}) {
+  const s = String(text || '');
+  if (/\b(ETIMEDOUT|timed?\s*out|hang|hung|deadline exceeded|SIGKILL|SIGTERM)\b/i.test(s) || exitCode === 124) return 'timeout-or-hang';
+  if (/\b(ENOENT|command not found|not recognized as an internal or external command|is not recognized as the name of a cmdlet|No such file or directory)\b/i.test(s) || exitCode === 127) return 'command-not-found';
+  if (/\b(EACCES|EPERM|Permission denied|Access is denied|Operation not permitted)\b/i.test(s) || exitCode === 126) return 'permission-denied';
+  if (/\b(commitlint|husky|pre-commit|commit-msg|subject-case|header-max-length|eslint|prettier)\b/i.test(s)) return 'git-hook-or-lint';
+  if (/\b(non-fast-forward|failed to push some refs|already checked out|not a git repository|worktree|rejected\s+.*->)\b/i.test(s)) return 'git-rejected-or-worktree';
+  if (action === 'Edit' && /\b(not found in file|no match|multiple matches|old_string|unique)\b/i.test(s)) return 'edit-match-failed';
+  if (/\b(SyntaxError|TypeError|ReferenceError|ParseError|TS\d{4}|cannot find module|ERR_MODULE_NOT_FOUND)\b/i.test(s)) return 'syntax-or-type-error';
+  if (/\b(AssertionError|not ok \d+|Expected .* received|failed \d+ test|✖|FAIL\b)/i.test(s) || (require('./witness').isTestCommand(cmd, fp) && exitCode !== 0)) return 'test-assertion-failed';
+  if ((action === 'Bash' || action === 'PowerShell') && exitCode !== 0) return 'exit-nonzero';
+  return 'tool-failure';
+}
+
+function fingerprint(event = {}) {
+  const errorText = String(event.error || '');
+  const error_class = classifyError(errorText, event);
+  const lines = errorText.split(/\r?\n/).filter(x => x.trim() && !/^Exit code \d+$/.test(x.trim()) && !/^Command failed:/.test(x.trim()));
+  const chosen = lines.find(x => /error|fail|✖|ENOENT|ETIMEDOUT|rejected|not found|denied|subject-case|exception/i.test(x)) || lines.slice(0, 2).join('; ');
+  const skeleton = denoise(chosen);
+  const action_class = actionClass(event);
+  const fingerprint_id = crypto.createHash('sha256').update(`${error_class}\0${skeleton}\0${action_class}`).digest('hex').slice(0, 12);
+  return { error_class, skeleton, action_class, fingerprint_id };
+}
+
+function proposeAddress(event = {}, fp = {}, fp3 = fingerprint(event)) {
+  const action = event.action || 'Bash';
+  const shell = action === 'Bash' || action === 'PowerShell';
+  const address = { phase: ['pre-action'], action: shell ? ['Bash', 'PowerShell'] : ['Edit', 'Write'] };
+  const cmd = String(event.cmd || '');
+  const tokens = cmd.trim().match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
+  const exe = path.basename((tokens[0] || '').replace(/^['"]|['"]$/g, '')).replace(/\.exe$/i, '').toLowerCase();
+  const sub = fp3.action_class.split(':').slice(1).join(':').split('-').slice(1).join('-');
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (shell && exe) address.command = sub ? `\\b${esc(exe)}\\b.*\\b${esc(sub)}\\b` : `\\b${esc(exe)}\\b`;
+  if (exe === 'codex') address.command_not = '\\/dev\\/null';
+  if (!shell) address.path = `\\.${esc(path.extname(event.path || '').slice(1) || '')}$`;
+  if (fp.worktree === 'linked' && (fp3.error_class === 'git-rejected-or-worktree' || exe === 'git')) address.worktree = ['linked'];
+  const errorText = String(event.error || '');
+  if (fp.os === 'win32' && (fp3.error_class === 'command-not-found' || /\.cmd|spawn|ENOENT|EPERM|realpath/i.test(errorText))) address.os = ['win32'];
+  if (fp.host && fp.host !== 'unknown' && ['codex','claude','opencode','agy'].includes(exe)) address.host = [fp.host];
+  const repoSpecificPath = Boolean(address.path);
+  const scoped = address.os || address.host;
+  return { address, scope: scoped && !repoSpecificPath ? 'machine' : 'repo' };
+}
+
+function captureFailure(cwd, event = {}, { env = process.env, fp } = {}) {
+  if (event.interrupted === true || (event.exitCode === 130 && !/timeout|timed?\s*out|ETIMEDOUT/i.test(String(event.error || '')))) return null;
+  const f = fingerprint(event);
+  const ts = event.ts || new Date().toISOString();
+  const session = event.session || env.HARNESS_SESSION_ID || 'unknown';
+  const proposed = proposeAddress(event, fp || {}, f);
+  const id = `draft-${f.error_class}-${f.fingerprint_id}`;
+  const root = repoRoot(cwd);
+  const draftsDir = root ? path.join(root, '.harness', 'drafts') : path.join(harnessHome(env), 'drafts');
+  const draftPath = path.join(draftsDir, `${id}.json`);
+  fs.mkdirSync(draftsDir, { recursive: true });
+  let draft;
+  let isNew = !fs.existsSync(draftPath);
+  if (isNew) {
+    draft = { id, scope: proposed.scope, status: 'draft', address: proposed.address,
+      text: `TODO: ${f.error_class} on ${f.action_class} — ${f.skeleton}`, witness: '',
+      witness_candidate: `${String(event.cmd || '').slice(0, 100)} exits 0`, source: `auto-draft:${f.fingerprint_id}`,
+      error_class: f.error_class, skeleton: f.skeleton, action_class: f.action_class, fingerprint_id: f.fingerprint_id,
+      occurrences: 1, first_seen: ts, last_seen: ts, samples: [] };
+  } else {
+    draft = JSON.parse(fs.readFileSync(draftPath, 'utf8'));
+    draft.occurrences = (Number(draft.occurrences) || 1) + 1;
+    draft.last_seen = ts;
+  }
+  const sample = { ts, session, exitCode: event.exitCode ?? null };
+  if (event.cmd) sample.cmd = event.cmd;
+  if (event.path) sample.path = event.path;
+  draft.samples = [...(Array.isArray(draft.samples) ? draft.samples : []), sample].slice(-5);
+  fs.writeFileSync(draftPath, `${JSON.stringify(draft, null, 2)}\n`, 'utf8');
+  const record = { ts, session, host: fp?.host || 'unknown', item: event.item || null, action: event.action || 'Bash', cmd: event.cmd || null,
+    path: event.path || null, exitCode: event.exitCode ?? null, ...f, draft_id: id, delivered_exp_ids: event.delivered_exp_ids || [] };
+  const state = stateDir(cwd, env);
+  fs.appendFileSync(path.join(state, 'failures.jsonl'), `${JSON.stringify(record)}\n`, 'utf8');
+  return { record, draftId: id, error_class: f.error_class, isNew };
+}
+
+module.exports = { denoise, classifyError, actionClass, fingerprint, proposeAddress, captureFailure };
