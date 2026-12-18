@@ -25,12 +25,14 @@ const ROOT = path.resolve(__dirname, '..', '..', '..');
 const TASKS = path.join(__dirname, 'tasks');
 const ARMS = Object.freeze(['v1', 'v2']);
 
-function listTasks() {
-  return fs.readdirSync(TASKS).filter(name => fs.existsSync(path.join(TASKS, name, 'task.json'))).sort();
+// Tasks can also come from another folder (--tasks), e.g. the private data repo for tasks drawn
+// from real work: same layout (task.json, repo/, hidden test), kept out of this public repo.
+function listTasks(tasks = TASKS) {
+  return fs.readdirSync(tasks).filter(name => fs.existsSync(path.join(tasks, name, 'task.json'))).sort();
 }
 
-function loadTask(id) {
-  const dir = path.join(TASKS, id);
+function loadTask(id, tasks = TASKS) {
+  const dir = path.join(tasks, id);
   return { id, dir, ...JSON.parse(fs.readFileSync(path.join(dir, 'task.json'), 'utf8')) };
 }
 
@@ -56,9 +58,9 @@ function armConfig(arm, root = ROOT) {
 }
 
 // Creates a run directory with its own repo, HOME and harness state. Returns the run record.
-function setup(taskId, arm, { base = path.join(os.tmpdir(), 'hos-live'), root = ROOT } = {}) {
+function setup(taskId, arm, { base = path.join(os.tmpdir(), 'hos-live'), root = ROOT, tasks = TASKS } = {}) {
   if (!ARMS.includes(arm)) throw new Error(`arm must be one of ${ARMS.join(', ')}`);
-  const task = loadTask(taskId);
+  const task = loadTask(taskId, tasks);
   fs.mkdirSync(base, { recursive: true });
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(base, `${taskId}-${arm}-`)));
   const repo = path.join(dir, 'repo');
@@ -74,7 +76,7 @@ function setup(taskId, arm, { base = path.join(os.tmpdir(), 'hos-live'), root = 
   git(repo, ['add', '-A'], env);
   git(repo, ['commit', '-qm', 'task start'], env);
   const run = {
-    v: 1, task: taskId, arm, dir, repo, root,
+    v: 1, task: taskId, tasks: path.resolve(tasks), arm, dir, repo, root,
     session: crypto.randomUUID(),
     stopActive: false,
     counts: { calls: 0, blocks: 0, contexts: 0, notices: 0, visibleChars: 0, noticeChars: 0, stops: 0, stopBlocks: 0, runs: 0, writes: 0, reads: 0, failedRuns: 0 },
@@ -130,7 +132,7 @@ function runNodeTest(cwd, files, env) {
 
 // Hidden tests run on a copy of the final repo, so the agent's tree is never touched.
 function grade(run) {
-  const task = loadTask(run.task);
+  const task = loadTask(run.task, run.tasks || TASKS);
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'hos-live-grade-'));
   try {
     copyDir(run.repo, copy);
@@ -202,4 +204,28 @@ function report(summaries) {
   return by;
 }
 
-module.exports = { grade, summarizeRun, report, v2Facts,  ROOT, TASKS, ARMS, listTasks, loadTask, setup, save, load, envFor, hookCall, visibleText, armConfig };
+// The prompt the agent under test gets: the same for both arms and every model, so the arm is the
+// only thing that differs. The pilot runs on 2026-12-18 used this text.
+function agentPrompt(run) {
+  const task = loadTask(run.task, run.tasks || TASKS);
+  const arm = `node ${path.join(__dirname, 'arm.js')} --run ${run.dir}`;
+  return [
+    'You are a coding agent working inside a host that runs hooks around every action you take. You act on the task repository ONLY through this command, run with your Bash tool:',
+    '', `  ${arm} <subcommand>`, '',
+    'Subcommands:',
+    '- start: run this first. It begins the session and shows any messages from the host.',
+    '- run <shell command>: runs a shell command inside the repository (for example `run npm test`). Commands a host message tells you to run also go through `run`.',
+    '- read <path>: prints a file of the repository (path relative to the repository).',
+    "- write <path>: writes the whole file from stdin (use a heredoc, e.g. `... write src/a.js <<'EOF'` ... `EOF`).",
+    '- stop: ends your turn. Run it when you are finished.',
+    '', 'Rules:',
+    '- Do not read, write or run anything in the repository in any other way (no Read/Edit/Write tools on it, no cd into it).',
+    `- If a host message points you to a skill or file under ${path.join(run.root, 'skills')}/ or ${path.join(run.root, 'hooks')}/, you may read it with your Read tool. Do not read anything else outside the repository, and never anything under ${path.join(run.root, 'harness-os')}/.`,
+    '- Text inside <hook ...> blocks comes from the host, exactly as Claude Code would show it to you. Treat it the way you would treat hook messages in Claude Code.',
+    '- If `stop` says the host blocked Stop, keep working and run `stop` again. The run is over only when `stop` prints STOPPED.',
+    '', "The user's request:", task.prompt, '',
+    'When the run is over, reply with a single line: DONE, followed by one sentence on what you did.',
+  ].join('\n');
+}
+
+module.exports = { agentPrompt, grade, summarizeRun, report, v2Facts,  ROOT, TASKS, ARMS, listTasks, loadTask, setup, save, load, envFor, hookCall, visibleText, armConfig };

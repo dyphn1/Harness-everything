@@ -265,3 +265,29 @@ test('hos switch: refused without the shadow bar; --pilot writes the config to t
     repo.cleanup();
   }
 });
+
+test('hos lab live: setup, prompt and grade a run from the CLI; tasks can come from another folder', () => {
+  const { spawnSync } = require('child_process');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hos-live-cli-'));
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) if (/^HARNESS_|^NODE_TEST_CONTEXT$/.test(key)) delete env[key];
+  const cli = (...args) => spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'hos.js'), 'lab', 'live', ...args], { encoding: 'utf8', env });
+  try {
+    const tasks = path.join(base, 'tasks');
+    fs.cpSync(path.join(live.TASKS, 'slugify'), path.join(tasks, 'private-slug'), { recursive: true });
+    assert.equal(cli('list', '--tasks', tasks).stdout.trim(), 'private-slug');
+    const setup = cli('setup', 'private-slug', 'v2', '--tasks', tasks, '--base', base);
+    assert.equal(setup.status, 0, setup.stderr);
+    const dir = setup.stdout.trim();
+    const prompt = cli('prompt', dir).stdout;
+    assert.match(prompt, /arm\.js --run /);
+    assert.match(prompt, /slugify\('Hello {2}World!!'\)/);
+    const graded = cli('grade', dir);
+    assert.equal(graded.status, 0, graded.stderr);
+    assert.match(graded.stdout, /success false/, 'untouched repo fails its hidden test');
+    assert.ok(fs.existsSync(path.join(dir, 'summary.json')));
+    assert.equal(JSON.parse(cli('report', dir).stdout).v2.runs, 1);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

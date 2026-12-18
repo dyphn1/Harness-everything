@@ -40,6 +40,8 @@
 //                                           by side; keeps content-free results in .git/harness-os/shadow
 //   hos shadow report                       sum the kept results and check them against the frozen
 //                                           phase 2 exit bar; exit 1 until it passes
+//   hos lab live list|setup <task> <v1|v2>|prompt <dir>|grade <dir> [--tokens n]|report <dir...>
+//                                           live lab: real agents on tasks through lab/live/arm.js
 //   hos switch [--mode shadow|advise|enforce] [--pilot] [--out file]
 //                                           build the phase 5 host config (v1 minus the hooks v2 takes
 //                                           over, plus v2 at a pinned mode); refused until the shadow
@@ -249,7 +251,37 @@ function main(argv) {
         print(summary);
         return 0;
       }
-      throw new Error('usage: hos lab <paired|redteam>');
+      if (rest[0] === 'live') {
+        // Live lab (phase 5): set up a run, print the agent's prompt, grade it, sum several.
+        // Run directories and their summaries stay wherever --base points (default: the OS temp dir).
+        const live = hos.lab.live || require('../lab/live');
+        const sub = rest[1];
+        const tasks = arg(rest, '--tasks', live.TASKS);
+        if (sub === 'list') { for (const id of live.listTasks(tasks)) process.stdout.write(`${id}\n`); return 0; }
+        if (sub === 'setup') {
+          const [task, arm] = rest.slice(2).filter(item => !item.startsWith('--'));
+          if (!task || !arm) throw new Error('usage: hos lab live setup <task> <v1|v2> [--tasks dir] [--base dir]');
+          const run = live.setup(task, arm, { tasks, ...(arg(rest, '--base') ? { base: path.resolve(arg(rest, '--base')) } : {}) });
+          process.stdout.write(`${run.dir}\n`);
+          return 0;
+        }
+        if (sub === 'prompt') { process.stdout.write(`${live.agentPrompt(live.load(path.resolve(rest[2])))}\n`); return 0; }
+        if (sub === 'grade') {
+          const dir = path.resolve(rest[2]);
+          const tokens = arg(rest, '--tokens') ? Number(arg(rest, '--tokens')) : null;
+          const summary = live.summarizeRun(live.load(dir), { tokens });
+          fs.writeFileSync(path.join(dir, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
+          process.stdout.write(`${summary.task} ${summary.arm}: success ${summary.success}, hidden ${summary.hidden.pass}/${summary.hidden.tests}, finish ${summary.finalTruth || 'none'}, stop blocks ${summary.counts.stopBlocks}, visible chars ${summary.counts.visibleChars}\n`);
+          return 0;
+        }
+        if (sub === 'report') {
+          const dirs = rest.slice(2).filter(item => !item.startsWith('--'));
+          print(live.report(dirs.map(dir => JSON.parse(fs.readFileSync(path.join(path.resolve(dir), 'summary.json'), 'utf8')))));
+          return 0;
+        }
+        throw new Error('usage: hos lab live <list|setup|prompt|grade|report>');
+      }
+      throw new Error('usage: hos lab <paired|redteam|live>');
     }
     case 'learn': {
       const dir = ledgerDir();

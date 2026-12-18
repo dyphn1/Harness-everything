@@ -9,6 +9,7 @@ The v2 design turns Harness into a self-evolving agent OS: an SOP is written onc
 This directory is the skeleton of that design. **It changes nothing by default**: no hook, skill or script in the existing runtime requires it, and `test/roadmap.test.js` fails if one starts to.
 
 - Phases, modules, entry/exit criteria and metrics: [ROADMAP.md](ROADMAP.md) (machine-readable: `phases.js`)
+- Tests that need your own machine (real sessions, other model tiers, company tasks): [LOCAL-TESTING.md](LOCAL-TESTING.md)
 - Why each design choice was made: [DECISIONS.md](DECISIONS.md)
 
 ## Layout
