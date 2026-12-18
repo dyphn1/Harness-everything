@@ -10,17 +10,20 @@ const { validate, match } = require('../lib/experience');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const EXP_DIR = path.join(REPO_ROOT, '.harness', 'experiences');
+// Machine-scope seeds (installed into ~/.harness/experiences on a real machine) are replayed here as fixtures.
+const MACHINE_DIR = path.join(__dirname, 'replay', 'machine');
 const CASES_PATH = path.join(__dirname, 'replay', 'cases.json');
 
 function loadRepoExperiences() {
-  const files = fs
-    .readdirSync(EXP_DIR)
+  const files = [EXP_DIR, MACHINE_DIR].flatMap((dir) => fs
+    .readdirSync(dir)
     .filter((f) => f.endsWith('.json'))
-    .sort();
-  return files.map((file) => {
-    const full = path.join(EXP_DIR, file);
+    .sort()
+    .map((f) => path.join(dir, f)));
+  return files.map((full) => {
+    const file = path.basename(full);
     const entry = JSON.parse(fs.readFileSync(full, 'utf8'));
-    return { file, basename: path.basename(file, '.json'), entry };
+    return { file, full, basename: path.basename(file, '.json'), entry };
   });
 }
 
@@ -49,9 +52,9 @@ describe('v2 experience replay corpus', () => {
     const loaded = loadRepoExperiences();
     assert.ok(loaded.length >= 6, `expected >= 6 repo experiences, got ${loaded.length}`);
 
-    for (const { file, basename, entry } of loaded) {
+    for (const { file, full, basename, entry } of loaded) {
       assert.equal(entry.id, basename, `${file}: id must match filename basename`);
-      assert.equal(entry.scope, 'repo', `${file}: scope must be "repo"`);
+      assert.equal(entry.scope, full.startsWith(MACHINE_DIR) ? 'machine' : 'repo', `${file}: scope must match its store`);
       assert.equal(entry.status, 'active', `${file}: status must be "active"`);
       const errs = validate(entry);
       assert.deepEqual(errs, [], `${file}: validation errors: ${errs.join('; ')}`);

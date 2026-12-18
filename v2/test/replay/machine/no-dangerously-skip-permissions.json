@@ -1,0 +1,13 @@
+{
+  "id": "no-dangerously-skip-permissions",
+  "scope": "machine",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Bash", "PowerShell"],
+    "command": "--dangerously-skip-permissions"
+  },
+  "text": "Never pass --dangerously-skip-permissions to any agent CLI. Use explicit scoped --settings allow lists and an isolated throwaway clone or worktree instead.",
+  "witness": "command omits --dangerously-skip-permissions",
+  "source": "memory:convention-agy-runners"
+}

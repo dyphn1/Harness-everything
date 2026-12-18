@@ -13,7 +13,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["commitlint-subject"]
+    "expect": [
+      "commitlint-subject"
+    ]
   },
   {
     "id": "pos-commitlint-overlength-header",
@@ -29,7 +31,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["commitlint-subject"]
+    "expect": [
+      "commitlint-subject"
+    ]
   },
   {
     "id": "pos-commitlint-merge-commit",
@@ -45,7 +49,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["commitlint-subject"]
+    "expect": [
+      "commitlint-subject"
+    ]
   },
   {
     "id": "pos-linked-worktree-push",
@@ -61,7 +67,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["linked-worktree-git-ops"]
+    "expect": [
+      "linked-worktree-git-ops"
+    ]
   },
   {
     "id": "pos-linked-worktree-commit",
@@ -77,7 +85,10 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["linked-worktree-git-ops", "commitlint-subject"]
+    "expect": [
+      "linked-worktree-git-ops",
+      "commitlint-subject"
+    ]
   },
   {
     "id": "pos-linked-worktree-push-powershell",
@@ -93,7 +104,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["linked-worktree-git-ops"]
+    "expect": [
+      "linked-worktree-git-ops"
+    ]
   },
   {
     "id": "pos-ci-spawn-npm",
@@ -110,7 +123,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["ci-test-spawn-npm"]
+    "expect": [
+      "ci-test-spawn-npm"
+    ]
   },
   {
     "id": "pos-ci-spawn-npx-v2",
@@ -127,7 +142,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["ci-test-spawn-npm"]
+    "expect": [
+      "ci-test-spawn-npm"
+    ]
   },
   {
     "id": "pos-ci-posix-sigterm",
@@ -144,7 +161,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["ci-test-posix-signals"]
+    "expect": [
+      "ci-test-posix-signals"
+    ]
   },
   {
     "id": "pos-ci-posix-sigkill-write",
@@ -161,7 +180,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["ci-test-posix-signals"]
+    "expect": [
+      "ci-test-posix-signals"
+    ]
   },
   {
     "id": "pos-ci-realpath-83",
@@ -178,7 +199,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["ci-test-windows-realpath"]
+    "expect": [
+      "ci-test-windows-realpath"
+    ]
   },
   {
     "id": "pos-ci-realpath-multiedit",
@@ -195,7 +218,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["ci-test-windows-realpath"]
+    "expect": [
+      "ci-test-windows-realpath"
+    ]
   },
   {
     "id": "pos-skill-edit-plugin-sync",
@@ -212,7 +237,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["skill-change-plugin-sync"]
+    "expect": [
+      "skill-change-plugin-sync"
+    ]
   },
   {
     "id": "pos-changelog-duplicate-unreleased",
@@ -229,7 +256,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["changelog-single-unreleased"]
+    "expect": [
+      "changelog-single-unreleased"
+    ]
   },
   {
     "id": "pos-node-options-backslash",
@@ -246,7 +275,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": ["node-options-forward-slashes"]
+    "expect": [
+      "node-options-forward-slashes"
+    ]
   },
   {
     "id": "neg-git-status-main",
@@ -482,10 +513,170 @@
     "expect": []
   },
   {
-    "id": "neg-session-start-event",
+    "id": "pos-codex-exec-open-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "codex exec -m gpt-6-luna -s workspace-write \"Read .w/p.md\" > log.txt 2>&1 &",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "one-shot-close-stdin"
+    ]
+  },
+  {
+    "id": "pos-opencode-run-open-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "opencode run -m opencode/iceman-free \"fix the bug\" > o.log",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "one-shot-close-stdin"
+    ]
+  },
+  {
+    "id": "pos-claude-p-open-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "claude -p \"review .w/packet.md\" --model haiku --permission-mode acceptEdits",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "one-shot-close-stdin"
+    ]
+  },
+  {
+    "id": "pos-agy-no-settings",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "agy -p \"Read .w/packet.md\" --model gemini-4-hydrogen-high --mode accept-edits --sandbox < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "agy-headless-permissions"
+    ]
+  },
+  {
+    "id": "pos-agy-absolute-path",
+    "source": "E-0031",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "agy -p \"Read /Users/me/repo/.w/packet.md\" --model m --settings '{\"permissions\":{\"allow\":[\"command(*)\",\"read_file(*)\"]}}' < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "agy-relative-paths-only"
+    ]
+  },
+  {
+    "id": "pos-opencode-plugin-check",
+    "source": "memory:feedback-one-shot-dispatch",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "opencode run -m x \"check that the harness plugin injects context\" < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "opencode-live-standalone"
+    ]
+  },
+  {
+    "id": "pos-dangerous-skip",
+    "source": "memory:convention-agy-runners",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "claude -p \"x\" --dangerously-skip-permissions < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "no-dangerously-skip-permissions"
+    ]
+  },
+  {
+    "id": "pos-session-start-monitor",
     "source": "E-0013",
     "event": {
       "phase": "session-start",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "session-start-monitor-cron"
+    ]
+  },
+  {
+    "id": "neg-agy-full-settings",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "agy -p \"Read .w/packet.md\" --model m --settings '{\"permissions\":{\"allow\":[\"command(*)\",\"read_file(*)\"]}}' < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-opencode-closed-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "opencode run -m x \"y\" </dev/null",
       "fp": {
         "os": "darwin",
         "host": "claude-code",
