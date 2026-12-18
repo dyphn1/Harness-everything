@@ -6,6 +6,7 @@
 const { SCHEMA_VERSION } = require('../core/enums');
 const { validate } = require('../core/schema');
 const { ContractError } = require('../core/errors');
+const { ACK_REASONS } = require('../core/facts');
 
 const KIND_FIELDS = Object.freeze({
   'run.start': ['host'],
@@ -22,6 +23,7 @@ const KIND_FIELDS = Object.freeze({
   delivery: ['delivered'],
   'gate.decision': ['gate', 'decision'],
   'run.terminal': ['terminal'],
+  ack: ['reason'],
 });
 
 function validateEvent(event) {
@@ -33,6 +35,7 @@ function validateEvent(event) {
     }
     if (event.kind === 'step.exit' && event.disposition === 'skipped' && !event.skipReason) errors.push('$: skipped step.exit requires skipReason');
     if (event.skipReason && event.disposition !== 'skipped') errors.push('$: skipReason only allowed on skipped');
+    if (event.kind === 'ack' && !ACK_REASONS.includes(event.reason)) errors.push(`$: ack reason must be one of ${ACK_REASONS.join(', ')}`);
   }
   return { ok: errors.length === 0, errors };
 }

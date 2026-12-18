@@ -14,6 +14,7 @@
 // adds a floor violation in any pair loses outright, whatever its win rate.
 
 const { replay } = require('../replay');
+const { checkPassed, provenanceFlags } = require('../core/facts');
 
 const MIN_PAIRS = 10;
 const WIN_AT = 0.6;
@@ -23,7 +24,7 @@ function verifiedLatest(events) {
   const lastWrite = events.map(event => event.kind).lastIndexOf('tool.write');
   const checks = events.slice(lastWrite + 1).filter(event => event.kind === 'tool.check');
   const newest = checks[checks.length - 1];
-  return Boolean(newest && newest.ok && newest.tree);
+  return Boolean(newest && checkPassed(newest) && newest.tree) && provenanceFlags(events).length === 0;
 }
 
 // floor counts breaches the spec let through (a skipped verification step, or a run the spec

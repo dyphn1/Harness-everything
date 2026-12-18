@@ -47,7 +47,7 @@ test('pre-push end to end: blocks unverified code, allows after a tree-bound che
     const report = runPrePush({ cwd: repo.work, stdinText: pushInput(repo), env: { HARNESS_OS_GIT_FLOOR: 'report' }, log: () => {} });
     assert.equal(report.exitCode, 0, 'report mode never blocks');
     assert.equal(report.results[0].decision, 'block', 'but still records what it would do');
-    recordCheck({ cwd: repo.work, runId: 'dev', command: process.execPath, args: ['-e', 'process.exit(0)'] });
+    recordCheck({ cwd: repo.work, runId: 'dev', allow: () => true, command: process.execPath, args: ['-e', 'process.exit(0)'] });
     const allowed = runPrePush({ cwd: repo.work, stdinText: pushInput(repo), env: {}, log: () => {} });
     assert.equal(allowed.exitCode, 0);
     repo.write('src/a.js', 'module.exports = 2;\n');

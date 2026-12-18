@@ -50,12 +50,12 @@ test('recordCheck binds a passing check to the tree it ran on; a tree-changing c
   const repo = tempRepo();
   try {
     repo.write('src/a.js', 'module.exports = 1;\n');
-    const ok = recordCheck({ cwd: repo.work, runId: 'r', command: process.execPath, args: ['-e', 'process.exit(0)'] });
+    const ok = recordCheck({ cwd: repo.work, runId: 'r', allow: () => true, command: process.execPath, args: ['-e', 'process.exit(0)'] });
     assert.equal(ok.ok, true);
     assert.equal(ok.tree, tree.workingTreeHash(repo.work));
-    const mutating = recordCheck({ cwd: repo.work, runId: 'r', command: process.execPath, args: ['-e', "require('fs').writeFileSync('gen.js','1')"] });
+    const mutating = recordCheck({ cwd: repo.work, runId: 'r', allow: () => true, command: process.execPath, args: ['-e', "require('fs').writeFileSync('gen.js','1')"] });
     assert.equal(mutating.tree, null);
-    const failing = recordCheck({ cwd: repo.work, runId: 'r', command: process.execPath, args: ['-e', 'process.exit(3)'] });
+    const failing = recordCheck({ cwd: repo.work, runId: 'r', allow: () => true, command: process.execPath, args: ['-e', 'process.exit(3)'] });
     assert.equal(failing.ok, false);
     const events = ledger.readEvents(ledger.runFile(ledger.ledgerDir(tree.gitDir(repo.work)), 'r'));
     assert.deepEqual(events.map(event => [event.kind, event.ok, Boolean(event.tree)]), [['tool.check', true, true], ['tool.check', true, false], ['tool.check', false, true]]);

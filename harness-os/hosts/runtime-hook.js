@@ -3,8 +3,9 @@
 
 // Host hook entry for the live runtime (phases 2-3). Generated host configs call:
 //   node <root>/harness-os/hosts/runtime-hook.js --host <claude-code|codex> --hook <HookEvent>
-// Off unless HARNESS_OS_RUNTIME is shadow, advise or enforce. Fail-open: any error leaves the host
-// exactly as it would be without this hook.
+// Off unless HARNESS_OS_RUNTIME is shadow, advise or enforce, or a switched host config passes
+// --mode (phase 5; a human registers that config). HARNESS_OS_RUNTIME=off always wins, as a kill
+// switch. Fail-open: any error leaves the host exactly as it would be without this hook.
 
 const fs = require('fs');
 
@@ -15,7 +16,10 @@ function arg(name, fallback) {
 
 function main() {
   const runtime = require('../runtime');
-  const mode = runtime.runtimeMode();
+  const pinned = arg('--mode', null);
+  const mode = pinned && process.env.HARNESS_OS_RUNTIME !== 'off'
+    ? runtime.runtimeMode({ HARNESS_OS_RUNTIME: pinned })
+    : runtime.runtimeMode();
   if (mode === 'off') return;
   const host = arg('--host', 'claude-code');
   const hook = arg('--hook', 'PostToolUse');

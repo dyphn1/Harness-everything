@@ -44,7 +44,8 @@
         "review.verdict",
         "delivery",
         "gate.decision",
-        "run.terminal"
+        "run.terminal",
+        "ack"
       ]
     },
     "source": {
@@ -144,6 +145,12 @@
       "type": "string",
       "pattern": "^[0-9a-f]{16}$"
     },
+    "role": {
+      "enum": [
+        "test",
+        "check-config"
+      ]
+    },
     "name": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9._-]*$"
@@ -151,6 +158,10 @@
     "check": {
       "type": "string",
       "pattern": "^[0-9a-f]{16}$"
+    },
+    "tests": {
+      "type": "integer",
+      "minimum": 0
     },
     "verdict": {
       "enum": [
@@ -165,6 +176,14 @@
     },
     "independent": {
       "type": "boolean"
+    },
+    "writerSession": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "reviewerSession": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
     },
     "gate": {
       "type": "string",

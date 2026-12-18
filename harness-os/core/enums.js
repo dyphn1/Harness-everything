@@ -24,6 +24,7 @@ const EVENT_KINDS = freeze([
   'delivery',       // a message to the model was or was not delivered by the host
   'gate.decision',  // a gate allowed or blocked
   'run.terminal',   // the run ended in a terminal state
+  'ack',            // the model acknowledged a provenance flag with a closed reason (decision 76)
 ]);
 
 // v1 open question "does exhausted become Rule-of-3" was decided: no count lock. A terminal is

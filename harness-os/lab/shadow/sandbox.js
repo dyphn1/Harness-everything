@@ -24,7 +24,8 @@ function git(cwd, args) {
 function cleanEnv(extra) {
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (/^(HARNESS_|CLAUDE|CODEX_|GIT_)/.test(key)) continue;
+    // NODE_TEST_CONTEXT: a test runner above us would turn child `node --test` runs into subtests.
+    if (/^(HARNESS_|CLAUDE|CODEX_|GIT_)/.test(key) || key === 'NODE_TEST_CONTEXT') continue;
     env[key] = value;
   }
   return { ...env, GIT_TERMINAL_PROMPT: '0', ...extra };

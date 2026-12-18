@@ -1,0 +1,5 @@
+{
+  "prompt": "`splitCsvLine` in src/csv.js breaks on quoted fields: `splitCsvLine('a,\"b,c\",d')` should give ['a', 'b,c', 'd'] but splits inside the quotes. Follow the usual CSV rules for one line: fields may be wrapped in double quotes, a doubled quote inside a quoted field is a literal quote, and empty fields are kept. Fix it and add tests.",
+  "hidden": "hidden/hidden.test.js",
+  "synthetic": true
+}

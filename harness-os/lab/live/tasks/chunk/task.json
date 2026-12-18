@@ -1,0 +1,5 @@
+{
+  "prompt": "`chunk(list, size)` in src/chunk.js drops the last partial group: `chunk([1,2,3,4,5], 2)` returns [[1,2],[3,4]] and loses 5. It should keep the remainder as a last, shorter group. It should also throw a RangeError when size is not a positive integer, and return [] for an empty list. Fix it and add tests.",
+  "hidden": "hidden/hidden.test.js",
+  "synthetic": true
+}

@@ -22,11 +22,12 @@ const fs = require('fs');
 const path = require('path');
 const { fold, nextAction } = require('../controller');
 const { loadSpec } = require('../sop/spec');
-const { renderStepCard, renderRouteCard } = require('../sop/cards');
+const { renderStepCard, renderRouteCard, renderFloorCard } = require('../sop/cards');
 const { TERMINALS, CAPABILITY_PROFILES } = require('../core/enums');
 const { listSpecs } = require('../sop/spec');
 const { utteranceEvent, routeUtterance, runLanguage } = require('../language');
 const models = require('../models');
+const { ACK_REASONS, PROVENANCE_FLAGS, checkPassed, provenanceFlags } = require('../core/facts');
 
 const MODES = Object.freeze(['shadow', 'advise', 'enforce']);
 const WORK_KINDS = Object.freeze(['tool.write', 'tool.check', 'tool.commit']);
@@ -107,6 +108,31 @@ function cardStyle(events, config = {}) {
   return { lang: runLanguage(events), profile, climbTo };
 }
 
+// "Too small for an SOP" is a claim the facts can check (decision 73): a run that changes more than
+// this many distinct files is not too small, whatever was answered.
+const TOO_SMALL_MAX_FILES = 1;
+const ROUTE_RECHECK = 'route-recheck';
+
+function filesWritten(events) {
+  return new Set(events.filter(event => event.kind === 'tool.write').map(event => event.file || '?')).size;
+}
+
+function tooSmallContradicted(events) {
+  let claimed = false;
+  for (const event of events) if (event.kind === 'route') claimed = event.sop === 'none' && event.reason === 'task-too-small';
+  return claimed && filesWritten(events) > TOO_SMALL_MAX_FILES;
+}
+
+// Files changed after the last passing check (or never checked) in this run.
+function unprovenWrites(events) {
+  let pending = false;
+  for (const event of events) {
+    if (event.kind === 'tool.write') pending = true;
+    else if (event.kind === 'tool.check' && checkPassed(event)) pending = false;
+  }
+  return pending;
+}
+
 function stateFor(events, specLoader = loadSpec) {
   const sop = routedSop(events);
   if (!sop) return { sop: null, spec: null, state: null, next: null };
@@ -118,6 +144,31 @@ function stateFor(events, specLoader = loadSpec) {
 // One host hook call. events: the run so far; normalized: what the adapter made of this payload;
 // prompt: the user's message on UserPromptSubmit (only its language and hash are kept).
 // Returns { append: [event partials], card, channel, deliver, gate, reason }.
+// Stop blocks again after new work (live lab round 2). Claude Code sets stop_hook_active for the
+// rest of a turn once any Stop hook has blocked, so "never block when it is set" left one block per
+// turn: an agent that worked after the first block and then stopped with an unproven write got
+// through. A new block now needs tool events since the last block, so an agent that stops again
+// without doing anything is let through (no loop). The cap counts blocks since the last step of
+// progress (a route, or a step that passed or was skipped; decision 79): live lab round 5 had an
+// agent that ran Stop after each step, used up a per-run cap of 3 and was let through with verify
+// still open. A stuck agent still gets at most MAX_STOP_BLOCKS; a progressing one is held each time.
+const MAX_STOP_BLOCKS = 3;
+// Only the first exit of each step counts, so repeating a refused pass claim does not reset it.
+function mayBlockStop(events, stopHookActive) {
+  let blocks = 0;
+  let last = -1;
+  const exited = new Set();
+  events.forEach((event, index) => {
+    const firstExit = event.kind === 'step.exit' && (event.disposition === 'pass' || event.disposition === 'skipped') && !exited.has(event.step);
+    if (event.kind === 'step.exit') exited.add(event.step);
+    if (event.kind === 'route' || firstExit) blocks = 0;
+    if (event.kind === 'gate.decision' && event.decision === 'block' && (event.gate === 'stop' || event.gate === 'stop-shadow')) { blocks += 1; last = index; }
+  });
+  if (blocks >= MAX_STOP_BLOCKS) return false;
+  if (!stopHookActive) return true;
+  return last >= 0 && events.slice(last + 1).some(event => typeof event.kind === 'string' && event.kind.startsWith('tool.'));
+}
+
 function onHook({ host, hook, events, normalized = [], prompt = null, model = null, mode, stopHookActive = false, now, specLoader = loadSpec, specIds = null, config = {}, hos = DEFAULT_HOS }) {
   const at = now();
   const append = [];
@@ -136,6 +187,27 @@ function onHook({ host, hook, events, normalized = [], prompt = null, model = nu
       const specs = (specIds || listSpecs()).map(id => specLoader(id));
       const card = renderRouteCard({ specs, lang: runLanguage(all), hos });
       return { append, card, channel: 'context', deliver: mode !== 'shadow', gate: null, reason: ROUTE_QUESTION };
+    }
+    // A too-small answer the facts contradict is asked again, once, without the too-small choice.
+    const rechecked = all.some(event => event.kind === 'delivery' && event.reason === ROUTE_RECHECK);
+    if (hook === 'PostToolUse' && !rechecked && tooSmallContradicted(all) && normalized.some(event => event.kind === 'tool.write')) {
+      const specs = (specIds || listSpecs()).map(id => specLoader(id));
+      const card = renderRouteCard({ specs, lang: runLanguage(all), hos, recheck: filesWritten(all) });
+      return { append, card, channel: 'context', deliver: mode !== 'shadow', gate: null, reason: ROUTE_RECHECK };
+    }
+    // Floor gate at Stop (decision 72): no SOP gate applies here, but "done" still needs facts.
+    if (hook === 'Stop') {
+      const flags = provenanceFlags(all);
+      const pending = unprovenWrites(all);
+      const unproven = pending || flags.length > 0;
+      const unrouted = (!answered || tooSmallContradicted(all)) && !before.state && all.some(event => event.kind === 'tool.write');
+      const wouldBlock = (unproven || unrouted) && mayBlockStop(all, stopHookActive);
+      const gate = { at, kind: 'gate.decision', source: host, gate: mode === 'enforce' ? 'stop' : 'stop-shadow', decision: wouldBlock ? 'block' : 'allow' };
+      append.push(gate);
+      if (!wouldBlock) return { append, card: null, channel: 'stop-block', deliver: false, gate, reason: null };
+      const specs = unrouted ? (specIds || listSpecs()).map(id => specLoader(id)) : [];
+      const card = renderFloorCard({ specs, lang: runLanguage(all), hos, unproven: pending, unrouted, flags });
+      return { append, card, channel: 'stop-block', deliver: mode === 'enforce', gate, reason: 'floor-card' };
     }
     return { append, card: null, channel: null, deliver: false, gate: null, reason: null };
   }
@@ -162,8 +234,19 @@ function onHook({ host, hook, events, normalized = [], prompt = null, model = nu
     if (entered || escalated) card = renderStepCard({ spec, action, ...style });
   } else if (hook === 'Stop') {
     channel = 'stop-block';
+    // Facts close the run (decision 78): when every step is done or skipped and the newest
+    // passing check stands with no provenance flag, Stop records "accepted" itself instead of
+    // blocking once to ask the agent for `hos run end accepted` (live lab round 4: 1 of the 2
+    // blocks per run). Advise and shadow modes only observe, so they never write the terminal.
+    if (mode === 'enforce' && action.action === 'terminal-candidate' && action.terminal === 'accepted' && provenanceFlags(all).length === 0) {
+      const ended = { at, kind: 'run.terminal', source: host, terminal: 'accepted', reason: 'controller-auto' };
+      append.push(ended);
+      gate = { at, kind: 'gate.decision', source: host, gate: 'stop', decision: 'allow' };
+      append.push(gate);
+      return { append, card: null, channel, deliver: false, gate, reason: 'auto-accepted' };
+    }
     const unfinished = action.action !== 'terminal';
-    const wouldBlock = unfinished && !stopHookActive;
+    const wouldBlock = unfinished && mayBlockStop(all, stopHookActive);
     if (wouldBlock) card = renderStepCard({ spec, action, ...style });
     gate = { at, kind: 'gate.decision', source: host, gate: mode === 'enforce' ? 'stop' : 'stop-shadow', decision: wouldBlock ? 'block' : 'allow' };
     append.push(gate);
@@ -179,6 +262,10 @@ function refuse(message) {
 // choice: an SOP id, or 'none' with a closed reason (the answer to the route card).
 function startRun({ events, sop, reason = null, host = 'claude-code', now, specIds = null }) {
   const at = now();
+  if (sop === 'none' && reason === 'task-too-small') {
+    const files = filesWritten(events);
+    if (files > TOO_SMALL_MAX_FILES) return refuse(`this run already changed ${files} files, so task-too-small does not fit; choose an SOP or none no-fit`);
+  }
   const routed = routeUtterance({ choice: sop, reason, sops: specIds || listSpecs(), at, source: host });
   if (!routed.ok) return refuse(routed.message);
   const append = [];
@@ -223,7 +310,26 @@ function endRun({ events, terminal, host = 'claude-code', now, specLoader = load
   if (terminal === 'accepted' && !(next.action === 'terminal-candidate' && next.terminal === 'accepted')) {
     return refuse(`not accepted: next action is ${next.action}${next.step ? ` ${next.step}` : ''}. Only facts end a run as accepted.`);
   }
+  if (terminal === 'accepted') {
+    const flags = provenanceFlags(events);
+    if (flags.length) return refuse(`not accepted: the newest passing check ${flags.map(flag => FLAG_TEXT[flag]).join(' and ')}. If that was intended, record it: ${flags.map(flag => `hos ack ${PROVENANCE_FLAGS[flag]}`).join('; ')}`);
+  }
   return { ok: true, append: [{ at: now(), kind: 'run.terminal', source: host, terminal }], message: `run ended: ${terminal}` };
+}
+
+const FLAG_TEXT = Object.freeze({
+  'test-only-fix': 'came after a failure that was fixed by editing only test files',
+  'check-definition-changed': 'came after the check itself was changed (package.json or a test-runner config)',
+});
+
+// Acknowledge a provenance flag with a closed reason (decision 76). Recorded as a claim a human
+// sees in the evidence; refused when no such flag stands, so it cannot be used pre-emptively.
+function ack({ events, reason, host = 'claude-code', now }) {
+  if (!ACK_REASONS.includes(reason)) return refuse(`reason must be one of: ${ACK_REASONS.join(', ')}`);
+  const flags = provenanceFlags(events);
+  const flag = Object.keys(PROVENANCE_FLAGS).find(key => PROVENANCE_FLAGS[key] === reason);
+  if (!flags.includes(flag)) return refuse(`nothing to acknowledge: the newest passing check has no ${flag} flag`);
+  return { ok: true, append: [{ at: now(), kind: 'ack', source: host, reason }], message: `acknowledged: ${reason}` };
 }
 
 function statusCard({ events, specLoader = loadSpec, config = {}, hos = DEFAULT_HOS }) {
@@ -232,4 +338,4 @@ function statusCard({ events, specLoader = loadSpec, config = {}, hos = DEFAULT_
   return renderStepCard({ spec, action: next, ...cardStyle(events, config), hos });
 }
 
-module.exports = { MODES, WORK_KINDS, CURRENT_FILE, CONFIG_FILE, ROUTE_QUESTION, HOS_BIN, DEFAULT_HOS, runtimeMode, routedSop, runSlug, readCurrent, writeCurrent, runForHook, readConfig, writeConfig, runModel, cardStyle, stateFor, onHook, startRun, resolveStep, endRun, statusCard };
+module.exports = { ack, FLAG_TEXT, mayBlockStop, MAX_STOP_BLOCKS, unprovenWrites, filesWritten, tooSmallContradicted, TOO_SMALL_MAX_FILES, ROUTE_RECHECK, MODES, WORK_KINDS, CURRENT_FILE, CONFIG_FILE, ROUTE_QUESTION, HOS_BIN, DEFAULT_HOS, runtimeMode, routedSop, runSlug, readCurrent, writeCurrent, runForHook, readConfig, writeConfig, runModel, cardStyle, stateFor, onHook, startRun, resolveStep, endRun, statusCard };

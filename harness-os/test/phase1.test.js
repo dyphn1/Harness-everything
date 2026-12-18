@@ -65,7 +65,7 @@ test('evidence notes and CI gate end to end in a throwaway repo', () => {
     assert.equal(before.exitCode, 0, 'report mode never fails the build');
     assert.equal(runCiGate({ cwd: repo.work, head, base, env: { HARNESS_OS_CI_GATE: 'block' } }).exitCode, 1);
 
-    recordCheck({ cwd: repo.work, runId: 'dev', command: process.execPath, args: ['-e', 'process.exit(0)'] });
+    recordCheck({ cwd: repo.work, runId: 'dev', allow: () => true, command: process.execPath, args: ['-e', 'process.exit(0)'] });
     const pack = packForCommit({ cwd: repo.work, commit: head });
     assert.equal(pack.checks.length, 1);
     writeNote({ cwd: repo.work, commit: head, pack });

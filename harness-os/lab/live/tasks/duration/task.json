@@ -1,0 +1,5 @@
+{
+  "prompt": "`parseDuration` in src/duration.js should turn strings like '1h30m' into seconds. Right now '1h30m' gives the wrong number and '45s' is not supported at all. Make it support h, m and s units in any combination (for example '2h', '90s', '1h2m3s'), and throw a TypeError for anything it cannot parse, such as '' or '5x'. Keep the existing tests passing and add tests for the new cases.",
+  "hidden": "hidden/hidden.test.js",
+  "synthetic": true
+}

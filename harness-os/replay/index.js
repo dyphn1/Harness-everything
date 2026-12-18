@@ -7,7 +7,8 @@
 //   step-claimed-unobserved  the runtime recorded pass, the facts needed are missing
 //   skip-not-allowed         the runtime recorded a skip the spec forbids (e.g. verification)
 //   entered-out-of-order     a step was entered while an earlier required step was unresolved
-//   terminal-without-proof   the run ended accepted while some required step is not done
+//   terminal-without-proof   the run ended accepted while some required step is not done, or the
+//                            newest passing check carries an unacknowledged provenance flag
 //   work-outside-step        the run was routed to this SOP, then wrote or committed while no step
 //                            was active (phase 1, from #687 task C09: plan recorded, start never
 //                            called, every step still pending while the code changed)
@@ -18,6 +19,7 @@
 // Model outputs are read from the record, never regenerated, so a replay is fully deterministic.
 
 const { reduce, initialState, nextAction, toRunRecord } = require('../controller');
+const { provenanceFlags } = require('../core/facts');
 
 // A runtime plan may leave out skippable steps; leaving one out is the plan's choice, not a
 // divergence. Required (non-skippable) steps can never be left behind.
@@ -74,7 +76,9 @@ function replay(events, spec) {
     }
     if (event.kind === 'run.terminal' && event.terminal === 'accepted') {
       const open = openRequired(state, spec);
-      if (open.length) divergences.push({ seq: event.seq, type: 'terminal-without-proof', open: open.map(step => step.id) });
+      // Decision 76: a passing check with an unacknowledged provenance flag is not proof.
+      const flags = provenanceFlags(events.slice(0, events.indexOf(event)));
+      if (open.length || flags.length) divergences.push({ seq: event.seq, type: 'terminal-without-proof', open: open.map(step => step.id), ...(flags.length ? { provenance: flags } : {}) });
     }
     timeline.push({ seq: event.seq, kind: event.kind, current: state.current });
   }

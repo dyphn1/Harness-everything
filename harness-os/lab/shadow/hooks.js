@@ -59,7 +59,7 @@ function runCall(config, call, { root, env, timeoutMs = 20000 }) {
     const resolved = command.split('${CLAUDE_PLUGIN_ROOT}').join(root);
     const result = spawnSync(resolved, { shell: true, input, encoding: 'utf8', cwd: call.payload.cwd, env: { ...env, CLAUDE_PLUGIN_ROOT: root }, timeout: timeoutMs });
     const status = result.error ? -1 : result.status;
-    return { id, exit: status, ...classify(call.hook, { status, stdout: result.stdout, stderr: result.stderr }), stdout: result.stdout || '' };
+    return { id, exit: status, ...classify(call.hook, { status, stdout: result.stdout, stderr: result.stderr }), stdout: result.stdout || '', stderr: result.stderr || '' };
   });
   const outcome = results.reduce((best, item) => (RANK[item.outcome] > RANK[best] ? item.outcome : best), 'silent');
   return {

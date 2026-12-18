@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Harness OS CLI (phases 0-4, plus the phase 2 shadow comparison).
+// Harness OS CLI (phases 0-5, with the phase 2 shadow comparison).
 //   hos phases                              print the roadmap phases and their status
 //   hos replay <events.jsonl> [--sop id]    replay a recorded run; prints record, next action, divergences
 //   hos migrate <step-facts.jsonl> --run id [--state workflow.json] [--write]
@@ -22,6 +22,8 @@
 //                                           end the run; refuses accepted until the facts say so
 //   hos step pass | skip <reason> | blocked [--run id]
 //                                           resolve the current (or next) step with a closed choice
+//   hos ack <test-was-wrong|check-change-intended> [--run id]
+//                                           acknowledge a provenance flag on the newest passing check
 //   hos status [--run id]                   print the step card for where the run stands
 //   hos profiles [--ladder a,b,c] [--write] measure capability profiles from this repo's local runs;
 //                                           --write keeps them (and the ladder) in .git for step cards
@@ -38,6 +40,10 @@
 //                                           by side; keeps content-free results in .git/harness-os/shadow
 //   hos shadow report                       sum the kept results and check them against the frozen
 //                                           phase 2 exit bar; exit 1 until it passes
+//   hos switch [--mode shadow|advise|enforce] [--pilot] [--out file]
+//                                           build the phase 5 host config (v1 minus the hooks v2 takes
+//                                           over, plus v2 at a pinned mode); refused until the shadow
+//                                           bar passes unless --pilot; never writes hooks/hooks.json
 //   hos museum                              run every pitfall replay case
 
 const fs = require('fs');
@@ -172,6 +178,7 @@ function main(argv) {
     }
     case 'run':
     case 'step':
+    case 'ack':
     case 'status': {
       const dir = ledgerDir();
       const runId = arg(rest, '--run') || hos.runtime.readCurrent(dir);
@@ -193,7 +200,8 @@ function main(argv) {
       else if (command === 'step' && rest[0] === 'pass') result = hos.runtime.resolveStep({ ...base, disposition: 'pass' });
       else if (command === 'step' && rest[0] === 'skip') result = hos.runtime.resolveStep({ ...base, disposition: 'skipped', skipReason: rest[1] });
       else if (command === 'step' && rest[0] === 'blocked') result = hos.runtime.resolveStep({ ...base, disposition: 'blocked' });
-      else throw new Error('usage: hos run <start sop|none reason|end terminal> | hos step <pass|skip reason|blocked>');
+      else if (command === 'ack' && rest[0] && !rest[0].startsWith('--')) result = hos.runtime.ack({ ...base, reason: rest[0] });
+      else throw new Error('usage: hos run <start sop|none reason|end terminal> | hos step <pass|skip reason|blocked> | hos ack <test-was-wrong|check-change-intended>');
       if (result.append.length) hos.recorder.ledger.appendEvents(dir, runId, result.append);
       process.stderr.write(`harness-os: ${result.message}\n`);
       if (result.ok && command === 'step') {
@@ -298,13 +306,39 @@ function main(argv) {
       }
       throw new Error('usage: hos shadow <replay|report>');
     }
+    case 'switch': {
+      // Phase 5 (decision 75): build the switched host config. Prints it, or writes it with
+      // --out <file>; never touches hooks/hooks.json. Refused until the shadow bar passes
+      // unless --pilot.
+      const out = path.join(ledgerDir(), '..', 'shadow');
+      const kept = fs.existsSync(out) ? fs.readdirSync(out).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(out, name), 'utf8')).summary) : [];
+      const mode = arg(rest, '--mode', 'advise');
+      if (!hos.hosts.switch.MODES.includes(mode)) throw new Error(`--mode must be one of ${hos.hosts.switch.MODES.join(', ')}`);
+      const target = arg(rest, '--out', null);
+      if (target && path.resolve(target) === path.resolve(__dirname, '..', '..', 'hooks', 'hooks.json')) throw new Error('hos switch never writes hooks/hooks.json; registering a switch is a human step');
+      let built;
+      try {
+        built = hos.hosts.switch.buildSwitch({ mode, summaries: kept, allowPilot: rest.includes('--pilot') });
+      } catch (err) {
+        if (err.code !== 'HOS_SWITCH_NOT_READY') throw err;
+        process.stderr.write(`${err.message}\n`);
+        print(err.check);
+        return 1;
+      }
+      const json = `${JSON.stringify(built.config, null, 2)}\n`;
+      if (target) {
+        fs.writeFileSync(path.resolve(target), json);
+        process.stdout.write(`${built.status} switch (${mode}): removed ${built.removed.length} v1 hooks, added ${built.added.length}, kept ${built.kept.length}; written to ${target}\n`);
+      } else process.stdout.write(json);
+      return 0;
+    }
     case 'museum': {
       const results = hos.museum.runMuseum();
       for (const result of results) process.stdout.write(`${result.ok ? 'ok  ' : 'FAIL'} ${result.id}${result.ok ? '' : `\n     ${result.failures.join('\n     ')}`}\n`);
       return results.every(result => result.ok) ? 0 : 1;
     }
     default:
-      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|run|step|status|profiles|lab|learn|shadow|museum> (see harness-os/README.md)\n');
+      process.stdout.write('usage: hos <phases|replay|migrate|check|ack|gate|evidence|compile|run|step|status|profiles|lab|learn|shadow|switch|museum> (see harness-os/README.md)\n');
       return command ? 2 : 0;
   }
 }

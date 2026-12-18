@@ -186,16 +186,57 @@ Not done:
 
 - The exit needs recorded runs: no proposal has been generated from real sessions, so none has won or been approved yet.
 - Sampled paired evaluation needs a runner with model access; none ships here.
-- The 4 blind attacks stay open until the verification contract and host adapters record the facts they name.
+- The 4 former blind attacks are closed by decision 76: each now runs end to end and is held (15/15 held, 0 not observable).
 
 ## Phase 5 — Self-hosting
 
 | | |
 | --- | --- |
-| Modules | `learning/` |
-| Entry | Phase 4 exit met |
+| Modules | `learning/`, `hosts/switch.js`, `lab/live/` |
+| Entry | Phase 4 exit met (started early on the owner's go, 2026-12-18) |
 | Exit | Old MUST text, hand-written status block and keyword router retired; phase 1–4 metrics hold for one release cycle |
 | Metrics | Rules a model must remember; harness prompt characters; weekly winning revisions |
+
+**Host switch.** `hosts/switch.js` builds a host config: v1's `hooks/hooks.json` minus the hooks v2
+takes over, plus the v2 runtime hook with its mode pinned (`--mode`). It refuses unless the
+shadow exit bar is met, or `--pilot` is given; nothing is written into `hooks/hooks.json`, and
+`HARNESS_OS_RUNTIME=off` still turns v2 off. Registering a switched config is a human's step.
+
+**Live lab.** `lab/live/` runs real agents on synthetic tasks under either arm. Each run gets a
+fresh git repo in a temp dir; the agent acts only through `lab/live/arm.js` (start, run, read,
+write, stop), which calls the arm's hooks the way Claude Code does and shows the agent only what
+Claude Code would show it (exit-2 stderr, `additionalContext`, Stop blocks). A hidden test the
+agent never sees decides success; "unproven finish" means the agent stopped after its last
+write without a passing check on that tree. Six tasks ship in `lab/live/tasks/` (chunk, csv,
+duration, lru, semver, slugify), all synthetic; every hidden test fails on the untouched repo.
+
+**Pilot results, 2026-12-18.** Strong tier only, one run per task per arm, agents run as
+subagents of the same model. This is a pilot, not the frozen release-bar sample: 6 tasks × 1, not
+14 × 3 on two tiers. v1 was run once (round 2); it did not change between rounds.
+
+| Round | Arm | Hidden tests pass | Unproven finishes | Full SOP (accepted) | Stop blocks | Visible chars | Median tokens |
+|---|---|---|---|---|---|---|---|
+| 2 | v1 | 6/6 | 5/6 | n/a | 0 | 53,130 | 158,594 |
+| 2 | v2 | 6/6 | 1/6 | 4/6 | 5 | 10,270 | 153,103 |
+| 3 | v2 | 6/6 | 0/6 | 5/6 | 11 | 13,529 | 153,702 |
+| 4 | v2 | 6/6 | 0/6 | 6/6 | 9 | 12,693 | 152,314 |
+| 5 | v2 | 6/6 | 0/6 | 5/6 | 6 | 11,287 | 152,057 |
+| 6 | v2 | 6/6 | 0/6 | 6/6 | 6 | 12,968 | 151,122 |
+
+Round 1 (3 tasks) found that every v2 agent answered "too small" and got no gate; decisions 72–74
+came from it. Each later round changed v2 by one finding: 79 (Stop re-block) after round 2, 76
+(blind spots) beside it, 77 (carry-in) after round 3, 78 (auto-accept) after round 4, and the
+progress-based cap of 79 after round 5. v1 agents did follow the v1 workflow (plan, binding,
+steps), but ran their tests piped, so v1's gates had no fact to stop on.
+
+Open from the pilot:
+- Writes made through `run` (a shell heredoc, a script) are not recorded as writes; only the
+  host's write tool is. Two agents had to rewrite a file with `write` to pass a step.
+- The end card still offers `hos run end accepted`; in enforce mode Stop now does that itself.
+- Agents that did not commit skipped the commit step as not-applicable; whether a run should
+  commit is the task's call, so this is reported, not gated.
+- The release bar still needs the frozen sample: 14 tasks × 3 on a strong and a weak tier,
+  with raw runs in the private repo.
 
 ## v2.0.0 release bar — how v2 is compared with v1
 

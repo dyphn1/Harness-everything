@@ -12,4 +12,4 @@ function getAdapter(name) {
   return adapter;
 }
 
-module.exports = { adapters, getAdapter, ...require('./adapter'), ...require('./conformance') };
+module.exports = { adapters, getAdapter, switch: require('./switch'), ...require('./adapter'), ...require('./conformance') };

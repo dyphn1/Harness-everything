@@ -1,0 +1,5 @@
+{
+  "prompt": "Our LRU cache in src/lru.js evicts the wrong entry: reading a key with `get` does not mark it as recently used, so a key that was just read can be evicted next. Fix the eviction order so `get` refreshes recency, and `set` on an existing key also refreshes it without growing the cache. Add tests that show the fix.",
+  "hidden": "hidden/hidden.test.js",
+  "synthetic": true
+}

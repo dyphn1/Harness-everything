@@ -10,8 +10,8 @@ This host reports no tool events, so record test runs with `node harness-os/bin/
 
 ```text
 [harness-os] iterative-single v1, next step 1/4: implement (behavior-change)
-Done when: you changed files in this step; a test or check ran in this step.
-Use skill: tdd
+Done when: you changed files in this step; a test or check ran in this step (not piped).
+Use skill: tdd (skills/development/tdd)
 When done: node harness-os/bin/hos.js step pass
 If it does not fit: node harness-os/bin/hos.js step skip <not-applicable|covered-by-other-step>
 If you cannot finish it: node harness-os/bin/hos.js step blocked
@@ -31,8 +31,8 @@ If you cannot finish it: node harness-os/bin/hos.js step blocked
 
 ```text
 [harness-os] iterative-single v1, next step 3/4: verify (verification)
-Done when: the newest test run after your last edit passed.
-Use skill: verification-loop
+Done when: the newest test run after your last edit passed (run on its own, not piped).
+Use skill: verification-loop (skills/verification/verification-loop)
 When done: node harness-os/bin/hos.js step pass
 This step cannot be skipped.
 If you cannot finish it: node harness-os/bin/hos.js step blocked
@@ -43,7 +43,7 @@ If you cannot finish it: node harness-os/bin/hos.js step blocked
 ```text
 [harness-os] iterative-single v1, next step 4/4: commit (commit)
 Done when: a commit succeeded in this step.
-Use skill: git-commit
+Use skill: git-commit (skills/git/git-commit)
 When done: node harness-os/bin/hos.js step pass
 If it does not fit: node harness-os/bin/hos.js step skip <not-applicable>
 If you cannot finish it: node harness-os/bin/hos.js step blocked

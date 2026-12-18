@@ -9,6 +9,7 @@
 // replayer, but nothing in a live session acts on it.
 
 const { evaluateAll } = require('./predicates');
+const { checkPassed, reviewIndependent } = require('../core/facts');
 
 function emptyWindow() {
   return { writes: 0, checks: [], commits: [], verdicts: [], skills: [] };
@@ -32,6 +33,8 @@ function initialState(spec) {
     lastTree: null,
     noProgress: 0,
     lastFailedTree: undefined,
+    entered: false,
+    carry: { writes: 0, checks: [] },
   };
 }
 
@@ -72,7 +75,18 @@ function reduce(state, event, spec) {
       break;
     case 'step.enter': {
       const step = resolveStep(next, event);
-      if (step) { step.status = 'active'; next.current = step.id; }
+      if (step) {
+        step.status = 'active'; next.current = step.id;
+        // Decision 77 (live lab round 3): work done in this run before the first step began, for
+        // example before the SOP was chosen, belongs to the first step. Without this, an agent
+        // that fixed the code first had to rewrite identical files or skip the step to go on.
+        if (!next.entered) {
+          step.window.writes += next.carry.writes;
+          step.window.checks = [...next.carry.checks, ...step.window.checks];
+          next.carry = { writes: 0, checks: [] };
+        }
+        next.entered = true;
+      }
       break;
     }
     case 'step.exit': {
@@ -98,16 +112,18 @@ function reduce(state, event, spec) {
     }
     case 'tool.write':
       if (active) active.window.writes += 1;
+      else if (!next.entered) next.carry = { ...next.carry, writes: next.carry.writes + 1 };
       next.checksAfterLastWrite = [];
       break;
     case 'tool.check': {
-      const check = { ok: event.ok, tree: event.tree };
+      const check = { ok: checkPassed(event), tree: event.tree };
       if (active) active.window.checks = [...active.window.checks, check];
+      else if (!next.entered) next.carry = { ...next.carry, checks: [...next.carry.checks, check] };
       next.checksAfterLastWrite = [...next.checksAfterLastWrite, check];
       if (event.tree) next.lastTree = event.tree;
       // No-progress fingerprint: the same failing tree checked again without any change.
       // This is a signal for escalation, never a count lock (decision 1).
-      if (!event.ok) {
+      if (!check.ok) {
         next.noProgress = event.tree && event.tree === next.lastFailedTree ? next.noProgress + 1 : 1;
         next.lastFailedTree = event.tree;
       } else {
@@ -124,7 +140,7 @@ function reduce(state, event, spec) {
       if (active) active.window.skills = [...active.window.skills, event.name];
       break;
     case 'review.verdict':
-      if (active) active.window.verdicts = [...active.window.verdicts, { verdict: event.verdict, independent: event.independent }];
+      if (active) active.window.verdicts = [...active.window.verdicts, { verdict: event.verdict, independent: reviewIndependent(event) }];
       break;
     case 'run.terminal':
       next.terminal = event.terminal; next.endedAt = event.at; next.current = null;

@@ -28,13 +28,14 @@ harness-os/
   sop/         spec format + specs/iterative-single.json, compiler (all targets), step cards and the
                route card (en/zh/ja x strong/standard/light)
   hosts/       adapter contract, claude-code/codex/git adapters with delivery, conformance kit,
-               opt-in record hook, runtime hook entry
+               opt-in record hook, runtime hook entry, phase 5 host switch
   runtime/     live runtime: controller in the session, auto step entry, closed-choice CLI, modes
   generated/   compiler output for claude-code, codex, cursor, agents-md (checked in, not registered)
   models/      capability profiles measured from the ledger, model ladder (advice), climb
   language/    language edge: script detector, utterance events, card templates, closed routing
   lab/         counterfactual replay, paired evaluation, red-team attack corpus, v2.0.0 release bar,
-               shadow comparison of v1 and v2 hooks on recorded sessions (lab/shadow)
+               shadow comparison of v1 and v2 hooks on recorded sessions (lab/shadow), live lab of
+               real agents on synthetic tasks (lab/live)
   museum/      pitfall museum runner + synthetic replay cases (incl. #687)
   learning/    revision proposals (human applies), nightly loop, orphan-skill report
   bin/hos.js   CLI
@@ -88,6 +89,8 @@ node harness-os/bin/hos.js learn nightly --write                # proposals into
 node harness-os/bin/hos.js learn orphans                        # skills no SOP step binds
 node harness-os/bin/hos.js shadow replay ~/.claude/projects/<project>/*.jsonl # v1 vs v2 per session; counts kept in .git
 node harness-os/bin/hos.js shadow report                        # sum against the frozen exit bar; exit 1 until it passes
+node harness-os/bin/hos.js ack test-was-wrong                   # acknowledge a provenance flag (closed reasons only)
+node harness-os/bin/hos.js switch --pilot --mode advise --out my-hooks.json # phase 5 host config; never writes hooks/hooks.json
 ```
 
 ## Opting in (phase 0 shadow fortnight)
@@ -95,13 +98,14 @@ node harness-os/bin/hos.js shadow report                        # sum against th
 Nothing below is installed on your machine by this branch. The one thing that runs on its own is the report-mode CI job from phase 1, which never fails a build.
 
 1. Git floor, report-only first: add `HARNESS_OS_GIT_FLOOR=report node harness-os/bin/hos.js gate pre-push` to your own pre-push hook. Drop the variable to make it block.
-2. Run checks through `hos check -- <command>` so each pass is bound to a tree.
+2. Run checks through `hos check -- <command>` so each pass is bound to a tree. Only commands the verification contract counts are accepted (a plain test, build, lint or type check, not piped), and a run that reports 0 tests is recorded as failed. If the newest pass came after editing only test files, or after changing the check itself (package.json, a runner config), `accepted` is refused until you record why with `hos ack test-was-wrong` or `hos ack check-change-intended`.
 3. Optional recorder: register `node harness-os/hosts/record-hook.js --host claude-code` as a PostToolUse hook and set `HARNESS_OS_RECORDER=1`.
 4. Public repos: `git config harness-os.visibility public` turns on the private-data rule.
 5. Evidence for CI (phase 1): after `hos check` passes and you commit, run `hos evidence write` and `hos evidence push`. The `Harness OS evidence gate` job reports in the pull request's job summary; a maintainer sets `HARNESS_OS_CI_GATE=block` to enforce it.
 6. Live runtime (phase 2): merge `generated/claude-code/hooks.json` (or `generated/codex/hooks.json`) into your own host hooks and set `HARNESS_OS_RUNTIME=shadow` first; `advise` shows step cards, `enforce` also refuses to end a turn while a routed run is open. Start a run with `hos run start iterative-single`. Hosts without hooks can use `generated/cursor/` or `generated/agents-md/`.
 7. Shadow comparison (phase 2 exit): `hos shadow replay` on your own Claude Code transcripts, then `hos shadow report`. Nothing is run on your machine beyond the hooks inside a throwaway sandbox, and nothing leaves `.git`.
 8. Profiles and ladder (phase 3): once some runs are recorded, `hos profiles --ladder <cheapest,...,strongest> --write`. Cards then follow each model's record; `HARNESS_OS_PROFILE=strong|standard|light` pins one level.
+9. Switch and live lab (phase 5): `hos switch --pilot --mode <mode> --out <file>` builds a host config with the hand-written hooks v2 covers swapped for v2; without `--pilot` it is refused until `hos shadow report` passes. Registering it is your step. `lab/live/` runs agents on the six synthetic tasks under either arm; results and how they were run are in ROADMAP.md, Phase 5.
 
 ## Tests
 

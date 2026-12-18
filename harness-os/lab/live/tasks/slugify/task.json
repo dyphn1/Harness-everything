@@ -1,0 +1,5 @@
+{
+  "prompt": "Bug report: `slugify('Hello  World!!')` in src/slugify.js returns 'hello--world-' instead of 'hello-world'. Runs of separators should collapse into one dash and leading or trailing dashes should be trimmed. Fix it, add a regression test, and make sure the existing behaviour still works.",
+  "hidden": "hidden/hidden.test.js",
+  "synthetic": true
+}
