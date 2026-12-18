@@ -132,8 +132,13 @@ function cmdExp() {
 function cmdVerify() {
   const sep = argv.indexOf('--');
   if (sep < 0 || sep + 1 >= argv.length) dieUsage();
-  const cmd = argv.slice(sep + 1).join(' ');
-  const result = spawnSync(cmd, { shell: true, stdio: 'inherit', env });
+  const args = argv.slice(sep + 1);
+  const cmd = args.join(' ');
+  // One argument = a shell string; several = argv kept intact (shell only on Windows so npm.cmd resolves).
+  // shortcut: Windows multi-arg runs are re-joined by cmd.exe, so args with spaces lose quoting there.
+  const result = args.length === 1
+    ? spawnSync(args[0], { shell: true, stdio: 'inherit', env })
+    : spawnSync(args[0], args.slice(1), { shell: process.platform === 'win32', stdio: 'inherit', env });
   const exitCode = typeof result.status === 'number' ? result.status : 1;
   const session = env.HARNESS_SESSION_ID || 'cli';
   const fp = sense({ cwd, env });

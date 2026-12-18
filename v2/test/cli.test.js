@@ -148,6 +148,10 @@ test('verify records passing run and propagates failing exit code', () => {
   const fail = run(['verify', '--', 'node', 'npm-fail', 'test'], { cwd: repo, env: { ...env, HARNESS_SESSION_ID: 'sess-2' } });
   assert.equal(fail.status, 3);
   assert.match(fail.stderr, /harness: witness recorded \(fail\)/);
+
+  // argv with a quoted script survives intact (regression: joined into a broken shell string)
+  const argvRun = run(['verify', '--', process.execPath, '-e', 'process.exit(4)'], { cwd: repo, env });
+  assert.equal(argvRun.status, 4, argvRun.stderr);
 });
 
 test('unknown verb prints usage to stderr and exits 2', () => {
