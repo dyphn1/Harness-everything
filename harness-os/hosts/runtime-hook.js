@@ -19,28 +19,32 @@ function main() {
   if (mode === 'off') return;
   const host = arg('--host', 'claude-code');
   const hook = arg('--hook', 'PostToolUse');
+  // A failed tool call is the same fact stream as a successful one (a failing check is a fact);
+  // it only has no delivery channel, which channelFor(hook) below enforces.
+  const logical = hook === 'PostToolUseFailure' ? 'PostToolUse' : hook;
   const payload = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
   const { getAdapter } = require('./index');
   const { ledger, tree } = require('../recorder');
   const adapter = getAdapter(host);
   const cwd = payload.cwd || process.cwd();
   const dir = ledger.ledgerDir(tree.gitDir(cwd));
-  const run = runtime.runSlug(payload.session_id || payload.sessionId);
-  runtime.writeCurrent(dir, run);
+  const run = runtime.runForHook(dir, runtime.runSlug(payload.session_id || payload.sessionId), logical, {
+    host, now: () => new Date().toISOString(),
+  });
   let isVerification = () => false;
   try { ({ isVerificationCommand: isVerification } = require('../../scripts/lib/verification-contract')); } catch (_) { /* optional */ }
-  const normalized = hook === 'PostToolUse' ? adapter.normalize(payload, {
+  const normalized = logical === 'PostToolUse' ? adapter.normalize({ ...payload, hook_event_name: hook }, {
     cwd,
     isVerification: command => isVerification(command, { cwd }),
     treeHash: d => { try { return tree.workingTreeHash(d); } catch (_) { return null; } },
   }) : [];
   const events = ledger.readEvents(ledger.runFile(dir, run));
   const now = () => new Date().toISOString();
-  const prompt = hook === 'UserPromptSubmit' && typeof payload.prompt === 'string' ? payload.prompt : null;
+  const prompt = logical === 'UserPromptSubmit' && typeof payload.prompt === 'string' ? payload.prompt : null;
   const model = typeof payload.model === 'string' && payload.model ? payload.model : null;
   const config = runtime.readConfig(dir);
   if (process.env.HARNESS_OS_PROFILE) config.profile = process.env.HARNESS_OS_PROFILE;
-  const result = runtime.onHook({ host, hook, events, normalized, prompt, model, config, mode, stopHookActive: Boolean(payload.stop_hook_active), now });
+  const result = runtime.onHook({ host, hook: logical, events, normalized, prompt, model, config, mode, stopHookActive: Boolean(payload.stop_hook_active), now });
   const append = [...result.append];
   let stdout = '';
   if (result.deliver && adapter.channelFor(hook) === result.channel) {

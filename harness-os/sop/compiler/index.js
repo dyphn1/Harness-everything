@@ -32,7 +32,8 @@ const RUNTIME_HOOK = '${CLAUDE_PLUGIN_ROOT}/harness-os/hosts/runtime-hook.js';
 const POST_TOOL_MATCHER = 'Bash|PowerShell|Edit|MultiEdit|Write|NotebookEdit|apply_patch|Skill|Read';
 // Hook events each host gets. Codex has no Stop hook here (its contract is a known gap).
 const HOST_HOOKS = Object.freeze({
-  'claude-code': ['SessionStart', 'UserPromptSubmit', 'PostToolUse', 'Stop'],
+  // PostToolUseFailure: Claude Code reports a failed tool call (a failing test run) only there.
+  'claude-code': ['SessionStart', 'UserPromptSubmit', 'PostToolUse', 'PostToolUseFailure', 'Stop'],
   codex: ['SessionStart', 'UserPromptSubmit', 'PostToolUse'],
 });
 
@@ -42,7 +43,7 @@ function hookEntry(host, hook) {
     description: `Harness OS runtime (${hook}); does nothing unless HARNESS_OS_RUNTIME is shadow, advise or enforce`,
     id: `harness-os:${hook.toLowerCase()}`,
   };
-  return hook === 'PostToolUse' ? { matcher: POST_TOOL_MATCHER, ...group } : group;
+  return hook === 'PostToolUse' || hook === 'PostToolUseFailure' ? { matcher: POST_TOOL_MATCHER, ...group } : group;
 }
 
 function compileHooks(spec, host) {

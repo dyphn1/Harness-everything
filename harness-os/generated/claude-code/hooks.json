@@ -38,6 +38,19 @@
         "id": "harness-os:posttooluse"
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell|Edit|MultiEdit|Write|NotebookEdit|apply_patch|Skill|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/harness-os/hosts/runtime-hook.js\" --host claude-code --hook PostToolUseFailure"
+          }
+        ],
+        "description": "Harness OS runtime (PostToolUseFailure); does nothing unless HARNESS_OS_RUNTIME is shadow, advise or enforce",
+        "id": "harness-os:posttoolusefailure"
+      }
+    ],
     "Stop": [
       {
         "hooks": [

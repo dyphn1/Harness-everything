@@ -33,7 +33,8 @@ harness-os/
   generated/   compiler output for claude-code, codex, cursor, agents-md (checked in, not registered)
   models/      capability profiles measured from the ledger, model ladder (advice), climb
   language/    language edge: script detector, utterance events, card templates, closed routing
-  lab/         counterfactual replay, paired evaluation, red-team attack corpus, v2.0.0 release bar
+  lab/         counterfactual replay, paired evaluation, red-team attack corpus, v2.0.0 release bar,
+               shadow comparison of v1 and v2 hooks on recorded sessions (lab/shadow)
   museum/      pitfall museum runner + synthetic replay cases (incl. #687)
   learning/    revision proposals (human applies), nightly loop, orphan-skill report
   bin/hos.js   CLI
@@ -56,6 +57,7 @@ No entry point is a stub any more: phases 0–4 are built, and `NotImplementedEr
 | compiler targets `claude-code`, `codex`, `cursor`, `agents-md`; adapter `deliver()`/`channelFor()`; step cards (en, standard) | |
 | live runtime: auto step entry, one card per step change, Stop refusal in enforce mode, `hos run`/`step`/`status` | |
 | counterfactual replay, proposal lifecycle, v2.0.0 release bar (`lab/compare`) with the language gap reported beside it | |
+| shadow comparison: replay recorded sessions through v1 and v2 hooks side by side, frozen exit bar (`hos shadow`) | |
 | paired evaluation (counterfactual or sampled), red team (15 attacks, 4 named blind spots), nightly proposals, orphan-skill report | |
 | cards per language (en/zh/ja) and profile (strong/standard/light), route card asked once per unrouted run, `hos run none`, measured profiles (`hos profiles`), `pickFromHistory`, `climb` | |
 | pitfall museum runner + 10 synthetic cases (4 from #687) | |
@@ -84,6 +86,8 @@ node harness-os/bin/hos.js lab redteam                          # attack corpus;
 node harness-os/bin/hos.js lab paired --variant my-spec.json    # variant vs shipped SOP over local runs
 node harness-os/bin/hos.js learn nightly --write                # proposals into .git (never applied)
 node harness-os/bin/hos.js learn orphans                        # skills no SOP step binds
+node harness-os/bin/hos.js shadow replay ~/.claude/projects/<project>/*.jsonl # v1 vs v2 per session; counts kept in .git
+node harness-os/bin/hos.js shadow report                        # sum against the frozen exit bar; exit 1 until it passes
 ```
 
 ## Opting in (phase 0 shadow fortnight)
@@ -96,7 +100,8 @@ Nothing below is installed on your machine by this branch. The one thing that ru
 4. Public repos: `git config harness-os.visibility public` turns on the private-data rule.
 5. Evidence for CI (phase 1): after `hos check` passes and you commit, run `hos evidence write` and `hos evidence push`. The `Harness OS evidence gate` job reports in the pull request's job summary; a maintainer sets `HARNESS_OS_CI_GATE=block` to enforce it.
 6. Live runtime (phase 2): merge `generated/claude-code/hooks.json` (or `generated/codex/hooks.json`) into your own host hooks and set `HARNESS_OS_RUNTIME=shadow` first; `advise` shows step cards, `enforce` also refuses to end a turn while a routed run is open. Start a run with `hos run start iterative-single`. Hosts without hooks can use `generated/cursor/` or `generated/agents-md/`.
-7. Profiles and ladder (phase 3): once some runs are recorded, `hos profiles --ladder <cheapest,...,strongest> --write`. Cards then follow each model's record; `HARNESS_OS_PROFILE=strong|standard|light` pins one level.
+7. Shadow comparison (phase 2 exit): `hos shadow replay` on your own Claude Code transcripts, then `hos shadow report`. Nothing is run on your machine beyond the hooks inside a throwaway sandbox, and nothing leaves `.git`.
+8. Profiles and ladder (phase 3): once some runs are recorded, `hos profiles --ladder <cheapest,...,strongest> --write`. Cards then follow each model's record; `HARNESS_OS_PROFILE=strong|standard|light` pins one level.
 
 ## Tests
 

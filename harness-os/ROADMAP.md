@@ -118,6 +118,29 @@ Built:
 
 Not done for the exit: the generated hooks are not registered in `hooks/hooks.json`, so no hand-written hook is retired yet. Retiring needs a shadow comparison on real sessions (the runtime in `shadow` next to `workflow-gate.js` and the kernel router's workflow contract), then a maintainer switches one host at a time. Routing is still explicit (`hos run start <sop>`); choosing the SOP from the user's words is phase 3.
 
+### Shadow comparison (the phase 2 exit check)
+
+Built on the owner's go (2026-12-18). `hos shadow replay <session...>` feeds one recorded session to both systems at once, each in its own throwaway repo and home, and records what each would have shown the model. Bash commands are never run; file writes and commits are replayed as stand-ins so the tree changes the way it did. Input is a Claude Code transcript (`~/.claude/projects/<project>/<session>.jsonl`) or a hook trace; content stays in memory, and only counts and outcomes are kept, in `.git/harness-os/shadow/`.
+
+- **Truth per finish.** Each Stop is labelled from the session's own tool calls: `no-edit`, `proven` (a passing verification command after the last edit) or `unproven`. A finish the session never proved is what the gate exists to catch.
+- **What counts as telling the model.** Only what Claude Code shows it: a block, a JSON decision, `additionalContext`, or plain stdout on prompt and session start. Exit-0 stderr is a notice the model never sees (P6).
+- **Counterfactuals, both sides.** v1 needs a workflow contract before its gates do anything, so the replay runs `workflow-disposition plan` and `start` with the strategy its own kernel router printed. v2 needs a route, so the replay answers the first route card with the chosen SOP. With the oracle on, v2 is given the claims a careful agent would make (`hos step pass` or `skip` with a listed reason), so a block that clears is counted as bookkeeping, not as a false block.
+- **v1 hooks covered** (the ones v2 would retire): `kernel-router`, `workflow-gate`, `workflow-completion-gate`, `stop-gate` and the contract-test check. Other v1 hooks run too and are counted in `visibleCharsAllHooks`, but do not decide the verdict.
+
+Exit bar, frozen before any real session is replayed (changing it after results are seen voids the comparison):
+
+| Check | Bar |
+| --- | --- |
+| Sessions with an edit | at least 20 |
+| Unproven finishes v2 lets through silently | 0 |
+| Proven finishes v2 leaves blocked | 0 |
+| Unproven finishes v2 tells the model about | at least as many as v1 |
+| Characters shown to the model by the covered hooks | v2 no more than v1 |
+
+`hos shadow report` sums every kept session and exits 1 until the bar passes; it then lists the v1 hooks a maintainer may retire, one host at a time (floor 4).
+
+First run, on the synthetic sessions in `fixtures/shadow/`: v1 told the model about 0 of 3 unproven finishes (its Stop gates only write to stderr), v2 about 3 of 3, with 0 false blocks and 16% of v1's characters. It found two v2 gaps, both fixed: failed tool calls were never seen (Claude Code sends them as `PostToolUseFailure`), and a second task in the same session went ungated because the run had already ended. The cost it shows: when the agent makes no claims as it works, v2 blocks a proven finish once until the claims are made.
+
 ## Phase 3 — Model ladder + language edge
 
 | | |

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Harness OS CLI (phases 0-4).
+// Harness OS CLI (phases 0-4, plus the phase 2 shadow comparison).
 //   hos phases                              print the roadmap phases and their status
 //   hos replay <events.jsonl> [--sop id]    replay a recorded run; prints record, next action, divergences
 //   hos migrate <step-facts.jsonl> --run id [--state workflow.json] [--write]
@@ -32,6 +32,12 @@
 //   hos learn nightly [--write]             propose SOP revisions from recorded runs; --write keeps
 //                                           them in .git/harness-os/proposals (never applied)
 //   hos learn orphans                       skills no SOP step binds, with a suggested step
+//   hos shadow replay <file...> [--route sop|none] [--no-oracle] [--dry]
+//                                           replay recorded sessions (Claude Code transcripts or
+//                                           shadow traces) through v1 hooks and the v2 runtime side
+//                                           by side; keeps content-free results in .git/harness-os/shadow
+//   hos shadow report                       sum the kept results and check them against the frozen
+//                                           phase 2 exit bar; exit 1 until it passes
 //   hos museum                              run every pitfall replay case
 
 const fs = require('fs');
@@ -263,13 +269,42 @@ function main(argv) {
       }
       throw new Error('usage: hos learn <nightly [--write]|orphans>');
     }
+    case 'shadow': {
+      const shadow = hos.lab.shadow;
+      const out = path.join(ledgerDir(), '..', 'shadow');
+      if (rest[0] === 'replay') {
+        const files = rest.slice(1).filter((item, index, list) => !item.startsWith('--') && !(index > 0 && list[index - 1] === '--route'));
+        if (!files.length) throw new Error('usage: hos shadow replay <transcript.jsonl|trace.jsonl...> [--route sop|none] [--no-oracle] [--dry]');
+        const route = arg(rest, '--route', 'iterative-single');
+        for (const file of files) {
+          const loaded = shadow.trace.loadTrace(fs.readFileSync(path.resolve(file), 'utf8'));
+          const name = hos.runtime.runSlug(loaded.stats.session || path.basename(file, '.jsonl'));
+          const { rows, summary } = shadow.shadowReplay(loaded.trace, { route, oracle: !rest.includes('--no-oracle') });
+          const line = `${name}: ${summary.stops.unproven}/${summary.stops.total} unproven stops; v1 told ${summary.v1.catches}, v2 told ${summary.v2.catches}` +
+            `; v2 bookkeeping blocks ${summary.v2.bookkeepingBlocks}, false blocks ${summary.v2.falseBlocks}; model-visible chars v1 ${summary.v1.visibleChars} v2 ${summary.v2.visibleChars}`;
+          process.stdout.write(`${line}\n`);
+          if (!rest.includes('--dry')) {
+            fs.mkdirSync(out, { recursive: true });
+            fs.writeFileSync(path.join(out, `${name}.json`), `${JSON.stringify({ v: 1, session: name, route, stats: { calls: loaded.stats.calls, prompts: loaded.stats.prompts, tools: loaded.stats.tools }, summary, rows }, null, 2)}\n`);
+          }
+        }
+        return 0;
+      }
+      if (rest[0] === 'report') {
+        const kept = fs.existsSync(out) ? fs.readdirSync(out).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(out, name), 'utf8'))) : [];
+        const result = shadow.exitCheck(kept.map(item => item.summary));
+        print({ ...result, gaps: kept.reduce((all, item) => { for (const [key, value] of Object.entries(item.summary.v2.missReasons)) all[key] = (all[key] || 0) + value; return all; }, {}) });
+        return result.pass ? 0 : 1;
+      }
+      throw new Error('usage: hos shadow <replay|report>');
+    }
     case 'museum': {
       const results = hos.museum.runMuseum();
       for (const result of results) process.stdout.write(`${result.ok ? 'ok  ' : 'FAIL'} ${result.id}${result.ok ? '' : `\n     ${result.failures.join('\n     ')}`}\n`);
       return results.every(result => result.ok) ? 0 : 1;
     }
     default:
-      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|run|step|status|profiles|lab|learn|museum> (see harness-os/README.md)\n');
+      process.stdout.write('usage: hos <phases|replay|migrate|check|gate|evidence|compile|run|step|status|profiles|lab|learn|shadow|museum> (see harness-os/README.md)\n');
       return command ? 2 : 0;
   }
 }

@@ -61,6 +61,27 @@ function writeCurrent(dir, run) {
   fs.writeFileSync(path.join(dir, CURRENT_FILE), `${run}\n`);
 }
 
+// Which run a hook call belongs to. One session is one run until that run reaches a terminal; the
+// next user prompt then opens a follow-up run (<session>.2, .3, ...) that inherits the routed SOP,
+// so a second task in the same session is gated too and the route card is not asked again.
+function runForHook(dir, session, hook, { host = 'claude-code', now = () => new Date().toISOString(), specLoader = loadSpec } = {}) {
+  const { ledger } = require('../recorder');
+  const current = readCurrent(dir);
+  let run = current && (current === session || current.startsWith(`${session}.`)) ? current : session;
+  if (hook === 'UserPromptSubmit') {
+    const events = ledger.readEvents(ledger.runFile(dir, run));
+    const { sop, state } = stateFor(events, specLoader);
+    if (sop && state.terminal) {
+      const index = run === session ? 2 : Number(run.slice(session.length + 1)) + 1;
+      run = `${session}.${index}`;
+      const started = startRun({ events: [], sop, host, now });
+      if (started.ok) ledger.appendEvents(dir, run, started.append);
+    }
+  }
+  writeCurrent(dir, run);
+  return run;
+}
+
 // Ladder and measured profiles live next to the ledger, inside .git (floor 3).
 function readConfig(dir) {
   try { return JSON.parse(fs.readFileSync(path.join(dir, '..', CONFIG_FILE), 'utf8')); } catch (_) { return {}; }
@@ -211,4 +232,4 @@ function statusCard({ events, specLoader = loadSpec, config = {}, hos = DEFAULT_
   return renderStepCard({ spec, action: next, ...cardStyle(events, config), hos });
 }
 
-module.exports = { MODES, WORK_KINDS, CURRENT_FILE, CONFIG_FILE, ROUTE_QUESTION, HOS_BIN, DEFAULT_HOS, runtimeMode, routedSop, runSlug, readCurrent, writeCurrent, readConfig, writeConfig, runModel, cardStyle, stateFor, onHook, startRun, resolveStep, endRun, statusCard };
+module.exports = { MODES, WORK_KINDS, CURRENT_FILE, CONFIG_FILE, ROUTE_QUESTION, HOS_BIN, DEFAULT_HOS, runtimeMode, routedSop, runSlug, readCurrent, writeCurrent, runForHook, readConfig, writeConfig, runModel, cardStyle, stateFor, onHook, startRun, resolveStep, endRun, statusCard };
