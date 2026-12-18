@@ -1,0 +1,77 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { stateDir } = require('../lib/paths');
+
+const repoDir = path.resolve(__dirname, '../..');
+const hook = path.join(repoDir, 'v2/hooks/claude-code.js');
+function git(cwd, args) { const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }); if (r.status !== 0) throw new Error(r.stderr); }
+function fixture(t, experience) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-failure-hook-'));
+  const repo = path.join(temp, 'repo'); fs.mkdirSync(repo); git(repo, ['init']); git(repo, ['config', 'user.email', 'test@example.com']); git(repo, ['config', 'user.name', 'Test']);
+  fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+  if (experience) { const dir = path.join(repo, '.harness/experiences'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, `${experience.id}.json`), JSON.stringify(experience)); }
+  git(repo, ['add', '-A']); git(repo, ['commit', '-m', 'initial']);
+  const env = { ...process.env, HARNESS_HOME: path.join(temp, 'home') };
+  const run = input => spawnSync(process.execPath, [hook], { cwd: repoDir, env, input: JSON.stringify(input), encoding: 'utf8', windowsHide: true });
+  const common = { cwd: repo, session_id: 'failure-session' };
+  const dir = stateDir(repo, env);
+  const lines = name => { const p = path.join(dir, name); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(JSON.parse) : []; };
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  return { repo, env, run, common, dir, lines };
+}
+function failed(f, error = 'commitlint: subject-case violation') {
+  return f.run({ ...f.common, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'git commit -m bad' }, error });
+}
+
+test('failure hook captures silently, hints once per class, resets on success, and ignores interrupts', t => {
+  const f = fixture(t);
+  assert.equal(failed(f).stdout, '');
+  assert.equal(f.lines('failures.jsonl').length, 1);
+  const drafts = fs.readdirSync(path.join(f.repo, '.harness/drafts'));
+  assert.equal(drafts.length, 1);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.repo, '.harness/drafts', drafts[0]), 'utf8')).occurrences, 1);
+
+  const second = failed(f);
+  const hint = JSON.parse(second.stdout).hookSpecificOutput.additionalContext;
+  assert.match(hint, /2 consecutive git-hook-or-lint failures/);
+  assert.ok(hint.length <= 150);
+  assert.equal(f.lines('deliveries.jsonl').filter(x => x.phase === 'post-action' && x.channel === 'additionalContext').length, 1);
+  assert.equal(JSON.parse(failed(f).stdout || '{}').hookSpecificOutput, undefined);
+
+  const reset = fixture(t);
+  failed(reset);
+  reset.run({ ...reset.common, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git status' }, tool_response: {} });
+  assert.equal(failed(reset).stdout, '');
+  const before = reset.lines('failures.jsonl').length;
+  const interrupted = reset.run({ ...reset.common, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'git commit -m bad' }, error: 'Exit code 130', is_interrupt: true });
+  assert.equal(interrupted.stdout, '');
+  assert.equal(reset.lines('failures.jsonl').length, before);
+});
+
+test('delivered experience is marked runtime stale on contradictory invocation and stops delivering', t => {
+  const exp = { id: 'old-option', scope: 'repo', status: 'active', address: { phase: ['pre-action'], command: 'codex exec' }, text: 'Use --old-option with codex exec.', witness: 'codex exec --old-option succeeds', source: 'test' };
+  const f = fixture(t, exp);
+  f.run({ ...f.common, hook_event_name: 'SessionStart' });
+  const pre = f.run({ ...f.common, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'codex exec --old-option' } });
+  assert.match(pre.stdout, /old-option/);
+  failed(f, "unknown option '--old-option'");
+  const stale = JSON.parse(fs.readFileSync(path.join(f.dir, 'stale.json'), 'utf8'));
+  assert.equal(stale['old-option'].reason, 'counter-example');
+  const next = f.run({ ...f.common, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'codex exec --old-option' } });
+  assert.equal(next.stdout, '');
+});
+
+test('successful post tool stays silent and Stop keeps Slice 1 witness behavior', t => {
+  const f = fixture(t);
+  f.run({ ...f.common, hook_event_name: 'SessionStart' });
+  const success = f.run({ ...f.common, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'git status' }, tool_response: {} });
+  assert.equal(success.stdout, '');
+  assert.deepEqual(f.lines('failures.jsonl'), []);
+  assert.equal(f.run({ ...f.common, hook_event_name: 'Stop' }).stdout, '');
+});

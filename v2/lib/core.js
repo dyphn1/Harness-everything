@@ -7,6 +7,8 @@ const { load, match, render } = require('./experience');
 const { stateDir, repoRoot } = require('./paths');
 const witness = require('./witness');
 const board = require('./board');
+const failure = require('./failure');
+const { detectCounterExample } = require('./experience');
 
 // Experience `path` regexes are repo-relative with '/'; hosts give absolute (possibly aliased) paths.
 function repoRel(cwd, file) {
@@ -34,6 +36,9 @@ function handle(event) {
   const boardDir = board.findBoard(cwd, env);
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
   const card = item && board.loadCard(boardDir, item);
+  const streakFile = path.join(dir, 'sessions', `${session}.failures.json`);
+  const readStreak = () => { try { return JSON.parse(fs.readFileSync(streakFile, 'utf8')); } catch { return { lastFailureClass: null, consecutiveClassCount: 0, hintedClasses: [] }; } };
+  const saveStreak = state => { fs.mkdirSync(path.dirname(streakFile), { recursive: true }); fs.writeFileSync(streakFile, JSON.stringify(state)); };
 
   if (hook === 'session-start') {
     witness.record(cwd, { session, kind: 'session-start' });
@@ -58,6 +63,35 @@ function handle(event) {
     return { context, stopReason: null };
   }
   if (hook === 'post-action') {
+    if (event.interrupted) return { context: null, stopReason: null };
+    if (event.failed) {
+      const failedEvent = { action: event.action, cmd: event.command || '', path: event.path, error: event.error || '', exitCode: event.exitCode };
+      if (event.action === 'Bash' || event.action === 'PowerShell') {
+        witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 1 });
+        if (card && witness.matchesAccept(event.command || '', card.accept)) {
+          witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: event.exitCode ?? 1, treeHash: witness.treeHash(cwd) });
+        }
+      }
+      const deliveryFile = path.join(dir, 'deliveries.jsonl');
+      let deliveries = [];
+      try { deliveries = fs.readFileSync(deliveryFile, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)); } catch {}
+      const deliveredIds = [...new Set(deliveries.filter(row => row.session === session).flatMap(row => row.exp_ids || []))];
+      const captured = failure.captureFailure(cwd, { ...failedEvent, session, delivered_exp_ids: deliveredIds }, { env, fp });
+      detectCounterExample(deliveredIds, { ...failedEvent, cwd, env });
+      const state = readStreak();
+      const errorClass = captured?.error_class;
+      if (errorClass && state.lastFailureClass === errorClass) state.consecutiveClassCount++;
+      else if (errorClass) { state.lastFailureClass = errorClass; state.consecutiveClassCount = 1; }
+      let context = null;
+      if (errorClass && state.consecutiveClassCount >= 2 && !state.hintedClasses.includes(errorClass)) {
+        state.hintedClasses.push(errorClass);
+        context = `Harness: 2 consecutive ${errorClass} failures — step back (check premise, approach, or environment) instead of retrying the same path.`;
+        witness.deliver(cwd, { session, phase: 'post-action', exp_ids: [], channel: 'additionalContext', hint_class: errorClass });
+      }
+      saveStreak(state);
+      return { context, stopReason: null };
+    }
+    const state = readStreak(); state.lastFailureClass = null; state.consecutiveClassCount = 0; saveStreak(state);
     if (event.action === 'Bash' || event.action === 'PowerShell') {
       witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 0 });
       if (card && witness.matchesAccept(event.command || '', card.accept)) {

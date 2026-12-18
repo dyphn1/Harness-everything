@@ -332,3 +332,158 @@ test('verify --item on unknown id exits 1', () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /unknown item missing/);
 });
+
+test('exp list --drafts sorts by occurrences desc then last_seen desc and marks >7d', () => {
+  const { repo, env } = fixture();
+  const drafts = path.join(repo, '.harness', 'drafts');
+  fs.mkdirSync(drafts, { recursive: true });
+  const oldTs = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+  const now = new Date().toISOString();
+  fs.writeFileSync(path.join(drafts, 'z-old.json'), JSON.stringify({
+    id: 'z-old', scope: 'repo', status: 'draft',
+    address: { phase: ['pre-action'], command: 'git push' },
+    text: 'TODO: old', witness: '', source: 's',
+    occurrences: 1, first_seen: oldTs, last_seen: oldTs,
+  }, null, 2));
+  fs.writeFileSync(path.join(drafts, 'a-new.json'), JSON.stringify({
+    id: 'a-new', scope: 'repo', status: 'draft',
+    address: { phase: ['pre-action'], command: 'git push' },
+    text: 'TODO: new', witness: '', source: 's',
+    occurrences: 5, first_seen: now, last_seen: now,
+  }, null, 2));
+  fs.writeFileSync(path.join(drafts, 'm-mid.json'), JSON.stringify({
+    id: 'm-mid', scope: 'repo', status: 'draft',
+    address: { phase: ['pre-action'], command: 'git push' },
+    text: 'TODO: mid', witness: '', source: 's',
+    occurrences: 5, first_seen: now, last_seen: oldTs,
+  }, null, 2));
+
+  const r = run(['exp', 'list', '--drafts'], { cwd: repo, env });
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.trim().split(/\n/);
+  assert.deepEqual(lines.map((l) => l.split(/\s+/)[0]), ['a-new', 'm-mid', 'z-old']);
+  assert.match(lines[2], />7d/);
+  assert.doesNotMatch(lines[0], />7d/);
+  assert.match(r.stderr, />7d|older than 7 days/);
+});
+
+test('exp approve refuses TODO text / empty witness and succeeds with --text/--witness; result loads and fires', () => {
+  const { repo, env } = fixture();
+  const drafts = path.join(repo, '.harness', 'drafts');
+  fs.mkdirSync(drafts, { recursive: true });
+  const base = {
+    id: 'fix-push',
+    scope: 'repo',
+    status: 'draft',
+    address: { phase: ['pre-action'], action: ['Bash', 'PowerShell'], command: '\\bgit\\b.*\\bpush\\b' },
+    text: 'TODO: fix push',
+    witness: '',
+    source: 'auto-draft:abc',
+    error_class: 'git-rejected-or-worktree',
+    fingerprint_id: 'abc123def456',
+    occurrences: 3,
+    first_seen: '2026-01-01T00:00:00.000Z',
+    last_seen: '2026-01-02T00:00:00.000Z',
+    samples: [{ ts: '2026-01-01T00:00:00.000Z', session: 's1', exitCode: 1 }],
+    witness_candidate: 'git push exits 0',
+  };
+  fs.writeFileSync(path.join(drafts, 'fix-push.json'), JSON.stringify(base, null, 2));
+
+  const noText = run(['exp', 'approve', 'fix-push', '--witness', 'git push exits 0'], { cwd: repo, env });
+  assert.equal(noText.status, 1);
+  assert.match(noText.stderr, /non-placeholder text/);
+  assert.ok(fs.existsSync(path.join(drafts, 'fix-push.json')));
+
+  const noWitness = run(['exp', 'approve', 'fix-push', '--text', 'Use the right remote.'], { cwd: repo, env });
+  assert.equal(noWitness.status, 1);
+  assert.match(noWitness.stderr, /non-empty witness/);
+  assert.ok(fs.existsSync(path.join(drafts, 'fix-push.json')));
+
+  const ok = run(['exp', 'approve', 'fix-push', '--text', 'Use the right remote.', '--witness', 'git push exits 0'], { cwd: repo, env });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /approved fix-push -> repo/);
+  assert.ok(!fs.existsSync(path.join(drafts, 'fix-push.json')));
+
+  const stored = JSON.parse(fs.readFileSync(path.join(repo, '.harness', 'experiences', 'fix-push.json'), 'utf8'));
+  assert.equal(stored.status, 'active');
+  assert.equal(stored.text, 'Use the right remote.');
+  assert.equal(stored.witness, 'git push exits 0');
+  assert.equal(stored.error_class, 'git-rejected-or-worktree');
+  assert.equal(stored.fingerprint_id, 'abc123def456');
+  assert.equal(stored.occurrences, undefined);
+  assert.equal(stored.first_seen, undefined);
+  assert.equal(stored.last_seen, undefined);
+  assert.equal(stored.samples, undefined);
+  assert.equal(stored.witness_candidate, undefined);
+
+  const experience = require('../lib/experience');
+  const fp = { os: 'darwin', worktree: 'main', host: 'claude-code', repo_name: 'repo' };
+  const loaded = experience.load({ cwd: repo, env });
+  assert.ok(loaded.some((e) => e.id === 'fix-push'));
+  const matched = experience.match(loaded, { phase: 'pre-action', action: 'Bash', command: 'git push origin main', fp });
+  assert.ok(matched.some((e) => e.id === 'fix-push'));
+});
+
+test('exp approve --machine writes to HARNESS_HOME store', () => {
+  const { repo, env, home } = fixture();
+  const drafts = path.join(repo, '.harness', 'drafts');
+  fs.mkdirSync(drafts, { recursive: true });
+  fs.writeFileSync(path.join(drafts, 'machine-fix.json'), JSON.stringify({
+    id: 'machine-fix', scope: 'machine', status: 'draft',
+    address: { phase: ['pre-action'], action: ['Bash', 'PowerShell'], command: '\\bnode\\b' },
+    text: 'TODO: fix', witness: '', source: 's',
+  }, null, 2));
+
+  const ok = run(['exp', 'approve', 'machine-fix', '--machine', '--text', 'Use node.', '--witness', 'node -v exits 0'], { cwd: repo, env });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /approved machine-fix -> machine/);
+  const storedPath = path.join(home, 'experiences', 'machine-fix.json');
+  assert.ok(fs.existsSync(storedPath));
+  const stored = JSON.parse(fs.readFileSync(storedPath, 'utf8'));
+  assert.equal(stored.scope, 'machine');
+  assert.equal(stored.status, 'active');
+});
+
+test('exp stale sets status and list --all shows it with reason', () => {
+  const { repo, env } = fixture();
+  const drafts = path.join(repo, '.harness', 'drafts');
+  fs.mkdirSync(drafts, { recursive: true });
+  fs.writeFileSync(path.join(drafts, 'stale-me.json'), JSON.stringify({
+    id: 'stale-me', scope: 'repo', status: 'draft',
+    address: { phase: ['pre-action'], command: 'git push' },
+    text: 'Push carefully.', witness: 'git push reviewed', source: 's',
+  }, null, 2));
+  const approved = run(['exp', 'approve', 'stale-me'], { cwd: repo, env });
+  assert.equal(approved.status, 0, approved.stderr);
+
+  const staled = run(['exp', 'stale', 'stale-me', '--reason', 'counter-example'], { cwd: repo, env });
+  assert.equal(staled.status, 0, staled.stderr);
+  assert.match(staled.stdout, /staled stale-me/);
+
+  const stored = JSON.parse(fs.readFileSync(path.join(repo, '.harness', 'experiences', 'stale-me.json'), 'utf8'));
+  assert.equal(stored.status, 'stale');
+  assert.equal(stored.stale_reason, 'counter-example');
+
+  const all = run(['exp', 'list', '--all'], { cwd: repo, env });
+  assert.equal(all.status, 0, all.stderr);
+  assert.match(all.stdout, /stale-me/);
+  assert.match(all.stdout, /reason=counter-example/);
+});
+
+test('verify failing command creates a draft and still propagates exit code and prints output', () => {
+  const { repo, env } = fixture();
+  const fail = run(['verify', '--', process.execPath, '-e', 'console.log("OUT"); console.error("ERR"); process.exit(3)'], { cwd: repo, env: { ...env, HARNESS_SESSION_ID: 'sess-v' } });
+  assert.equal(fail.status, 3);
+  assert.match(fail.stdout, /OUT/);
+  assert.match(fail.stderr, /ERR/);
+  assert.match(fail.stderr, /harness: witness recorded \(fail\)/);
+
+  const draftsDir = path.join(repo, '.harness', 'drafts');
+  const names = fs.existsSync(draftsDir) ? fs.readdirSync(draftsDir).filter((n) => n.endsWith('.json')) : [];
+  assert.ok(names.length >= 1, 'expected a draft file');
+  const draft = JSON.parse(fs.readFileSync(path.join(draftsDir, names[0]), 'utf8'));
+  assert.equal(draft.status, 'draft');
+  assert.match(String(draft.id), /^draft-/);
+  assert.ok(Array.isArray(draft.samples));
+  assert.equal(draft.samples[draft.samples.length - 1].exitCode, 3);
+});
