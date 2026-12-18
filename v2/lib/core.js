@@ -12,10 +12,12 @@ function repoRel(cwd, file) {
   const root = repoRoot(cwd);
   if (!root || !file) return file;
   const abs = path.resolve(cwd, file);
-  let dir = path.dirname(abs);
-  try { dir = fs.realpathSync.native(dir); } catch { /* new file in a new dir: keep as given */ }
-  const rel = path.relative(fs.realpathSync.native(root), path.join(dir, path.basename(abs)));
-  return rel.startsWith('..') || path.isAbsolute(rel) ? abs : rel.split(path.sep).join('/');
+  const canonRoot = witness.canonicalExisting(root);
+  const canonFile = witness.canonicalExisting(abs);
+  const rel = path.relative(canonRoot, canonFile);
+  return rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)
+    ? abs
+    : rel.split(path.sep).join('/');
 }
 
 function handle(event) {
@@ -61,4 +63,4 @@ function handle(event) {
   return { context: null, stopReason: null };
 }
 
-module.exports = { handle };
+module.exports = { handle, repoRel };

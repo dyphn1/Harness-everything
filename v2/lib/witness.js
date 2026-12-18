@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { repoRoot, stateDir } = require('./paths');
 
 const TEST_CMD_RE =
-  /\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|verify)[\w:-]*|\bnode\s+--test\b|\bpytest\b|\bgo\s+test\b|\bcargo\s+test\b|\b(jest|vitest|mocha)\b/;
+  /\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|verify)[\w:-]*|\bnode(?:\.exe)?\s+\S+\.test\.[cm]?js\b|\bnode\s+--test\b|\bpytest\b|\bgo\s+test\b|\bcargo\s+test\b|\b(jest|vitest|mocha)\b/;
 const DOC_RE = /\.(md|txt|rst)$/i;
 
 function canonicalExisting(p) {
@@ -113,12 +113,24 @@ function treeHash(cwd) {
   }
 }
 
+function stripQuoted(cmd) {
+  return cmd.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '');
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function isTestCommand(cmd, fp) {
   if (typeof cmd !== 'string' || !cmd) return false;
-  if (fp && typeof fp.test_cmd === 'string' && fp.test_cmd.length > 0 && cmd.includes(fp.test_cmd)) {
-    return true;
+  const stripped = stripQuoted(cmd);
+  if (fp && typeof fp.test_cmd === 'string' && fp.test_cmd.length > 0) {
+    const boundaryRe = new RegExp(
+      `(?:^|;|&&|\\|\\||\\|)\\s*(?:[A-Za-z_]\\w*=\\S*\\s+)*${escapeRegExp(fp.test_cmd)}(?=$|\\s|[;|&])`
+    );
+    if (boundaryRe.test(stripped)) return true;
   }
-  return TEST_CMD_RE.test(cmd);
+  return TEST_CMD_RE.test(stripped);
 }
 
 function record(cwd, rec) {
@@ -263,6 +275,7 @@ function observe(cwd, obs) {
 }
 
 module.exports = {
+  canonicalExisting,
   treeHash,
   isTestCommand,
   record,

@@ -268,6 +268,60 @@ describe('v2 witness + observation log', () => {
     assert.equal(isTestCommand('custom-runner --all', { test_cmd: 'custom-runner' }), true);
   });
 
+  it('F1a: git commit message mentioning fp.test_cmd does not satisfy gap or pass observe', () => {
+    record(repo, { session: 's-f1a', kind: 'session-start' });
+    const target = path.join(repo, 'src', 'app.js');
+    fs.writeFileSync(target, 'exports.ok = 101;\n', 'utf8');
+    record(repo, { session: 's-f1a', kind: 'edit', path: target });
+    record(repo, {
+      session: 's-f1a',
+      kind: 'run',
+      cmd: 'git commit -m "fix: make npm test pass"',
+      exitCode: 0,
+    });
+
+    const msg = gap(repo, 's-f1a', fp);
+    assert.equal(
+      msg,
+      'Harness: files changed but no passing test run on the current tree (npm test). Run it, or say why not.'
+    );
+    const obs = observe(repo, { session: 's-f1a', host: 'claude-code', fp });
+    assert.equal(obs.witness_pass, false);
+  });
+
+  it('F1b: isTestCommand rejects quoted test commands in non-test invocations', () => {
+    const negatives = [
+      'echo "npm test"',
+      "git commit -m 'pytest later'",
+      'grep -r "npm test" .',
+    ];
+    for (const cmd of negatives) {
+      assert.equal(isTestCommand(cmd, fp), false, `expected false for: ${cmd}`);
+    }
+  });
+
+  it('F1c: isTestCommand accepts fp.test_cmd at command boundaries and with env prefix', () => {
+    const positives = [
+      'npm test',
+      'cd sub && npm test',
+      'npm test -- --grep x',
+      'CI=1 npm test',
+    ];
+    for (const cmd of positives) {
+      assert.equal(isTestCommand(cmd, fp), true, `expected true for: ${cmd}`);
+    }
+  });
+
+  it('F3a: isTestCommand accepts direct node test script execution', () => {
+    const positives = [
+      'node ci/smoke.test.js',
+      'node v2/test/x.test.mjs',
+    ];
+    for (const cmd of positives) {
+      assert.equal(isTestCommand(cmd, fp), true, `expected true for: ${cmd}`);
+    }
+  });
+
   it('case 11: observe appends one JSON line with spec fields and unique session deliveries', () => {
     deliver(repo, {
       session: 's11',
