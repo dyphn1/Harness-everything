@@ -66,7 +66,7 @@ test('sense prints text and --json fingerprint keys', () => {
   assert.equal(text.status, 0, text.stderr);
   assert.match(text.stdout, /OS /);
   assert.match(text.stdout, /repo /);
-  assert.match(text.stdout, /test npm test/);
+  assert.match(text.stdout, /full suite: npm test/);
 
   const json = run(['sense', '--json'], { cwd: repo, env });
   assert.equal(json.status, 0, json.stderr);

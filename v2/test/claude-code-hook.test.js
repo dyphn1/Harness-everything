@@ -30,7 +30,7 @@ function fixture(t) {
 test('Claude Code hook follows traced event shapes end to end', async t => {
   const f = fixture(t);
   const start = f.run({ ...f.common, hook_event_name: 'SessionStart', source: 'startup', transcript_path: '/tmp/t' });
-  assert.equal(start.status, 0); assert.match(JSON.parse(start.stdout).hookSpecificOutput.additionalContext, /test npm test/);
+  assert.equal(start.status, 0); assert.match(JSON.parse(start.stdout).hookSpecificOutput.additionalContext, /full suite: npm test/); // V1: the suite is offered, not prescribed
   assert.match(f.read(), /session-start/);
   let files = fs.readdirSync(stateDir(f.repo, f.env));
   assert.ok(files.includes('deliveries.jsonl'));

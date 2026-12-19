@@ -3,12 +3,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sense, summary } = require('./sense');
-const { load, match, render, markRuntimeStale } = require('./experience');
+const { load, match, render, markRuntimeStale, commandForMatch } = require('./experience');
 const { stateDir, repoRoot, harnessHome } = require('./paths');
 const witness = require('./witness');
 const board = require('./board');
 const failure = require('./failure');
 const { detectCounterExample } = require('./experience');
+const { affected } = require('./affected');
 
 // Experience `path` regexes are repo-relative with '/'; hosts give absolute (possibly aliased) paths.
 function repoRel(cwd, file) {
@@ -47,19 +48,24 @@ function handle(event) {
     deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
     const itemView = card ? board.view(boardDir, item, { cwd }) : null;
-    return { context: [summary(fp, exps, { accept: card && card.accept }), render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
+    const found = card ? null : affected(cwd, fp);
+    const checks = fp.host === 'claude-code'
+      ? require('./probes').problemLines({ home: env.HOME || env.USERPROFILE || undefined })
+      : [];
+    return { context: [summary(fp, exps, { accept: card && card.accept, found }), ...checks, render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
   }
   if (hook === 'pre-action') {
     const sensed = readSensed();
     const changed = !sensed || sensed.environmentKey !== environmentKey;
-    const entries = match(exps, { phase: hook, action: event.action, command: event.command, path: repoRel(cwd, event.path), content: event.content, fp });
+    const entries = match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp });
     const attemptedPath = event.path && repoRel(cwd, event.path);
     const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
     const outOfSet = card ? [...new Set([...(attemptedOut ? [attemptedPath] : []), ...board.writeSetDiff(cwd, card)])] : [];
     const hint = outOfSet.length
       ? `Harness board: edit is outside item ${item}'s write_set (${outOfSet.join(', ')}).`
       : null;
-    const context = [changed ? summary(fp, exps, { accept: card && card.accept }) : null, entries.length ? render(entries) : null, hint].filter(Boolean).join('\n') || null;
+    const found = changed && !card ? affected(cwd, fp) : null;
+    const context = [changed ? summary(fp, exps, { accept: card && card.accept, found }) : null, entries.length ? render(entries) : null, hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
     return { context, stopReason: null };
@@ -121,9 +127,15 @@ function handle(event) {
     }
     const state = readStreak(); state.lastFailureClass = null; state.consecutiveClassCount = 0; saveStreak(state);
     if (event.action === 'Bash' || event.action === 'PowerShell') {
-      witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 0 });
+      // A host that gives no exit code (Codex string responses) passes null: recorded as unknown,
+      // never credited as a passing test. Only an absent field means the host's own success.
+      const exitCode = event.exitCode === undefined ? 0 : event.exitCode;
+      witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode });
+      if ((exitCode === 0 || exitCode === null) && witness.isSyncCommand(event.command || '')) {
+        witness.rebaselineIfHeadMoved(cwd, session);
+      }
       if (card && witness.matchesAccept(event.command || '', card.accept)) {
-        witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: event.exitCode ?? 0, treeHash: witness.treeHash(cwd) });
+        witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode, treeHash: witness.treeHash(cwd) });
       }
     }
     else witness.record(cwd, { session, kind: 'edit', path: event.path });
