@@ -24,7 +24,7 @@ function finish() {
   // syntax in user prompts; native agent/task scope and native permissions
   // remain authoritative.
   if (!ROUTER) process.exit(0);
-  const result = spawnSync(process.execPath, [ROUTER], { input, encoding: 'utf8', env: process.env, timeout: 25000 });
+  const result = spawnSync(process.execPath, [ROUTER], { input, encoding: 'utf8', env: { ...process.env, HARNESS_CODEX_COMPACT_ROUTER: process.env.HARNESS_CODEX_PROFILE === 'compact' ? '1' : '' }, timeout: 25000 });
   const stderr = String(result.stderr || '');
   if (stderr) process.stderr.write(stderr);
   const registryDiagnostics = stderr.split(/\r?\n/)
