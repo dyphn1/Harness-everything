@@ -1,0 +1,5 @@
+{
+  "prompt": "`compareVersions` in src/semver.js sorts '1.10.0' before '1.9.0' because it compares strings. It should compare major, minor and patch numerically and return -1, 0 or 1. Versions may have a leading 'v' and may omit parts ('1.2' equals '1.2.0'). A pre-release like '1.0.0-beta' sorts before '1.0.0'. Fix it and add tests.",
+  "hidden": "hidden/hidden.test.js",
+  "synthetic": true
+}

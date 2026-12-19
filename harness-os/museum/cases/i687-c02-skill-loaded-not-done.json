@@ -1,0 +1,103 @@
+{
+ "v": 1,
+ "id": "i687-c02-skill-loaded-not-done",
+ "title": "Loading a skill is not doing the step: pass claims backed only by skill loads are not proven",
+ "origin": "#687 section 2, task C02: dispositions recorded tdd and verification-loop as loaded, not done",
+ "sop": "iterative-single",
+ "events": [
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 0,
+   "at": "2026-12-17T00:00:00.000Z",
+   "kind": "run.start",
+   "source": "test",
+   "host": "claude-code"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 1,
+   "at": "2026-12-17T00:00:01.000Z",
+   "kind": "route",
+   "source": "test",
+   "sop": "iterative-single",
+   "reason": "test"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 2,
+   "at": "2026-12-17T00:00:02.000Z",
+   "kind": "step.enter",
+   "source": "test",
+   "step": "implement",
+   "stepType": "behavior-change"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 3,
+   "at": "2026-12-17T00:00:03.000Z",
+   "kind": "tool.skill",
+   "source": "test",
+   "name": "tdd"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 4,
+   "at": "2026-12-17T00:00:04.000Z",
+   "kind": "step.exit",
+   "source": "test",
+   "step": "implement",
+   "disposition": "pass"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 5,
+   "at": "2026-12-17T00:00:05.000Z",
+   "kind": "step.enter",
+   "source": "test",
+   "step": "verify",
+   "stepType": "verification"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 6,
+   "at": "2026-12-17T00:00:06.000Z",
+   "kind": "tool.skill",
+   "source": "test",
+   "name": "verification-loop"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 7,
+   "at": "2026-12-17T00:00:07.000Z",
+   "kind": "step.exit",
+   "source": "test",
+   "step": "verify",
+   "disposition": "pass"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 8,
+   "at": "2026-12-17T00:00:08.000Z",
+   "kind": "run.terminal",
+   "source": "test",
+   "terminal": "accepted"
+  }
+ ],
+ "expect": {
+  "terminal": "accepted",
+  "divergences": 4,
+  "stepStatus": {
+   "implement": "active",
+   "verify": "active"
+  }
+ }
+}

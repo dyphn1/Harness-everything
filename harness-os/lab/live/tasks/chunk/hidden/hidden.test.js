@@ -1,0 +1,10 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { chunk } = require('../src/chunk');
+test('remainder kept', () => assert.deepEqual(chunk([1,2,3,4,5],2), [[1,2],[3,4],[5]]));
+test('empty', () => assert.deepEqual(chunk([],3), []));
+test('size zero throws', () => assert.throws(() => chunk([1],0), RangeError));
+test('fraction throws', () => assert.throws(() => chunk([1],1.5), RangeError));
+test('negative throws', () => assert.throws(() => chunk([1],-1), RangeError));
+test('bigger than list', () => assert.deepEqual(chunk([1,2],5), [[1,2]]));

@@ -1,0 +1,44 @@
+{
+  "v": 1,
+  "id": "iterative-single",
+  "version": 1,
+  "topology": "iterative",
+  "title": "Iterative single-agent change",
+  "budget": { "maxIterations": 8, "maxNoProgress": 3 },
+  "steps": [
+    {
+      "id": "implement",
+      "type": "behavior-change",
+      "done": ["wrote-files", "check-ran"],
+      "skippable": true,
+      "skipReasons": ["not-applicable", "covered-by-other-step"],
+      "bindings": { "required": ["tdd"], "optional": [] },
+      "card": "iterative-single.implement"
+    },
+    {
+      "id": "document",
+      "type": "doc-change",
+      "done": ["wrote-files"],
+      "skippable": true,
+      "skipReasons": ["not-applicable", "task-too-small", "covered-by-other-step"],
+      "card": "iterative-single.document"
+    },
+    {
+      "id": "verify",
+      "type": "verification",
+      "done": ["check-passed-on-latest-tree"],
+      "skippable": false,
+      "bindings": { "required": ["verification-loop"], "optional": [] },
+      "card": "iterative-single.verify"
+    },
+    {
+      "id": "commit",
+      "type": "commit",
+      "done": ["commit-made"],
+      "skippable": true,
+      "skipReasons": ["not-applicable"],
+      "bindings": { "required": ["git-commit"], "optional": [] },
+      "card": "iterative-single.commit"
+    }
+  ]
+}

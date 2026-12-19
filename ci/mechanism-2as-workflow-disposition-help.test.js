@@ -64,8 +64,8 @@ const commands = {
   },
   step: {
     flags: ['--step-id', '--disposition', '--evidence'],
-    dispositions: ['pass', 'blocked'],
-    conditionalRequirements: [['blocked', ['--reason-code']]],
+    dispositions: ['pass', 'blocked', 'skipped'],
+    conditionalRequirements: [['blocked', ['--reason-code']], ['skipped', ['--skip-reason']]],
     example: 'step --session-id <session-id> --step-id req-fix --disposition pass --evidence <evidence>',
   },
   escape: {

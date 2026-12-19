@@ -45,20 +45,25 @@ function isSuccessfulMetadataStep(command, cwd) {
   const value = '(?:"[^"\\r\\n]*"|\'[^\'\\r\\n]*\'|[^\\s;&|<>`$(){}]+)';
   const pattern = new RegExp(
     `^node\\s+(?<script>${value})\\s+step\\s+--session-id\\s+(?<session>${value})` +
-    `\\s+--step-id\\s+(?<step>${value})\\s+--disposition\\s+(?<disposition>pass|blocked)` +
-    `(?:\\s+--reason-code\\s+(?<reason>${value}))?\\s+--evidence\\s+(?<evidence>${value})$`
+    `\\s+--step-id\\s+(?<step>${value})\\s+--disposition\\s+(?:(?<disposition>pass|blocked)` +
+    `(?:\\s+--reason-code\\s+(?<reason>${value}))?\\s+--evidence\\s+(?<evidence>${value})` +
+    `|(?<skipped>skipped)\\s+--skip-reason\\s+(?<skipReason>${value})(?:\\s+--evidence\\s+(?<skipEvidence>${value}))?)$`
   );
   const match = pattern.exec(text);
   if (!match) return false;
   const unquote = token => token && token.length >= 2 &&
     ((token[0] === '"' && token[token.length - 1] === '"') || (token[0] === "'" && token[token.length - 1] === "'"))
     ? token.slice(1, -1) : token || '';
-  const { script, session, step, disposition, reason, evidence } = match.groups;
-  return path.resolve(cwd, unquote(script)) === path.join(__dirname, 'workflow-disposition.js')
-    && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(unquote(session))
-    && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(unquote(step))
+  const { script, session, step, disposition, reason, evidence, skipped, skipReason } = match.groups;
+  const safeId = token => /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(unquote(token));
+  const common = path.resolve(cwd, unquote(script)) === path.join(__dirname, 'workflow-disposition.js')
+    && safeId(session)
+    && safeId(step);
+  // A skip is answered by a closed choice (lib/step-signals.js); its free text is optional.
+  if (skipped) return common && safeId(skipReason);
+  return common
     && Boolean(unquote(evidence).trim())
-    && (disposition === 'pass' ? reason === undefined : /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(unquote(reason)));
+    && (disposition === 'pass' ? reason === undefined : safeId(reason));
 }
 
 // Old Claude manifests may still route retired E1 capture callbacks here.

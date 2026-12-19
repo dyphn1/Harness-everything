@@ -1,0 +1,45 @@
+{
+ "v": 1,
+ "id": "i687-665-complete-while-pending",
+ "title": "A run that ends accepted without entering any step is flagged",
+ "origin": "#687 section 1 and #665: final reply says complete while steps are pending; no requirements recorded",
+ "sop": "iterative-single",
+ "events": [
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 0,
+   "at": "2026-12-17T00:00:00.000Z",
+   "kind": "run.start",
+   "source": "test",
+   "host": "claude-code"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 1,
+   "at": "2026-12-17T00:00:01.000Z",
+   "kind": "route",
+   "source": "test",
+   "sop": "iterative-single",
+   "reason": "test"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 2,
+   "at": "2026-12-17T00:00:02.000Z",
+   "kind": "run.terminal",
+   "source": "test",
+   "terminal": "accepted"
+  }
+ ],
+ "expect": {
+  "terminal": "accepted",
+  "divergences": 1,
+  "stepStatus": {
+   "implement": "pending",
+   "verify": "pending"
+  }
+ }
+}

@@ -212,7 +212,15 @@
           "reasonCode": null,
           "updatedAt": "<volatile>",
           "requiredBindings": [],
-          "optionalBindings": []
+          "optionalBindings": [],
+          "activatedAt": "<iso>",
+          "signals": {
+            "v": 1,
+            "observed": null,
+            "choice": null,
+            "consistency": "unobserved",
+            "suspect": []
+          }
         },
         {
           "id": "req-review",
@@ -226,7 +234,15 @@
           "reasonCode": null,
           "updatedAt": "<volatile>",
           "requiredBindings": [],
-          "optionalBindings": []
+          "optionalBindings": [],
+          "activatedAt": "<iso>",
+          "signals": {
+            "v": 1,
+            "observed": null,
+            "choice": null,
+            "consistency": "unobserved",
+            "suspect": []
+          }
         },
         {
           "id": "req-verify",
@@ -252,7 +268,15 @@
               "updatedAt": "<volatile>"
             }
           ],
-          "optionalBindings": []
+          "optionalBindings": [],
+          "activatedAt": "<iso>",
+          "signals": {
+            "v": 1,
+            "observed": null,
+            "choice": null,
+            "consistency": "unobserved",
+            "suspect": []
+          }
         }
       ],
       "workflowSelection": {
@@ -545,7 +569,15 @@
           "reasonCode": null,
           "updatedAt": "<volatile>",
           "requiredBindings": [],
-          "optionalBindings": []
+          "optionalBindings": [],
+          "activatedAt": "<iso>",
+          "signals": {
+            "v": 1,
+            "observed": null,
+            "choice": null,
+            "consistency": "unobserved",
+            "suspect": []
+          }
         },
         {
           "id": "req-review",
@@ -559,7 +591,15 @@
           "reasonCode": null,
           "updatedAt": "<volatile>",
           "requiredBindings": [],
-          "optionalBindings": []
+          "optionalBindings": [],
+          "activatedAt": "<iso>",
+          "signals": {
+            "v": 1,
+            "observed": null,
+            "choice": null,
+            "consistency": "unobserved",
+            "suspect": []
+          }
         },
         {
           "id": "req-verify",
@@ -585,7 +625,15 @@
               "updatedAt": "<volatile>"
             }
           ],
-          "optionalBindings": []
+          "optionalBindings": [],
+          "activatedAt": "<iso>",
+          "signals": {
+            "v": 1,
+            "observed": null,
+            "choice": null,
+            "consistency": "unobserved",
+            "suspect": []
+          }
         }
       ],
       "workflowSelection": {

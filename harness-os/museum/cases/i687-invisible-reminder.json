@@ -1,0 +1,85 @@
+{
+ "v": 1,
+ "id": "i687-invisible-reminder",
+ "title": "A reminder the host did not deliver to the model is recorded as a divergence",
+ "origin": "#687 section 2: workflow gates warn on stderr with exit 0, which the model never sees (#674 on Codex)",
+ "sop": "iterative-single",
+ "events": [
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 0,
+   "at": "2026-12-17T00:00:00.000Z",
+   "kind": "run.start",
+   "source": "test",
+   "host": "claude-code"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 1,
+   "at": "2026-12-17T00:00:01.000Z",
+   "kind": "route",
+   "source": "test",
+   "sop": "iterative-single",
+   "reason": "test"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 2,
+   "at": "2026-12-17T00:00:02.000Z",
+   "kind": "step.enter",
+   "source": "test",
+   "step": "implement",
+   "stepType": "behavior-change"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 3,
+   "at": "2026-12-17T00:00:03.000Z",
+   "kind": "tool.write",
+   "source": "test",
+   "file": "0123456789abcdef"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 4,
+   "at": "2026-12-17T00:00:04.000Z",
+   "kind": "delivery",
+   "source": "test",
+   "delivered": false
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 5,
+   "at": "2026-12-17T00:00:05.000Z",
+   "kind": "tool.check",
+   "source": "test",
+   "ok": true,
+   "tree": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "check": "0000000000000687"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 6,
+   "at": "2026-12-17T00:00:06.000Z",
+   "kind": "step.exit",
+   "source": "test",
+   "step": "implement",
+   "disposition": "pass"
+  }
+ ],
+ "expect": {
+  "active": null,
+  "divergences": 1,
+  "stepStatus": {
+   "implement": "done",
+   "verify": "pending"
+  }
+ }
+}

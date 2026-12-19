@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dyphn1/harness-everything/harness-os/schemas/run-record.schema.json",
+  "title": "Run record",
+  "description": "Summary of one run, derived by folding its events (controller/fold). Never hand-written.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "run",
+    "host",
+    "sop",
+    "terminal",
+    "steps",
+    "events"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "run": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "host": {
+      "enum": [
+        "claude-code",
+        "codex",
+        "cursor",
+        "opencode",
+        "git",
+        "agents-md",
+        "migration",
+        "test"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lang": {
+      "enum": [
+        "en",
+        "zh",
+        "ja",
+        null
+      ]
+    },
+    "sop": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "startedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "endedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "terminal": {
+      "enum": [
+        "accepted",
+        "blocked",
+        "exhausted",
+        "abandoned",
+        null
+      ]
+    },
+    "tree": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "evidence": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "events": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "behavior-change",
+            "commit",
+            "doc-change",
+            "review",
+            "verification"
+          ]
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "active",
+            "done",
+            "blocked",
+            "skipped"
+          ]
+        },
+        "skipReason": {
+          "enum": [
+            "step-insufficient",
+            "not-applicable",
+            "covered-by-other-step",
+            "task-too-small"
+          ]
+        },
+        "predicates": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

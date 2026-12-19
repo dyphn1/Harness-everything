@@ -1,0 +1,8 @@
+{
+  "note": "Synthetic. Shape of the requirement steps the reference branch keeps in workflow state.",
+  "requirements": [
+    { "id": "Step 1", "stepType": "behavior-change", "status": "pass", "activatedAt": "2026-12-16T08:00:00.000Z", "updatedAt": "2026-12-16T08:00:05.500Z" },
+    { "id": "Step 2", "stepType": "verification", "status": "pass", "activatedAt": "2026-12-16T08:00:06.000Z", "updatedAt": "2026-12-16T08:00:08.000Z" },
+    { "id": "Step 3", "stepType": "commit", "status": "pass", "activatedAt": "2026-12-16T08:00:08.500Z", "updatedAt": "2026-12-16T08:00:10.000Z" }
+  ]
+}

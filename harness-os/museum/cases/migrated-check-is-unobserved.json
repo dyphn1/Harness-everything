@@ -1,0 +1,97 @@
+{
+ "v": 1,
+ "id": "migrated-check-is-unobserved",
+ "title": "A migrated check without a tree hash is unobserved, never proof",
+ "origin": "Phase 0 migration from step-facts.jsonl",
+ "sop": "iterative-single",
+ "events": [
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 0,
+   "at": "2026-12-17T00:00:00.000Z",
+   "kind": "run.start",
+   "source": "test",
+   "host": "claude-code"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 1,
+   "at": "2026-12-17T00:00:01.000Z",
+   "kind": "route",
+   "source": "test",
+   "sop": "iterative-single",
+   "reason": "test"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 2,
+   "at": "2026-12-17T00:00:02.000Z",
+   "kind": "step.enter",
+   "source": "test",
+   "step": "implement",
+   "stepType": "behavior-change"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 3,
+   "at": "2026-12-17T00:00:03.000Z",
+   "kind": "tool.write",
+   "source": "test",
+   "file": "0123456789abcdef"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 4,
+   "at": "2026-12-17T00:00:04.000Z",
+   "kind": "tool.check",
+   "source": "test",
+   "ok": true,
+   "tree": null,
+   "check": "fedcba9876543210"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 5,
+   "at": "2026-12-17T00:00:05.000Z",
+   "kind": "step.exit",
+   "source": "test",
+   "step": "implement",
+   "disposition": "pass"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 6,
+   "at": "2026-12-17T00:00:06.000Z",
+   "kind": "step.enter",
+   "source": "test",
+   "step": "verify",
+   "stepType": "verification"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 7,
+   "at": "2026-12-17T00:00:07.000Z",
+   "kind": "step.exit",
+   "source": "test",
+   "step": "verify",
+   "disposition": "pass"
+  }
+ ],
+ "expect": {
+  "active": "verify",
+  "divergences": 1,
+  "next": "work",
+  "stepStatus": {
+   "implement": "done",
+   "verify": "active"
+  }
+ }
+}

@@ -1,0 +1,10 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { compareVersions } = require('../src/semver');
+test('numeric minor', () => assert.equal(compareVersions('1.10.0','1.9.0'), 1));
+test('numeric reverse', () => assert.equal(compareVersions('1.9.0','1.10.0'), -1));
+test('leading v', () => assert.equal(compareVersions('v2.0.0','2.0.0'), 0));
+test('missing parts', () => assert.equal(compareVersions('1.2','1.2.0'), 0));
+test('prerelease first', () => assert.equal(compareVersions('1.0.0-beta','1.0.0'), -1));
+test('major wins', () => assert.equal(compareVersions('2.0.0','1.99.99'), 1));

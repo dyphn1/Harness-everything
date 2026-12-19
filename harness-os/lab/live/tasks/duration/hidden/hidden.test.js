@@ -1,0 +1,11 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { parseDuration } = require('../src/duration');
+test('h and m', () => assert.equal(parseDuration('1h30m'), 5400));
+test('seconds', () => assert.equal(parseDuration('45s'), 45));
+test('all units', () => assert.equal(parseDuration('1h2m3s'), 3723));
+test('hours only', () => assert.equal(parseDuration('2h'), 7200));
+test('empty throws', () => assert.throws(() => parseDuration(''), TypeError));
+test('bad unit throws', () => assert.throws(() => parseDuration('5x'), TypeError));
+test('garbage around throws', () => assert.throws(() => parseDuration('1h junk'), TypeError));

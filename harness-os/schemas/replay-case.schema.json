@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dyphn1/harness-everything/harness-os/schemas/replay-case.schema.json",
+  "title": "Replay case",
+  "description": "A recorded or synthetic run plus the outcome the controller must reproduce. The pitfall museum (move 8) is a directory of these; the replay lab uses the same format.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "id",
+    "title",
+    "sop",
+    "events",
+    "expect"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "origin": {
+      "type": "string"
+    },
+    "sop": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terminal": {
+          "enum": [
+            "accepted",
+            "blocked",
+            "exhausted",
+            "abandoned",
+            null
+          ]
+        },
+        "stepStatus": {
+          "type": "object"
+        },
+        "divergences": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "next": {
+          "enum": [
+            "work",
+            "enter",
+            "escalate",
+            "terminal",
+            "terminal-candidate"
+          ]
+        },
+        "divergenceTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "description": "Divergence types that must appear (any count). Red-team cases use it: the attack must be flagged."
+        }
+      }
+    }
+  }
+}

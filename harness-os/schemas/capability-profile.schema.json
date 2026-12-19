@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dyphn1/harness-everything/harness-os/schemas/capability-profile.schema.json",
+  "title": "Capability profile",
+  "description": "Per-model, per-step-type track record that drives the model ladder (move 5) and the card weight.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "model",
+    "profile",
+    "steps"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile": {
+      "enum": [
+        "strong",
+        "standard",
+        "light"
+      ]
+    },
+    "costRank": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "steps": {
+      "type": "object"
+    }
+  }
+}

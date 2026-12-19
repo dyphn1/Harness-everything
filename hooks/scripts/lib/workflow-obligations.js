@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { atomicWriteJson, readJson } = require('./fable-contracts');
 const { resolveBinding, bindingIdentity, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS, CORE_BINDING_OWNERS } = require('./binding-resolver');
+const stepSignals = require('./step-signals');
 
 const OBLIGATION_SCHEMA_VERSION = 1;
 const OBLIGATION_FILE = 'workflow-obligations.json';
@@ -16,6 +17,7 @@ const CONDITIONAL_DISPOSITION_REQUIREMENTS = Object.freeze({
   }),
   step: Object.freeze({
     blocked: Object.freeze(['reasonCode']),
+    skipped: Object.freeze(['skipReason']),
   }),
 });
 const STEP_TYPE_REGISTRY_FILE = path.join(__dirname, 'step-types.json');
@@ -383,9 +385,12 @@ function newBinding(id, required, declaredPath = null, workspaceRoot = null, sou
   };
 }
 
+// A skipped step is resolved: the workflow moves on, and the skip stays visible as a signal.
+const RESOLVED_STEP_STATES = new Set(['pass', 'skipped']);
+
 function activeStepRecord(set) {
   if (!set?.stepBindingsEnabled) return null;
-  return set.requirements.find(item => item.stepType && item.status !== 'pass') || null;
+  return set.requirements.find(item => item.stepType && !RESOLVED_STEP_STATES.has(item.status)) || null;
 }
 
 function activeStepSnapshot(set, workspaceRoot) {
@@ -537,6 +542,7 @@ function materializeExecutionObligations(context, plan) {
   loaded.set.activeStrategy = plan.strategy;
   loaded.set.revision = context.workflow.revision;
   loaded.set.activeStepId = activeStepRecord(loaded.set)?.id || null;
+  stepSignals.stampActivation(loaded.set, new Date().toISOString());
   atomicWriteJson(obligationPath(context.sessionDir), loaded.set);
   return loaded.set;
 }
@@ -555,7 +561,7 @@ function validateObligationSet(context, set, plan = context.workflow?.pendingPla
   if (set.stepBindingsEnabled === true) {
     const registered = stepTypeIndex();
     if (set.requirements.some(item => !item || !registered.has(item.stepType) ||
-        !['pending', 'pass', 'blocked'].includes(item.status) || !Array.isArray(item.requiredBindings) ||
+        !['pending', 'pass', 'blocked', 'skipped'].includes(item.status) || !Array.isArray(item.requiredBindings) ||
         !Array.isArray(item.optionalBindings))) return 'steps-invalid';
     for (const step of set.requirements) {
       for (const binding of [...step.requiredBindings, ...step.optionalBindings]) {
@@ -573,6 +579,11 @@ function validateObligationSet(context, set, plan = context.workflow?.pendingPla
           step.requiredBindings.some(binding => binding.status !== 'loaded') ||
           step.optionalBindings.some(binding => !['loaded', 'not-needed'].includes(binding.status)))) {
         return 'step-resolution-invalid';
+      }
+      if (step.status === 'skipped' && (set.activeStrategy !== stepSignals.STRATEGY ||
+          !Object.prototype.hasOwnProperty.call(stepSignals.SKIP_REASONS, step.skipReason) ||
+          stepSignals.UNSKIPPABLE_STEP_TYPES.has(step.stepType))) {
+        return 'step-skip-invalid';
       }
     }
     if (set.phase === 'execution' && set.activeStepId !== (activeStepRecord(set)?.id || null)) return 'active-step-invalid';
@@ -706,7 +717,8 @@ function syncTypedAggregateObligations(set) {
     const noExecutionStep = group.id === 'execute' && group.steps.length === 0;
     const obligation = set.obligations.find(item => item.id === group.id);
     if (!obligation) continue;
-    if (!noExecutionStep && (!group.steps.length || !group.steps.every(step => step.status === 'pass' && step.evidence))) {
+    const resolved = step => (step.status === 'pass' && step.evidence) || step.status === 'skipped';
+    if (!noExecutionStep && (!group.steps.length || !group.steps.every(resolved))) {
       if (obligation.status === 'pass') {
         obligation.status = 'pending';
         obligation.evidence = null;
@@ -719,7 +731,7 @@ function syncTypedAggregateObligations(set) {
     obligation.status = 'pass';
     obligation.evidence = noExecutionStep
       ? 'typed-execution-steps:none (verification-only workflow)'
-      : `${group.evidencePrefix}:${group.steps.map(step => step.id).join(',')}`;
+      : `${group.evidencePrefix}:${group.steps.map(step => step.status === 'skipped' ? `${step.id}(skipped:${step.skipReason})` : step.id).join(',')}`;
     obligation.reasonCode = null;
     obligation.scope = null;
     obligation.updatedAt = now;
@@ -728,7 +740,7 @@ function syncTypedAggregateObligations(set) {
 
 function updateStep(context, stepId, disposition, options = {}) {
   if (!SAFE_ID.test(stepId || '')) throw new Error('--step-id must be a stable requirement id');
-  if (!['pass', 'blocked'].includes(disposition)) throw new Error('--disposition must be pass or blocked');
+  if (!['pass', 'blocked', 'skipped'].includes(disposition)) throw new Error('--disposition must be pass, blocked, or skipped');
   const plan = context.workflow?.pendingPlan || context.workflow?.workflowPlan;
   const loaded = loadObligationSet(context, plan);
   if (!loaded.set) throw new Error('workflow obligation contract unavailable or invalid: ' + loaded.error);
@@ -736,11 +748,25 @@ function updateStep(context, stepId, disposition, options = {}) {
   if (!loaded.set.stepBindingsEnabled) throw new Error('workflow has no active-step contract');
   const step = activeStepRecord(loaded.set);
   if (!step || step.id !== stepId) throw new Error('only the active step may receive a disposition');
+  const signalsApply = loaded.set.activeStrategy === stepSignals.STRATEGY;
   const evidence = String(options.evidence || '').trim();
-  if (!evidence) throw new Error('--evidence is required for every step disposition');
+  // A skip is answered by its choice; free text is optional there.
+  if (!evidence && disposition !== 'skipped') throw new Error('--evidence is required for every step disposition');
   const reasonCode = String(options.reasonCode || '').trim() || null;
   if (requiredDispositionOptions('step', disposition).includes('reasonCode') && !reasonCode) {
     throw new Error('--reason-code is required when blocking a step');
+  }
+  const skipReason = String(options.skipReason || '').trim() || null;
+  if (disposition === 'skipped') {
+    if (!signalsApply) throw new Error(`only ${stepSignals.STRATEGY} workflows accept skipped step dispositions`);
+    if (stepSignals.UNSKIPPABLE_STEP_TYPES.has(step.stepType)) {
+      throw new Error(`${step.stepType} steps cannot be skipped; record blocked with a reason-code instead`);
+    }
+    if (!Object.prototype.hasOwnProperty.call(stepSignals.SKIP_REASONS, skipReason)) {
+      throw new Error(`--skip-reason is required when skipping a step: ${Object.keys(stepSignals.SKIP_REASONS).join('|')}`);
+    }
+  } else if (skipReason) {
+    throw new Error('--skip-reason is only accepted with --disposition skipped');
   }
   if (disposition === 'pass') {
     refreshLoadedBindings(loaded.set, context.root);
@@ -752,11 +778,17 @@ function updateStep(context, stepId, disposition, options = {}) {
     }
   }
   step.status = disposition;
-  step.evidence = evidence;
+  step.evidence = evidence || null;
   step.reasonCode = reasonCode;
   step.updatedAt = new Date().toISOString();
+  if (disposition === 'skipped') step.skipReason = skipReason;
+  else delete step.skipReason;
+  if (signalsApply) {
+    step.signals = stepSignals.stepSignals(step, stepSignals.readFacts(context.sessionDir, context.workflow.workflowId), step.updatedAt);
+  }
   syncTypedAggregateObligations(loaded.set);
   loaded.set.activeStepId = activeStepRecord(loaded.set)?.id || null;
+  if (signalsApply) stepSignals.stampActivation(loaded.set, step.updatedAt);
   atomicWriteJson(obligationPath(context.sessionDir), loaded.set);
   return { step, activeStep: activeStepSnapshot(loaded.set, context.root) };
 }

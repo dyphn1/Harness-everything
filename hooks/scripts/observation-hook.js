@@ -15,6 +15,14 @@ function finish() {
   } catch (_) {
     // Observation must never affect the turn.
   }
+  try {
+    // Step facts for the iterative-single workflow (docs/iterative-single-step-signals.md).
+    // Independent of HARNESS_OBSERVATIONS: these facts stay in the session's workflow state.
+    const payload = input.trim() ? JSON.parse(input) : null;
+    if (payload) require('./lib/step-signals').recordToolFacts(payload);
+  } catch (_) {
+    // Step facts must never affect the turn either.
+  }
   process.exit(0);
 }
 

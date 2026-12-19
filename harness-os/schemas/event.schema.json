@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dyphn1/harness-everything/harness-os/schemas/event.schema.json",
+  "title": "Flight-recorder event",
+  "description": "One content-free event in a run. No prompt text, file paths, commands or output are stored; per-kind required fields are enforced by recorder/event.js.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "run",
+    "seq",
+    "at",
+    "kind",
+    "source"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "run": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "at": {
+      "type": "string",
+      "minLength": 20
+    },
+    "kind": {
+      "enum": [
+        "run.start",
+        "utterance",
+        "route",
+        "step.enter",
+        "step.exit",
+        "tool.write",
+        "tool.check",
+        "tool.commit",
+        "tool.shell",
+        "tool.skill",
+        "review.verdict",
+        "delivery",
+        "gate.decision",
+        "run.terminal",
+        "ack"
+      ]
+    },
+    "source": {
+      "enum": [
+        "claude-code",
+        "codex",
+        "cursor",
+        "opencode",
+        "git",
+        "agents-md",
+        "migration",
+        "replay",
+        "test"
+      ]
+    },
+    "tree": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "delivered": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "host": {
+      "enum": [
+        "claude-code",
+        "codex",
+        "cursor",
+        "opencode",
+        "git",
+        "agents-md"
+      ]
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lang": {
+      "enum": [
+        "en",
+        "zh",
+        "ja"
+      ]
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "sop": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "step": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "stepType": {
+      "enum": [
+        "behavior-change",
+        "commit",
+        "doc-change",
+        "review",
+        "verification"
+      ]
+    },
+    "disposition": {
+      "enum": [
+        "pass",
+        "blocked",
+        "skipped"
+      ]
+    },
+    "skipReason": {
+      "enum": [
+        "step-insufficient",
+        "not-applicable",
+        "covered-by-other-step",
+        "task-too-small"
+      ]
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "role": {
+      "enum": [
+        "test",
+        "check-config"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "check": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "tests": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "verdict": {
+      "enum": [
+        "approve",
+        "request-changes",
+        "inconclusive"
+      ]
+    },
+    "reviewer": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "independent": {
+      "type": "boolean"
+    },
+    "writerSession": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "reviewerSession": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "gate": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "decision": {
+      "enum": [
+        "allow",
+        "block"
+      ]
+    },
+    "terminal": {
+      "enum": [
+        "accepted",
+        "blocked",
+        "exhausted",
+        "abandoned"
+      ]
+    },
+    "budget": {
+      "$ref": "#/$defs/budget"
+    }
+  },
+  "$defs": {
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxIterations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxNoProgress": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
