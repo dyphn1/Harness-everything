@@ -224,6 +224,19 @@ function readItemWitness(boardDir, itemId) {
   return rows;
 }
 
+function headCommit(cwd) {
+  const root = repoRoot(cwd);
+  if (!root) return null;
+  const res = spawnSync('git', ['rev-parse', 'HEAD'], {
+    cwd: root,
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (res.error || res.status !== 0) return null;
+  const head = (res.stdout || '').trim();
+  return head || null;
+}
+
 function record(cwd, rec) {
   const ts = rec.ts || new Date().toISOString();
   const session = rec.session;
@@ -231,12 +244,14 @@ function record(cwd, rec) {
 
   if (rec.kind === 'session-start') {
     const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
-    entry = { ts, session, kind: 'session-start', treeHash: th };
+    const head = rec.head !== undefined ? rec.head : headCommit(cwd);
+    entry = { ts, session, kind: 'session-start', treeHash: th, head };
   } else if (rec.kind === 'baseline') {
-    // V3: after a pull, merge, rebase, switch or checkout, the tree changed because of someone
-    // else's work; the Stop check measures shell-made changes from here instead of session start.
+    // V3: after a pull, merge, rebase, switch or checkout moves HEAD, the tree changed because of
+    // someone else's work; the Stop check measures shell-made changes from here instead of session start.
     const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
-    entry = { ts, session, kind: 'baseline', treeHash: th };
+    const head = rec.head !== undefined ? rec.head : headCommit(cwd);
+    entry = { ts, session, kind: 'baseline', treeHash: th, head };
   } else if (rec.kind === 'run') {
     const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
     entry = {
@@ -315,6 +330,20 @@ function isSyncCommand(cmd) {
     }
   }
   return false;
+}
+
+function rebaselineIfHeadMoved(cwd, session) {
+  const rows = readJsonl(path.join(stateDir(cwd), 'witness.jsonl'));
+  let startRec = null;
+  for (const r of rows) {
+    if (r.session === session && (r.kind === 'session-start' || r.kind === 'baseline')) {
+      startRec = r;
+    }
+  }
+  if (!startRec || startRec.head === undefined) return null;
+  const currentHead = headCommit(cwd);
+  if (currentHead === null || currentHead === startRec.head) return null;
+  return record(cwd, { session, kind: 'baseline', head: currentHead });
 }
 
 function gap(cwd, session, fp) {
@@ -424,10 +453,12 @@ function observe(cwd, obs) {
 module.exports = {
   canonicalExisting,
   treeHash,
+  headCommit,
   matchesCommand,
   matchesAccept,
   isTestCommand,
   isSyncCommand,
+  rebaselineIfHeadMoved,
   record,
   recordItemAccept,
   readItemWitness,

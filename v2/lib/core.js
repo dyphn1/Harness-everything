@@ -131,7 +131,9 @@ function handle(event) {
       // never credited as a passing test. Only an absent field means the host's own success.
       const exitCode = event.exitCode === undefined ? 0 : event.exitCode;
       witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode });
-      if (exitCode === 0 && witness.isSyncCommand(event.command || '')) witness.record(cwd, { session, kind: 'baseline' });
+      if ((exitCode === 0 || exitCode === null) && witness.isSyncCommand(event.command || '')) {
+        witness.rebaselineIfHeadMoved(cwd, session);
+      }
       if (card && witness.matchesAccept(event.command || '', card.accept)) {
         witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode, treeHash: witness.treeHash(cwd) });
       }

@@ -12,6 +12,7 @@ const core = require('../lib/core');
 const { sense, summary } = require('../lib/sense');
 const { affected } = require('../lib/affected');
 const witness = require('../lib/witness');
+const { stateDir } = require('../lib/paths');
 const { commandForMatch } = require('../lib/experience');
 const { probes } = require('../lib/probes');
 
@@ -298,4 +299,112 @@ test('F5: session-start only includes Claude probe problem lines on claude-code 
   const doctor = spawnSync(process.execPath, [path.join(rootDir, 'v2/bin/harness.js'), 'doctor'], { encoding: 'utf8', env, windowsHide: true });
   assert.equal(doctor.status, 1);
   assert.match(doctor.stdout, /WARN v1-v2-both-inject/);
+});
+
+test('pr701-fix2: baseline moves only when HEAD moves, not on command text', t => {
+  const readWitness = (repo, session) => {
+    const file = path.join(stateDir(repo), 'witness.jsonl');
+    return fs.readFileSync(file, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l)).filter(r => r.session === session);
+  };
+
+  // 1-3: commands that do not move HEAD must NOT forgive an untested shell edit.
+  const noMoveCases = [
+    ['git checkout src/other.js', (repo) => { fs.writeFileSync(path.join(repo, 'src/other.js'), 'module.exports = 99;\n'); git(repo, ['checkout', 'src/other.js']); }],
+    ['git checkout -b fix', (repo) => git(repo, ['checkout', '-q', '-b', 'fix'])],
+    ['git switch -c fix2', (repo) => git(repo, ['switch', '-q', '-c', 'fix2'])],
+    ['git checkout HEAD -- src/other.js', (repo) => { fs.writeFileSync(path.join(repo, 'src/other.js'), 'module.exports = 99;\n'); git(repo, ['checkout', 'HEAD', '--', 'src/other.js']); }],
+    ['git restore src/other.js', (repo) => { fs.writeFileSync(path.join(repo, 'src/other.js'), 'module.exports = 99;\n'); git(repo, ['restore', 'src/other.js']); }],
+  ];
+  for (let i = 0; i < noMoveCases.length; i++) {
+    const [cmd, runGit] = noMoveCases[i];
+    const { repo, env } = repoFixture(t);
+    const fp = sense({ cwd: repo, env });
+    const session = `fix2-nomove-${i}`;
+    const initHead = git(repo, ['rev-parse', 'HEAD']);
+    core.handle({ host: 'claude-code', hook: 'session-start', session, cwd: repo, env });
+    fs.writeFileSync(path.join(repo, 'src/chunk.js'), 'module.exports = 42;\n');
+    assert.ok(witness.gap(repo, session, fp), `shell edit triggers reminder before ${cmd}`);
+    runGit(repo);
+    core.handle({ host: 'claude-code', hook: 'post-action', session, cwd: repo, env, action: 'Bash', command: cmd, exitCode: 0 });
+    assert.ok(witness.gap(repo, session, fp), `${cmd} did not move HEAD so Stop reminder must stay`);
+    const stop = core.handle({ host: 'claude-code', hook: 'stop', session, cwd: repo, env });
+    assert.ok(stop.stopReason, `${cmd} must still produce a Stop reminder`);
+    assert.equal(readWitness(repo, session).filter(r => r.kind === 'baseline').length, 0, `${cmd} must not record a baseline`);
+    const startRec = readWitness(repo, session).find(r => r.kind === 'session-start');
+    assert.equal(startRec.head, initHead, `session-start records head for ${cmd}`);
+  }
+
+  // Outside a git repo, headCommit returns null.
+  const noRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-norepo-'));
+  t.after(() => fs.rmSync(noRepo, { recursive: true, force: true }));
+  assert.equal(witness.headCommit(noRepo), null);
+
+  // 4: git pull moving HEAD with no agent edits clears Stop reminder (both exitCode: 0 and Codex exitCode: null).
+  for (const exitCode of [0, null]) {
+    const { temp, repo, env } = repoFixture(t);
+    const fp = sense({ cwd: repo, env });
+    const session = `fix2-pull-${String(exitCode)}`;
+    const remote = path.join(temp, 'remote.git');
+    git(temp, ['clone', '-q', '--bare', repo, remote]);
+    git(repo, ['remote', 'add', 'origin', remote]);
+    git(repo, ['fetch', '-q', 'origin']);
+    git(repo, ['branch', '--set-upstream-to=origin/main', 'main']);
+    const other = path.join(temp, 'other');
+    git(temp, ['clone', '-q', remote, other]);
+    git(other, ['config', 'user.email', 'o@example.com']);
+    git(other, ['config', 'user.name', 'O']);
+    git(other, ['config', 'commit.gpgsign', 'false']);
+    fs.writeFileSync(path.join(other, 'src/other.js'), 'module.exports = 77;\n');
+    git(other, ['commit', '-qam', 'remote commit']);
+    git(other, ['push', '-q', 'origin', 'main']);
+
+    core.handle({ host: exitCode === null ? 'codex' : 'claude-code', hook: 'session-start', session, cwd: repo, env });
+    git(repo, ['pull', '-q']);
+    const newHead = git(repo, ['rev-parse', 'HEAD']);
+    core.handle({ host: exitCode === null ? 'codex' : 'claude-code', hook: 'post-action', session, cwd: repo, env, action: 'Bash', command: 'git pull', exitCode });
+    const baselines = readWitness(repo, session).filter(r => r.kind === 'baseline');
+    assert.equal(baselines.length, 1, `git pull with exitCode=${exitCode} records a baseline`);
+    assert.equal(baselines[0].head, newHead, `baseline stores new head for exitCode=${exitCode}`);
+    assert.equal(witness.gap(repo, session, fp), null, `git pull with exitCode=${exitCode} keeps V3 no-reminder`);
+  }
+
+  // 5: git switch other to a branch at a different commit, no agent edits -> Stop reminder NOT shown.
+  {
+    const { repo, env } = repoFixture(t);
+    const fp = sense({ cwd: repo, env });
+    const session = 'fix2-switch';
+    git(repo, ['checkout', '-q', '-b', 'other']);
+    fs.writeFileSync(path.join(repo, 'src/other.js'), 'module.exports = 88;\n');
+    git(repo, ['commit', '-qam', 'other commit']);
+    const otherHead = git(repo, ['rev-parse', 'HEAD']);
+    git(repo, ['checkout', '-q', 'main']);
+
+    core.handle({ host: 'claude-code', hook: 'session-start', session, cwd: repo, env });
+    git(repo, ['switch', '-q', 'other']);
+    core.handle({ host: 'claude-code', hook: 'post-action', session, cwd: repo, env, action: 'Bash', command: 'git switch other', exitCode: 0 });
+    const baselines = readWitness(repo, session).filter(r => r.kind === 'baseline');
+    assert.equal(baselines.length, 1);
+    assert.equal(baselines[0].head, otherHead);
+    assert.equal(witness.gap(repo, session, fp), null, 'switching to another commit without agent edits clears reminder');
+  }
+
+  // 6: Agent Edit-tool edit, then git merge moving HEAD -> Stop reminder STILL shown.
+  {
+    const { repo, env } = repoFixture(t);
+    const fp = sense({ cwd: repo, env });
+    const session = 'fix2-agent-edit';
+    git(repo, ['checkout', '-q', '-b', 'upstream']);
+    fs.writeFileSync(path.join(repo, 'src/other.js'), 'module.exports = 123;\n');
+    git(repo, ['commit', '-qam', 'upstream change']);
+    git(repo, ['checkout', '-q', 'main']);
+
+    core.handle({ host: 'claude-code', hook: 'session-start', session, cwd: repo, env });
+    fs.writeFileSync(path.join(repo, 'src/chunk.js'), 'module.exports = 55;\n');
+    core.handle({ host: 'claude-code', hook: 'post-action', session, cwd: repo, env, action: 'Edit', path: path.join(repo, 'src/chunk.js') });
+    git(repo, ['merge', '-q', 'upstream']);
+    core.handle({ host: 'claude-code', hook: 'post-action', session, cwd: repo, env, action: 'Bash', command: 'git merge upstream', exitCode: 0 });
+    assert.ok(witness.gap(repo, session, fp), 'agent Edit-tool edit must still require a test after HEAD moves');
+    const stop = core.handle({ host: 'claude-code', hook: 'stop', session, cwd: repo, env });
+    assert.ok(stop.stopReason, 'Stop reminder must still be shown after agent Edit + merge');
+  }
 });
