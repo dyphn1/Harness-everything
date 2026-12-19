@@ -271,18 +271,17 @@ function cmdBoard() {
   if (sub === 'init') {
     const force = argv.includes('--force');
     const overview = argValue('--overview') || '';
-    const root = repoRoot(cwd);
-    if (!root) {
+    const dir = env.HARNESS_BOARD ? path.resolve(env.HARNESS_BOARD) : board.boardHome(cwd, env);
+    if (!dir) {
       process.stderr.write('Harness: not in a git repository\n');
       process.exit(1);
     }
-    const dir = path.join(root, '.harness', 'board');
     if (fs.existsSync(dir) && !force) {
       process.stderr.write(`Harness: board already exists at ${dir} (use --force to overwrite)\n`);
       process.exit(1);
     }
     try {
-      const out = board.init(cwd, { overview, force });
+      const out = board.init(cwd, { overview, force, env });
       process.stdout.write(out + '\n');
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);

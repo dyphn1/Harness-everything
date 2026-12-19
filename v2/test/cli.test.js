@@ -19,12 +19,14 @@ function git(dir, args) {
   return (r.stdout || '').trim();
 }
 
+function boardDirOf(repo, env) { return require('../lib/board').boardHome(repo, env); }
+
 function initRepo(dir) {
   fs.mkdirSync(dir, { recursive: true });
   git(dir, ['init']);
   git(dir, ['config', 'user.email', 'test@example.com']);
   git(dir, ['config', 'user.name', 'Test User']);
-  fs.writeFileSync(path.join(dir, '.gitignore'), '.harness/drafts/\n.harness/board/\n', 'utf8');
+  fs.writeFileSync(path.join(dir, '.gitignore'), '.harness/drafts/\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: { test: 'node npm test' } }));
   // npm-like fixture script: `node npm test` exits 0 and is recognized as a test command.
   fs.writeFileSync(path.join(dir, 'npm'), 'process.exit(0);\n', 'utf8');
@@ -188,7 +190,7 @@ test('board init creates dirs + overview, second init exits 1 without --force', 
   const { repo, env } = fixture();
   const r = run(['board', 'init', '--overview', 'Line 1\nLine 2'], { cwd: repo, env });
   assert.equal(r.status, 0, r.stderr);
-  const boardDir = path.join(repo, '.harness', 'board');
+  const boardDir = boardDirOf(repo, env);
   assert.equal(fs.realpathSync.native(r.stdout.trim()), fs.realpathSync.native(boardDir));
   assert.ok(fs.existsSync(path.join(boardDir, 'items')));
   assert.ok(fs.existsSync(path.join(boardDir, 'witness')));
@@ -212,7 +214,7 @@ test('board add valid/invalid (exit 1, errors printed)', () => {
   const ok = run(['board', 'add', 's2-3', '--json', cardFile], { cwd: repo, env });
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /added s2-3/);
-  const stored = JSON.parse(fs.readFileSync(path.join(repo, '.harness', 'board', 'items', 's2-3.json'), 'utf8'));
+  const stored = JSON.parse(fs.readFileSync(path.join(boardDirOf(repo, env), 'items', 's2-3.json'), 'utf8'));
   assert.equal(stored.id, 's2-3');
 
   const badFile = path.join(root, 'bad.json');
@@ -220,7 +222,7 @@ test('board add valid/invalid (exit 1, errors printed)', () => {
   const bad = run(['board', 'add', 'bad', '--json', badFile], { cwd: repo, env });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /status is derived/);
-  assert.ok(!fs.existsSync(path.join(repo, '.harness', 'board', 'items', 'bad.json')));
+  assert.ok(!fs.existsSync(path.join(boardDirOf(repo, env), 'items', 'bad.json')));
 
   const mismatch = path.join(root, 'mismatch.json');
   fs.writeFileSync(mismatch, JSON.stringify(boardCard('other'), null, 2));
@@ -303,7 +305,7 @@ test('verify --item propagates exit code and appends witness/<id>.jsonl with tre
   assert.equal(fail.status, 7);
   assert.match(fail.stderr, /harness: item s2-3 witness \(fail\)/);
 
-  const witnessFile = path.join(repo, '.harness', 'board', 'witness', 's2-3.jsonl');
+  const witnessFile = path.join(boardDirOf(repo, env), 'witness', 's2-3.jsonl');
   const rows = fs.readFileSync(witnessFile, 'utf8').trim().split(/\n/).map(JSON.parse);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].item, 's2-3');

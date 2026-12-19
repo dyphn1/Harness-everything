@@ -19,10 +19,9 @@ function fixture(t) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-board-repo-'));
   t.after(() => { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(repo, { recursive: true, force: true }); });
   git(repo, 'init'); git(repo, 'config', 'user.email', 'test@example.com'); git(repo, 'config', 'user.name', 'Test');
-  fs.writeFileSync(path.join(repo, '.gitignore'), '.harness/board/\n');
   fs.writeFileSync(path.join(repo, 'seed.txt'), 'seed\n'); git(repo, 'add', '.'); git(repo, 'commit', '-m', 'seed');
   const env = { HARNESS_HOME: home };
-  return { repo, env, dir: path.join(repo, '.harness', 'board') };
+  return { repo, env, home, get dir() { return board.boardHome(repo, env); } };
 }
 
 function card(id = 'alpha') {
@@ -34,18 +33,20 @@ function witness(dir, id, rec) {
   fs.appendFileSync(path.join(dir, 'witness', `${id}.jsonl`), `${JSON.stringify(rec)}\n`);
 }
 
-test('findBoard follows override, cwd root, linked common root, then null', (t) => {
+test('findBoard follows override, then the per-repo board under the Harness home (never the checkout), then null', (t) => {
   const f = fixture(t);
   assert.equal(board.findBoard(f.repo, { HARNESS_BOARD: '/tmp/override-board' }), path.resolve('/tmp/override-board'));
-  assert.equal(board.findBoard(f.repo, {}), null);
-  fs.mkdirSync(f.dir, { recursive: true });
-  assert.equal(fs.realpathSync.native(board.findBoard(f.repo, {})), fs.realpathSync.native(f.dir)); // /var alias (E-0011 class)
+  assert.equal(board.findBoard(f.repo, f.env), null);
+  fs.mkdirSync(path.join(f.repo, '.harness', 'board'), { recursive: true });
+  assert.equal(board.findBoard(f.repo, f.env), null, 'an in-repo board is no longer read');
+  assert.ok(f.dir.startsWith(path.join(f.home, 'boards')));
+  assert.equal(board.init(f.repo, { env: f.env }), f.dir);
+  assert.ok(!fs.existsSync(path.join(f.repo, '.harness', 'board', 'items')), 'init writes nothing into the repo');
+  assert.equal(board.findBoard(f.repo, f.env), f.dir);
   const linked = path.join(os.tmpdir(), `harness-linked-${process.pid}`);
   t.after(() => fs.rmSync(linked, { recursive: true, force: true }));
   git(f.repo, 'worktree', 'add', '-b', 'linked-test', linked);
-  fs.rmSync(f.dir, { recursive: true, force: true });
-  fs.mkdirSync(f.dir, { recursive: true });
-  assert.equal(fs.realpathSync.native(board.findBoard(linked, {})), fs.realpathSync.native(f.dir));
+  assert.equal(board.findBoard(linked, f.env), f.dir, 'linked worktrees share the board (E-0011: canonical key)');
 });
 
 test('validateCard enforces required fields, derived status, accept boundary and slot levels', () => {
@@ -60,7 +61,7 @@ test('validateCard enforces required fields, derived status, accept boundary and
 });
 
 test('deriveStatus covers open, blocked, failing, done and stale', (t) => {
-  const f = fixture(t); board.init(f.repo); board.addCard(f.dir, card());
+  const f = fixture(t); board.init(f.repo, { env: f.env }); board.addCard(f.dir, card());
   board.addCard(f.dir, { ...card('child'), depends_on: ['alpha'] });
   assert.equal(board.deriveStatus(f.dir, 'alpha', f.repo).status, 'open');
   assert.equal(board.deriveStatus(f.dir, 'child', f.repo).status, 'blocked');
@@ -74,14 +75,14 @@ test('deriveStatus covers open, blocked, failing, done and stale', (t) => {
 });
 
 test('writeSetDiff lists out-of-set files and ignores board state', (t) => {
-  const f = fixture(t); board.init(f.repo); fs.mkdirSync(path.join(f.repo, 'src'), { recursive: true });
+  const f = fixture(t); board.init(f.repo, { env: f.env }); fs.mkdirSync(path.join(f.repo, 'src'), { recursive: true });
   fs.writeFileSync(path.join(f.repo, 'src', 'inside.js'), 'ok'); fs.writeFileSync(path.join(f.repo, 'outside.txt'), 'bad');
   fs.writeFileSync(path.join(f.dir, 'overview.md'), 'board edit');
   assert.deepEqual(board.writeSetDiff(f.repo, { write_set: ['src/'] }), ['outside.txt']);
 });
 
 test('view stays within budget and resolves item override or matching worktree', (t) => {
-  const f = fixture(t); board.init(f.repo, { overview: 'Board overview' });
+  const f = fixture(t); board.init(f.repo, { overview: 'Board overview', env: f.env });
   board.addCard(f.dir, { ...card(), title: '本地化 task', notes: ['詳細記錄'] });
   for (let i = 0; i < 30; i++) board.addCard(f.dir, { ...card(`neighbor-${i}`), title: `Neighbour ${i}` });
   const rendered = board.view(f.dir, 'alpha', { cwd: f.repo });
@@ -95,7 +96,7 @@ test('view stays within budget and resolves item override or matching worktree',
 });
 
 test('board files are ignored by git tree hash', (t) => {
-  const f = fixture(t); board.init(f.repo);
+  const f = fixture(t); board.init(f.repo, { env: f.env });
   const before = treeHash(f.repo);
   fs.writeFileSync(path.join(f.dir, 'overview.md'), 'mutable board state');
   assert.equal(treeHash(f.repo), before);

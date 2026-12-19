@@ -3,7 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { repoRoot } = require('./paths');
+const crypto = require('node:crypto');
+const { repoRoot, harnessHome } = require('./paths');
 const { treeHash, canonicalExisting } = require('./witness');
 const witness = require('./witness');
 
@@ -15,15 +16,20 @@ function commonRoot(cwd) {
   return path.resolve(root, (r.stdout || '').trim(), '..');
 }
 
+// Work division is session data, not repo content: one board per repository
+// (keyed by the shared git common root, so linked worktrees see the same board)
+// lives under the Harness home and never in the checkout.
+function boardHome(cwd = process.cwd(), env = process.env) {
+  const common = commonRoot(cwd);
+  if (!common) return null;
+  const key = crypto.createHash('sha256').update(canonicalExisting(common)).digest('hex').slice(0, 16);
+  return path.join(harnessHome(env), 'boards', key);
+}
+
 function findBoard(cwd = process.cwd(), env = process.env) {
   if (env.HARNESS_BOARD) return path.resolve(env.HARNESS_BOARD);
-  const root = repoRoot(cwd);
-  if (!root) return null;
-  const local = path.join(root, '.harness', 'board');
-  if (fs.existsSync(local)) return local;
-  const common = commonRoot(cwd);
-  const shared = common && path.join(common, '.harness', 'board');
-  return shared && fs.existsSync(shared) ? shared : null;
+  const dir = boardHome(cwd, env);
+  return dir && fs.existsSync(dir) ? dir : null;
 }
 
 function cardPath(boardDir, id) { return path.join(boardDir, 'items', `${id}.json`); }
@@ -85,10 +91,9 @@ function validateCard(card) {
   return errors;
 }
 
-function init(cwd = process.cwd(), { overview = '', force = false } = {}) {
-  const root = repoRoot(cwd);
-  if (!root) throw new Error('not inside a git repository');
-  const dir = path.join(root, '.harness', 'board');
+function init(cwd = process.cwd(), { overview = '', force = false, env = process.env } = {}) {
+  const dir = env.HARNESS_BOARD ? path.resolve(env.HARNESS_BOARD) : boardHome(cwd, env);
+  if (!dir) throw new Error('not inside a git repository');
   if (fs.existsSync(dir) && !force) return dir;
   fs.mkdirSync(path.join(dir, 'items'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'witness'), { recursive: true });
@@ -171,4 +176,4 @@ function show(boardDir, { cwd = process.cwd() } = {}) {
   return `${overview}${overview ? '\n\n' : ''}| id | status | owner | capability | depends_on | exitCode |\n|---|---|---|---|---|---|\n${rows.join('\n')}`;
 }
 
-module.exports = { findBoard, resolveItem, init, validateCard, addCard, loadCard, listCards, deriveStatus, writeSetDiff, view, show };
+module.exports = { boardHome, findBoard, resolveItem, init, validateCard, addCard, loadCard, listCards, deriveStatus, writeSetDiff, view, show };
