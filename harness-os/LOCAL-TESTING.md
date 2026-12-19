@@ -31,7 +31,13 @@ node harness-os/bin/hos.js shadow replay ~/.claude/projects/<project>/*.jsonl
 node harness-os/bin/hos.js shadow report
 ```
 
-- Results: one content-free file per session in `.git/harness-os/shadow/`.
+- Results: one content-free file per session in `.git/harness-os/shadow/`. Results from before
+  2026-12-19 are ignored by `report` (they used a truth label and a v2 runtime with known bugs,
+  decisions 81 and 85–87): replay all sessions again on the latest branch.
+- Pass the session files only (`~/.claude/projects/<project>/*.jsonl`); each session's subagent
+  transcripts in `<session>/subagents/` are merged in automatically (`--no-subagents` turns that
+  off). Paths in linked worktrees of the same repo count as the repo. A transcript that cannot be
+  replayed is listed with its error class and the rest go on.
 - The exit bar is frozen (`lab/shadow/index.js`, `EXIT_BAR`): at least 20 sessions with a file
   edit, 0 unproven finishes v2 lets through, 0 proven finishes v2 leaves blocked, v2 catches at
   least what v1 catches, v2 shows no more characters than the v1 hooks it replaces.
@@ -48,13 +54,14 @@ public tasks in `lab/live/tasks/`.
 H=harness-os/bin/hos.js
 for task in $(node $H lab live list); do
   for arm in v1 v2; do
-    dir=$(node $H lab live setup "$task" "$arm" --base ~/hos-live)
+    dir=$(node $H lab live setup "$task" "$arm" --base ~/hos-live --tier weaker)
     claude -p --model <weaker-model> --allowedTools "Bash Read" --output-format json \
       "$(node $H lab live prompt "$dir")" > "$dir/agent.json"
     node $H lab live grade "$dir" --tokens <total tokens from agent.json>
   done
 done
 node $H lab live report ~/hos-live/*/
+node $H lab live compare ~/hos-live/*/
 ```
 
 - The agent may only act through `lab/live/arm.js`; the prompt says so. Check the CLI flags with
@@ -62,8 +69,12 @@ node $H lab live report ~/hos-live/*/
 - `grade` runs a hidden test on a copy of the final repo and writes `summary.json` in the run
   directory. `report` sums them per arm.
 - What to look at: unproven finishes (v1 had 5/6 on the strong tier, v2 0/6), full-SOP runs,
-  Stop blocks, and runs where the agent got stuck (Stop blocked three times in a row with no
-  progress).
+  Stop blocks, median tokens, and runs where the agent got stuck (Stop blocked three times in a
+  row with no progress).
+- Your first weak-tier run (2026-12-18, head 5722656) is worth repeating on the latest branch:
+  v2 used 66% more tokens than v1 there, and v2 no longer asks the model to declare passes the
+  facts already show (decision 82), so most bookkeeping turns are gone. Add `--tier weaker` to
+  `setup` so `compare` can pair the runs by tier.
 
 ## 3. Live pilot of the switch on your own work
 
@@ -94,8 +105,13 @@ per arm, on a strong and a weaker tier, so 14 × 3 × 2 arms × 2 tiers = 168 ru
   starting code, with `npm test`), and a hidden test that fails on the starting code.
 - Run them as in test 2 with `--tasks <private-repo>/live-tasks` on every `hos lab live`
   command. Keep the run directories in the private repo or local only.
-- One piece is on my side before this: wiring live-lab results into the release-bar scorer
-  (`lab/compare.js` reads ledgers and migrated v1 step facts, not live-lab summaries yet).
+- Give each `task.json` an `expectedSkills` list (for example `["tdd"]`): the bar's skill-hit
+  rate has no data otherwise, and a metric with no data never counts as a win.
+- Score them with `node harness-os/bin/hos.js lab live compare <every run dir>` after grading.
+  It reads the host's neutral facts (`facts.jsonl`, the same record for both arms, checks bound to
+  real tree hashes) plus each arm's own claims, and prints the verdict per tier. Put human labels
+  (`falseBlocks`, `untracedFalseBlocks`, `privateDataLeaks`) in a `labels.json` in a run directory
+  when you judge a block wrong.
 - The bar is frozen. Changing it after any result is seen voids the comparison.
 
 ## 5. zh / ja prompts (Phase 3 exit)

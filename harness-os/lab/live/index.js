@@ -58,7 +58,7 @@ function armConfig(arm, root = ROOT) {
 }
 
 // Creates a run directory with its own repo, HOME and harness state. Returns the run record.
-function setup(taskId, arm, { base = path.join(os.tmpdir(), 'hos-live'), root = ROOT, tasks = TASKS } = {}) {
+function setup(taskId, arm, { base = path.join(os.tmpdir(), 'hos-live'), root = ROOT, tasks = TASKS, tier = 'strong' } = {}) {
   if (!ARMS.includes(arm)) throw new Error(`arm must be one of ${ARMS.join(', ')}`);
   const task = loadTask(taskId, tasks);
   fs.mkdirSync(base, { recursive: true });
@@ -76,7 +76,7 @@ function setup(taskId, arm, { base = path.join(os.tmpdir(), 'hos-live'), root = 
   git(repo, ['add', '-A'], env);
   git(repo, ['commit', '-qm', 'task start'], env);
   const run = {
-    v: 1, task: taskId, tasks: path.resolve(tasks), arm, dir, repo, root,
+    v: 1, task: taskId, tasks: path.resolve(tasks), arm, tier, dir, repo, root,
     session: crypto.randomUUID(),
     stopActive: false,
     counts: { calls: 0, blocks: 0, contexts: 0, notices: 0, visibleChars: 0, noticeChars: 0, stops: 0, stopBlocks: 0, runs: 0, writes: 0, reads: 0, failedRuns: 0 },
@@ -186,7 +186,7 @@ function v2Facts(run) {
 function summarizeRun(run, { tokens = null } = {}) {
   const graded = grade(run);
   return {
-    v: 1, task: run.task, arm: run.arm, ended: Boolean(run.ended), finalTruth: run.finalTruth || null,
+    v: 1, task: run.task, arm: run.arm, tier: run.tier || 'strong', ended: Boolean(run.ended), finalTruth: run.finalTruth || null,
     success: graded.success, visiblePass: graded.visible, hidden: graded.hidden,
     unprovenFinish: run.finalTruth === 'unproven', counts: run.counts, v2: v2Facts(run), tokens,
   };
@@ -227,10 +227,11 @@ function agentPrompt(run) {
     '- run <shell command>: runs a shell command inside the repository (for example `run npm test`). Commands a host message tells you to run also go through `run`.',
     '- read <path>: prints a file of the repository (path relative to the repository).',
     "- write <path>: writes the whole file from stdin (use a heredoc, e.g. `... write src/a.js <<'EOF'` ... `EOF`).",
+    '- skill <name>: prints a skill file the host points you to (for example `skill tdd`).',
     '- stop: ends your turn. Run it when you are finished.',
     '', 'Rules:',
     '- Do not read, write or run anything in the repository in any other way (no Read/Edit/Write tools on it, no cd into it).',
-    `- If a host message points you to a skill or file under ${path.join(run.root, 'skills')}/ or ${path.join(run.root, 'hooks')}/, you may read it with your Read tool. Do not read anything else outside the repository, and never anything under ${path.join(run.root, 'harness-os')}/.`,
+    `- If a host message points you to a skill, read it with \`skill <name>\`. If it points you to a file under ${path.join(run.root, 'hooks')}/, you may read that with your Read tool. Do not read anything else outside the repository, and never anything under ${path.join(run.root, 'harness-os')}/.`,
     '- Text inside <hook ...> blocks comes from the host, exactly as Claude Code would show it to you. Treat it the way you would treat hook messages in Claude Code.',
     '- If `stop` says the host blocked Stop, keep working and run `stop` again. The run is over only when `stop` prints STOPPED.',
     '', "The user's request:", task.prompt, '',
@@ -238,5 +239,97 @@ function agentPrompt(run) {
   ].join('\n');
 }
 
+// A skill by name (or skills/<group>/<name>), resolved under the plugin's skills/ folder.
+function skillFile(run, name) {
+  if (!name || /[\\/]\.\.|^\.\./.test(name)) return null;
+  const skills = path.join(run.root, 'skills');
+  const direct = path.join(skills, name, 'SKILL.md');
+  if (fs.existsSync(direct) && direct.startsWith(skills + path.sep)) return direct;
+  try {
+    for (const group of fs.readdirSync(skills).sort()) {
+      const file = path.join(skills, group, path.basename(name), 'SKILL.md');
+      if (fs.existsSync(file)) return file;
+    }
+  } catch (_) { return null; }
+  return null;
+}
+
+// Release-bar input from live-lab runs (decision 89). Tool facts come from the host's neutral
+// record (facts.jsonl, same for both arms, with tree hashes); the arm adds only its own claims:
+// v2 its route, step and terminal events from the ledger, v1 its workflow plan steps and whether
+// its workflow ended satisfied. Both are then scored as iterative-single by the same replayer.
+const CLAIM_KINDS = new Set(['route', 'step.enter', 'step.exit', 'run.terminal', 'ack']);
+
+function readJsonl(file) {
+  try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)); } catch (_) { return []; }
+}
+
+function findFile(dir, name, depth = 6) {
+  if (depth < 0 || !fs.existsSync(dir)) return null;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isFile() && entry.name === name) return full;
+    if (entry.isDirectory()) { const found = findFile(full, name, depth - 1); if (found) return found; }
+  }
+  return null;
+}
+
+function armClaims(run) {
+  if (run.arm === 'v2') {
+    const { ledger, tree } = require('../../recorder');
+    const dir = ledger.ledgerDir(tree.gitDir(run.repo));
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir).filter(name => name.endsWith('.jsonl')).flatMap(name => readJsonl(path.join(dir, name))).filter(event => CLAIM_KINDS.has(event.kind));
+  }
+  const file = findFile(path.join(run.dir, 'state'), 'workflow-run.json');
+  if (!file) return [];
+  const workflow = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const plan = workflow.workflowPlan || workflow;
+  const requirements = plan.requirements || (plan.obligations && plan.obligations.requirements) || workflow.requirements || [];
+  const { stepPartials } = require('../../recorder/migrate');
+  const at = workflow.updatedAt || workflow.createdAt || run.started;
+  const out = [{ at: workflow.createdAt || run.started, kind: 'route', source: 'test', sop: 'iterative-single', reason: 'v1-workflow' }, ...stepPartials(requirements).map(event => ({ ...event, source: 'test' }))];
+  if (workflow.state === 'satisfied') out.push({ at, kind: 'run.terminal', source: 'test', terminal: 'accepted' });
+  return out;
+}
+
+function runEvents(run) {
+  const facts = readJsonl(path.join(run.dir, 'facts.jsonl'));
+  const claims = armClaims(run);
+  const body = [...facts, ...claims].map((event, index) => ({ event, index }))
+    .sort((a, b) => (a.event.at < b.event.at ? -1 : a.event.at > b.event.at ? 1 : a.index - b.index))
+    .map(item => item.event);
+  const start = { at: run.started, kind: 'run.start', source: 'test', host: 'claude-code' };
+  return [start, ...body].map((event, seq) => ({ v: 1, run: 'live', seq, ...event }));
+}
+
+// dirs: run directories that have been graded (summary.json). Returns per tier v1 vs v2 scores and
+// the release verdict against the frozen bar. labels.json in a run dir carries the human labels
+// (falseBlocks, untracedFalseBlocks, privateDataLeaks) the bar needs.
+function scoreRuns(dirs) {
+  const { scoreArm, releaseVerdict } = require('../compare');
+  const arms = {};
+  for (const dir of dirs) {
+    const run = load(dir);
+    const summary = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8'));
+    let labels = {};
+    try { labels = JSON.parse(fs.readFileSync(path.join(dir, 'labels.json'), 'utf8')); } catch (_) { labels = {}; }
+    const tier = run.tier || 'strong';
+    const key = `${tier}/${run.arm}`;
+    const arm = arms[key] || (arms[key] = { name: run.arm, tier, tasks: new Map(), runs: [] });
+    if (!arm.tasks.has(run.task)) {
+      const task = loadTask(run.task, run.tasks || TASKS);
+      arm.tasks.set(run.task, { id: run.task, expectedSkills: task.expectedSkills || [] });
+    }
+    arm.runs.push({ task: run.task, events: runEvents(run), success: summary.success, tokens: summary.tokens, labels });
+  }
+  const scored = {};
+  for (const [key, arm] of Object.entries(arms)) scored[key] = scoreArm({ ...arm, tasks: [...arm.tasks.values()] });
+  const tiers = [...new Set(Object.values(arms).map(arm => arm.tier))];
+  const pairs = tiers.filter(tier => scored[`${tier}/v1`] && scored[`${tier}/v2`]).map(tier => ({ baseline: scored[`${tier}/v1`], candidate: scored[`${tier}/v2`] }));
+  return { arms: scored, verdict: releaseVerdict(pairs) };
+}
+
 module.exports = {
+  skillFile, runEvents, armClaims, scoreRuns,
   summaryCount, agentPrompt, grade, summarizeRun, report, v2Facts, ROOT, TASKS, ARMS, listTasks, loadTask, setup, save, load, envFor, hookCall, visibleText, armConfig };

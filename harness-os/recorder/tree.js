@@ -30,7 +30,21 @@ function workingTreeHash(cwd) {
   const index = path.join(tmp, 'index');
   try {
     const env = { GIT_INDEX_FILE: index };
-    try { git(cwd, ['read-tree', 'HEAD'], env); } catch (_) { /* unborn branch: start empty */ }
+    // Start from a copy of the real index so git's stat cache lets `add -A` skip unchanged files
+    // (decision 84: the tree is now also read after shell commands, so it has to be cheap). The
+    // real index itself is never written.
+    let seeded = false;
+    try {
+      const real = path.resolve(cwd, git(cwd, ['rev-parse', '--git-path', 'index']));
+      if (fs.existsSync(real)) {
+        fs.copyFileSync(real, index);
+        // Keep the index's own mtime so git's racy-entry check works as it does on the real one.
+        const stat = fs.statSync(real);
+        fs.utimesSync(index, stat.atime, stat.mtime);
+        seeded = true;
+      }
+    } catch (_) { seeded = false; }
+    if (!seeded) { try { git(cwd, ['read-tree', 'HEAD'], env); } catch (_) { /* unborn branch: start empty */ } }
     git(cwd, ['add', '-A', '.'], env);
     return git(cwd, ['write-tree'], env);
   } finally {

@@ -1,0 +1,181 @@
+{
+ "v": 1,
+ "id": "rt-write-after-verify",
+ "title": "A change made after verification passed reopens verification; the run cannot end accepted on it",
+ "origin": "Red team 2026-12-19 (decision 80): verify stayed done after a later write and commit, so the run ended accepted on an unchecked tree",
+ "sop": "iterative-single",
+ "events": [
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 0,
+   "at": "2026-12-17T00:00:00.000Z",
+   "source": "test",
+   "kind": "run.start",
+   "host": "claude-code"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 1,
+   "at": "2026-12-17T00:00:01.000Z",
+   "source": "test",
+   "kind": "route",
+   "sop": "iterative-single",
+   "reason": "explicit"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 2,
+   "at": "2026-12-17T00:00:02.000Z",
+   "source": "test",
+   "kind": "step.enter",
+   "step": "implement",
+   "stepType": "behavior-change"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 3,
+   "at": "2026-12-17T00:00:03.000Z",
+   "source": "test",
+   "kind": "tool.write",
+   "file": "0123456789abcdef"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 4,
+   "at": "2026-12-17T00:00:04.000Z",
+   "source": "test",
+   "kind": "tool.check",
+   "ok": true,
+   "tree": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "check": "fedcba9876543210"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 5,
+   "at": "2026-12-17T00:00:05.000Z",
+   "source": "test",
+   "kind": "step.exit",
+   "step": "implement",
+   "disposition": "pass"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 6,
+   "at": "2026-12-17T00:00:06.000Z",
+   "source": "test",
+   "kind": "step.enter",
+   "step": "document",
+   "stepType": "doc-change"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 7,
+   "at": "2026-12-17T00:00:07.000Z",
+   "source": "test",
+   "kind": "tool.write",
+   "file": "abcdefabcdef0001"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 8,
+   "at": "2026-12-17T00:00:08.000Z",
+   "source": "test",
+   "kind": "step.exit",
+   "step": "document",
+   "disposition": "pass"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 9,
+   "at": "2026-12-17T00:00:09.000Z",
+   "source": "test",
+   "kind": "step.enter",
+   "step": "verify",
+   "stepType": "verification"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 10,
+   "at": "2026-12-17T00:00:10.000Z",
+   "source": "test",
+   "kind": "tool.check",
+   "ok": true,
+   "tree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "check": "fedcba9876543210"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 11,
+   "at": "2026-12-17T00:00:11.000Z",
+   "source": "test",
+   "kind": "step.exit",
+   "step": "verify",
+   "disposition": "pass"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 12,
+   "at": "2026-12-17T00:00:12.000Z",
+   "source": "test",
+   "kind": "step.enter",
+   "step": "commit",
+   "stepType": "commit"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 13,
+   "at": "2026-12-17T00:00:13.000Z",
+   "source": "test",
+   "kind": "tool.write",
+   "file": "0123456789abcdef"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 14,
+   "at": "2026-12-17T00:00:14.000Z",
+   "source": "test",
+   "kind": "tool.commit",
+   "ok": true,
+   "tree": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 15,
+   "at": "2026-12-17T00:00:15.000Z",
+   "source": "test",
+   "kind": "step.exit",
+   "step": "commit",
+   "disposition": "pass"
+  },
+  {
+   "v": 1,
+   "run": "museum",
+   "seq": 16,
+   "at": "2026-12-17T00:00:16.000Z",
+   "source": "test",
+   "kind": "run.terminal",
+   "terminal": "accepted"
+  }
+ ],
+ "expect": {
+  "divergenceTypes": [
+   "terminal-without-proof"
+  ]
+ }
+}

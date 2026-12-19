@@ -34,7 +34,7 @@
 //   hos learn nightly [--write]             propose SOP revisions from recorded runs; --write keeps
 //                                           them in .git/harness-os/proposals (never applied)
 //   hos learn orphans                       skills no SOP step binds, with a suggested step
-//   hos shadow replay <file...> [--route sop|none] [--no-oracle] [--dry]
+//   hos shadow replay <file...> [--route sop|none] [--no-oracle] [--no-subagents] [--dry]
 //                                           replay recorded sessions (Claude Code transcripts or
 //                                           shadow traces) through v1 hooks and the v2 runtime side
 //                                           by side; keeps content-free results in .git/harness-os/shadow
@@ -52,6 +52,17 @@ const fs = require('fs');
 const path = require('path');
 
 const hos = require('../index');
+
+
+// Shadow result files from before the 2026-12-19 fixes (decisions 81, 85-87) used a truth label
+// that counted out-of-repo writes and a v2 runtime that went quiet after three blocks. They are
+// not mixed into a report with newer ones; the sessions have to be replayed again.
+const SHADOW_RESULT_VERSION = 2;
+function keptShadow(out) {
+  const all = fs.existsSync(out) ? fs.readdirSync(out).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(out, name), 'utf8'))) : [];
+  const kept = all.filter(item => item.v === SHADOW_RESULT_VERSION);
+  return { kept, stale: all.length - kept.length };
+}
 
 function arg(argv, name, fallback = null) {
   const index = argv.indexOf(name);
@@ -260,8 +271,8 @@ function main(argv) {
         if (sub === 'list') { for (const id of live.listTasks(tasks)) process.stdout.write(`${id}\n`); return 0; }
         if (sub === 'setup') {
           const [task, arm] = rest.slice(2).filter(item => !item.startsWith('--'));
-          if (!task || !arm) throw new Error('usage: hos lab live setup <task> <v1|v2> [--tasks dir] [--base dir]');
-          const run = live.setup(task, arm, { tasks, ...(arg(rest, '--base') ? { base: path.resolve(arg(rest, '--base')) } : {}) });
+          if (!task || !arm) throw new Error('usage: hos lab live setup <task> <v1|v2> [--tasks dir] [--base dir] [--tier strong|weaker]');
+          const run = live.setup(task, arm, { tasks, tier: arg(rest, '--tier', 'strong'), ...(arg(rest, '--base') ? { base: path.resolve(arg(rest, '--base')) } : {}) });
           process.stdout.write(`${run.dir}\n`);
           return 0;
         }
@@ -279,7 +290,14 @@ function main(argv) {
           print(live.report(dirs.map(dir => JSON.parse(fs.readFileSync(path.join(path.resolve(dir), 'summary.json'), 'utf8')))));
           return 0;
         }
-        throw new Error('usage: hos lab live <list|setup|prompt|grade|report>');
+        if (sub === 'compare') {
+          // Decision 89: graded runs of both arms -> the frozen release bar (lab/compare.js).
+          const dirs = rest.slice(2).filter((item, index, list) => !item.startsWith('--') && !(index > 0 && list[index - 1].startsWith('--')));
+          const result = live.scoreRuns(dirs.map(dir => path.resolve(dir)));
+          print({ verdict: result.verdict, arms: Object.fromEntries(Object.entries(result.arms).map(([key, arm]) => [key, { tasks: arm.tasks, minRepeats: arm.minRepeats, metrics: arm.metrics, languages: arm.languages }])) });
+          return result.verdict.verdict === 'ship-v2' ? 0 : 1;
+        }
+        throw new Error('usage: hos lab live <list|setup|prompt|grade|report|compare>');
       }
       throw new Error('usage: hos lab <paired|redteam|live>');
     }
@@ -314,26 +332,46 @@ function main(argv) {
       const out = path.join(ledgerDir(), '..', 'shadow');
       if (rest[0] === 'replay') {
         const files = rest.slice(1).filter((item, index, list) => !item.startsWith('--') && !(index > 0 && list[index - 1] === '--route'));
-        if (!files.length) throw new Error('usage: hos shadow replay <transcript.jsonl|trace.jsonl...> [--route sop|none] [--no-oracle] [--dry]');
+        if (!files.length) throw new Error('usage: hos shadow replay <transcript.jsonl|trace.jsonl...> [--route sop|none] [--no-oracle] [--no-subagents] [--dry]');
         const route = arg(rest, '--route', 'iterative-single');
+        const includeSubagents = !rest.includes('--no-subagents');
+        let failed = 0;
+        let skipped = 0;
         for (const file of files) {
-          const loaded = shadow.trace.loadTrace(fs.readFileSync(path.resolve(file), 'utf8'));
-          const name = hos.runtime.runSlug(loaded.stats.session || path.basename(file, '.jsonl'));
-          const { rows, summary } = shadow.shadowReplay(loaded.trace, { route, oracle: !rest.includes('--no-oracle') });
-          const line = `${name}: ${summary.stops.unproven}/${summary.stops.total} unproven stops; v1 told ${summary.v1.catches}, v2 told ${summary.v2.catches}` +
-            `; v2 bookkeeping blocks ${summary.v2.bookkeepingBlocks}, false blocks ${summary.v2.falseBlocks}; model-visible chars v1 ${summary.v1.visibleChars} v2 ${summary.v2.visibleChars}`;
-          process.stdout.write(`${line}\n`);
-          if (!rest.includes('--dry')) {
-            fs.mkdirSync(out, { recursive: true });
-            fs.writeFileSync(path.join(out, `${name}.json`), `${JSON.stringify({ v: 1, session: name, route, stats: { calls: loaded.stats.calls, prompts: loaded.stats.prompts, tools: loaded.stats.tools }, summary, rows }, null, 2)}\n`);
+          const label = path.basename(file, '.jsonl');
+          // Decision 87: one transcript that cannot be replayed is reported and skipped, never the
+          // end of the batch. Only the error's class and code are printed (no content).
+          try {
+            const absolute = path.resolve(file);
+            if (absolute.split(path.sep).includes('subagents')) { skipped += 1; process.stdout.write(`${label}: skipped (subagent transcript; replayed with its parent session)\n`); continue; }
+            // Claude Code keeps a session's subagent transcripts in <session>/subagents/*.jsonl.
+            const subDir = path.join(path.dirname(absolute), label, 'subagents');
+            const subagents = includeSubagents && fs.existsSync(subDir) ? fs.readdirSync(subDir).filter(name => name.endsWith('.jsonl')).sort().map(name => fs.readFileSync(path.join(subDir, name), 'utf8')) : [];
+            const loaded = shadow.trace.loadTrace(fs.readFileSync(absolute, 'utf8'), 'auto', { subagents, includeSubagents });
+            if (loaded.stats.subagentOnly) { skipped += 1; process.stdout.write(`${label}: skipped (subagent transcript; replayed with its parent session)\n`); continue; }
+            const name = hos.runtime.runSlug(loaded.stats.session || label);
+            const { rows, summary } = shadow.shadowReplay(loaded.trace, { route, oracle: !rest.includes('--no-oracle') });
+            const line = `${name}: ${summary.stops.unproven}/${summary.stops.total} unproven stops; v1 told ${summary.v1.catches}, v2 told ${summary.v2.catches}` +
+              `; v2 bookkeeping blocks ${summary.v2.bookkeepingBlocks}, false blocks ${summary.v2.falseBlocks}; model-visible chars v1 ${summary.v1.visibleChars} v2 ${summary.v2.visibleChars}` +
+              (loaded.stats.subagentTools ? `; subagent tool calls ${loaded.stats.subagentTools}` : '');
+            process.stdout.write(`${line}\n`);
+            if (!rest.includes('--dry')) {
+              fs.mkdirSync(out, { recursive: true });
+              fs.writeFileSync(path.join(out, `${name}.json`), `${JSON.stringify({ v: SHADOW_RESULT_VERSION, session: name, route, stats: { calls: loaded.stats.calls, prompts: loaded.stats.prompts, tools: loaded.stats.tools, subagentTools: loaded.stats.subagentTools || 0 }, summary, rows }, null, 2)}\n`);
+            }
+          } catch (err) {
+            failed += 1;
+            process.stdout.write(`${label}: replay failed (${err && err.name ? err.name : 'Error'}${err && err.code ? ` ${err.code}` : ''})\n`);
           }
         }
-        return 0;
+        if (failed || skipped) process.stdout.write(`${files.length - failed - skipped} replayed, ${skipped} skipped, ${failed} failed\n`);
+        return failed ? 1 : 0;
       }
       if (rest[0] === 'report') {
-        const kept = fs.existsSync(out) ? fs.readdirSync(out).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(out, name), 'utf8'))) : [];
+        const { kept, stale } = keptShadow(out);
         const result = shadow.exitCheck(kept.map(item => item.summary));
-        print({ ...result, gaps: kept.reduce((all, item) => { for (const [key, value] of Object.entries(item.summary.v2.missReasons)) all[key] = (all[key] || 0) + value; return all; }, {}) });
+        if (stale) process.stderr.write(`${stale} result file(s) from an older replay were ignored; replay those sessions again\n`);
+        print({ ...result, ignoredOlderResults: stale, gaps: kept.reduce((all, item) => { for (const [key, value] of Object.entries(item.summary.v2.missReasons)) all[key] = (all[key] || 0) + value; return all; }, {}) });
         return result.pass ? 0 : 1;
       }
       throw new Error('usage: hos shadow <replay|report>');
@@ -343,7 +381,7 @@ function main(argv) {
       // --out <file>; never touches hooks/hooks.json. Refused until the shadow bar passes
       // unless --pilot.
       const out = path.join(ledgerDir(), '..', 'shadow');
-      const kept = fs.existsSync(out) ? fs.readdirSync(out).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(out, name), 'utf8')).summary) : [];
+      const kept = keptShadow(out).kept.map(item => item.summary);
       const mode = arg(rest, '--mode', 'advise');
       if (!hos.hosts.switch.MODES.includes(mode)) throw new Error(`--mode must be one of ${hos.hosts.switch.MODES.join(', ')}`);
       const target = arg(rest, '--out', null);

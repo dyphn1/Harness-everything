@@ -128,17 +128,19 @@ test('runtime: a full routed run through hooks and closed choices replays clean 
   events = choose(events, runtime.resolveStep, { disposition: 'pass' });
   events = choose(events, runtime.resolveStep, { disposition: 'skipped', skipReason: 'task-too-small' });
   const stop = runtime.onHook({ host: 'claude-code', hook: 'Stop', events, mode: 'enforce', now });
-  assert.equal(stop.deliver, true, 'enforce: the turn cannot end with verify open');
-  assert.match(stop.card, /verify/);
+  // Decision 82: the newest check passed on the latest tree, so Stop closes verify from facts and
+  // holds the turn only for the step that still needs the model (commit, or a skip with a reason).
+  assert.ok(stop.append.some(e => e.kind === 'step.exit' && e.step === 'verify' && e.reason === 'controller-auto'), 'verify closed by facts');
+  assert.equal(stop.deliver, true, 'enforce: the turn cannot end with commit open');
+  assert.match(stop.card, /commit/);
   assert.equal(runtime.onHook({ host: 'claude-code', hook: 'Stop', events, mode: 'enforce', stopHookActive: true, now }).gate.decision, 'allow', 'never blocks twice in a row');
   assert.equal(runtime.onHook({ host: 'claude-code', hook: 'Stop', events, mode: 'advise', now }).deliver, false, 'advise never blocks a stop');
   events = hook(events, 'Stop');
-  events = hook(events, 'PostToolUse', [check(true)]);
-  events = choose(events, runtime.resolveStep, { disposition: 'pass' });
   events = hook(events, 'PostToolUse', [commit()]);
-  events = choose(events, runtime.resolveStep, { disposition: 'pass' });
-  events = choose(events, runtime.endRun, { terminal: 'accepted' });
-  assert.equal(runtime.onHook({ host: 'claude-code', hook: 'Stop', events, mode: 'enforce', now }).deliver, false);
+  const final = runtime.onHook({ host: 'claude-code', hook: 'Stop', events, mode: 'enforce', now });
+  assert.equal(final.reason, 'auto-accepted', 'commit closed by facts, run accepted at Stop');
+  assert.equal(final.deliver, false);
+  events = seq(events, final.append);
   const result = replay(events, SPEC);
   assert.deepEqual(result.divergences, []);
   assert.equal(result.state.terminal, 'accepted');

@@ -36,7 +36,10 @@ test('transcript: prompts, tool calls and failures become the host hook sequence
     { type: 'user', message: { content: [{ type: 'text', text: 'Now commit' }] } },
   ]);
   const { trace, stats } = shadow.trace.fromClaudeCodeTranscript(text);
-  assert.deepEqual(trace.map(call => call.hook), ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUseFailure', 'Stop', 'UserPromptSubmit', 'Stop']);
+  // Decision 86: a subagent's tool calls fire the session's tool hooks too, so they stay in the trace.
+  assert.deepEqual(trace.map(call => call.hook), ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUseFailure', 'PreToolUse', 'Stop', 'UserPromptSubmit', 'Stop']);
+  assert.equal(trace[4].payload.agent_id, 'subagent');
+  assert.deepEqual(shadow.trace.fromClaudeCodeTranscript(text, { includeSubagents: false }).trace.map(call => call.hook), ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUseFailure', 'Stop', 'UserPromptSubmit', 'Stop']);
   assert.equal(trace[3].payload.tool_response.is_error, true);
   assert.equal(trace[1].payload.session_id, 's1');
   assert.equal(stats.prompts, 2);
@@ -153,4 +156,58 @@ test('exitCheck: the frozen bar needs enough sessions and no v2 miss or false bl
   assert.equal(missed.checks.find(check => check.id === 'v2-misses').pass, false);
   const noisy = shadow.exitCheck(Array.from({ length: 20 }, () => session({ visibleChars: 2000 })));
   assert.equal(noisy.checks.find(check => check.id === 'visible-chars').pass, false);
+});
+
+test('decision 86: subagent transcripts are merged into the parent by time; a subagent-only file is not a session', () => {
+  const parent = transcript([
+    { type: 'user', timestamp: '2026-12-19T00:00:00.000Z', message: { content: 'Do it' } },
+    { type: 'assistant', timestamp: '2026-12-19T00:00:10.000Z', message: { content: [{ type: 'text', text: 'done' }] } },
+  ]);
+  const sub = [
+    { sessionId: 's1', isSidechain: true, agentId: 'a1', cwd: '/w', type: 'assistant', timestamp: '2026-12-19T00:00:02.000Z', message: { content: [{ type: 'tool_use', id: 'u1', name: 'Write', input: { file_path: '/w/src/a.js' } }] } },
+    { sessionId: 's1', isSidechain: true, agentId: 'a1', cwd: '/w', type: 'user', timestamp: '2026-12-19T00:00:03.000Z', message: { content: [{ type: 'tool_result', tool_use_id: 'u1', content: 'ok' }] } },
+  ].map(row => JSON.stringify(row)).join('\n');
+  const { trace, stats } = shadow.trace.fromClaudeCodeTranscript(parent, { subagents: [sub] });
+  assert.deepEqual(trace.map(call => call.hook), ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']);
+  assert.equal(trace[3].payload.agent_id, 'a1');
+  assert.equal(stats.subagentTools, 1);
+  const alone = shadow.trace.fromClaudeCodeTranscript(sub);
+  assert.equal(alone.stats.subagentOnly, true);
+  assert.equal(alone.trace.length, 0);
+});
+
+test('decision 85: paths map from the repo root and its worktrees, each call keeps its own cwd, and truth counts only in-repo writes', () => {
+  const { mapPayload, applyEffect, createSandbox } = require('../lab/shadow/sandbox');
+  const box = createSandbox();
+  try {
+    const mapped = mapPayload({ cwd: '/r/pkg', tool_input: { file_path: '/r/other/x.js', note: '/r2/x', wt: '/wt/y.js' } }, ['/r', '/wt'], box.repo);
+    assert.equal(mapped.cwd, path.join(box.repo, 'pkg'));
+    assert.equal(mapped.tool_input.file_path, path.join(box.repo, 'other', 'x.js'));
+    assert.equal(mapped.tool_input.wt, path.join(box.repo, 'y.js'));
+    assert.equal(mapped.tool_input.note, '/r2/x', 'a sibling path that only shares a prefix is not mapped');
+    // A placeholder file where a later write needs a directory no longer crashes the session.
+    assert.equal(applyEffect(box, { hook: 'PostToolUse', payload: { tool_name: 'Write', tool_input: { file_path: path.join(box.repo, 'a') } } }, 1).kind, 'write');
+    assert.equal(applyEffect(box, { hook: 'PostToolUse', payload: { tool_name: 'Write', tool_input: { file_path: path.join(box.repo, 'a', 'b.js') } } }, 2).kind, 'write-skipped');
+  } finally {
+    box.cleanup();
+  }
+  const truth = shadow.truthTracker();
+  truth.see({ hook: 'PostToolUse', payload: { tool_name: 'Write', tool_input: { file_path: '/home/me/.claude/memory.md' } } }, null);
+  assert.equal(truth.label(), 'no-edit', 'an edit outside the repo is not work either arm gates');
+  truth.see({ hook: 'PostToolUse', payload: { tool_name: 'Write', tool_input: {} } }, { kind: 'write', files: 1 });
+  assert.equal(truth.label(), 'unproven');
+});
+
+test('decision 81 in replay: a session with many prompts after an unproven edit is held on every turn', () => {
+  const calls = [{ hook: 'SessionStart', payload: { session_id: 'm1', cwd: '/w', source: 'startup' } }];
+  calls.push({ hook: 'UserPromptSubmit', payload: { session_id: 'm1', cwd: '/w', prompt: 'edit it' } });
+  calls.push({ hook: 'PostToolUse', payload: { session_id: 'm1', cwd: '/w', tool_name: 'Write', tool_input: { file_path: '/w/src/a.js' }, tool_response: {} } });
+  calls.push({ hook: 'Stop', payload: { session_id: 'm1', cwd: '/w', stop_hook_active: false } });
+  for (let i = 0; i < 5; i += 1) {
+    calls.push({ hook: 'UserPromptSubmit', payload: { session_id: 'm1', cwd: '/w', prompt: `question ${i}` } });
+    calls.push({ hook: 'Stop', payload: { session_id: 'm1', cwd: '/w', stop_hook_active: false } });
+  }
+  const { summary } = shadow.shadowReplay(calls, { rootsFor: cwd => [cwd] });
+  assert.equal(summary.stops.unproven, 6);
+  assert.equal(summary.v2.misses, 0, JSON.stringify(summary.v2.missReasons));
 });

@@ -34,8 +34,30 @@ function slug(value) {
 }
 
 // ctx: { source, cwd, now, isVerification(command, cwd) -> bool, treeHash(cwd) -> string|null }
+// The shared classifier treats `cat`, `echo` and `printf` as read-only, so `cat > file <<EOF` left no
+// fact at all (live lab: heredoc writes never counted). A command that redirects output into a
+// file, or pipes into tee, is treated as a shell command that may change files; the tree after it
+// decides whether it did (decision 84).
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell', 'shell', 'exec_command', 'local_shell']);
+const WRITES_OUTPUT = /(^|[^0-9&>])>>?\s*(?!&|\/dev\/null\b)[^\s|;&]|\|\s*tee\b|\bsed\s+(-[a-zA-Z]*\s+)*-i/;
+
+function shellCommand(payload) {
+  const input = payload.tool_input || payload.toolInput || {};
+  const raw = typeof input === 'string' ? input : (input.command || input.cmd || '');
+  return Array.isArray(raw) ? raw.join(' ') : String(raw || '');
+}
+
+function failedPayload(payload) {
+  const response = payload.tool_response || payload.toolResponse || {};
+  return Boolean(payload.error || (response && (response.is_error || response.error)));
+}
+
 function normalizeToolPayload(payload, ctx) {
   const facts = classifyTool(payload, { root: ctx.cwd, now: ctx.now ? ctx.now() : undefined, isVerification: ctx.isVerification });
+  const tool = String(payload.tool_name || payload.toolName || '');
+  if (SHELL_TOOLS.has(tool) && !facts.length && WRITES_OUTPUT.test(shellCommand(payload))) {
+    facts.push({ at: ctx.now ? ctx.now() : new Date().toISOString(), kind: 'shell', ok: !failedPayload(payload) });
+  }
   const cwd = payload.cwd || ctx.cwd || process.cwd();
   const roles = new Map(writtenPaths(payload, cwd).map(file => [sha16(file), writeRole(file)]));
   return facts.map(fact => {
@@ -49,9 +71,12 @@ function normalizeToolPayload(payload, ctx) {
       if (tests !== null) event.tests = tests;
     }
     if (fact.kind === 'commit' || fact.kind === 'shell') event.ok = fact.ok;
+    // Decision 84: a shell command that is not a check or a commit may still change files (a
+    // heredoc, a script, sed -i). The tree after it lets the runtime see that it did.
+    if (fact.kind === 'shell' && ctx.treeHash) event.tree = ctx.treeHash(ctx.cwd);
     if (fact.kind === 'skill') event.name = slug(fact.name);
     return event;
   });
 }
 
-module.exports = { normalizeToolPayload };
+module.exports = { normalizeToolPayload, WRITES_OUTPUT };

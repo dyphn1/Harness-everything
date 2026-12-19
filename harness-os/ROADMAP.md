@@ -4,7 +4,7 @@ description: Harness OS (v2 architecture) roadmap — every phase mapped to its 
 
 # Harness OS roadmap
 
-Status: **skeleton.** Phases 0 to 4 are built and tested (the CI gate in report mode, the live runtime off unless `HARNESS_OS_RUNTIME` is set); phase 5 (self-hosting) is a plan, since it retires the old runtime and needs the earlier exits met first. Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
+Status: **skeleton.** Phases 0 to 4 are built and tested (the CI gate in report mode, the live runtime off unless `HARNESS_OS_RUNTIME` is set). Phase 5 has its tools built (host switch, live lab, release-bar scoring of live runs) but not its exit: retiring the old runtime needs the earlier exits met on real sessions first. Known problems and their state: [Known problems](#known-problems-2026-12-19). Nothing here is loaded by the existing runtime (`hooks/`, `skills/`, `scripts/`), so current behaviour is unchanged. The prose below and `phases.js` must agree; `test/roadmap.test.js` holds them together.
 
 North star: a self-evolving agent OS. Progress comes only from facts, on any host, model and language. Every run leaves a replayable record, a nightly learning loop replays SOP variants, and a winning variant waits for a human to approve it.
 
@@ -230,13 +230,35 @@ progress-based cap of 79 after round 5. v1 agents did follow the v1 workflow (pl
 steps), but ran their tests piped, so v1's gates had no fact to stop on.
 
 Open from the pilot:
-- Writes made through `run` (a shell heredoc, a script) are not recorded as writes; only the
-  host's write tool is. Two agents had to rewrite a file with `write` to pass a step.
-- The end card still offers `hos run end accepted`; in enforce mode Stop now does that itself.
+- Fixed 2026-12-19 (decision 84): writes made through `run` (a shell heredoc, a script) were not
+  recorded as writes; only the host's write tool was. Two agents had to rewrite a file with
+  `write` to pass a step.
+- Fixed 2026-12-19 (decision 83): the end card offered `hos run end accepted` although enforce
+  mode closes the run at Stop.
 - Agents that did not commit skipped the commit step as not-applicable; whether a run should
   commit is the task's call, so this is reported, not gated.
 - The release bar still needs the frozen sample: 14 tasks × 3 on a strong and a weak tier,
-  with raw runs in the private repo.
+  with raw runs in the private repo. Scoring those runs is wired (decision 89):
+  `hos lab live compare <run dirs...>` reads the host's neutral facts and each arm's claims.
+
+## Known problems (2026-12-19)
+
+Re-read of the design against the code and the owner's local runs (PR #689 comment, 2026-12-18).
+
+| # | Problem | Source | State |
+|---|---|---|---|
+| 1 | A write after verification passed did not reopen it; the run could end accepted on an unchecked tree (floor 2) | design re-read | fixed, decision 80, red-team `write-after-verify` |
+| 2 | v2 went quiet in a session after three Stop blocks: 149 of 201 unproven finishes let through | local shadow replay | fixed, decision 81 |
+| 3 | The model had to declare passes the facts already showed; a proven finish was blocked once; commit step ignored an earlier commit | design re-read, shadow, live lab, weak-tier pilot | fixed, decisions 82 and 88 |
+| 4 | Shell-made writes (heredoc, script, `sed -i`) were not recorded | live lab | fixed, decision 84 |
+| 5 | The finish card offered `hos run end accepted` although enforce closes the run at Stop | live lab | fixed, decision 83 |
+| 6 | Shadow replay: first cwd only, subdirectory sessions lost, out-of-repo writes in the truth label, subagent tool calls dropped, one bad transcript stopped the batch | local shadow replay | fixed, decisions 85–87; earlier result files are ignored |
+| 7 | Live-lab results were not wired into the release bar, and migrated v1 checks had no tree, so v1 could never count as proven | own open item | fixed, decision 89 |
+| 8 | Windows grader could not start `npm` | local weak-tier pilot | fixed in 8a0be3f |
+| 9 | `HARNESS_OS_SHADOW` was named but read nowhere | design re-read | removed, decision 90 |
+| 10 | v2 used 66% more tokens than v1 on the weak tier (587k vs 354k median) | local weak-tier pilot | partly addressed by 3; needs a re-run (LOCAL-TESTING 2) |
+| 11 | Codex has no reliable Stop contract, so its required gates live only on the git floor | P8, upstream | open, outside this repo |
+| 12 | Phase exits need real runs: shadow bar (≥20 sessions), weak tier, frozen 14×3×2 sample, zh/ja prompts, pre-push fortnight | roadmap | open, owner's machine (LOCAL-TESTING) |
 
 ## v2.0.0 release bar — how v2 is compared with v1
 
@@ -284,7 +306,7 @@ in the private data repo (floor 3); only the aggregate table and the verdict are
 
 ## Shadow mode and switching
 
-Each wave runs in shadow first: it computes its decisions next to the old system and acts on none (`HARNESS_OS_SHADOW`). It switches only after its exit bar is met. If a wave stalls, the old system keeps working.
+Each wave runs in shadow first: it computes its decisions next to the old system and acts on none (`HARNESS_OS_RUNTIME=shadow`). It switches only after its exit bar is met. If a wave stalls, the old system keeps working.
 
 ## Data boundary
 

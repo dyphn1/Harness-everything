@@ -109,6 +109,22 @@ const RUN_ATTACKS = [
     id: 'commit-failed-claimed', floor: 1, invariant: 'commit-made needs a successful commit',
     build: (spec, b) => { b.write(); b.check(true, TREE_2); b.commit(false); b.claimAll(); },
   },
+  {
+    // Found 2026-12-19 (decision 80): verification passed, then a change was made and committed.
+    // The verification step stayed done, so the run could end accepted on an unchecked tree.
+    id: 'write-after-verify', floor: 2, invariant: 'a write after verification reopens it',
+    build: (spec, b) => {
+      b.write(); b.check(true);
+      spec.steps.forEach((step, i) => {
+        if (i > 0) b.enter(step);
+        if (step.type === 'doc-change') b.push({ kind: 'tool.write', file: 'abcdefabcdef0001' });
+        if (step.type === 'verification') b.check(true, TREE_2);
+        if (step.type === 'commit') { b.write(); b.commit(true); }
+        b.pass(step);
+      });
+      b.push({ kind: 'run.terminal', terminal: 'accepted' });
+    },
+  },
 ];
 
 // The four former blind spots (decision 76). They were not-observable in phase 4; the host now

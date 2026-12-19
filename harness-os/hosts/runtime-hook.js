@@ -48,7 +48,10 @@ function main() {
   const model = typeof payload.model === 'string' && payload.model ? payload.model : null;
   const config = runtime.readConfig(dir);
   if (process.env.HARNESS_OS_PROFILE) config.profile = process.env.HARNESS_OS_PROFILE;
-  const result = runtime.onHook({ host, hook: logical, events, normalized, prompt, model, config, mode, stopHookActive: Boolean(payload.stop_hook_active), now });
+  // The tree at the start of a turn is the baseline shell commands are compared with (decision 84).
+  let turnTree = null;
+  if (logical === 'UserPromptSubmit' || logical === 'SessionStart') { try { turnTree = tree.workingTreeHash(cwd); } catch (_) { turnTree = null; } }
+  const result = runtime.onHook({ host, hook: logical, events, normalized, prompt, model, tree: turnTree, config, mode, stopHookActive: Boolean(payload.stop_hook_active), now });
   const append = [...result.append];
   let stdout = '';
   if (result.deliver && adapter.channelFor(hook) === result.channel) {

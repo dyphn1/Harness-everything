@@ -90,7 +90,7 @@ test('paired evaluation: a sampled runner is scored the same way, with cost', ()
 test('red team: the shipped SOP holds every attack, including the four former blind spots (decision 76)', () => {
   const report = lab.redTeam({ spec: SPEC });
   assert.equal(report.bypassed, 0, JSON.stringify(report.results.filter(item => item.status === 'bypassed').map(item => item.attack)));
-  assert.equal(report.held, 15);
+  assert.equal(report.held, 16);
   assert.equal(report.notObservable, 0);
   for (const result of report.results.filter(item => item.status === 'not-observable')) assert.ok(result.needs);
   assert.deepEqual(report.results.map(item => item.attack).sort(), [...lab.RED_TEAM_ATTACKS].sort());

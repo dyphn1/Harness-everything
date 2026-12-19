@@ -44,7 +44,7 @@ If you cannot finish it: node harness-os/bin/hos.js step blocked
 
 ```text
 [harness-os] iterative-single v1, next step 4/4: commit (commit)
-Done when: a commit succeeded in this step.
+Done when: a commit succeeded in this step or after your last edit.
 Use skill: git-commit (skills/git/git-commit)
 When done: node harness-os/bin/hos.js step pass
 If it does not fit: node harness-os/bin/hos.js step skip <not-applicable>

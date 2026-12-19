@@ -52,16 +52,46 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Points every path under the session's original cwd at the sandbox repo.
-function mapPayload(payload, fromCwd, toCwd) {
+// Points every path under the session's repository at the sandbox repo. `from` is one root or a
+// list of roots: the repository's top level and its linked worktrees (decision 85), so a session
+// that started in a subdirectory, moved its cwd, or worked in another worktree of the same repo is
+// replayed in one tree. Each call keeps its own cwd, mapped the same way.
+function rootVariants(root) {
+  const trimmed = root.replace(/[\\/]+$/, '');
+  return [...new Set([trimmed, trimmed.replace(/\\/g, '/')])];
+}
+
+function mapPayload(payload, from, toCwd) {
   let text = JSON.stringify(payload);
-  if (fromCwd && fromCwd !== toCwd) {
-    const from = fromCwd.replace(/[\\/]+$/, '');
-    text = text.replace(new RegExp(escapeRegExp(JSON.stringify(from).slice(1, -1)), 'g'), JSON.stringify(toCwd).slice(1, -1));
+  const roots = (Array.isArray(from) ? from : [from]).filter(Boolean).flatMap(rootVariants).sort((a, b) => b.length - a.length);
+  const flags = /^[a-zA-Z]:/.test(roots[0] || '') ? 'gi' : 'g';
+  for (const root of roots) {
+    if (root === toCwd) continue;
+    text = text.replace(new RegExp(`${escapeRegExp(JSON.stringify(root).slice(1, -1))}(?=$|["\\\\/])`, flags), JSON.stringify(toCwd).slice(1, -1));
   }
   const mapped = JSON.parse(text);
-  mapped.cwd = toCwd;
+  const own = typeof mapped.cwd === 'string' ? path.resolve(mapped.cwd) : null;
+  mapped.cwd = own && inside(toCwd, own) ? own : toCwd;
+  if (mapped.cwd !== toCwd) { try { fs.mkdirSync(mapped.cwd, { recursive: true }); } catch (_) { mapped.cwd = toCwd; } }
   return mapped;
+}
+
+// The repository roots a session's first cwd belongs to, when that directory exists here: its top
+// level and every linked worktree. Falls back to the cwd itself (a transcript from another machine).
+function repoRoots(cwd) {
+  if (!cwd) return [];
+  try {
+    if (!fs.existsSync(cwd)) return [cwd];
+    const run = args => spawnSync('git', args, { cwd, encoding: 'utf8', env: cleanEnv({}) });
+    const top = run(['rev-parse', '--show-toplevel']);
+    if (top.status !== 0) return [cwd];
+    const roots = [path.resolve(top.stdout.trim())];
+    const list = run(['worktree', 'list', '--porcelain']);
+    if (list.status === 0) for (const line of list.stdout.split('\n')) if (line.startsWith('worktree ')) roots.push(path.resolve(line.slice(9).trim()));
+    return [...new Set(roots)];
+  } catch (_) {
+    return [cwd];
+  }
 }
 
 function inside(repo, file) {
@@ -87,20 +117,28 @@ function applyEffect(sandbox, call, counter) {
   if (WRITE_TOOLS.has(tool)) files.push(input.file_path || input.notebook_path || input.path);
   if (tool === 'apply_patch') files.push(...patchedFiles(typeof input === 'string' ? input : input.command || input.input || input.patch));
   const written = [];
+  let failed = 0;
   for (const file of files.filter(Boolean)) {
-    const absolute = path.isAbsolute(file) ? file : path.resolve(sandbox.repo, file);
+    const absolute = path.isAbsolute(file) ? file : path.resolve(payload.cwd || sandbox.repo, file);
     if (!inside(sandbox.repo, absolute) || absolute.includes(`${path.sep}.git${path.sep}`)) continue;
-    fs.mkdirSync(path.dirname(absolute), { recursive: true });
-    fs.appendFileSync(absolute, `replay write ${counter}\n`);
-    written.push(path.relative(sandbox.repo, absolute));
+    // A placeholder can collide with an earlier one (a file where a directory is needed later, or a
+    // path the OS refuses). Skip that file instead of failing the whole session (decision 87).
+    try {
+      fs.mkdirSync(path.dirname(absolute), { recursive: true });
+      fs.appendFileSync(absolute, `replay write ${counter}\n`);
+      written.push(path.relative(sandbox.repo, absolute));
+    } catch (_) { failed += 1; }
   }
+  if (!written.length && failed) return { kind: 'write-skipped', files: failed };
   if (written.length) return { kind: 'write', files: written.length };
   if (SHELL_TOOLS.has(tool) && isCommit(input.command)) {
-    git(sandbox.repo, ['add', '-A']);
-    git(sandbox.repo, ['commit', '-q', '--allow-empty', '-m', `replay commit ${counter}`]);
-    return { kind: 'commit' };
+    try {
+      git(sandbox.repo, ['add', '-A']);
+      git(sandbox.repo, ['commit', '-q', '--allow-empty', '--no-verify', '-m', `replay commit ${counter}`]);
+      return { kind: 'commit' };
+    } catch (_) { return { kind: 'commit-skipped' }; }
   }
   return null;
 }
 
-module.exports = { WRITE_TOOLS, SHELL_TOOLS, cleanEnv, createSandbox, mapPayload, applyEffect, isCommit };
+module.exports = { WRITE_TOOLS, SHELL_TOOLS, cleanEnv, createSandbox, mapPayload, repoRoots, applyEffect, isCommit, inside };

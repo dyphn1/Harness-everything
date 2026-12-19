@@ -77,4 +77,4 @@ function migrateStepFacts({ runId, factsText, requirements = [], host = 'claude-
   });
 }
 
-module.exports = { migrateStepFacts, parseFactLines, FACT_KIND_TO_EVENT };
+module.exports = { migrateStepFacts, parseFactLines, stepPartials, FACT_KIND_TO_EVENT };

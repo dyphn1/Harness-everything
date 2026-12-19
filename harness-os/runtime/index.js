@@ -161,7 +161,10 @@ function mayBlockStop(events, stopHookActive) {
   events.forEach((event, index) => {
     const firstExit = event.kind === 'step.exit' && (event.disposition === 'pass' || event.disposition === 'skipped') && !exited.has(event.step);
     if (event.kind === 'step.exit') exited.add(event.step);
-    if (event.kind === 'route' || firstExit) blocks = 0;
+    // Decision 81: a new user prompt starts a new turn, so the cap starts again. Without this a
+    // session that hit the cap once was never held again (local shadow replay, 2026-12-18: 149 of
+    // 201 unproven finishes let through, all in routed runs).
+    if (event.kind === 'route' || firstExit || event.kind === 'utterance') blocks = 0;
     if (event.kind === 'gate.decision' && event.decision === 'block' && (event.gate === 'stop' || event.gate === 'stop-shadow')) { blocks += 1; last = index; }
   });
   if (blocks >= MAX_STOP_BLOCKS) return false;
@@ -169,11 +172,62 @@ function mayBlockStop(events, stopHookActive) {
   return last >= 0 && events.slice(last + 1).some(event => typeof event.kind === 'string' && event.kind.startsWith('tool.'));
 }
 
-function onHook({ host, hook, events, normalized = [], prompt = null, model = null, mode, stopHookActive = false, now, specLoader = loadSpec, specIds = null, config = {}, hos = DEFAULT_HOS }) {
+// Decision 82: facts close steps. At Stop the controller passes, in order, every step whose
+// predicates already hold (reason controller-auto), and stops at the first one that needs the
+// model: work still to do, or a closed choice only the model can make (skip with a reason, blocked).
+// The design said the model never declares a pass; asking for one cost a turn and a block on proven
+// finishes (shadow comparison, live lab, weak-tier pilot). A claim is still allowed earlier.
+function autoResolve(events, spec, { host, at }) {
+  const out = [];
+  for (let i = 0; i < spec.steps.length; i += 1) {
+    const all = [...events, ...out];
+    const state = fold(all, spec);
+    if (state.terminal) break;
+    const next = nextAction(state, spec);
+    if (next.action !== 'work' && next.action !== 'enter') break;
+    const def = spec.steps.find(step => step.id === next.step);
+    const trial = [];
+    if (state.current !== def.id) trial.push({ at, kind: 'step.enter', source: host, step: def.id, stepType: def.type, reason: 'controller-auto' });
+    trial.push({ at, kind: 'step.exit', source: host, step: def.id, disposition: 'pass', reason: 'controller-auto' });
+    const after = fold([...all, ...trial], spec);
+    if (after.steps.find(step => step.id === def.id).status !== 'done') break;
+    out.push(...trial);
+  }
+  return out;
+}
+
+// Decision 84: a shell command that changed the working tree is a write, whatever the command was.
+// The tree after it is compared with the newest tree the run has observed (a check, a commit, an
+// earlier shell command, or the tree at the start of a turn). With no tree observed yet nothing is
+// inferred. A Write-tool edit since the last observation also shows as a difference; the extra
+// write it adds changes nothing, because that edit already made every earlier check stale.
+function lastObservedTree(events) {
+  for (let i = events.length - 1; i >= 0; i -= 1) if (typeof events[i].tree === 'string') return events[i].tree;
+  return null;
+}
+
+function withShellWrites(prior, normalized) {
+  const { sha16 } = require('../core/hash');
+  let last = lastObservedTree(prior);
+  const out = [];
+  for (const event of normalized) {
+    out.push(event);
+    if (typeof event.tree !== 'string') continue;
+    if (event.kind === 'tool.shell' && last && event.tree !== last) {
+      out.push({ at: event.at, kind: 'tool.write', source: event.source, file: sha16(`shell:${event.tree}`) });
+    }
+    last = event.tree;
+  }
+  return out;
+}
+
+function onHook({ host, hook, events, normalized: raw = [], prompt = null, model = null, tree = null, mode, stopHookActive = false, now, specLoader = loadSpec, specIds = null, config = {}, hos = DEFAULT_HOS }) {
   const at = now();
   const append = [];
-  if (!events.length) append.push({ at, kind: 'run.start', source: host, host, ...(model ? { model } : {}) });
-  if (prompt !== null && hook === 'UserPromptSubmit') append.push(utteranceEvent({ text: prompt, at, source: host }));
+  const baseline = typeof tree === 'string' ? { tree } : {};
+  if (!events.length) append.push({ at, kind: 'run.start', source: host, host, ...(model ? { model } : {}), ...(prompt === null ? baseline : {}) });
+  if (prompt !== null && hook === 'UserPromptSubmit') append.push({ ...utteranceEvent({ text: prompt, at, source: host }), ...baseline });
+  const normalized = withShellWrites([...events, ...append], raw);
   const turnStart = hook === 'UserPromptSubmit' || hook === 'SessionStart';
   const before = stateFor(events, specLoader);
   if (!before.sop || before.state.terminal) {
@@ -222,11 +276,11 @@ function onHook({ host, hook, events, normalized = [], prompt = null, model = nu
   append.push(...normalized);
   const all = [...events, ...append];
   const after = stateFor(all, specLoader);
-  const action = after.next;
-  const style = { ...cardStyle(all, config), hos };
+  const style = { ...cardStyle(all, config), hos, autoAccept: mode === 'enforce' && host === 'claude-code' };
   let card = null;
   let channel = 'context';
   let gate = null;
+  let action = after.next;
   if (turnStart) {
     card = renderStepCard({ spec, action, ...style });
   } else if (hook === 'PostToolUse') {
@@ -234,6 +288,13 @@ function onHook({ host, hook, events, normalized = [], prompt = null, model = nu
     if (entered || escalated) card = renderStepCard({ spec, action, ...style });
   } else if (hook === 'Stop') {
     channel = 'stop-block';
+    const resolved = autoResolve(all, spec, { host, at });
+    if (resolved.length) {
+      append.push(...resolved);
+      all.push(...resolved);
+      Object.assign(after, stateFor(all, specLoader));
+      action = after.next;
+    }
     // Facts close the run (decision 78): when every step is done or skipped and the newest
     // passing check stands with no provenance flag, Stop records "accepted" itself instead of
     // blocking once to ask the agent for `hos run end accepted` (live lab round 4: 1 of the 2
@@ -247,7 +308,9 @@ function onHook({ host, hook, events, normalized = [], prompt = null, model = nu
     }
     const unfinished = action.action !== 'terminal';
     const wouldBlock = unfinished && mayBlockStop(all, stopHookActive);
-    if (wouldBlock) card = renderStepCard({ spec, action, ...style });
+    const open = after.state.steps.filter(step => step.status === 'pending' || step.status === 'active').map(step => step.id);
+    const later = action.step ? open.slice(open.indexOf(action.step) + 1) : [];
+    if (wouldBlock) card = renderStepCard({ spec, action, ...style, later });
     gate = { at, kind: 'gate.decision', source: host, gate: mode === 'enforce' ? 'stop' : 'stop-shadow', decision: wouldBlock ? 'block' : 'allow' };
     append.push(gate);
   }
@@ -278,9 +341,23 @@ function startRun({ events, sop, reason = null, host = 'claude-code', now, specI
 
 // disposition: pass | skipped | blocked. Acts on the active step, or the step the controller would
 // enter next (entering it first).
-function resolveStep({ events, disposition, skipReason = null, host = 'claude-code', now, specLoader = loadSpec }) {
+function resolveStep({ events: given, disposition, skipReason = null, host = 'claude-code', now, specLoader = loadSpec }) {
+  let events = given;
+  let prefix = [];
+  const first = stateFor(events, specLoader);
+  if (!first.sop) return refuse('no SOP is routed for this run; start one with: hos run start <sop>');
+  // A skip aimed past a step that cannot be skipped but already holds (verify with a passing check
+  // on the newest tree) lets the facts close that step first (decision 88), so every remaining
+  // choice the Stop card lists can be settled in one turn.
+  if (disposition === 'skipped' && !first.state.terminal) {
+    const targetId = first.state.current || (first.next.action === 'enter' ? first.next.step : null);
+    const target = targetId && first.spec.steps.find(step => step.id === targetId);
+    if (target && !target.skippable) {
+      prefix = autoResolve(events, first.spec, { host, at: now() });
+      events = [...events, ...prefix];
+    }
+  }
   const { sop, spec, state, next } = stateFor(events, specLoader);
-  if (!sop) return refuse('no SOP is routed for this run; start one with: hos run start <sop>');
   if (state.terminal) return refuse(`the run already ended (${state.terminal})`);
   const stepId = state.current || (next.action === 'enter' ? next.step : null);
   if (!stepId) return refuse(`no step to resolve; next action is ${next.action}`);
@@ -290,10 +367,10 @@ function resolveStep({ events, disposition, skipReason = null, host = 'claude-co
     if (!(def.skipReasons || []).includes(skipReason)) return refuse(`skip reason must be one of: ${(def.skipReasons || []).join(', ')}`);
   }
   const at = now();
-  const append = [];
+  const append = [...prefix];
   if (state.current !== stepId) append.push({ at, kind: 'step.enter', source: host, step: def.id, stepType: def.type, reason: 'explicit' });
   append.push({ at, kind: 'step.exit', source: host, step: def.id, disposition, ...(disposition === 'skipped' ? { skipReason } : {}) });
-  const after = fold([...events, ...append], spec);
+  const after = fold([...given, ...append], spec);
   const step = after.steps.find(item => item.id === stepId);
   if (disposition === 'pass' && step.status !== 'done') {
     const missing = Object.entries(step.predicates || {}).filter(([, value]) => value !== true).map(([id, value]) => `${id}=${value}`);
@@ -338,4 +415,4 @@ function statusCard({ events, specLoader = loadSpec, config = {}, hos = DEFAULT_
   return renderStepCard({ spec, action: next, ...cardStyle(events, config), hos });
 }
 
-module.exports = { ack, FLAG_TEXT, mayBlockStop, MAX_STOP_BLOCKS, unprovenWrites, filesWritten, tooSmallContradicted, TOO_SMALL_MAX_FILES, ROUTE_RECHECK, MODES, WORK_KINDS, CURRENT_FILE, CONFIG_FILE, ROUTE_QUESTION, HOS_BIN, DEFAULT_HOS, runtimeMode, routedSop, runSlug, readCurrent, writeCurrent, runForHook, readConfig, writeConfig, runModel, cardStyle, stateFor, onHook, startRun, resolveStep, endRun, statusCard };
+module.exports = { withShellWrites, lastObservedTree, autoResolve, ack, FLAG_TEXT, mayBlockStop, MAX_STOP_BLOCKS, unprovenWrites, filesWritten, tooSmallContradicted, TOO_SMALL_MAX_FILES, ROUTE_RECHECK, MODES, WORK_KINDS, CURRENT_FILE, CONFIG_FILE, ROUTE_QUESTION, HOS_BIN, DEFAULT_HOS, runtimeMode, routedSop, runSlug, readCurrent, writeCurrent, runForHook, readConfig, writeConfig, runModel, cardStyle, stateFor, onHook, startRun, resolveStep, endRun, statusCard };

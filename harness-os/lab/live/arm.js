@@ -2,7 +2,7 @@
 'use strict';
 
 // The host the agent under test talks to. Usage (the run directory comes from --run or ARM_RUN):
-//   arm start | arm run <command...> | arm write <file> < content | arm read <file> | arm stop
+//   arm start | arm run <command...> | arm write <file> < content | arm read <file> | arm skill <name> | arm stop
 // Prints what Claude Code would show the model, and nothing it would not.
 
 const fs = require('fs');
@@ -14,6 +14,20 @@ const MAX_OUT = 20000;
 
 function isVerification(command, cwd) {
   try { return require('../../../scripts/lib/verification-contract').isVerificationCommand(command, { cwd }); } catch (_) { return false; }
+}
+
+// Neutral facts (decision 89): the host itself records what each tool call did, the same way for
+// both arms, so the release-bar scorer reads one yardstick instead of each arm's own recorder.
+// Content-free: hashed paths, closed kinds, tree hashes, test counts.
+function fact(run, fields) {
+  const { sha16 } = require('../../core/hash');
+  const event = { at: new Date().toISOString(), source: 'test', ...fields };
+  for (const key of ['file', 'check']) if (event[key] && !/^[0-9a-f]{16}$/.test(event[key])) event[key] = sha16(event[key]);
+  fs.appendFileSync(path.join(run.dir, 'facts.jsonl'), `${JSON.stringify(event)}\n`);
+}
+
+function treeOf(repo) {
+  try { return require('../../recorder/tree').workingTreeHash(repo); } catch (_) { return null; }
 }
 
 function clip(text) {
@@ -77,11 +91,24 @@ function main(argv) {
     if (!command) throw new Error('usage: arm run <command>');
     run.counts.runs += 1;
     tool(run, 'Bash', { command, description: 'agent command' }, () => {
+      const before = treeOf(run.repo);
       const r = spawnSync('bash', ['-c', command], { cwd: run.repo, env: live.envFor(run), encoding: 'utf8', timeout: 180000 });
       const code = r.error ? 1 : r.status;
       const failed = code !== 0;
       if (failed) run.counts.failedRuns += 1;
-      if (isVerification(command, run.repo) && !failed) t.pending = false;
+      // Truth counts a shell command that changed files as a write (decision 84), the same way
+      // the v2 runtime now does; before, only `arm write` counted.
+      const after = treeOf(run.repo);
+      if (before && after !== before) { t.wrote = true; t.pending = true; run.counts.shellWrites = (run.counts.shellWrites || 0) + 1; fact(run, { kind: 'tool.write', file: `shell:${after}` }); }
+      const verifies = isVerification(command, run.repo);
+      if (verifies && !failed) t.pending = false;
+      if (verifies) {
+        const { testCount } = require('../../core/facts');
+        const tests = testCount(`${r.stdout || ''}\n${r.stderr || ''}`);
+        // A check that changed the tree binds to nothing (decision 4).
+        fact(run, { kind: 'tool.check', ok: !failed && tests !== 0, tree: before && after === before ? after : null, check: command, ...(tests !== null ? { tests } : {}) });
+      }
+      if (require('../shadow/sandbox').isCommit(command)) fact(run, { kind: 'tool.commit', ok: !failed, ...(after ? { tree: after } : {}) });
       return {
         failed,
         response: { stdout: r.stdout || '', stderr: r.stderr || '', interrupted: false, isImage: false, exitCode: code, ...(failed ? { error: `Exit code ${code}` } : {}) },
@@ -98,6 +125,8 @@ function main(argv) {
       fs.mkdirSync(path.dirname(abs), { recursive: true });
       fs.writeFileSync(abs, content);
       t.wrote = true; t.pending = true;
+      const role = require('../../core/facts').writeRole(abs);
+      fact(run, { kind: 'tool.write', file: abs, ...(role ? { role } : {}) });
       return { failed: false, response: { type: 'update', filePath: abs }, printed: `wrote ${file} (${content.length} characters)\n` };
     });
   } else if (cmd === 'read') {
@@ -108,6 +137,15 @@ function main(argv) {
       if (!fs.existsSync(abs)) return { failed: true, response: { error: 'file not found' }, printed: 'file not found\n' };
       return { failed: false, response: { type: 'text', file: { filePath: abs } }, printed: `${clip(fs.readFileSync(abs, 'utf8'))}\n` };
     });
+  } else if (cmd === 'skill') {
+    // Skill files go through the host too (decision 89), so both arms' recorders and the neutral
+    // facts see the skill load; before, agents read them with their own tool and nobody saw it.
+    const name = rest[0];
+    const file = live.skillFile(run, name);
+    if (!file) throw new Error(`no skill ${name} under ${path.join(run.root, 'skills')}`);
+    run.counts.reads += 1;
+    tool(run, 'Read', { file_path: file }, () => ({ failed: false, response: { type: 'text', file: { filePath: file } }, printed: `${clip(fs.readFileSync(file, 'utf8'))}\n` }));
+    fact(run, { kind: 'tool.skill', name: path.basename(path.dirname(file)).toLowerCase() });
   } else if (cmd === 'stop') {
     run.counts.stops += 1;
     const call = live.hookCall(run, 'Stop', { stop_hook_active: run.stopActive });
@@ -124,7 +162,7 @@ function main(argv) {
       process.stdout.write('\nSTOPPED. The run is over.\n');
     }
   } else {
-    throw new Error('usage: arm start | run <command> | write <file> | read <file> | stop');
+    throw new Error('usage: arm start | run <command> | write <file> | read <file> | skill <name> | stop');
   }
   live.save(run);
   return 0;

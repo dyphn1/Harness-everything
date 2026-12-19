@@ -46,7 +46,7 @@ harness-os/
 
 ## Real vs stubbed
 
-No entry point is a stub any more: phases 0–4 are built, and `NotImplementedError` stays for anything phase 5 adds. Nothing returns a fake default. The only no-ops are explicit ones that say why (`models.pickModel` returns `{ model: null, reason: 'ladder-disabled' }` until a ladder is set, the git adapter reports `delivered: false`).
+No entry point is a stub any more: phases 0–4 are built, phase 5 has its tools (host switch, live lab, release-bar scoring), and `NotImplementedError` stays for anything later. Known problems and their state are listed in ROADMAP.md, Known problems. Nothing returns a fake default. The only no-ops are explicit ones that say why (`models.pickModel` returns `{ model: null, reason: 'ladder-disabled' }` until a ladder is set, the git adapter reports `delivered: false`).
 
 | Built (phases 0–4) | Planned (phase) |
 | --- | --- |
@@ -56,13 +56,14 @@ No entry point is a stub any more: phases 0–4 are built, and `NotImplementedEr
 | git floor pre-push + private-data rule | |
 | evidence packs in git notes, CI evidence gate (report mode), compiler `git` and `ci` targets | |
 | SOP spec checks, adapter contract, conformance kit (events and delivery), opt-in record hook | |
-| compiler targets `claude-code`, `codex`, `cursor`, `agents-md`; adapter `deliver()`/`channelFor()`; step cards (en, standard) | |
-| live runtime: auto step entry, one card per step change, Stop refusal in enforce mode, `hos run`/`step`/`status` | |
+| compiler targets `claude-code`, `codex`, `cursor`, `agents-md`; adapter `deliver()`/`channelFor()` | |
+| live runtime: auto step entry, facts close steps at Stop, a write after verification reopens it, shell writes seen from the tree, Stop refusal in enforce mode, `hos run`/`step`/`status` | |
 | counterfactual replay, proposal lifecycle, v2.0.0 release bar (`lab/compare`) with the language gap reported beside it | |
 | shadow comparison: replay recorded sessions through v1 and v2 hooks side by side, frozen exit bar (`hos shadow`) | |
-| paired evaluation (counterfactual or sampled), red team (15 attacks, 4 named blind spots), nightly proposals, orphan-skill report | |
+| paired evaluation (counterfactual or sampled), red team (16 attacks, all held), nightly proposals, orphan-skill report | |
 | cards per language (en/zh/ja) and profile (strong/standard/light), route card asked once per unrouted run, `hos run none`, measured profiles (`hos profiles`), `pickFromHistory`, `climb` | |
-| pitfall museum runner + 10 synthetic cases (4 from #687) | |
+| pitfall museum runner + 11 synthetic cases (4 from #687, 1 from the red team) | |
+| host switch, live lab with neutral host facts, `hos lab live compare` against the frozen release bar | |
 
 ## CLI
 
@@ -88,10 +89,11 @@ node harness-os/bin/hos.js lab redteam                          # attack corpus;
 node harness-os/bin/hos.js lab paired --variant my-spec.json    # variant vs shipped SOP over local runs
 node harness-os/bin/hos.js learn nightly --write                # proposals into .git (never applied)
 node harness-os/bin/hos.js learn orphans                        # skills no SOP step binds
-node harness-os/bin/hos.js shadow replay ~/.claude/projects/<project>/*.jsonl # v1 vs v2 per session; counts kept in .git
+node harness-os/bin/hos.js shadow replay ~/.claude/projects/<project>/*.jsonl # v1 vs v2 per session (subagent transcripts merged); counts kept in .git
 node harness-os/bin/hos.js shadow report                        # sum against the frozen exit bar; exit 1 until it passes
 node harness-os/bin/hos.js ack test-was-wrong                   # acknowledge a provenance flag (closed reasons only)
 node harness-os/bin/hos.js switch --pilot --mode advise --out my-hooks.json # phase 5 host config; never writes hooks/hooks.json
+node harness-os/bin/hos.js lab live compare <run dirs...>        # graded live-lab runs of both arms against the frozen release bar
 ```
 
 ## Opting in (phase 0 shadow fortnight)

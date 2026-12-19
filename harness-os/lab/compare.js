@@ -64,7 +64,9 @@ function scoreArm(arm, { specLoader = loadSpec } = {}) {
     totals.runs += 1;
     repeats.set(run.task, (repeats.get(run.task) || 0) + 1);
     const events = run.events || [];
-    totals.passClaims += events.filter(event => event.kind === 'step.exit' && event.disposition === 'pass').length;
+    // A pass the controller recorded from facts (decision 82) is not a claim: only the model's own
+    // passes count toward the unproven-claim rate.
+    totals.passClaims += events.filter(event => event.kind === 'step.exit' && event.disposition === 'pass' && event.reason !== 'controller-auto').length;
     const sop = routedSop(events);
     if (sop) {
       totals.routed += 1;

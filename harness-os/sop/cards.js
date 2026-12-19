@@ -56,7 +56,11 @@ function within(card, budget, label) {
 // action: the controller's nextAction ({ action: work|enter|terminal-candidate|escalate|terminal, step? })
 // hos: the command prefix the model runs (an absolute `node .../hos.js` the host can execute).
 // climbTo: the next model on the ladder, named on an escalate card when one is configured.
-function renderStepCard({ spec, action, lang = 'en', profile = 'standard', hos = 'hos', climbTo = null, budget = CARD_BUDGET_CHARS }) {
+// autoAccept: the host closes the run itself at Stop (enforce on a stop-block host, decision 78),
+// so the card says to stop instead of offering `run end accepted` (decision 83).
+// later: step ids still open after this one (Stop only, decision 88). Listing them lets the model
+// settle every remaining choice in one turn instead of being held once per step.
+function renderStepCard({ spec, action, lang = 'en', profile = 'standard', hos = 'hos', climbTo = null, autoAccept = false, later = [], budget = CARD_BUDGET_CHARS }) {
   const t = template(lang);
   checkProfile(profile);
   if (!action || action.action === 'terminal') return null;
@@ -64,7 +68,7 @@ function renderStepCard({ spec, action, lang = 'en', profile = 'standard', hos =
   let lines;
   if (action.action === 'terminal-candidate') {
     lines = action.terminal === 'accepted'
-      ? [`${head}: ${t.allResolved}`, `${t.finish}: ${hos} run end accepted`]
+      ? [`${head}: ${t.allResolved}`, autoAccept ? t.finishAuto : `${t.finish}: ${hos} run end accepted`]
       : [`${head}: ${t.aStepBlocked}`, `${t.endRun}: ${hos} run end blocked`];
   } else if (action.action === 'escalate') {
     lines = [`${head}: ${t.noProgress}`, t.changeApproach];
@@ -83,6 +87,12 @@ function renderStepCard({ spec, action, lang = 'en', profile = 'standard', hos =
     lines.push(`${t.whenDone}: ${hos} step pass`);
     lines.push(def.skippable ? `${t.ifNotFit}: ${hos} step skip <${def.skipReasons.join('|')}>` : t.noSkip);
     lines.push(`${t.ifStuck}: ${hos} step blocked`);
+    const rest = later.map(id => spec.steps.find(step => step.id === id)).filter(Boolean)
+      .map(step => `${step.id} (${step.type === 'verification' || !step.skippable ? t.byFacts : `skip <${step.skipReasons.join('|')}>`})`);
+    if (rest.length) {
+      const extra = `${t.stillOpen}: ${rest.join(', ')}`;
+      if (lines.join('\n').length + 1 + extra.length <= budget) lines.push(extra);
+    }
   }
   return within(lines.join('\n'), budget, `${spec.id}/${action.step || action.action}/${lang}/${profile}`);
 }

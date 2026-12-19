@@ -13,7 +13,10 @@ function evaluatePredicate(name, { window, run }) {
     case 'check-ran':
       return window.checks.length > 0;
     case 'commit-made':
-      return window.commits.some(commit => commit.ok);
+      // A commit made in this step, or one that already covers the newest change (decision 82:
+      // the design's "a commit covers this change"; an agent that committed while implementing
+      // should not have to skip the commit step).
+      return window.commits.some(commit => commit.ok) || (run.commitsAfterLastWrite || []).some(commit => commit.ok);
     case 'check-passed-on-latest-tree': {
       // Look across the run, not only the step window: verification is about the final content.
       const after = run.checksAfterLastWrite;

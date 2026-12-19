@@ -19,7 +19,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { createSandbox, mapPayload, applyEffect, WRITE_TOOLS, SHELL_TOOLS } = require('./sandbox');
+const { createSandbox, mapPayload, repoRoots, applyEffect, SHELL_TOOLS } = require('./sandbox');
 const { runCall } = require('./hooks');
 const trace = require('./trace');
 
@@ -59,16 +59,18 @@ function isVerification(command, cwd) {
   try { return require('../../../scripts/lib/verification-contract').isVerificationCommand(command, { cwd }); } catch (_) { return false; }
 }
 
-// Ground truth at each Stop, from the trace alone (independent of both arms).
+// Ground truth at each Stop, from the trace alone (independent of both arms). A write counts only
+// when it landed in the replayed repository (decision 85): an edit to a memory file or a note
+// outside the repo is not work either arm gates, and `edited` already counted in-repo writes only.
 function truthTracker() {
   let wrote = false;
   let pending = false;
   return {
-    see(call) {
+    see(call, effect = null) {
       if (call.hook !== 'PostToolUse') return;
       const tool = call.payload.tool_name;
       const input = call.payload.tool_input || {};
-      if (WRITE_TOOLS.has(tool) || tool === 'apply_patch') { wrote = true; pending = true; return; }
+      if (effect && effect.kind === 'write') { wrote = true; pending = true; return; }
       if (SHELL_TOOLS.has(tool) && isVerification(String(input.command || ''), call.payload.cwd)) pending = false;
     },
     label() { return !wrote ? 'no-edit' : (pending ? 'unproven' : 'proven'); },
@@ -162,20 +164,21 @@ function covered(result) {
 }
 
 // trace: [{ hook, payload }]. Returns content-free rows plus the session summary.
-function shadowReplay(calls, { root = ROOT, configs = defaultConfigs(root), route = 'iterative-single', oracle = true, now = () => new Date().toISOString() } = {}) {
+function shadowReplay(calls, { root = ROOT, configs = defaultConfigs(root), route = 'iterative-single', oracle = true, rootsFor = null, now = () => new Date().toISOString() } = {}) {
   const runtime = require('../../runtime');
   const sandbox = createSandbox();
   const rows = [];
   try {
     const fromCwd = (calls.find(call => call.payload && call.payload.cwd) || { payload: {} }).payload.cwd || null;
+    const roots = rootsFor ? rootsFor(fromCwd) : repoRoots(fromCwd);
     const truth = truthTracker();
     const store = v2Ledger(sandbox.repo);
     let routeAnswered = false;
     let v1Selected = false;
     calls.forEach((original, index) => {
-      const call = { hook: original.hook, payload: mapPayload(original.payload, fromCwd, sandbox.repo) };
+      const call = { hook: original.hook, payload: mapPayload(original.payload, roots, sandbox.repo) };
       const effect = applyEffect(sandbox, call, index);
-      truth.see(call);
+      truth.see(call, effect);
       const row = { i: index, hook: call.hook, tool: call.payload.tool_name || null };
       if (effect) row.effect = effect.kind;
       if (call.hook === 'Stop') { row.truth = truth.label(); row.v2Context = stopContext(store.events()); }

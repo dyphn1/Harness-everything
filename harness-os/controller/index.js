@@ -30,6 +30,7 @@ function initialState(spec) {
     steps: spec.steps.map(step => ({ id: step.id, type: step.type, status: 'pending', recorded: null, skipReason: null, predicates: null, window: emptyWindow() })),
     current: null,
     checksAfterLastWrite: [],
+    commitsAfterLastWrite: [],
     lastTree: null,
     noProgress: 0,
     lastFailedTree: undefined,
@@ -114,6 +115,22 @@ function reduce(state, event, spec) {
       if (active) active.window.writes += 1;
       else if (!next.entered) next.carry = { ...next.carry, writes: next.carry.writes + 1 };
       next.checksAfterLastWrite = [];
+      next.commitsAfterLastWrite = [];
+      // Decision 80: a write after verification finished makes that verification stale. The step
+      // opens again, so neither `hos run end accepted` nor the auto-accept at Stop can close a run
+      // whose newest change was never checked (found 2026-12-19; red-team write-after-verify).
+      for (const step of next.steps) {
+        if (step.type === 'verification' && step.status === 'done' && step.id !== (active && active.id)) {
+          step.status = 'pending'; step.predicates = null; step.reopened = (step.reopened || 0) + 1;
+        }
+      }
+      // If the work happened in a later step (often commit), verification comes first again: the
+      // later step goes back to pending and the reopened verification becomes current.
+      if (active) {
+        const order = id => next.steps.findIndex(step => step.id === id);
+        const reopened = next.steps.find(step => step.type === 'verification' && step.status === 'pending' && step.reopened && order(step.id) < order(active.id));
+        if (reopened) { active.status = 'pending'; reopened.status = 'active'; next.current = reopened.id; }
+      }
       break;
     case 'tool.check': {
       const check = { ok: checkPassed(event), tree: event.tree };
@@ -134,6 +151,7 @@ function reduce(state, event, spec) {
     }
     case 'tool.commit':
       if (active) active.window.commits = [...active.window.commits, { ok: event.ok }];
+      next.commitsAfterLastWrite = [...next.commitsAfterLastWrite, { ok: event.ok }];
       if (event.tree) next.lastTree = event.tree;
       break;
     case 'tool.skill':
