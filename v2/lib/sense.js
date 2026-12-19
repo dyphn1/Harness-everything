@@ -96,8 +96,11 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
 }
 // With an active board card, name its accept command: a light model told the repo
 // suite (e.g. a 10-minute `npm test`) runs it instead of the card's focused check.
-function summary(fp, exps = [], { accept } = {}) {
-  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${accept || fp.test_cmd || 'none'}`];
+// Without a card, name the tests that cover the change (V1): the focused command when one is
+// known, else a hint that keeps the full suite as a choice rather than the default.
+function summary(fp, exps = [], { accept, found } = {}) {
+  const { testLine } = require('./affected');
+  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${accept || testLine(fp, found)}`];
   if (exps.length) lines.push(`${exps.length} experience${exps.length === 1 ? '' : 's'} available`);
   return lines.join('\n').slice(0, 600);
 }

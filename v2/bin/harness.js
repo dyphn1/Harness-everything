@@ -17,7 +17,7 @@ const cwd = process.cwd();
 const env = process.env;
 
 function usage() {
-  process.stderr.write('usage: harness sense [--json] | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|done ...\n');
+  process.stderr.write('usage: harness sense [--json] | doctor | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|done ...\n');
 }
 
 function dieUsage() {
@@ -104,7 +104,8 @@ function cmdSense() {
   }
   const exps = load({ cwd, env });
   const matched = match(exps, { phase: 'session-start', fp }, { limit: 3 });
-  let out = summary(fp, matched);
+  // V2: a host without hooks has only this command to learn which tests cover the change.
+  let out = summary(fp, matched, { found: require('../lib/affected').affected(cwd, fp) });
   const rendered = render(matched);
   if (rendered) out += '\n' + rendered;
   process.stdout.write(out + '\n');
@@ -436,8 +437,16 @@ function cmdVerify() {
   process.exit(exitCode);
 }
 
+// I2 / H1: every mechanism probe, passing or not. Exit 1 when one fails.
+function cmdDoctor() {
+  const results = require('../lib/probes').probes({ home: env.HOME || env.USERPROFILE || undefined });
+  for (const r of results) process.stdout.write(`${r.ok ? 'ok  ' : 'WARN'} ${r.id}${r.ok ? '' : `: ${r.message}`}\n`);
+  process.exit(results.every(r => r.ok) ? 0 : 1);
+}
+
 function main() {
   const verb = argv[0];
+  if (verb === 'doctor') return cmdDoctor();
   if (verb === 'sense') return cmdSense();
   if (verb === 'exp') return cmdExp();
   if (verb === 'verify') return cmdVerify();
