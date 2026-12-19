@@ -99,6 +99,19 @@ episodes:
         change: "f662u, `013066a6`: compare read counts by canonical path; add a symlinked-ancestor row created by the test itself (Windows junction variant) so the case runs on every OS"
         review: "coordinator alias + canonical legs green for all 13 OpenCode suites; cold review r662"
         result: "Closed by hosted CI run 49014688219 on PR #670 (macOS/Windows/Ubuntu green, merged)."
+  - episode: 688-v2-slice1-2-alias-tmpdir
+    feature: "#688 v2 Slices 1-2 (PRs #691, #692)"
+    date: 2026-12-19
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator re-ran the v2 suite with `TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)` after each sandboxed worker (canonical TMPDIR) reported green"
+        result: "Three worker-written tests compared a git-derived canonical path with the fixture's `/var` alias path (sense repoRoot, hook state-dir hash, board findBoard), and one product bug of the same class surfaced: sense resolved a relative --git-common-dir against the alias cwd, so a normal repo looked like a linked worktree. Hosted CI then showed the separator variant on Windows (`cwd_rel` printed `src\\child`)."
+      - round: 1
+        change: "tests compare with fs.realpathSync.native; sense canonicalizes cwd and git dirs and prints cwd_rel with '/'; the shared packet rules now require the alias TMPDIR rerun"
+        review: "coordinator alias + canonical legs green (64/64); hosted CI on #691 rerun after 3f90c483"
+        result: "Closed locally; hosted confirmation on PR #691."
 ---
 
 ## Cue
