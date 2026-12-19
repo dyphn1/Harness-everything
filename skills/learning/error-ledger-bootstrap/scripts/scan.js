@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { resolveSkillRoot } = require('./lib/skill-root');
+const { extractMemorySites } = require('./lib/memory-sites');
 
 const USAGE = 'usage: node scan.js --root <repo> [--out <dir>] [--no-memory] [--memory <path>]... [--instructions <path>]... [--tracker <file.json>]... [--source local-store --destination harness|project] [--hide-ledger] [--home <dir>] [--json]';
 const HASH = /^[0-9a-f]{40}$/i;
@@ -301,83 +302,6 @@ function lessonSites(text, knownFiles) {
     const site = path.posix.normalize(match[1]);
     if (!path.posix.isAbsolute(site) && !site.split('/').includes('..') && !/^[A-Za-z]:/.test(site) &&
       (!knownFiles || knownFiles.has(site))) sites.add(site);
-  }
-  return [...sites].sort();
-}
-
-const MEMORY_WRAPPER_PAIRS = [
-  ['(', ')'],
-  ['[', ']'],
-  ['{', '}'],
-  ['<', '>'],
-  ['"', '"'],
-  ["'", "'"],
-  ['`', '`'],
-  ['|', '|']
-];
-
-function isForbiddenMemoryToken(value) {
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ||
-    /^file:\//i.test(value) ||
-    value.startsWith('/') ||
-    value.startsWith('\\') ||
-    value.startsWith('./') ||
-    /^[A-Za-z]:/.test(value) ||
-    value.includes('\\') ||
-    /(?:^|\/)\.\.(?:\/|$)/.test(value);
-}
-
-function stripMemoryPunctuation(value) {
-  return value.replace(/[,;:!?]+$/, '').replace(/\.$/, '');
-}
-
-function resolveMemorySiteToken(token, trackedFiles) {
-  let current = token;
-  while (current) {
-    if (isForbiddenMemoryToken(current)) return null;
-    if (trackedFiles.has(current)) return current;
-
-    const depunct = stripMemoryPunctuation(current);
-    if (depunct !== current) {
-      current = depunct;
-      continue;
-    }
-
-    const linkSep = current.indexOf('](');
-    if (linkSep !== -1 && current.endsWith(')')) {
-      return resolveMemorySiteToken(current.slice(linkSep + 2, -1), trackedFiles);
-    }
-
-    let peeled = false;
-    for (const [open, close] of MEMORY_WRAPPER_PAIRS) {
-      if (current.length >= 2 && current.startsWith(open) && current.endsWith(close)) {
-        current = current.slice(1, -1);
-        peeled = true;
-        break;
-      }
-    }
-    if (peeled) continue;
-
-    if (/^["'`<>(\[{|]/.test(current)) {
-      current = current.slice(1);
-      continue;
-    }
-    if (/["'`<>)\]}|]$/.test(current)) {
-      current = current.slice(0, -1);
-      continue;
-    }
-    break;
-  }
-  return null;
-}
-
-function memorySites(text, trackedFiles) {
-  if (!trackedFiles || !trackedFiles.size) return [];
-  const sites = new Set();
-  for (const raw of String(text || '').split(/\s+/)) {
-    if (!raw) continue;
-    const site = resolveMemorySiteToken(raw, trackedFiles);
-    if (site) sites.add(site);
   }
   return [...sites].sort();
 }
@@ -723,7 +647,7 @@ function candidatesFromFiles(files, type, root, home, knownFiles, privateInput =
       title,
       signature: slug(title),
       sites: type === 'memory'
-        ? memorySites(text, knownFiles)
+        ? extractMemorySites(text, knownFiles)
         : lessonSites(text, privateSource ? knownFiles : undefined),
       sources: [{ type, ref }]
     }));

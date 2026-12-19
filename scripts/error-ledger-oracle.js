@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const yaml = require('js-yaml');
+const { normalizedProcessSites } = require('./lib/process-site-classifier');
 
 const USAGE = 'usage: node scripts/error-ledger-oracle.js --report <scan-report.json> --ledger <errors dir> [--labels <labels.json>] [--process-view] [--json] [--out <file>] [--platform <platform>]';
 const METRIC_NOTE = 'Path overlap is a proxy and may link distinct lessons. Both recall rates are path-linked proxies: recall (all) = linked records / all records; recall (comparable) = linked records / comparable records.';
@@ -68,41 +69,6 @@ function normalizeSite(value, platform) {
 
 function normalizedSites(sites, platform) {
   return new Set(sites.map(site => normalizeSite(site, platform)).filter(Boolean));
-}
-
-function normalizeProcessSite(value, platform) {
-  if (typeof value !== 'string') return null;
-  const raw = value.trim().replace(/\s+\(.*\)\s*$/, '').trim();
-  if (!raw) return null;
-  if (/^[a-z][a-z\d+.-]*:\/\//i.test(raw) || /^[a-z]:/i.test(raw) || /^[/\\]/.test(raw) || /^~(?:[/\\]|$)/.test(raw)) {
-    return null;
-  }
-  const slashed = raw.replace(/\\/g, '/');
-  if (slashed.includes('//') || /[*?[\]{}]/.test(slashed) || /[\x00-\x1f\x7f\t\r\n"'`<>|:;#=$!,]/.test(slashed)) {
-    return null;
-  }
-  const parts = slashed.split('/');
-  while (parts.length && parts[0] === '.') parts.shift();
-  if (parts.length > 1 && parts[parts.length - 1] === '') parts.pop();
-  if (!parts.length) return null;
-  for (const segment of parts) {
-    if (!segment || segment === '.' || segment === '..') return null;
-    if (/^\s|\s$|\s{2,}/.test(segment)) return null;
-    if (!/^[A-Za-z0-9._+@()-]+(?: [A-Za-z0-9._+@()-]+)*$/.test(segment)) return null;
-  }
-  const last = parts[parts.length - 1];
-  const hasSpace = parts.some(segment => segment.includes(' '));
-  const hasExtension = /^.+?\.[A-Za-z0-9]{1,12}$/.test(last) && !last.startsWith('.');
-  const isDotfile = parts.length === 1 && /^\.[A-Za-z0-9][A-Za-z0-9._-]*$/.test(last) && !hasSpace;
-  if (!hasExtension && !(parts.length >= 2 && !hasSpace) && !isDotfile) {
-    return null;
-  }
-  const normalized = parts.join('/');
-  return platform === 'win32' ? normalized.toLowerCase() : normalized;
-}
-
-function normalizedProcessSites(sites, platform) {
-  return new Set(sites.map(site => normalizeProcessSite(site, platform)).filter(Boolean));
 }
 
 function extractLocalStoreSignature(candidate) {
