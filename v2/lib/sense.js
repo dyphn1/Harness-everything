@@ -94,8 +94,10 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
   fs.writeFileSync(cacheFile, JSON.stringify({ signature, ...info }));
   return fingerprint;
 }
-function summary(fp, exps = []) {
-  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${fp.test_cmd || 'none'}`];
+// With an active board card, name its accept command: a light model told the repo
+// suite (e.g. a 10-minute `npm test`) runs it instead of the card's focused check.
+function summary(fp, exps = [], { accept } = {}) {
+  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${accept || fp.test_cmd || 'none'}`];
   if (exps.length) lines.push(`${exps.length} experience${exps.length === 1 ? '' : 's'} available`);
   return lines.join('\n').slice(0, 600);
 }

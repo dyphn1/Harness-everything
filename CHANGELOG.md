@@ -674,6 +674,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **v2 header:** with an active board card, the environment header names the card's accept command instead of the repo test suite (replay round 2: the suite name sent a light model into 10-minute full runs).
 * **error-ledger:** memory-site extraction rejects URL, absolute, drive and traversal context inside mixed wrapper + Markdown-link tokens through one shared helper (#545); the process-view site classifier treats version strings and prose clauses as non-paths while keeping spaced paths and trailing annotations, through one shared module (#541).
 * **v2 hooks (live noise):** the Stop test reminder ignores git-ignored and outside-repo edits and fires once per tree state; the environment header is re-sent when the session's repo or worktree changes, not on every cwd change; failure classification reads only the tool's output, so a no-match `grep`/`rg`/`test`/`diff` exit 1 is not a failure while other silent non-zero exits still are.
 * **v2 board:** the work board (cards, overview, accept witness) now lives under the Harness home (`~/.harness/boards/<repo-key>/`, shared by linked worktrees) instead of `<repo>/.harness/board/`; work division is session data, while roadmaps and tickets stay in the repo. `HARNESS_BOARD` still overrides.
