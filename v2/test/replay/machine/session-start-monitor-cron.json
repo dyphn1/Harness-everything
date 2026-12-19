@@ -1,0 +1,12 @@
+{
+  "id": "session-start-monitor-cron",
+  "scope": "machine",
+  "status": "active",
+  "address": {
+    "phase": ["session-start"],
+    "host": ["claude-code"]
+  },
+  "text": "Create the 30-minute session monitor cron at session start (e.g. 13,43 * * * *) to check dispatched agents (etime, log mtime, STATUS) and open PR CI checks; recreate after /clear or restart.",
+  "witness": "session cron scheduled for active agents and open PRs",
+  "source": "E-0013"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "ci-test-posix-signals",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Edit", "Write"],
+    "path": "^(ci|v2/test)/.*\\.test\\.m?js$",
+    "content": "\\b(SIGTERM|SIGINT|SIGKILL|process\\.kill)\\b",
+    "content_not": "process\\.platform\\s*[!=]==?\\s*['\"]win32['\"]"
+  },
+  "text": "Windows has no POSIX signals (self-SIGTERM exits 1 with signal null). Gate signal-dependent test rows on process.platform !== 'win32' or assert the Windows exit shape separately.",
+  "witness": "signal test rows gated by process.platform !== 'win32'",
+  "source": "E-0028"
+}

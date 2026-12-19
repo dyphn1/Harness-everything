@@ -16,3 +16,4 @@ __pycache__/
 .continue/harness-state/
 dist/openai-submission/
 evals/results/
+.harness/drafts/

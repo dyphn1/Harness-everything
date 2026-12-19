@@ -1,0 +1,13 @@
+{
+  "id": "skill-change-plugin-sync",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Edit", "Write"],
+    "path": "^skills/.*SKILL\\.md$"
+  },
+  "text": "Never bump versions in a PR (semantic-release owns SemVer). After editing skills, run npm run plugin:sync and verify with npm run test:consistency and npm run test:plugin:openai.",
+  "witness": "npm run plugin:sync && npm run test:consistency && npm run test:plugin:openai",
+  "source": "memory:convention-issue-plan-delivery"
+}

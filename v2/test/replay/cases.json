@@ -1,0 +1,689 @@
+[
+  {
+    "id": "pos-commitlint-uppercase-subject",
+    "source": "E-0003",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "git commit -m \"docs(errors): record PR #476 CI fix episodes\"",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "commitlint-subject"
+    ]
+  },
+  {
+    "id": "pos-commitlint-overlength-header",
+    "source": "E-0003",
+    "event": {
+      "phase": "pre-action",
+      "action": "PowerShell",
+      "command": "git commit -m \"chore(errors): record forty nine episodes and update the generated ledger index for release verification\"",
+      "fp": {
+        "os": "win32",
+        "host": "codex",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "commitlint-subject"
+    ]
+  },
+  {
+    "id": "pos-commitlint-merge-commit",
+    "source": "E-0003",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "git merge --no-ff origin/main -m \"merge main into integration\"",
+      "fp": {
+        "os": "linux",
+        "host": "opencode",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "commitlint-subject"
+    ]
+  },
+  {
+    "id": "pos-linked-worktree-push",
+    "source": "#690",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "git push -u origin feat/v2-slice1",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "linked-worktree-git-ops"
+    ]
+  },
+  {
+    "id": "pos-linked-worktree-commit",
+    "source": "#690",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "git commit -m \"fix(v2): handle empty experience store\"",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "linked-worktree-git-ops",
+      "commitlint-subject"
+    ]
+  },
+  {
+    "id": "pos-linked-worktree-push-powershell",
+    "source": "#690",
+    "event": {
+      "phase": "pre-action",
+      "action": "PowerShell",
+      "command": "git push origin HEAD",
+      "fp": {
+        "os": "win32",
+        "host": "codex",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "linked-worktree-git-ops"
+    ]
+  },
+  {
+    "id": "pos-ci-spawn-npm",
+    "source": "memory:lesson-ci-portability",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-report-writer.test.js",
+      "content": "const res = spawnSync('npm', ['run', 'report'], { encoding: 'utf8' });",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "ci-test-spawn-npm"
+    ]
+  },
+  {
+    "id": "pos-ci-spawn-npx-v2",
+    "source": "memory:lesson-ci-portability",
+    "event": {
+      "phase": "pre-action",
+      "action": "Write",
+      "path": "v2/test/cli.test.js",
+      "content": "const child = spawn(\"npx\", [\"commitlint\"], { cwd: tmpDir });",
+      "fp": {
+        "os": "linux",
+        "host": "opencode",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "ci-test-spawn-npm"
+    ]
+  },
+  {
+    "id": "pos-ci-posix-sigterm",
+    "source": "E-0028",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-468-dispatch-cli.test.js",
+      "content": "process.kill(child.pid, 'SIGTERM');",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "ci-test-posix-signals"
+    ]
+  },
+  {
+    "id": "pos-ci-posix-sigkill-write",
+    "source": "E-0028",
+    "event": {
+      "phase": "pre-action",
+      "action": "Write",
+      "path": "v2/test/timeout.test.js",
+      "content": "assert.equal(res.signal, 'SIGKILL');",
+      "fp": {
+        "os": "linux",
+        "host": "agy",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "ci-test-posix-signals"
+    ]
+  },
+  {
+    "id": "pos-ci-realpath-83",
+    "source": "E-0011",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-e1-dependency-artifact-scope.test.js",
+      "content": "const root = fs.realpathSync(os.tmpdir());",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "ci-test-windows-realpath"
+    ]
+  },
+  {
+    "id": "pos-ci-realpath-multiedit",
+    "source": "E-0011",
+    "event": {
+      "phase": "pre-action",
+      "action": "MultiEdit",
+      "path": "v2/test/paths.test.js",
+      "content": "const actual = realpathSync(tmpRepo);",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "ci-test-windows-realpath"
+    ]
+  },
+  {
+    "id": "pos-skill-edit-plugin-sync",
+    "source": "memory:convention-issue-plan-delivery",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "skills/workflow/harness-everything/SKILL.md",
+      "content": "Updated routing instructions for Slice 1.",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "skill-change-plugin-sync"
+    ]
+  },
+  {
+    "id": "pos-changelog-duplicate-unreleased",
+    "source": "E-0026",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "CHANGELOG.md",
+      "content": "## [Unreleased]\n\n- Added v2 sense command",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "single-unreleased-heading"
+    ]
+  },
+  {
+    "id": "pos-node-options-backslash",
+    "source": "E-0036",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-531-lock-injection.test.js",
+      "content": "const env = { ...process.env, NODE_OPTIONS: `--require=${preloadPath}` };",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "node-options-forward-slashes"
+    ]
+  },
+  {
+    "id": "neg-git-status-main",
+    "source": "#690",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "git status --short",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-git-push-main-worktree",
+    "source": "#690",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "git push origin feat/v2-slice1",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-git-diff-linked-worktree",
+    "source": "#690",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "git diff --stat",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-codex-exec-closed-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "codex exec -s workspace-write \"Read .w/packet.md\" < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-npm-test-linked-worktree",
+    "source": "E-0003",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "npm test",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "linked",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-ci-test-spawn-execpath",
+    "source": "memory:lesson-ci-portability",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-report-writer.test.js",
+      "content": "const res = spawnSync(process.execPath, ['scripts/report-writer.js'], { encoding: 'utf8' });",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-ci-test-spawn-npm-with-shell",
+    "source": "memory:lesson-ci-portability",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-report-writer.test.js",
+      "content": "const res = spawnSync('npm', ['--version'], { shell: true, encoding: 'utf8' });",
+      "fp": {
+        "os": "win32",
+        "host": "codex",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-ci-test-posix-signals-guarded",
+    "source": "E-0028",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-468-dispatch-cli.test.js",
+      "content": "if (process.platform !== 'win32') { process.kill(child.pid, 'SIGTERM'); }",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-ci-test-realpath-native",
+    "source": "E-0011",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-e1-dependency-artifact-scope.test.js",
+      "content": "const root = fs.realpathSync.native(os.tmpdir());",
+      "fp": {
+        "os": "win32",
+        "host": "codex",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-docs-edit",
+    "source": "memory:convention-issue-plan-delivery",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "docs/routing.md",
+      "content": "Documented experience matching order and limits.",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-skill-reference-edit",
+    "source": "memory:convention-issue-plan-delivery",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "skills/workflow/harness-everything/references/notes.md",
+      "content": "Clarified reference checklist item.",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-changelog-item-only",
+    "source": "E-0026",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "CHANGELOG.md",
+      "content": "- fix(v2): handle missing experience directory cleanly",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-node-options-normalized",
+    "source": "E-0036",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "ci/mechanism-325-f3-derived-views.test.js",
+      "content": "const env = { ...process.env, NODE_OPTIONS: `--require=${preloadPath.replace(/\\\\/g, '/')}` };",
+      "fp": {
+        "os": "win32",
+        "host": "codex",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-prod-file-realpath",
+    "source": "E-0011",
+    "event": {
+      "phase": "pre-action",
+      "action": "Edit",
+      "path": "v2/lib/paths.js",
+      "content": "const resolved = fs.realpathSync(cwd);",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "pos-codex-exec-open-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "codex exec -m gpt-6-luna -s workspace-write \"Read .w/p.md\" > log.txt 2>&1 &",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "one-shot-close-stdin"
+    ]
+  },
+  {
+    "id": "pos-opencode-run-open-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "opencode run -m opencode/iceman-free \"fix the bug\" > o.log",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "one-shot-close-stdin"
+    ]
+  },
+  {
+    "id": "pos-claude-p-open-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "claude -p \"review .w/packet.md\" --model haiku --permission-mode acceptEdits",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "one-shot-close-stdin"
+    ]
+  },
+  {
+    "id": "pos-agy-no-settings",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "agy -p \"Read .w/packet.md\" --model gemini-4-hydrogen-high --mode accept-edits --sandbox < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "agy-headless-permissions"
+    ]
+  },
+  {
+    "id": "pos-agy-absolute-path",
+    "source": "E-0031",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "agy -p \"Read /Users/me/repo/.w/packet.md\" --model m --settings '{\"permissions\":{\"allow\":[\"command(*)\",\"read_file(*)\"]}}' < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "agy-relative-paths-only"
+    ]
+  },
+  {
+    "id": "pos-opencode-plugin-check",
+    "source": "memory:feedback-one-shot-dispatch",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "opencode run -m x \"check that the harness plugin injects context\" < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "opencode-live-standalone"
+    ]
+  },
+  {
+    "id": "pos-dangerous-skip",
+    "source": "memory:convention-agy-runners",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "claude -p \"x\" --dangerously-skip-permissions < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "no-dangerously-skip-permissions"
+    ]
+  },
+  {
+    "id": "pos-session-start-monitor",
+    "source": "E-0013",
+    "event": {
+      "phase": "session-start",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "session-start-monitor-cron"
+    ]
+  },
+  {
+    "id": "neg-agy-full-settings",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "agy -p \"Read .w/packet.md\" --model m --settings '{\"permissions\":{\"allow\":[\"command(*)\",\"read_file(*)\"]}}' < /dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "neg-opencode-closed-stdin",
+    "source": "E-0009",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "opencode run -m x \"y\" </dev/null",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  }
+]

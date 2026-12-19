@@ -1,0 +1,14 @@
+{
+  "id": "one-shot-close-stdin",
+  "scope": "machine",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Bash"],
+    "command": "\\b(codex\\s+exec|opencode\\s+run|claude\\s+-p)\\b",
+    "command_not": "<\\s*/dev/null"
+  },
+  "text": "Always append < /dev/null when invoking codex exec, opencode run, or claude -p from a shell tool; open stdin causes background runs to hang silently waiting for input.",
+  "witness": "command includes '< /dev/null' before dispatch",
+  "source": "E-0009"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "ci-test-spawn-npm",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": [
+      "pre-action"
+    ],
+    "action": [
+      "Edit",
+      "Write"
+    ],
+    "path": "^(ci|v2/test)/.*\\.test\\.m?js$",
+    "content": "\\b(?:spawn|execFile)(?:Sync)?\\s*\\(\\s*['\\\"](?:npm|npx)['\\\"]",
+    "content_not": "shell\\s*:\\s*true"
+  },
+  "text": "Do not spawn npm or npx directly without a shell in tests: on Windows the binary is npm.cmd and spawnSync returns status null. Invoke the target script directly via process.execPath instead.",
+  "witness": "node --test <test-file> using process.execPath",
+  "source": "memory:lesson-ci-portability"
+}

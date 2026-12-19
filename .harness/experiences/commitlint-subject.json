@@ -1,0 +1,13 @@
+{
+  "id": "commitlint-subject",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Bash", "PowerShell"],
+    "command": "\\bgit\\s+(commit|merge)\\b"
+  },
+  "text": "Use a conventional commit header (type(scope): subject) with an all-lowercase subject (including acronyms and proper nouns), header <=100 chars, and body/footer lines <=100 chars. Check exit status before pushing.",
+  "witness": "printf '%s\\n' '<header>' | npx commitlint",
+  "source": "E-0003"
+}

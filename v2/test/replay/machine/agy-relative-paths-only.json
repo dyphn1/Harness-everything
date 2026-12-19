@@ -1,0 +1,17 @@
+{
+  "id": "agy-relative-paths-only",
+  "scope": "machine",
+  "status": "active",
+  "address": {
+    "phase": [
+      "pre-action"
+    ],
+    "action": [
+      "Bash"
+    ],
+    "command": "\\bagy\\s+-p\\s+[\\\"'][^\\\"']*(/Users/|/home/|/private/|[A-Za-z]:\\\\)"
+  },
+  "text": "Tell agy -p packets to use paths relative to the current directory only; hand-transcribed absolute paths can be mangled and trigger the workspace boundary guard.",
+  "witness": "prompt or packet states 'paths relative to the current directory'",
+  "source": "E-0031"
+}
