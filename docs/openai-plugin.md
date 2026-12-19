@@ -57,6 +57,63 @@ npm run test:plugin:submission
 
 `plugin:sync` refreshes package copies from canonical skill directories and copies the shared hook runtime/dependencies into the package. Text parity is normalized to LF so the same package is reproducible from Windows and Unix checkouts. The checks compare both skill trees byte-for-byte, validate both manifest forms, execute local hook entry points, and verify deterministic routing/runtime behavior.
 
+## Generated host distribution (#706)
+
+```mermaid
+flowchart LR
+    S[Canonical skills, hooks, runtime] --> G[plugin:sync]
+    M[Host manifests and hook registrations] --> G
+    G --> P[Tracked host plugin]
+    S --> T[Temporary source staging]
+    M --> T
+    T --> A[Standalone host plugin artifact]
+    A --> V[File and content parity + local hook smoke]
+    P --> V
+    P --> I[Existing marketplace and installers]
+```
+
+Edit the canonical source and run `npm run plugin:sync`. The generated paths are marked for GitHub diff folding and excluded from default ripgrep searches. Use `rg --no-ignore` to inspect the generated runtime; the host-specific manifests and registrations remain searchable.
+
+To produce the same hook-capable Codex/Antigravity package without reading its generated files or modifying the checkout, choose a new output directory outside the source tree whose parent already exists.
+
+```bash
+node scripts/stage-host-plugin.js /tmp/harness-host-plugin
+```
+
+The consistency job compares the staged package against the tracked package (all relative paths and LF-normalized content) and runs a SessionStart hook from the standalone output. The Ubuntu leg uploads `harness-host-plugin.tar.gz` with the package root and dotfiles preserved. This is a CI artifact bound to the tested commit. The release lifecycle still synchronizes the tracked package at the release version.
+
+### Distribution consumers
+
+| Consumer | Current input | Migration dependency |
+| --- | --- | --- |
+| Claude Code | `.claude-plugin/marketplace.json` points at repository root; canonical skills and Claude hooks | Preserve canonical layout and install/update behavior |
+| Codex local and managed marketplace | `.agents/plugins/marketplace.json` points at `./plugins/harness-everything` | A Git-backed provider package or dedicated npm plugin distribution with equivalent marketplace install and refresh |
+| Antigravity | `scripts/plugin-sync.js` stages and atomically copies the packaged tree to its project/global plugin path | Source resolution, package completeness and upgrade parity |
+| npm | Canonical runtime and the packaged plugin in the published tarball | Generated package must be present in the published tarball or resolved by every installer |
+| Public OpenAI submission | `scripts/build-openai-submission.js` reads package skills and strips local hook capabilities | Reproduce the same Skills-only ZIP from a verified host artifact |
+| Codex compatibility hooks | `scripts/codex-hooks-compat.js` copies and hashes a complete package into the chosen Codex home | Reject incomplete packages and preserve current source selection, runtime identity and hook upgrades |
+
+### Baseline and migration evidence
+
+At `fcd39059` (after #705), the package contains 345 tracked regular files (2,526,294 bytes), of which 337 have an identical blob outside the package (2,460,826 bytes). Git already shares identical blobs, so these are working-tree and search costs; they cannot be read as Git object-store savings. Of 55 canonical hook files, 54 have an identical packaged counterpart. The hook state import is rewritten and the package contains an additional workspace library. Independent scratch generation reproduced all 345 paths with zero byte differences, and deleting the generated hook scripts made the standalone SessionStart fail to load.
+
+The generated-path markings cover 340 of 345 package files; the default hidden-inclusive ripgrep package inventory drops from 345 to 5. For the literal `Cognitive OS policy is active`, `git grep -l` at `fcd39059` (`HEAD`) finds 5 files (3 without the generated copies). In the updated checkout (excluding `.git` and `node_modules`), `rg -l --hidden --no-ignore` finds 6 files and `rg -l --hidden` finds 4 files (the extra hit in both is this document); in both states, the 2 omitted hits are the generated plugin copies (`plugins/harness-everything/hooks/session-start.js` and `plugins/harness-everything/hooks/scripts/openai-session-start.js`).
+
+A bounded paired `codex exec` token probe (`gpt-6-luna`, `model_reasoning_effort="medium"`, `hooks = false`, `--ephemeral`, read-only sandbox) ran on `git archive HEAD hooks plugins/harness-everything` with `.ignore` absent (baseline) versus present (treatment) in counterbalanced order (`session-start`: baseline first; `compact-transcript`: treatment first). Each arm ran `rg -l '<literal>' .` with default ignore rules and read every matched file in full via `cat`. All four runs exited `0` with `cache_write_input_tokens: 0` and `reasoning_output_tokens: 0`:
+
+| Task (literal query) | Arm (order) | Hits | Input tokens (cached) | Output tokens | Seconds |
+| --- | --- | --- | --- | --- | --- |
+| `session-start` (`Cognitive OS policy is active`) | baseline (1st) | 3 | 36,633 (32,597) | 288 | 12.27 |
+| `session-start` (`Cognitive OS policy is active`) | treatment (2nd) | 1 | 35,257 (32,556) | 232 | 11.14 |
+| `session-start` delta (treatment - baseline) | - | -2 | -1,376 (-3.76%; -1,335 uncached) | -56 | -1.13 |
+| `compact-transcript` (`function transcriptVerified`) | treatment (1st) | 1 | 35,712 (32,544) | 297 | 13.12 |
+| `compact-transcript` (`function transcriptVerified`) | baseline (2nd) | 2 | 36,932 (32,581) | 378 | 14.80 |
+| `compact-transcript` delta (treatment - baseline) | - | -1 | -1,220 (-3.30%; -1,183 uncached) | -81 | -1.68 |
+
+Across both pairs, total input tokens fell from 73,565 to 70,969 (-2,596; uncached 8,387 to 5,869, -2,518) and output tokens fell from 666 to 529 (-137). These results cover only that two-task read-only search-and-read probe over `hooks/` and `plugins/harness-everything/`; full end-to-end tasks and installation/upgrade parity across clients remain unmeasured.
+
+Codex documents Git-backed package sources (`url` and `git-subdir`) and npm sources in [plugin packaging](https://developers.openai.com/plugins/build/plugins). A dedicated release distribution can eventually host the standalone artifact, but first validate fresh install and update from the existing marketplace identity on supported clients, including the managed workspace and AGY/compatibility installers. The CI artifact is the candidate for that experiment. A release download URL alone cannot satisfy the existing local marketplace entry, and repository-relative symlinks cannot satisfy the self-contained compatibility copy. Keep the current tracked generated tree until that parity is established.
+
 ## Managed ChatGPT workspace import
 
 OpenAI documents GitHub marketplace import for workspace administrators. The repository provides both `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json`; the source entry resolves to `plugins/harness-everything/`.

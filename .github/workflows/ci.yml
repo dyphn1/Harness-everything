@@ -223,6 +223,18 @@ jobs:
         run: npm run test:collision
       - name: OpenAI plugin package is in sync and runnable
         run: npm run test:plugin:openai
+      - name: Stage standalone host plugin artifact
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        run: |
+          node scripts/stage-host-plugin.js "$RUNNER_TEMP/harness-host-plugin"
+          tar -czf "$RUNNER_TEMP/harness-host-plugin.tar.gz" -C "$RUNNER_TEMP/harness-host-plugin" .
+      - name: Upload standalone host plugin artifact
+        if: ${{ matrix.os == 'ubuntu-latest' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: harness-host-plugin
+          path: ${{ runner.temp }}/harness-host-plugin.tar.gz
+          if-no-files-found: error
       - name: OpenAI public submission artifacts are reproducible
         run: npm run test:plugin:submission
       - name: Platform compatibility matrix matches official-source and installer contracts

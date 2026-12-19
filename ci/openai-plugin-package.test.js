@@ -53,6 +53,30 @@ function assertTreesEqual(source, packaged, name) {
   }
 }
 
+const stageFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-host-plugin-stage-'));
+try {
+  const staged = path.join(stageFixture, 'plugin');
+  const stageArgs = [path.join(ROOT, 'scripts', 'stage-host-plugin.js'), staged];
+  const result = spawnSync(process.execPath, stageArgs, { encoding: 'utf8' });
+  assert.strictEqual(result.status, 0, result.stderr);
+  assertTreesEqual(PLUGIN, staged, 'standalone generated host plugin');
+
+  const session = spawnSync(process.execPath, [path.join(staged, 'hooks', 'session-start.js')], {
+    cwd: stageFixture,
+    input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'staged-plugin', cwd: stageFixture, source: 'startup' }),
+    encoding: 'utf8',
+    env: { ...process.env, HARNESS_STATE_HOME: path.join(stageFixture, 'state') },
+  });
+  assert.strictEqual(session.status, 0, session.stderr);
+  assert.match(JSON.parse(session.stdout).hookSpecificOutput.additionalContext, /Cognitive OS policy is active/);
+
+  const occupied = spawnSync(process.execPath, stageArgs, { encoding: 'utf8' });
+  assert.notStrictEqual(occupied.status, 0, 'staging must refuse an existing destination');
+  assertTreesEqual(PLUGIN, staged, 'existing staged host plugin');
+} finally {
+  fs.rmSync(stageFixture, { recursive: true, force: true });
+}
+
 const sessionFixture = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'harness-openai-session-start-'));
 try {
   const session = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'scripts', 'openai-session-start.js')], {

@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { isPackagingNoise } = require('./lib/packaging-noise');
+
+const ROOT = path.resolve(__dirname, '..');
+const PLUGIN = 'plugins/harness-everything';
+const INPUTS = [
+  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js',
+  'scripts/installer.js', 'contract-integrity', '.claude-plugin/plugin.json',
+  'package.json', 'AGENTS.md',
+  ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json',
+    'hooks.json', 'hooks/hooks.json'].map(file => `${PLUGIN}/${file}`),
+];
+
+function stage(output) {
+  if (!output) throw new Error('Usage: node scripts/stage-host-plugin.js <new output directory>');
+  const destination = path.resolve(output);
+  const parent = fs.realpathSync.native(path.dirname(destination));
+  const relative = path.relative(fs.realpathSync.native(ROOT), path.join(parent, path.basename(destination)));
+  if (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`)) {
+    throw new Error('Output must be outside the source checkout');
+  }
+
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-host-plugin-'));
+  try {
+    for (const input of INPUTS) {
+      const target = path.join(scratch, input);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.cpSync(path.join(ROOT, input), target, {
+        recursive: true, filter: file => !isPackagingNoise(path.basename(file)),
+      });
+    }
+    execFileSync(process.execPath, [path.join(ROOT, 'scripts/sync-openai-plugin.js'), '--root', scratch], { stdio: 'inherit' });
+    fs.mkdirSync(destination);
+    try {
+      fs.cpSync(path.join(scratch, PLUGIN), destination, { recursive: true });
+    } catch (error) {
+      fs.rmSync(destination, { recursive: true, force: true });
+      throw error;
+    }
+    console.log(`Staged host plugin at ${destination}`);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+try {
+  if (process.argv.length !== 3) throw new Error('Usage: node scripts/stage-host-plugin.js <new output directory>');
+  stage(process.argv[2]);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}
