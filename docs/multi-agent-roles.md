@@ -34,7 +34,7 @@ flowchart LR
 - **Split by decision, not by file.** One implementation packet = one decision or one acceptance-matrix row; the shared decision ships first, each consumer wiring depends on it. A one-shot past ~30M tokens or 45 min was cut too wide: re-split.
 - **Fix loops by class.** At two same-class review rounds, the next packet classifies findings by root cause and names the fix *shape*; its title must not presuppose the fix.
 - **Final verification is the coordinator's.** Re-run the named tests and the full gates (`npm run verify:all`), grep the files for the claimed symbols, and re-check that each RED failed for the stated reason. Wait for every OS leg of hosted CI before calling a PR ready.
-- A verified fix is committed and pushed without asking; readiness and merge stay with the owner.
+- In an owner-authorized multi-agent session, a verified fix is committed and pushed without asking again; readiness and merge stay with the owner. Solo sessions follow the host's normal commit authorization.
 
 ## Advisor
 
@@ -56,14 +56,15 @@ flowchart LR
 
 - Edits only its write-set or its own worktree; never runs git/gh write commands.
 - **Runs only targeted tests** for its write-set plus cheap lint gates (`npm run test:portability`). `npm test`, `verify:all` (any mode), `test:mutations` and other whole-repo suites are coordinator-only.
-- Reads `.agents/harness-everything/errors/README.md` and every `E-*.md` record before starting, and names the records it applied.
+- Reads `.agents/harness-everything/errors/README.md` and every `E-*.md` record before starting (batches of 5 files), and names the records it applied. Testers do the same.
 - Writes the report through `npm run report -- write …` and ends with one `STATUS:` line.
 
 ## Reviewer
 
 - Takes its attack surface from the scope anchor only.
 - Every finding names `violates: <clause>` with a witness (start state, input, expected, actual, positive control) and is labelled `executed`, `source-traced` or `inconclusive`. A finding with no matching clause is `unresolved`, never dropped.
-- Read-only: runs in a throwaway clone and writes nothing to tracked files.
+- Read-only means no edits to tracked files: it runs in a throwaway clone and its report is its only output.
+- **Report channel (all one-shot roles):** write only the packet's report path; when the dispatcher captures the final message (`codex exec -o`), return the report there instead of writing the file (E-0044).
 
 ## Dispatch & Monitoring
 
@@ -71,7 +72,7 @@ flowchart LR
 - **Stdin closed** on every headless run: append `< /dev/null` to `codex exec`, `claude -p`, `opencode run` (a missing redirect hung one review for ~6 h).
 - No bypass or dangerous permission flags. Runner sandboxes differ: `codex exec -s workspace-write` cannot write `.agents/**`, has no network and cannot bind loopback; `opencode run` and `agy` have no proven sandbox, so they work only in throwaway clones and the coordinator checks `git status` afterwards.
 - **Completion = process exit + a `STATUS:` line.** An exit without one is a failed run: re-dispatch fresh, never resume.
-- **Monitor cron at every session start** (also after `/clear` or restart), off-minute, every 30 min, whether or not agents are running: process elapsed time, log mtime and tail, report `STATUS:`, advisor liveness, open-PR CI (`gh pr checks <n> --json name,state`). A log stale >15 min, a stdin-wait line, or an exit without `STATUS:` ⇒ kill and re-dispatch fresh.
+- **Monitor cron at every session start** (also after `/clear` or restart), off-minute, every 30 min, whether or not agents are running (delivered as a repo experience on Claude Code only; other hosts have no session cron): process elapsed time, log mtime and tail, report `STATUS:`, advisor liveness, open-PR CI (`gh pr checks <n> --json name,state`). A log stale >15 min, a stdin-wait line, or an exit without `STATUS:` ⇒ kill and re-dispatch fresh.
 
 ## Per-Host Files
 
@@ -92,7 +93,9 @@ flowchart LR
 |---|---|---|---|---|
 | Claude Code | `AGENTS.md` (only while the repo has no `CLAUDE.md`) | `.claude/agents/*.md` | `.claude/rules/*.md` (`paths:`) | Yes |
 | Codex | `AGENTS.md` | `.codex/agents/*.toml` | — (none in Codex) | Only after the machine trusts the repo; throwaway worker clones are untrusted |
-| Antigravity | `AGENTS.md` | `.agents/agents/*.md` (documented tool names only) | `.agents/rules/*.md` (`trigger: glob`) | Rules and agents yes; hooks need workspace trust |
+| Antigravity | `AGENTS.md` | `.agents/agents/*.md` (documented tool names only) | `.agents/rules/*.md` (`trigger: model_decision`, paths in the description) | Rules and agents yes; hooks need workspace trust |
 | OpenCode | `AGENTS.md` | `.opencode/agents/*.md` (`mode: subagent`) | — (instructions are always-on only) | Yes |
+
+Host-only facts and known issues live in [docs/hosts/](hosts/README.md), one file per host.
 
 Out of scope for now (owner 2026-12-19): repo hooks (v2 hooks are user-level; committing them would fire twice, and Codex needs per-machine `/hooks` approval), repo skill directories (this repo ships skills; `.agents/skills` would also leak into A/B arms), and committed permission or sandbox settings. Do not add a root `CLAUDE.md`: Claude Code stops reading `AGENTS.md` once one exists.

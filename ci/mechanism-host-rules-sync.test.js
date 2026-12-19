@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const yaml = require('js-yaml');
-const { expected, MARK } = require('../scripts/host-rules-sync');
+const { expected, parse, isGenerated, MARK } = require('../scripts/host-rules-sync');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'host-rules-sync.js');
@@ -33,10 +33,11 @@ for (const rel of files) {
   const text = want[rel];
   assert.ok(text.includes(MARK), `${rel}: generated marker`);
   if (rel.endsWith('.toml')) {
-    // Codex subagent: name, description, developer_instructions.
-    assert.match(text, /^name = "[a-z0-9-]+"$/m, `${rel}: name`);
-    assert.match(text, /^description = ".+"$/m, `${rel}: description`);
-    assert.match(text, /^developer_instructions = '''\n[\s\S]+'''\n$/m, `${rel}: developer_instructions`);
+    // Codex subagent: the whole file is exactly header, name, description, developer_instructions.
+    const m = /^# [^\n]+\nname = ("[a-z0-9-]+")\ndescription = ("(?:[^"\\]|\\.)*")\ndeveloper_instructions = '''\n([^]*?)'''\n$/.exec(text);
+    assert.ok(m, `${rel}: strict codex agent TOML shape`);
+    assert.ok(JSON.parse(m[1]) && JSON.parse(m[2]), `${rel}: name/description are valid basic strings`);
+    assert.ok(!m[3].includes("'''") && m[3].trim(), `${rel}: developer_instructions literal is non-empty and unterminated only once`);
     continue;
   }
   const fm = frontmatter(text, rel);
@@ -55,8 +56,9 @@ for (const rel of files) {
   } else if (rel.startsWith('.claude/rules/')) {
     assert.ok(Array.isArray(fm.paths) && fm.paths.length, `${rel}: claude paths list`);
   } else if (rel.startsWith('.agents/rules/')) {
-    assert.equal(fm.trigger, 'glob', `${rel}: agy trigger (camelCase or unknown values are dropped)`);
-    assert.equal(typeof fm.globs, 'string', `${rel}: agy globs is a comma-separated string`);
+    // agy 1.6.1 did not inject a glob rule live; model_decision is documented in its builtin docs.
+    assert.equal(fm.trigger, 'model_decision', `${rel}: agy trigger (camelCase or unknown values are dropped)`);
+    assert.match(fm.description, /Apply when working on files matching /, `${rel}: agy description carries the paths`);
   } else {
     assert.fail(`${rel}: unknown target`);
   }
@@ -65,8 +67,17 @@ for (const rel of files) {
 // 3. Read-only roles stay read-only where the host lets a file say so.
 for (const rel of files.filter((r) => /harness-(reviewer|advisor)\.md$/.test(r))) {
   const fm = frontmatter(want[rel], rel);
-  if (rel.startsWith('.claude/')) assert.equal(fm.tools, 'Read, Grep, Glob, Bash', `${rel}: read-only claude tools`);
-  if (rel.startsWith('.agents/')) assert.ok(!fm.tools.includes('edit_file') && !fm.tools.includes('write_file'), `${rel}: read-only agy tools`);
+  // Read-only roles still create their report/answer file, but get no in-place edit tool.
+  if (rel.startsWith('.claude/')) assert.equal(fm.tools, 'Read, Grep, Glob, Bash, Write', `${rel}: read-only claude tools`);
+  if (rel.startsWith('.agents/')) assert.ok(!fm.tools.includes('edit_file') && fm.tools.includes('write_file'), `${rel}: read-only agy tools`);
+}
+
+// 3b. Every role states its report channel (E-0044) and the BLOCKED form the report writer accepts.
+for (const rel of files.filter((r) => r.startsWith('.claude/agents/'))) {
+  assert.match(want[rel], /Report channel|only outputs are answer files/, `${rel}: output channel stated`);
+}
+for (const rel of files.filter((r) => /harness-worker\./.test(r))) {
+  assert.match(want[rel], /--status BLOCKED --reason/, `${rel}: BLOCKED needs --reason`);
 }
 
 // 4. Committed files equal the generator output.
@@ -77,7 +88,9 @@ assert.equal(check.status, 0, `committed host rules drift:\n${check.stderr}`);
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'host rules '));
 try {
   for (const dir of ['scripts', 'docs/roles', 'docs/path-rules']) fs.cpSync(path.join(ROOT, dir), path.join(temp, dir), { recursive: true });
-  const run = (args) => spawnSync(process.execPath, [path.join(temp, 'scripts', 'host-rules-sync.js'), ...args], { cwd: temp, encoding: 'utf8' });
+  // The temp copy has no node_modules; resolve js-yaml from the repo.
+  const env = { ...process.env, NODE_PATH: path.join(ROOT, 'node_modules') };
+  const run = (args) => spawnSync(process.execPath, [path.join(temp, 'scripts', 'host-rules-sync.js'), ...args], { cwd: temp, encoding: 'utf8', env });
   assert.equal(run(['--check']).status, 1, 'missing outputs fail --check');
   assert.equal(run([]).status, 0, 'sync writes outputs');
   assert.equal(run(['--check']).status, 0, 'synced tree passes --check');
@@ -94,8 +107,25 @@ try {
   assert.ok(!fs.existsSync(path.join(temp, '.opencode', 'agents', 'harness-advisor.md')), 'sync removes stale outputs');
   fs.writeFileSync(path.join(temp, '.claude', 'agents', 'hand-written.md'), '---\nname: x\ndescription: y\n---\nmine\n');
   assert.equal(run(['--check']).status, 0, 'hand-written files without the marker are left alone');
+  // A hand-written file that only mentions the script in prose is not generated and survives sync.
+  const prose = path.join(temp, '.claude', 'rules', 'my-custom.md');
+  fs.writeFileSync(prose, 'Unlike files generated by scripts/host-rules-sync.js, this one is manual.\n');
+  assert.equal(run(['--check']).status, 0, 'prose mention of the script is not a generated marker');
+  run([]);
+  assert.ok(fs.existsSync(prose), 'sync keeps a hand-written file that mentions the script');
+  // A subdirectory in a target dir is ignored, not read as a file.
+  fs.mkdirSync(path.join(temp, '.claude', 'agents', 'nested'));
+  const nested = run(['--check']);
+  assert.equal(nested.status, 0, `subdirectory is ignored: ${nested.stderr}`);
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
+
+// 6. Sources parse as YAML: quoted scalars and single-quoted list items keep their values (one parser with js-yaml).
+const probe = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'host rules parse ')), 'p.md');
+fs.writeFileSync(probe, "---\nname: probe\ndescription: \"Quoted d\"\nglobs:\n  - 'v2/**'\n---\nbody\n");
+assert.deepEqual(parse(probe).meta, { name: 'probe', description: 'Quoted d', globs: ['v2/**'] }, 'quoted YAML scalars parse');
+fs.rmSync(path.dirname(probe), { recursive: true, force: true });
+assert.ok(!isGenerated('see scripts/host-rules-sync.js'), 'prose is not a header');
 
 console.log(`PASS: host rules (${files.length} generated files, drift + stale controls)`);

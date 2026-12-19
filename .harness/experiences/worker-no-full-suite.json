@@ -4,7 +4,7 @@
   "status": "active",
   "address": {
     "phase": ["pre-action"],
-    "action": ["Bash"],
+    "action": ["Bash", "PowerShell"],
     "command": "\\b(agy\\s+-p|codex\\s+exec|claude\\s+-p|opencode\\s+run)\\b"
   },
   "text": "Dispatching an agent: its packet lists only targeted tests for the write-set plus test:portability. npm test, verify:all (any mode) and test:mutations are coordinator-only, run once at final verification.",

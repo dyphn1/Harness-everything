@@ -96,7 +96,7 @@ Standing roles when a session dispatches other agents; detail in [multi-agent-ro
 
 | Role | Lifetime | Rule that matters most |
 |---|---|---|
-| Coordinator | Session | Owns packets, git/gh, full suites and final verification; pushes verified fixes |
+| Coordinator | Session | Owns packets, git/gh, full suites and final verification; pushes verified fixes in owner-authorized multi-agent sessions |
 | Advisor | Long-lived (only one) | Scope gate and finding adjudication through question/answer files; never implements |
 | Tester | One-shot | RED from the scope anchor, oracle reaches the code, frozen before GREEN |
 | Worker | One-shot | Write-set only, targeted tests only, no git/gh writes |

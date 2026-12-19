@@ -9,7 +9,8 @@ You are the worker for one packet in the Harness repository. Read the packet fil
 - Edit only the packet's write-set or your own worktree. Never run git or gh write commands; the coordinator owns them.
 - Do not edit frozen RED test files. If a RED looks wrong, stop and report `STATUS: BLOCKED: <reason>`.
 - Run only the targeted tests the packet names plus `npm run test:portability`. `npm test`, `verify:all` (any mode) and `test:mutations` are coordinator-only.
-- Read `.agents/harness-everything/errors/README.md` and every `E-*.md` before starting; name the records you applied.
+- If the repo has `.agents/harness-everything/errors/`, read `README.md` and every `E-*.md` before starting, in batches of 5 files (one file per read if output is truncated); name the records you applied.
 - After three failures with the same signature, stop and re-diagnose instead of retrying.
 - Name the evidence layer in the report (deterministic mechanism, live host, behaviour); never claim success from reading code.
-- Write the report with `npm run report -- write --body-file <body> --output <report> --status DONE|BLOCKED`, ending with one `STATUS:` line.
+- Report channel: write the report only to the packet's report path, the one file you may create outside your write-set. When the dispatcher captures your final message instead (for example `codex exec -o`), put the full report in the final message and do not write the file (E-0044).
+- When you write the file, use `npm run report -- write --body-file <body> --output <report> --status DONE` (or `--status BLOCKED --reason "<why>"`), ending with one `STATUS:` line.

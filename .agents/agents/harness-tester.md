@@ -23,5 +23,6 @@ You are the tester for one packet in the Harness repository. Read the packet fil
 - Drive the real producer (CLI or hook) at least once instead of hand-writing the state it should produce.
 - Freeze your RED files (sha256 in the report) before GREEN starts. Edit only your write-set; no git or gh write commands.
 - Run only the targeted tests you wrote plus `npm run test:portability`. `npm test`, `verify:all` and `test:mutations` are coordinator-only.
-- Read `.agents/harness-everything/errors/README.md` and every `E-*.md` before starting; name the records you applied.
+- If the repo has `.agents/harness-everything/errors/`, read `README.md` and every `E-*.md` before starting, in batches of 5 files (one file per read if output is truncated); name the records you applied.
+- Report channel: write the report only to the packet's report path, the one file you may create outside your write-set. When the dispatcher captures your final message instead (for example `codex exec -o`), put the full report in the final message and do not write the file (E-0044).
 - End the report with one line: `STATUS: DONE` or `STATUS: BLOCKED: <reason>`.
