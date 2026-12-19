@@ -1,0 +1,174 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { repoRoot } = require('./paths');
+const { treeHash, canonicalExisting } = require('./witness');
+const witness = require('./witness');
+
+function commonRoot(cwd) {
+  const root = repoRoot(cwd);
+  if (!root) return null;
+  const r = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8', windowsHide: true });
+  if (r.error || r.status !== 0) return null;
+  return path.resolve(root, (r.stdout || '').trim(), '..');
+}
+
+function findBoard(cwd = process.cwd(), env = process.env) {
+  if (env.HARNESS_BOARD) return path.resolve(env.HARNESS_BOARD);
+  const root = repoRoot(cwd);
+  if (!root) return null;
+  const local = path.join(root, '.harness', 'board');
+  if (fs.existsSync(local)) return local;
+  const common = commonRoot(cwd);
+  const shared = common && path.join(common, '.harness', 'board');
+  return shared && fs.existsSync(shared) ? shared : null;
+}
+
+function cardPath(boardDir, id) { return path.join(boardDir, 'items', `${id}.json`); }
+function loadCard(boardDir, id) {
+  const file = cardPath(boardDir, id);
+  if (!fs.existsSync(file)) return null;
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+function resolveItem(boardDir, cwd = process.cwd(), env = process.env) {
+  if (!boardDir) return null;
+  if (env.HARNESS_ITEM && fs.existsSync(cardPath(boardDir, env.HARNESS_ITEM))) return env.HARNESS_ITEM;
+  const root = repoRoot(cwd);
+  if (!root) return null;
+  const common = commonRoot(cwd);
+  const current = canonicalExisting(root);
+  const matches = listCards(boardDir).filter((card) => {
+    if (typeof card.worktree !== 'string') return false;
+    const target = path.resolve(common || root, card.worktree);
+    return canonicalExisting(target) === current;
+  });
+  return matches.length === 1 ? matches[0].id : null;
+}
+
+function validateCard(card) {
+  const errors = [];
+  if (!card || typeof card !== 'object' || Array.isArray(card)) return ['card must be an object'];
+  if (typeof card.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(card.id)) errors.push('id must be kebab-case');
+  if (typeof card.title !== 'string' || !card.title.trim() || card.title.length > 100) errors.push('title must be 1–100 characters');
+  if (typeof card.owner !== 'string' || !card.owner.trim()) errors.push('owner must be a non-empty string');
+  if (!Array.isArray(card.write_set) || card.write_set.length === 0 || card.write_set.some((p) => typeof p !== 'string' || !p || path.posix.isAbsolute(p) || p.includes('\\') || p.split('/').includes('..'))) errors.push('write_set must contain repo-relative POSIX paths');
+  if (typeof card.accept !== 'string' || !card.accept.trim()) errors.push('accept must be a non-empty command');
+  if (Object.hasOwn(card, 'status')) errors.push('status is derived and must not be stored');
+  if (card.capability !== undefined && !['deep', 'standard', 'light'].includes(card.capability)) errors.push('capability must be deep, standard, or light');
+  if (card.worktree !== undefined && card.worktree !== null && typeof card.worktree !== 'string') errors.push('worktree must be a string or null');
+  if (card.depends_on !== undefined && (!Array.isArray(card.depends_on) || card.depends_on.some((id) => typeof id !== 'string'))) errors.push('depends_on must be an array of ids');
+  if (card.slots !== undefined && (!Array.isArray(card.slots) || card.slots.some((s) => !s || typeof s.name !== 'string' || !['L1', 'L2', 'L3'].includes(s.level) || typeof s.value !== 'string' || s.value.length > 300))) errors.push('slots require name, valid level, and value up to 300 characters');
+  if (card.notes !== undefined && (!Array.isArray(card.notes) || card.notes.some((n) => typeof n !== 'string' || n.length > 200))) errors.push('notes must be strings up to 200 characters');
+  if (Array.isArray(card.write_set) && typeof card.accept === 'string') {
+    const tokens = card.accept.match(/(?:[A-Za-z]:)?[A-Za-z0-9_./\\*+-]+/g) || [];
+    const normalize = (p) => path.posix.normalize(p.replace(/\\/g, '/').replace(/^\.\//, '')).replace(/\/$/, '');
+    const paths = tokens.filter((t) => t.includes('/') || /\.(?:js|cjs|mjs|ts|py|sh)$/i.test(t) || t === '.');
+    for (const raw of paths) {
+      const token = normalize(raw);
+      const candidates = [token];
+      if (token === 'node' && paths.length > 1) continue;
+      if (!/\.[A-Za-z0-9]+$/.test(token) && /\bnode(?:\.exe)?\s+/.test(card.accept)) candidates.push(`${token}.js`, `${token}.cjs`, `${token}.mjs`);
+      if (card.write_set.some((p) => {
+        const entry = normalize(p);
+        return entry === '.' || candidates.some((candidate) => {
+          const glob = candidate.includes('*') || candidate.includes('?')
+            ? new RegExp(`^${candidate.split('').map((ch) => ch === '*' ? '.*' : ch === '?' ? '.' : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('')}$`)
+            : null;
+          return candidate === entry || candidate.startsWith(`${entry}/`) || (glob && glob.test(entry));
+        });
+      })) errors.push(`accept references write_set path: ${raw}`);
+    }
+  }
+  return errors;
+}
+
+function init(cwd = process.cwd(), { overview = '', force = false } = {}) {
+  const root = repoRoot(cwd);
+  if (!root) throw new Error('not inside a git repository');
+  const dir = path.join(root, '.harness', 'board');
+  if (fs.existsSync(dir) && !force) return dir;
+  fs.mkdirSync(path.join(dir, 'items'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'witness'), { recursive: true });
+  const lines = String(overview).split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length > 5) throw new Error('overview must have at most 5 non-empty lines');
+  fs.writeFileSync(path.join(dir, 'overview.md'), lines.join('\n') + (lines.length ? '\n' : ''), 'utf8');
+  return dir;
+}
+
+function addCard(boardDir, card) {
+  const errors = validateCard(card);
+  if (errors.length) throw new Error(errors.join('; '));
+  fs.mkdirSync(path.join(boardDir, 'items'), { recursive: true });
+  fs.writeFileSync(cardPath(boardDir, card.id), `${JSON.stringify(card, null, 2)}\n`, { flag: 'wx' });
+  return card;
+}
+
+function listCards(boardDir) {
+  const dir = path.join(boardDir, 'items');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+}
+
+function deriveStatus(boardDir, id, cwd = process.cwd(), seen = new Set()) {
+  const card = loadCard(boardDir, id);
+  if (!card) return { status: 'open', lastAccept: null, treeHash: treeHash(cwd) };
+  const lastAccept = witness.readItemWitness(boardDir, id).filter((r) => r.kind === 'accept').at(-1) || null;
+  const hash = treeHash(cwd);
+  let status;
+  if (lastAccept && lastAccept.exitCode === 0) status = hash !== null && lastAccept.treeHash === hash ? 'done' : 'stale';
+  else if (lastAccept) status = 'failing';
+  else {
+    const blocked = (card.depends_on || []).some((dep) => {
+      if (seen.has(dep)) return true;
+      const depLast = witness.readItemWitness(boardDir, dep).filter((r) => r.kind === 'accept').at(-1);
+      return !depLast || depLast.exitCode !== 0;
+    });
+    status = blocked ? 'blocked' : 'open';
+  }
+  return { status, lastAccept, treeHash: hash };
+}
+
+function writeSetDiff(cwd, card, startTreeHash) {
+  const root = repoRoot(cwd);
+  if (!root) return [];
+  const res = spawnSync('git', ['-c', 'core.quotePath=false', 'status', '--porcelain', '--untracked-files=all'], { cwd: root, encoding: 'utf8', windowsHide: true });
+  if (res.error || res.status !== 0) return [];
+  return (res.stdout || '').split(/\r?\n/).filter(Boolean).map((line) => line.slice(3).split(' -> ').at(-1).replace(/\\/g, '/')).filter((file) => !file.startsWith('.harness/')).filter((file) => !(card.write_set || []).some((p) => file === p || (p.endsWith('/') && file.startsWith(p))));
+}
+
+function approxTokens(text) { return [...text].reduce((sum, ch) => sum + (ch.codePointAt(0) <= 0x7f ? 0.25 : 0.7), 0); }
+function view(boardDir, id, { cwd = process.cwd() } = {}) {
+  const card = loadCard(boardDir, id);
+  if (!card) return null;
+  const status = deriveStatus(boardDir, id, cwd).status;
+  const overview = (fs.existsSync(path.join(boardDir, 'overview.md')) ? fs.readFileSync(path.join(boardDir, 'overview.md'), 'utf8') : '').split(/\r?\n/).filter((line) => line.trim()).slice(0, 5);
+  const slots = (card.slots || []).map((s) => ({ ...s }));
+  const notes = [...(card.notes || [])];
+  const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd).status}] ${c.owner}: ${c.title}`);
+  const footer = `Done when: \`${card.accept}\` exits 0 on the final tree. Run it yourself; stop once it is green.`;
+  const shorten = (value, max) => max <= 0 ? '' : [...value].slice(0, max).join('') + '…';
+  const render = () => `## Overview\n${overview.join('\n')}\n## Card: ${id} [${status}]\nTitle: ${card.title}\nOwner: ${card.owner}\nWrite set: ${(card.write_set || []).join(', ')}\nAccept: ${card.accept}\nDepends on: ${(card.depends_on || []).join(', ') || 'none'}\n${slots.map((s) => `- [${s.level === 'L3' ? 'L3-HYPOTHESIS' : s.level}] ${s.name}: ${s.value}`).join('\n')}\n${notes.map((n) => `- ${n}`).join('\n')}\n## Neighbours\n${neighbors.join('\n')}${neighbors.length < listCards(boardDir).length - 1 ? '\n(+more)' : ''}\n${footer}`.trim();
+  let output = render();
+  while ((output.length > 1600 || approxTokens(output) > 500) && neighbors.length) { neighbors.pop(); output = render(); }
+  for (const note of notes) {
+    if (output.length <= 1600 && approxTokens(output) <= 500) break;
+    const i = notes.indexOf(note);
+    while ((output.length > 1600 || approxTokens(output) > 500) && notes[i].length) { notes[i] = shorten(notes[i], Math.max(0, [...notes[i]].length - 40)); output = render(); }
+  }
+  for (const slot of slots) {
+    while ((output.length > 1600 || approxTokens(output) > 500) && [...slot.value].length) { slot.value = shorten(slot.value, Math.max(0, [...slot.value].length - 40)); output = render(); }
+  }
+  while ((output.length > 1600 || approxTokens(output) > 500) && overview.length) { overview.pop(); output = render(); }
+  return output;
+}
+
+function show(boardDir, { cwd = process.cwd() } = {}) {
+  const overview = fs.existsSync(path.join(boardDir, 'overview.md')) ? fs.readFileSync(path.join(boardDir, 'overview.md'), 'utf8').trim() : '';
+  const rows = listCards(boardDir).map((c) => { const d = deriveStatus(boardDir, c.id, cwd); return `| ${c.id} | ${d.status} | ${c.owner} | ${c.capability || 'standard'} | ${(c.depends_on || []).join(', ') || '—'} | ${d.lastAccept ? d.lastAccept.exitCode : '—'} |`; });
+  return `${overview}${overview ? '\n\n' : ''}| id | status | owner | capability | depends_on | exitCode |\n|---|---|---|---|---|---|\n${rows.join('\n')}`;
+}
+
+module.exports = { findBoard, resolveItem, init, validateCard, addCard, loadCard, listCards, deriveStatus, writeSetDiff, view, show };

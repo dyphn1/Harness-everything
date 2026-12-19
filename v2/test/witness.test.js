@@ -10,8 +10,11 @@ const { spawnSync } = require('node:child_process');
 const { harnessHome, repoRoot, stateDir } = require('../lib/paths');
 const {
   treeHash,
+  matchesCommand,
   isTestCommand,
   record,
+  recordItemAccept,
+  readItemWitness,
   gap,
   observe,
   deliver,
@@ -391,4 +394,137 @@ describe('v2 witness + observation log', () => {
     assert.equal(rec.path, 'src/app.js');
   });
 
+  it('S2-2: matchesCommand is boundary-aware and strips quoted strings', () => {
+    const target = 'node --test x.test.js';
+    const positives = [
+      'node --test x.test.js',
+      'cd a && node --test x.test.js',
+      'CI=1 node --test x.test.js',
+      'echo hi; node --test x.test.js --watch',
+      'false || A=1 B=2 node --test x.test.js',
+    ];
+    for (const cmd of positives) {
+      assert.equal(matchesCommand(cmd, target), true, `expected true for: ${cmd}`);
+    }
+
+    const negatives = [
+      'echo "node --test x.test.js"',
+      "git commit -m 'node --test x.test.js'",
+      'node --test x.test.js2',
+      'echo node --test x.test.js',
+      'node --test x_test_js',
+      '',
+      null,
+    ];
+    for (const cmd of negatives) {
+      assert.equal(matchesCommand(cmd, target), false, `expected false for: ${String(cmd)}`);
+    }
+    assert.equal(matchesCommand(target, ''), false);
+    assert.equal(matchesCommand(target, null), false);
+  });
+
+  it('S2-2: recordItemAccept and readItemWitness round-trip, handle missing, and skip malformed lines', () => {
+    const boardDir = path.join(tmpRoot, 'board');
+    assert.deepEqual(readItemWitness(boardDir, 's2-2-item'), []);
+
+    const h1 = treeHash(repo);
+    const r1 = recordItemAccept(boardDir, 's2-2-item', {
+      session: 'cli',
+      cmd: 'node --test v2/test/witness.test.js',
+      exitCode: 1,
+      treeHash: h1,
+      durationMs: 85,
+      outOfScope: ['src/other.js'],
+    });
+    const r2 = recordItemAccept(boardDir, 's2-2-item', {
+      session: 'hook',
+      cmd: 'node --test v2/test/witness.test.js',
+      exitCode: 0,
+      treeHash: h1,
+      durationMs: 42,
+      outOfScope: [],
+    });
+
+    const witnessFile = path.join(boardDir, 'witness', 's2-2-item.jsonl');
+    assert.equal(fs.existsSync(witnessFile), true);
+    fs.appendFileSync(witnessFile, '{"broken json\nnot-json\n\nnull\n', 'utf8');
+
+    const rows = readItemWitness(boardDir, 's2-2-item');
+    assert.equal(rows.length, 2);
+    assert.deepEqual(rows[0], r1);
+    assert.deepEqual(rows[1], r2);
+    assert.equal(rows[0].kind, 'accept');
+    assert.equal(rows[0].item, 's2-2-item');
+    assert.equal(rows[0].exitCode, 1);
+    assert.deepEqual(rows[0].outOfScope, ['src/other.js']);
+    assert.equal(rows[1].exitCode, 0);
+
+    const minimal = recordItemAccept(boardDir, 's2-2-min', { cmd: 'npm test', exitCode: 0 });
+    assert.equal(minimal.session, 'cli');
+    assert.equal(minimal.treeHash, null);
+    assert.equal(minimal.durationMs, null);
+    assert.deepEqual(minimal.outOfScope, []);
+  });
+
+  it('S2-2: deliver and observe pass through optional item field and omit when absent', () => {
+    const dWithItem = deliver(repo, {
+      session: 's-item',
+      phase: 'session-start',
+      exp_ids: ['exp-a'],
+      channel: 'additionalContext',
+      item: 's2-2-item',
+    });
+    const dWithoutItem = deliver(repo, {
+      session: 's-item',
+      phase: 'pre-action',
+      exp_ids: [],
+      channel: 'additionalContext',
+    });
+    assert.equal(dWithItem.item, 's2-2-item');
+    assert.equal(Object.prototype.hasOwnProperty.call(dWithoutItem, 'item'), false);
+
+    record(repo, { session: 's-item', kind: 'session-start' });
+    const oWithItem = observe(repo, {
+      session: 's-item',
+      host: 'claude-code',
+      fp,
+      item: 's2-2-item',
+      witness_pass: true,
+    });
+    const oWithoutItem = observe(repo, {
+      session: 's-item',
+      host: 'claude-code',
+      fp,
+      witness_pass: false,
+    });
+    assert.equal(oWithItem.item, 's2-2-item');
+    assert.equal(Object.prototype.hasOwnProperty.call(oWithoutItem, 'item'), false);
+
+    const delLines = fs
+      .readFileSync(path.join(stateDir(repo), 'deliveries.jsonl'), 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map(JSON.parse);
+    assert.deepEqual(delLines, [dWithItem, dWithoutItem]);
+
+    const obsLines = fs
+      .readFileSync(path.join(stateDir(repo), 'observations.jsonl'), 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map(JSON.parse);
+    assert.deepEqual(obsLines, [oWithItem, oWithoutItem]);
+  });
+
+  it('treeHash ignores .harness/board and .harness/drafts even when the repo does not gitignore them', () => {
+    fs.writeFileSync(path.join(repo, '.gitignore'), '*.log\n', 'utf8');
+    git(repo, ['add', '-A']); git(repo, ['commit', '-m', 'chore: drop ignore']);
+    const before = treeHash(repo);
+    fs.mkdirSync(path.join(repo, '.harness', 'board', 'witness'), { recursive: true });
+    fs.writeFileSync(path.join(repo, '.harness', 'board', 'witness', 'a.jsonl'), '{"kind":"accept"}\n', 'utf8');
+    fs.mkdirSync(path.join(repo, '.harness', 'drafts'), { recursive: true });
+    fs.writeFileSync(path.join(repo, '.harness', 'drafts', 'd.json'), '{}', 'utf8');
+    assert.equal(treeHash(repo), before);
+    fs.writeFileSync(path.join(repo, 'src', 'app.js'), 'exports.ok = false;\n', 'utf8');
+    assert.notEqual(treeHash(repo), before);
+  });
 });

@@ -100,6 +100,15 @@ function treeHash(cwd) {
       windowsHide: true,
     });
     if (addRes.error || addRes.status !== 0) return null;
+    // Harness bookkeeping (board witness, drafts) must never change the tree it witnesses,
+    // whether or not the repo gitignores it (an ignored pathspec would make `git add` fail).
+    const rmRes = spawnSync('git', ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', '.harness/board', '.harness/drafts'], {
+      cwd: root,
+      env: gitEnv,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    if (rmRes.error || rmRes.status !== 0) return null;
 
     const wtRes = spawnSync('git', ['write-tree'], {
       cwd: root,
@@ -125,16 +134,89 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function matchesCommand(cmd, targetCmd) {
+  if (typeof cmd !== 'string' || !cmd) return false;
+  if (typeof targetCmd !== 'string') return false;
+  const target = targetCmd.trim();
+  if (!target) return false;
+  const stripped = stripQuoted(cmd);
+  const boundaryRe = new RegExp(
+    `(?:^|;|&&|\\|\\||\\|)\\s*(?:[A-Za-z_]\\w*=\\S*\\s+)*${escapeRegExp(target)}(?=$|\\s|[;|&])`
+  );
+  return boundaryRe.test(stripped);
+}
+
+function matchesAccept(cmd, accept) {
+  if (typeof cmd !== 'string' || typeof accept !== 'string') return false;
+  const tokens = cmd.trim().split(/\s+/);
+  while (tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=.*$/.test(tokens[0])) tokens.shift();
+  return tokens.join(' ') === accept.trim();
+}
+
 function isTestCommand(cmd, fp) {
   if (typeof cmd !== 'string' || !cmd) return false;
-  const stripped = stripQuoted(cmd);
-  if (fp && typeof fp.test_cmd === 'string' && fp.test_cmd.length > 0) {
-    const boundaryRe = new RegExp(
-      `(?:^|;|&&|\\|\\||\\|)\\s*(?:[A-Za-z_]\\w*=\\S*\\s+)*${escapeRegExp(fp.test_cmd)}(?=$|\\s|[;|&])`
-    );
-    if (boundaryRe.test(stripped)) return true;
+  if (fp && matchesCommand(cmd, fp.test_cmd)) return true;
+  return TEST_CMD_RE.test(stripQuoted(cmd));
+}
+
+function itemWitnessPath(boardDir, itemId) {
+  return path.join(boardDir, 'witness', `${itemId}.jsonl`);
+}
+
+function isValidItemId(itemId) {
+  return (
+    typeof itemId === 'string' &&
+    itemId.length > 0 &&
+    !itemId.includes('/') &&
+    !itemId.includes('\\') &&
+    itemId !== '.' &&
+    itemId !== '..'
+  );
+}
+
+function recordItemAccept(boardDir, itemId, rec = {}) {
+  if (typeof boardDir !== 'string' || !boardDir) {
+    throw new Error('recordItemAccept requires boardDir');
   }
-  return TEST_CMD_RE.test(stripped);
+  if (!isValidItemId(itemId)) {
+    throw new Error('recordItemAccept requires a valid itemId');
+  }
+  const file = itemWitnessPath(boardDir, itemId);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const entry = {
+    ts: (rec && rec.ts) || new Date().toISOString(),
+    item: itemId,
+    session: (rec && rec.session) || 'cli',
+    kind: 'accept',
+    cmd: rec && rec.cmd !== undefined ? rec.cmd : '',
+    exitCode: rec && rec.exitCode !== undefined ? rec.exitCode : null,
+    treeHash: rec && rec.treeHash !== undefined ? rec.treeHash : null,
+    durationMs: rec && rec.durationMs !== undefined ? rec.durationMs : null,
+    outOfScope: rec && Array.isArray(rec.outOfScope) ? rec.outOfScope : [],
+  };
+  appendJsonl(file, entry);
+  return entry;
+}
+
+function readItemWitness(boardDir, itemId) {
+  if (typeof boardDir !== 'string' || !boardDir || !isValidItemId(itemId)) return [];
+  const file = itemWitnessPath(boardDir, itemId);
+  if (!fs.existsSync(file)) return [];
+  const raw = fs.readFileSync(file, 'utf8');
+  const rows = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        rows.push(parsed);
+      }
+    } catch {
+      // Skip malformed JSONL lines so partial writes never break reads.
+    }
+  }
+  return rows;
 }
 
 function record(cwd, rec) {
@@ -239,6 +321,9 @@ function deliver(cwd, rec) {
     exp_ids: Array.isArray(rec.exp_ids) ? rec.exp_ids : [],
     channel: rec.channel,
   };
+  if (rec && rec.item !== undefined && rec.item !== null && rec.item !== '') {
+    entry.item = rec.item;
+  }
   appendJsonl(path.join(stateDir(cwd), 'deliveries.jsonl'), entry);
   return entry;
 }
@@ -274,6 +359,9 @@ function observe(cwd, obs) {
     final_tree_hash,
     witness_pass,
   };
+  if (obs && obs.item !== undefined && obs.item !== null && obs.item !== '') {
+    entry.item = obs.item;
+  }
   appendJsonl(path.join(dir, 'observations.jsonl'), entry);
   return entry;
 }
@@ -281,8 +369,12 @@ function observe(cwd, obs) {
 module.exports = {
   canonicalExisting,
   treeHash,
+  matchesCommand,
+  matchesAccept,
   isTestCommand,
   record,
+  recordItemAccept,
+  readItemWitness,
   gap,
   observe,
   deliver,
