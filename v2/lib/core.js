@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sense, summary } = require('./sense');
 const { load, match, render, markRuntimeStale } = require('./experience');
-const { stateDir, repoRoot } = require('./paths');
+const { stateDir, repoRoot, harnessHome } = require('./paths');
 const witness = require('./witness');
 const board = require('./board');
 const failure = require('./failure');
@@ -29,9 +29,10 @@ function handle(event) {
   const fp = sense({ cwd, host });
   const exps = load({ cwd });
   const dir = stateDir(cwd);
-  const sensedFile = path.join(dir, 'sessions', `${session}.json`);
-  const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')).cwd; } catch { return null; } };
-  const saveSensed = () => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ cwd: path.resolve(cwd) })); };
+  const sensedFile = path.join(harnessHome(env), 'sessions', `${session}.json`);
+  const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')); } catch { return null; } };
+  const environmentKey = `${fp.repo_root || ''}\0${fp.worktree || ''}`;
+  const saveSensed = () => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ environmentKey })); };
   const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
   const boardDir = board.findBoard(cwd, env);
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
@@ -49,7 +50,8 @@ function handle(event) {
     return { context: [summary(fp, exps), render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
   }
   if (hook === 'pre-action') {
-    const changed = readSensed() !== path.resolve(cwd);
+    const sensed = readSensed();
+    const changed = !sensed || sensed.environmentKey !== environmentKey;
     const entries = match(exps, { phase: hook, action: event.action, command: event.command, path: repoRel(cwd, event.path), content: event.content, fp });
     const attemptedPath = event.path && repoRel(cwd, event.path);
     const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
@@ -134,6 +136,13 @@ function handle(event) {
     })() : witness.gap(cwd, session, fp);
     witness.observe(cwd, { session, host, fp, item: item || undefined, witness_pass: reason === null });
     if (reason && !event.stopActive) {
+      // a gap is reminded once per tree state; the card reminder repeats until the item is done
+      const gapFile = path.join(dir, 'sessions', `${session}.stop-gap.json`);
+      const hash = card ? null : witness.treeHash(cwd);
+      let previous;
+      try { previous = JSON.parse(fs.readFileSync(gapFile, 'utf8')); } catch {}
+      if (!card && previous && previous.treeHash === hash) return { context: null, stopReason: null };
+      if (!card) { fs.mkdirSync(path.dirname(gapFile), { recursive: true }); fs.writeFileSync(gapFile, JSON.stringify({ treeHash: hash })); }
       deliver(hook, [], 'stop-reason');
       return { context: null, stopReason: reason };
     }

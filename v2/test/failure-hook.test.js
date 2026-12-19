@@ -54,6 +54,21 @@ test('failure hook captures silently, hints once per class, resets on success, a
   assert.equal(reset.lines('failures.jsonl').length, before);
 });
 
+test('bare no-match exit from a worktree probe does not create git hint', t => {
+  const f = fixture(t);
+  const probe = () => f.run({ ...f.common, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'grep -n x file --worktree' }, error: 'Exit code 1' });
+  probe();
+  const result = probe();
+  assert.equal(JSON.parse(result.stdout || '{}').hookSpecificOutput, undefined);
+  assert.deepEqual(f.lines('failures.jsonl'), []); // F7: a no-match probe captures nothing
+});
+
+test('real worktree diagnostic still classifies as git failure', t => {
+  const f = fixture(t);
+  const result = f.run({ ...f.common, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'git worktree add x' }, error: "fatal: 'x' is already checked out at '/tmp/other'" });
+  assert.equal(f.lines('failures.jsonl').at(-1).error_class, 'git-rejected-or-worktree');
+});
+
 test('delivered experience is marked runtime stale on contradictory invocation and stops delivering', t => {
   const exp = { id: 'old-option', scope: 'repo', status: 'active', address: { phase: ['pre-action'], command: 'codex exec' }, text: 'Use --old-option with codex exec.', witness: 'codex exec --old-option succeeds', source: 'test' };
   const f = fixture(t, exp);

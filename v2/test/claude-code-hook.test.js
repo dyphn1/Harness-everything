@@ -40,7 +40,7 @@ test('Claude Code hook follows traced event shapes end to end', async t => {
   assert.equal(f.run({ ...f.common, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'git status' } }).stdout, '');
   const sub = path.join(f.repo, 'src'); fs.mkdirSync(path.join(sub, 'child'));
   const moved = f.run({ ...f.common, cwd: path.join(sub, 'child'), hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'git status' } });
-  assert.match(JSON.parse(moved.stdout).hookSpecificOutput.additionalContext, /cwd src\/child/);
+  assert.equal(moved.stdout, '');
   f.run({ ...f.common, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: {} });
   f.run({ ...f.common, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'npm test' }, error: 'Exit code 3' });
   assert.match(f.read(), /"exitCode":3/); assert.match(f.read(), /"exitCode":0/);

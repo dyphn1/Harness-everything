@@ -56,8 +56,20 @@ function actionClass(event = {}) {
   return `${action}:${exe || 'unknown'}${sub ? `-${sub}` : ''}`;
 }
 
+// First executable of a command, past `cd x &&` and `VAR=val` prefixes.
+function executable(cmd) {
+  return String(cmd || '').trim().replace(/^(?:cd\s+\S+\s*(?:&&|;)\s*)+/, '').replace(/^(?:[A-Za-z_]\w*=\S*\s+)+/, '');
+}
+// Probes whose exit 1 with no output means "no match / differs", not a failure.
+function isProbe(cmd) {
+  const c = executable(cmd);
+  if (/&&|\|\||;|\|/.test(c)) return false; // a compound command's exit belongs to its last step
+  return /^(?:\S*\/)?(?:grep|egrep|fgrep|rg|test|\[|diff|cmp)(?:\s|$)/.test(c) || /^git\s+diff\b.*--(?:quiet|exit-code)\b/.test(c);
+}
+
 function classifyError(text, { action = 'Bash', exitCode, cmd = '', fp } = {}) {
-  const s = String(text || '');
+  // banner lines echo the command, never the tool's own diagnostic
+  const s = String(text || '').split(/\r?\n/).filter(line => line.trim() && !/^Exit code \d+$/.test(line.trim()) && !/^Command failed:/.test(line.trim())).join('\n');
   if (/\b(ETIMEDOUT|timed?\s*out|hang|hung|deadline exceeded|SIGKILL|SIGTERM)\b/i.test(s) || exitCode === 124) return 'timeout-or-hang';
   if (/\b(ENOENT|command not found|not recognized as an internal or external command|is not recognized as the name of a cmdlet|No such file or directory)\b/i.test(s) || exitCode === 127) return 'command-not-found';
   if (/\b(EACCES|EPERM|Permission denied|Access is denied|Operation not permitted)\b/i.test(s) || exitCode === 126) return 'permission-denied';
@@ -65,8 +77,8 @@ function classifyError(text, { action = 'Bash', exitCode, cmd = '', fp } = {}) {
   if (/\b(non-fast-forward|failed to push some refs|already checked out|not a git repository|worktree|rejected\s+.*->)\b/i.test(s)) return 'git-rejected-or-worktree';
   if (action === 'Edit' && /\b(not found in file|no match|multiple matches|old_string|unique)\b/i.test(s)) return 'edit-match-failed';
   if (/\b(SyntaxError|TypeError|ReferenceError|ParseError|TS\d{4}|cannot find module|ERR_MODULE_NOT_FOUND)\b/i.test(s)) return 'syntax-or-type-error';
-  if (/\b(AssertionError|not ok \d+|Expected .* received|failed \d+ test|✖|FAIL\b)/i.test(s) || (require('./witness').isTestCommand(cmd, fp) && exitCode !== 0)) return 'test-assertion-failed';
-  if ((action === 'Bash' || action === 'PowerShell') && exitCode !== 0) return 'exit-nonzero';
+  if (/\b(AssertionError|not ok \d+|Expected .* received|failed \d+ test|✖|FAIL\b)/i.test(s) || (!isProbe(cmd) && require('./witness').isTestCommand(executable(cmd), fp) && exitCode !== 0)) return 'test-assertion-failed';
+  if ((action === 'Bash' || action === 'PowerShell') && exitCode !== 0) return !s.trim() && exitCode === 1 && isProbe(cmd) ? null : 'exit-nonzero';
   return 'tool-failure';
 }
 
@@ -116,6 +128,7 @@ function proposeAddress(event = {}, fp = {}, fp3 = fingerprint(event)) {
 function captureFailure(cwd, event = {}, { env = process.env, fp } = {}) {
   if (event.interrupted === true || (event.exitCode === 130 && !/timeout|timed?\s*out|ETIMEDOUT/i.test(String(event.error || '')))) return null;
   const f = fingerprint(event);
+  if (f.error_class === null) return null; // a no-match probe is not a failure
   const ts = event.ts || new Date().toISOString();
   const session = event.session || env.HARNESS_SESSION_ID || 'unknown';
   const proposed = proposeAddress(event, fp || {}, f);
