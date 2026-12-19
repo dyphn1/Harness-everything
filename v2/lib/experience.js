@@ -292,10 +292,38 @@ function matches(exps, event) {
 // is matched, heredoc bodies are dropped and quoted arguments of those inspect commands are
 // removed. Command names and flags stay, so an experience about `grep -P` still matches.
 const INSPECT_RE = /^(?:grep|egrep|fgrep|rg|ag|ack|pgrep|pkill|ps|echo|printf|cat|less|more|head|tail|awk|sed|find|fd|jq|git\s+(?:grep|log|show))\b/;
+function splitShellSegments(str) {
+  const parts = [];
+  let start = 0;
+  let quote = null;
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+    } else if (quote === '"') {
+      if (ch === '\\' && i + 1 < str.length) i += 1;
+      else if (ch === '"') quote = null;
+    } else if (ch === '\\' && i + 1 < str.length) {
+      i += 1;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if ((ch === '|' && str[i + 1] === '|') || (ch === '&' && str[i + 1] === '&')) {
+      parts.push(str.slice(start, i), str.slice(i, i + 2));
+      i += 1;
+      start = i + 1;
+    } else if (ch === ';' || ch === '|' || ch === '\n') {
+      parts.push(str.slice(start, i), ch);
+      start = i + 1;
+    }
+  }
+  parts.push(str.slice(start));
+  return parts;
+}
+
 function commandForMatch(command) {
   if (typeof command !== 'string' || !command) return command;
   const noHeredoc = command.replace(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g, '<<$2');
-  return noHeredoc.split(/(\|\||&&|[;|\n])/).map(part => {
+  return splitShellSegments(noHeredoc).map(part => {
     const trimmed = part.trim().replace(/^(?:[A-Za-z_]\w*=\S*\s+)*/, '');
     return INSPECT_RE.test(trimmed) ? part.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, "''") : part;
   }).join('');

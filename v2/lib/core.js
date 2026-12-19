@@ -49,7 +49,9 @@ function handle(event) {
     saveSensed();
     const itemView = card ? board.view(boardDir, item, { cwd }) : null;
     const found = card ? null : affected(cwd, fp);
-    const checks = require('./probes').problemLines({ home: env.HOME || env.USERPROFILE || undefined });
+    const checks = fp.host === 'claude-code'
+      ? require('./probes').problemLines({ home: env.HOME || env.USERPROFILE || undefined })
+      : [];
     return { context: [summary(fp, exps, { accept: card && card.accept, found }), ...checks, render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
   }
   if (hook === 'pre-action') {

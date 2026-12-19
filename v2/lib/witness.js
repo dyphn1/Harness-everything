@@ -279,11 +279,42 @@ function diffTreeHasNonDoc(cwd, start, end) {
   return false;
 }
 
-// Commands that bring in other people's changes (V3). `git stash pop` is left out on purpose: it
-// restores the agent's own edits, which still need a test.
-const SYNC_RE = /(?:^|[;&|]\s*)git\s+(?:-[^\s]+\s+)*(pull|merge|rebase|switch|checkout)\b/;
+// Commands that bring in other people's changes (V3). `git stash pop`, `git restore`, path
+// checkouts (`git checkout [<tree>] -- <paths>`), and branch creation (`-b`/`-B`/`-c`/`-C`/
+// `--create`/`--force-create`/`--orphan`) are excluded because they keep or create local work.
+const GIT_VALUE_OPTS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--exec-path']);
+const BRANCH_CREATE_FLAGS = new Set(['-b', '-B', '-c', '-C', '--create', '--force-create', '--orphan']);
 function isSyncCommand(cmd) {
-  return typeof cmd === 'string' && SYNC_RE.test(stripQuoted(cmd));
+  if (typeof cmd !== 'string') return false;
+  const segments = stripQuoted(cmd).split(/\|\||&&|[;|\n]/);
+  for (const seg of segments) {
+    const trimmed = seg.trim().replace(/^(?:[A-Za-z_]\w*=\S*\s+)*/, '');
+    if (!trimmed) continue;
+    const tokens = trimmed.split(/\s+/);
+    if (tokens[0] !== 'git') continue;
+    let i = 1;
+    while (i < tokens.length && tokens[i].startsWith('-')) {
+      const opt = tokens[i];
+      if (GIT_VALUE_OPTS.has(opt)) i += 2;
+      else i += 1;
+    }
+    const sub = tokens[i];
+    if (sub === 'pull' || sub === 'merge' || sub === 'rebase') return true;
+    if (sub === 'switch' || sub === 'checkout') {
+      const args = tokens.slice(i + 1);
+      const createsBranchOrRestoresPaths = args.some(
+        (a) =>
+          a === '--' ||
+          BRANCH_CREATE_FLAGS.has(a) ||
+          a.startsWith('--create=') ||
+          a.startsWith('--force-create=') ||
+          a.startsWith('--orphan=') ||
+          /^-[A-Za-z]*[bBcC]/.test(a)
+      );
+      if (!createsBranchOrRestoresPaths) return true;
+    }
+  }
+  return false;
 }
 
 function gap(cwd, session, fp) {

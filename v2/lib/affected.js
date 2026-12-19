@@ -14,6 +14,7 @@ const { repoRoot } = require('./paths');
 // OS and editor droppings that are never work (V3: an untracked .DS_Store asked for npm test).
 const JUNK_RE = /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|\._[^/]*|[^/]*~|\.#[^/]*|[^/]*\.swp)$/i;
 const TEST_FILE_RE = /(^|\/)(test|tests|__tests__|spec|specs)\/|[._-](test|spec)\.[a-z0-9]+$|(^|\/)test_[^/]+\.py$|_test\.(go|py|rb)$/i;
+const GENERIC_STEMS = new Set(['index', 'main', 'utils', 'lib']);
 const MAX_FILES = 8;
 
 function git(root, args) {
@@ -40,14 +41,30 @@ function stem(rel) {
   return base.replace(/\.[^.]+$/, '').replace(/[._-](test|spec)$/i, '').replace(/^test_/i, '').replace(/_test$/i, '').toLowerCase();
 }
 
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function testFilesFor(root, changed) {
   if (!changed.length) return [];
   const all = lines(git(root, ['ls-files', '--cached', '--others', '--exclude-standard'])).filter(rel => TEST_FILE_RE.test(rel) && !isJunk(rel));
   const exists = rel => fs.existsSync(path.join(root, rel));
-  const out = new Set(changed.filter(rel => TEST_FILE_RE.test(rel) && exists(rel)));
-  const stems = new Set(changed.filter(rel => !TEST_FILE_RE.test(rel)).map(stem).filter(s => s && s !== 'index'));
-  for (const rel of all) if (stems.has(stem(rel)) && exists(rel)) out.add(rel);
-  return [...out].sort().slice(0, MAX_FILES);
+  const exact = new Set(changed.filter(rel => TEST_FILE_RE.test(rel) && exists(rel)));
+  const stems = new Set(
+    changed
+      .filter(rel => !TEST_FILE_RE.test(rel))
+      .map(stem)
+      .filter(s => s.length >= 4 && !GENERIC_STEMS.has(s))
+  );
+  const segRes = [...stems].map(s => new RegExp(`(^|[-._])${escapeRegExp(s)}($|[-._])`));
+  const segment = new Set();
+  for (const rel of all) {
+    if (exact.has(rel) || !exists(rel)) continue;
+    const t = stem(rel);
+    if (stems.has(t)) exact.add(rel);
+    else if (segRes.some(re => re.test(t))) segment.add(rel);
+  }
+  return [...[...exact].sort(), ...[...segment].sort()].slice(0, MAX_FILES);
 }
 
 function testScript(root) {
@@ -89,6 +106,9 @@ function affected(cwd, fp, { base = null } = {}) {
 function testLine(fp, found) {
   if (found && found.cmd) return found.cmd;
   if (!fp || !fp.test_cmd) return 'none';
+  if (found && Array.isArray(found.files) && found.files.length) {
+    return `tests that cover your change: ${found.files.join(', ')} (full suite: ${fp.test_cmd})`;
+  }
   return `the tests that cover your change (full suite: ${fp.test_cmd})`;
 }
 

@@ -130,3 +130,172 @@ test('I2/H1: session start reports v1 and v2 both on, a stale v1 cache and dev-c
   assert.equal(doctor.status, 1);
   assert.match(doctor.stdout, /WARN v1-v2-both-inject/);
 });
+
+test('F1: segment-run test matching finds repo test files, ranks exact first, skips generic stems, and lists files when runner is unknown', t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-f1-'));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const repo = path.join(temp, 'repo');
+  for (const dir of ['scripts', 'hooks/scripts', 'src', 'ci']) {
+    fs.mkdirSync(path.join(repo, dir), { recursive: true });
+  }
+  git(repo, ['init', '-q', '-b', 'main']);
+  git(repo, ['config', 'user.email', 't@example.com']);
+  git(repo, ['config', 'user.name', 'T']);
+  git(repo, ['config', 'commit.gpgsign', 'false']);
+  fs.writeFileSync(
+    path.join(repo, 'package.json'),
+    JSON.stringify({ scripts: { test: 'node skills/learning/self-evolve/scripts/self-regression.js --repo-required' } })
+  );
+  const srcFiles = [
+    'scripts/dispatch.js',
+    'scripts/patch.js',
+    'hooks/scripts/dispatch-reminder.js',
+    'hooks/scripts/action-gate.js',
+    'src/api.js',
+    'src/index.js',
+    'src/main.js',
+    'src/utils.js',
+    'src/lib.js',
+  ];
+  for (const rel of srcFiles) fs.writeFileSync(path.join(repo, rel), 'module.exports = 1;\n');
+  const testFiles = [
+    'ci/mechanism-468-dispatch-cli.test.js',
+    'ci/mechanism-647-dispatch-reminder.test.js',
+    'ci/action-gate.test.js',
+    'ci/dispatch.test.js',
+    'ci/mechanism-100-api-guard.test.js',
+    'ci/mechanism-101-index-loader.test.js',
+    'ci/mechanism-102-main-entry.test.js',
+    'ci/mechanism-103-utils-helper.test.js',
+    'ci/mechanism-104-lib-core.test.js',
+  ];
+  for (const rel of testFiles) fs.writeFileSync(path.join(repo, rel), "require('node:test')('ok', () => {});\n");
+  git(repo, ['add', '-A']);
+  git(repo, ['commit', '-qm', 'init']);
+
+  const env = { ...process.env, HARNESS_HOME: path.join(temp, 'home'), HOME: path.join(temp, 'user') };
+  const fp = sense({ cwd: repo, env });
+
+  // 1. Segment-run match & exact-stem ranks first.
+  fs.writeFileSync(path.join(repo, 'scripts/dispatch.js'), 'module.exports = 2;\n');
+  let found = affected(repo, fp);
+  assert.deepEqual(found.files, [
+    'ci/dispatch.test.js',
+    'ci/mechanism-468-dispatch-cli.test.js',
+    'ci/mechanism-647-dispatch-reminder.test.js',
+  ]);
+  assert.equal(found.cmd, null);
+  git(repo, ['checkout', '--', 'scripts/dispatch.js']);
+
+  // 2. Partial word does not match (`patch` must not match `dispatch`).
+  fs.writeFileSync(path.join(repo, 'scripts/patch.js'), 'module.exports = 2;\n');
+  found = affected(repo, fp);
+  assert.deepEqual(found.files, []);
+  git(repo, ['checkout', '--', 'scripts/patch.js']);
+
+  // 3. Hyphenated stem matches prefixed test file.
+  fs.writeFileSync(path.join(repo, 'hooks/scripts/dispatch-reminder.js'), 'module.exports = 2;\n');
+  found = affected(repo, fp);
+  assert.deepEqual(found.files, ['ci/mechanism-647-dispatch-reminder.test.js']);
+  git(repo, ['checkout', '--', 'hooks/scripts/dispatch-reminder.js']);
+
+  // 4. Exact hyphenated match.
+  fs.writeFileSync(path.join(repo, 'hooks/scripts/action-gate.js'), 'module.exports = 2;\n');
+  found = affected(repo, fp);
+  assert.deepEqual(found.files, ['ci/action-gate.test.js']);
+  git(repo, ['checkout', '--', 'hooks/scripts/action-gate.js']);
+
+  // 5. Generic stems (< 4 chars, index, main, utils, lib) do not flood matches.
+  for (const rel of ['src/api.js', 'src/index.js', 'src/main.js', 'src/utils.js', 'src/lib.js']) {
+    fs.writeFileSync(path.join(repo, rel), 'module.exports = 2;\n');
+  }
+  found = affected(repo, fp);
+  assert.deepEqual(found.files, []);
+  for (const rel of ['src/api.js', 'src/index.js', 'src/main.js', 'src/utils.js', 'src/lib.js']) {
+    git(repo, ['checkout', '--', rel]);
+  }
+
+  // 6. Custom scripts.test runner: cmd is null, header and Stop reminder list matched files.
+  core.handle({ host: 'claude-code', hook: 'session-start', session: 'sf1', cwd: repo, env });
+  fs.writeFileSync(path.join(repo, 'hooks/scripts/dispatch-reminder.js'), 'module.exports = 3;\n');
+  fs.writeFileSync(path.join(repo, 'hooks/scripts/action-gate.js'), 'module.exports = 3;\n');
+  core.handle({ host: 'claude-code', hook: 'post-action', session: 'sf1', cwd: repo, env, action: 'Edit', path: path.join(repo, 'hooks/scripts/action-gate.js') });
+  found = affected(repo, fp);
+  assert.deepEqual(found.files, ['ci/action-gate.test.js', 'ci/mechanism-647-dispatch-reminder.test.js']);
+  assert.equal(found.cmd, null);
+  const expectedLine = 'tests that cover your change: ci/action-gate.test.js, ci/mechanism-647-dispatch-reminder.test.js (full suite: npm test)';
+  assert.match(summary(fp, [], { found }), new RegExp(expectedLine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const gap = witness.gap(repo, 'sf1', fp);
+  assert.ok(gap);
+  assert.ok(gap.includes(expectedLine), `expected witness.gap to include "${expectedLine}", got: ${gap}`);
+});
+
+test('F2: creating a branch, checking out paths, or restoring does not forgive untested shell edits', t => {
+  const { repo, env } = repoFixture(t);
+  const fp = sense({ cwd: repo, env });
+  core.handle({ host: 'claude-code', hook: 'session-start', session: 'sf2', cwd: repo, env });
+  fs.writeFileSync(path.join(repo, 'src/chunk.js'), 'module.exports = 7;\n');
+  assert.ok(witness.gap(repo, 'sf2', fp), 'shell edit triggers reminder');
+  // Creating a branch must NOT re-baseline.
+  git(repo, ['checkout', '-q', '-b', 'fix']);
+  core.handle({ host: 'claude-code', hook: 'post-action', session: 'sf2', cwd: repo, env, action: 'Bash', command: 'git checkout -b fix', exitCode: 0 });
+  assert.ok(witness.gap(repo, 'sf2', fp), 'git checkout -b must keep the reminder');
+  // Unit checks for isSyncCommand.
+  assert.equal(witness.isSyncCommand('git pull'), true);
+  assert.equal(witness.isSyncCommand('git merge upstream'), true);
+  assert.equal(witness.isSyncCommand('git rebase main'), true);
+  assert.equal(witness.isSyncCommand('git switch main'), true);
+  assert.equal(witness.isSyncCommand('git checkout main'), true);
+  assert.equal(witness.isSyncCommand('git -C /tmp/repo checkout main'), true);
+  assert.equal(witness.isSyncCommand('git -c core.autocrlf=false -q pull'), true);
+  assert.equal(witness.isSyncCommand('npm test && git pull'), true);
+  assert.equal(witness.isSyncCommand('git checkout -b fix'), false);
+  assert.equal(witness.isSyncCommand('git checkout -B fix'), false);
+  assert.equal(witness.isSyncCommand('git switch -c fix'), false);
+  assert.equal(witness.isSyncCommand('git switch -C fix'), false);
+  assert.equal(witness.isSyncCommand('git switch --create fix'), false);
+  assert.equal(witness.isSyncCommand('git switch --force-create fix'), false);
+  assert.equal(witness.isSyncCommand('git checkout --orphan empty'), false);
+  assert.equal(witness.isSyncCommand('git checkout -- src/chunk.js'), false);
+  assert.equal(witness.isSyncCommand('git checkout HEAD -- src/chunk.js'), false);
+  assert.equal(witness.isSyncCommand('git restore src/chunk.js'), false);
+  assert.equal(witness.isSyncCommand('git -C /tmp/repo checkout -b fix'), false);
+  assert.equal(witness.isSyncCommand('git stash pop'), false);
+});
+
+test('F3: commandForMatch respects quotes when splitting shell separators so piped patterns stay hidden', t => {
+  assert.equal(commandForMatch('grep -n "agy -p|codex exec" a.md'), "grep -n '' a.md");
+  assert.equal(commandForMatch('ps aux | grep "codex exec"'), "ps aux | grep ''");
+  assert.equal(commandForMatch('rg "codex exec" docs'), "rg '' docs");
+  assert.equal(commandForMatch('codex exec "fix it" < /dev/null'), 'codex exec "fix it" < /dev/null');
+  const { repo, env } = repoFixture(t);
+  fs.mkdirSync(path.join(repo, '.harness/experiences'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.harness/experiences/codex-stdin.json'), JSON.stringify({
+    id: 'codex-stdin', scope: 'repo', status: 'active',
+    address: { phase: ['pre-action'], command: 'codex exec|agy -p' },
+    text: 'Close stdin for one-shot codex exec.', witness: 'exec returns', source: 'test',
+  }));
+  const pre = command => core.handle({ host: 'claude-code', hook: 'pre-action', session: 'sf3', cwd: repo, env, action: 'Bash', command }).context || '';
+  core.handle({ host: 'claude-code', hook: 'session-start', session: 'sf3', cwd: repo, env });
+  assert.doesNotMatch(pre('grep -n "agy -p|codex exec" a.md'), /Close stdin/);
+  assert.match(pre('codex exec "fix it" < /dev/null'), /Close stdin/);
+});
+
+test('F5: session-start only includes Claude probe problem lines on claude-code host', t => {
+  const { repo, temp, env: baseEnv } = repoFixture(t);
+  const claude = path.join(temp, 'user', '.claude');
+  fs.mkdirSync(path.join(claude, 'plugins', 'cache', 'mkt', 'harness-everything', '1.17.0'), { recursive: true });
+  fs.writeFileSync(path.join(claude, 'settings.json'), JSON.stringify({
+    enabledPlugins: { 'harness-everything@mkt': true },
+    hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node "/Users/me/dev/harness/v2/hooks/claude-code.js"' }] }] },
+  }));
+  const env = { ...baseEnv, USERPROFILE: baseEnv.HOME };
+  const codex = core.handle({ host: 'codex', hook: 'session-start', session: 'sf5-codex', cwd: repo, env });
+  assert.doesNotMatch(codex.context || '', /v1 plugin and v2 hooks are both on/);
+  const cc = core.handle({ host: 'claude-code', hook: 'session-start', session: 'sf5-cc', cwd: repo, env });
+  assert.match(cc.context || '', /v1 plugin and v2 hooks are both on/);
+  // harness doctor still reports every probe unchanged.
+  const doctor = spawnSync(process.execPath, [path.join(rootDir, 'v2/bin/harness.js'), 'doctor'], { encoding: 'utf8', env, windowsHide: true });
+  assert.equal(doctor.status, 1);
+  assert.match(doctor.stdout, /WARN v1-v2-both-inject/);
+});
