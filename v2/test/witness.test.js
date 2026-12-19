@@ -219,7 +219,7 @@ describe('v2 witness + observation log', () => {
     assert.equal(gap(repo, 's9c', fp), null);
   });
 
-  it('case 9d: passing test run BEFORE last edit still triggers gap even when treeHash is identical (gitignored edit)', () => {
+  it('case 9d: gitignored edit does not trigger gap even when recorded after a passing test', () => {
     record(repo, { session: 's9d', kind: 'session-start' });
     const hBefore = treeHash(repo);
     record(repo, { session: 's9d', kind: 'run', cmd: 'npm test', exitCode: 0 });
@@ -229,7 +229,7 @@ describe('v2 witness + observation log', () => {
     record(repo, { session: 's9d', kind: 'edit', path: ignored });
     assert.equal(treeHash(repo), hBefore);
 
-    assert.ok(gap(repo, 's9d', fp));
+    assert.equal(gap(repo, 's9d', fp), null);
   });
 
   it('case 9e: stateDir is outside the repo and repeated record() does not change treeHash', () => {
@@ -301,6 +301,22 @@ describe('v2 witness + observation log', () => {
     for (const cmd of negatives) {
       assert.equal(isTestCommand(cmd, fp), false, `expected false for: ${cmd}`);
     }
+  });
+
+  it('ignores ignored and outside edit witnesses, and reminds once per tree hash', () => {
+    fs.writeFileSync(path.join(repo, '.gitignore'), 'ignored/\n');
+    fs.mkdirSync(path.join(repo, 'ignored'), { recursive: true });
+    const outside = path.join(path.dirname(repo), 'outside.js'); fs.writeFileSync(outside, 'change');
+    record(repo, { session: 'noise', kind: 'session-start' });
+    record(repo, { session: 'noise', kind: 'edit', path: path.join(repo, 'ignored/x.js') });
+    record(repo, { session: 'noise', kind: 'edit', path: outside });
+    assert.equal(gap(repo, 'noise', fp), null);
+    const tracked = path.join(repo, 'src/x.js'); fs.mkdirSync(path.dirname(tracked), { recursive: true }); fs.writeFileSync(tracked, 'change');
+    record(repo, { session: 'noise', kind: 'edit', path: tracked });
+    assert.match(gap(repo, 'noise', fp), /no passing test run/);
+    assert.match(gap(repo, 'noise', fp), /no passing test run/);
+    fs.writeFileSync(tracked, 'changed again');
+    assert.match(gap(repo, 'noise', fp), /no passing test run/);
   });
 
   it('F1c: isTestCommand accepts fp.test_cmd at command boundaries and with env prefix', () => {

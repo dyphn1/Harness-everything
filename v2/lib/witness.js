@@ -48,6 +48,11 @@ function resolveInsideRepo(root, filePath, cwd) {
   return posixRel;
 }
 
+function isGitIgnored(root, rel) {
+  const res = spawnSync('git', ['check-ignore', '-q', '--', rel], { cwd: root, encoding: 'utf8', windowsHide: true });
+  return res.status === 0;
+}
+
 function appendJsonl(filePath, obj) {
   fs.appendFileSync(filePath, JSON.stringify(obj) + '\n', 'utf8');
 }
@@ -241,7 +246,7 @@ function record(cwd, rec) {
     const root = repoRoot(cwd);
     if (!root) return null;
     const relPath = resolveInsideRepo(root, rec.path, cwd);
-    if (!relPath) return null;
+    if (!relPath || isGitIgnored(root, relPath)) return null;
     const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
     entry = { ts, session, kind: 'edit', path: relPath, treeHash: th };
   } else {
