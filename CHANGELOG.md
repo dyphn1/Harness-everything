@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.18.1](https://github.com/dyphn1/Harness-everything/compare/v1.18.0...v1.18.1) (2026-12-19)
+
+### Bug Fixes
+
+* **v2:** quiet the live-session noise in stop, header and failure hooks ([5d776be](https://github.com/dyphn1/Harness-everything/commit/5d776befdf0ca4e812d72f5a31a59437ca8b51fc))
+
 ## [1.18.0](https://github.com/dyphn1/Harness-everything/compare/v1.17.0...v1.18.0) (2026-12-19)
 
 ### Features
