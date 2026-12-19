@@ -200,3 +200,21 @@ test('decision 89: live-lab runs feed the release bar through neutral host facts
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('decision 91: a long install path never makes a card throw; the command is named once instead', () => {
+  const { renderStepCard, renderRouteCard, renderFloorCard, CARD_BUDGET_CHARS } = require('../sop/cards');
+  const hos = 'node "C:\\Users\\someone-with-a-long-name\\.claude\\plugins\\cache\\harness-everything\\harness-everything\\2.41.0\\harness-os\\bin\\hos.js"';
+  for (const lang of ['en', 'zh', 'ja']) {
+    for (const profile of ['strong', 'standard', 'light']) {
+      for (const step of SPEC.steps) {
+        const card = renderStepCard({ spec: SPEC, action: { action: 'work', step: step.id }, lang, profile, hos, later: ['verify', 'commit'] });
+        assert.ok(card.length <= CARD_BUDGET_CHARS, `${lang}/${profile}/${step.id}`);
+      }
+    }
+    assert.ok(renderRouteCard({ specs: [SPEC], lang, hos }).length <= CARD_BUDGET_CHARS);
+    assert.ok(renderFloorCard({ specs: [SPEC], lang, hos, unproven: true, unrouted: true }).length <= CARD_BUDGET_CHARS);
+  }
+  const light = renderStepCard({ spec: SPEC, action: { action: 'work', step: 'implement' }, profile: 'light', hos });
+  assert.match(light, /\nhos = node "C:/);
+  assert.match(light, /^When done: hos step pass$/m);
+});

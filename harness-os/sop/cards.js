@@ -53,6 +53,24 @@ function within(card, budget, label) {
   return card;
 }
 
+// Decision 91: the command prefix is an absolute path (a plugin cache path can be 90+ characters)
+// repeated on every line. When the card does not fit with it, the card names it once at the end
+// (`hos = node ".../hos.js"`) and uses `hos` on each line. Before this, a long install path made
+// the light implement card throw, and the fail-open hook then showed no card at all.
+function fit(lines, hos, budget) {
+  const full = lines.join('\n');
+  if (full.length <= budget) return full;
+  if (!hos || hos === 'hos') return null;
+  const short = [...lines.map(line => line.split(`${hos} `).join('hos ').split(`${hos}`).join('hos')), `hos = ${hos}`].join('\n');
+  return short.length <= budget ? short : null;
+}
+
+function fitted(lines, hos, budget, label) {
+  const card = fit(lines, hos, budget);
+  if (card === null) return within(lines.join('\n'), budget, label);
+  return card;
+}
+
 // action: the controller's nextAction ({ action: work|enter|terminal-candidate|escalate|terminal, step? })
 // hos: the command prefix the model runs (an absolute `node .../hos.js` the host can execute).
 // climbTo: the next model on the ladder, named on an escalate card when one is configured.
@@ -91,10 +109,10 @@ function renderStepCard({ spec, action, lang = 'en', profile = 'standard', hos =
       .map(step => `${step.id} (${step.type === 'verification' || !step.skippable ? t.byFacts : `skip <${step.skipReasons.join('|')}>`})`);
     if (rest.length) {
       const extra = `${t.stillOpen}: ${rest.join(', ')}`;
-      if (lines.join('\n').length + 1 + extra.length <= budget) lines.push(extra);
+      if (fit([...lines, extra], hos, budget)) lines.push(extra);
     }
   }
-  return within(lines.join('\n'), budget, `${spec.id}/${action.step || action.action}/${lang}/${profile}`);
+  return fitted(lines, hos, budget, `${spec.id}/${action.step || action.action}/${lang}/${profile}`);
 }
 
 // The closed question asked once per run when files change and no SOP is chosen. The answer is a
@@ -107,7 +125,7 @@ function renderRouteCard({ specs, lang = 'en', hos = 'hos', recheck = 0, budget 
   for (const spec of specs) lines.push(`- ${spec.title}: ${hos} run start ${spec.id}`);
   lines.push(`- ${t.routeNone}: ${hos} run none no-fit`);
   if (!recheck) lines.push(`- ${t.routeSmall}: ${hos} run none task-too-small`);
-  return within(lines.join('\n'), budget, `route/${lang}`);
+  return fitted(lines, hos, budget, `route/${lang}`);
 }
 
 // The floor card: shown at Stop (enforce only) when no SOP gate applies (unrouted, `none`, or a run
@@ -126,7 +144,7 @@ function renderFloorCard({ specs = [], lang = 'en', hos = 'hos', unproven = true
     for (const spec of specs) lines.push(`- ${spec.title}: ${hos} run start ${spec.id}`);
     lines.push(`- ${t.routeNone}: ${hos} run none no-fit`);
   }
-  return within(lines.join('\n'), budget, `floor/${lang}`);
+  return fitted(lines, hos, budget, `floor/${lang}`);
 }
 
 // Schema-valid record of a card (schemas/step-card.schema.json), for ledgers and replay cases.
