@@ -1,6 +1,6 @@
 {
   "id": "session-start-monitor-cron",
-  "scope": "machine",
+  "scope": "repo",
   "status": "active",
   "address": {
     "phase": ["session-start"],

@@ -89,6 +89,22 @@ flowchart LR
 13. **Use contract strength deliberately** ([philosophy.md](docs/philosophy.md#contract-strength-must--should--may)): MUST = required semantic obligation, SHOULD = default with an evidence-based exception, MAY = optional. Do not use recommend/prefer/advisory/guidance to weaken a MUST.
 14. **The turn label line is mandatory on every turn, trivial ones included.** End each turn's final message with one hidden `<!-- harness-label {...} -->` line giving your post-work judgement ([docs/routing.md](docs/routing.md#turn-label-line)). It records data and never gates routing.
 
+## Multi-Agent Work
+
+Standing roles when a session dispatches other agents; detail in [multi-agent-roles.md](docs/multi-agent-roles.md).
+
+| Role | Lifetime | Rule that matters most |
+|---|---|---|
+| Coordinator | Session | Owns packets, git/gh, full suites and final verification; pushes verified fixes |
+| Advisor | Long-lived (only one) | Scope gate and finding adjudication through question/answer files; never implements |
+| Tester | One-shot | RED from the scope anchor, oracle reaches the code, frozen before GREEN |
+| Worker | One-shot | Write-set only, targeted tests only, no git/gh writes |
+| Reviewer | One-shot | `violates:` + witness per finding, read-only |
+| Monitor | 30-min cron | Set at every session start; stale >15 min or no `STATUS:` ⇒ re-dispatch fresh |
+
+- **Full suites are coordinator-only:** workers, testers and reviewers never run `npm test`, `verify:all` or `test:mutations`; packets list targeted tests plus `test:portability`.
+- Headless dispatches close stdin (`< /dev/null`) and run in their own worktree with a `TMPDIR` outside any repo.
+
 ## Verification Before You Claim Done
 
 ```mermaid

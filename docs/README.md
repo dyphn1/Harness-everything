@@ -28,6 +28,7 @@ flowchart LR
 | --- | --- | --- |
 | Routing | [routing.md](routing.md) | Keyword routing signals, tier selection, and turn label line |
 | Workflow runtime | [workflow-runtime.md](workflow-runtime.md) | Ordered requirement steps, bindings, and isolation rules |
+| Multi-agent roles | [multi-agent-roles.md](multi-agent-roles.md) | Coordinator, advisor, tester, worker, reviewer and monitor rules for dispatched work |
 | Audit | [audit.md](audit.md) | Self-audit checks and hook mechanism verification |
 | Enforcement & locks | [enforcement-locks.md](enforcement-locks.md) | Active permission/safety boundaries and retired lock behavior |
 | Contract integrity | [contract-integrity.md](contract-integrity.md) | Workflow and skill contract verification |

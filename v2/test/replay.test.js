@@ -15,7 +15,7 @@ const MACHINE_DIR = path.join(__dirname, 'replay', 'machine');
 const CASES_PATH = path.join(__dirname, 'replay', 'cases.json');
 
 function loadRepoExperiences() {
-  const files = [EXP_DIR, MACHINE_DIR].flatMap((dir) => fs
+  const files = [EXP_DIR, MACHINE_DIR].filter((dir) => fs.existsSync(dir)).flatMap((dir) => fs
     .readdirSync(dir)
     .filter((f) => f.endsWith('.json'))
     .sort()

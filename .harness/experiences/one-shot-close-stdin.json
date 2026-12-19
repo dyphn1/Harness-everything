@@ -1,6 +1,6 @@
 {
   "id": "one-shot-close-stdin",
-  "scope": "machine",
+  "scope": "repo",
   "status": "active",
   "address": {
     "phase": ["pre-action"],
