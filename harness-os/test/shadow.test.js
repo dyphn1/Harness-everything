@@ -182,8 +182,9 @@ test('decision 85: paths map from the repo root and its worktrees, each call kee
   try {
     const mapped = mapPayload({ cwd: '/r/pkg', tool_input: { file_path: '/r/other/x.js', note: '/r2/x', wt: '/wt/y.js' } }, ['/r', '/wt'], box.repo);
     assert.equal(mapped.cwd, path.join(box.repo, 'pkg'));
-    assert.equal(mapped.tool_input.file_path, path.join(box.repo, 'other', 'x.js'));
-    assert.equal(mapped.tool_input.wt, path.join(box.repo, 'y.js'));
+    // The rest of a mapped path keeps the separators the transcript used; path functions accept both.
+    assert.equal(path.normalize(mapped.tool_input.file_path), path.join(box.repo, 'other', 'x.js'));
+    assert.equal(path.normalize(mapped.tool_input.wt), path.join(box.repo, 'y.js'));
     assert.equal(mapped.tool_input.note, '/r2/x', 'a sibling path that only shares a prefix is not mapped');
     // A placeholder file where a later write needs a directory no longer crashes the session.
     assert.equal(applyEffect(box, { hook: 'PostToolUse', payload: { tool_name: 'Write', tool_input: { file_path: path.join(box.repo, 'a') } } }, 1).kind, 'write');
