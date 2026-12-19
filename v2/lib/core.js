@@ -47,7 +47,7 @@ function handle(event) {
     deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
     const itemView = card ? board.view(boardDir, item, { cwd }) : null;
-    return { context: [summary(fp, exps), render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
+    return { context: [summary(fp, exps, { accept: card && card.accept }), render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
   }
   if (hook === 'pre-action') {
     const sensed = readSensed();
@@ -59,7 +59,7 @@ function handle(event) {
     const hint = outOfSet.length
       ? `Harness board: edit is outside item ${item}'s write_set (${outOfSet.join(', ')}).`
       : null;
-    const context = [changed ? summary(fp, exps) : null, entries.length ? render(entries) : null, hint].filter(Boolean).join('\n') || null;
+    const context = [changed ? summary(fp, exps, { accept: card && card.accept }) : null, entries.length ? render(entries) : null, hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
     return { context, stopReason: null };

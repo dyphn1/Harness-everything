@@ -105,3 +105,11 @@ test('accept paths inside the write set are rejected after normalization (F4)', 
   }
   assert.deepEqual(board.validateCard({ ...base, write_set: ['src/a.js'], accept: 'node accept/a.js' }), []);
 });
+
+test('with an active card the environment header names its accept command, not the repo suite', (t) => {
+  const f = fixture(t);
+  const start = f.run({ hook_event_name: 'SessionStart' }).hookSpecificOutput.additionalContext;
+  const header = start.split('\n').find(l => l.startsWith('cwd '));
+  assert.match(header, /test node --test v2\/test\/card\.test\.js/);
+  assert.doesNotMatch(header, /test node --test$/);
+});
