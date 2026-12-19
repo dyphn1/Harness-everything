@@ -287,6 +287,20 @@ function matches(exps, event) {
   }).filter(Boolean);
 }
 
+// V4: an experience addressed to a command (`codex exec`, `agy -p`) fired when that text was only
+// data: a heredoc body, or a quoted pattern given to grep, ps, echo and the like. Before a command
+// is matched, heredoc bodies are dropped and quoted arguments of those inspect commands are
+// removed. Command names and flags stay, so an experience about `grep -P` still matches.
+const INSPECT_RE = /^(?:grep|egrep|fgrep|rg|ag|ack|pgrep|pkill|ps|echo|printf|cat|less|more|head|tail|awk|sed|find|fd|jq|git\s+(?:grep|log|show))\b/;
+function commandForMatch(command) {
+  if (typeof command !== 'string' || !command) return command;
+  const noHeredoc = command.replace(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g, '<<$2');
+  return noHeredoc.split(/(\|\||&&|[;|\n])/).map(part => {
+    const trimmed = part.trim().replace(/^(?:[A-Za-z_]\w*=\S*\s+)*/, '');
+    return INSPECT_RE.test(trimmed) ? part.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, "''") : part;
+  }).join('');
+}
+
 function match(exps, event, { limit = 3 } = {}) {
   return matches(exps, event).sort((a, b) => Object.keys(b.address).length - Object.keys(a.address).length || a.id.localeCompare(b.id)).slice(0, limit);
 }
@@ -294,6 +308,7 @@ function match(exps, event, { limit = 3 } = {}) {
 function render(exps) { return exps.map(e => `- ${e.text} (witness: ${e.witness})`).join('\n'); }
 
 module.exports = {
+  commandForMatch,
   load,
   validate,
   match,

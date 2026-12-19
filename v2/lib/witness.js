@@ -232,6 +232,11 @@ function record(cwd, rec) {
   if (rec.kind === 'session-start') {
     const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
     entry = { ts, session, kind: 'session-start', treeHash: th };
+  } else if (rec.kind === 'baseline') {
+    // V3: after a pull, merge, rebase, switch or checkout, the tree changed because of someone
+    // else's work; the Stop check measures shell-made changes from here instead of session start.
+    const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
+    entry = { ts, session, kind: 'baseline', treeHash: th };
   } else if (rec.kind === 'run') {
     const th = rec.treeHash !== undefined ? rec.treeHash : treeHash(cwd);
     entry = {
@@ -266,11 +271,19 @@ function diffTreeHasNonDoc(cwd, start, end) {
     { cwd: root, encoding: 'utf8', windowsHide: true }
   );
   if (res.error || res.status !== 0) return false;
+  const { isJunk } = require('./affected');
   for (const line of (res.stdout || '').split(/\r?\n/)) {
     const file = line.trim();
-    if (file && !DOC_RE.test(file)) return true;
+    if (file && !DOC_RE.test(file) && !isJunk(file)) return true;
   }
   return false;
+}
+
+// Commands that bring in other people's changes (V3). `git stash pop` is left out on purpose: it
+// restores the agent's own edits, which still need a test.
+const SYNC_RE = /(?:^|[;&|]\s*)git\s+(?:-[^\s]+\s+)*(pull|merge|rebase|switch|checkout)\b/;
+function isSyncCommand(cmd) {
+  return typeof cmd === 'string' && SYNC_RE.test(stripQuoted(cmd));
 }
 
 function gap(cwd, session, fp) {
@@ -286,9 +299,11 @@ function gap(cwd, session, fp) {
     (r) => r.kind === 'edit' && typeof r.path === 'string' && !DOC_RE.test(r.path)
   );
   let changed = hasNonDocEdit;
+  // The newest baseline: session start, or the tree right after a pull/merge/switch (V3).
+  let startRec = null;
+  for (const r of sessRecs) if (r.kind === 'session-start' || r.kind === 'baseline') startRec = r;
+  const start = startRec ? startRec.treeHash : null;
   if (!changed) {
-    const startRec = sessRecs.find((r) => r.kind === 'session-start');
-    const start = startRec ? startRec.treeHash : null;
     if (start !== null && start !== undefined && H !== null && H !== start) {
       changed = diffTreeHasNonDoc(cwd, start, H);
     }
@@ -315,7 +330,11 @@ function gap(cwd, session, fp) {
     }
   }
 
-  return `Harness: files changed but no passing test run on the current tree (${fp.test_cmd}). Run it, or say why not.`;
+  // V1: name the tests that cover the change; the full suite is offered, not prescribed.
+  const { affected, testLine } = require('./affected');
+  let found = null;
+  try { found = affected(cwd, fp, { base: start || null }); } catch { found = null; }
+  return `Harness: files changed but no passing test run on the current tree. Run ${testLine(fp, found)}, or say why not.`;
 }
 
 function deliver(cwd, rec) {
@@ -377,6 +396,7 @@ module.exports = {
   matchesCommand,
   matchesAccept,
   isTestCommand,
+  isSyncCommand,
   record,
   recordItemAccept,
   readItemWitness,

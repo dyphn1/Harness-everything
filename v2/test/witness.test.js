@@ -155,7 +155,7 @@ describe('v2 witness + observation log', () => {
     const msg = gap(repo, 's6', fp);
     assert.equal(
       msg,
-      'Harness: files changed but no passing test run on the current tree (npm test). Run it, or say why not.'
+      'Harness: files changed but no passing test run on the current tree. Run the tests that cover your change (full suite: npm test), or say why not.'
     );
   });
 
@@ -286,7 +286,7 @@ describe('v2 witness + observation log', () => {
     const msg = gap(repo, 's-f1a', fp);
     assert.equal(
       msg,
-      'Harness: files changed but no passing test run on the current tree (npm test). Run it, or say why not.'
+      'Harness: files changed but no passing test run on the current tree. Run the tests that cover your change (full suite: npm test), or say why not.'
     );
     const obs = observe(repo, { session: 's-f1a', host: 'claude-code', fp });
     assert.equal(obs.witness_pass, false);
