@@ -1,10 +1,10 @@
 {
   "id": "one-shot-close-stdin",
-  "scope": "machine",
+  "scope": "repo",
   "status": "active",
   "address": {
     "phase": ["pre-action"],
-    "action": ["Bash"],
+    "action": ["Bash", "PowerShell"],
     "command": "\\b(codex\\s+exec|opencode\\s+run|claude\\s+-p)\\b",
     "command_not": "<\\s*/dev/null"
   },
