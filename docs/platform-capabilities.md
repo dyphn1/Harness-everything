@@ -23,6 +23,20 @@ Codex, Antigravity (AGY), and OpenCode are `Partial` in `liveHostVerification`. 
 
 Exact title/body-only `update_pull_request` calls are Codex-only host-deferred mutations after an argument allowlist check; explicit required Gate hints and all additional fields retain the existing Gate. Native task scope, permissions and GitHub authorization remain authoritative. Canonical/package mechanism tests cover hashes, audit provenance, outcomes and negative controls; this does not establish candidate live-host coverage. See [Codex policy](codex-action-gate.md#codex-pr-titlebody-updates-host-deferred).
 
+### Codex CLI compact profile and Stop continuation
+
+The default Codex profile retains full routing and workflow composition. Opt in per invocation:
+
+```bash
+HARNESS_CODEX_PROFILE=compact codex exec --sandbox workspace-write "Fix the bug and run the relevant tests."
+```
+
+- Eligible bounded Tier 2 work gets a compact prompt with the full topology deferred; complex/degraded/explicit topology routes and unresolved existing workflows retain the full contract. See [routing](routing.md#codex-cli-compact-profile).
+- Compact SessionStart skips the redundant policy injection. A turn-correlated marker establishes the verification baseline and records a bounded Git workspace-content fingerprint where available.
+- The registered Codex Stop carrier emits JSON and, for a compact turn missing objective evidence, requests `decision: "block"` once while `stop_hook_active` is explicitly false. For an explicit implementation request, a known unchanged workspace also warrants a continuation, even when a generic check passed. A continued turn, missing identity/guard, or verified task may stop. Full workflow completion remains a UI reminder (`systemMessage`).
+- Standalone successful checks may be credited from a correlated structured CLI rollout `CommandExecution` completion when PostToolUse lacks an exit code. A later mutation invalidates that evidence; missing, unsupported, malformed or large (>4 MiB) transcripts remain unknown. Text output and model claims earn no credit.
+- [Codex hook protocol](https://learn.chatgpt.com/docs/hooks#stop) and [live Luna comparison](../benchmarks/results/live-host/codex-2026-12-19-704-compact/README.md). Package/mechanism and the isolated macOS CLI evidence have distinct scopes.
+
 ### Codex post-tool and subagent-stop hooks
 
 Codex emits `PostToolUse` for both successful and failed shell commands. Harness

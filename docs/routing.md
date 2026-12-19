@@ -150,6 +150,12 @@ A selected Fable topology is a semantic execution contract for that run: require
 
 Tier 3 does **not** automatically mean multi-agent. The smallest sufficient topology still wins.
 
+### Codex CLI compact profile
+
+Opt in for bounded implementation work with `HARNESS_CODEX_PROFILE=compact`. The Codex prompt adapter still runs the router. An explicit implementation request (for example `Fix …` or `修改…`) with a healthy Tier 2 `iterative-single` recommendation, objective verification and no extra topology obligations uses the compact instruction and defers full workflow composition. Explicit strategies, read-only work, degraded routing, existing open workflows, independent verification, action approval, memory, ensemble and Fable requirements use the full path. Test-only and ambiguous instructions remain on the full path. The compact turn keeps its own correlated verification baseline and a bounded Git workspace fingerprint where available. Action-gate and permission hooks still run.
+
+The model executes the requested work directly, loads relevant knowledge on demand, and runs a standalone objective check after edits. The full workflow contract stays available through the default profile. See the [Codex profile and continuation evidence](platform-capabilities.md#codex-cli-compact-profile-and-stop-continuation).
+
 ## Pre-action `actionGate`
 
 `workflowPlan.actionGate` is orthogonal to topology. The executable hook re-classifies the exact tool payload, so an incorrect router hint cannot authorize a destructive/external side effect.
@@ -161,7 +167,7 @@ Policy lives in `hooks/scripts/action-gate-rules.json`. Matched actions are hand
 The [workflow runtime contract](workflow-runtime.md) defines the executable boundary:
 
 - `workflow-gate.js` observes shell/direct mutation, Fable correlation, and major-workflow Git isolation and emits reminders.
-- `workflow-stop-gate.js` reports unresolved stage/verification evidence without rejecting Stop.
+- `workflow-stop-gate.js` reports unresolved stage/verification evidence. The opt-in Codex compact profile can request one host continuation when its correlated objective verification is missing; full workflows retain reminder-only behavior.
 - `workflow-disposition.js` starts/replans the run, resolves active step/stage bindings, records a scoped stage escape, or reports `blocked`.
 
 Follow-up prompts retain useful evidence, but unresolved cognitive workflow state does not lock mutation or completion.

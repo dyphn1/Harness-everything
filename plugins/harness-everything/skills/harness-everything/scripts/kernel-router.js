@@ -187,6 +187,20 @@ function run(raw) {
   let plan = result?.contract?.workflowPlan || null;
   let persisted = null;
   let failure = null;
+  if (!hostNotification && process.env.HARNESS_CODEX_COMPACT_ROUTER === '1' && plan) {
+    try {
+      const { hooksRoot } = loadRuntime();
+      const { beginCompactTurn } = require(path.join(hooksRoot, 'lib/codex-compact'));
+      if (beginCompactTurn(payload, plan, result.contract.taskShape)) {
+        console.log('Harness compact execution (bounded Tier 2, full topology deferred).');
+        console.log('Establish relevant environment facts, stay in scope, and start the requested work promptly. Use relevant skills as needed. Verify the actual deliverable with a standalone objective check after changes (e.g. npm test, without chaining other commands); if evidence is missing, complete the work or report the concrete blocker. Reassess failures. Native permissions and Harness action gates remain active.');
+        console.log('For non-trivial work show ### 🚦 Harness Status with Current, Read / Evidence, and Next.');
+        console.log('End with one hidden harness-label JSON line (workflow null; classify actual work):');
+        console.log('<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix","test"],"workflow":null,"skills":[]} -->');
+        return;
+      }
+    } catch (error) { console.error('[Workflow Reminder] compact profile unavailable: ' + error.message); }
+  }
   try {
     persisted = persistWorkflow(result?.contract || null, payload, prompt);
     if (persisted?.retained && persisted.workflow) plan = persisted.workflow.workflowPlan;
