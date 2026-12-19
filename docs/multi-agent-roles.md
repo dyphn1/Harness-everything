@@ -72,3 +72,27 @@ flowchart LR
 - No bypass or dangerous permission flags. Runner sandboxes differ: `codex exec -s workspace-write` cannot write `.agents/**`, has no network and cannot bind loopback; `opencode run` and `agy` have no proven sandbox, so they work only in throwaway clones and the coordinator checks `git status` afterwards.
 - **Completion = process exit + a `STATUS:` line.** An exit without one is a failed run: re-dispatch fresh, never resume.
 - **Monitor cron at every session start** (also after `/clear` or restart), off-minute, every 30 min, whether or not agents are running: process elapsed time, log mtime and tail, report `STATUS:`, advisor liveness, open-PR CI (`gh pr checks <n> --json name,state`). A log stale >15 min, a stdin-wait line, or an exit without `STATUS:` ⇒ kill and re-dispatch fresh.
+
+## Per-Host Files
+
+Roles and path rules have one source each; `npm run host-rules:sync` renders them for every host, and `test:consistency` fails on drift.
+
+```mermaid
+flowchart LR
+  R["docs/roles/*.md"] --> G["scripts/host-rules-sync.js"]
+  P["docs/path-rules/*.md"] --> G
+  G --> C[".claude/agents/ + .claude/rules/"]
+  G --> X[".codex/agents/*.toml"]
+  G --> A[".agents/agents/ + .agents/rules/"]
+  G --> O[".opencode/agents/"]
+  S["AGENTS.md (shared core)"] -.->|"read natively by all four"| C & X & A & O
+```
+
+| Host | Shared core | Roles | Path rules | Loads from a fresh clone? |
+|---|---|---|---|---|
+| Claude Code | `AGENTS.md` (only while the repo has no `CLAUDE.md`) | `.claude/agents/*.md` | `.claude/rules/*.md` (`paths:`) | Yes |
+| Codex | `AGENTS.md` | `.codex/agents/*.toml` | — (none in Codex) | Only after the machine trusts the repo; throwaway worker clones are untrusted |
+| Antigravity | `AGENTS.md` | `.agents/agents/*.md` (documented tool names only) | `.agents/rules/*.md` (`trigger: glob`) | Rules and agents yes; hooks need workspace trust |
+| OpenCode | `AGENTS.md` | `.opencode/agents/*.md` (`mode: subagent`) | — (instructions are always-on only) | Yes |
+
+Out of scope for now (owner 2026-12-19): repo hooks (v2 hooks are user-level; committing them would fire twice, and Codex needs per-machine `/hooks` approval), repo skill directories (this repo ships skills; `.agents/skills` would also leak into A/B arms), and committed permission or sandbox settings. Do not add a root `CLAUDE.md`: Claude Code stops reading `AGENTS.md` once one exists.
