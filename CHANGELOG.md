@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.18.2](https://github.com/dyphn1/Harness-everything/compare/v1.18.1...v1.18.2) (2026-12-19)
+
+### Bug Fixes
+
+* **error-ledger:** reject forbidden context in memory sites and prose in process sites ([1a6f989](https://github.com/dyphn1/Harness-everything/commit/1a6f98966c8dc63f359e37970a72e285283bd4b1)), closes [#545](https://github.com/dyphn1/Harness-everything/issues/545) [#541](https://github.com/dyphn1/Harness-everything/issues/541)
+* **v2:** focused test witness, Codex hook, fewer false reminders and setup checks ([97fbbec](https://github.com/dyphn1/Harness-everything/commit/97fbbec5798896b3d18d680769eeeffc840f771b))
+* **v2:** match covering tests by name segment and keep branch creation from forgiving edits ([e232e86](https://github.com/dyphn1/Harness-everything/commit/e232e860fe8b5991c8fed1eda34ef2936d3fcd7a)), closes [#701](https://github.com/dyphn1/Harness-everything/issues/701)
+* **v2:** name the active card accept command in the environment header ([03e6b1b](https://github.com/dyphn1/Harness-everything/commit/03e6b1ba21d50ee02b5ad9a58760d5b946a40974))
+* **v2:** re-baseline the stop check only when head moves ([dc0291b](https://github.com/dyphn1/Harness-everything/commit/dc0291b21a0d8b54257b4b535602c2d9fed1c4a9)), closes [#701](https://github.com/dyphn1/Harness-everything/issues/701)
+
 ## [1.18.1](https://github.com/dyphn1/Harness-everything/compare/v1.18.0...v1.18.1) (2026-12-19)
 
 ### Bug Fixes
