@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.19.0](https://github.com/dyphn1/Harness-everything/compare/v1.18.2...v1.19.0) (2026-12-19)
+
+### Features
+
+* **agents:** render roles and path rules into each host project dir ([ac571d3](https://github.com/dyphn1/Harness-everything/commit/ac571d33a2b589f837e2f4c4c4a36ea627ccaf6d))
+
+### Bug Fixes
+
+* **agents:** close cross-review findings and keep host issues per host ([17e2298](https://github.com/dyphn1/Harness-everything/commit/17e22984fe0b6341b57d2fa7421cfaba20151929))
+
 ## [1.18.2](https://github.com/dyphn1/Harness-everything/compare/v1.18.1...v1.18.2) (2026-12-19)
 
 ### Bug Fixes
