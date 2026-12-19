@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.20.0](https://github.com/dyphn1/Harness-everything/compare/v1.19.0...v1.20.0) (2026-12-19)
+
+### Features
+
+* **codex:** add compact workflow and bounded stop continuation ([39784f5](https://github.com/dyphn1/Harness-everything/commit/39784f5c91af6eef5d51a5f04d1b51559daefadf))
+
 ## [1.19.0](https://github.com/dyphn1/Harness-everything/compare/v1.18.2...v1.19.0) (2026-12-19)
 
 ### Features
