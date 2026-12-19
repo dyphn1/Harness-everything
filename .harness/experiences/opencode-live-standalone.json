@@ -1,6 +1,6 @@
 {
   "id": "opencode-live-standalone",
-  "scope": "machine",
+  "scope": "repo",
   "status": "active",
   "address": {
     "phase": [

@@ -1,6 +1,6 @@
 {
   "id": "agy-relative-paths-only",
-  "scope": "machine",
+  "scope": "repo",
   "status": "active",
   "address": {
     "phase": [

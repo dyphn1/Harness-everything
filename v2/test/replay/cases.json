@@ -341,7 +341,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": []
+    "expect": [
+      "worker-no-full-suite"
+    ]
   },
   {
     "id": "neg-npm-test-linked-worktree",
@@ -527,7 +529,8 @@
       }
     },
     "expect": [
-      "one-shot-close-stdin"
+      "one-shot-close-stdin",
+      "worker-no-full-suite"
     ]
   },
   {
@@ -545,7 +548,8 @@
       }
     },
     "expect": [
-      "one-shot-close-stdin"
+      "one-shot-close-stdin",
+      "worker-no-full-suite"
     ]
   },
   {
@@ -563,7 +567,8 @@
       }
     },
     "expect": [
-      "one-shot-close-stdin"
+      "one-shot-close-stdin",
+      "worker-no-full-suite"
     ]
   },
   {
@@ -581,7 +586,8 @@
       }
     },
     "expect": [
-      "agy-headless-permissions"
+      "agy-headless-permissions",
+      "worker-no-full-suite"
     ]
   },
   {
@@ -599,7 +605,8 @@
       }
     },
     "expect": [
-      "agy-relative-paths-only"
+      "agy-relative-paths-only",
+      "worker-no-full-suite"
     ]
   },
   {
@@ -617,7 +624,8 @@
       }
     },
     "expect": [
-      "opencode-live-standalone"
+      "opencode-live-standalone",
+      "worker-no-full-suite"
     ]
   },
   {
@@ -635,7 +643,8 @@
       }
     },
     "expect": [
-      "no-dangerously-skip-permissions"
+      "no-dangerously-skip-permissions",
+      "worker-no-full-suite"
     ]
   },
   {
@@ -668,7 +677,9 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": []
+    "expect": [
+      "worker-no-full-suite"
+    ]
   },
   {
     "id": "neg-opencode-closed-stdin",
@@ -684,6 +695,8 @@
         "repo_name": "Harness-everything"
       }
     },
-    "expect": []
+    "expect": [
+      "worker-no-full-suite"
+    ]
   }
 ]

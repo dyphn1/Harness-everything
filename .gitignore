@@ -1,7 +1,10 @@
 .harness/multi-agent/state/
 .harness/multi-agent/logs/
 .harness/multi-agent/roles/
-.claude/
+# .claude/: only the generated agents/ and rules/ are committed (npm run host-rules:sync)
+.claude/*
+!.claude/agents/
+!.claude/rules/
 node_modules/
 __pycache__/
 *.pyc

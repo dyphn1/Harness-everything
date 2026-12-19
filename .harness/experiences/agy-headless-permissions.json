@@ -1,10 +1,10 @@
 {
   "id": "agy-headless-permissions",
-  "scope": "machine",
+  "scope": "repo",
   "status": "active",
   "address": {
     "phase": ["pre-action"],
-    "action": ["Bash"],
+    "action": ["Bash", "PowerShell"],
     "command": "\\bagy\\s+-p\\b",
     "command_not": "command\\(\\*\\).*read_file\\(\\*\\)|read_file\\(\\*\\).*command\\(\\*\\)"
   },
