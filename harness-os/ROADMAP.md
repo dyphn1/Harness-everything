@@ -243,7 +243,7 @@ Open from the pilot:
 
 ## Known problems (2026-12-19)
 
-Re-read of the design against the code and the owner's local runs (PR #689 comment, 2026-12-18).
+Re-read of the design against the code and the owner's local runs (PR #689 comment, 2026-12-18); row 13 was found by CI on the fix itself.
 
 | # | Problem | Source | State |
 |---|---|---|---|
@@ -256,10 +256,10 @@ Re-read of the design against the code and the owner's local runs (PR #689 comme
 | 7 | Live-lab results were not wired into the release bar, and migrated v1 checks had no tree, so v1 could never count as proven | own open item | fixed, decision 89 |
 | 8 | Windows grader could not start `npm` | local weak-tier pilot | fixed in 8a0be3f |
 | 9 | `HARNESS_OS_SHADOW` was named but read nowhere | design re-read | removed, decision 90 |
-| 13 | A long install path (plugin cache, CI checkout) pushed the light implement card over 600 characters; it threw and no card was shown | CI on the fix commit | fixed, decision 91 |
 | 10 | v2 used 66% more tokens than v1 on the weak tier (587k vs 354k median) | local weak-tier pilot | partly addressed by 3; needs a re-run (LOCAL-TESTING 2) |
 | 11 | Codex has no reliable Stop contract, so its required gates live only on the git floor | P8, upstream | open, outside this repo |
 | 12 | Phase exits need real runs: shadow bar (≥20 sessions), weak tier, frozen 14×3×2 sample, zh/ja prompts, pre-push fortnight | roadmap | open, owner's machine (LOCAL-TESTING) |
+| 13 | A long install path (plugin cache, CI checkout) pushed the light implement card over 600 characters; it threw and no card was shown | CI on the fix commit | fixed, decision 91 |
 
 ## v2.0.0 release bar — how v2 is compared with v1
 
