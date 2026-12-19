@@ -2,6 +2,35 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.18.0](https://github.com/dyphn1/Harness-everything/compare/v1.17.0...v1.18.0) (2026-12-19)
+
+### Features
+
+* **v2:** add board verbs, verify --item and board-aware hooks ([ff7d57c](https://github.com/dyphn1/Harness-everything/commit/ff7d57c2195a51f861276e070e853395c95aab75))
+* **v2:** add harness CLI (sense, exp, verify) and entry template ([ce9ced2](https://github.com/dyphn1/Harness-everything/commit/ce9ced2074c6a328f6cd83180b89297c9226bccc))
+* **v2:** add host-neutral core and Claude Code hook adapter ([5661c6f](https://github.com/dyphn1/Harness-everything/commit/5661c6f4e329b466db4f3a25b0afdfa562ac95b8))
+* **v2:** add sense, experience store and address matcher ([1902f8b](https://github.com/dyphn1/Harness-everything/commit/1902f8b40b2ea05ae542c9ba6da35a55e8750b10))
+* **v2:** add witness, tree hash and observation log ([291889d](https://github.com/dyphn1/Harness-everything/commit/291889d5c5b3b48a2160824fa2fd5574de4818b8))
+* **v2:** add work board storage, derived status and item witness records ([efb92d7](https://github.com/dyphn1/Harness-everything/commit/efb92d7d6369495655540b073ed32ea672c24365))
+* **v2:** capture failures in hooks, hint once on repeats, approve drafts with a witness ([a29dc86](https://github.com/dyphn1/Harness-everything/commit/a29dc86970e1ec0780afd6aeb7f86403137bffe7))
+* **v2:** fingerprint failures into silent drafts and expire stale experiences ([9e7ea7d](https://github.com/dyphn1/Harness-everything/commit/9e7ea7d2a9e8de6b562dc9975fe5154037b5c85d))
+* **v2:** seed repo experiences and replay corpus ([8015865](https://github.com/dyphn1/Harness-everything/commit/8015865e9d53eae38e5d4803e143dae7f0d41536))
+
+### Bug Fixes
+
+* **v2:** deliver failure lessons at prompt time and fingerprint the failing step ([b6f6152](https://github.com/dyphn1/Harness-everything/commit/b6f615215dd3e5087feea427dda17bee294f9b61))
+* **v2:** derive item done only from an exact accept run on the current tree ([01f6c97](https://github.com/dyphn1/Harness-everything/commit/01f6c97b4d8c9c80920f75727ddca8df5640cb57))
+* **v2:** keep command_not at prompt time and capture tagged failures behind exit 0 ([0d95119](https://github.com/dyphn1/Harness-everything/commit/0d951192eeeb17a1c1374089dcdb88ac17d73fad))
+* **v2:** keep the real index mtime on the temporary tree-hash index ([187547f](https://github.com/dyphn1/Harness-everything/commit/187547f880793e0f1079ec9a116c7a379ccb1173))
+* **v2:** keep the work board under the harness home, not in the repo ([6d8dd2e](https://github.com/dyphn1/Harness-everything/commit/6d8dd2e7711b235ffc7ed565a6aa1e8930af6578))
+* **v2:** keep verify argv intact instead of joining into a shell string ([11b1bff](https://github.com/dyphn1/Harness-everything/commit/11b1bff63cb6cb34db56311923ab745176110c4e))
+* **v2:** keep verify argv out of cmd.exe unless a bare command needs it ([6f01b02](https://github.com/dyphn1/Harness-everything/commit/6f01b02b8b18bb50657921ab5414ad4568efcc0d))
+* **v2:** redact secrets in drafts, keep the exact diagnostic and honour draft scope ([55dbad7](https://github.com/dyphn1/Harness-everything/commit/55dbad70f6af8725d92fb2308f1618577b7d7e03))
+* **v2:** rename the unreleased-heading experience so it is not inventoried as a document ([2769bf4](https://github.com/dyphn1/Harness-everything/commit/2769bf458d277d66dfe75a757e536a10e8ae12f7))
+* **v2:** report cwd_rel with forward slashes on every platform ([3f90c48](https://github.com/dyphn1/Harness-everything/commit/3f90c48302daac68323c5daa4fcf42290d89353a))
+* **v2:** tell the worker to run the accept command directly in the item view ([cf8497f](https://github.com/dyphn1/Harness-everything/commit/cf8497f3a3e85771c38c2b75df2a33d82c578d78))
+* **v2:** tighten test-command witness and repo-relative path matching ([1a42e5f](https://github.com/dyphn1/Harness-everything/commit/1a42e5f36e8619139304c1df7410b0eb611ca5e8))
+
 ## [1.17.0](https://github.com/dyphn1/Harness-everything/compare/v1.16.0...v1.17.0) (2026-12-16)
 
 ### Features
