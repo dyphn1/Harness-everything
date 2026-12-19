@@ -3,10 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sense, summary } = require('./sense');
-const { load, match, render } = require('./experience');
+const { load, match, render, markRuntimeStale } = require('./experience');
 const { stateDir, repoRoot } = require('./paths');
 const witness = require('./witness');
 const board = require('./board');
+const failure = require('./failure');
+const { detectCounterExample } = require('./experience');
 
 // Experience `path` regexes are repo-relative with '/'; hosts give absolute (possibly aliased) paths.
 function repoRel(cwd, file) {
@@ -34,6 +36,9 @@ function handle(event) {
   const boardDir = board.findBoard(cwd, env);
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
   const card = item && board.loadCard(boardDir, item);
+  const streakFile = path.join(dir, 'sessions', `${session}.failures.json`);
+  const readStreak = () => { try { return JSON.parse(fs.readFileSync(streakFile, 'utf8')); } catch { return { lastFailureClass: null, consecutiveClassCount: 0, hintedClasses: [] }; } };
+  const saveStreak = state => { fs.mkdirSync(path.dirname(streakFile), { recursive: true }); fs.writeFileSync(streakFile, JSON.stringify(state)); };
 
   if (hook === 'session-start') {
     witness.record(cwd, { session, kind: 'session-start' });
@@ -57,7 +62,62 @@ function handle(event) {
     saveSensed();
     return { context, stopReason: null };
   }
+  if (hook === 'prompt') {
+    const candidates = exps.map(entry => {
+      const a = entry.address;
+      if (!a.phase?.includes('pre-action') || typeof a.command !== 'string') return null;
+      const constraints = { ...a, phase: ['prompt'] };
+      delete constraints.action; delete constraints.path; delete constraints.content;
+      delete constraints.content_not;
+      const promptEntry = { ...entry, address: constraints };
+      const clauses = String(event.command || '').split(/\.(?=\s|$)|[;,\n]+/);
+      const hit = clauses.some(clause => {
+        const re = new RegExp(a.command, 'i');
+        const found = re.exec(clause);
+        return found && found[0].length <= 60 && match([promptEntry], { phase: 'prompt', command: found[0], fp }).length > 0;
+      });
+      return hit ? promptEntry : null;
+    }).filter(Boolean);
+    // rank the prompt-addressed copies (phase 'prompt'); command_not is checked against the whole prompt
+    const entries = match(candidates, { phase: 'prompt', command: event.command || '', fp });
+    const context = render(entries) || null;
+    if (context) deliver('prompt', entries.map(e => e.id), 'additionalContext');
+    return { context, stopReason: null };
+  }
   if (hook === 'post-action') {
+    if (event.interrupted) return { context: null, stopReason: null };
+    const compoundDiagnostic = !event.failed && ['Bash', 'PowerShell'].includes(event.action)
+      && /;|\|\||\|\s/.test(event.command || '')
+      && /\[[a-z0-9-]+\]/i.test(`${event.error || ''}\n${event.stdout || ''}\n${event.stderr || ''}`);
+    if (event.failed || compoundDiagnostic) {
+      const failedEvent = { action: event.action, cmd: event.command || '', path: event.path, error: event.error || `${event.stderr || ''}\n${event.stdout || ''}`, exitCode: compoundDiagnostic ? 0 : event.exitCode };
+      if (event.action === 'Bash' || event.action === 'PowerShell') {
+        witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 1 });
+        if (card && witness.matchesAccept(event.command || '', card.accept)) {
+          witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: event.exitCode ?? 1, treeHash: witness.treeHash(cwd) });
+        }
+      }
+      const deliveryFile = path.join(dir, 'deliveries.jsonl');
+      let deliveries = [];
+      try { deliveries = fs.readFileSync(deliveryFile, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)); } catch {}
+      const deliveredIds = [...new Set(deliveries.filter(row => row.session === session).flatMap(row => row.exp_ids || []))];
+      const captured = failure.captureFailure(cwd, { ...failedEvent, session, delivered_exp_ids: deliveredIds }, { env, fp });
+      const deliveredEntries = exps.filter(entry => deliveredIds.includes(entry.id));
+      for (const hit of detectCounterExample(deliveredEntries, failedEvent.error)) markRuntimeStale(cwd, hit.id, hit.reason, hit.evidence, env);
+      const state = readStreak();
+      const errorClass = captured?.error_class;
+      if (errorClass && state.lastFailureClass === errorClass) state.consecutiveClassCount++;
+      else if (errorClass) { state.lastFailureClass = errorClass; state.consecutiveClassCount = 1; }
+      let context = null;
+      if (errorClass && state.consecutiveClassCount >= 2 && !state.hintedClasses.includes(errorClass)) {
+        state.hintedClasses.push(errorClass);
+        context = `Harness: 2 consecutive ${errorClass} failures — step back (check premise, approach, or environment) instead of retrying the same path.`;
+        witness.deliver(cwd, { session, phase: 'post-action', exp_ids: [], channel: 'additionalContext', hint_class: errorClass });
+      }
+      saveStreak(state);
+      return { context, stopReason: null };
+    }
+    const state = readStreak(); state.lastFailureClass = null; state.consecutiveClassCount = 0; saveStreak(state);
     if (event.action === 'Bash' || event.action === 'PowerShell') {
       witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 0 });
       if (card && witness.matchesAccept(event.command || '', card.accept)) {
