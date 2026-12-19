@@ -37,6 +37,19 @@ episodes:
         change: "gate rewritten to `node --test v2/test/*.test.js` with the coordinator's verified result quoted"
         review: "attempt 2 report STATUS: DONE"
         result: "Closed."
+  - episode: ln1b-inputs-outside-sandbox
+    feature: "v2 live-noise class fix (PR #696)"
+    date: 2026-12-19
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "worker report (Luna high), STATUS: BLOCKED"
+        result: "The packet pointed at `.worktrees/packets/v2-live-noise/LN-1.md` and the review file, which sit outside the worker's sandboxed worktree, so Luna could not confirm its gate and made no edits."
+      - round: 1
+        change: "inputs copied into the worktree's `.w/` and the gate quoted as met; re-dispatched fresh"
+        review: "attempt 2 STATUS: BLOCKED again with no edits (worker stopped after reading the ledger); the coordinator implemented the fix RED-first and neon re-reviewed"
+        result: "Closed via PR #696."
 ---
 
 ## Cue
