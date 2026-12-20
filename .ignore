@@ -1,0 +1,7 @@
+# Search canonical sources by default. Use rg --no-ignore for generated host packages.
+/plugins/harness-everything/skills/
+/plugins/harness-everything/hooks/scripts/
+/plugins/harness-everything/hooks/session-start.js
+/plugins/harness-everything/scripts/
+/plugins/harness-everything/contract-integrity/
+/plugins/harness-everything/rules/AGENTS.md

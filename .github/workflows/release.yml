@@ -89,6 +89,15 @@ jobs:
         # (its SSH auth check runs before any token fallback).
         run: npx --no-install semantic-release --repository-url "git@github.com:${{ github.repository }}.git"
 
+      # #706: Codex installs the generated host package from the host-plugin
+      # branch (git-subdir in .agents/plugins/marketplace.json). Bring it to the
+      # latest release tag; this is a no-op when no new release was published,
+      # and a rerun of this job repairs a branch that missed a release.
+      - name: Publish generated host plugin branch
+        run: |
+          git fetch --quiet --tags origin main
+          node scripts/publish-host-plugin-dist.js --ref origin/main --push
+
       - name: Upload release SBOM artifact
         if: ${{ hashFiles('sbom.cdx.json') != '' }}
         uses: actions/upload-artifact@v7

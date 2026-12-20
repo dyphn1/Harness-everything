@@ -7,8 +7,10 @@
     {
       "name": "harness-everything",
       "source": {
-        "source": "local",
-        "path": "./plugins/harness-everything"
+        "source": "git-subdir",
+        "url": "https://github.com/dyphn1/Harness-everything.git",
+        "path": "./plugins/harness-everything",
+        "ref": "host-plugin"
       },
       "policy": {
         "installation": "AVAILABLE",

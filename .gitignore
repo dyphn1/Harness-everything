@@ -20,3 +20,24 @@ __pycache__/
 dist/openai-submission/
 evals/results/
 .harness/drafts/
+# #706: the Codex/Antigravity host package is generated (`npm run plugin:sync`;
+# CI stages it and the release publishes it to the host-plugin branch). Track
+# only the host manifests and hook registrations, plus the three to-spec copies
+# that doc-governance pins as trust surface (see docs/openai-plugin.md).
+/plugins/harness-everything/*
+!/plugins/harness-everything/plugin.json
+!/plugins/harness-everything/hooks.json
+!/plugins/harness-everything/.codex-plugin/
+!/plugins/harness-everything/.antigravity-plugin/
+!/plugins/harness-everything/hooks/
+/plugins/harness-everything/hooks/*
+!/plugins/harness-everything/hooks/hooks.json
+!/plugins/harness-everything/skills/
+/plugins/harness-everything/skills/*
+!/plugins/harness-everything/skills/to-spec/
+/plugins/harness-everything/skills/to-spec/*
+!/plugins/harness-everything/skills/to-spec/scripts/
+/plugins/harness-everything/skills/to-spec/scripts/*
+!/plugins/harness-everything/skills/to-spec/scripts/doc-check.js
+!/plugins/harness-everything/skills/to-spec/scripts/doc-lifecycle.js
+!/plugins/harness-everything/skills/to-spec/scripts/project-docs-resolver.js

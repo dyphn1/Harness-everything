@@ -1,0 +1,28 @@
+# npm reads this file instead of .gitignore. Keep it equal to .gitignore minus
+# the #706 generated host package block: the published tarball must carry the
+# generated plugins/harness-everything package (`npm run plugin:sync` runs in
+# the release prepare step). ci/host-distribution-tracked-boundary.test.js
+# checks that the two files stay in step.
+
+.harness/multi-agent/state/
+.harness/multi-agent/logs/
+.harness/multi-agent/roles/
+# .claude/: only the generated agents/ and rules/ are committed (npm run host-rules:sync)
+.claude/*
+!.claude/agents/
+!.claude/rules/
+node_modules/
+__pycache__/
+*.pyc
+.worktrees/
+.cursor/harness-everything/
+.github/harness-everything/
+.continue/harness-everything/
+.codex/harness-everything/
+.agents/harness-state/
+.cursor/harness-state/
+.github/harness-state/
+.continue/harness-state/
+dist/openai-submission/
+evals/results/
+.harness/drafts/
