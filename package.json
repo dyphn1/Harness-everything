@@ -1,6 +1,6 @@
 {
   "name": "harness-everything",
-  "version": "1.20.0",
+  "version": "1.20.1",
   "description": "Harness Everything — behavior and orchestration runtime (AI Agent Harness) for AI coding agents.",
   "keywords": [
     "ai-agent",

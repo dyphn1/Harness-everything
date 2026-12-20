@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.20.1](https://github.com/dyphn1/Harness-everything/compare/v1.20.0...v1.20.1) (2026-12-20)
+
+### Bug Fixes
+
+* **ci:** drop the working-tree drift check that blocked the release ([9badbf6](https://github.com/dyphn1/Harness-everything/commit/9badbf6f073c920e3cd52100cd966d8ebe7ffbdc))
+* **ci:** run host distribution parity from the package test, not package.json ([d4c142a](https://github.com/dyphn1/Harness-everything/commit/d4c142a1236424831549f04b6c6f8329b9722535))
+* **distribution:** address the [#707](https://github.com/dyphn1/Harness-everything/issues/707) review findings ([883bca1](https://github.com/dyphn1/Harness-everything/commit/883bca1fa0327bc6c14f4f1dd239f2de18bbb4e9))
+* **distribution:** fail closed on symlinks in host plugin staging and parity ([4a5b503](https://github.com/dyphn1/Harness-everything/commit/4a5b503cadb62ba547f39b90d195a82a9baf3cbf)), closes [#707](https://github.com/dyphn1/Harness-everything/issues/707) [#706](https://github.com/dyphn1/Harness-everything/issues/706)
+* **plugin-sync:** refresh codex compat hooks from a git-subdir source ([b72b55c](https://github.com/dyphn1/Harness-everything/commit/b72b55ca39374028d2ce6c9d3684620b8bde8e89)), closes [#706](https://github.com/dyphn1/Harness-everything/issues/706) [#707](https://github.com/dyphn1/Harness-everything/issues/707)
+* **verify-all:** name failed rows and signals next to the summary ([f921cd9](https://github.com/dyphn1/Harness-everything/commit/f921cd904bd09f84f7dda58ab6a2b089932e2d2c)), closes [#index](https://github.com/dyphn1/Harness-everything/issues/index) [#703](https://github.com/dyphn1/Harness-everything/issues/703)
+
 ## [1.20.0](https://github.com/dyphn1/Harness-everything/compare/v1.19.0...v1.20.0) (2026-12-19)
 
 ### Features
