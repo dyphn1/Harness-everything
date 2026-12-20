@@ -27,6 +27,11 @@ function stage(output) {
   if (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`)) {
     throw new Error('Output must be outside the source checkout');
   }
+  // Refuse before the scratch sync; mkdirSync below stays the atomic guard.
+  if (!fs.statSync(parent).isDirectory()) throw new Error(`Output parent is not a directory: ${path.dirname(destination)}`);
+  let existing = null;
+  try { existing = fs.lstatSync(destination); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (existing) throw new Error(`Output already exists: ${destination}`);
 
   const fromRoot = full => path.relative(ROOT, full).replace(/\\/g, '/');
   for (const input of INPUTS) {

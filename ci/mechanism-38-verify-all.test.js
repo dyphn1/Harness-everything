@@ -189,3 +189,17 @@ try {
 }
 
 console.log('mechanism-38-verify-all: launcher, plan, report, and spaced-path contracts hold');
+
+// #707 review P2: a --clean worktree must generate the untracked host package
+// (plugins/harness-everything) before any gate reads it.
+{
+  const { assertCompleteHostPackage } = require('../scripts/lib/host-package');
+  const clean = verifyAll.prepareCleanRoot(false);
+  try {
+    assertCompleteHostPackage(require('path').join(clean.dir, 'plugins', 'harness-everything'));
+  } finally {
+    verifyAll.removeCleanRoot(clean.dir);
+  }
+  console.log('PASS verify:all --clean generates the host plugin package');
+}
+

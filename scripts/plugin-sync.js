@@ -589,7 +589,7 @@ function codexLocalPluginRoot(plugin) {
   if (source.source === 'git-subdir') return codexGitSubdirPluginRoot(source, plugin);
   if (source.source !== 'local') {
     const variant = typeof source.source === 'string' ? source.source : 'missing';
-    return { ok: false, error: `Codex installed plugin source variant "${variant}" is unsupported; compatibility hooks require source "local"` };
+    return { ok: false, error: `Codex installed plugin source variant "${variant}" is unsupported; compatibility hooks require source "local" or "git-subdir"` };
   }
   if (typeof source.path !== 'string' || !source.path.trim() || !path.isAbsolute(source.path)) {
     return { ok: false, error: 'Codex local plugin source must report an absolute filesystem path' };
