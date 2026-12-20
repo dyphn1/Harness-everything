@@ -334,3 +334,9 @@ assert.match(unmatched.stdout, /"tier":"unclassified"/i);
 assert.doesNotMatch(unmatched.stdout, /RECOMMENDED TIER:\s*Tier 1/i);
 
 console.log(`OpenAI plugin package verified: ${skillNames.length} skills, publication metadata, hooks, marketplace, deterministic semantic-contract routing.`);
+
+// #706 Phase 2: fresh-install and upgrade parity through each consumer. Run
+// here so `npm run test:plugin:openai` (CI, release prepare, verify-all)
+// covers it without editing package.json, which doc-governance treats as a
+// trust surface that needs an external reviewer.
+require('./host-distribution-parity.test.js');
