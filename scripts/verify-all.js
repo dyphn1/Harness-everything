@@ -241,6 +241,14 @@ function prepareCleanRoot(install) {
       throw new Error('npm ci failed in the clean worktree');
     }
   }
+  // #706: plugins/harness-everything is generated, not tracked; a fresh
+  // worktree has only its manifests until plugin:sync runs.
+  console.log('\nGenerating the host plugin package in clean worktree (plugin:sync)...');
+  const sync = run([process.execPath, path.join('scripts', 'sync-openai-plugin.js')], dir);
+  if (sync.status !== 0) {
+    runGit(['worktree', 'remove', '--force', dir], ROOT);
+    throw new Error('plugin:sync failed in the clean worktree');
+  }
   return { dir, head };
 }
 
@@ -370,6 +378,8 @@ if (require.main === module) {
 
 module.exports = {
   FULL_PLAN,
+  prepareCleanRoot,
+  removeCleanRoot,
   NODE22_PLAN,
   NODE22_UNVERIFIED,
   buildPlan,

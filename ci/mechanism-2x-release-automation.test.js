@@ -63,7 +63,9 @@ assert.ok(gitPlugin[1].assets.includes('package-lock.json'));
 assert.ok(gitPlugin[1].assets.includes('opencode-plugin/plugin.json'));
 assert.ok(gitPlugin[1].assets.includes('plugins/harness-everything/.antigravity-plugin/plugin.json'));
 assert.ok(gitPlugin[1].assets.includes('*/SKILL.md'));
-assert.ok(gitPlugin[1].assets.includes('*/**/SKILL.md'));
+// #706: generated host package copies are never committed by a release.
+assert.ok(gitPlugin[1].assets.some(asset => Array.isArray(asset) && asset[0] === '*/**/SKILL.md' &&
+  asset.includes('!plugins/harness-everything/**')), 'release must commit canonical SKILL.md files but not generated package copies');
 
 assert.ok(isStableSemVer('1.2.3'));
 for (const invalid of ['1.2.3-beta', '1.2.3+build', '01.2.3', '1.2', 'v1.2.3', '']) {

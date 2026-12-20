@@ -76,7 +76,7 @@ flowchart LR
 **Release and distribution**
 
 4. **Versions:** normal PRs never bump versions. `semantic-release` owns SemVer; `scripts/sync-release-version.js` syncs distributions. Nested sub-skills inherit their parent's version.
-5. **Distribution manifests are generated facts.** After add/remove/rename run `npm run plugin:sync`, `npm run test:consistency` and `npm run test:plugin:openai`.
+5. **Distribution manifests are generated facts.** After editing, adding, removing or renaming a skill run `npm run plugin:sync`, `npm run test:consistency` and `npm run test:plugin:openai`, and commit only the canonical files. The host package under `plugins/harness-everything/` is generated: Git tracks only its manifests, hook registrations and three `skills/to-spec/scripts/` copies that doc-governance pins. Run `npm run plugin:sync` after cloning and never `git add -f` generated files (#706).
 6. **Platform capability claims are tested contracts.** Update `docs/platform-capabilities.md` with integration changes. Package/mechanism evidence is not live-host evidence; public Skills-only behavior has no local lifecycle hooks.
 7. **Runtime/workflow claims are generated facts.** `package.json`, `.nvmrc`, Dockerfile and active workflows feed `scripts/repository-contract.js`; run `npm run docs:sync` after relevant changes.
 8. **CHANGELOG.md:** human notes go under `[Unreleased]`; semantic-release owns stable headings, tags and release notes.

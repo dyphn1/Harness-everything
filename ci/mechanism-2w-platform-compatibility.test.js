@@ -170,6 +170,8 @@ assert.ok(fs.existsSync(path.join(ROOT, 'plugins', 'harness-everything', 'skills
 
 const marketplace = JSON.parse(fs.readFileSync(path.join(ROOT, '.agents', 'plugins', 'marketplace.json'), 'utf8'));
 const marketplaceEntry = marketplace.plugins.find(plugin => plugin.name === 'harness-everything');
+assert.strictEqual(marketplaceEntry?.source?.source, 'git-subdir');
+assert.strictEqual(marketplaceEntry?.source?.ref, 'host-plugin');
 assert.strictEqual(marketplaceEntry?.source?.path, './plugins/harness-everything');
 assert.ok(fs.existsSync(path.join(ROOT, marketplaceEntry.source.path, '.codex-plugin', 'plugin.json')));
 const claudeMarketplace = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
