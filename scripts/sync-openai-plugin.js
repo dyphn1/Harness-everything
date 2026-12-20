@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isPackagingNoise } = require('./lib/packaging-noise');
+const { assertRegularTree } = require('./lib/regular-tree');
 
 const rootArg = process.argv.indexOf('--root');
 const ROOT = rootArg >= 0 ? path.resolve(process.argv[rootArg + 1]) : path.resolve(__dirname, '..');
@@ -58,6 +59,13 @@ function normalizeTree(root) {
 }
 
 function syncTree(source, destination) {
+  // Fail closed before touching the destination: a symlink would be copied as
+  // a link into this checkout (or dereferenced), and the package would no
+  // longer be self-contained.
+  assertRegularTree(source, {
+    skip: isPackagingNoise,
+    label: full => path.relative(ROOT, full).replace(/\\/g, '/'),
+  });
   fs.rmSync(destination, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   if (fs.statSync(source).isDirectory()) {

@@ -1,1 +1,9 @@
 * text=auto eol=lf
+
+# Materialized host package files. Keep host-specific manifests and registrations reviewable.
+plugins/harness-everything/skills/** linguist-generated=true
+plugins/harness-everything/hooks/scripts/** linguist-generated=true
+plugins/harness-everything/hooks/session-start.js linguist-generated=true
+plugins/harness-everything/scripts/** linguist-generated=true
+plugins/harness-everything/contract-integrity/** linguist-generated=true
+plugins/harness-everything/rules/AGENTS.md linguist-generated=true

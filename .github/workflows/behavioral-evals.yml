@@ -15,6 +15,9 @@ jobs:
           node-version: 24
       - name: Validate eval case structure (free)
         run: node behavioral-evals/run.js validate
+      # #706: plugins/harness-everything is generated, not tracked.
+      - name: Generate host plugin package
+        run: node scripts/sync-openai-plugin.js
       - name: Install Harness for eval
         run: node scripts/installer.js install --force
       - name: Run behavioral evals
