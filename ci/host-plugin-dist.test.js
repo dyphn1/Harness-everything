@@ -22,8 +22,12 @@ const IDENTITY = {
 const INPUTS = [
   'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js', 'scripts/installer.js',
   'scripts/stage-host-plugin.js', 'scripts/sync-openai-plugin.js', 'scripts/publish-host-plugin-dist.js',
-  'contract-integrity', '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', '.agents/plugins/marketplace.json',
-  ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json', 'hooks.json', 'hooks/hooks.json']
+  'scripts/codex-hooks-compat.js', 'contract-integrity', '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md',
+  '.agents/plugins/marketplace.json', '.gitignore',
+  // The tracked part of the package (see ci/host-distribution-tracked-boundary.test.js).
+  ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json', 'hooks.json', 'hooks/hooks.json',
+    'skills/to-spec/scripts/doc-check.js', 'skills/to-spec/scripts/doc-lifecycle.js',
+    'skills/to-spec/scripts/project-docs-resolver.js']
     .map(file => `plugins/harness-everything/${file}`),
 ];
 const VERSIONED = ['package.json', '.claude-plugin/plugin.json',
@@ -111,6 +115,19 @@ try {
   assert.deepStrictEqual(distMarketplace.plugins.find(plugin => plugin.name === 'harness-everything').source,
     { source: 'local', path: './plugins/harness-everything' }, 'distribution branch carries a local marketplace');
   assert.match(git(first, 'log', '-1', '--format=%B'), new RegExp(`Release-Tag: ${firstTag.replace(/\./g, '\\.')}`));
+
+  // Codex compatibility hooks from a clean checkout: the untracked generated
+  // package counts as released only while it equals a fresh staging.
+  run(process.execPath, [path.join(repo, 'scripts', 'sync-openai-plugin.js')]);
+  assert.strictEqual(git(repo, 'status', '--porcelain', '--untracked-files=all'), '', 'plugin:sync must leave a clean checkout');
+  const compatScript = path.join(repo, 'scripts', 'codex-hooks-compat.js');
+  const installed = JSON.parse(run(process.execPath, [compatScript, 'install', '--codex-home', path.join(work, 'codex-home')]));
+  assert.strictEqual(installed.status, 'installed');
+  fs.appendFileSync(path.join(repo, 'plugins', 'harness-everything', 'hooks', 'scripts', 'stop-gate.js'), '\n// stale\n');
+  const stale = spawnSync(process.execPath, [compatScript, 'install', '--codex-home', path.join(work, 'codex-home-stale')], { encoding: 'utf8' });
+  assert.notStrictEqual(stale.status, 0, 'a stale generated package must be refused');
+  assert.match(stale.stderr, /stale generated host package/);
+  run(process.execPath, [path.join(repo, 'scripts', 'sync-openai-plugin.js')]);
 
   const rerun = publish(repo, '--push');
   assert.strictEqual(rerun.status, 'up-to-date', 'an unchanged release must not create a new commit');
