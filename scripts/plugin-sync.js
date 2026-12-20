@@ -16,6 +16,18 @@ const os = require('os');
 const path = require('path');
 const { assertCompleteHostPackage } = require('./lib/host-package');
 
+const CHECKOUT_PACKAGE = plugin => path.resolve(__dirname, '..', 'plugins', plugin);
+
+function isCompleteHostPackage(packageRoot, plugin) {
+  try {
+    assertCompleteHostPackage(packageRoot, { name: plugin });
+    return true;
+  } catch (error) {
+    if (error.code === 'ERR_INCOMPLETE_HOST_PACKAGE') return false;
+    throw error;
+  }
+}
+
 const DEFAULTS = Object.freeze({
   marketplace: 'harness-everything',
   plugin: 'harness-everything',
@@ -652,14 +664,25 @@ function syncAgy(context) {
     return { host: 'agy', status: 'dry-run', action, target: effectiveTarget };
   }
 
-  // agySourcePackage lets a verified generated distribution (#706) replace the
-  // tracked package; either way the source must be a complete host package.
-  const sourcePackage = path.resolve(context.agySourcePackage || path.join(__dirname, '..', 'plugins', context.plugin));
   const targetParent = path.dirname(effectiveTarget);
   const stagingDir = `${effectiveTarget}.${process.pid}.${Date.now()}.tmp`;
   const backupDir = `${effectiveTarget}.${process.pid}.${Date.now()}.bak`;
 
+  let generated = null;
   try {
+    // #706: a Git checkout tracks only the host manifests and registrations;
+    // its package files are generated and may be missing or stale. Install a
+    // caller-supplied package; in a checkout, a package staged from the
+    // canonical sources for this run; otherwise (npm tarball) the shipped
+    // package, or a staged one if it is incomplete.
+    let sourcePackage = context.agySourcePackage ? path.resolve(context.agySourcePackage) : CHECKOUT_PACKAGE(context.plugin);
+    const inCheckout = fs.existsSync(path.join(__dirname, '..', '.git'));
+    if (!context.agySourcePackage && (inCheckout || !isCompleteHostPackage(sourcePackage, context.plugin))) {
+      generated = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-agy-package-'));
+      sourcePackage = path.join(generated, context.plugin);
+      const staged = spawnSync(process.execPath, [path.join(__dirname, 'stage-host-plugin.js'), sourcePackage], { encoding: 'utf8' });
+      if (staged.status !== 0) throw new Error(`could not generate the host package: ${(staged.stderr || staged.stdout || '').trim()}`);
+    }
     assertCompleteHostPackage(sourcePackage, { name: context.plugin });
     fs.mkdirSync(targetParent, { recursive: true });
     fs.cpSync(sourcePackage, stagingDir, { recursive: true });
@@ -685,6 +708,8 @@ function syncAgy(context) {
       try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch (_) {}
     }
     return { host: 'agy', status: 'failed', action, error: `AGY plugin ${action} failed: ${err.message}` };
+  } finally {
+    if (generated) fs.rmSync(generated, { recursive: true, force: true });
   }
 }
 

@@ -1,0 +1,142 @@
+'use strict';
+
+// #706 Phase 3: the generated host package is published to the host-plugin
+// distribution branch that the Codex marketplace (git-subdir) installs from.
+// Exercises scripts/publish-host-plugin-dist.js against an isolated fixture
+// repository and a bare remote: bootstrap, idempotent rerun, fast-forward on
+// a new release, and refusal to move the branch to an older release.
+
+const assert = require('assert');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const PUBLISH = path.join(ROOT, 'scripts', 'publish-host-plugin-dist.js');
+const IDENTITY = {
+  GIT_AUTHOR_NAME: 'fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+  GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+};
+const INPUTS = [
+  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js', 'scripts/installer.js',
+  'scripts/stage-host-plugin.js', 'scripts/sync-openai-plugin.js', 'scripts/publish-host-plugin-dist.js',
+  'contract-integrity', '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', '.agents/plugins/marketplace.json',
+  ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json', 'hooks.json', 'hooks/hooks.json']
+    .map(file => `plugins/harness-everything/${file}`),
+];
+const VERSIONED = ['package.json', '.claude-plugin/plugin.json',
+  ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json'].map(file => `plugins/harness-everything/${file}`)];
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, { encoding: 'utf8', env: { ...process.env, ...IDENTITY, GIT_TERMINAL_PROMPT: '0' }, ...options });
+  assert.strictEqual(result.status, 0, `${command} ${args.join(' ')} failed: ${result.stderr || result.stdout}`);
+  return result.stdout.trim();
+}
+const git = (cwd, ...args) => run('git', ['-C', cwd, '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args]);
+
+function publish(repo, ...args) {
+  return JSON.parse(run(process.execPath, [PUBLISH, '--repo', repo, ...args]));
+}
+
+function sha256(file) {
+  const bytes = fs.readFileSync(file);
+  const normalized = bytes.includes(0) ? bytes : Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+  return crypto.createHash('sha256').update(normalized).digest('hex');
+}
+
+function digest(root, base = root, out = []) {
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) digest(full, base, out);
+    else if (entry.isFile()) out.push(`${path.relative(base, full).replace(/\\/g, '/')}:${sha256(full)}`);
+  }
+  return out.sort();
+}
+
+function setVersion(repo, version) {
+  for (const relative of VERSIONED) {
+    const file = path.join(repo, relative);
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.version = version;
+    fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+  }
+}
+
+function checkoutBranch(remote, branch, destination) {
+  run('git', ['clone', '--quiet', '--branch', branch, remote, destination]);
+  return destination;
+}
+
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-host-plugin-dist-test-'));
+try {
+  const repo = path.join(work, 'repo');
+  for (const input of INPUTS) {
+    fs.mkdirSync(path.dirname(path.join(repo, input)), { recursive: true });
+    fs.cpSync(path.join(ROOT, input), path.join(repo, input), {
+      recursive: true, filter: file => !/^__pycache__$|\.py[co]$/.test(path.basename(file)),
+    });
+  }
+  const remote = path.join(work, 'remote.git');
+  run('git', ['init', '--quiet', '--bare', remote]);
+  git(repo, 'init', '--quiet', '--initial-branch=main');
+  git(repo, 'add', '--all');
+  git(repo, 'commit', '--quiet', '-m', 'fixture release');
+  const version = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).version;
+  const firstTag = `v${version}`;
+  git(repo, 'tag', firstTag);
+  git(repo, 'remote', 'add', 'origin', remote);
+  git(repo, 'push', '--quiet', 'origin', 'main', '--tags');
+
+  // Expected package: the canonical staging of this checkout.
+  const expected = path.join(work, 'expected');
+  run(process.execPath, [path.join(ROOT, 'scripts', 'stage-host-plugin.js'), expected]);
+
+  // Without --push the commit is built but the remote is untouched.
+  const dry = publish(repo);
+  assert.strictEqual(dry.status, 'created');
+  assert.strictEqual(dry.pushed, false);
+  assert.ok(!spawnSync('git', ['--git-dir', remote, 'rev-parse', '--verify', '--quiet', 'refs/heads/host-plugin'], { encoding: 'utf8' }).stdout.trim(),
+    'a run without --push must not create the remote branch');
+
+  const created = publish(repo, '--push');
+  assert.strictEqual(created.status, 'created');
+  assert.strictEqual(created.tag, firstTag);
+  assert.strictEqual(created.pushed, true);
+  const first = checkoutBranch(remote, 'host-plugin', path.join(work, 'first'));
+  assert.deepStrictEqual(digest(path.join(first, 'plugins', 'harness-everything')), digest(expected),
+    'distribution branch must hold exactly the staged package');
+  const distMarketplace = JSON.parse(fs.readFileSync(path.join(first, '.agents', 'plugins', 'marketplace.json'), 'utf8'));
+  assert.deepStrictEqual(distMarketplace.plugins.find(plugin => plugin.name === 'harness-everything').source,
+    { source: 'local', path: './plugins/harness-everything' }, 'distribution branch carries a local marketplace');
+  assert.match(git(first, 'log', '-1', '--format=%B'), new RegExp(`Release-Tag: ${firstTag.replace(/\./g, '\\.')}`));
+
+  const rerun = publish(repo, '--push');
+  assert.strictEqual(rerun.status, 'up-to-date', 'an unchanged release must not create a new commit');
+  assert.strictEqual(rerun.commit, created.commit);
+
+  // A new release fast-forwards the branch.
+  const [major, minor, patch] = version.split('.').map(Number);
+  const nextVersion = `${major}.${minor}.${patch + 1}`;
+  setVersion(repo, nextVersion);
+  git(repo, 'commit', '--quiet', '--all', '-m', 'next release');
+  git(repo, 'tag', `v${nextVersion}`);
+  const updated = publish(repo, '--push');
+  assert.strictEqual(updated.status, 'updated');
+  assert.strictEqual(updated.tag, `v${nextVersion}`);
+  const second = checkoutBranch(remote, 'host-plugin', path.join(work, 'second'));
+  assert.strictEqual(git(second, 'rev-parse', 'HEAD^'), created.commit, 'new release commit must fast-forward from the previous tip');
+  const codexManifest = JSON.parse(fs.readFileSync(path.join(second, 'plugins', 'harness-everything', '.codex-plugin', 'plugin.json'), 'utf8'));
+  assert.strictEqual(codexManifest.version, nextVersion);
+
+  // An older release never moves the branch back.
+  const older = publish(repo, '--tag', firstTag, '--push');
+  assert.strictEqual(older.status, 'skipped-older');
+  assert.strictEqual(run('git', ['--git-dir', remote, 'rev-parse', 'refs/heads/host-plugin']), updated.commit);
+
+  assert.throws(() => require(PUBLISH).parseArgs(['--branch', '-x']), /requires a value|invalid branch/);
+  console.log('Host plugin distribution branch verified: bootstrap, dry run, idempotent rerun, fast-forward release, no downgrade.');
+} finally {
+  fs.rmSync(work, { recursive: true, force: true });
+}

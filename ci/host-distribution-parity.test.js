@@ -147,11 +147,19 @@ try {
     const marketplaceFile = path.join(ROOT, '.agents', 'plugins', 'marketplace.json');
     const marketplace = JSON.parse(fs.readFileSync(marketplaceFile, 'utf8'));
     const entry = marketplace.plugins.find(plugin => plugin.name === 'harness-everything');
-    assert.ok(entry && entry.source && entry.source.source === 'local', 'marketplace must list harness-everything from a local path');
-    // A marketplace root whose package directory is the generated artifact.
-    const generatedRoot = path.join(work, 'generated-marketplace');
-    copyTree(marketplaceFile, path.join(generatedRoot, '.agents', 'plugins', 'marketplace.json'));
-    copyTree(staged, path.join(generatedRoot, entry.source.path));
+    assert.ok(entry && entry.source && entry.source.source === 'git-subdir', 'marketplace must list harness-everything from the distribution branch');
+    // What Codex resolves: a checkout of the distribution ref whose
+    // entry.source.path holds the package. Compare a root holding the
+    // generated package with one holding the tracked package.
+    const resolvedRoot = (label, packageRoot) => {
+      const root = path.join(work, `marketplace-${label}`);
+      const listing = { ...marketplace, plugins: marketplace.plugins.map(plugin => (plugin.name === entry.name
+        ? { ...plugin, source: { source: 'local', path: entry.source.path } } : plugin)) };
+      fs.mkdirSync(path.join(root, '.agents', 'plugins'), { recursive: true });
+      fs.writeFileSync(path.join(root, '.agents', 'plugins', 'marketplace.json'), `${JSON.stringify(listing, null, 2)}\n`);
+      copyTree(packageRoot, path.join(root, entry.source.path));
+      return root;
+    };
     const identity = marketplaceRoot => {
       const listing = JSON.parse(fs.readFileSync(path.join(marketplaceRoot, '.agents', 'plugins', 'marketplace.json'), 'utf8'));
       const plugin = listing.plugins.find(candidate => candidate.name === entry.name);
@@ -164,7 +172,7 @@ try {
         treeHash: compat.treeHash(packageRoot),
       };
     };
-    assert.deepStrictEqual(identity(generatedRoot), identity(ROOT),
+    assert.deepStrictEqual(identity(resolvedRoot('generated', staged)), identity(resolvedRoot('tracked', TRACKED)),
       'a marketplace serving the generated package must present the same identity and bytes');
   });
 
@@ -219,6 +227,13 @@ try {
       assert.deepStrictEqual(treeDigest(upgraded), treeDigest(TRACKED),
         `${label}: AGY upgrade must replace the previous release exactly (no stale files)`);
     }
+  });
+
+  check('antigravity from a checkout installs a freshly staged package', () => {
+    const target = path.join(work, 'agy-checkout', 'harness-everything');
+    const installed = agySync(target, undefined);
+    assert.strictEqual(installed.status, 'synchronized', installed.error);
+    assert.deepStrictEqual(treeDigest(target), treeDigest(staged), 'checkout AGY install must equal a fresh staging');
   });
 
   check('npm tarball carries the complete generated package', () => {

@@ -267,8 +267,14 @@ assert.strictEqual(marketplace.name, 'harness-everything', 'marketplace should u
 assert.strictEqual(marketplace.interface?.displayName, 'Harness Everything');
 const marketEntry = marketplace.plugins.find(plugin => plugin.name === 'harness-everything');
 assert.ok(marketEntry, 'repo marketplace must expose harness-everything');
-assert.strictEqual(marketEntry.source.source, 'local');
-assert.strictEqual(marketEntry.source.path, './plugins/harness-everything');
+// #706 Phase 3: Codex installs the generated package from the distribution
+// branch that scripts/publish-host-plugin-dist.js keeps at the latest release.
+assert.deepStrictEqual(marketEntry.source, {
+  source: 'git-subdir',
+  url: `${PLUGIN_MANIFEST.repository}.git`,
+  path: './plugins/harness-everything',
+  ref: require('../scripts/publish-host-plugin-dist').DEFAULTS.branch,
+}, 'marketplace must install the generated package from the host-plugin distribution branch');
 assert.strictEqual(marketEntry.policy?.installation, 'AVAILABLE');
 assert.strictEqual(marketEntry.policy?.authentication, 'ON_INSTALL');
 assert.strictEqual(marketEntry.category, 'Developer Tools');
@@ -340,3 +346,6 @@ console.log(`OpenAI plugin package verified: ${skillNames.length} skills, public
 // covers it without editing package.json, which doc-governance treats as a
 // trust surface that needs an external reviewer.
 require('./host-distribution-parity.test.js');
+// #706 Phases 3 and 4: distribution branch publication and the tracked boundary.
+require('./host-plugin-dist.test.js');
+require('./host-distribution-tracked-boundary.test.js');

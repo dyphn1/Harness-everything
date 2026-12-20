@@ -19,6 +19,7 @@ npm test
 The reusable CI workflow runs the repository's deterministic gates across the supported operating-system matrix, with a separate Node 22 minimum-runtime lane. Before opening a PR, run the relevant local gates:
 
 ```bash
+npm run plugin:sync              # generate the untracked host package first (#706)
 npm test                         # self-regression
 npm run test:mutations           # focused mutation checks
 npm run test:mechanism           # hook/plugin mechanism checks

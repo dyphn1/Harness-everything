@@ -61,18 +61,19 @@ npm run test:plugin:submission
 
 ```mermaid
 flowchart LR
-    S[Canonical skills, hooks, runtime] --> G[plugin:sync]
-    M[Host manifests and hook registrations] --> G
-    G --> P[Tracked host plugin]
-    S --> T[Temporary source staging]
+    S["Canonical skills, hooks, runtime"] --> G["plugin:sync"]
+    M["Tracked host manifests and hook registrations"] --> G
+    G --> P["Local package (ignored by Git)"]
+    S --> T["scripts/stage-host-plugin.js"]
     M --> T
-    T --> A[Standalone host plugin artifact]
-    A --> V[File and content parity + local hook smoke]
-    P --> V
-    P --> I[Existing marketplace and installers]
+    T --> A["CI artifact + parity checks"]
+    P --> N["npm tarball (release prepare runs plugin:sync)"]
+    T --> D["host-plugin branch (release job)"]
+    D --> C["Codex marketplace (git-subdir)"]
+    T --> Y["Antigravity sync from a checkout"]
 ```
 
-Edit the canonical source and run `npm run plugin:sync`. The generated paths are marked for GitHub diff folding and excluded from default ripgrep searches. Use `rg --no-ignore` to inspect the generated runtime; the host-specific manifests and registrations remain searchable.
+The repository tracks only the host-specific manifests and hook registrations of `plugins/harness-everything/` (plus three `to-spec` copies that doc-governance pins; see below). Everything else in the package is generated. After cloning, and after editing canonical sources, run `npm run plugin:sync` to materialize the package in your checkout; Git ignores the generated paths, and default ripgrep searches skip them. Use `rg --no-ignore` to inspect the generated runtime.
 
 To produce the same hook-capable Codex/Antigravity package without reading its generated files or modifying the checkout, choose a new output directory outside the source tree whose parent already exists.
 
@@ -80,18 +81,18 @@ To produce the same hook-capable Codex/Antigravity package without reading its g
 node scripts/stage-host-plugin.js /tmp/harness-host-plugin
 ```
 
-The consistency job compares the staged package against the tracked package (all relative paths and LF-normalized content) and runs a SessionStart hook from the standalone output. Staging and `npm run plugin:sync` accept only regular files and directories: a symlink or special entry in a copied input or in the generated tree stops the run with a diagnostic naming its path, and no partial package is left behind. The parity check reports such entries instead of skipping them, so a link back into the source checkout cannot ship while file lists and hashes still match. The Ubuntu leg uploads `harness-host-plugin.tar.gz` with the package root and dotfiles preserved. This is a CI artifact bound to the tested commit. The release lifecycle still synchronizes the tracked package at the release version.
+The consistency job compares the staged package against the tracked package (all relative paths and LF-normalized content) and runs a SessionStart hook from the standalone output. Staging and `npm run plugin:sync` accept only regular files and directories: a symlink or special entry in a copied input or in the generated tree stops the run with a diagnostic naming its path, and no partial package is left behind. The parity check reports such entries instead of skipping them, so a link back into the source checkout cannot ship while file lists and hashes still match. The Ubuntu leg uploads `harness-host-plugin.tar.gz` with the package root and dotfiles preserved. This is a CI artifact bound to the tested commit. At release, the prepare step runs `npm run plugin:sync` so the npm tarball carries the package, and the release job publishes the package generated from the new tag to the `host-plugin` branch.
 
 ### Distribution consumers
 
-| Consumer | Current input | Migration dependency |
+| Consumer | Input after #706 | How it stays correct |
 | --- | --- | --- |
-| Claude Code | `.claude-plugin/marketplace.json` points at repository root; canonical skills and Claude hooks | Preserve canonical layout and install/update behavior |
-| Codex local and managed marketplace | `.agents/plugins/marketplace.json` points at `./plugins/harness-everything` | A Git-backed provider package or dedicated npm plugin distribution with equivalent marketplace install and refresh |
-| Antigravity | `scripts/plugin-sync.js` stages and atomically copies the packaged tree to its project/global plugin path | Source resolution, package completeness and upgrade parity |
-| npm | Canonical runtime and the packaged plugin in the published tarball | Generated package must be present in the published tarball or resolved by every installer |
-| Public OpenAI submission | `scripts/build-openai-submission.js` reads package skills and strips local hook capabilities | Reproduce the same Skills-only ZIP from a verified host artifact |
-| Codex compatibility hooks | `scripts/codex-hooks-compat.js` copies and hashes a complete package into the chosen Codex home | Reject incomplete packages and preserve current source selection, runtime identity and hook upgrades |
+| Claude Code | `.claude-plugin/marketplace.json` points at the repository root; canonical skills and Claude hooks | Unchanged; does not read `plugins/harness-everything/` |
+| Codex local and managed marketplace | `.agents/plugins/marketplace.json` on `main` is a `git-subdir` source: this repository, `ref: host-plugin`, `path: ./plugins/harness-everything` | The release job publishes the package generated from each release tag to `host-plugin`; the branch also carries a local marketplace for `--ref host-plugin` |
+| Antigravity | `scripts/plugin-sync.js` stages a fresh package from the canonical sources when run from a Git checkout, or uses the shipped package from the npm tarball | Completeness check before the atomic copy; fresh install and update parity tests |
+| npm | The tarball carries the canonical runtime and the generated package; `.npmignore` replaces `.gitignore` for npm | Release prepare runs `plugin:sync`; a test checks `.npmignore` equals `.gitignore` minus the generated block and that the tarball package equals a fresh staging |
+| Public OpenAI submission | `scripts/build-openai-submission.js` reads the package skills | Byte-identical bundle from a fresh staging |
+| Codex compatibility hooks | `scripts/codex-hooks-compat.js` copies a complete package (Codex cache, npm package or checkout) into the chosen Codex home | From a checkout, the untracked generated files count as released only if the checkout is clean and they equal a fresh staging; incomplete packages are refused |
 
 ### Baseline and migration evidence
 
@@ -112,7 +113,7 @@ A bounded paired `codex exec` token probe (`gpt-6-luna`, `model_reasoning_effort
 
 Across both pairs, total input tokens fell from 73,565 to 70,969 (-2,596; uncached 8,387 to 5,869, -2,518) and output tokens fell from 666 to 529 (-137). These results cover only that two-task read-only search-and-read probe over `hooks/` and `plugins/harness-everything/`; full end-to-end tasks and live-client installation/upgrade remain unmeasured (file-level install and upgrade parity is covered under Phase 2 below).
 
-Codex documents Git-backed package sources (`url` and `git-subdir`) and npm sources in [plugin packaging](https://developers.openai.com/plugins/build/plugins). A dedicated release distribution can eventually host the standalone artifact, but first validate fresh install and update from the existing marketplace identity on supported clients, including the managed workspace and AGY/compatibility installers. The CI artifact is the candidate for that experiment. A release download URL alone cannot satisfy the existing local marketplace entry, and repository-relative symlinks cannot satisfy the self-contained compatibility copy. Keep the current tracked generated tree until that parity is established.
+Codex documents Git-backed package sources (`url` and `git-subdir`) and npm sources in [plugin packaging](https://developers.openai.com/plugins/build/plugins). A dedicated release distribution can eventually host the standalone artifact, but first validate fresh install and update from the existing marketplace identity on supported clients, including the managed workspace and AGY/compatibility installers. The CI artifact is the candidate for that experiment. A release download URL alone cannot satisfy the existing local marketplace entry, and repository-relative symlinks cannot satisfy the self-contained compatibility copy. Codex's `npm` source has no subpath, so the package would need its own npm name; this repository uses `git-subdir` on a generated branch instead (see Phases 3 and 4 below).
 
 ### Install and upgrade parity (Phase 2)
 
@@ -128,7 +129,33 @@ Codex documents Git-backed package sources (`url` and `git-subdir`) and npm sour
 
 Every installing consumer now refuses an incomplete package before writing anything (`scripts/lib/host-package.js`): the three manifests and two hook registrations must exist, agree on name and version, the Codex manifest must point at `./skills/` and `./hooks/hooks.json`, at least one skill must have `SKILL.md`, every hook script referenced by either registration must exist inside the package, and no symlink or special entry may be present. Staging, Codex compatibility hooks and AGY sync (which takes an optional `agySourcePackage`) apply it; the test removes one referenced hook script and checks that each consumer refuses it and leaves an existing install untouched.
 
-Not covered: live `codex plugin` and `agy` CLI install and refresh, the managed ChatGPT workspace import, and Claude Code, which installs from the repository root and does not read this package. Phases 3 (switch each consumer to the generated distribution) and 4 (remove the redundant tracked copies, with CI still generating the package and preventing drift) remain open in #706.
+Not covered: live `codex plugin` and `agy` CLI install and refresh, the managed ChatGPT workspace import, and Claude Code, which installs from the repository root and does not read this package. Phases 3 and 4 are below.
+
+
+### Distribution branch and tracked boundary (Phases 3 and 4)
+
+**Phase 3: consumers use the generated package.** `scripts/publish-host-plugin-dist.js` stages the latest `v*` release tag in a temporary worktree with that tag's own `scripts/stage-host-plugin.js` and commits the result to the `host-plugin` branch: `plugins/harness-everything/` (the package), `.agents/plugins/marketplace.json` (local source) and a README. It only fast-forwards, never moves the branch to an older version, and does nothing when the tree is unchanged, so the release job runs it after every `semantic-release` run and a rerun repairs a missed release. `ci/host-plugin-dist.test.js` checks bootstrap, dry run, idempotent rerun, fast-forward and the no-downgrade rule against a fixture repository and a bare remote. The Codex marketplace on `main` now points at that branch; Antigravity and the compatibility hooks use generated packages as described in the table above.
+
+**Phase 4: generated files are not tracked.** `.gitignore` keeps the generated package out of Git; `ci/host-distribution-tracked-boundary.test.js` (run by `npm run test:plugin:openai`) fails if any other path under `plugins/harness-everything/` is tracked, if the tracked files differ from what `plugin:sync` writes, if `.npmignore` drifts from `.gitignore`, or if a release asset could commit a generated path (`.releaserc.json` no longer lists the package `skills`, `hooks` or `rules`, and `*/**/SKILL.md` excludes the package). Every CI job that reads the package runs `npm run plugin:sync` first, and the consistency job still stages and uploads the complete package.
+
+Three files stay tracked although they are generated: `skills/to-spec/scripts/doc-check.js`, `doc-lifecycle.js` and `project-docs-resolver.js` under the package. `scripts/doc-governance-guard.js` lists them as trust surface, so removing them turns the doc-governance check into `REVIEW_REQUIRED` until an external reviewer approves; they can be dropped in a follow-up that does that review.
+
+| Measure (`ca812ef5`, the first #707 commit, to this PR) | Before | After |
+| --- | ---: | ---: |
+| Tracked files under `plugins/harness-everything/` | 345 | 8 |
+| Tracked bytes under `plugins/harness-everything/` | 2,526,294 | 232,800 |
+| Tracked files in the repository | 2,499 | 2,169 |
+| npm tarball file list (`npm pack --dry-run`, generated package present) | 2,450 files | 2,450 files, identical paths |
+
+These are working-tree and diff counts: Git already shared the identical blobs, so the object store shrinks little. The search and token-probe figures above measure `.ignore` filtering, not this removal.
+
+**Checks that need live clients.** These were not run in CI and need a person on a machine with the clients, after the first release that includes this change has published the `host-plugin` branch:
+
+1. `codex plugin marketplace upgrade harness-everything`, then install or refresh `harness-everything`, and confirm `~/.codex/plugins/cache/harness-everything/harness-everything/<version>/` holds the release version and that a session start prints the Cognitive OS context.
+2. On a machine with the plugin installed from the old local source, run the same upgrade and confirm the plugin keeps its identity and settings.
+3. `node scripts/plugin-sync.js --host agy` from a checkout and from the npm package, and confirm Antigravity loads the hooks.
+4. `node scripts/codex-hooks-compat.js install` from a clean checkout after `npm run plugin:sync`, then `status`.
+5. Re-import the managed ChatGPT workspace plugin if one is in use.
 
 ## Managed ChatGPT workspace import
 
