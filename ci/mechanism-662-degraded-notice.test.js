@@ -152,7 +152,8 @@ test('troubleshooting table covers every runtime-unavailable reason', () => {
   const readme = fs.readFileSync(path.join(ROOT, FIX_DOC), 'utf8');
   const start = readme.indexOf('### Troubleshooting: Harness runtime unavailable');
   assert.ok(start >= 0, `${FIX_DOC} has the troubleshooting section`);
-  const section = readme.slice(start, readme.indexOf('\n## ', start));
+  const end = readme.indexOf('\n## ', start);
+  const section = readme.slice(start, end === -1 ? readme.length : end);
   const literals = [...new Set([...source.matchAll(/"((?:runtime|spawn)-[a-z-]+)"/g)].map(m => m[1]))];
   assert.ok(literals.length >= 10, 'reason literals are found in the entry');
   for (const reason of literals) {

@@ -191,7 +191,7 @@ flowchart LR
 |---|---|
 | stderr of the OpenCode process (the `opencode serve` terminal, or `opencode run` when it runs without a server) | `[Harness] OpenCode router-unavailable (<reason>; count=<n>)` once per affected prompt; `count` is per reason |
 | Model context, once per session | `Harness runtime unavailable (<reason>). Restore it using opencode-plugin/README.md → Installation.` The model may not repeat it to you |
-| Harness state | When the runtime cannot be resolved, no Harness state is written |
+| Harness state | No routing, workflow, observation or ledger state is written for that prompt. The built-in edit and verification tracking still writes `edit-state.json` and `compliance.json` for the session |
 
 Reasons and what to check:
 
