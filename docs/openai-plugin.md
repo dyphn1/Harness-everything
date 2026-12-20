@@ -154,7 +154,7 @@ These are working-tree and diff counts: Git already shared the identical blobs, 
 1. `codex plugin marketplace upgrade harness-everything`, then install or refresh `harness-everything`, and confirm `~/.codex/plugins/cache/harness-everything/harness-everything/<version>/` holds the release version and that a session start prints the Cognitive OS context.
 2. On a machine with the plugin installed from the old local source, run the same upgrade and confirm the plugin keeps its identity and settings.
 3. `node scripts/plugin-sync.js --host agy` from a checkout and from the npm package, and confirm Antigravity loads the hooks.
-4. `node scripts/codex-hooks-compat.js install` from a clean checkout after `npm run plugin:sync`, then `status`.
+4. `npm run codex:hooks -- install` (the checkout form of `harness codex-hooks install`) from a clean checkout after `npm run plugin:sync`, then `npm run codex:hooks -- status`.
 5. Re-import the managed ChatGPT workspace plugin if one is in use.
 
 ## Managed ChatGPT workspace import

@@ -118,7 +118,8 @@ function runNpmPack() {
   const result = process.env.npm_execpath && /\.c?js$/.test(process.env.npm_execpath)
     ? spawnSync(process.execPath, [process.env.npm_execpath, ...args], options)
     : spawnSync('npm', args, { ...options, shell: process.platform === 'win32' });
-  assert.strictEqual(result.status, 0, `npm pack --dry-run failed: ${result.stderr || (result.error && result.error.message)}`);
+  const hint = /husky: not found|Cannot find module/.test(result.stderr || '') ? ' (dev dependencies missing: run `npm ci` first)' : '';
+  assert.strictEqual(result.status, 0, `npm pack --dry-run failed${hint}: ${result.stderr || (result.error && result.error.message)}`);
   const start = result.stdout.indexOf('[');
   return JSON.parse(result.stdout.slice(start));
 }

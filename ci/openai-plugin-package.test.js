@@ -18,6 +18,19 @@ const EXPECTED_SKILLS = [
   'to-spec', 'to-tickets', 'todo-driven-workflow', 'using-git-worktrees',
   'verification-loop', 'verify-before-claim', 'zoom-out',
 ];
+// #706: the package is generated, not tracked. Say so plainly instead of
+// failing later with a file-list diff.
+{
+  const { assertCompleteHostPackage } = require('../scripts/lib/host-package');
+  try {
+    assertCompleteHostPackage(PLUGIN);
+  } catch (error) {
+    if (error.code !== 'ERR_INCOMPLETE_HOST_PACKAGE') throw error;
+    console.error('plugins/harness-everything is generated and not tracked: run `npm run plugin:sync` first (and `npm ci` on a fresh clone).');
+    console.error(error.message);
+    process.exit(1);
+  }
+}
 const SOURCE_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
 const PLUGIN_MANIFEST = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.codex-plugin', 'plugin.json'), 'utf8'));
 const PORTABLE_MANIFEST = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));

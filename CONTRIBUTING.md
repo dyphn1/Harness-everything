@@ -10,16 +10,19 @@ Harness supports **Node.js 22 or newer**. Node.js **24** is the primary developm
 git clone https://github.com/dyphn1/Harness-everything.git
 cd Harness-everything
 nvm use                  # uses Node 24 from .nvmrc when nvm is available
-npm ci
+npm ci                   # dev dependencies (husky, js-yaml, ...) many checks need
+npm run plugin:sync      # generate the untracked host package (#706); rerun after editing canonical sources
 npm test
 ```
+
+`npm run plugin:sync` generates `plugins/harness-everything/` inside the checkout. It is different from `npm run plugin:hosts` (`scripts/plugin-sync.js`), which installs the plugin into Claude Code, Codex or Antigravity. `npm test` (self-regression) takes roughly 10 to 20 minutes; `npm run test:plugin:openai` a few minutes.
 
 ## Quality Gates
 
 The reusable CI workflow runs the repository's deterministic gates across the supported operating-system matrix, with a separate Node 22 minimum-runtime lane. Before opening a PR, run the relevant local gates:
 
 ```bash
-npm run plugin:sync              # generate the untracked host package first (#706)
+npm run plugin:sync              # regenerate the untracked host package first (#706)
 npm test                         # self-regression
 npm run test:mutations           # focused mutation checks
 npm run test:mechanism           # hook/plugin mechanism checks
@@ -39,7 +42,7 @@ When runtime or workflow configuration changes, run `npm run docs:sync` and comm
 
 ## Skill Contributions
 
-Each skill lives in its own top-level directory with a `SKILL.md`. See [AGENTS.md](AGENTS.md) for full rules, but the non-negotiables:
+Each canonical skill lives in `skills/<family>/<id>/` with a `SKILL.md` (for example `skills/learning/zoom-out/SKILL.md`); the copies under `plugins/harness-everything/skills/` are generated. See [AGENTS.md](AGENTS.md) for full rules, but the non-negotiables:
 
 - SKILL.md <= 500 tokens
 - Must have `## USE FOR:` and `## DO NOT USE FOR:` sections
