@@ -58,9 +58,10 @@ if (inside.status !== 0 || inside.stdout.trim() !== 'true') {
     assert.strictEqual(result.status, 1, `${file} must not be ignored (tracked)`);
   }
 
-  // Tracked package files must match what plugin:sync writes (CI runs it first).
-  const drift = git(['diff', '--name-status', '--', PACKAGE]);
-  assert.strictEqual(drift.stdout.trim(), '', `tracked host package files drifted from plugin:sync:\n${drift.stdout}`);
+  // No working-tree check here: the release prepare step bumps the tracked
+  // manifest versions before it commits them. Generated content (the to-spec
+  // copies included) is compared with a fresh staging by
+  // ci/host-distribution-parity.test.js.
 }
 
 // npm reads .npmignore instead of .gitignore: identical except for the block
