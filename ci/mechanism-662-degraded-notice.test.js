@@ -144,3 +144,25 @@ test('healthy source and flat runtime controls stay quiet', async t => {
     }
   });
 });
+
+// #668: every reason the plugin can report has a row in the README
+// troubleshooting table, so a server-log warning leads to a fix.
+test('troubleshooting table covers every runtime-unavailable reason', () => {
+  const source = fs.readFileSync(ENTRY, 'utf8');
+  const readme = fs.readFileSync(path.join(ROOT, FIX_DOC), 'utf8');
+  const start = readme.indexOf('### Troubleshooting: Harness runtime unavailable');
+  assert.ok(start >= 0, `${FIX_DOC} has the troubleshooting section`);
+  const section = readme.slice(start, readme.indexOf('\n## ', start));
+  const literals = [...new Set([...source.matchAll(/"((?:runtime|spawn)-[a-z-]+)"/g)].map(m => m[1]))];
+  assert.ok(literals.length >= 10, 'reason literals are found in the entry');
+  for (const reason of literals) {
+    assert.ok(section.includes(`\`${reason}\``), `troubleshooting lists ${reason}`);
+  }
+  const families = [...source.matchAll(/`((?:runtime|spawn)-[a-z-]*)\$\{[^}]+\}([a-z-]*)`/g)]
+    .map(m => `${m[1]}<part>${m[2]}`);
+  assert.ok(families.length > 0, 'templated reason families are found in the entry');
+  for (const family of new Set(families)) {
+    assert.ok(section.includes(`\`${family}\``), `troubleshooting lists ${family}`);
+  }
+  assert.ok(section.includes('[Harness] OpenCode router-unavailable ('), 'section quotes the stderr warning');
+});

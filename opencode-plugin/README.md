@@ -173,6 +173,44 @@ unverified. The command-replay mechanism test executes both recipes in isolated
 config and project directories and checks that the copied plugin resolves its
 flat bundle; this does not establish live-host installation support.
 
+### Troubleshooting: Harness runtime unavailable
+
+When the runtime cannot be resolved or the router cannot run, OpenCode keeps
+admitting prompts and Harness steps aside. The only signs are on the server
+side, so a user who reads just the client transcript sees nothing:
+
+```mermaid
+flowchart LR
+  P["Prompt"] --> R{"Runtime resolves<br/>and router runs?"}
+  R -- yes --> OK["Routing context injected"]
+  R -- no --> W["stderr warning on the<br/>process running OpenCode"]
+  R -- no --> N["One notice per session<br/>in model context only"]
+```
+
+| Where | What appears |
+|---|---|
+| stderr of the OpenCode process (the `opencode serve` terminal, or `opencode run` when it runs without a server) | `[Harness] OpenCode router-unavailable (<reason>; count=<n>)` once per affected prompt; `count` is per reason |
+| Model context, once per session | `Harness runtime unavailable (<reason>). Restore it using opencode-plugin/README.md → Installation.` The model may not repeat it to you |
+| Harness state | When the runtime cannot be resolved, no Harness state is written |
+
+Reasons and what to check:
+
+| Reason | Meaning | Check |
+|---|---|---|
+| `runtime-location-unsupported` | The entry is neither `plugins/harness-enforcement.js` nor `opencode-plugin/index.mjs` in a checkout | Install the entry under a `plugins/` directory, named `.js` |
+| `runtime-missing` | No `harness-everything/` bundle beside `plugins/`, or it is not a Harness bundle | Copy the bundle (both `cp` lines of the recipe) |
+| `runtime-invalid` | The bundle is not the expected layout, for example a source checkout copied as the flat bundle, or mixed markers | Remove `harness-everything/` and copy it again from `plugins/harness-everything/` |
+| `runtime-incomplete-<part>` | A runtime directory or required file is missing, for example `runtime-incomplete-hookScripts` when `hooks/` was removed | Copy the whole bundle again, including hidden files (`cp -R …/.`) |
+| `runtime-invalid-<part>-boundary`, `runtime-invalid-link-boundary` | A link points outside the bundle | Replace links that leave `harness-everything/` with real copies |
+| `runtime-invalid-broken-link`, `runtime-invalid-link-cycle`, `runtime-invalid-link-target` | A link inside a runtime tree is broken, cyclic, or not a file or directory | Fix or remove the link, or copy the bundle again |
+| `runtime-resolver-missing`, `runtime-resolver-unloadable`, `runtime-resolver-invalid`, `runtime-invalid-resolver-boundary` | `scripts/lib/skill-root.js` in the bundle is missing, cannot load, or leaves the bundle | Copy the bundle again from the same checkout as the entry |
+| `spawn-failed` | The router process could not start | Check `node --version` in the environment that launches OpenCode |
+| `runtime-failed` | The router started but exited non-zero or its input pipe failed | Run `echo '{"prompt":"test"}' \| node <bundle>/skills/harness-everything/scripts/kernel-router.js` by hand: a healthy router prints `[Tier Routing Pre-check]` and exits 0 |
+
+To restore: rerun the global or project recipe above with the same
+`HARNESS_SOURCE`, then restart OpenCode. A healthy prompt prints no
+`router-unavailable` line.
+
 ## Manual verification CLI
 
 **File:** `hooks/verify.js` - a standalone "run available npm scripts" command:
