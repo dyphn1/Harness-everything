@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dyphn1/Harness-everything/harness-everything/schemas/router-workflow-plan.schema.json",
+  "title": "Harness Router Workflow Plan",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "routingStatus",
+    "tier",
+    "strategy",
+    "strategySelection",
+    "patterns",
+    "requiredInvariants",
+    "suggestedSkills",
+    "knowledgeSignals",
+    "actionGate",
+    "limits",
+    "parallelism",
+    "workspace",
+    "memory",
+    "verification",
+    "ensemble",
+    "profileSelection",
+    "fallback",
+    "reasonCodes"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "routingStatus": { "enum": ["ok", "degraded"] },
+    "tier": { "enum": ["tier1", "tier2", "tier3", "unclassified"] },
+    "strategy": {
+      "enum": ["direct-single", "iterative-single", "fable-staged", "fable-parallel", "fable-multi-agent-workspace", null]
+    },
+    "strategySelection": { "enum": ["shadow", "selected", "deferred"] },
+    "patterns": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "requiredInvariants": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "suggestedSkills": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "knowledgeSignals": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" }, "uniqueItems": true },
+    "actionGate": {
+      "type": "object",
+      "required": ["required", "reasonCodes", "approver", "disposition"],
+      "additionalProperties": false,
+      "properties": {
+        "required": { "type": "boolean" },
+        "reasonCodes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "approver": { "enum": ["rule-or-human", null] },
+        "disposition": { "enum": ["executed", "rejected", "pending-approval", null] }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "required": ["maxIterations", "maxRevisionRounds", "maxReplans", "maxWorkers"],
+      "additionalProperties": false,
+      "properties": {
+        "maxIterations": { "type": ["integer", "null"], "minimum": 1 },
+        "maxRevisionRounds": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "maxReplans": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "maxWorkers": { "type": "integer", "minimum": 1, "maximum": 4 }
+      }
+    },
+    "parallelism": {
+      "type": "object",
+      "required": ["allowed", "requires", "reasonCodes"],
+      "additionalProperties": false,
+      "properties": {
+        "allowed": { "type": ["boolean", "null"] },
+        "requires": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "reasonCodes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "required": ["required", "reasonCodes"],
+      "additionalProperties": false,
+      "properties": {
+        "required": { "type": ["boolean", "null"] },
+        "reasonCodes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "required": ["read", "scope", "write"],
+      "additionalProperties": false,
+      "properties": {
+        "read": { "enum": ["workspace-index", "none", null] },
+        "scope": { "enum": ["task-relevant-only"] },
+        "write": { "enum": ["none", "propose", "persist-via-self-evolve"] }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": ["mode", "independent"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["verify-before-claim", "objective", "cold-verifier"] },
+        "independent": { "type": ["boolean", "null"] }
+      }
+    },
+    "ensemble": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["maxCandidates", "diversity", "synthesis", "verifier", "reasonCodes"],
+          "additionalProperties": false,
+          "properties": {
+            "maxCandidates": { "type": "integer", "minimum": 2, "maximum": 4 },
+            "diversity": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "enum": ["model", "prompt", "evidence"] }
+            },
+            "synthesis": { "const": "preserve-disagreement" },
+            "verifier": { "const": "independent" },
+            "reasonCodes": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
+    },
+    "profileSelection": {
+      "type": "object",
+      "required": ["requested", "alias", "policy"],
+      "additionalProperties": false,
+      "properties": {
+        "requested": { "enum": ["mechanical", "reasoning", "orchestrator", null] },
+        "alias": { "enum": ["mechanical", "reasoning", "orchestrator", "haiku", "sonnet", "sonnect", "opus", null] },
+        "policy": { "enum": ["behavior-profile-with-advisory-runtime-floor"] }
+      }
+    },
+    "fallback": {
+      "type": "object",
+      "required": ["onMissingSubagents", "disposition", "mode", "reasonCodes"],
+      "additionalProperties": false,
+      "properties": {
+        "onMissingSubagents": { "enum": ["visible-inline-or-stop"] },
+        "disposition": { "enum": ["none", "reduced", "blocked"] },
+        "mode": { "enum": ["none", "inline", "serialized", "blocked"] },
+        "reasonCodes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "reasonCodes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    }
+  },
+  "additionalProperties": false
+}

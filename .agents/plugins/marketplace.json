@@ -1,0 +1,20 @@
+{
+  "name": "harness-everything",
+  "interface": {
+    "displayName": "Harness Everything"
+  },
+  "plugins": [
+    {
+      "name": "harness-everything",
+      "source": {
+        "source": "local",
+        "path": "./plugins/harness-everything"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

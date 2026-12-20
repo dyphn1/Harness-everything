@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "providers": [
+    {
+      "slot": "stage.deriveDefaults",
+      "ownerSkill": "harness-everything",
+      "entry": "scripts/providers/stage-defaults.js",
+      "contractVersion": 1
+    },
+    {
+      "slot": "stage.writeSet.compare",
+      "ownerSkill": "harness-everything",
+      "entry": "scripts/providers/check-packet-write-set.js",
+      "contractVersion": 1
+    }
+  ]
+}
