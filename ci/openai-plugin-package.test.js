@@ -33,8 +33,12 @@ function sha256(file) {
 function filesUnder(root, base = root, out = []) {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const full = path.join(root, entry.name);
+    const relative = path.relative(base, full).replace(/\\/g, '/');
     if (entry.isDirectory()) filesUnder(full, base, out);
-    else if (entry.isFile()) out.push(path.relative(base, full).replace(/\\/g, '/'));
+    else if (entry.isFile()) out.push(relative);
+    // Parity must not silently omit links or special entries: they would ship
+    // in a package while regular-file lists and hashes still match.
+    else throw new Error(`unsupported non-regular entry in package parity tree: ${relative}`);
   }
   return out.sort();
 }
@@ -75,6 +79,64 @@ try {
   assertTreesEqual(PLUGIN, staged, 'existing staged host plugin');
 } finally {
   fs.rmSync(stageFixture, { recursive: true, force: true });
+}
+
+// #707 review P2: staging and plugin sync fail closed on symlinks instead of
+// shipping a link back into the originating checkout, and the parity walker
+// reports unsupported entries rather than skipping them.
+const linkFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-host-plugin-link-'));
+try {
+  const probeTarget = path.join(linkFixture, 'probe-target');
+  fs.writeFileSync(probeTarget, 'probe\n');
+  let symlinksSupported = true;
+  try {
+    fs.symlinkSync('probe-target', path.join(linkFixture, 'probe-link'), 'file');
+  } catch (error) {
+    if (!['EPERM', 'EACCES', 'ENOSYS', 'EINVAL'].includes(error.code)) throw error;
+    symlinksSupported = false;
+  }
+  if (!symlinksSupported) {
+    console.log('SKIP symlink staging fixture: this platform/user cannot create symlinks');
+  } else {
+    const parityTree = path.join(linkFixture, 'parity');
+    fs.mkdirSync(path.join(parityTree, 'nested'), { recursive: true });
+    fs.writeFileSync(path.join(parityTree, 'nested', 'ordinary.js'), 'module.exports = 1;\n');
+    fs.symlinkSync('ordinary.js', path.join(parityTree, 'nested', 'alias.js'), 'file');
+    assert.throws(() => filesUnder(parityTree), /unsupported non-regular entry in package parity tree: nested\/alias\.js/,
+      'parity walker must report symlinks instead of omitting them');
+
+    // Isolated copy of the staging inputs plus the two staging scripts.
+    const source = path.join(linkFixture, 'source');
+    const STAGE_INPUTS = [
+      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js', 'scripts/installer.js',
+      'scripts/stage-host-plugin.js', 'scripts/sync-openai-plugin.js', 'contract-integrity',
+      '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', 'plugins/harness-everything',
+    ];
+    for (const input of STAGE_INPUTS) {
+      fs.mkdirSync(path.dirname(path.join(source, input)), { recursive: true });
+      fs.cpSync(path.join(ROOT, input), path.join(source, input), {
+        recursive: true, filter: file => !/^__pycache__$|\.py[co]$/.test(path.basename(file)),
+      });
+    }
+    const ordinary = fs.readdirSync(path.join(source, 'hooks', 'scripts')).find(name => name.endsWith('.js'));
+    fs.symlinkSync(ordinary, path.join(source, 'hooks', 'scripts', 'alias.js'), 'file');
+
+    const output = path.join(linkFixture, 'out');
+    const staged = spawnSync(process.execPath, [path.join(source, 'scripts', 'stage-host-plugin.js'), output], { encoding: 'utf8' });
+    assert.notStrictEqual(staged.status, 0, 'staging must fail when a copied input contains a symlink');
+    assert.match(staged.stderr, /Unsupported symlink in distribution tree: hooks\/scripts\/alias\.js/,
+      `staging diagnostic must name the symlink path; got: ${staged.stderr}`);
+    assert.ok(!fs.existsSync(output), 'failed staging must not leave a partial package');
+
+    const synced = spawnSync(process.execPath, [path.join(source, 'scripts', 'sync-openai-plugin.js'), '--root', source], { encoding: 'utf8' });
+    assert.notStrictEqual(synced.status, 0, 'plugin sync must fail when a synced source contains a symlink');
+    assert.match(synced.stderr, /Unsupported symlink in distribution tree: hooks\/scripts\/alias\.js/,
+      `plugin sync diagnostic must name the symlink path; got: ${synced.stderr}`);
+    assert.ok(!fs.existsSync(path.join(source, 'plugins', 'harness-everything', 'hooks', 'scripts', 'alias.js')),
+      'plugin sync must not copy the symlink into the package tree');
+  }
+} finally {
+  fs.rmSync(linkFixture, { recursive: true, force: true });
 }
 
 const sessionFixture = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'harness-openai-session-start-'));

@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { isPackagingNoise } = require('./lib/packaging-noise');
+const { assertRegularTree } = require('./lib/regular-tree');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = 'plugins/harness-everything';
@@ -26,6 +27,11 @@ function stage(output) {
     throw new Error('Output must be outside the source checkout');
   }
 
+  const fromRoot = full => path.relative(ROOT, full).replace(/\\/g, '/');
+  for (const input of INPUTS) {
+    assertRegularTree(path.join(ROOT, input), { skip: isPackagingNoise, label: fromRoot });
+  }
+
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-host-plugin-'));
   try {
     for (const input of INPUTS) {
@@ -36,9 +42,11 @@ function stage(output) {
       });
     }
     execFileSync(process.execPath, [path.join(ROOT, 'scripts/sync-openai-plugin.js'), '--root', scratch], { stdio: 'inherit' });
+    assertRegularTree(path.join(scratch, PLUGIN), { label: full => path.relative(scratch, full).replace(/\\/g, '/') });
     fs.mkdirSync(destination);
     try {
       fs.cpSync(path.join(scratch, PLUGIN), destination, { recursive: true });
+      assertRegularTree(destination);
     } catch (error) {
       fs.rmSync(destination, { recursive: true, force: true });
       throw error;
