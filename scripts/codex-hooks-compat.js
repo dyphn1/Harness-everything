@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { assertCompleteHostPackage } = require('./lib/host-package');
 
 const PACKAGE_ROOT = path.resolve(__dirname, '..');
 const SOURCE_PLUGIN_ROOT = path.join(PACKAGE_ROOT, 'plugins', 'harness-everything');
@@ -566,6 +567,9 @@ function collectRuntimes(paths, keep) {
 function install(options = {}) {
   const codexHome = path.resolve(options.codexHome || defaultCodexHome(options.env));
   const sourcePluginRoot = path.resolve(options.sourcePluginRoot || SOURCE_PLUGIN_ROOT);
+  // Refuse an incomplete package (missing manifest, registration or referenced
+  // hook script, or a link) before any runtime or hooks file is written (#706).
+  assertCompleteHostPackage(sourcePluginRoot);
   const include = releasedSourceFiles(sourcePluginRoot, options.allowUnreleasedSource);
   const packageVersion = sourcePluginVersion(sourcePluginRoot);
   const sourceHash = treeHash(sourcePluginRoot, include);

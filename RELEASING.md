@@ -42,7 +42,7 @@ A push to `main` runs the full reusable CI gate and then semantic-release. A man
 8. Update `CHANGELOG.md` and create `chore(release): X.Y.Z [skip ci]`.
 9. Create tag `vX.Y.Z`, publish npm with provenance (including the generated SBOM), create the GitHub Release with the SBOM attached, and retain the same file as an Actions artifact.
 
-The reusable CI gate also generates and uploads a self-contained host plugin at the tested commit, using `scripts/stage-host-plugin.js`. The [distribution migration evidence](docs/openai-plugin.md#generated-host-distribution-706) records its parity check and the remaining marketplace/install-upgrade work before changing the release distribution boundary.
+The reusable CI gate also generates and uploads a self-contained host plugin at the tested commit, using `scripts/stage-host-plugin.js`. The [distribution migration evidence](docs/openai-plugin.md#generated-host-distribution-706) records its parity checks, including fresh-install and upgrade parity through each consumer, and the remaining consumer switch and tracked-copy removal before changing the release distribution boundary.
 
 The SBOM is generated from the release `package.json`/`package-lock.json` as CycloneDX 1.7, the current 1.x format, to satisfy consumers and regulatory baselines requiring CycloneDX 1.6 or later. It is intentionally not committed to Git. The release publishes `sbom.cdx.json` in the npm tarball and as a GitHub Release asset, while the workflow also retains it as an Actions artifact.
 

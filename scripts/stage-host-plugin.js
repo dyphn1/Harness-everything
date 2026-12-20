@@ -7,6 +7,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { isPackagingNoise } = require('./lib/packaging-noise');
 const { assertRegularTree } = require('./lib/regular-tree');
+const { assertCompleteHostPackage } = require('./lib/host-package');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = 'plugins/harness-everything';
@@ -43,6 +44,7 @@ function stage(output) {
     }
     execFileSync(process.execPath, [path.join(ROOT, 'scripts/sync-openai-plugin.js'), '--root', scratch], { stdio: 'inherit' });
     assertRegularTree(path.join(scratch, PLUGIN), { label: full => path.relative(scratch, full).replace(/\\/g, '/') });
+    assertCompleteHostPackage(path.join(scratch, PLUGIN));
     fs.mkdirSync(destination);
     try {
       fs.cpSync(path.join(scratch, PLUGIN), destination, { recursive: true });

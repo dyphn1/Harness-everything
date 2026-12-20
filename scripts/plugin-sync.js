@@ -14,6 +14,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { assertCompleteHostPackage } = require('./lib/host-package');
 
 const DEFAULTS = Object.freeze({
   marketplace: 'harness-everything',
@@ -651,12 +652,15 @@ function syncAgy(context) {
     return { host: 'agy', status: 'dry-run', action, target: effectiveTarget };
   }
 
-  const sourcePackage = path.resolve(__dirname, '..', 'plugins', context.plugin);
+  // agySourcePackage lets a verified generated distribution (#706) replace the
+  // tracked package; either way the source must be a complete host package.
+  const sourcePackage = path.resolve(context.agySourcePackage || path.join(__dirname, '..', 'plugins', context.plugin));
   const targetParent = path.dirname(effectiveTarget);
   const stagingDir = `${effectiveTarget}.${process.pid}.${Date.now()}.tmp`;
   const backupDir = `${effectiveTarget}.${process.pid}.${Date.now()}.bak`;
 
   try {
+    assertCompleteHostPackage(sourcePackage, { name: context.plugin });
     fs.mkdirSync(targetParent, { recursive: true });
     fs.cpSync(sourcePackage, stagingDir, { recursive: true });
 
