@@ -18,6 +18,19 @@ const EXPECTED_SKILLS = [
   'to-spec', 'to-tickets', 'todo-driven-workflow', 'using-git-worktrees',
   'verification-loop', 'verify-before-claim', 'zoom-out',
 ];
+// #706: the package is generated, not tracked. Say so plainly instead of
+// failing later with a file-list diff.
+{
+  const { assertCompleteHostPackage } = require('../scripts/lib/host-package');
+  try {
+    assertCompleteHostPackage(PLUGIN);
+  } catch (error) {
+    if (error.code !== 'ERR_INCOMPLETE_HOST_PACKAGE') throw error;
+    console.error('plugins/harness-everything is generated and not tracked: run `npm run plugin:sync` first (and `npm ci` on a fresh clone).');
+    console.error(error.message);
+    process.exit(1);
+  }
+}
 const SOURCE_MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
 const PLUGIN_MANIFEST = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.codex-plugin', 'plugin.json'), 'utf8'));
 const PORTABLE_MANIFEST = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'plugin.json'), 'utf8'));
@@ -33,8 +46,12 @@ function sha256(file) {
 function filesUnder(root, base = root, out = []) {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const full = path.join(root, entry.name);
+    const relative = path.relative(base, full).replace(/\\/g, '/');
     if (entry.isDirectory()) filesUnder(full, base, out);
-    else if (entry.isFile()) out.push(path.relative(base, full).replace(/\\/g, '/'));
+    else if (entry.isFile()) out.push(relative);
+    // Parity must not silently omit links or special entries: they would ship
+    // in a package while regular-file lists and hashes still match.
+    else throw new Error(`unsupported non-regular entry in package parity tree: ${relative}`);
   }
   return out.sort();
 }
@@ -51,6 +68,88 @@ function assertTreesEqual(source, packaged, name) {
       `${name}/${relative}: packaged content drifted from canonical source`
     );
   }
+}
+
+const stageFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-host-plugin-stage-'));
+try {
+  const staged = path.join(stageFixture, 'plugin');
+  const stageArgs = [path.join(ROOT, 'scripts', 'stage-host-plugin.js'), staged];
+  const result = spawnSync(process.execPath, stageArgs, { encoding: 'utf8' });
+  assert.strictEqual(result.status, 0, result.stderr);
+  assertTreesEqual(PLUGIN, staged, 'standalone generated host plugin');
+
+  const session = spawnSync(process.execPath, [path.join(staged, 'hooks', 'session-start.js')], {
+    cwd: stageFixture,
+    input: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'staged-plugin', cwd: stageFixture, source: 'startup' }),
+    encoding: 'utf8',
+    env: { ...process.env, HARNESS_STATE_HOME: path.join(stageFixture, 'state') },
+  });
+  assert.strictEqual(session.status, 0, session.stderr);
+  assert.match(JSON.parse(session.stdout).hookSpecificOutput.additionalContext, /Cognitive OS policy is active/);
+
+  const occupied = spawnSync(process.execPath, stageArgs, { encoding: 'utf8' });
+  assert.notStrictEqual(occupied.status, 0, 'staging must refuse an existing destination');
+  assertTreesEqual(PLUGIN, staged, 'existing staged host plugin');
+} finally {
+  fs.rmSync(stageFixture, { recursive: true, force: true });
+}
+
+// #707 review P2: staging and plugin sync fail closed on symlinks instead of
+// shipping a link back into the originating checkout, and the parity walker
+// reports unsupported entries rather than skipping them.
+const linkFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-host-plugin-link-'));
+try {
+  const probeTarget = path.join(linkFixture, 'probe-target');
+  fs.writeFileSync(probeTarget, 'probe\n');
+  let symlinksSupported = true;
+  try {
+    fs.symlinkSync('probe-target', path.join(linkFixture, 'probe-link'), 'file');
+  } catch (error) {
+    if (!['EPERM', 'EACCES', 'ENOSYS', 'EINVAL'].includes(error.code)) throw error;
+    symlinksSupported = false;
+  }
+  if (!symlinksSupported) {
+    console.log('SKIP symlink staging fixture: this platform/user cannot create symlinks');
+  } else {
+    const parityTree = path.join(linkFixture, 'parity');
+    fs.mkdirSync(path.join(parityTree, 'nested'), { recursive: true });
+    fs.writeFileSync(path.join(parityTree, 'nested', 'ordinary.js'), 'module.exports = 1;\n');
+    fs.symlinkSync('ordinary.js', path.join(parityTree, 'nested', 'alias.js'), 'file');
+    assert.throws(() => filesUnder(parityTree), /unsupported non-regular entry in package parity tree: nested\/alias\.js/,
+      'parity walker must report symlinks instead of omitting them');
+
+    // Isolated copy of the staging inputs plus the two staging scripts.
+    const source = path.join(linkFixture, 'source');
+    const STAGE_INPUTS = [
+      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js', 'scripts/installer.js',
+      'scripts/stage-host-plugin.js', 'scripts/sync-openai-plugin.js', 'contract-integrity',
+      '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', 'plugins/harness-everything',
+    ];
+    for (const input of STAGE_INPUTS) {
+      fs.mkdirSync(path.dirname(path.join(source, input)), { recursive: true });
+      fs.cpSync(path.join(ROOT, input), path.join(source, input), {
+        recursive: true, filter: file => !/^__pycache__$|\.py[co]$/.test(path.basename(file)),
+      });
+    }
+    const ordinary = fs.readdirSync(path.join(source, 'hooks', 'scripts')).find(name => name.endsWith('.js'));
+    fs.symlinkSync(ordinary, path.join(source, 'hooks', 'scripts', 'alias.js'), 'file');
+
+    const output = path.join(linkFixture, 'out');
+    const staged = spawnSync(process.execPath, [path.join(source, 'scripts', 'stage-host-plugin.js'), output], { encoding: 'utf8' });
+    assert.notStrictEqual(staged.status, 0, 'staging must fail when a copied input contains a symlink');
+    assert.match(staged.stderr, /Unsupported symlink in distribution tree: hooks\/scripts\/alias\.js/,
+      `staging diagnostic must name the symlink path; got: ${staged.stderr}`);
+    assert.ok(!fs.existsSync(output), 'failed staging must not leave a partial package');
+
+    const synced = spawnSync(process.execPath, [path.join(source, 'scripts', 'sync-openai-plugin.js'), '--root', source], { encoding: 'utf8' });
+    assert.notStrictEqual(synced.status, 0, 'plugin sync must fail when a synced source contains a symlink');
+    assert.match(synced.stderr, /Unsupported symlink in distribution tree: hooks\/scripts\/alias\.js/,
+      `plugin sync diagnostic must name the symlink path; got: ${synced.stderr}`);
+    assert.ok(!fs.existsSync(path.join(source, 'plugins', 'harness-everything', 'hooks', 'scripts', 'alias.js')),
+      'plugin sync must not copy the symlink into the package tree');
+  }
+} finally {
+  fs.rmSync(linkFixture, { recursive: true, force: true });
 }
 
 const sessionFixture = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'harness-openai-session-start-'));
@@ -181,8 +280,14 @@ assert.strictEqual(marketplace.name, 'harness-everything', 'marketplace should u
 assert.strictEqual(marketplace.interface?.displayName, 'Harness Everything');
 const marketEntry = marketplace.plugins.find(plugin => plugin.name === 'harness-everything');
 assert.ok(marketEntry, 'repo marketplace must expose harness-everything');
-assert.strictEqual(marketEntry.source.source, 'local');
-assert.strictEqual(marketEntry.source.path, './plugins/harness-everything');
+// #706 Phase 3: Codex installs the generated package from the distribution
+// branch that scripts/publish-host-plugin-dist.js keeps at the latest release.
+assert.deepStrictEqual(marketEntry.source, {
+  source: 'git-subdir',
+  url: `${PLUGIN_MANIFEST.repository}.git`,
+  path: './plugins/harness-everything',
+  ref: require('../scripts/publish-host-plugin-dist').DEFAULTS.branch,
+}, 'marketplace must install the generated package from the host-plugin distribution branch');
 assert.strictEqual(marketEntry.policy?.installation, 'AVAILABLE');
 assert.strictEqual(marketEntry.policy?.authentication, 'ON_INSTALL');
 assert.strictEqual(marketEntry.category, 'Developer Tools');
@@ -248,3 +353,12 @@ assert.match(unmatched.stdout, /"tier":"unclassified"/i);
 assert.doesNotMatch(unmatched.stdout, /RECOMMENDED TIER:\s*Tier 1/i);
 
 console.log(`OpenAI plugin package verified: ${skillNames.length} skills, publication metadata, hooks, marketplace, deterministic semantic-contract routing.`);
+
+// #706 Phase 2: fresh-install and upgrade parity through each consumer. Run
+// here so `npm run test:plugin:openai` (CI, release prepare, verify-all)
+// covers it without editing package.json, which doc-governance treats as a
+// trust surface that needs an external reviewer.
+require('./host-distribution-parity.test.js');
+// #706 Phases 3 and 4: distribution branch publication and the tracked boundary.
+require('./host-plugin-dist.test.js');
+require('./host-distribution-tracked-boundary.test.js');
