@@ -534,11 +534,59 @@ function refreshCodexCompatibilityHooks(context, sourcePluginRoot) {
   }
 }
 
+// #706: the Harness marketplace installs from a `git-subdir` source (the
+// generated host-plugin branch). Compatibility hooks are copied from the same
+// url, ref or sha and path that Codex reports, fetched into a temporary
+// directory; never from the sync checkout or a path resolved against the CWD.
+const GIT_SOURCE_URL = /^(?:https:\/\/|ssh:\/\/|file:\/\/|git@[A-Za-z0-9.-]+:)/;
+
+function codexGitSubdirPluginRoot(source, plugin) {
+  const { url, path: subdir, ref, sha } = source;
+  if (typeof url !== 'string' || !GIT_SOURCE_URL.test(url)) {
+    return { ok: false, error: 'Codex git-subdir plugin source must report an https, ssh or file URL' };
+  }
+  const selector = typeof sha === 'string' && sha ? sha : ref;
+  if (typeof selector !== 'string' || !/^[A-Za-z0-9._/-]+$/.test(selector) || selector.startsWith('-')) {
+    return { ok: false, error: 'Codex git-subdir plugin source must report a ref or sha' };
+  }
+  if (typeof subdir !== 'string' || !subdir.trim() || path.isAbsolute(subdir)) {
+    return { ok: false, error: 'Codex git-subdir plugin source must report a repository-relative path' };
+  }
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-codex-source-'));
+  const cleanup = () => fs.rmSync(work, { recursive: true, force: true });
+  const git = args => spawnSync('git', args, { encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  const checkout = path.join(work, 'source');
+  let result = git(['init', '--quiet', checkout]);
+  if (result.status === 0) result = git(['-C', checkout, 'fetch', '--quiet', '--depth', '1', '--', url, selector]);
+  if (result.status === 0) result = git(['-C', checkout, 'checkout', '--quiet', '--detach', 'FETCH_HEAD']);
+  if (result.error || result.status !== 0) {
+    cleanup();
+    return { ok: false, error: `could not fetch the Codex git-subdir plugin source: ${((result.stderr || '') + (result.error ? result.error.message : '')).trim()}` };
+  }
+  const root = path.resolve(checkout, subdir);
+  const inside = path.relative(checkout, root);
+  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
+    cleanup();
+    return { ok: false, error: 'Codex git-subdir plugin source path leaves the repository' };
+  }
+  const version = plugin && typeof plugin.version === 'string' ? plugin.version : null;
+  if (version) {
+    let fetched = null;
+    try { fetched = JSON.parse(fs.readFileSync(path.join(root, '.codex-plugin', 'plugin.json'), 'utf8')).version; } catch (_) {}
+    if (fetched !== version) {
+      cleanup();
+      return { ok: false, error: `fetched git-subdir plugin version ${fetched || 'unknown'} does not match the installed version ${version}` };
+    }
+  }
+  return { ok: true, path: root, cleanup };
+}
+
 function codexLocalPluginRoot(plugin) {
   const source = plugin && plugin.source;
   if (!source || typeof source !== 'object') {
     return { ok: false, error: 'Codex did not report a tagged installed plugin source' };
   }
+  if (source.source === 'git-subdir') return codexGitSubdirPluginRoot(source, plugin);
   if (source.source !== 'local') {
     const variant = typeof source.source === 'string' ? source.source : 'missing';
     return { ok: false, error: `Codex installed plugin source variant "${variant}" is unsupported; compatibility hooks require source "local"` };
@@ -609,7 +657,12 @@ function syncCodex(context) {
     };
   }
   const sourcePluginRoot = localSource.path;
-  const compatHooks = refreshCodexCompatibilityHooks(context, sourcePluginRoot);
+  let compatHooks;
+  try {
+    compatHooks = refreshCodexCompatibilityHooks(context, sourcePluginRoot);
+  } finally {
+    if (localSource.cleanup) localSource.cleanup();
+  }
   if (!compatHooks.ok) return { host: 'codex', status: 'failed', action, error: 'Codex plugin ' + action + ' succeeded but compatibility hooks could not be refreshed: ' + compatHooks.error };
   return { host: 'codex', status: 'synchronized', action, compatHooks: compatHooks.result };
 }
@@ -745,7 +798,13 @@ Synchronize the native Harness Everything plugin on installed host CLIs.
 Existing installations take the explicit update/upgrade path; absent
 installations take the install path. Successful Codex sync also refreshes the
 local compatibility-hook runtime and user hook entries; Codex trust remains a
-separate host review.
+separate host review. Antigravity has no host CLI step: the package is copied
+to an existing Antigravity plugin directory (project .agents/plugins or
+~/.gemini/config/plugins) or, by default, ~/.gemini/config/plugins/harness-everything;
+from a Git checkout a fresh package is generated for the copy.
+
+This installs into hosts. To generate the package inside a checkout, use
+\`npm run plugin:sync\` instead.
 
 Options:
   --host <all|claude|codex|agy>  Limit synchronization to one host (default: all)

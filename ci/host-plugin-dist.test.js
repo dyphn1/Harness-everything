@@ -147,6 +147,39 @@ try {
   const codexManifest = JSON.parse(fs.readFileSync(path.join(second, 'plugins', 'harness-everything', '.codex-plugin', 'plugin.json'), 'utf8'));
   assert.strictEqual(codexManifest.version, nextVersion);
 
+  // Codex reports the git-subdir source it installed from; plugin sync fetches
+  // that same url/ref/path to refresh the compatibility hooks.
+  const pluginSync = require(path.join(ROOT, 'scripts', 'plugin-sync.js'));
+  const compat = require(path.join(ROOT, 'scripts', 'codex-hooks-compat.js'));
+  const remoteUrl = `file://${remote.replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}`;
+  const codexSync = (version, codexHome) => {
+    const source = { source: 'git-subdir', url: remoteUrl, path: './plugins/harness-everything', ref: 'host-plugin' };
+    const seen = [];
+    const runner = (command, args) => {
+      const joined = args.join(' ');
+      if (joined.includes('marketplace list')) return { status: 0, stdout: JSON.stringify({ marketplaces: [{ name: 'harness-everything' }] }), stderr: '' };
+      if (joined.includes('plugin list')) {
+        return { status: 0, stdout: JSON.stringify({ plugins: [{ name: 'harness-everything', marketplace: 'harness-everything', version, source }] }), stderr: '' };
+      }
+      return { status: 0, stdout: '{}', stderr: '' };
+    };
+    const [result] = pluginSync.sync({ host: 'codex', repository: 'dyphn1/Harness-everything', ref: 'main' }, {
+      runner, commandAvailable: () => true, log() {}, warn() {},
+      codexHooksInstall: options => {
+        seen.push(compat.treeHash(options.sourcePluginRoot));
+        return compat.install({ ...options, codexHome });
+      },
+    }).results;
+    return { result, seen };
+  };
+  const synced = codexSync(nextVersion, path.join(work, 'codex-git-subdir'));
+  assert.strictEqual(synced.result.status, 'synchronized', synced.result.error);
+  assert.deepStrictEqual(synced.seen, [compat.treeHash(path.join(second, 'plugins', 'harness-everything'))],
+    'compatibility hooks must come from the fetched git-subdir package');
+  const mismatch = codexSync('0.0.1', path.join(work, 'codex-git-subdir-mismatch'));
+  assert.strictEqual(mismatch.result.status, 'failed');
+  assert.match(mismatch.result.error, /does not match the installed version/);
+
   // An older release never moves the branch back.
   const older = publish(repo, '--tag', firstTag, '--push');
   assert.strictEqual(older.status, 'skipped-older');
