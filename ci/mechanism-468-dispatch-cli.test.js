@@ -13,6 +13,7 @@ const quotaFixtureDir = path.join(__dirname, 'fixtures', '468-dispatch');
 const thirdPartyPair = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-direct-third-party.stderr'), 'utf8');
 const individualPair = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-direct-individual.stderr'), 'utf8');
 const truncatedIndividualPair = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-exec-individual-truncated.stderr'), 'utf8');
+const liveTruncatedThirdPartyPair = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-direct-third-party-truncated.stderr'), 'utf8');
 const execIndividualLog = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-exec-individual.log'), 'utf8');
 const execIndividualPair = execIndividualLog.replace(/^\[stderr\]\r?\n/, '');
 assert.ok(thirdPartyPair.startsWith('error: Third-party quota reached.') && thirdPartyPair.includes('AGY_ERROR: '));
@@ -114,6 +115,10 @@ if (scenario === 'agy-quota-pair') {
   if (pairStdout) process.stdout.write(pairStdout);
   process.stderr.write(pairStderr);
   process.exitCode = 3;
+} else if (scenario === 'agy-quota-pair-exit0') {
+  if (pairStdout) process.stdout.write(pairStdout);
+  process.stderr.write(pairStderr);
+  process.exitCode = 0;
 } else if (scenario === 'agy-quota-pair-exit1') {
   process.stderr.write(pairStderr);
   process.exitCode = 1;
@@ -1902,6 +1907,45 @@ try {
     assert.equal(events(exec).length, 2, 'wrong child exit does not retry');
     assert.equal(fs.existsSync(exec.report), false, 'failed execution created no fresh report');
     assert.equal(fs.existsSync(path.join(defaultAdmissionDir, 'agy-shared', 'slot-0.json')), false, 'slot released after wrong-exit failure');
+  });
+
+  // I544 (2026-12-06 live run, agy 1.5.25, Third-party pool): a direct call that ran out of quota
+  // mid-run exited 3 with progress on stdout, no report, and exactly this suffixed pair on stderr.
+  // The stderr pair and exit status are live-backed; the stdout text is a stand-in (see PROVENANCE).
+  const liveProgressStdout = 'Reading the design packet...\nWriting the design file...\n';
+  check('A5 agy live Third-party truncated pair, exit 3 -> RUNNER_QUOTA at direct and managed execution', () => {
+    const direct = makeAgyCase('agy a5 live third-party truncated direct');
+    const dr = jsonResponse(cli([...agyArgsFor(direct), '--json'], direct, {
+      execution: 'agy-quota-pair',
+      extraEnv: { DISPATCH_FIXTURE_STDERR: liveTruncatedThirdPartyPair, DISPATCH_FIXTURE_STDOUT: liveProgressStdout },
+    }), 13, 'RUNNER_QUOTA');
+    assert.equal(dr.phase, 'execution');
+    assert.equal(fs.existsSync(direct.report), false, 'quota execution created no fresh report');
+
+    const managed = makeAgyCase('agy a5 live third-party truncated managed');
+    managedRoot(managed);
+    const mr = jsonResponse(cli(
+      [...agyArgsFor(managed), '--assignment', managedAssignment(managed), '--admission-policy', defaultAdmissionPolicy, '--json'],
+      managed,
+      { execution: 'agy-quota-pair', extraEnv: { DISPATCH_FIXTURE_STDERR: liveTruncatedThirdPartyPair, DISPATCH_FIXTURE_STDOUT: liveProgressStdout } },
+    ), 13, 'RUNNER_QUOTA');
+    assert.equal(mr.phase, 'execution');
+    assert.equal(events(managed).length, 2, 'readiness and one execution; no retry');
+    const runLog = fs.readFileSync(mr.evidence.runLog, 'utf8');
+    const [liveErrorLine, liveJsonLine] = liveTruncatedThirdPartyPair.trimEnd().split(/\r?\n/);
+    assert.ok(runLog.includes(`${liveErrorLine}\n${liveJsonLine}`), 'retained stderr preserves the live suffixed pair');
+    assert.equal(fs.existsSync(path.join(defaultAdmissionDir, 'agy-shared', 'slot-0.json')), false, 'slot released after execution quota');
+  });
+
+  // I544 stated limit: the 2026-11-26 agy 1.5.18 report of the same pair with exit 0 has not been
+  // reproduced. An exit-0 run without a report stays REPORT_INVALID, not RUNNER_QUOTA.
+  check('A5 agy live Third-party truncated pair with exit 0 -> REPORT_INVALID at direct execution', () => {
+    const tc = makeAgyCase('agy a5 live third-party truncated exit0');
+    const res = jsonResponse(cli([...agyArgsFor(tc), '--json'], tc, {
+      execution: 'agy-quota-pair-exit0',
+      extraEnv: { DISPATCH_FIXTURE_STDERR: liveTruncatedThirdPartyPair, DISPATCH_FIXTURE_STDOUT: liveProgressStdout },
+    }), 16, 'REPORT_INVALID');
+    assert.equal(res.phase, 'report', 'the run is judged by its missing report, not as a quota stop');
   });
 
   check('A5 agy direct Individual exit-3 pair -> RUNNER_QUOTA at both phases', () => {
