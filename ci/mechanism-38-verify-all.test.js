@@ -112,6 +112,10 @@ try {
   });
   assert.strictEqual(result.status, 1, 'a selected failing consumer makes the verifier process fail');
   assert.ok(result.stdout.includes(`| ${failingSuite} | FAIL |`), 'the report identifies the failing suite row');
+  // #703: a tail capture keeps the failed row's name and real exit status.
+  const tail = result.stdout.trimEnd().split(/\r?\n/).slice(-2);
+  assert.ok(/^Summary: 0 PASS, 1 FAIL, 0 UNCHECKED\.$/.test(tail[0]), 'summary is the second-to-last line');
+  assert.strictEqual(tail[1], `Failed: #1 ${failingSuite} (rc 7)`, 'the last line names the failed row and its exit status');
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }
@@ -155,6 +159,40 @@ assert.ok(report.text.includes('UNCHECKED (not in the --fast subset)'), 'uncheck
 assert.ok(report.text.includes('| 2 | release consistency | FAIL |'), 'failed gates stay visible');
 assert.ok(report.text.includes('Summary: 1 PASS, 1 FAIL, 1 UNCHECKED.'), 'summary counts all three statuses');
 assert.strictEqual(report.failures, 1, 'renderReport returns the failure count for exit handling');
+assert.ok(report.text.endsWith('Failed: #2 release consistency'), 'rows without exit details are still named after the summary');
+
+// --- #703: failed rows survive a tail capture; signal kills name the signal --
+
+const fakeResults = {
+  'gate-a': { status: 0, signal: null, seconds: 0.1 },
+  'gate-b': { status: null, signal: 'SIGKILL', seconds: 0.2 },
+  'gate-c': { status: 3, signal: null, seconds: 0.3 },
+  'gate-d': { status: null, signal: null, spawnError: true, seconds: 0 },
+};
+const fakePlan = Object.keys(fakeResults).map(label => ({ label, command: [label], enabled: true, reason: null }))
+  .concat([{ label: 'gate-e', command: ['gate-e'], enabled: false, reason: 'not in the --fast subset' }]);
+const fakeRows = verifyAll.runEntries(fakePlan, process.cwd(), command => fakeResults[command[0]]);
+assert.deepStrictEqual(
+  fakeRows.map(row => [row.status, row.exitStatus, row.signal]),
+  [['PASS', 0, null], ['FAIL', null, 'SIGKILL'], ['FAIL', 3, null], ['FAIL', null, null], ['UNCHECKED', undefined, undefined]],
+  'rows keep the exit status and signal of each run',
+);
+const killedReport = verifyAll.renderReport(fakeRows, {
+  head: 'abc123', node: 'v24.0.0', platform: 'linux', clean: false, mode: 'full CI-order run', flags: '(defaults)',
+});
+assert.ok(killedReport.text.includes('| 2 | gate-b | FAIL (SIGKILL) |'), 'a signal kill shows its signal in the table');
+assert.ok(killedReport.text.includes('| 3 | gate-c | FAIL |'), 'an ordinary failure keeps the plain FAIL cell');
+const killedTail = killedReport.text.split('\n').slice(-2);
+assert.strictEqual(killedTail[0], 'Summary: 1 PASS, 3 FAIL, 1 UNCHECKED.', 'summary counts are unchanged');
+assert.strictEqual(
+  killedTail[1],
+  'Failed: #2 gate-b (SIGKILL); #3 gate-c (rc 3); #4 gate-d (spawn failed)',
+  'one footer line lists every failed row by index, label and cause',
+);
+const passingReport = verifyAll.renderReport(fakeRows.slice(0, 1), {
+  head: 'abc123', node: 'v24.0.0', platform: 'linux', clean: false, mode: 'full CI-order run', flags: '(defaults)',
+});
+assert.ok(!passingReport.text.includes('Failed:'), 'a run with no failures prints no footer');
 
 const defaults = verifyAll.formatFlags({ fast: false, clean: false, node22: false, install: true, waza: true });
 assert.strictEqual(defaults, '(defaults)', 'no flags prints (defaults)');
