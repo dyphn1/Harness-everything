@@ -728,7 +728,9 @@ function promote(context) {
     ok: true,
     id: path.basename(destination.file).slice(0, 6),
     file: path.posix.join(ERRORS.split(path.sep).join('/'), destination.file),
-    indexUpdated
+    indexUpdated,
+    // Promoted records carry no `match`, so ledger-lesson cannot inject them until one is added (#690).
+    match: null
   };
 }
 
@@ -737,7 +739,10 @@ function main() {
   try {
     const result = promote(preflight(parseArgs(process.argv.slice(2))));
     if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
-    else process.stdout.write(`Promoted ${result.id} to ${result.file}; target index is current.\n`);
+    else {
+      process.stdout.write(`Promoted ${result.id} to ${result.file}; target index is current.\n`);
+      process.stdout.write(`No trigger: ${result.id} has no match block, so it will never be injected. Add one to the record and rerun errors:sync to make it fire.\n`);
+    }
   } catch (error) {
     const payload = { ok: false, error: error.message };
     if (json) process.stdout.write(`${JSON.stringify(payload)}\n`);

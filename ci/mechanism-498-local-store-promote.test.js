@@ -236,7 +236,8 @@ function promoteControl(fixture, approvalFile, label) {
   assert.deepEqual(result, {
     ok: true, id: 'E-0002',
     file: path.posix.join(...ERRORS.split(path.sep), 'E-0002-parser-edge-case.md'),
-    indexUpdated: true
+    indexUpdated: true,
+    match: null
   }, `${label}: only one new E-ID is allocated`);
   const after = fs.readdirSync(fixture.target.errorsDir).filter(name => /^E-\d{4}-.*\.md$/.test(name)).sort();
   assert.deepEqual(after, [...before, 'E-0002-parser-edge-case.md'].sort(), `${label}: intended destination ledger gets one record`);
