@@ -158,7 +158,7 @@ test('the PowerShell tool carries the same action and failure lessons; PowerShel
 
   const quiet = { ...action, session_id: `${sessionId}-syntax` };
   for (const command of ['& git commit -m "Bad Subject"', 'git commit -m "$(Get-Date)"',
-    'git commit -m "x"; if ($LASTEXITCODE -ne 0) { exit 1 }']) {
+    'git commit -m "x"; if ($LASTEXITCODE -ne 0) { exit 1 }', 'git -C "C:\\repo\\" commit -m "Bad Subject"']) {
     assertSilent(run(JSON.stringify({ ...quiet, tool_input: { command } })));
   }
   assertSilent(run(JSON.stringify({ ...action, session_id: `${sessionId}-other-tool`, tool_name: 'Pwsh' })));

@@ -335,6 +335,27 @@ test('Row 5: PreToolUse, non-Bash PostToolUseFailure, and relative cwd do not ca
   assert.equal(listRecords(ctx.workspaceRoot, ctx.env).length, 1, 'positive control captures exactly one row');
 });
 
+test('Row 5b: a failed Claude Code PowerShell tool call is captured like Bash (#690)', () => {
+  const ctx = newCaseWorkspace('powershell-capture');
+  const res = runHook(
+    CANONICAL_ADAPTER,
+    failurePayload(ctx.workspaceRoot, {
+      session_id: 'powershell-sess',
+      tool_name: 'PowerShell',
+      tool_use_id: 'toolu_powershell_fail',
+      exit_code: 1
+    }),
+    ctx.env
+  );
+  assert.equal(res.status, 0, res.stderr || 'PowerShell failure hook exits 0');
+  assert.equal(res.stderr, '', 'PowerShell failure hook stays silent on stderr');
+  const records = listRecords(ctx.workspaceRoot, ctx.env);
+  assert.equal(records.length, 1, 'a failed PowerShell git commit captures one occurrence row');
+  assert.equal(records[0].host, 'claude');
+  assert.equal(records[0].commandClass, 'git');
+  assert.ok(records[0].matchedLedgerIds.includes('E-0003'), `matchedLedgerIds should include E-0003, got ${JSON.stringify(records[0].matchedLedgerIds)}`);
+});
+
 test('Row 7: packaged copy passes End-to-end A and End-to-end B', () => {
   assert.ok(fs.existsSync(PACKAGED_ADAPTER), 'packaged ledger-lesson.js exists');
   runEndToEndA(PACKAGED_ADAPTER, 'packaged');
