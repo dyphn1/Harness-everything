@@ -398,6 +398,17 @@ try {
   write(path.join(wholeRuleDuplicate.target.errorsDir, 'index.jsonl'), render(wholeRuleDuplicate.target.root));
   promoteControl(wholeRuleDuplicate, wholeRuleApproval, 'locked whole-rule dedupe recheck');
 
+  // #712: a CRLF checkout (core.autocrlf=true) of a current index is fresh; a CRLF stale index is still refused.
+  const crlfIndex = prepared('crlf-index');
+  const crlfApproval = saveApproval(crlfIndex, approvalFor(crlfIndex));
+  const crlfIndexPath = path.join(crlfIndex.target.errorsDir, 'index.jsonl');
+  const lfIndex = fs.readFileSync(crlfIndexPath, 'utf8');
+  assert.ok(lfIndex.includes('\n') && !lfIndex.includes('\r'), 'crlf index control: the generated index is LF');
+  write(crlfIndexPath, lfIndex.replace(/\n/g, '\r\n').replace(/"class":"/, '"class":"stale-'));
+  refuse(crlfIndex, crlfApproval, 'stale CRLF index', /stale or unavailable/);
+  write(crlfIndexPath, lfIndex.replace(/\n/g, '\r\n'));
+  promoteControl(crlfIndex, crlfApproval, 'current CRLF index');
+
   console.log('PASS local-store promotion binds workspace, destination, corroboration, approval, and locked dedupe');
 } finally {
   fs.rmSync(TMP, { recursive: true, force: true });

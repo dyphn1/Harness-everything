@@ -315,7 +315,9 @@ function assertFreshDedupe(context) {
     problem('destination ledger cannot be read safely for exact dedupe');
   }
   const current = indexState(context.index);
-  if (!current.bytes || current.bytes.toString('utf8') !== rendered) {
+  // Compare content, not line endings, as errors-sync --check does: a CRLF checkout of a current index is fresh (#712).
+  // Ownership and rollback checks below stay byte-exact.
+  if (!current.bytes || current.bytes.toString('utf8').replace(/\r\n/g, '\n') !== rendered) {
     problem('destination ledger index is stale or unavailable; refresh it and rescan before promotion');
   }
 
