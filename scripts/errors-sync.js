@@ -294,7 +294,8 @@ function main() {
       console.error(`errors:sync: ${error.message}`);
       process.exit(1);
     }
-    if (current !== next) {
+    // Compare content, not line endings: a CRLF checkout (core.autocrlf) of a current LF index is current (#712).
+    if (current === null || current.replace(/\r\n/g, '\n') !== next) {
       console.error(`${rel} is stale. Run npm run errors:sync.`);
       process.exit(1);
     }
