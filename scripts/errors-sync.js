@@ -165,6 +165,14 @@ function renderDirectory(dir) {
   return lines.length ? `${lines.join('\n')}\n` : '';
 }
 
+// Records without a `match` block are never injected by ledger-lesson (#690).
+function triggerlessSummary(rendered) {
+  const records = rendered ? rendered.trimEnd().split('\n').map(line => JSON.parse(line)) : [];
+  const missing = records.filter(record => !record.match).length;
+  if (!missing) return null;
+  return `${missing} of ${records.length} ledger records have no match block, so ledger-lesson will never inject them.`;
+}
+
 function render(root = ROOT) {
   return renderDirectory(errorsDirectory(root));
 }
@@ -300,6 +308,8 @@ function main() {
       process.exit(1);
     }
     console.log(`${rel} is current.`);
+    const summary = triggerlessSummary(next);
+    if (summary) console.log(summary);
     return;
   }
   try {
@@ -309,8 +319,10 @@ function main() {
     process.exit(1);
   }
   console.log(`Updated ${rel}`);
+  const summary = triggerlessSummary(next);
+  if (summary) console.log(summary);
 }
 
 if (require.main === module) main();
 
-module.exports = { render };
+module.exports = { render, triggerlessSummary };

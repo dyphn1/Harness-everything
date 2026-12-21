@@ -173,6 +173,20 @@ try {
   const crlfStale = invoke(['--check', '--root', crlfControl.root]);
   assert.equal(crlfStale.status, 1, '--check still rejects a stale index checked out with CRLF');
   assert.match(crlfStale.stderr, /is stale/, 'a stale CRLF index is reported as stale');
+
+  // #690: every run says how many records have no match block and so are never injected.
+  const triggerless = /1 of 1 ledger records have no match block, so ledger-lesson will never inject them\./;
+  const triggerlessControl = seedLedger('triggerless summary control');
+  const triggerlessWrite = invoke(['--root', triggerlessControl.root]);
+  assert.equal(triggerlessWrite.status, 0, `write succeeds with a triggerless record: ${triggerlessWrite.stderr}`);
+  assert.match(triggerlessWrite.stdout, triggerless, 'write reports records without match');
+  const triggerlessCheck = invoke(['--check', '--root', triggerlessControl.root]);
+  assert.equal(triggerlessCheck.status, 0, `--check stays green with a triggerless record: ${triggerlessCheck.stderr}`);
+  assert.match(triggerlessCheck.stdout, triggerless, '--check reports records without match');
+  fs.writeFileSync(triggerlessControl.record, recordWithMatch({ actions: [ACTION_RULE] }).replace(/E-0003/g, 'E-0001'));
+  const matchedWrite = invoke(['--root', triggerlessControl.root]);
+  assert.equal(matchedWrite.status, 0, `write succeeds when every record has match: ${matchedWrite.stderr}`);
+  assert.doesNotMatch(matchedWrite.stdout, /no match block/, 'no summary when every record has match');
   assert.ok(targetRoot.includes(' '), 'the target root must contain a space');
   assert.equal(isWithin(ROOT, targetRoot), false, 'the temporary target must stay outside the Harness root');
 
