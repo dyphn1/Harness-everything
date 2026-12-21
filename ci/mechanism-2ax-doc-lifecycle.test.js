@@ -1675,7 +1675,8 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     'ci/lib/isolated-test-process.js',
     'ci/test-helper.js',
     'scripts/errors-sync.js',
-    'scripts/verify-all.js'
+    'scripts/verify-all.js',
+    'scripts/doc-governance-u5.js'
   ];
   const membershipPaths = ['AGENTS.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'PRIVACY.md', 'TERMS.md', 'docs/document-lifecycle.md'];
   const membershipPrefixPaths = ['docs/policy/existing.md', 'docs/prd/future.md'];
@@ -2301,7 +2302,11 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     const job = workflow.jobs['doc-governance'];
     assert.ok(job, 'standalone doc-governance job exists');
     assert.ok(!ciWorkflow.jobs['doc-governance'], 'general CI workflow no longer carries the governance runner');
-    assert.deepStrictEqual(workflow.on, ciWorkflow.on, 'standalone guard keeps the original CI workflow triggers');
+    assert.deepStrictEqual(workflow.on.push, ciWorkflow.on.push, 'standalone guard keeps the CI push trigger');
+    assert.deepStrictEqual(workflow.on.workflow_call, ciWorkflow.on.workflow_call, 'standalone guard keeps the reusable-workflow trigger');
+    assert.deepStrictEqual(workflow.on.pull_request, { types: ['opened', 'synchronize', 'reopened', 'labeled', 'unlabeled'] },
+      'pull requests keep the default triggers and re-evaluate on label changes (#381)');
+    assert.deepStrictEqual(job.permissions, { contents: 'read', issues: 'read', 'pull-requests': 'read' }, 'the guard job reads metadata only');
     assert.ok(!/"paths(?:-ignore)?"/.test(JSON.stringify(workflow.on)), 'the guard workflow is not path-filtered');
     assert.strictEqual(job['runs-on'], 'ubuntu-latest');
     assert.notStrictEqual(job['continue-on-error'], true, 'the job does not mask guard failures');
@@ -2314,7 +2319,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     const inline = command.match(/^node -e '([\s\S]*)'$/);
     assert.ok(inline, 'guard step remains a directly executable Node script');
 
-    function simulate(event, base, candidate) {
+    function simulate(event, base, candidate, extraEnv = {}) {
       const summaryPath = path.join(tempRoot, `guard-summary-${process.pid}-${Math.random().toString(16).slice(2)}.md`);
       const result = spawnSync(process.execPath, ['-e', inline[1]], {
         cwd: fixture.root,
@@ -2326,7 +2331,10 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
           HARNESS_GUARD_BASE_SHA: base || '',
           HARNESS_GUARD_CANDIDATE_SHA: candidate || '',
           GITHUB_SHA: 'checkout-control',
-          GITHUB_STEP_SUMMARY: summaryPath
+          GITHUB_STEP_SUMMARY: summaryPath,
+          HARNESS_GUARD_PR_NUMBER: '',
+          GITHUB_TOKEN: '',
+          ...extraEnv
         }
       });
       const summary = fs.existsSync(summaryPath) ? fs.readFileSync(summaryPath, 'utf8') : '';
@@ -2359,6 +2367,55 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
       const base = commitFixture(fixture.root, `simulate base guard exit ${exitCode}`);
       const result = simulate('pull_request', base, base);
       assert.strictEqual(result.status, exitCode, `the standalone job propagates guard exit ${exitCode}`);
+    }
+
+    // #381: an owner U5 disposition, read by the base-owned evaluator, may accept REVIEW_REQUIRED only.
+    const prEnv = { HARNESS_GUARD_PR_NUMBER: '7', GITHUB_TOKEN: 'fixture-token', GITHUB_REPOSITORY: 'fixture/repo' };
+    function u5Fixture(evaluatorSource, guardSource) {
+      resetFixture(fixture);
+      if (evaluatorSource === null) fs.rmSync(path.join(fixture.root, 'scripts', 'doc-governance-u5.js'), { force: true });
+      else writeRelative(fixture.root, 'scripts/doc-governance-u5.js', evaluatorSource);
+      if (guardSource) writeRelative(fixture.root, 'scripts/doc-governance-guard.js', guardSource);
+      const base = commitFixture(fixture.root, 'simulate U5 evaluator base');
+      writeRelative(fixture.root, '.github/workflows/doc-governance.yml', `${fs.readFileSync(path.join(fixture.root, '.github/workflows/doc-governance.yml'), 'utf8')}\n# guard workflow change\n`);
+      return { base, candidate: commitFixture(fixture.root, 'simulate U5 candidate') };
+    }
+    const acceptingEvaluator = 'console.log("evaluated " + process.env.HARNESS_GUARD_CANDIDATE_SHA + " pr " + process.env.HARNESS_GUARD_PR_NUMBER); process.exit(0);\n';
+
+    const accepted = u5Fixture(acceptingEvaluator);
+    const acceptedEvent = simulate('pull_request', accepted.base, accepted.candidate, prEnv);
+    assert.strictEqual(acceptedEvent.status, 0, 'an accepted owner U5 disposition passes the job');
+    assert.match(acceptedEvent.output, /"verdict": "REVIEW_REQUIRED"/, 'the raw guard verdict is still reported');
+    assert.match(acceptedEvent.output, new RegExp(`evaluated ${accepted.candidate} pr 7`), 'the base evaluator receives the exact candidate head');
+    assert.match(acceptedEvent.output, /REVIEW_ACCEPTED_U5/);
+    assert.match(acceptedEvent.summary, /REVIEW_ACCEPTED_U5/);
+
+    const noMetadata = simulate('pull_request', accepted.base, accepted.candidate);
+    assert.strictEqual(noMetadata.status, 2, 'without PR metadata the evaluator is not run');
+    assert.doesNotMatch(noMetadata.output, /evaluated /);
+
+    const refused = u5Fixture('console.log("refused"); process.exit(2);\n');
+    const refusedEvent = simulate('pull_request', refused.base, refused.candidate, prEnv);
+    assert.strictEqual(refusedEvent.status, 2, 'a refused U5 disposition keeps REVIEW_REQUIRED failing');
+    assert.match(refusedEvent.output, /refused/);
+
+    const missing = u5Fixture(null);
+    const missingEvent = simulate('pull_request', missing.base, missing.candidate, prEnv);
+    assert.strictEqual(missingEvent.status, 2, 'a base without the evaluator cannot accept REVIEW_REQUIRED');
+    assert.match(missingEvent.output, /U5_UNCHECKED/);
+
+    const candidateOnly = u5Fixture(null);
+    writeRelative(fixture.root, 'scripts/doc-governance-u5.js', acceptingEvaluator);
+    const candidateEvaluator = commitFixture(fixture.root, 'candidate supplies its own evaluator');
+    const candidateEvent = simulate('pull_request', candidateOnly.base, candidateEvaluator, prEnv);
+    assert.strictEqual(candidateEvent.status, 2, 'a candidate-supplied evaluator is never executed');
+    assert.doesNotMatch(candidateEvent.output, /evaluated /);
+
+    for (const exitCode of [1, 3]) {
+      const errored = u5Fixture(acceptingEvaluator, `process.exit(${exitCode});\n`);
+      const erroredEvent = simulate('pull_request', errored.base, errored.candidate, prEnv);
+      assert.strictEqual(erroredEvent.status, exitCode, `U5 never turns guard exit ${exitCode} into a pass`);
+      assert.doesNotMatch(erroredEvent.output, /evaluated /);
     }
   });
 
