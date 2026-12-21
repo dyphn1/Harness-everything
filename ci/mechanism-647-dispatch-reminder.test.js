@@ -190,8 +190,8 @@ test('registers one Bash-only PreToolUse advisory hook and keeps the existing Ba
   }]);
   assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:workflow-gate'),
     'the existing workflow gate registration is unchanged');
-  assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:ledger-lesson' && item.matcher === 'Bash'),
-    'the existing ledger-lesson Bash carrier is unchanged');
+  assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:ledger-lesson' && item.matcher === 'Bash|PowerShell'),
+    'the existing ledger-lesson Bash and PowerShell carrier is unchanged');
 });
 
 test('an absent Bash manifest entry contributes no advice and preserves both existing hooks on fixture dispatch', () => {
@@ -239,7 +239,7 @@ test('an absent Bash manifest entry contributes no advice and preserves both exi
   assert.deepEqual(withoutReminder.map(item => item.id), baselineIds,
     'removing the reminder entry leaves every other hook unchanged');
   assert.ok(withoutReminder.some(item => item.id === 'harness:pre:workflow-gate'));
-  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:ledger-lesson' && item.matcher === 'Bash'));
+  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:ledger-lesson' && item.matcher === 'Bash|PowerShell'));
 });
 
 test('raw one-shot launches of codex, opencode and agy advise once with the supported explain path', () => {
