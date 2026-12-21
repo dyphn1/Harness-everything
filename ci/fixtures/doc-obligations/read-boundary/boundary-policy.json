@@ -6,7 +6,7 @@
     "schemaVersion": 1,
     "status": "frozen-for-c2",
     "parser": {
-      "acorn": "8.19.0",
+      "acorn": "8.19.2",
       "acornWalk": "8.3.5"
     },
     "canonicalization": "estree-alpha-target-v2",
