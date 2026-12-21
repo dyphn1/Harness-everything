@@ -743,7 +743,7 @@ function main() {
     if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
     else {
       process.stdout.write(`Promoted ${result.id} to ${result.file}; target index is current.\n`);
-      process.stdout.write(`No trigger: ${result.id} has no match block, so it will never be injected. Add one to the record and rerun errors:sync to make it fire.\n`);
+      process.stdout.write(`No trigger: ${result.id} has no match block, so it will never be injected. Add one to the record and rerun the Harness checkout's scripts/errors-sync.js --root <target repo> to make it fire.\n`);
     }
   } catch (error) {
     const payload = { ok: false, error: error.message };

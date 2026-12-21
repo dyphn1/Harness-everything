@@ -170,7 +170,9 @@ function triggerlessSummary(rendered) {
   const records = rendered ? rendered.trimEnd().split('\n').map(line => JSON.parse(line)) : [];
   const missing = records.filter(record => !record.match).length;
   if (!missing) return null;
-  return `${missing} of ${records.length} ledger records have no match block, so ledger-lesson will never inject them.`;
+  const noun = records.length === 1 ? 'ledger record' : 'ledger records';
+  const verb = missing === 1 ? 'has' : 'have';
+  return `${missing} of ${records.length} ${noun} ${verb} no match block, so ledger-lesson will never inject ${missing === 1 ? 'it' : 'them'}.`;
 }
 
 function render(root = ROOT) {
