@@ -236,7 +236,8 @@ function promoteControl(fixture, approvalFile, label) {
   assert.deepEqual(result, {
     ok: true, id: 'E-0002',
     file: path.posix.join(...ERRORS.split(path.sep), 'E-0002-parser-edge-case.md'),
-    indexUpdated: true
+    indexUpdated: true,
+    match: null
   }, `${label}: only one new E-ID is allocated`);
   const after = fs.readdirSync(fixture.target.errorsDir).filter(name => /^E-\d{4}-.*\.md$/.test(name)).sort();
   assert.deepEqual(after, [...before, 'E-0002-parser-edge-case.md'].sort(), `${label}: intended destination ledger gets one record`);
@@ -396,6 +397,17 @@ try {
   fs.rmSync(wholeRuleInjection.recordPath);
   write(path.join(wholeRuleDuplicate.target.errorsDir, 'index.jsonl'), render(wholeRuleDuplicate.target.root));
   promoteControl(wholeRuleDuplicate, wholeRuleApproval, 'locked whole-rule dedupe recheck');
+
+  // #712: a CRLF checkout (core.autocrlf=true) of a current index is fresh; a CRLF stale index is still refused.
+  const crlfIndex = prepared('crlf-index');
+  const crlfApproval = saveApproval(crlfIndex, approvalFor(crlfIndex));
+  const crlfIndexPath = path.join(crlfIndex.target.errorsDir, 'index.jsonl');
+  const lfIndex = fs.readFileSync(crlfIndexPath, 'utf8');
+  assert.ok(lfIndex.includes('\n') && !lfIndex.includes('\r'), 'crlf index control: the generated index is LF');
+  write(crlfIndexPath, lfIndex.replace(/\n/g, '\r\n').replace(/"class":"/, '"class":"stale-'));
+  refuse(crlfIndex, crlfApproval, 'stale CRLF index', /stale or unavailable/);
+  write(crlfIndexPath, lfIndex.replace(/\n/g, '\r\n'));
+  promoteControl(crlfIndex, crlfApproval, 'current CRLF index');
 
   console.log('PASS local-store promotion binds workspace, destination, corroboration, approval, and locked dedupe');
 } finally {

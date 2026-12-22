@@ -165,6 +165,16 @@ function renderDirectory(dir) {
   return lines.length ? `${lines.join('\n')}\n` : '';
 }
 
+// Records without a `match` block are never injected by ledger-lesson (#690).
+function triggerlessSummary(rendered) {
+  const records = rendered ? rendered.trimEnd().split('\n').map(line => JSON.parse(line)) : [];
+  const missing = records.filter(record => !record.match).length;
+  if (!missing) return null;
+  const noun = records.length === 1 ? 'ledger record' : 'ledger records';
+  const verb = missing === 1 ? 'has' : 'have';
+  return `${missing} of ${records.length} ${noun} ${verb} no match block, so ledger-lesson will never inject ${missing === 1 ? 'it' : 'them'}.`;
+}
+
 function render(root = ROOT) {
   return renderDirectory(errorsDirectory(root));
 }
@@ -294,11 +304,14 @@ function main() {
       console.error(`errors:sync: ${error.message}`);
       process.exit(1);
     }
-    if (current !== next) {
+    // Compare content, not line endings: a CRLF checkout (core.autocrlf) of a current LF index is current (#712).
+    if (current === null || current.replace(/\r\n/g, '\n') !== next) {
       console.error(`${rel} is stale. Run npm run errors:sync.`);
       process.exit(1);
     }
     console.log(`${rel} is current.`);
+    const summary = triggerlessSummary(next);
+    if (summary) console.log(summary);
     return;
   }
   try {
@@ -308,8 +321,10 @@ function main() {
     process.exit(1);
   }
   console.log(`Updated ${rel}`);
+  const summary = triggerlessSummary(next);
+  if (summary) console.log(summary);
 }
 
 if (require.main === module) main();
 
-module.exports = { render };
+module.exports = { render, triggerlessSummary };

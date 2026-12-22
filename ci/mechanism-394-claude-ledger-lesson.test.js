@@ -26,7 +26,7 @@ test.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 function register(event, id) {
   const entries = HOOKS[event].filter(entry => entry.id === id);
   assert.equal(entries.length, 1, `${event} registers exactly one ${id} hook`);
-  assert.equal(entries[0].matcher, 'Bash', `${id} matches Bash only`);
+  assert.equal(entries[0].matcher, 'Bash|PowerShell', `${id} matches the Bash and PowerShell shell tools only`);
   assert.deepEqual(entries[0].hooks, [{
     type: 'command',
     command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/ledger-lesson.js"'
@@ -98,7 +98,7 @@ function assertSilent(result) {
   assert.equal(result.stderr, '', 'fail-open handling stays silent');
 }
 
-test('registers the Claude Bash action and failure context carrier', () => {
+test('registers the Claude Bash and PowerShell action and failure context carrier', () => {
   register('PreToolUse', 'harness:pre:ledger-lesson');
   register('PostToolUseFailure', 'harness:post-failure:ledger-lesson');
 });
@@ -138,6 +138,30 @@ test('emits action then failure context once per phase and session without chang
   assertSilent(run(JSON.stringify(action)));
   assertSilent(run(JSON.stringify(failure)));
   assertContext(run(JSON.stringify({ ...action, session_id: `${sessionId}-other` })), 'PreToolUse');
+});
+
+test('the PowerShell tool carries the same action and failure lessons; PowerShell-only syntax stays silent (#690)', () => {
+  const root = newWorkspace('powershell');
+  const sessionId = `hc-powershell-${process.pid}`;
+  const action = payload('pre-tool-use.json', {
+    cwd: root, session_id: sessionId, tool_name: 'PowerShell',
+    tool_input: { command: 'Set-Location C:\\repo; git commit -m "Bad Subject"' }
+  });
+  delete action.tool_input_command;
+  const failure = payload('post-tool-use-failure.json', {
+    cwd: root, session_id: sessionId, tool_name: 'PowerShell',
+    tool_input: { command: 'git commit -m "Bad Subject"' },
+    error: COMMITLINT_OUTPUT
+  });
+  assertContext(run(JSON.stringify(action)), 'PreToolUse');
+  assertContext(run(JSON.stringify(failure)), 'PostToolUseFailure');
+
+  const quiet = { ...action, session_id: `${sessionId}-syntax` };
+  for (const command of ['& git commit -m "Bad Subject"', 'git commit -m "$(Get-Date)"',
+    'git commit -m "x"; if ($LASTEXITCODE -ne 0) { exit 1 }', 'git -C "C:\\repo\\" commit -m "Bad Subject"']) {
+    assertSilent(run(JSON.stringify({ ...quiet, tool_input: { command } })));
+  }
+  assertSilent(run(JSON.stringify({ ...action, session_id: `${sessionId}-other-tool`, tool_name: 'Pwsh' })));
 });
 
 test('keeps dedupe state separate when a session changes workspace identity', () => {

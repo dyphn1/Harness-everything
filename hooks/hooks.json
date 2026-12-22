@@ -114,14 +114,14 @@
         "id": "harness:pre:skill-telemetry"
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/ledger-lesson.js\""
           }
         ],
-        "description": "Inject a matched workspace ledger lesson as fail-open Bash context",
+        "description": "Inject a matched workspace ledger lesson as fail-open Bash or PowerShell context",
         "id": "harness:pre:ledger-lesson"
       },
       {
@@ -311,14 +311,14 @@
         "id": "harness:obs:observation-posttoolusefailure"
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/ledger-lesson.js\""
           }
         ],
-        "description": "Inject a matched workspace ledger lesson after a failed Bash tool",
+        "description": "Inject a matched workspace ledger lesson after a failed Bash or PowerShell tool",
         "id": "harness:post-failure:ledger-lesson"
       }
     ]

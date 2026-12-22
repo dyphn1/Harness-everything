@@ -4,6 +4,7 @@
 const path = require('node:path');
 
 const MAX_INPUT_BYTES = 64 * 1024;
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 let state;
 let matcher;
 try {
@@ -73,7 +74,8 @@ function handle(payload) {
     const hookEventName = payload.hook_event_name;
     const phase = hookEventName === 'PreToolUse' ? 'action'
       : hookEventName === 'PostToolUseFailure' ? 'failure' : null;
-    if (!phase || payload.tool_name !== 'Bash') return;
+    // Claude Code on Windows runs shell commands through its PowerShell tool (#690).
+    if (!phase || !SHELL_TOOLS.has(payload.tool_name)) return;
     if (typeof payload.cwd !== 'string' || !path.isAbsolute(payload.cwd)) return;
 
     const sessionIdentity = state.getSessionId(payload);

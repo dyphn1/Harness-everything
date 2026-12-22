@@ -316,13 +316,14 @@ try {
     'the fixture includes a separately approved candidate that is not selected for this promotion');
   const originalReport = fs.readFileSync(success.report);
   const promoted = resultFor(invoke(success.root, success.report, success.approval), 0);
-  assert.deepEqual(Object.keys(promoted).sort(), ['file', 'id', 'indexUpdated', 'ok']);
+  assert.deepEqual(Object.keys(promoted).sort(), ['file', 'id', 'indexUpdated', 'match', 'ok']);
   assert.deepEqual(promoted, {
     ok: true,
     id: 'E-0002',
     file: path.posix.join(...ERRORS.split(path.sep), 'E-0002-parser-edge-case.md'),
-    indexUpdated: true
-  });
+    indexUpdated: true,
+    match: null
+  }, 'promotion reports that the new record has no match trigger (#690)');
   const promotedFile = path.join(success.errorsDir, 'E-0002-parser-edge-case.md');
   const record = fs.readFileSync(promotedFile, 'utf8');
   assert.match(record, /\bid: "E-0002"/);

@@ -315,7 +315,9 @@ function assertFreshDedupe(context) {
     problem('destination ledger cannot be read safely for exact dedupe');
   }
   const current = indexState(context.index);
-  if (!current.bytes || current.bytes.toString('utf8') !== rendered) {
+  // Compare content, not line endings, as errors-sync --check does: a CRLF checkout of a current index is fresh (#712).
+  // Ownership and rollback checks below stay byte-exact.
+  if (!current.bytes || current.bytes.toString('utf8').replace(/\r\n/g, '\n') !== rendered) {
     problem('destination ledger index is stale or unavailable; refresh it and rescan before promotion');
   }
 
@@ -728,7 +730,9 @@ function promote(context) {
     ok: true,
     id: path.basename(destination.file).slice(0, 6),
     file: path.posix.join(ERRORS.split(path.sep).join('/'), destination.file),
-    indexUpdated
+    indexUpdated,
+    // Promoted records carry no `match`, so ledger-lesson cannot inject them until one is added (#690).
+    match: null
   };
 }
 
@@ -737,7 +741,10 @@ function main() {
   try {
     const result = promote(preflight(parseArgs(process.argv.slice(2))));
     if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
-    else process.stdout.write(`Promoted ${result.id} to ${result.file}; target index is current.\n`);
+    else {
+      process.stdout.write(`Promoted ${result.id} to ${result.file}; target index is current.\n`);
+      process.stdout.write(`No trigger: ${result.id} has no match block, so it will never be injected. Add one to the record and rerun the Harness checkout's scripts/errors-sync.js --root <target repo> to make it fire.\n`);
+    }
   } catch (error) {
     const payload = { ok: false, error: error.message };
     if (json) process.stdout.write(`${JSON.stringify(payload)}\n`);
