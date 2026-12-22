@@ -2380,13 +2380,13 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
       writeRelative(fixture.root, '.github/workflows/doc-governance.yml', `${fs.readFileSync(path.join(fixture.root, '.github/workflows/doc-governance.yml'), 'utf8')}\n# guard workflow change\n`);
       return { base, candidate: commitFixture(fixture.root, 'simulate U5 candidate') };
     }
-    const acceptingEvaluator = 'console.log("evaluated " + process.env.HARNESS_GUARD_CANDIDATE_SHA + " pr " + process.env.HARNESS_GUARD_PR_NUMBER); process.exit(0);\n';
+    const acceptingEvaluator = 'console.log("evaluated " + process.env.HARNESS_GUARD_BASE_SHA + ".." + process.env.HARNESS_GUARD_CANDIDATE_SHA + " pr " + process.env.HARNESS_GUARD_PR_NUMBER); process.exit(0);\n';
 
     const accepted = u5Fixture(acceptingEvaluator);
     const acceptedEvent = simulate('pull_request', accepted.base, accepted.candidate, prEnv);
     assert.strictEqual(acceptedEvent.status, 0, 'an accepted owner U5 disposition passes the job');
     assert.match(acceptedEvent.output, /"verdict": "REVIEW_REQUIRED"/, 'the raw guard verdict is still reported');
-    assert.match(acceptedEvent.output, new RegExp(`evaluated ${accepted.candidate} pr 7`), 'the base evaluator receives the exact candidate head');
+    assert.match(acceptedEvent.output, new RegExp(`evaluated ${accepted.base}\\.\\.${accepted.candidate} pr 7`), 'the base evaluator receives the exact guarded base and candidate');
     assert.match(acceptedEvent.output, /REVIEW_ACCEPTED_U5/);
     assert.match(acceptedEvent.summary, /REVIEW_ACCEPTED_U5/);
 

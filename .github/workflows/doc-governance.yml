@@ -84,7 +84,7 @@ jobs:
           function verdictOf(stdout) {
             try { return JSON.parse(Buffer.from(stdout || "").toString("utf8")).verdict || null; } catch (_) { return null; }
           }
-          // #381: an owner U5 review bound to this exact head may accept REVIEW_REQUIRED.
+          // #381: an owner U5 review bound to this exact base and head may accept REVIEW_REQUIRED.
           // The guard verdict and report stay as printed; only the job result changes.
           function acceptedByU5(base, candidate) {
             const prNumber = process.env.HARNESS_GUARD_PR_NUMBER || "";
@@ -98,7 +98,7 @@ jobs:
               return false;
             }
             console.log("Base U5 evaluator blob: " + evaluatorBlob.oid + "; SHA-256: " + evaluatorBlob.digest);
-            const result = runBaseScript(evaluatorBlob, "doc-governance-u5.js", [], { HARNESS_GUARD_CANDIDATE_SHA: candidate });
+            const result = runBaseScript(evaluatorBlob, "doc-governance-u5.js", [], { HARNESS_GUARD_BASE_SHA: base, HARNESS_GUARD_CANDIDATE_SHA: candidate });
             if (result.stdout) process.stdout.write(result.stdout);
             if (result.stderr) process.stderr.write(result.stderr);
             return result.status === 0;
@@ -124,7 +124,7 @@ jobs:
             if (result.stderr) process.stderr.write(result.stderr);
             process.exitCode = result.status === null ? 1 : result.status;
             if (result.status === 2 && verdictOf(result.stdout) === "REVIEW_REQUIRED" && acceptedByU5(base, candidate)) {
-              warn("REVIEW_ACCEPTED_U5", "The guard verdict for " + candidate + " is REVIEW_REQUIRED; the repository owner accepted it with a U5 review bound to this exact head.");
+              warn("REVIEW_ACCEPTED_U5", "The guard verdict for base " + base + " and candidate " + candidate + " is REVIEW_REQUIRED; the repository owner accepted it with a U5 review bound to this exact pair.");
               process.exitCode = 0;
             }
           } catch (error) {
