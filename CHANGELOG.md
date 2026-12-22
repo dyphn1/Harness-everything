@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.20.2](https://github.com/dyphn1/Harness-everything/compare/v1.20.1...v1.20.2) (2026-12-22)
+
+### Bug Fixes
+
+* **error-ledger:** accept a CRLF checkout of a current index before promotion ([452cdf8](https://github.com/dyphn1/Harness-everything/commit/452cdf858b0f1b28ca577fc6d0f3c1c7083ac5ef)), closes [#712](https://github.com/dyphn1/Harness-everything/issues/712)
+* **error-ledger:** point the no-trigger hint at errors-sync --root and fix its grammar ([0d557c0](https://github.com/dyphn1/Harness-everything/commit/0d557c0a7773bd780bfa583bcf24b8b791887613)), closes [#690](https://github.com/dyphn1/Harness-everything/issues/690)
+* **error-ledger:** report that a promoted record has no match trigger ([28b8e24](https://github.com/dyphn1/Harness-everything/commit/28b8e24985ac5acac385b0cca0ac5eeb3460e9b5)), closes [#690](https://github.com/dyphn1/Harness-everything/issues/690)
+* **errors-sync:** compare index content, not line endings, in --check ([22bea7e](https://github.com/dyphn1/Harness-everything/commit/22bea7e1f94b1f2c27d221db048a4b3ef392baa8)), closes [#712](https://github.com/dyphn1/Harness-everything/issues/712)
+* **errors-sync:** say how many ledger records have no match trigger ([7c821b1](https://github.com/dyphn1/Harness-everything/commit/7c821b17482fba2641fa2e869db3d85bdc8ab0f2)), closes [#690](https://github.com/dyphn1/Harness-everything/issues/690)
+* **ledger-lesson:** carry lessons for the Claude Code PowerShell tool ([387e2b4](https://github.com/dyphn1/Harness-everything/commit/387e2b45ab1a713a7e09375bcc42ff14ec4e5484)), closes [#690](https://github.com/dyphn1/Harness-everything/issues/690)
+
 ## [1.20.1](https://github.com/dyphn1/Harness-everything/compare/v1.20.0...v1.20.1) (2026-12-20)
 
 ### Bug Fixes

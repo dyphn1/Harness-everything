@@ -4,7 +4,7 @@ description: "Bootstrap a local error ledger for an existing repository by inven
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.18.2
+  version: 1.20.2
 ---
 
 # Error Ledger Bootstrap
