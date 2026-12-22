@@ -44,6 +44,7 @@ flowchart LR
 | Architecture | [architecture.md](architecture.md) | Core runtime components, hooks, and skill routing architecture |
 | Mechanism-first skill mesh | [mechanism-first-skill-mesh.md](mechanism-first-skill-mesh.md) | Mechanism-first composition of skills and runtime checks |
 | Reflection | [reflection.md](reflection.md) | Agent-initiated reassessment and zoom-out design |
+| V1 documentation outline (draft) | [v1-docs-outline.md](v1-docs-outline.md) | Planned topic folders, gaps, open questions, and the issues each topic absorbs |
 | Architecture Decision Records | [adr/](adr/) | Accepted, proposed, and superseded ADRs |
 
 ## Trust, Security & Evidence
