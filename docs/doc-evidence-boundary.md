@@ -101,7 +101,7 @@ fingerprint update and the corresponding trace replay.
 Unknown walker nodes, parse failures, missing targets, policy errors, unavailable parser packages,
 and parser-version drift fail the AST coverage gate.
 
-Acorn 8.19.0 and acorn-walk 8.3.5 are exact development dependencies used only by CI. The checker
+Acorn 8.19.2 and acorn-walk 8.3.5 are exact development dependencies used only by CI. The checker
 also verifies the installed versions against the frozen policy. The parser is not part of the
 installed skill runtime. Both canonical and packaged source pairs are checked independently.
 
