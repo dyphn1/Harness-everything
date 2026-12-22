@@ -26,7 +26,8 @@ const TRUST_SURFACE_PATHS = [
   'ci/lib/isolated-test-process.js',
   'ci/test-helper.js',
   'scripts/errors-sync.js',
-  'scripts/verify-all.js'
+  'scripts/verify-all.js',
+  'scripts/doc-governance-u5.js'
 ];
 const MEMBERSHIP_ONLY_PATHS = ['AGENTS.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'PRIVACY.md', 'TERMS.md', 'docs/document-lifecycle.md'];
 const MEMBERSHIP_ONLY_PREFIXES = ['docs/policy/', 'docs/prd/'];

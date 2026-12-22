@@ -43,6 +43,8 @@ npm run usage:collect -- --device mbp-work --timezone Asia/Taipei
 npm run usage:report               # writes usage-report.md, usage-summary.json and usage-dashboard.html
 ```
 
+To start the local console, run `npm run usage:console`. It refreshes a stale summary and serves the usage figures from that summary alone; it does not look for, download or start AgentsView. To also browse sessions in the pinned AgentsView release, run `npm run usage:browser` (equivalent to `node telemetry/usage/launch.js --open --agentsview`): it finds or installs AgentsView v0.51.0, starts it on loopback next to the console and opens the 7-day view. If AgentsView cannot be found, installed or started, the console keeps running with AgentsView disconnected. Press Ctrl+C to stop the local servers. The existing collect, report and offline dashboard commands above remain available independently.
+
 | Option | Script | Meaning |
 | --- | --- | --- |
 | `--out DIR` | collect, aggregate | Where snapshots (collect) or the report files (aggregate) go; default `$HARNESS_USAGE_DIR`, else `~/.agents/harness-everything/usage` |
@@ -60,7 +62,7 @@ npm run usage:report               # writes usage-report.md, usage-summary.json 
 | `--today YYYY-MM-DD` | collect | Last day of the window instead of today (for tests and back-fills) |
 | `--no-html` | aggregate | Skip `usage-dashboard.html` |
 | `--today YYYY-MM-DD` | aggregate | Anchor for today / 7d / 30d, shown as a historical view; default the current date in the snapshots' timezone |
-| `--top N` | aggregate | Rows in each top list (skills, MCP tools, other tools), 1..1000, default 10 |
+| `--top N` | aggregate | Rows in each top list (skills, MCP tools, other tools), 1..1000, default 50 |
 
 Environment: `HARNESS_USAGE_DIR` (folder), `HARNESS_USAGE_DEVICE` (label), `HARNESS_CODEBURN` (same as `--codeburn`), `CODEX_HOME`, `OPENCODE_DATA_DIR`, `OPENCODE_CONFIG_DIR` (where those agents keep their data). A bad date, an unknown timezone or an option without a value exits 2.
 

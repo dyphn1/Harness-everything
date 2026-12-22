@@ -54,7 +54,8 @@ function main() {
   const payload = readPayload();
   const root = getWorkspaceRoot(payload);
   const sessionId = getSessionId(payload);
-  let additionalContext = POLICY;
+  // Compact routing supplies the execution policy once at UserPromptSubmit.
+  let additionalContext = process.env.HARNESS_CODEX_PROFILE === 'compact' ? '' : POLICY;
 
   if (root) {
     try {
@@ -68,6 +69,7 @@ function main() {
     }
   }
 
+  if (!additionalContext) { console.log('{}'); return; }
   console.log(JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'SessionStart',

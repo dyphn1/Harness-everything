@@ -105,7 +105,7 @@ function dailyChart(host){
 function barList(host,items,opts){
   host.innerHTML='';
   if(!items.length){host.innerHTML='<div class="empty">'+esc(opts.empty)+'</div>';return;}
-  const rows=items.slice(0,10);const W=520,rowH=26,LBL=170,VAL=70,H=rows.length*rowH+4,pw=W-LBL-VAL;
+  const rows=items;const W=520,rowH=26,LBL=170,VAL=70,H=rows.length*rowH+4,pw=W-LBL-VAL;
   const svg=el('svg',{viewBox:'0 0 '+W+' '+H,width:'100%',role:'img','aria-label':opts.title},host);
   const max=Math.max(...rows.map(opts.value))||1;
   el('line',{x1:LBL,x2:LBL,y1:0,y2:H,stroke:'var(--axis)','stroke-width':1},svg);
@@ -199,8 +199,8 @@ ${notes}
 <div class="grid2">
   <section class="card"><h2>Cost by model</h2><div class="sub">Bar color is the agent</div><div class="legend" id="models-legend"></div><div id="models"></div></section>
   <section class="card"><h2>Where the spend went</h2><div class="sub">codeburn task category (English keywords)</div><div id="categories"></div></section>
-  <section class="card"><h2>Skills</h2><div class="sub">Skill tool runs and SKILL.md reads, top 10; Antigravity counts are experimental</div><div id="skills"></div></section>
-  <section class="card"><h2>MCP tools</h2><div class="sub">Calls per server and tool, top 10</div><div id="mcp"></div></section>
+  <section class="card"><h2>Skills</h2><div class="sub">Skill tool runs and SKILL.md reads, top 50; Antigravity counts are experimental</div><div id="skills"></div></section>
+  <section class="card"><h2>MCP tools</h2><div class="sub">Calls per server and tool, top 50</div><div id="mcp"></div></section>
 </div>
 <section class="card" style="margin-top:12px"><h2>Devices</h2><table><thead><tr><th>Device</th><th>Snapshot</th><th>Timezone</th><th>Window</th><th>Last codeburn run</th><th>Token data</th><th>Skill/MCP scan</th></tr></thead><tbody>${deviceRows}</tbody></table></section>
 <p class="sub">Generated ${escapeHtml(summary.generatedAt)} by telemetry/usage/aggregate.js. Local file; makes no network requests.</p>

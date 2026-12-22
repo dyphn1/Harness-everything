@@ -1,0 +1,18 @@
+{
+  "id": "opencode-live-standalone",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": [
+      "pre-action"
+    ],
+    "action": [
+      "Bash"
+    ],
+    "command": "\\bopencode\\s+run\\b[\\s\\S]*\\bplugin",
+    "command_not": "--standalone"
+  },
+  "text": "opencode run attaches to a long-running opencode serve --service that caches plugin imports. Pass --standalone (or restart the service) for live plugin checks so you do not test stale code.",
+  "witness": "opencode run --standalone ...",
+  "source": "memory:feedback-one-shot-dispatch"
+}

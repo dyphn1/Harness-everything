@@ -149,9 +149,9 @@ function run(command, cwd, env) {
   const seconds = (Date.now() - started) / 1000;
   if (result.error) {
     console.error(`spawn failed: ${cmd} — ${result.error.message}`);
-    return { status: null, seconds };
+    return { status: null, signal: null, spawnError: true, seconds };
   }
-  return { status: result.status, seconds };
+  return { status: result.status, signal: result.signal || null, seconds };
 }
 
 function capture(command, cwd) {
@@ -220,6 +220,9 @@ function runEntries(plan, cwd, runner = run, onStart = () => {}) {
     rows.push({
       label: entry.label,
       status: result.status === 0 ? 'PASS' : 'FAIL',
+      exitStatus: result.status === undefined ? null : result.status,
+      signal: result.signal || null,
+      spawnError: Boolean(result.spawnError),
       seconds: result.seconds,
     });
   }
@@ -240,6 +243,14 @@ function prepareCleanRoot(install) {
       runGit(['worktree', 'remove', '--force', dir], ROOT);
       throw new Error('npm ci failed in the clean worktree');
     }
+  }
+  // #706: plugins/harness-everything is generated, not tracked; a fresh
+  // worktree has only its manifests until plugin:sync runs.
+  console.log('\nGenerating the host plugin package in clean worktree (plugin:sync)...');
+  const sync = run([process.execPath, path.join('scripts', 'sync-openai-plugin.js')], dir);
+  if (sync.status !== 0) {
+    runGit(['worktree', 'remove', '--force', dir], ROOT);
+    throw new Error('plugin:sync failed in the clean worktree');
   }
   return { dir, head };
 }
@@ -267,6 +278,15 @@ function formatFlags(options) {
   return flags.length > 0 ? flags.join(' ') : '(defaults)';
 }
 
+// How a FAIL row ended: its signal for a kill, its exit status otherwise.
+// Rows built before exit details were kept (or by older callers) have neither.
+function failureCause(row) {
+  if (row.signal) return row.signal;
+  if (row.spawnError) return 'spawn failed';
+  if (Number.isInteger(row.exitStatus)) return `rc ${row.exitStatus}`;
+  return null;
+}
+
 function renderReport(rows, meta) {
   const lines = [];
   lines.push('## Local gate run — paste-ready evidence');
@@ -278,7 +298,9 @@ function renderReport(rows, meta) {
   lines.push('| # | Gate | Result | Time |');
   lines.push('| --- | --- | --- | --- |');
   rows.forEach((row, index) => {
-    const result = row.status === 'UNCHECKED' ? `UNCHECKED (${row.reason})` : row.status;
+    let result = row.status;
+    if (row.status === 'UNCHECKED') result = `UNCHECKED (${row.reason})`;
+    else if (row.status === 'FAIL' && row.signal) result = `FAIL (${row.signal})`;
     const time = row.seconds === null || row.seconds === undefined ? '—' : formatSeconds(row.seconds);
     lines.push(`| ${index + 1} | ${row.label} | ${result} | ${time} |`);
   });
@@ -287,6 +309,16 @@ function renderReport(rows, meta) {
   const passed = rows.filter(row => row.status === 'PASS').length;
   lines.push('');
   lines.push(`Summary: ${passed} PASS, ${failures} FAIL, ${unchecked} UNCHECKED.`);
+  // Keep the failed rows next to the summary so a tail capture still names them (#703).
+  if (failures > 0) {
+    const failed = [];
+    rows.forEach((row, index) => {
+      if (row.status !== 'FAIL') return;
+      const cause = failureCause(row);
+      failed.push(`#${index + 1} ${row.label}${cause ? ` (${cause})` : ''}`);
+    });
+    lines.push(`Failed: ${failed.join('; ')}`);
+  }
   return { text: lines.join('\n'), failures, unchecked, passed };
 }
 
@@ -370,6 +402,8 @@ if (require.main === module) {
 
 module.exports = {
   FULL_PLAN,
+  prepareCleanRoot,
+  removeCleanRoot,
   NODE22_PLAN,
   NODE22_UNVERIFIED,
   buildPlan,

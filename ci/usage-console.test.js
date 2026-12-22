@@ -636,16 +636,21 @@ function main() {
 
   // Re-review of a3c0b72. Two machines with distinct OS ids that share a
   // hostname and home share the old key: they stay two machines.
-  const writeSnaps = (dir, snaps) => {
+  const writeSnaps = (dir, snaps, aggregateArgs = []) => {
     fs.mkdirSync(path.join(dir, 'snapshots'), { recursive: true });
     for (const sn of snaps) fs.writeFileSync(path.join(dir, 'snapshots', `${sn.device}.json`), JSON.stringify(sn));
-    const res = node(AGGREGATE, ['--in', dir, '--today', TODAY]);
+    const res = node(AGGREGATE, ['--in', dir, '--today', TODAY, ...aggregateArgs]);
     return { res, summary: res.status === 0 ? JSON.parse(fs.readFileSync(path.join(dir, 'usage-summary.json'), 'utf8')) : null, md: res.status === 0 ? fs.readFileSync(path.join(dir, 'usage-report.md'), 'utf8') : '' };
   };
   const scanOn = (win) => ({ ...accSnap.sources, sessionScan: { enabled: true, state: 'complete', window: win, hosts: { claude: { state: 'ok', files: 1, errors: [], truncatedTails: 0, rowsRead: 1 } } } });
   const fullWin = { from: '2026-11-15', to: TODAY };
   const twinA = { ...accSnap, device: 'twin-a', hostKey: 'keyAAAAAAAAA', legacyHostKeys: ['sharedLLLLLL'], generatedAt: '2026-12-14T01:00:00.000Z', sources: scanOn(fullWin), skills: [{ date: TODAY, provider: 'claude', name: 'plan', via: 'tool', count: 2 }], mcp: [{ date: TODAY, provider: 'claude', server: 'gh', tool: 'pr', count: 1 }] };
   const twinB = { ...twinA, device: 'twin-b', hostKey: 'keyBBBBBBBBB', generatedAt: '2026-12-14T02:00:00.000Z', skills: [{ date: TODAY, provider: 'claude', name: 'plan', via: 'tool', count: 3 }], mcp: [{ date: TODAY, provider: 'claude', server: 'gh', tool: 'pr', count: 4 }] };
+  const manySkills = { ...twinA, device: 'many-skills', skills: Array.from({ length: 12 }, (_, i) => ({ date: TODAY, provider: 'claude', name: `skill-${i + 1}`, via: 'tool', count: 12 - i })) };
+  const topDefault = writeSnaps(path.join(temp, 'top-default'), [manySkills]);
+  check(topDefault.summary.windows['30d'].skills.length === 12, 'aggregate default keeps all 12 distinct skills', String(topDefault.summary.windows['30d'].skills.length));
+  const topThree = writeSnaps(path.join(temp, 'top-three'), [manySkills], ['--top', '3']);
+  check(topThree.summary.windows['30d'].skills.length === 3, '--top 3 still limits the skill list to 3');
   const solo = writeSnaps(path.join(temp, 'twin-solo'), [twinA]).summary;
   const twins = writeSnaps(path.join(temp, 'twins'), [twinA, twinB]);
   const tw = twins.summary && twins.summary.windows['30d'];
@@ -724,7 +729,28 @@ function main() {
     'the preserved token data\'s malformed rows stay reported, so the window is not complete', JSON.stringify(relDirty.windows['30d'].coverage));
   check(relClean.windows['30d'].coverage.invalid.length === 0, 'a clean relabel reports no malformed data');
 
+  // Every summary this suite wrote, across fresh, preserved, partial, invalid-row,
+  // scan and timezone cases, passes the console adapter's validation (#679).
+  const summaries = [];
+  const walk = dir => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (e.name === 'usage-summary.json') summaries.push(f); } };
+  walk(temp);
+  const { loadSummary } = require(path.join(ROOT, 'telemetry/usage/console-adapter.js'));
+  const rejected = summaries.map(f => [f, loadSummary(f)]).filter(([, r]) => r.status !== 'ok').map(([f, r]) => `${path.relative(temp, f)}: ${r.status} ${r.problems.join(',')}`);
+  check(summaries.length >= 5 && rejected.length === 0, `all ${summaries.length} summaries aggregate wrote pass the console adapter`, rejected.join('; '));
+
   fs.rmSync(temp, { recursive: true, force: true });
+
+  // Console shell (#678) and usage adapter (#679) run in their own file.
+  const shell = spawnSync(process.execPath, [path.join(ROOT, 'ci/usage-console-shell.test.js')], { encoding: 'utf8' });
+  process.stdout.write(shell.stdout || '');
+  process.stderr.write(shell.stderr || '');
+  check(shell.status === 0, 'console shell and usage adapter checks pass (ci/usage-console-shell.test.js)');
+
+  const launch = spawnSync(process.execPath, [path.join(ROOT, 'ci/usage-console-launch.test.js')], { encoding: 'utf8' });
+  process.stdout.write(launch.stdout || '');
+  process.stderr.write(launch.stderr || '');
+  check(launch.status === 0, 'usage console launcher checks pass (ci/usage-console-launch.test.js)');
+
   if (failed) { console.error(`\n${failed} check(s) failed`); process.exit(1); }
   console.log('\nAll usage console checks passed');
 }

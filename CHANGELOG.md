@@ -2,6 +2,104 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.20.1](https://github.com/dyphn1/Harness-everything/compare/v1.20.0...v1.20.1) (2026-12-20)
+
+### Bug Fixes
+
+* **ci:** drop the working-tree drift check that blocked the release ([9badbf6](https://github.com/dyphn1/Harness-everything/commit/9badbf6f073c920e3cd52100cd966d8ebe7ffbdc))
+* **ci:** run host distribution parity from the package test, not package.json ([d4c142a](https://github.com/dyphn1/Harness-everything/commit/d4c142a1236424831549f04b6c6f8329b9722535))
+* **distribution:** address the [#707](https://github.com/dyphn1/Harness-everything/issues/707) review findings ([883bca1](https://github.com/dyphn1/Harness-everything/commit/883bca1fa0327bc6c14f4f1dd239f2de18bbb4e9))
+* **distribution:** fail closed on symlinks in host plugin staging and parity ([4a5b503](https://github.com/dyphn1/Harness-everything/commit/4a5b503cadb62ba547f39b90d195a82a9baf3cbf)), closes [#707](https://github.com/dyphn1/Harness-everything/issues/707) [#706](https://github.com/dyphn1/Harness-everything/issues/706)
+* **plugin-sync:** refresh codex compat hooks from a git-subdir source ([b72b55c](https://github.com/dyphn1/Harness-everything/commit/b72b55ca39374028d2ce6c9d3684620b8bde8e89)), closes [#706](https://github.com/dyphn1/Harness-everything/issues/706) [#707](https://github.com/dyphn1/Harness-everything/issues/707)
+* **verify-all:** name failed rows and signals next to the summary ([f921cd9](https://github.com/dyphn1/Harness-everything/commit/f921cd904bd09f84f7dda58ab6a2b089932e2d2c)), closes [#index](https://github.com/dyphn1/Harness-everything/issues/index) [#703](https://github.com/dyphn1/Harness-everything/issues/703)
+
+## [1.20.0](https://github.com/dyphn1/Harness-everything/compare/v1.19.0...v1.20.0) (2026-12-19)
+
+### Features
+
+* **codex:** add compact workflow and bounded stop continuation ([39784f5](https://github.com/dyphn1/Harness-everything/commit/39784f5c91af6eef5d51a5f04d1b51559daefadf))
+
+## [1.19.0](https://github.com/dyphn1/Harness-everything/compare/v1.18.2...v1.19.0) (2026-12-19)
+
+### Features
+
+* **agents:** render roles and path rules into each host project dir ([ac571d3](https://github.com/dyphn1/Harness-everything/commit/ac571d33a2b589f837e2f4c4c4a36ea627ccaf6d))
+
+### Bug Fixes
+
+* **agents:** close cross-review findings and keep host issues per host ([17e2298](https://github.com/dyphn1/Harness-everything/commit/17e22984fe0b6341b57d2fa7421cfaba20151929))
+
+## [1.18.2](https://github.com/dyphn1/Harness-everything/compare/v1.18.1...v1.18.2) (2026-12-19)
+
+### Bug Fixes
+
+* **error-ledger:** reject forbidden context in memory sites and prose in process sites ([1a6f989](https://github.com/dyphn1/Harness-everything/commit/1a6f98966c8dc63f359e37970a72e285283bd4b1)), closes [#545](https://github.com/dyphn1/Harness-everything/issues/545) [#541](https://github.com/dyphn1/Harness-everything/issues/541)
+* **v2:** focused test witness, Codex hook, fewer false reminders and setup checks ([97fbbec](https://github.com/dyphn1/Harness-everything/commit/97fbbec5798896b3d18d680769eeeffc840f771b))
+* **v2:** match covering tests by name segment and keep branch creation from forgiving edits ([e232e86](https://github.com/dyphn1/Harness-everything/commit/e232e860fe8b5991c8fed1eda34ef2936d3fcd7a)), closes [#701](https://github.com/dyphn1/Harness-everything/issues/701)
+* **v2:** name the active card accept command in the environment header ([03e6b1b](https://github.com/dyphn1/Harness-everything/commit/03e6b1ba21d50ee02b5ad9a58760d5b946a40974))
+* **v2:** re-baseline the stop check only when head moves ([dc0291b](https://github.com/dyphn1/Harness-everything/commit/dc0291b21a0d8b54257b4b535602c2d9fed1c4a9)), closes [#701](https://github.com/dyphn1/Harness-everything/issues/701)
+
+## [1.18.1](https://github.com/dyphn1/Harness-everything/compare/v1.18.0...v1.18.1) (2026-12-19)
+
+### Bug Fixes
+
+* **v2:** quiet the live-session noise in stop, header and failure hooks ([5d776be](https://github.com/dyphn1/Harness-everything/commit/5d776befdf0ca4e812d72f5a31a59437ca8b51fc))
+
+## [1.18.0](https://github.com/dyphn1/Harness-everything/compare/v1.17.0...v1.18.0) (2026-12-19)
+
+### Features
+
+* **v2:** add board verbs, verify --item and board-aware hooks ([ff7d57c](https://github.com/dyphn1/Harness-everything/commit/ff7d57c2195a51f861276e070e853395c95aab75))
+* **v2:** add harness CLI (sense, exp, verify) and entry template ([ce9ced2](https://github.com/dyphn1/Harness-everything/commit/ce9ced2074c6a328f6cd83180b89297c9226bccc))
+* **v2:** add host-neutral core and Claude Code hook adapter ([5661c6f](https://github.com/dyphn1/Harness-everything/commit/5661c6f4e329b466db4f3a25b0afdfa562ac95b8))
+* **v2:** add sense, experience store and address matcher ([1902f8b](https://github.com/dyphn1/Harness-everything/commit/1902f8b40b2ea05ae542c9ba6da35a55e8750b10))
+* **v2:** add witness, tree hash and observation log ([291889d](https://github.com/dyphn1/Harness-everything/commit/291889d5c5b3b48a2160824fa2fd5574de4818b8))
+* **v2:** add work board storage, derived status and item witness records ([efb92d7](https://github.com/dyphn1/Harness-everything/commit/efb92d7d6369495655540b073ed32ea672c24365))
+* **v2:** capture failures in hooks, hint once on repeats, approve drafts with a witness ([a29dc86](https://github.com/dyphn1/Harness-everything/commit/a29dc86970e1ec0780afd6aeb7f86403137bffe7))
+* **v2:** fingerprint failures into silent drafts and expire stale experiences ([9e7ea7d](https://github.com/dyphn1/Harness-everything/commit/9e7ea7d2a9e8de6b562dc9975fe5154037b5c85d))
+* **v2:** seed repo experiences and replay corpus ([8015865](https://github.com/dyphn1/Harness-everything/commit/8015865e9d53eae38e5d4803e143dae7f0d41536))
+
+### Bug Fixes
+
+* **v2:** deliver failure lessons at prompt time and fingerprint the failing step ([b6f6152](https://github.com/dyphn1/Harness-everything/commit/b6f615215dd3e5087feea427dda17bee294f9b61))
+* **v2:** derive item done only from an exact accept run on the current tree ([01f6c97](https://github.com/dyphn1/Harness-everything/commit/01f6c97b4d8c9c80920f75727ddca8df5640cb57))
+* **v2:** keep command_not at prompt time and capture tagged failures behind exit 0 ([0d95119](https://github.com/dyphn1/Harness-everything/commit/0d951192eeeb17a1c1374089dcdb88ac17d73fad))
+* **v2:** keep the real index mtime on the temporary tree-hash index ([187547f](https://github.com/dyphn1/Harness-everything/commit/187547f880793e0f1079ec9a116c7a379ccb1173))
+* **v2:** keep the work board under the harness home, not in the repo ([6d8dd2e](https://github.com/dyphn1/Harness-everything/commit/6d8dd2e7711b235ffc7ed565a6aa1e8930af6578))
+* **v2:** keep verify argv intact instead of joining into a shell string ([11b1bff](https://github.com/dyphn1/Harness-everything/commit/11b1bff63cb6cb34db56311923ab745176110c4e))
+* **v2:** keep verify argv out of cmd.exe unless a bare command needs it ([6f01b02](https://github.com/dyphn1/Harness-everything/commit/6f01b02b8b18bb50657921ab5414ad4568efcc0d))
+* **v2:** redact secrets in drafts, keep the exact diagnostic and honour draft scope ([55dbad7](https://github.com/dyphn1/Harness-everything/commit/55dbad70f6af8725d92fb2308f1618577b7d7e03))
+* **v2:** rename the unreleased-heading experience so it is not inventoried as a document ([2769bf4](https://github.com/dyphn1/Harness-everything/commit/2769bf458d277d66dfe75a757e536a10e8ae12f7))
+* **v2:** report cwd_rel with forward slashes on every platform ([3f90c48](https://github.com/dyphn1/Harness-everything/commit/3f90c48302daac68323c5daa4fcf42290d89353a))
+* **v2:** tell the worker to run the accept command directly in the item view ([cf8497f](https://github.com/dyphn1/Harness-everything/commit/cf8497f3a3e85771c38c2b75df2a33d82c578d78))
+* **v2:** tighten test-command witness and repo-relative path matching ([1a42e5f](https://github.com/dyphn1/Harness-everything/commit/1a42e5f36e8619139304c1df7410b0eb611ca5e8))
+
+## [1.17.0](https://github.com/dyphn1/Harness-everything/compare/v1.16.0...v1.17.0) (2026-12-16)
+
+### Features
+
+* **usage:** list up to 50 skills and MCP tools per window by default ([4f8a2d2](https://github.com/dyphn1/Harness-everything/commit/4f8a2d211308d49db31acf10838517e37b2046be))
+* **usage:** one-command local console with pinned AgentsView (usage:console, usage:browser) ([3b7d52e](https://github.com/dyphn1/Harness-everything/commit/3b7d52e3279755185b69e4e2477b934d58769bff))
+* **usage:** read-only usage adapter and local console shell ([#678](https://github.com/dyphn1/Harness-everything/issues/678), [#679](https://github.com/dyphn1/Harness-everything/issues/679)) ([3cb1f13](https://github.com/dyphn1/Harness-everything/commit/3cb1f13a3c224fcb794e95579ea98da6f37f751c))
+* **usage:** scan Hermes skill_view calls as a session-scan host ([#683](https://github.com/dyphn1/Harness-everything/issues/683)) ([255588c](https://github.com/dyphn1/Harness-everything/commit/255588ceae376589fa18af96624f40e8c98f4141))
+
+### Bug Fixes
+
+* **usage:** count codex skill loads only from shell commands and keep hermes tests on the node floor ([0a8960a](https://github.com/dyphn1/Harness-everything/commit/0a8960a921a3d5dbd500f9d1b685dd844c16cb6c))
+* **usage:** count exec_command cmds only inside the call and keep quoted operators as words ([6528cd7](https://github.com/dyphn1/Harness-everything/commit/6528cd7342ed4d2472fbadc1dc42b867cb060cef))
+* **usage:** count shell and relative SKILL.md reads as skill loads, not edits ([#683](https://github.com/dyphn1/Harness-everything/issues/683)) ([a594c59](https://github.com/dyphn1/Harness-everything/commit/a594c59bceb35245daa9d367e7b53aa46d3156cc))
+* **usage:** hold a download response error while the destination file opens ([7e473dc](https://github.com/dyphn1/Harness-everything/commit/7e473dc9577fe1b636e48d2027663472c5779980))
+* **usage:** keep the console shell CSP-clean and record the AgentsView v0.51.0 integration ([#678](https://github.com/dyphn1/Harness-everything/issues/678), [#679](https://github.com/dyphn1/Harness-everything/issues/679)) ([0743561](https://github.com/dyphn1/Harness-everything/commit/07435619b70b076f6c4bc8c130d0811fca8d44e3))
+* **usage:** keep the console up when the agentsview download cannot be written ([eb5a357](https://github.com/dyphn1/Harness-everything/commit/eb5a35720c37c2b674527b38daf1e37c163e0d52))
+* **usage:** make usage:console console-only and keep the console up when agentsview fails to spawn ([9f0920a](https://github.com/dyphn1/Harness-everything/commit/9f0920abca744c70d4dfa5f0932d3323acdfdb59))
+* **usage:** read the shell command inside Codex exec tool calls before classifying skill loads ([#683](https://github.com/dyphn1/Harness-everything/issues/683)) ([7dc633e](https://github.com/dyphn1/Harness-everything/commit/7dc633e55a665f59647c1d05827eed095650d7ac))
+* **usage:** require the daily series and real calendar days in the console adapter ([5d75bd1](https://github.com/dyphn1/Harness-everything/commit/5d75bd1b1ca3897b30c207357c9cdd23b158b1e1))
+* **usage:** scan OpenCode V2 session_part for skill and read tools ([#683](https://github.com/dyphn1/Harness-everything/issues/683)) ([77cfcd7](https://github.com/dyphn1/Harness-everything/commit/77cfcd7179ff3da79f38e0fad221b5bc1503c6b5))
+* **usage:** stack console tables full width and show counts as K/M/B ([c687781](https://github.com/dyphn1/Harness-everything/commit/c68778104269d759aaffd3c8e6e3bd98de075130))
+* **usage:** stop the exec snippet lexer from looping on an unmatched closer ([7b68d4b](https://github.com/dyphn1/Harness-everything/commit/7b68d4b402a9a25f0f0d10d38a04ae4a9a1e72bc))
+* **usage:** validate every summary row and keep agentsview links under the base path ([b736b4d](https://github.com/dyphn1/Harness-everything/commit/b736b4da38de8415cda841c0bfd877edb7ff9e6e))
+* **usage:** wait for the agentsview download file to open before streaming ([2d20d4a](https://github.com/dyphn1/Harness-everything/commit/2d20d4ace0c4b2201359a3ba2e1799e19538c3f5))
+
 ## [1.16.0](https://github.com/dyphn1/Harness-everything/compare/v1.15.3...v1.16.0) (2026-12-15)
 
 ### Features
@@ -613,6 +711,13 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **distribution:** stage a standalone Codex/Antigravity host plugin from canonical sources in CI and mark generated package paths for focused review and search (#706). Staging, plugin sync and the package parity check fail closed on symlinks and other non-regular entries, naming the path. Fresh-install and upgrade parity between the tracked and generated package is checked through each consumer (Codex marketplace identity, Codex compatibility hooks, Antigravity sync, npm tarball, public Skills submission), and those installers refuse an incomplete package. The Codex marketplace now installs the generated package from the `host-plugin` branch, which the release job publishes from each release tag; Antigravity sync stages a fresh package from a checkout; the repository no longer tracks the 339 generated package files (run `npm run plugin:sync` after cloning), with CI guarding the tracked boundary, `.npmignore` and release assets.
+* **multi-agent roles:** `docs/multi-agent-roles.md` and an AGENTS.md summary set the standing coordinator / advisor / tester / worker / reviewer / monitor rules; full suites are coordinator-only. The six dispatch experiences (monitor cron, closed stdin, agy permissions and relative paths, OpenCode standalone, no dangerous skip) move from test-only machine seeds to the repo store, plus `worker-no-full-suite`, so they ship with the repository. Roles (`docs/roles/`) and path rules (`docs/path-rules/`) render into Claude Code, Codex, Antigravity and OpenCode project files via `npm run host-rules:sync`; `test:consistency` fails on drift. Host-only facts and known issues are kept per host in `docs/hosts/`.
+* **v2 header:** with an active board card, the environment header names the card's accept command instead of the repo test suite (replay round 2: the suite name sent a light model into 10-minute full runs).
+* **error-ledger:** memory-site extraction rejects URL, absolute, drive and traversal context inside mixed wrapper + Markdown-link tokens through one shared helper (#545); the process-view site classifier treats version strings and prose clauses as non-paths while keeping spaced paths and trailing annotations, through one shared module (#541).
+* **v2 hooks (live noise):** the Stop test reminder ignores git-ignored and outside-repo edits and fires once per tree state; the environment header is re-sent when the session's repo or worktree changes, not on every cwd change; failure classification reads only the tool's output, so a no-match `grep`/`rg`/`test`/`diff` exit 1 is not a failure while other silent non-zero exits still are.
+* **v2 board:** the work board (cards, overview, accept witness) now lives under the Harness home (`~/.harness/boards/<repo-key>/`, shared by linked worktrees) instead of `<repo>/.harness/board/`; work division is session data, while roadmaps and tickets stay in the repo. `HARNESS_BOARD` still overrides.
+* **v2 (#688, Slice 1, opt-in; v1 unchanged):** `v2/` adds `harness sense` (environment fingerprint), addressed experiences (machine `~/.harness/experiences/` + repo `.harness/experiences/`, `exp list|approve|reject`), a Claude Code hook adapter (`v2/hooks/claude-code.settings.json`) that delivers ≤3 matching experiences through `additionalContext` and reports one missing-test gap at Stop, `harness verify -- <cmd>` for hosts without hooks, a tool-written observation log, and a ≤15-line entry template.
 * **tdd:** select proof from the acceptance contract: `tdd` stays required for behaviour changes, an unnecessary full scored report is marked N/A with a reason, a focused RED→GREEN flip suffices only when it covers the whole condition, and finite or provable conditions are verified in full; adds four short templates (simple fix, security boundary, integration, docs-only) (#663).
 * **opencode:** the plugin resolves its runtime from one validated source or flat artifact beside the entry (shared `classifyArtifactRoot`, no cwd or ancestor fallback, escaping links rejected once at load), the README global and project recipes are repaired and replayed verbatim in tests, and an unavailable runtime is surfaced once per session instead of only in the server log (#662).
 * **workflow:** every `workflow-disposition` subcommand accepts `--help`/`-h` with its required flags (including disposition-dependent ones) and a valid example, without touching session state; the first-turn router context shows step and obligation closeout hints, omitted for Fable plans (#664).

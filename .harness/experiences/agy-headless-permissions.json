@@ -1,0 +1,14 @@
+{
+  "id": "agy-headless-permissions",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Bash", "PowerShell"],
+    "command": "\\bagy\\s+-p\\b",
+    "command_not": "command\\(\\*\\).*read_file\\(\\*\\)|read_file\\(\\*\\).*command\\(\\*\\)"
+  },
+  "text": "Pass --settings '{\"permissions\":{\"allow\":[\"command(*)\",\"read_file(*)\"]}}' with agy -p headless runs; any denied permission exits 0 with no report.",
+  "witness": "--settings allow list includes command(*) and read_file(*)",
+  "source": "memory:convention-agy-runners"
+}

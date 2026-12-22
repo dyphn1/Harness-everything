@@ -1,0 +1,15 @@
+{
+  "id": "node-options-forward-slashes",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": ["pre-action"],
+    "action": ["Edit", "Write"],
+    "path": "^(ci|v2/test)/.*\\.test\\.m?js$",
+    "content": "NODE_OPTIONS.*--require",
+    "content_not": "replace\\([^)]*['\"]\\/['\"]\\)"
+  },
+  "text": "Node consumes backslashes in NODE_OPTIONS on Windows. Convert preload paths to forward slashes before embedding in NODE_OPTIONS=--require, or pass --require as a node argv element instead.",
+  "witness": "preload path normalized to '/' or passed via node --require argv",
+  "source": "E-0036"
+}

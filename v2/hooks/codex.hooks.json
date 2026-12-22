@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node \"${PLUGIN_ROOT}/v2/hooks/codex.js\"" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"${PLUGIN_ROOT}/v2/hooks/codex.js\"" }] }],
+    "PreToolUse": [{ "matcher": "Bash|PowerShell|exec_command|shell|local_shell|apply_patch", "hooks": [{ "type": "command", "command": "node \"${PLUGIN_ROOT}/v2/hooks/codex.js\"" }] }],
+    "PostToolUse": [{ "matcher": "Bash|PowerShell|exec_command|shell|local_shell|apply_patch", "hooks": [{ "type": "command", "command": "node \"${PLUGIN_ROOT}/v2/hooks/codex.js\"" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"${PLUGIN_ROOT}/v2/hooks/codex.js\"" }] }]
+  }
+}

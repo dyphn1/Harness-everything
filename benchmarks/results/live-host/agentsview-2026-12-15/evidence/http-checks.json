@@ -1,0 +1,408 @@
+[
+  {
+    "phase": "online",
+    "step": "usage-window",
+    "url": "http://127.0.0.1:50442/usage?window=today",
+    "status": 200,
+    "assertion": "200 with window figures (0 calls)",
+    "pass": true
+  },
+  {
+    "phase": "online",
+    "step": "usage-window",
+    "url": "http://127.0.0.1:50442/usage?window=7d",
+    "status": 200,
+    "assertion": "200 with window figures (4 calls)",
+    "pass": true
+  },
+  {
+    "phase": "online",
+    "step": "usage-window",
+    "url": "http://127.0.0.1:50442/usage?window=30d",
+    "status": 200,
+    "assertion": "200 with window figures (4 calls)",
+    "pass": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-page",
+    "url": "http://127.0.0.1:50442/agentsview?window=today",
+    "status": 200,
+    "assertion": "200 AgentsView page, connected",
+    "pass": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-12-15/2026-12-15 in open params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/",
+    "spa": true,
+    "route": "open",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/sessions?date_from=2026-12-15&date_to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-12-15/2026-12-15 in sessions params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/sessions?date_from=2026-12-15&date_to=2026-12-15",
+    "spa": true,
+    "route": "sessions",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/usage?from=2026-12-15&to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-12-15/2026-12-15 in usage params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/usage?from=2026-12-15&to=2026-12-15",
+    "spa": true,
+    "route": "usage",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/activity?preset=custom&from=2026-12-15&to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-12-15/2026-12-15 in activity params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/activity?preset=custom&from=2026-12-15&to=2026-12-15",
+    "spa": true,
+    "route": "activity",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-links-count",
+    "url": "window=today",
+    "status": 4,
+    "assertion": "Open AgentsView + Sessions/Usage/Activity extracted",
+    "pass": true,
+    "links": [
+      "http://127.0.0.1:50108/",
+      "http://127.0.0.1:50108/sessions?date_from=2026-12-15&date_to=2026-12-15",
+      "http://127.0.0.1:50108/usage?from=2026-12-15&to=2026-12-15",
+      "http://127.0.0.1:50108/activity?preset=custom&from=2026-12-15&to=2026-12-15"
+    ]
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-page",
+    "url": "http://127.0.0.1:50442/agentsview?window=7d",
+    "status": 200,
+    "assertion": "200 AgentsView page, connected",
+    "pass": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-12-09/2026-12-15 in open params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/",
+    "spa": true,
+    "route": "open",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/sessions?date_from=2026-12-09&date_to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-12-09/2026-12-15 in sessions params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/sessions?date_from=2026-12-09&date_to=2026-12-15",
+    "spa": true,
+    "route": "sessions",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/usage?from=2026-12-09&to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-12-09/2026-12-15 in usage params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/usage?from=2026-12-09&to=2026-12-15",
+    "spa": true,
+    "route": "usage",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/activity?preset=custom&from=2026-12-09&to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-12-09/2026-12-15 in activity params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/activity?preset=custom&from=2026-12-09&to=2026-12-15",
+    "spa": true,
+    "route": "activity",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-links-count",
+    "url": "window=7d",
+    "status": 4,
+    "assertion": "Open AgentsView + Sessions/Usage/Activity extracted",
+    "pass": true,
+    "links": [
+      "http://127.0.0.1:50108/",
+      "http://127.0.0.1:50108/sessions?date_from=2026-12-09&date_to=2026-12-15",
+      "http://127.0.0.1:50108/usage?from=2026-12-09&to=2026-12-15",
+      "http://127.0.0.1:50108/activity?preset=custom&from=2026-12-09&to=2026-12-15"
+    ]
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-page",
+    "url": "http://127.0.0.1:50442/agentsview?window=30d",
+    "status": 200,
+    "assertion": "200 AgentsView page, connected",
+    "pass": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-11-16/2026-12-15 in open params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/",
+    "spa": true,
+    "route": "open",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/sessions?date_from=2026-11-16&date_to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-11-16/2026-12-15 in sessions params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/sessions?date_from=2026-11-16&date_to=2026-12-15",
+    "spa": true,
+    "route": "sessions",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/usage?from=2026-11-16&to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-11-16/2026-12-15 in usage params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/usage?from=2026-11-16&to=2026-12-15",
+    "spa": true,
+    "route": "usage",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-link",
+    "url": "http://127.0.0.1:50108/activity?preset=custom&from=2026-11-16&to=2026-12-15",
+    "status": 200,
+    "assertion": "200 SPA, dates = window 2026-11-16/2026-12-15 in activity params",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/activity?preset=custom&from=2026-11-16&to=2026-12-15",
+    "spa": true,
+    "route": "activity",
+    "datesMatch": true
+  },
+  {
+    "phase": "online",
+    "step": "agentsview-links-count",
+    "url": "window=30d",
+    "status": 4,
+    "assertion": "Open AgentsView + Sessions/Usage/Activity extracted",
+    "pass": true,
+    "links": [
+      "http://127.0.0.1:50108/",
+      "http://127.0.0.1:50108/sessions?date_from=2026-11-16&date_to=2026-12-15",
+      "http://127.0.0.1:50108/usage?from=2026-11-16&to=2026-12-15",
+      "http://127.0.0.1:50108/activity?preset=custom&from=2026-11-16&to=2026-12-15"
+    ]
+  },
+  {
+    "phase": "online",
+    "step": "healthz",
+    "url": "http://127.0.0.1:50442/healthz",
+    "status": 200,
+    "assertion": "summary ok, agentsview reachable",
+    "pass": true
+  },
+  {
+    "phase": "mismatch",
+    "step": "mismatch-page",
+    "url": "http://127.0.0.1:50444/agentsview?window=7d",
+    "status": 200,
+    "assertion": "page says dates not handed over with reason",
+    "pass": true
+  },
+  {
+    "phase": "mismatch",
+    "step": "mismatch-link",
+    "url": "http://127.0.0.1:50108/",
+    "status": 200,
+    "assertion": "date params dropped from link",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/",
+    "spa": true,
+    "route": "open",
+    "datesMatch": true
+  },
+  {
+    "phase": "mismatch",
+    "step": "mismatch-link",
+    "url": "http://127.0.0.1:50108/sessions",
+    "status": 200,
+    "assertion": "date params dropped from link",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/sessions",
+    "spa": true,
+    "route": "sessions",
+    "datesMatch": false
+  },
+  {
+    "phase": "mismatch",
+    "step": "mismatch-link",
+    "url": "http://127.0.0.1:50108/usage",
+    "status": 200,
+    "assertion": "date params dropped from link",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/usage",
+    "spa": true,
+    "route": "usage",
+    "datesMatch": false
+  },
+  {
+    "phase": "mismatch",
+    "step": "mismatch-link",
+    "url": "http://127.0.0.1:50108/activity",
+    "status": 200,
+    "assertion": "date params dropped from link",
+    "pass": true,
+    "href": "http://127.0.0.1:50108/activity",
+    "spa": true,
+    "route": "activity",
+    "datesMatch": false
+  },
+  {
+    "phase": "mismatch",
+    "step": "mismatch-no-dates",
+    "url": "console3 window=7d",
+    "status": 0,
+    "assertion": "no dated deep links remain",
+    "pass": true,
+    "links": [
+      "http://127.0.0.1:50108/",
+      "http://127.0.0.1:50108/sessions",
+      "http://127.0.0.1:50108/usage",
+      "http://127.0.0.1:50108/activity"
+    ]
+  },
+  {
+    "phase": "basepath",
+    "step": "basepage",
+    "url": "http://127.0.0.1:50443/agentsview?window=7d",
+    "status": 200,
+    "assertion": "200, connected under /av",
+    "pass": true
+  },
+  {
+    "phase": "basepath",
+    "step": "basepath-link",
+    "url": "http://127.0.0.1:50109/av/",
+    "status": 200,
+    "assertion": "under /av, 200 SPA, dates = 2026-12-09/2026-12-15",
+    "pass": true,
+    "href": "http://127.0.0.1:50109/av/",
+    "spa": true,
+    "route": "open",
+    "datesMatch": true
+  },
+  {
+    "phase": "basepath",
+    "step": "basepath-link",
+    "url": "http://127.0.0.1:50109/av/sessions?date_from=2026-12-09&date_to=2026-12-15",
+    "status": 200,
+    "assertion": "under /av, 200 SPA, dates = 2026-12-09/2026-12-15",
+    "pass": true,
+    "href": "http://127.0.0.1:50109/av/sessions?date_from=2026-12-09&date_to=2026-12-15",
+    "spa": true,
+    "route": "sessions",
+    "datesMatch": true
+  },
+  {
+    "phase": "basepath",
+    "step": "basepath-link",
+    "url": "http://127.0.0.1:50109/av/usage?from=2026-12-09&to=2026-12-15",
+    "status": 200,
+    "assertion": "under /av, 200 SPA, dates = 2026-12-09/2026-12-15",
+    "pass": true,
+    "href": "http://127.0.0.1:50109/av/usage?from=2026-12-09&to=2026-12-15",
+    "spa": true,
+    "route": "usage",
+    "datesMatch": true
+  },
+  {
+    "phase": "basepath",
+    "step": "basepath-link",
+    "url": "http://127.0.0.1:50109/av/activity?preset=custom&from=2026-12-09&to=2026-12-15",
+    "status": 200,
+    "assertion": "under /av, 200 SPA, dates = 2026-12-09/2026-12-15",
+    "pass": true,
+    "href": "http://127.0.0.1:50109/av/activity?preset=custom&from=2026-12-09&to=2026-12-15",
+    "spa": true,
+    "route": "activity",
+    "datesMatch": true
+  },
+  {
+    "phase": "basepath",
+    "step": "basepath-count",
+    "url": "window=7d /av",
+    "status": 4,
+    "assertion": "all links under /av",
+    "pass": true,
+    "links": [
+      "http://127.0.0.1:50109/av/",
+      "http://127.0.0.1:50109/av/sessions?date_from=2026-12-09&date_to=2026-12-15",
+      "http://127.0.0.1:50109/av/usage?from=2026-12-09&to=2026-12-15",
+      "http://127.0.0.1:50109/av/activity?preset=custom&from=2026-12-09&to=2026-12-15"
+    ]
+  },
+  {
+    "phase": "disconnected-down",
+    "step": "disconnected-agentsview",
+    "url": "http://127.0.0.1:50442/agentsview?window=7d",
+    "status": 200,
+    "assertion": "says Disconnected + not reachable",
+    "pass": true
+  },
+  {
+    "phase": "disconnected-down",
+    "step": "disconnected-usage",
+    "url": "http://127.0.0.1:50442/usage?window=7d",
+    "status": 200,
+    "assertion": "still 200 with figures",
+    "pass": true
+  },
+  {
+    "phase": "disconnected-up",
+    "step": "reconnected-agentsview",
+    "url": "http://127.0.0.1:50442/agentsview?window=7d",
+    "status": 200,
+    "assertion": "connected again",
+    "pass": true
+  }
+]

@@ -462,6 +462,11 @@ write(path.join(fullPluginSkill, 'SKILL.md'), '# Error ledger bootstrap\n');
 write(fullPluginScanner, fs.readFileSync(SCANNER, 'utf8'));
 write(path.join(fullPluginSkill, 'scripts', 'lib', 'skill-root.js'), fs.readFileSync(
   skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+write(path.join(fullPluginRoot, '.codex-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
+write(path.join(fullPluginSkill, 'SKILL.md'), '# Error ledger bootstrap\n');
+write(fullPluginScanner, fs.readFileSync(SCANNER, 'utf8'));
+write(path.join(fullPluginSkill, 'scripts', 'lib', 'memory-sites.js'), fs.readFileSync(
+  skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
 write(path.join(fullPluginRoot, 'hooks', 'scripts', 'lib', 'local-errors.js'), fs.readFileSync(
   path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'local-errors.js'), 'utf8'));
 const fullPluginLocation = resolveSkillRoot(fullPluginScanner);
@@ -481,6 +486,10 @@ function verifyReaderAdmission() {
   write(skillOnlyScanner, fs.readFileSync(SCANNER, 'utf8'));
   write(path.join(skillOnly, 'scripts', 'lib', 'skill-root.js'), fs.readFileSync(
     skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+  write(path.join(skillOnly, 'SKILL.md'), '# Error ledger bootstrap\n');
+  write(skillOnlyScanner, fs.readFileSync(SCANNER, 'utf8'));
+  write(path.join(skillOnly, 'scripts', 'lib', 'memory-sites.js'), fs.readFileSync(
+    skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
   write(path.join(workspaceA, 'hooks', 'scripts', 'lib', 'local-errors.js'),
     fs.readFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'local-errors.js')));
 
@@ -551,6 +560,9 @@ function verifyIncompleteReaderContract() {
   write(fixtureScanner, fs.readFileSync(SCANNER, 'utf8'));
   write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'),
     fs.readFileSync(skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+  write(fixtureScanner, fs.readFileSync(SCANNER, 'utf8'));
+  write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'),
+    fs.readFileSync(skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
   write(path.join(fixtureRoot, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
   write(path.join(fixtureRoot, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
   write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'SKILL.md'), '# Fixture skill\n');

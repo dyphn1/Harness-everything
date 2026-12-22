@@ -277,8 +277,8 @@
           },
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/workflow-stop-gate.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\workflow-stop-gate.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/workflow-stop-gate.js\" --codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\workflow-stop-gate.js\" --codex",
             "timeout": 15,
             "statusMessage": "Reviewing verification reminder"
           },

@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+Access-Control-Allow-Headers: Content-Type, Authorization, X-AgentsView-Search-Intent, X-AgentsView-Device-ID, Upload-Offset
+Access-Control-Allow-Methods: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS
+Access-Control-Expose-Headers: Upload-Offset, Upload-Length, Upload-Complete, Location, Retry-After, X-Agentsview-Archive-Stale, X-Agentsview-Not-Collecting
+Content-Type: application/json
+Vary: Origin
+Date: Tue, 15 Dec 2026 14:41:52 GMT
+Content-Length: 463
+

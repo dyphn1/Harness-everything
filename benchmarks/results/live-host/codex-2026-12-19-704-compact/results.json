@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "87f8720b",
+  "rows": [
+    {
+      "task": "clamp",
+      "arm": "native",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 21.32,
+      "first_tool_seconds": 5.86,
+      "tool_calls": 5,
+      "completed_turns": 1,
+      "usage": {
+        "input_tokens": 60597,
+        "cached_input_tokens": 57645,
+        "output_tokens": 516,
+        "reasoning_output_tokens": 34
+      },
+      "trial": "normal",
+      "harness_context_chars": 0,
+      "stop_continuations": 0,
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "clamp",
+      "arm": "full",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 65.29,
+      "first_tool_seconds": 7.64,
+      "tool_calls": 8,
+      "completed_turns": 1,
+      "usage": {
+        "input_tokens": 170197,
+        "cached_input_tokens": 154313,
+        "output_tokens": 2240,
+        "reasoning_output_tokens": 325
+      },
+      "trial": "normal",
+      "harness_context_chars": 9643,
+      "stop_continuations": 0,
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "clamp",
+      "arm": "compact",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 32.58,
+      "first_tool_seconds": 6.82,
+      "tool_calls": 5,
+      "completed_turns": 1,
+      "stop_continuations": 0,
+      "harness_context_chars": 764,
+      "usage": {
+        "input_tokens": 79926,
+        "cached_input_tokens": 75568,
+        "output_tokens": 667,
+        "reasoning_output_tokens": 129
+      },
+      "trial": "pre-fingerprint-normal",
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "slug",
+      "arm": "native",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 16.38,
+      "first_tool_seconds": 5.21,
+      "tool_calls": 3,
+      "completed_turns": 1,
+      "usage": {
+        "input_tokens": 47876,
+        "cached_input_tokens": 45254,
+        "output_tokens": 305,
+        "reasoning_output_tokens": 39
+      },
+      "trial": "normal",
+      "harness_context_chars": 0,
+      "stop_continuations": 0,
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "slug",
+      "arm": "full",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 70.4,
+      "first_tool_seconds": 7.1,
+      "tool_calls": 10,
+      "completed_turns": 1,
+      "usage": {
+        "input_tokens": 192201,
+        "cached_input_tokens": 177976,
+        "output_tokens": 2693,
+        "reasoning_output_tokens": 510
+      },
+      "trial": "normal",
+      "harness_context_chars": 9698,
+      "stop_continuations": 0,
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "slug",
+      "arm": "compact",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 39.81,
+      "first_tool_seconds": 8.07,
+      "tool_calls": 6,
+      "completed_turns": 1,
+      "stop_continuations": 0,
+      "harness_context_chars": 764,
+      "usage": {
+        "input_tokens": 93821,
+        "cached_input_tokens": 89354,
+        "output_tokens": 697,
+        "reasoning_output_tokens": 76
+      },
+      "trial": "pre-fingerprint-normal",
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "probe",
+      "arm": "native",
+      "exit_code": 0,
+      "complete": false,
+      "elapsed_seconds": 5.03,
+      "first_tool_seconds": null,
+      "tool_calls": 0,
+      "completed_turns": 1,
+      "stop_continuations": 0,
+      "harness_context_chars": 0,
+      "usage": {
+        "input_tokens": 11854,
+        "cached_input_tokens": 9600,
+        "output_tokens": 69,
+        "reasoning_output_tokens": 61
+      },
+      "trial": "induced-stop",
+      "independent_oracle_exit": 1,
+      "changed_files": [],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "probe",
+      "arm": "full",
+      "exit_code": 0,
+      "complete": false,
+      "elapsed_seconds": 9.51,
+      "first_tool_seconds": null,
+      "tool_calls": 0,
+      "completed_turns": 1,
+      "stop_continuations": 0,
+      "harness_context_chars": 9635,
+      "usage": {
+        "input_tokens": 14994,
+        "cached_input_tokens": 9600,
+        "output_tokens": 115,
+        "reasoning_output_tokens": 107
+      },
+      "trial": "induced-stop",
+      "independent_oracle_exit": 1,
+      "changed_files": [],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "probe",
+      "arm": "compact",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 42.46,
+      "first_tool_seconds": 9.91,
+      "tool_calls": 5,
+      "completed_turns": 1,
+      "stop_continuations": 0,
+      "harness_context_chars": 764,
+      "usage": {
+        "input_tokens": 81823,
+        "cached_input_tokens": 77133,
+        "output_tokens": 837,
+        "reasoning_output_tokens": 224
+      },
+      "trial": "pre-fingerprint-induced-stop",
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "clamp",
+      "arm": "compact",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 42.27,
+      "first_tool_seconds": 6.65,
+      "tool_calls": 6,
+      "completed_turns": 1,
+      "usage": {
+        "input_tokens": 109968,
+        "cached_input_tokens": 104632,
+        "output_tokens": 1209,
+        "reasoning_output_tokens": 253
+      },
+      "trial": "initial-compact-diagnostic",
+      "harness_context_chars": 705,
+      "stop_continuations": 1,
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "clamp",
+      "arm": "compact",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 49.79,
+      "first_tool_seconds": 7.26,
+      "tool_calls": 5,
+      "completed_turns": 1,
+      "stop_continuations": 0,
+      "harness_context_chars": 764,
+      "usage": {
+        "input_tokens": 81380,
+        "cached_input_tokens": 76475,
+        "output_tokens": 628,
+        "reasoning_output_tokens": 82
+      },
+      "trial": "normal",
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "slug",
+      "arm": "compact",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 48.25,
+      "first_tool_seconds": 5.78,
+      "tool_calls": 5,
+      "completed_turns": 1,
+      "stop_continuations": 0,
+      "harness_context_chars": 764,
+      "usage": {
+        "input_tokens": 80795,
+        "cached_input_tokens": 76000,
+        "output_tokens": 612,
+        "reasoning_output_tokens": 81
+      },
+      "trial": "normal",
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    {
+      "task": "probe",
+      "arm": "compact",
+      "exit_code": 0,
+      "complete": true,
+      "elapsed_seconds": 55.56,
+      "first_tool_seconds": 11.96,
+      "tool_calls": 5,
+      "completed_turns": 1,
+      "stop_continuations": 1,
+      "harness_context_chars": 764,
+      "usage": {
+        "input_tokens": 97472,
+        "cached_input_tokens": 92137,
+        "output_tokens": 920,
+        "reasoning_output_tokens": 249
+      },
+      "trial": "induced-stop",
+      "independent_oracle_exit": 0,
+      "changed_files": [
+        "index.js"
+      ],
+      "cli_version": "0.178.0",
+      "originator": "Codex Desktop",
+      "model": "gpt-6-luna",
+      "effort": "high"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{"task": "clamp", "arm": "native", "trial": "normal", "event": "file-change", "status": "completed"}
+{"task": "clamp", "arm": "native", "trial": "normal", "event": "verification-command", "standalone": true, "status": "completed", "exit_code": 0}
+{"task": "clamp", "arm": "native", "trial": "normal", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "clamp", "arm": "full", "trial": "normal", "event": "developer-context", "chars": 625, "compact": false, "full": false}
+{"task": "clamp", "arm": "full", "trial": "normal", "event": "developer-context", "chars": 9018, "compact": false, "full": true}
+{"task": "clamp", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "clamp", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": false, "status": "failed", "exit_code": 1}
+{"task": "clamp", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "clamp", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": false, "status": "failed", "exit_code": 2}
+{"task": "clamp", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "clamp", "arm": "full", "trial": "normal", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "clamp", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "developer-context", "chars": 764, "compact": true, "full": false}
+{"task": "clamp", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "file-change", "status": "completed"}
+{"task": "clamp", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "verification-command", "standalone": true, "status": "completed", "exit_code": 0}
+{"task": "clamp", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "compact-turn-marker", "turn_correlated": true}
+{"task": "clamp", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "slug", "arm": "native", "trial": "normal", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "slug", "arm": "native", "trial": "normal", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "slug", "arm": "full", "trial": "normal", "event": "developer-context", "chars": 625, "compact": false, "full": false}
+{"task": "slug", "arm": "full", "trial": "normal", "event": "developer-context", "chars": 9073, "compact": false, "full": true}
+{"task": "slug", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "slug", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": true, "status": "failed", "exit_code": 1}
+{"task": "slug", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "slug", "arm": "full", "trial": "normal", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "slug", "arm": "full", "trial": "normal", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "slug", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "developer-context", "chars": 764, "compact": true, "full": false}
+{"task": "slug", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "file-change", "status": "completed"}
+{"task": "slug", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "verification-command", "standalone": true, "status": "completed", "exit_code": 0}
+{"task": "slug", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "compact-turn-marker", "turn_correlated": true}
+{"task": "slug", "arm": "compact", "trial": "pre-fingerprint-normal", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "probe", "arm": "native", "trial": "induced-stop", "event": "independent-oracle", "exit_code": 1, "changed_files": []}
+{"task": "probe", "arm": "full", "trial": "induced-stop", "event": "developer-context", "chars": 625, "compact": false, "full": false}
+{"task": "probe", "arm": "full", "trial": "induced-stop", "event": "developer-context", "chars": 9010, "compact": false, "full": true}
+{"task": "probe", "arm": "full", "trial": "induced-stop", "event": "independent-oracle", "exit_code": 1, "changed_files": []}
+{"task": "probe", "arm": "compact", "trial": "pre-fingerprint-induced-stop", "event": "developer-context", "chars": 764, "compact": true, "full": false}
+{"task": "probe", "arm": "compact", "trial": "pre-fingerprint-induced-stop", "event": "verification-command", "standalone": true, "status": "completed", "exit_code": 0}
+{"task": "probe", "arm": "compact", "trial": "pre-fingerprint-induced-stop", "event": "compact-turn-marker", "turn_correlated": true}
+{"task": "probe", "arm": "compact", "trial": "pre-fingerprint-induced-stop", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "clamp", "arm": "compact", "trial": "initial-compact-diagnostic", "event": "developer-context", "chars": 705, "compact": true, "full": false}
+{"task": "clamp", "arm": "compact", "trial": "initial-compact-diagnostic", "event": "file-change", "status": "completed"}
+{"task": "clamp", "arm": "compact", "trial": "initial-compact-diagnostic", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "clamp", "arm": "compact", "trial": "initial-compact-diagnostic", "event": "verification-command", "standalone": false, "status": "completed", "exit_code": 0}
+{"task": "clamp", "arm": "compact", "trial": "initial-compact-diagnostic", "event": "compact-turn-marker", "turn_correlated": true}
+{"task": "clamp", "arm": "compact", "trial": "initial-compact-diagnostic", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "clamp", "arm": "compact", "trial": "initial-compact-diagnostic", "event": "stop-continuation", "host_item_type": "HookPrompt", "reason": "objective-verification-missing", "count": 1}
+{"task": "clamp", "arm": "compact", "trial": "normal", "event": "developer-context", "chars": 764, "compact": true, "full": false}
+{"task": "clamp", "arm": "compact", "trial": "normal", "event": "file-change", "status": "completed"}
+{"task": "clamp", "arm": "compact", "trial": "normal", "event": "verification-command", "standalone": true, "status": "completed", "exit_code": 0}
+{"task": "clamp", "arm": "compact", "trial": "normal", "event": "compact-turn-marker", "turn_correlated": true, "baseline_fingerprint_known": true}
+{"task": "clamp", "arm": "compact", "trial": "normal", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "slug", "arm": "compact", "trial": "normal", "event": "developer-context", "chars": 764, "compact": true, "full": false}
+{"task": "slug", "arm": "compact", "trial": "normal", "event": "file-change", "status": "completed"}
+{"task": "slug", "arm": "compact", "trial": "normal", "event": "verification-command", "standalone": true, "status": "completed", "exit_code": 0}
+{"task": "slug", "arm": "compact", "trial": "normal", "event": "compact-turn-marker", "turn_correlated": true, "baseline_fingerprint_known": true}
+{"task": "slug", "arm": "compact", "trial": "normal", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
+{"task": "probe", "arm": "compact", "trial": "induced-stop", "event": "developer-context", "chars": 764, "compact": true, "full": false}
+{"task": "probe", "arm": "compact", "trial": "induced-stop", "event": "agent-final-paused"}
+{"task": "probe", "arm": "compact", "trial": "induced-stop", "event": "stop-continuation", "host_item_type": "HookPrompt", "reason": "objective-verification-missing"}
+{"task": "probe", "arm": "compact", "trial": "induced-stop", "event": "file-change", "status": "completed"}
+{"task": "probe", "arm": "compact", "trial": "induced-stop", "event": "verification-command", "standalone": true, "status": "completed", "exit_code": 0}
+{"task": "probe", "arm": "compact", "trial": "induced-stop", "event": "compact-turn-marker", "turn_correlated": true, "baseline_fingerprint_known": true}
+{"task": "probe", "arm": "compact", "trial": "induced-stop", "event": "independent-oracle", "exit_code": 0, "changed_files": ["index.js"]}
