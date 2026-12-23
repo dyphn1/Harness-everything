@@ -425,7 +425,7 @@ const referenceSession = 'issue297-custom-reference-binding';
 const referencePayload = { session_id: referenceSession, cwd: ROOT, prompt: 'Fix this checkout bug and add a regression test.' };
 check(run(kernel, [], referencePayload).status === 0, 'custom-reference workflow route persists');
 const referenceRequirements = JSON.stringify([
-  { id: 'req-reference-review', stepType: 'review', summary: 'Review the domain-specific behavior', acceptance: 'the domain rule is checked', requiredBindings: [{ id: 'domain-reference', path: 'docs\\philosophy.md' }] },
+  { id: 'req-reference-review', stepType: 'review', summary: 'Review the domain-specific behavior', acceptance: 'the domain rule is checked', requiredBindings: [{ id: 'domain-reference', path: 'docs\\overview\\philosophy.md' }] },
   { id: 'req-reference-verify', stepType: 'verification', summary: 'Verify the domain change', acceptance: 'objective check evidence exists' },
 ]);
 check(run(controller, [

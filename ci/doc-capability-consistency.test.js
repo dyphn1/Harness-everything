@@ -94,7 +94,7 @@ requireText('docs/hosts/platform-compatibility.json', [
 requireText('README.md', [
   { name: 'local Codex plugin surface', re: /Codex \/ local OpenAI plugin|local OpenAI plugin/i },
   { name: 'public Skills-only distinction', re: /Public OpenAI[^\n]*Skills-only|public OpenAI \*\*Skills-only\*\*/i },
-  { name: 'canonical matrix link', re: /docs\/platform-capabilities\.md/ },
+  { name: 'canonical matrix link', re: /docs\/hosts\/platform-capabilities\.md/ },
   { name: 'Codex repo Agent Skills path', re: /Codex[^\n]*`?\.agents\/skills\/?`?/i },
   { name: 'Continue native global skills path', re: /`~\/\.continue\/skills\/`/i },
   { name: 'Hermes native global skills path', re: /`~\/\.hermes\/skills\/`/i },
@@ -102,7 +102,7 @@ requireText('README.md', [
 ]);
 
 requireText('AGENTS.md', [
-  { name: 'canonical platform matrix rule', re: /docs\/platform-capabilities\.md/ },
+  { name: 'canonical platform matrix rule', re: /docs\/hosts\/platform-capabilities\.md/ },
   { name: 'Codex local plugin distribution', re: /plugins\/harness-everything/ },
   { name: 'public Skills-only boundary', re: /public artifact does not include local `\.codex-plugin` lifecycle hooks/i },
 ]);

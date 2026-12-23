@@ -256,7 +256,7 @@ const RETIRED_CLAIM_EXTENSIONS = new Set(['.md', '.sh', '.js', '.mjs']);
 const RETIRED_CLAIM_ALLOWLIST = [
   /^benchmarks\/results\/live-host\/opencode-2026-09-16\//,
   /^CHANGELOG\.md$/,
-  /^docs\/platform-capabilities\.md$/,
+  /^docs\/hosts\/platform-capabilities\.md$/,
   /^opencode-plugin\/index\.mjs$/,
   /^ci\//,
   /^behavioral-evals\/[^/]+\.js$/,
