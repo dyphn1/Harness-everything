@@ -59,7 +59,7 @@ flowchart TD
 - the internal routing checkpoint,
 - the semantic workflow contract.
 
-The router does not tell the model *how* to solve each stage. It decides what lifecycle shape is required. `direct-single`, `iterative-single`, `fable-staged`, `fable-parallel`, and `fable-multi-agent-workspace` remain deliberately small, non-overlapping topology choices.
+The router does not tell the model *how* to solve each stage. It decides what lifecycle shape is required. `solo-direct`, `solo-iterate`, `team-staged`, `team-parallel`, and `team-workspace` remain deliberately small, non-overlapping topology choices.
 
 ### User-visible status protocol
 

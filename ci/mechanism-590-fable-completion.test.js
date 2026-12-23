@@ -33,7 +33,7 @@ function withFixture(run) {
 function createRun(workspace, sessionId, runId, optional = false) {
   const workflowId = `workflow-${runId}`;
   const run = prepareRun({
-    routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
+    routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
     workspaceRoot: workspace, runId, sessionId, workflowId,
     stages: [{
       stageId: 'implement', goal: 'implement', agent: 'fable-worker', task: 'use guidance', dependsOn: [],
@@ -49,8 +49,8 @@ function createRun(workspace, sessionId, runId, optional = false) {
   });
   const sessionDir = getSessionDir(workspace, sessionId, { cwd: workspace, session_id: sessionId });
   fs.writeFileSync(path.join(sessionDir, 'workflow-run.json'), JSON.stringify({
-    schemaVersion: 2, sessionId, workflowId, state: 'running', strategy: 'fable-staged', tier: 'tier1', revision: 1,
-    workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier1' },
+    schemaVersion: 2, sessionId, workflowId, state: 'running', strategy: 'team-staged', tier: 'tier1', revision: 1,
+    workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier1' },
     runId, escapes: [], verification: { independent: false },
   }));
   passStage(run, 'verify');

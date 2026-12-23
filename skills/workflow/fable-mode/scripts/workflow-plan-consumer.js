@@ -10,9 +10,9 @@ const { currentPlan } = require('./lib/stored-names');
 
 const STAGE_CONTRACT_VERSION = 2;
 const FABLE_STRATEGIES = new Set([
-  'fable-staged',
-  'fable-parallel',
-  'fable-multi-agent-workspace',
+  'team-staged',
+  'team-parallel',
+  'team-workspace',
 ]);
 
 function sharedStageSpec() {
@@ -301,8 +301,8 @@ function validateRouterPlan(routerContract) {
   if (plan.fallback && plan.fallback.disposition === 'blocked') {
     console.error(`[Fable Reminder] plan reports blocked/degraded capability: ${(plan.fallback.reasonCodes || []).join(', ') || 'unspecified reason'}`);
   }
-  if (plan.strategy === 'fable-parallel' && (!plan.parallelism || plan.parallelism.allowed !== true)) {
-    throw new Error('fable-parallel requires workflowPlan.parallelism.allowed=true');
+  if (plan.strategy === 'team-parallel' && (!plan.parallelism || plan.parallelism.allowed !== true)) {
+    throw new Error('team-parallel requires workflowPlan.parallelism.allowed=true');
   }
   return plan;
 }
@@ -326,7 +326,7 @@ function prepareRun({ routerContract, stages, workspaceRoot, runId, sessionId = 
   const runRoot = path.join(stateRoot, 'fable-runs', resolvedRunId);
   if (fs.existsSync(runRoot)) throw new Error(`runId already exists in this workspace: ${resolvedRunId}`);
 
-  const batches = plan.strategy === 'fable-parallel'
+  const batches = plan.strategy === 'team-parallel'
     ? topologicalBatches(normalizedStages, plan.limits && plan.limits.maxWorkers)
     : sequentialBatches(normalizedStages);
 

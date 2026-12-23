@@ -334,7 +334,7 @@ assert.doesNotMatch(first.stdout, /tdd\/SKILL\.md/);
 assert.doesNotMatch(first.stdout, /BASE EXECUTION LOOP/);
 assert.match(first.stdout, /ORCHESTRATION POLICY: Selected-topology required obligations and applicable skill core contracts are semantic MUSTs/);
 assert.match(first.stdout, /WORKFLOW SEMANTIC CONTRACT \(NON-BLOCKING OBSERVATION\)/);
-assert.match(first.stdout, /Selected workflow: iterative-single/);
+assert.match(first.stdout, /Selected workflow: solo-iterate/);
 assert.match(first.stdout, /Before claiming completion, MUST resolve required workflow evidence and objective verification/);
 assert.doesNotMatch(first.stdout, /budget-exhausted|reset-budget/);
 
@@ -343,7 +343,7 @@ assert.strictEqual(trivial.status, 0, trivial.stderr);
 assert.match(trivial.stdout, /RECOMMENDED TIER:\s*Tier 1/i);
 assert.match(trivial.stdout, /KNOWLEDGE SIGNALS \(STEP INPUT ONLY\): docs/);
 assert.doesNotMatch(trivial.stdout, /docs\/[^\s]+\.(?:md|txt)/, 'docs keyword signal must not select a document path');
-assert.match(trivial.stdout, /PLANNING STEP|direct-single/);
+assert.match(trivial.stdout, /PLANNING STEP|solo-direct/);
 assert.doesNotMatch(trivial.stdout, /evaluate-suggestions-before-skip/);
 
 const unmatched = route('frobnicate the quux');

@@ -70,7 +70,7 @@ This MUST is semantic rather than a hard runtime lock: hosts may observe/remind 
 End the final message of **every** turn with one line that rendered Markdown hides. This includes short answers, lookups, and turns that end with a question back to the user; unlike the Harness Status, it is not limited to non-trivial work:
 
 ```
-<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix","test"],"workflow":"iterative-single","skills":["tdd"]} -->
+<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix","test"],"workflow":"solo-iterate","skills":["tdd"]} -->
 ```
 
 It states the agent's own judgement after the work, not a copy of the router's suggestion. `invalid` means the prompt cannot be understood from its own text and needs conversation context; agent-written dispatches and worker instructions are ordinary prompts. The remaining keys record `tier` under tier rules v2, up to three `intents`, the `workflow` strategy and the `skills` actually used. The observation collector stores it as training data ([system-one-observations.md](system-one-observations.md)). A missing or malformed line is recorded with a reason code; it never blocks a turn or changes routing.
@@ -132,11 +132,11 @@ flowchart TD
 
 ### Tier 1 — Trivial
 
-Typical triggers: typo/docs correction, narrow local edit, bounded explanation, straightforward Git operation. Usually selects `direct-single`; keep overhead minimal while still satisfying applicable verification/safety rails.
+Typical triggers: typo/docs correction, narrow local edit, bounded explanation, straightforward Git operation. Usually selects `solo-direct`; keep overhead minimal while still satisfying applicable verification/safety rails.
 
 ### Tier 2 — Standard
 
-Typical triggers: normal feature work, bug fixes, multi-file changes, focused benchmark/review. Usually selects `iterative-single`: bounded reason/act work plus objective verification. Compose ordered requirements before execution; bind TDD to behavior-change steps, verification-loop to verification steps, and domain knowledge only where that step needs it.
+Typical triggers: normal feature work, bug fixes, multi-file changes, focused benchmark/review. Usually selects `solo-iterate`: bounded reason/act work plus objective verification. Compose ordered requirements before execution; bind TDD to behavior-change steps, verification-loop to verification steps, and domain knowledge only where that step needs it.
 
 Operation labels such as `audit`, `evaluate`, `benchmark`, or `compare` describe **what** work is being done; they do not by themselves establish macro scope. A focused audit/review remains bounded unless an independent scope/structure signal (for example repository-wide, all files/modules, or multi-workstream structure) elevates it. A structured A/B experiment is different: its explicit control/treatment comparison is itself a multi-lane execution structure, so `A/B test` / `A/B benchmark` remains a macro signal.
 
@@ -144,7 +144,7 @@ No universal `TODO → TDD → verification-loop` order is implied. But when a s
 
 ### Tier 3 — Macro
 
-Typical triggers: repository-wide refactors, architecture/migration work, broad synthesis, or bounded delegation. The router may select `fable-staged`, `fable-parallel`, or `fable-multi-agent-workspace`.
+Typical triggers: repository-wide refactors, architecture/migration work, broad synthesis, or bounded delegation. The router may select `team-staged`, `team-parallel`, or `team-workspace`.
 
 A selected Fable topology is a semantic execution contract for that run: required stage contracts, dependency/write-set validation, objective checks, synthesis, and cold verification **MUST** resolve. Host hooks may only remind when evidence is missing; that fail-open mechanism does not make the obligations optional.
 
@@ -152,7 +152,7 @@ Tier 3 does **not** automatically mean multi-agent. The smallest sufficient topo
 
 ### Codex CLI compact profile
 
-Opt in for bounded implementation work with `HARNESS_CODEX_PROFILE=compact`. The Codex prompt adapter still runs the router. An explicit implementation request (for example `Fix …` or `修改…`) with a healthy Tier 2 `iterative-single` recommendation, objective verification and no extra topology obligations uses the compact instruction and defers full workflow composition. Explicit strategies, read-only work, degraded routing, existing open workflows, independent verification, action approval, memory, ensemble and Fable requirements use the full path. Test-only and ambiguous instructions remain on the full path. The compact turn keeps its own correlated verification baseline and a bounded Git workspace fingerprint where available. Action-gate and permission hooks still run.
+Opt in for bounded implementation work with `HARNESS_CODEX_PROFILE=compact`. The Codex prompt adapter still runs the router. An explicit implementation request (for example `Fix …` or `修改…`) with a healthy Tier 2 `solo-iterate` recommendation, objective verification and no extra topology obligations uses the compact instruction and defers full workflow composition. Explicit strategies, read-only work, degraded routing, existing open workflows, independent verification, action approval, memory, ensemble and Fable requirements use the full path. Test-only and ambiguous instructions remain on the full path. The compact turn keeps its own correlated verification baseline and a bounded Git workspace fingerprint where available. Action-gate and permission hooks still run.
 
 The model executes the requested work directly, loads relevant knowledge on demand, and runs a standalone objective check after edits. The full workflow contract stays available through the default profile. See the [Codex profile and continuation evidence](platform-capabilities.md#codex-cli-compact-profile-and-stop-continuation).
 

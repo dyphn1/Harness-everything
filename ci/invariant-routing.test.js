@@ -33,7 +33,7 @@ check(explicitLive.status===0&&explicitLive.stdout.includes('SYSTEM ONE REFERENC
 const tier2=runKernel('add a login endpoint with tests and update the implementation');
 check(tier2.status===0,'kernel router exits successfully');
 check(/RECOMMENDED TIER:\s*Tier 2/i.test(tier2.stdout),'classifier result is preserved');
-check(tier2.stdout.includes('"strategy":"iterative-single"'),'Tier 2 selects iterative-single workflow');
+check(tier2.stdout.includes('"strategy":"solo-iterate"'),'Tier 2 selects solo-iterate workflow');
 const planMatch=tier2.stdout.match(/ROUTER WORKFLOW PLAN \(JSON\): ([^\r\n]+)/);
 const plan=planMatch?JSON.parse(planMatch[1]):{};
 check(!plan.requiredInvariants?.includes('replan-after-repeated-failure'),'router plan does not require recurrence-triggered replanning');

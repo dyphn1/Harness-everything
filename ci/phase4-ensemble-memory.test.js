@@ -140,7 +140,7 @@ process.env.HARNESS_STATE_HOME = stateHome;
 
 try {
   const readOnlyContract = buildParallelContract(eligiblePrompt);
-  check(readOnlyContract.workflowPlan.strategy === 'fable-parallel', 'read-only Phase 4 fixture uses Phase 3 fable-parallel topology');
+  check(readOnlyContract.workflowPlan.strategy === 'team-parallel', 'read-only Phase 4 fixture uses Phase 3 team-parallel topology');
   check(readOnlyContract.workflowPlan.ensemble && readOnlyContract.workflowPlan.ensemble.maxCandidates === ENSEMBLE_MAX_CANDIDATES, 'ensemble bound has one deterministic router policy source');
   const readOnlyRun = prepareRun({
     routerContract: readOnlyContract,

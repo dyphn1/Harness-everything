@@ -669,7 +669,7 @@ function retainedRouteAndPlan(testCase) {
   retainedController(testCase, [
     'plan', '--session-id', testCase.sessionId,
     '--requirements-json', JSON.stringify(RETAINED_REQUIREMENTS),
-    '--strategy', 'iterative-single', '--evidence', 'two dependent code and verification requirements',
+    '--strategy', 'solo-iterate', '--evidence', 'two dependent code and verification requirements',
   ]);
 }
 

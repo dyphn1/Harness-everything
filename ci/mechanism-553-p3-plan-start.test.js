@@ -64,7 +64,7 @@ function createScenario(leg, flag, label) {
   const runtime = require(path.join(leg.hooks, 'lib', 'workflow-runtime.js'));
   const obligations = require(path.join(leg.hooks, 'lib', 'workflow-obligations.js'));
   const sessionDir = state.getSessionDir(ROOT, sessionId, payload);
-  const plan = { strategySelection: 'selected', tier: 'tier2', strategy: 'iterative-single' };
+  const plan = { strategySelection: 'selected', tier: 'tier2', strategy: 'solo-iterate' };
   const workflow = {
     schemaVersion: 2,
     workflowId: `wf-${sessionId}`,

@@ -63,7 +63,7 @@
       "P07-fable-multi-agent-workspace", "P07u"
     ],
     "caseIdNote": "P08 is the suite-level source/package parity check across replay cases, not a standalone cases.json record.",
-    "topologyValues": ["direct-single", "iterative-single", "fable-staged", "fable-parallel", "fable-multi-agent-workspace", "untyped"],
+    "topologyValues": ["solo-direct", "solo-iterate", "team-staged", "team-parallel", "team-workspace", "untyped"],
     "fieldTypes": {
       "id": "unique nonempty stable case string; expanded variants have distinct IDs",
       "family": "one familyValues item",

@@ -259,7 +259,7 @@ function validateStageSpec(stages, ctx = {}) {
   for (const stageId of ids.keys()) visit(stageId);
   for (const stageId of cycleStages) errors.push({ stageId, field: 'dependsOn', message: `${stageId}: cyclic stage dependency detected` });
 
-  if (currentName('workflows', plan.strategy) === 'fable-parallel' && plan.parallelism?.allowed !== false) {
+  if (currentName('workflows', plan.strategy) === 'team-parallel' && plan.parallelism?.allowed !== false) {
     const level = new Map();
     function batchLevel(stageId) {
       if (level.has(stageId)) return level.get(stageId);

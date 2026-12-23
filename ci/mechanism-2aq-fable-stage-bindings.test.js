@@ -28,7 +28,7 @@ const workflowGate = path.join(ROOT, 'hooks', 'scripts', 'workflow-gate.js');
 const kernelRouter = skillPath('harness-everything', 'scripts', 'kernel-router.js');
 const sessionId = 'issue297-fable-bindings';
 const workflowId = 'workflow-issue297-fable';
-const plan = { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } };
+const plan = { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } };
 const run = prepareRun({
   routerContract: plan,
   workspaceRoot: workspace,
@@ -51,8 +51,8 @@ const run = prepareRun({
 
 const sessionDir = getSessionDir(workspace, sessionId);
 fs.writeFileSync(path.join(sessionDir, 'workflow-run.json'), JSON.stringify({
-  schemaVersion: 2, sessionId, workflowId, state: 'running', strategy: 'fable-staged', tier: 'tier3', revision: 1,
-  workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3', verification: { independent: false } },
+  schemaVersion: 2, sessionId, workflowId, state: 'running', strategy: 'team-staged', tier: 'tier3', revision: 1,
+  workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3', verification: { independent: false } },
   runId: run.runId, escapes: [],
 }, null, 2));
 
@@ -151,8 +151,8 @@ try {
   check(readJson(ghostContractFile).requiredBindings[0].availability === 'missing',
     'a declared stage path with no file is recorded as missing, not available');
   fs.writeFileSync(path.join(getSessionDir(workspace, ghostSession), 'workflow-run.json'), JSON.stringify({
-    schemaVersion: 2, sessionId: ghostSession, workflowId, state: 'running', strategy: 'fable-staged', tier: 'tier3', revision: 1,
-    workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3', verification: { independent: false } },
+    schemaVersion: 2, sessionId: ghostSession, workflowId, state: 'running', strategy: 'team-staged', tier: 'tier3', revision: 1,
+    workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3', verification: { independent: false } },
     runId: ghostRun.runId, escapes: [],
   }, null, 2));
   const ghostLoad = runNode(controller, [

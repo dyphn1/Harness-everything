@@ -1,6 +1,6 @@
 # Naming Rollout Plan
 
-> **Status:** Approved; batches 0 and 1 are implemented. No name has changed yet. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
+> **Status:** Approved; batches 0 to 3 are implemented. Internal library names and the five workflow values have changed. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
 
 ## 1. Goal
 

@@ -72,7 +72,7 @@ function codexOutput() {
     return 'Fixture completed the packet.\nSTATUS: DONE\n\n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier1","intents":["edit"],"workflow":null,"skills":[]} -->';
   }
   if (scenario === 'raw-label') {
-    return 'Fixture completed the packet.\nSTATUS: DONE\n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["test"],"workflow":"iterative-single","skills":["test-driven-development"]} -->\n';
+    return 'Fixture completed the packet.\nSTATUS: DONE\n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["test"],"workflow":"solo-iterate","skills":["test-driven-development"]} -->\n';
   }
   return 'Fixture completed the packet.\nSTATUS: DONE\n';
 }

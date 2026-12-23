@@ -4,13 +4,13 @@ Details moved from SKILL.md. Read when you need the full decision matrix or orch
 
 ## Workflow-plan boundary
 
-`multi-agent-workspace` does not decide whether a task deserves multiple agents. The Harness router owns execution topology. Enter this workflow only when the structured plan selects `fable-multi-agent-workspace` and `workspace.required` is true.
+`multi-agent-workspace` does not decide whether a task deserves multiple agents. The Harness router owns execution topology. Enter this workflow only when the structured plan selects `team-workspace` and `workspace.required` is true.
 
 The workspace consumes only persistent collaboration concerns: selected roles and provenance, handoff metadata, workspace memory/index scope, and multi-session state. It returns its existing `.ai/handoff.json` contract to Fable. Fable remains the execution hub and owns stage dispatch, model selection, verification, and delivery.
 
 ```mermaid
 flowchart TD
-    Start[Structured WorkflowPlan] --> Strategy{strategy = fable-multi-agent-workspace?}
+    Start[Structured WorkflowPlan] --> Strategy{strategy = team-workspace?}
     Strategy -- No --> Return[Return to selected direct / iterative / Fable topology]
     Strategy -- Yes --> Capability{Required workspace state / subagents available?}
     Capability -- No --> Block[Honor visible reduced / blocked fallback]
@@ -21,7 +21,7 @@ flowchart TD
     Fable --> Verify[Run-scoped stage + verification evidence]
 ```
 
-File count, line count, and the presence of a domain label are not sufficient reasons to create a workspace. A one-session large edit can remain `fable-staged`; a workspace is for durable roles/handoffs/memory that outlive one execution burst.
+File count, line count, and the presence of a domain label are not sufficient reasons to create a workspace. A one-session large edit can remain `team-staged`; a workspace is for durable roles/handoffs/memory that outlive one execution burst.
 
 ## Dynamic sub-agent orchestration
 

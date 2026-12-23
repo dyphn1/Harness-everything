@@ -18,8 +18,8 @@ const PLUGIN = process.env.HARNESS_397_TEST_PLUGIN || path.join(ROOT, 'opencode-
 const VERIFY_KILL_GRACE_MS = Number(fs.readFileSync(PLUGIN, 'utf8').match(/const VERIFY_KILL_GRACE_MS = (\d+)/)?.[1]);
 const HEARTBEAT_INTERVAL_MS = 20;
 const HEARTBEAT_POLL_MS = 10;
-const VALID_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["fix","test"],"workflow":"iterative-single","skills":["tdd"]} -->';
-const SECOND_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["edit"],"workflow":"iterative-single","skills":[]} -->';
+const VALID_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["fix","test"],"workflow":"solo-iterate","skills":["tdd"]} -->';
+const SECOND_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["edit"],"workflow":"solo-iterate","skills":[]} -->';
 assert.ok(Number.isFinite(VERIFY_KILL_GRACE_MS), 'the verification runner exposes its process-group grace in source');
 
 function fixture(observationMode = 'on') {

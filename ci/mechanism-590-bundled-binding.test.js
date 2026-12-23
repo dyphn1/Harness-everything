@@ -100,7 +100,7 @@ test('ordinary active-step binding carries provenance, exposes missing optional,
   const workspace = path.join(root, 'workspace');
   fs.mkdirSync(path.join(workspace, 'optional-fixture'), { recursive: true });
   fs.writeFileSync(path.join(workspace, 'optional-fixture/SKILL.md'), 'workspace collision');
-  const plan = { strategySelection: 'selected', strategy: 'iterative-single', tier: 'tier2' };
+  const plan = { strategySelection: 'selected', strategy: 'solo-iterate', tier: 'tier2' };
   const requirements = [
     { id: 'edit', stepType: 'behavior-change', summary: 'edit', acceptance: 'done',
       requiredBindings: [{ id: 'optional-fixture', source: 'bundled' }],
@@ -140,7 +140,7 @@ test('ordinary active-step binding carries provenance, exposes missing optional,
 
 test('ordinary normalization rejects duplicate qualifier conflicts and unsupported bundled paths', () => withRoot(root => {
   artifact(root);
-  const plan = { strategySelection: 'selected', strategy: 'iterative-single', tier: 'tier2' };
+  const plan = { strategySelection: 'selected', strategy: 'solo-iterate', tier: 'tier2' };
   const context = { root, sessionId: 'invalid', sessionDir: path.join(root, 'session'),
     workflow: { workflowId: 'invalid', tier: 'tier2', state: 'running', strategy: plan.strategy, workflowPlan: plan } };
   fs.mkdirSync(context.sessionDir);
@@ -171,7 +171,7 @@ test('ordinary planning rejects cross-list qualifier and path conflicts before p
   fs.writeFileSync(path.join(workspace, 'to-spec/SKILL.md'), 'workspace lookalike');
   fs.mkdirSync(path.join(workspace, 'alternate'), { recursive: true });
   fs.writeFileSync(path.join(workspace, 'alternate/SKILL.md'), 'alternate workspace declaration');
-  const plan = { strategySelection: 'selected', strategy: 'iterative-single', tier: 'tier2' };
+  const plan = { strategySelection: 'selected', strategy: 'solo-iterate', tier: 'tier2' };
   const base = { id: 'edit', stepType: 'behavior-change', summary: 'edit', acceptance: 'done' };
   const verify = { id: 'verify', stepType: 'verification', summary: 'verify', acceptance: 'pass' };
   for (const [index, [requiredBindings, optionalBindings]] of [
@@ -196,7 +196,7 @@ test('ordinary matching defaults collapse while explicit qualifiers survive rout
   artifact(root);
   const workspace = path.join(root, 'workspace');
   fs.mkdirSync(workspace, { recursive: true });
-  const plan = { strategySelection: 'selected', strategy: 'iterative-single', tier: 'tier2' };
+  const plan = { strategySelection: 'selected', strategy: 'solo-iterate', tier: 'tier2' };
   const requirements = [
     { id: 'edit', stepType: 'behavior-change', summary: 'edit', acceptance: 'done',
       requiredBindings: [{ id: 'optional-fixture', source: 'bundled' }],
@@ -235,7 +235,7 @@ test('Fable ready-stage binding keeps bundled identity and loses readiness after
   process.env.HARNESS_STATE_HOME = path.join(root, 'state');
   try {
     const run = selectArtifact(root, 'source', () => consumer.prepareRun({
-      routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
+      routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
       workspaceRoot: workspace, runId: 'bundled-fable', sessionId: 'bundled-fable', workflowId: 'bundled-fable',
       stages: [
         { stageId: 'edit', goal: 'edit', agent: 'fable-worker', task: 'use bundled binding', dependsOn: [], writeSet: ['src/edit.js'],
@@ -294,7 +294,7 @@ test('Skills-only Fable consumer leaves bundled availability unverified when no 
   process.env.HARNESS_STATE_HOME = path.join(root, 'state');
   try {
     const run = consumer.prepareRun({
-      routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
+      routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
       workspaceRoot: path.join(root, 'workspace'), runId: 'skills-only',
       stages: [{ stageId: 'edit', goal: 'edit', agent: 'worker', task: 'use binding', dependsOn: [], writeSet: [],
         requiredBindings: [{ id: 'optional-fixture', source: 'bundled' }], checkCommand: 'node check.js', passCondition: 'exit 0' }],

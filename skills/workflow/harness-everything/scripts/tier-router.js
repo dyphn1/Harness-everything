@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { resolveSkillRoot } = require('./lib/skill-root');
-const { readVariable } = require('./lib/stored-names');
+const { currentName, readVariable } = require('./lib/stored-names');
 const {
   buildRouterContract,
   writeRouterContract,
@@ -168,9 +168,9 @@ function isFableProfileLookup(prompt, hasMacroSignal) {
 }
 
 const FABLE_STRATEGIES = [
-  ['fable-multi-agent-workspace', /\bfable[- ]multi[- ]agent[- ]workspace\b|\bmulti[- ]agent workspace\b/i],
-  ['fable-parallel', /\bfable[- ]parallel\b|\bparallel fable\b/i],
-  ['fable-staged', /\bfable[- ]staged\b|\bstaged fable\b/i],
+  ['team-workspace', /\bteam-workspace\b|\bfable[- ]multi[- ]agent[- ]workspace\b|\bmulti[- ]agent workspace\b/i],
+  ['team-parallel', /\bteam-parallel\b|\bfable[- ]parallel\b|\bparallel fable\b/i],
+  ['team-staged', /\bteam-staged\b|\bfable[- ]staged\b|\bstaged fable\b/i],
 ];
 const FABLE_DIRECTIVE_VERBS = {
   english: '(?:use|run|enter|switch\\s+to)',
@@ -182,7 +182,7 @@ const FABLE_PROHIBITION = new RegExp(
 );
 const FABLE_REQUEST_PREFIX = /^(?:(?:please|let's|now|could\s+you(?:\s+please)?|would\s+you(?:\s+please)?)\s+|(?:請|幫我|麻煩)\s*)*/i;
 const FABLE_REQUEST_VERB = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english})\\s+fable(?:[- ]mode)?\\b|^(?:${FABLE_DIRECTIVE_VERBS.chinese})\\s*fable(?:[- ]mode)?`, 'i');
-const FABLE_NAMED_REQUEST = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english}|改用)\\s+(fable[- ](?:multi[- ]agent[- ]workspace|parallel|staged))\\b`, 'i');
+const FABLE_NAMED_REQUEST = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english}|改用)\\s+(team-(?:workspace|parallel|staged)|fable[- ](?:multi[- ]agent[- ]workspace|parallel|staged))\\b`, 'i');
 const FABLE_PROFILE_REQUEST = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english}|改用)\\s+fable(?:[- ]mode)?\\s+(?:on|with)\\s+(haiku|sonnet|sonnect|opus)\\b`, 'i');
 const FABLE_QUOTE_PAIRS = new Map([
   ['"', '"'], ['`', '`'], ["'", "'"], ['“', '”'], ['‘', '’'],
@@ -240,14 +240,14 @@ function detectFableRequest(clause) {
   if (named) return { strategy: named[0], profile: null };
   const namedRequest = directive.match(FABLE_NAMED_REQUEST);
   if (namedRequest) {
-    const requested = FABLE_STRATEGIES.find(([strategy]) => strategy === namedRequest[1].toLowerCase().replace(/ /g, '-'));
+    const requested = FABLE_STRATEGIES.find(([strategy]) => strategy === currentName('workflows', namedRequest[1].toLowerCase().replace(/ /g, '-')));
     if (requested) return { strategy: requested[0], profile: null };
   }
   const profile = directive.match(new RegExp(`^(?:${FABLE_PROFILE_INVOCATION.source})`, 'i'));
-  if (profile) return { strategy: 'fable-staged', profile: (profile[1] || profile[2]).toLowerCase() };
+  if (profile) return { strategy: 'team-staged', profile: (profile[1] || profile[2]).toLowerCase() };
   const requestedProfile = directive.match(FABLE_PROFILE_REQUEST);
-  if (requestedProfile) return { strategy: 'fable-staged', profile: requestedProfile[1].toLowerCase() };
-  if (FABLE_REQUEST_VERB.test(directive)) return { strategy: 'fable-staged', profile: null };
+  if (requestedProfile) return { strategy: 'team-staged', profile: requestedProfile[1].toLowerCase() };
+  if (FABLE_REQUEST_VERB.test(directive)) return { strategy: 'team-staged', profile: null };
   return { strategy: null, profile: null };
 }
 
@@ -273,7 +273,7 @@ function detectFableDirective(prompt) {
       return matches.length === 1 ? [detectFableModel(clause)] : [];
     });
     if (linkedContinuations.length === 1) {
-      strategy = 'fable-staged';
+      strategy = 'team-staged';
       profile = linkedContinuations[0];
     }
   }
@@ -281,8 +281,8 @@ function detectFableDirective(prompt) {
 }
 
 function detectExplicitStrategy(prompt) {
-  if (/\bdirect[- ]single\b/i.test(prompt)) return 'direct-single';
-  if (/\biterative[- ]single\b/i.test(prompt)) return 'iterative-single';
+  if (/\b(?:solo-direct|direct[- ]single)\b/i.test(prompt)) return 'solo-direct';
+  if (/\b(?:solo-iterate|iterative[- ]single)\b/i.test(prompt)) return 'solo-iterate';
   return detectFableDirective(prompt).strategy;
 }
 

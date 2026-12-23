@@ -125,7 +125,7 @@ try {
     reasonCodes: ['self-evolve-test'],
     signals: { macroScope: true, dependentStages: true },
   });
-  check(stagedContract.workflowPlan.strategy === 'fable-staged', 'verifier fixture selects Fable staged workflow');
+  check(stagedContract.workflowPlan.strategy === 'team-staged', 'verifier fixture selects Fable staged workflow');
 
   const verifySession = 'lesson-verifier-session';
   const workflowId = 'wf-lesson-verifier';

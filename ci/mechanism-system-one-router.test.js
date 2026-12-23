@@ -59,7 +59,7 @@ test('S1-R04 integrated accepted route preserves policy and explicit model choic
     assert.equal(risky.workflowPlan.actionGate.required, true);
     assert.notEqual(risky.workflowPlan.memory.write, 'none');
     const explicit = run('use fable-staged without subagents');
-    assert.notEqual(explicit.workflowPlan.strategy, 'direct-single');
+    assert.notEqual(explicit.workflowPlan.strategy, 'solo-direct');
     assert.ok(!explicit.workflowPlan.requiredInvariants.includes('replan-after-repeated-failure'));
     const normal = run('unusual bounded wording');
     assert.equal(normal.workflowPlan.tier, 'tier1');
@@ -96,7 +96,7 @@ test('S1-R05 structural floor: a scorer can raise but never lower a deterministi
     process.env.HARNESS_SYSTEM_ONE_MODE = 'prefer'; provider.score = scorer('tier1');
     const plan = run('audit every skill in the repository').workflowPlan;
     assert.equal(plan.tier, 'tier3');
-    assert.notEqual(plan.strategy, 'direct-single');
+    assert.notEqual(plan.strategy, 'solo-direct');
     assert.equal(plan.verification.independent, true);
   } finally { provider.score = original; console.log = log; if (mode === undefined) delete process.env.HARNESS_SYSTEM_ONE_MODE; else process.env.HARNESS_SYSTEM_ONE_MODE = mode; }
 });

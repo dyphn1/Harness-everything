@@ -1,6 +1,6 @@
 # Shared Naming Table
 
-> **Status:** Approved. Nothing has been renamed yet; old names stay valid until the [rollout](naming-rollout-plan.md) reaches them.
+> **Status:** Approved. The [rollout](naming-rollout-plan.md) has renamed the workflow values and four internal libraries; every other old name is still in use.
 
 V1 and V2 use the same names. This table lists each current name, its replacement and the reason. It extends the direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480).
 

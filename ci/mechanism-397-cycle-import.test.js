@@ -38,8 +38,8 @@ test('test-root containment handles Windows path boundaries', () => {
 });
 
 const LABELS = [
-  '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"iterative-single","skills":[]} -->',
-  '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["edit"],"workflow":"iterative-single","skills":[]} -->',
+  '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"solo-iterate","skills":[]} -->',
+  '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["edit"],"workflow":"solo-iterate","skills":[]} -->',
 ];
 
 function recordList(store) {

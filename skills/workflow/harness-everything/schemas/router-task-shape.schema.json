@@ -62,7 +62,7 @@
         "fableProfile": { "enum": ["mechanical", "reasoning", "orchestrator", null] },
         "fableAlias": { "enum": ["mechanical", "reasoning", "orchestrator", "haiku", "sonnet", "sonnect", "opus", null] },
         "strategy": {
-          "enum": ["direct-single", "iterative-single", "fable-staged", "fable-parallel", "fable-multi-agent-workspace", null]
+          "enum": ["solo-direct", "solo-iterate", "team-staged", "team-parallel", "team-workspace", null]
         },
         "prohibitions": {
           "type": "array",

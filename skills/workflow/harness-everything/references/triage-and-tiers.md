@@ -109,13 +109,13 @@ Every escape must name a declared stage in the correlated run and record the rea
 
 Typical shape: typo/small docs correction, narrow local edit, bounded explanation, straightforward Git operation.
 
-Default topology is normally `direct-single`. Keep the lifecycle minimal, but still satisfy applicable scope/safety/verification obligations.
+Default topology is normally `solo-direct`. Keep the lifecycle minimal, but still satisfy applicable scope/safety/verification obligations.
 
 ### Tier 2 — Standard
 
 Typical shape: specific feature/bug fix, multi-file coordination, behavioral change, focused benchmark/review.
 
-The router normally selects `iterative-single`: bounded reason/act work plus objective verification. Compose ordered steps and bind TDD to behavior-change, verification-loop to verification, and domain references only to steps whose acceptance needs them. Keyword matches alone never select or load documents.
+The router normally selects `solo-iterate`: bounded reason/act work plus objective verification. Compose ordered steps and bind TDD to behavior-change, verification-loop to verification, and domain references only to steps whose acceptance needs them. Keyword matches alone never select or load documents.
 
 When an evaluated skill is applicable, follow its workflow rather than reading it and then discarding it because the implementation seems obvious.
 
@@ -123,7 +123,7 @@ When an evaluated skill is applicable, follow its workflow rather than reading i
 
 Typical shape: repository-wide/architectural work, large ambiguous requirements, cross-source synthesis, or bounded delegation.
 
-The router may select `fable-staged`, `fable-parallel`, or `fable-multi-agent-workspace`. A selected Fable topology is a semantic execution contract: its required stages, dependencies/write sets, checks, synthesis barrier, and verifier **MUST** resolve. Missing lifecycle evidence may produce reminders rather than a persistent workflow lock; fail-open mechanics do not make the contract optional.
+The router may select `team-staged`, `team-parallel`, or `team-workspace`. A selected Fable topology is a semantic execution contract: its required stages, dependencies/write sets, checks, synthesis barrier, and verifier **MUST** resolve. Missing lifecycle evidence may produce reminders rather than a persistent workflow lock; fail-open mechanics do not make the contract optional.
 
 Tier 3 does **not** automatically mean multi-agent; the router still chooses the smallest sufficient topology.
 

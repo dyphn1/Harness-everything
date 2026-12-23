@@ -43,8 +43,8 @@ function consumeWorkspacePlan({ routerContract, workspaceRoot, runId }) {
     validateRouterPlan,
   } = loadPlanConsumer();
   const plan = validateRouterPlan(routerContract);
-  if (plan.strategy !== 'fable-multi-agent-workspace' || !plan.workspace || plan.workspace.required !== true) {
-    throw new Error(`workspace consumer requires fable-multi-agent-workspace with workspace.required=true; received ${plan.strategy}`);
+  if (plan.strategy !== 'team-workspace' || !plan.workspace || plan.workspace.required !== true) {
+    throw new Error(`workspace consumer requires team-workspace with workspace.required=true; received ${plan.strategy}`);
   }
 
   const root = canonicalPath(workspaceRoot || process.cwd());

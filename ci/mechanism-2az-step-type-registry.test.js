@@ -35,6 +35,7 @@ const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-sta
 const compat = require(path.join(ROOT, 'scripts/codex-hooks-compat.js'));
 
 const EXPECTED_IDS = ['behavior-change', 'commit', 'doc-change', 'review', 'verification'];
+const { NAMES } = require('../hooks/scripts/lib/stored-names');
 const LEGACY_2AN_SHA256 = 'fa80a318bcb7e31cde7a05f5a6193656b86ed28976961fe3ea89e3fc6db75cb1';
 const LEGACY_2AR_SHA256 = '45ccb96cd04c7eae38113ee21c634326bdbedbc76a8611d78c1a92d017424120';
 const FIX_PROMPT = 'Fix this checkout bug and add a regression test.';
@@ -86,7 +87,7 @@ function routeSession(sessionId, prompt = FIX_PROMPT, workspace = ROOT, runtimeR
   };
 }
 
-function planSession(sessionId, requirements, strategy = 'iterative-single', workspace = ROOT, prompt = FIX_PROMPT, evidence = 'author-declared plan for the registry integration fixture', runtimeRoot = ROOT) {
+function planSession(sessionId, requirements, strategy = 'solo-iterate', workspace = ROOT, prompt = FIX_PROMPT, evidence = 'author-declared plan for the registry integration fixture', runtimeRoot = ROOT) {
   const session = routeSession(sessionId, prompt, workspace, runtimeRoot);
   const planned = run(path.join(runtimeRoot, 'hooks/scripts/workflow-disposition.js'), [
     'plan', '--session-id', sessionId,
@@ -198,7 +199,9 @@ function semanticRegistryError(result, registryFile) {
 }
 
 function frozenObligationHash(file, workspace) {
-  const normalized = JSON.stringify(frozenObligation(readJson(file), workspace), null, 2) + '\n';
+  let normalized = JSON.stringify(frozenObligation(readJson(file), workspace), null, 2) + '\n';
+  // The baseline predates the workflow rename: with the old names put back, every other byte must match.
+  for (const [now, next] of Object.entries(NAMES.workflows)) normalized = normalized.replaceAll(`"${next}"`, `"${now}"`);
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }
 
@@ -308,7 +311,7 @@ checkCase('doc-change is author-declared, needs no default TDD, and remains a pe
   const session = planSession('registry-doc-change', [
     { id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear' },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
-  ], 'iterative-single', ROOT, 'Fix this checkout bug and update its documentation.');
+  ], 'solo-iterate', ROOT, 'Fix this checkout bug and update its documentation.');
   assert.strictEqual(session.routed.status, 0, session.routed.stderr);
   assert.strictEqual(session.planned.status, 0, session.planned.stderr);
   const state = readJson(session.obligationsFile);
@@ -380,7 +383,7 @@ checkCase('registry optional defaults precede declarations and suggestions, with
       requiredBindings: ['tdd'], optionalBindings: ['security-review'], suggestedSkills: ['review-guidance', 'security-review'],
     },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
-  ], 'iterative-single', fixture.workspace, FIX_PROMPT, 'fixture registry tests optional defaults', fixture.root);
+  ], 'solo-iterate', fixture.workspace, FIX_PROMPT, 'fixture registry tests optional defaults', fixture.root);
   assert.strictEqual(session.routed.status, 0, [
     `sessionId=registry-optional-default-fixture`, `workspace=${fixture.workspace}`,
     `HARNESS_WORKSPACE_ROOT=${fixture.workspace}`, `PLUGIN_ROOT=${fixture.root}`, `HOME=${fakeHome}`, `stateHome=${stateHome}`,
@@ -398,7 +401,7 @@ checkCase('registry optional defaults precede declarations and suggestions, with
   assert.deepStrictEqual(doc.optionalBindings.map(binding => binding.id), ['review-guidance', 'security-review']);
 });
 
-const FABLE_STRATEGIES = ['fable-staged', 'fable-parallel', 'fable-multi-agent-workspace'];
+const FABLE_STRATEGIES = ['team-staged', 'team-parallel', 'team-workspace'];
 const UNTYPED_REQUIREMENTS = [{ id: 'req-work', summary: 'Do the work', acceptance: 'the outcome is verified' }];
 const TYPED_FABLE_REQUIREMENTS = [{ id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear', optionalBindings: ['tdd'] }];
 const FABLE_STAGES = [
@@ -427,7 +430,7 @@ function legacyUntypedPlan(fixture, sessionId) {
   const session = planSession(sessionId, [
     { id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear' },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
-  ], 'iterative-single', fixture.workspace, FIX_PROMPT, 'prepare legacy untyped registry-fault fixture', fixture.root);
+  ], 'solo-iterate', fixture.workspace, FIX_PROMPT, 'prepare legacy untyped registry-fault fixture', fixture.root);
   const set = readJson(session.obligationsFile);
   set.stepBindingsEnabled = false;
   set.activeStepId = null;
@@ -449,7 +452,7 @@ function createFableRun(fixture, sessionId) {
   fs.mkdirSync(path.join(fixture.workspace, 'tdd'), { recursive: true });
   fs.writeFileSync(path.join(fixture.workspace, 'tdd', 'SKILL.md'), '# TDD\n');
   const workflowId = `workflow-${sessionId}`;
-  const workflowPlan = { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3', verification: { independent: false } };
+  const workflowPlan = { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3', verification: { independent: false } };
   const run = prepareRun({
     routerContract: { workflowPlan },
     workspaceRoot: fixture.workspace,
@@ -470,7 +473,7 @@ function createFableRun(fixture, sessionId) {
   fs.mkdirSync(sessionDir, { recursive: true });
   const workflowFile = path.join(sessionDir, 'workflow-run.json');
   fs.writeFileSync(workflowFile, JSON.stringify({
-    schemaVersion: 2, sessionId, workflowId, state: 'running', strategy: 'fable-staged', tier: 'tier3', revision: 1,
+    schemaVersion: 2, sessionId, workflowId, state: 'running', strategy: 'team-staged', tier: 'tier3', revision: 1,
     workflowPlan, runId: run.runId, escapes: [],
   }, null, 2));
   return { payload: { session_id: sessionId, cwd: fixture.workspace, prompt: FIX_PROMPT }, workflowFile };
@@ -481,7 +484,7 @@ for (const registryFault of ['missing', 'malformed']) {
   const retained = planSession(`registry-${registryFault}-retained`, [
     { id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear' },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
-  ], 'iterative-single', fixture.workspace, FIX_PROMPT, 'prepare retained registry-fault fixture', fixture.root);
+  ], 'solo-iterate', fixture.workspace, FIX_PROMPT, 'prepare retained registry-fault fixture', fixture.root);
   checkCase(`registry ${registryFault} retained-session precondition`, () => {
     const context = [
       `sessionId=registry-${registryFault}-retained`, `workspace=${fixture.workspace}`, `stateHome=${stateHome}`,
@@ -497,9 +500,9 @@ for (const registryFault of ['missing', 'malformed']) {
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
   ];
   // Prepared while the registry is healthy: a started typed workflow, a pending block target, and a Fable run.
-  const running = planSession(`registry-${registryFault}-running`, typedRequirements, 'iterative-single', fixture.workspace, FIX_PROMPT, 'prepare running typed registry-fault fixture', fixture.root);
+  const running = planSession(`registry-${registryFault}-running`, typedRequirements, 'solo-iterate', fixture.workspace, FIX_PROMPT, 'prepare running typed registry-fault fixture', fixture.root);
   const started = run(fixture.controller, ['start', '--session-id', running.payload.session_id], fixture.workspace);
-  const blockTarget = planSession(`registry-${registryFault}-block`, typedRequirements, 'iterative-single', fixture.workspace, FIX_PROMPT, 'prepare block registry-fault fixture', fixture.root);
+  const blockTarget = planSession(`registry-${registryFault}-block`, typedRequirements, 'solo-iterate', fixture.workspace, FIX_PROMPT, 'prepare block registry-fault fixture', fixture.root);
   const fable = createFableRun(fixture, `registry-${registryFault}-fable`);
   // Registry-independent fixtures, prepared while healthy and exercised under the fault.
   const legacyStart = legacyUntypedPlan(fixture, `registry-${registryFault}-legacy-start`);
@@ -524,7 +527,7 @@ for (const registryFault of ['missing', 'malformed']) {
     'obligation', '--session-id', readyLegacy.payload.session_id, '--obligation-id', obligationId,
     '--disposition', 'pass', '--evidence', `${obligationId} evidence for the ready untyped fixture`,
   ], fixture.workspace));
-  const readyFable = plannedFableSession(fixture, `registry-${registryFault}-fable-ready`, UNTYPED_REQUIREMENTS, 'fable-staged');
+  const readyFable = plannedFableSession(fixture, `registry-${registryFault}-fable-ready`, UNTYPED_REQUIREMENTS, 'team-staged');
   const readyFableStart = run(fixture.controller, ['start', '--session-id', readyFable.payload.session_id], fixture.workspace);
   const readyFableChecks = [
     runContractCheck(fixture, readyFable.payload.session_id, 'worker-1', 'node fixture-check.js'),
@@ -616,7 +619,7 @@ for (const registryFault of ['missing', 'malformed']) {
         { id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear' },
         { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'links and examples are checked' },
       ]),
-      '--strategy', 'iterative-single', '--evidence', 'exercise controller registry-load failure',
+      '--strategy', 'solo-iterate', '--evidence', 'exercise controller registry-load failure',
     ], fixture.workspace);
     assert.strictEqual(result.status, 2);
     semanticRegistryError(result, fixture.registryFile);
@@ -741,11 +744,11 @@ checkCase('unknown step types list sorted registry IDs and leave state files byt
   ];
   const first = run(controller, [
     'plan', '--session-id', 'registry-unknown-type', '--requirements-json', JSON.stringify(unknownRequirements),
-    '--strategy', 'iterative-single', '--evidence', 'exercise deterministic unknown-type failure',
+    '--strategy', 'solo-iterate', '--evidence', 'exercise deterministic unknown-type failure',
   ]);
   const second = run(controller, [
     'plan', '--session-id', 'registry-unknown-type', '--requirements-json', JSON.stringify(unknownRequirements),
-    '--strategy', 'iterative-single', '--evidence', 'exercise deterministic unknown-type failure',
+    '--strategy', 'solo-iterate', '--evidence', 'exercise deterministic unknown-type failure',
   ]);
   assert.strictEqual(first.status, 2);
   assert.strictEqual(first.stdout, '');
@@ -763,7 +766,7 @@ checkCase('a documentation task does not gain an undeclared doc-change step', ()
     'plan', '--session-id', 'registry-no-inference', '--requirements-json', JSON.stringify([
       { id: 'req-review', stepType: 'review', summary: 'Review the docs change', acceptance: 'the change is reviewed' },
       { id: 'req-verify', stepType: 'verification', summary: 'Verify the docs', acceptance: 'the links are valid' },
-    ]), '--strategy', 'iterative-single', '--evidence', 'author deliberately declares review and verification only',
+    ]), '--strategy', 'solo-iterate', '--evidence', 'author deliberately declares review and verification only',
   ]);
   assert.strictEqual(plan.status, 0, plan.stderr);
   assert.deepStrictEqual(readJson(session.obligationsFile).requirements.map(item => item.stepType), ['review', 'verification']);
@@ -786,7 +789,7 @@ function legacyRequirements2ar() {
 }
 
 checkCase('existing 2an four-type obligation bytes match the frozen pre-registry baseline', () => {
-  const result = planSession('registry-legacy-2an', legacyRequirements2an(), 'iterative-single', ROOT, FIX_PROMPT,
+  const result = planSession('registry-legacy-2an', legacyRequirements2an(), 'solo-iterate', ROOT, FIX_PROMPT,
     'the request contains review, behavior-change, verification, and commit steps');
   assert.strictEqual(result.routed.status, 0, result.routed.stderr);
   assert.strictEqual(result.planned.status, 0, result.planned.stderr);
@@ -796,7 +799,7 @@ checkCase('existing 2an four-type obligation bytes match the frozen pre-registry
 checkCase('existing 2ar binding obligation bytes match the frozen pre-registry baseline', () => {
   const workspace = path.join(tempRoot, '2ar-empty-workspace');
   fs.mkdirSync(workspace, { recursive: true });
-  const result = planSession('registry-legacy-2ar', legacyRequirements2ar(), 'iterative-single', workspace, FIX_PROMPT,
+  const result = planSession('registry-legacy-2ar', legacyRequirements2ar(), 'solo-iterate', workspace, FIX_PROMPT,
     'behavior change then verification');
   assert.strictEqual(result.routed.status, 0, result.routed.stderr);
   assert.strictEqual(result.planned.status, 0, result.planned.stderr);
@@ -834,7 +837,7 @@ checkCase('schema v1 persisted plans load without rewriting bytes after volatile
 });
 
 checkCase('all three Fable strategies preserve typed and untyped plan behavior', () => {
-  for (const strategy of ['fable-staged', 'fable-parallel', 'fable-multi-agent-workspace']) {
+  for (const strategy of ['team-staged', 'team-parallel', 'team-workspace']) {
     const typed = planSession(`registry-${strategy}-typed`, [
       { id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear', optionalBindings: ['tdd'] },
     ], strategy);
@@ -899,7 +902,7 @@ checkCase('registered code-review optional binding activates review steps from s
       }
       fs.cpSync(path.join(packageRoot, 'skills'), path.join(leg.root, 'skills'), { recursive: true });
     }
-    const session = planSession(leg.sessionId, requirements, 'iterative-single', leg.root, FIX_PROMPT, 'author-declared plan with an optional code-review binding', leg.root);
+    const session = planSession(leg.sessionId, requirements, 'solo-iterate', leg.root, FIX_PROMPT, 'author-declared plan with an optional code-review binding', leg.root);
     assert.strictEqual(session.routed.status, 0, `${leg.sessionId} route failed: ${session.routed.stderr}`);
     assert.strictEqual(session.planned.status, 0, `${leg.sessionId} plan failed: ${session.planned.stderr}`);
     const declared = readJson(session.obligationsFile).requirements[0].optionalBindings.find(item => item.id === 'code-review');
@@ -923,7 +926,7 @@ checkCase('registered code-review optional binding activates review steps from s
     assert.strictEqual(passed.status, 0, passed.stderr);
   }
 
-  const notNeeded = planSession('code-review-not-needed', requirements, 'iterative-single', ROOT, FIX_PROMPT, 'author-declared plan marks code-review not needed');
+  const notNeeded = planSession('code-review-not-needed', requirements, 'solo-iterate', ROOT, FIX_PROMPT, 'author-declared plan marks code-review not needed');
   assert.strictEqual(notNeeded.planned.status, 0, notNeeded.planned.stderr);
   assert.strictEqual(run(controller, ['start', '--session-id', 'code-review-not-needed'], ROOT).status, 0);
   assert.strictEqual(run(controller, [

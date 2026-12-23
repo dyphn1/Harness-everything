@@ -352,7 +352,7 @@ test('local error records stay absent from turn index and System One export path
     promptBytes: 15,
     router: null,
     behavior: observations.emptyBehavior(),
-    selfReport: { v: 1, validity: 'actionable', tier: 'tier2', intents: ['fix'], workflow: 'iterative-single', skills: [] },
+    selfReport: { v: 1, validity: 'actionable', tier: 'tier2', intents: ['fix'], workflow: 'solo-iterate', skills: [] },
     selfReportReason: null,
   };
   assert.strictEqual(observations.appendRecord(s.store, turnRecord, turnText), true);

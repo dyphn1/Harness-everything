@@ -26,7 +26,7 @@ check('derivation preserves supplied fields and records provider provenance', ()
   const result = stageSpec.deriveStageDefaults([
     { stageId: 'given', goal: 'authored', task: 'task', passCondition: 'done', agent: 'worker', writeSet: [], dependsOn: ['manual'], checkCommand: 'manual-check' },
     { goal: 'second', task: 'task', passCondition: 'done', agent: 'worker', writeSet: [] },
-  ], { strategy: 'fable-staged', parallelism: { allowed: false }, verification: { independent: false }, suggestedSkills: ['review'] });
+  ], { strategy: 'team-staged', parallelism: { allowed: false }, verification: { independent: false }, suggestedSkills: ['review'] });
   assert.equal(result.stages[0].stageId, 'given');
   assert.deepStrictEqual(result.stages[0].dependsOn, ['manual']);
   assert.equal(result.stages[0].checkCommand, 'manual-check');
@@ -153,7 +153,7 @@ check('provider discovery does not execute provider code and Core-alone copy loa
     const coreSpec = require(path.join(copied, 'scripts/stage-spec.js'));
     assert.equal(coreSpec.validateProviderManifest().ok, true);
     assert.equal(coreSpec.deriveStageDefaults([{ goal: 'g', task: 't', passCondition: 'p', agent: 'worker' }], {
-      strategy: 'fable-staged', parallelism: { allowed: false }, verification: { independent: false }, suggestedSkills: ['x'],
+      strategy: 'team-staged', parallelism: { allowed: false }, verification: { independent: false }, suggestedSkills: ['x'],
     }).stages[0].stageId, 'stage-1');
     const standaloneRepo = path.join(temp, 'standalone-repo');
     fs.mkdirSync(standaloneRepo);

@@ -82,7 +82,7 @@ try {
   ], { ...process.env, HARNESS_STATE_HOME: stateHome });
   assert.equal(fullPlan.status, 0, `full-artifact valid plan hands off\n${outputOf(fullPlan)}`);
   const result = JSON.parse(fullPlan.stdout);
-  assert.equal(result.workflowCorrelation.strategy, 'fable-multi-agent-workspace');
+  assert.equal(result.workflowCorrelation.strategy, 'team-workspace');
   assert.equal(JSON.parse(fs.readFileSync(handoffFile, 'utf8')).workflowCorrelation.planId, result.workflowCorrelation.planId);
 
   console.log('PASS copied-alone help paths and full-artifact workflow handoff');

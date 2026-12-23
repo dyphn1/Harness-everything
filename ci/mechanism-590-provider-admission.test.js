@@ -112,7 +112,7 @@ function assertPriorArtifactWorks(root, message) {
   const file = path.join(root, 'plugins/harness-everything/skills/harness-everything/scripts/stage-spec.js');
   const packagedStageSpec = require(file);
   const result = packagedStageSpec.deriveStageDefaults([{ goal: 'goal', task: 'task', agent: 'worker' }], {
-    strategy: 'fable-staged', parallelism: { allowed: false }, verification: { independent: false }, suggestedSkills: [],
+    strategy: 'team-staged', parallelism: { allowed: false }, verification: { independent: false }, suggestedSkills: [],
   });
   assert.equal(result.stages[0].stageId, 'stage-1', message);
 }

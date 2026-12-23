@@ -1158,7 +1158,7 @@ try {
     },
     {
       label: 'padded DONE tab with blank line and host label',
-      raw: 'Fixture completed the packet.\nSTATUS: DONE\t\n\n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"iterative-single","skills":[]} -->\n',
+      raw: 'Fixture completed the packet.\nSTATUS: DONE\t\n\n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"solo-iterate","skills":[]} -->\n',
       expectedReport: 'Fixture completed the packet.\nSTATUS: DONE\n',
     },
   ]) {
@@ -1178,7 +1178,7 @@ try {
     },
     {
       label: 'padded BLOCKED tab with host label',
-      raw: 'Fixture could not verify the packet.\nSTATUS: BLOCKED: missing evidence\t \n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"iterative-single","skills":[]} -->\n',
+      raw: 'Fixture could not verify the packet.\nSTATUS: BLOCKED: missing evidence\t \n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"solo-iterate","skills":[]} -->\n',
       expectedReport: 'Fixture could not verify the packet.\nSTATUS: BLOCKED: missing evidence\n',
     },
   ]) {
@@ -1200,7 +1200,7 @@ try {
     { label: 'non-ASCII trailing space BLOCKED', raw: 'Fixture could not verify the packet.\nSTATUS: BLOCKED: missing evidence\u00a0\n' },
     { label: 'nonterminal padded DONE', raw: 'Fixture completed the packet.\nSTATUS: DONE  \nextra line\n' },
     { label: 'duplicate padded DONE', raw: 'Fixture completed the packet.\nSTATUS: DONE  \nSTATUS: DONE\n' },
-    { label: 'label without newline after padded STATUS', raw: 'Fixture completed the packet.\nSTATUS: DONE  <!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"iterative-single","skills":[]} -->\n' },
+    { label: 'label without newline after padded STATUS', raw: 'Fixture completed the packet.\nSTATUS: DONE  <!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"solo-iterate","skills":[]} -->\n' },
   ]) {
     check(`441-A Codex refusal control (${label}) -> REPORT_INVALID`, () => {
       const testCase = makeCase(`Codex refusal ${label}`);

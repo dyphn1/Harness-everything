@@ -179,7 +179,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - V1 has no general end-of-workflow summary/retrospective step.
 - V1 requires a recorded disposition per declared step; equivalence when steps are merged is unspecified.
 - Real-run observations show workflow state and task correctness can diverge ([#665](https://github.com/dyphn1/Harness-everything/issues/665), [#687](https://github.com/dyphn1/Harness-everything/issues/687)).
-- Choosing Fable for a whole feature is acceptable; matching each block inside it to a cheaper fitting worker is the main improvement. Small requests that merely mention a Tier 3 keyword still route to `fable-staged` ([#673](https://github.com/dyphn1/Harness-everything/issues/673)).
+- Choosing Fable for a whole feature is acceptable; matching each block inside it to a cheaper fitting worker is the main improvement. Small requests that merely mention a Tier 3 keyword still route to `team-staged` ([#673](https://github.com/dyphn1/Harness-everything/issues/673)).
 - Remaining open work: [#657](https://github.com/dyphn1/Harness-everything/issues/657) (multilingual recall for optional bindings), [#320](https://github.com/dyphn1/Harness-everything/issues/320) (dynamic decision graph).
 
 **Open questions:** None beyond the shared naming table (Section 6).

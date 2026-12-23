@@ -82,10 +82,10 @@ strategy, parallelism, verifier requirement, workspace/memory hints, limits,
 and requested-model metadata. It does **not** choose a model or execute a
 stage.
 
-For `fable-parallel`, every ready batch must have resolved dependencies and
+For `team-parallel`, every ready batch must have resolved dependencies and
 pairwise non-overlapping write sets. An invalid graph or overlap rejects the
-plan before workers are spawned. For `fable-staged` and
-`fable-multi-agent-workspace`, the same dependency graph is serialized unless
+plan before workers are spawned. For `team-staged` and
+`team-workspace`, the same dependency graph is serialized unless
 a later validated plan explicitly allows parallelism.
 
 ## Bounded ensemble evidence

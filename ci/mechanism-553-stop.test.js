@@ -126,7 +126,7 @@ function controller(testCase, args) {
   return result;
 }
 
-function routeAndPlan(testCase, strategy = 'iterative-single') {
+function routeAndPlan(testCase, strategy = 'solo-iterate') {
   const route = run(testCase, testCase.leg.kernel, [], {
     input: { session_id: testCase.sessionId, cwd: testCase.workspace, prompt: 'Fix this checkout bug and add a regression test.' },
   });
@@ -325,7 +325,7 @@ function runOffPendingWriteFailure(leg) {
 }
 
 function seedFablePending(testCase) {
-  routeAndPlan(testCase, 'fable-staged');
+  routeAndPlan(testCase, 'team-staged');
   return testCase;
 }
 

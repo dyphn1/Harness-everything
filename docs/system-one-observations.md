@@ -56,7 +56,7 @@ At the end of the final message of each turn the agent writes one line,
 which is invisible in rendered Markdown:
 
 ```
-<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix","test"],"workflow":"iterative-single","skills":["tdd"]} -->
+<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix","test"],"workflow":"solo-iterate","skills":["tdd"]} -->
 ```
 
 | Key | Values |

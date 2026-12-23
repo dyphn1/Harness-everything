@@ -67,7 +67,7 @@ proof. Omitting a document result or authored step cannot erase a diff-derived e
 Non-document typed plans retain existing bindings, authorization and disposition behavior.
 
 Supported reconciliation requires `stepBindingsEnabled === true` and a non-Fable strategy.
-Fable stage paths (`fable-staged`, `fable-parallel`, `fable-multi-agent-workspace`) and untyped
+Fable stage paths (`team-staged`, `team-parallel`, `team-workspace`) and untyped
 workflows are explicitly unavailable for pilot credit. Loaded stage bindings are not document
 verification. Existing unsupported-path lifecycle behavior remains; unavailable pilot status
 does not add a host lock. Both Stop reminder surfaces continue to return success to the host.
@@ -488,7 +488,7 @@ An actual runtime report MUST carry `reportOrigin: runtime`; replay extraction s
 missing reports retain `pilot: null` and origin `harness`, never a synthesized runtime marker.
 OFF does not produce or mutate a pilot report.
 
-With ON, loaded `fable-staged`, `fable-parallel`, `fable-multi-agent-workspace` and persisted
+With ON, loaded `team-staged`, `team-parallel`, `team-workspace` and persisted
 untyped workflows report `unavailable`, with no credit and a reason. Fable stage bindings,
 including a correlated loaded stage binding, cannot become document verification; preserve
 existing stage lifecycle rather than entering generic typed-step reconciliation. A **new invalid
@@ -1298,7 +1298,7 @@ flowchart LR
 
 | Phase | Principal | Operation and target | Result |
 |---|---|---|---|
-| Before O | Coordinator: no `agent_id`, author `session_id` | Installed `workflow-disposition.js plan` for the row-17 `adr-evid` / `verify-row17` requirements and `iterative-single` topology | Allowed only for the existing planning transitions at clean B |
+| Before O | Coordinator: no `agent_id`, author `session_id` | Installed `workflow-disposition.js plan` for the row-17 `adr-evid` / `verify-row17` requirements and `solo-iterate` topology | Allowed only for the existing planning transitions at clean B |
 | Before O | Coordinator: no `agent_id`, author `session_id` | Installed `workflow-disposition.js start` for the same pending plan | Allowed only for the existing pending-to-running transition at clean B |
 | Before O | Coordinator: no `agent_id`, author `session_id` | Installed `w6-state-operations.js inventory` | Allowed only for the unchanged inventory bytes, exact pin, and two pinned inventory destinations |
 | Before reviewer launch | Coordinator: no `agent_id`, author `session_id` | `Write`, `Edit` or `apply_patch` whose every path is a pinned target | Allowed |
@@ -1329,7 +1329,7 @@ flowchart LR
 
 - Suggested contract wording (owner, #341 comment 6708822276): "Exact task and target-path binding, captured writer operations, and immutable Outline O Git commit/tree/artifact identity validated before independent review and revalidated at dispatch."
 - **W3/W6 are bounded state operations, not a coordinator exemption.** Every admitted operation has a correlated `tool_use_id`, session, canonical task root, workflow/revision, principal, phase, schema, and exact state destinations observed by the real Pre/Post hooks. Each capture carries `harness.w6-state-operation.v1` evidence with before/after session-state snapshots and Git identity. The shared provider validates the state transition and destination set; extra changed paths, symlink escapes, stale or failed results, missing correlation, replay, compound shell and unsupported commands withhold credit. State-only calls do not change `lastEditAt` or create a verification timestamp.
-- Before O, `plan` accepts only the row-17 `adr-evid` and `verify-row17` requirement set on `iterative-single`; `start` only materializes that plan. The installed `inventory` operation copies the unchanged pinned inventory bytes and pin after checking SHA-256 `2741bd4514d2cd68f57d93a2b3ce94cbe597ca62d30e26f0ca58e882df5b03c6`, row 17's `VERI`→`EVID` mapping, and durable approval [#325 comment 6706805112](https://github.com/dyphn1/Harness-everything/issues/325#issuecomment-6706805112). These transitions write only `workflow-run.json`, `workflow-obligations.json`, or the two pinned inventory files beneath the session state root.
+- Before O, `plan` accepts only the row-17 `adr-evid` and `verify-row17` requirement set on `solo-iterate`; `start` only materializes that plan. The installed `inventory` operation copies the unchanged pinned inventory bytes and pin after checking SHA-256 `2741bd4514d2cd68f57d93a2b3ce94cbe597ca62d30e26f0ca58e882df5b03c6`, row 17's `VERI`→`EVID` mapping, and durable approval [#325 comment 6706805112](https://github.com/dyphn1/Harness-everything/issues/325#issuecomment-6706805112). These transitions write only `workflow-run.json`, `workflow-obligations.json`, or the two pinned inventory files beneath the session state root.
 - After the approved O review and before dispatch, the installed `seal` operation derives the current task/attempt from the captured reviewer lifecycle and clean O, reuses the existing pin/review validators, and creates only `writer-lease.json` and `handoff.json` for that attempt. No caller-selected path, old-attempt rewrite, review substitution, or task-tree/Git write is accepted.
 - After the worker's completed result and unique Stop, and after an independent final review, only the ordered ADR pass, verification-loop binding, and verification pass are admitted. The verification `step` calls `pilot.assess()` synchronously before its own PostToolUse event; that internal report is marked pending with no retained credit. Final credit requires the completed host result and is recomputed by ordinary Stop reconciliation.
 - **W4 is unchanged.** Outline credit still needs a host-captured `SubagentStop` review and a correlated Task/Agent result from an agent distinct from the coordinator and worker. Only the Claude Code host is captured for outline credit; OpenCode and other reviewer providers are not.

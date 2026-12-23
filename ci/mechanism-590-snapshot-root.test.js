@@ -65,7 +65,7 @@ const requirements = JSON.stringify([
 ]);
 const planned = run(controller, [
   'plan', '--session-id', sessionId, '--requirements-json', requirements,
-  '--strategy', 'iterative-single', '--evidence', 'fixture workflow plan',
+  '--strategy', 'solo-iterate', '--evidence', 'fixture workflow plan',
 ], null, workspace);
 check(planned.status === 0, 'plan command records the fixture workspace binding', planned.stderr);
 
