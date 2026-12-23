@@ -314,7 +314,17 @@ def _write_private_json(target, value):
     _restrict_to_current_user(tmp)
     with open(tmp, 'w', encoding='utf-8') as handle:
         json.dump(value, handle)
-    os.replace(tmp, target)
+    # Windows refuses to replace a file while a client has it open to poll it, so retry briefly.
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            os.replace(tmp, target)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                tmp.unlink()
+                raise
+            time.sleep(0.02)
 
 
 def _read_request_line(conn):

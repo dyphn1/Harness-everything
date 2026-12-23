@@ -637,5 +637,27 @@ class ResidentServerTests(unittest.TestCase):
         self.assertEqual(json.loads(self.lock.read_text(encoding='utf-8'))['failed'], 'artifact-hash')
 
 
+    def test_state_write_survives_a_reader_that_holds_the_file(self):
+        # Windows refuses to replace a file while another process has it open (#725).
+        real, target = os.replace, self.state
+        failures = [PermissionError('in use')] * 3
+        def busy_then_free(src, dst):
+            if failures:
+                raise failures.pop()
+            real(src, dst)
+        with patch.object(adapter.os, 'replace', busy_then_free):
+            adapter._write_private_json(target, {'ok': True})
+        self.assertEqual(json.loads(target.read_text(encoding='utf-8')), {'ok': True})
+
+    def test_state_write_gives_up_and_removes_its_temporary_file(self):
+        before = sorted(os.listdir(self.state.parent))
+        started = time.monotonic()
+        with patch.object(adapter.os, 'replace', side_effect=PermissionError('in use')):
+            with self.assertRaises(PermissionError):
+                adapter._write_private_json(self.state, {'ok': True})
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertEqual(sorted(os.listdir(self.state.parent)), before)
+
+
 if __name__ == '__main__':
     unittest.main()
