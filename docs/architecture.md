@@ -134,7 +134,7 @@ The installer configures native lifecycle hooks and project skills.
 - `PostToolUse`: outcomes, state, stage checks.
 - `Stop`: action-gate audit plus non-blocking workflow/verification reminders.
 
-Cognitive workflow contracts (boundary/depth/scope/commit/workflow guards) are made observable, not hard-enforced — [#190](https://github.com/dyphn1/Harness-everything/issues/190) downgraded their `exit(2)` blocking to reminders. `action-gate.js` remains the explicit user/host permission and dangerous-action safety boundary. The former Rule-of-3 counter and forced zoom-out path are retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394).
+Cognitive workflow contracts (boundary/depth/scope/commit/workflow guards) are made observable, not hard-enforced — [#190](https://github.com/dyphn1/Harness-everything/issues/190) downgraded their `exit(2)` blocking to reminders. `action-gate.js` remains the explicit user/host permission and dangerous-action safety boundary. The former Rule-of-3 counter and forced approach-reassess path are retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394).
 
 ### OpenCode — V2 plugin API, scoped live verification
 

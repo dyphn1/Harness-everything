@@ -29,7 +29,7 @@ graph TD
   Tier3[Tier3 Fable Mutable Engineering] --> Skill[worktree-isolate SKILL]
   Feature[Feature Work Needing Isolation] --> Skill
   PrePlan[Pre-Implementation Plan Setup] --> Skill
-  Skill --> SkillDetect[Detect Adapted Per environment-detection]
+  Skill --> SkillDetect[Detect Adapted Per environment-sense]
   ReadOnly[Read-Only Analysis No Mutation] --> Decline[Do Not Route]
   Nested[Nesting Inside Existing Worktree] --> Decline
   BranchOnly[Branch Merge Unrelated To Isolation] --> Decline

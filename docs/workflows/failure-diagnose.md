@@ -4,7 +4,7 @@
 
 Source of truth: `failure-diagnose/SKILL.md`. Lazy-loaded detail: [`failure-diagnose/references/diagnosis-detail.md`](../../skills/development/failure-diagnose/references/diagnosis-detail.md).
 
-Diagnosis is selected by the router from keyword signals (for example "debug", "failure-diagnose", "flaky", "root cause"). It never forces a skill: the router offers `failure-diagnose` as a candidate step binding, and the agent resolves it when that step is active. A known fix still goes to `tdd`; a stalled investigation with no concrete failure goes to `zoom-out`.
+Diagnosis is selected by the router from keyword signals (for example "debug", "failure-diagnose", "flaky", "root cause"). It never forces a skill: the router offers `failure-diagnose` as a candidate step binding, and the agent resolves it when that step is active. A known fix still goes to `tdd`; a stalled investigation with no concrete failure goes to `approach-reassess`.
 
 ## 1. Skill Behavior Workflow
 
@@ -28,7 +28,7 @@ graph TD
   Signal[Keyword signal: debug, diagnose, flaky, root cause] --> Candidate[failure-diagnose candidate binding]
   Candidate --> Diagnose[failure-diagnose SKILL]
   KnownFix[Known fix with a failing test] --> Tdd[tdd SKILL]
-  Stalled[Stalled work, no concrete failure] --> ZoomOut[zoom-out SKILL]
+  Stalled[Stalled work, no concrete failure] --> ZoomOut[approach-reassess SKILL]
   Diagnose -->|probes stop giving new evidence| ZoomOut
   Diagnose -->|cause confirmed| Tdd
 ```
@@ -39,4 +39,4 @@ graph TD
 - [ ] Every probe, including disproving ones, is recorded
 - [ ] The root cause statement cites the evidence that confirms it
 - [ ] A verification result is attached before the fix is called done
-- [ ] No counter, lock or forced report was added; zoom-out stays agent-chosen
+- [ ] No counter, lock or forced report was added; approach-reassess stays agent-chosen

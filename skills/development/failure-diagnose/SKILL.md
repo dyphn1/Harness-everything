@@ -1,6 +1,6 @@
 ---
 name: failure-diagnose
-description: "Diagnose a failure, flaky test, or unexplained behavior by reproducing it, isolating the cause, and confirming the root cause with evidence. USE FOR: \"debug why this test is flaky\", \"diagnose why the nightly job times out\", \"find the root cause of this crash\". DO NOT USE FOR: \"writing a known fix test-first\" (tdd), \"reassessing stalled work with no failure\" (zoom-out), \"brainstorming ideas\"."
+description: "Diagnose a failure, flaky test, or unexplained behavior by reproducing it, isolating the cause, and confirming the root cause with evidence. USE FOR: \"debug why this test is flaky\", \"diagnose why the nightly job times out\", \"find the root cause of this crash\". DO NOT USE FOR: \"writing a known fix test-first\" (tdd), \"reassessing stalled work with no failure\" (approach-reassess), \"brainstorming ideas\"."
 license: Apache-2.0
 metadata:
   alias: diagnose
@@ -29,7 +29,7 @@ metadata:
 4. **Confirm.** A control change removes the symptom and the disproving result is absent.
 5. **Hand off.** A code fix goes to `tdd` (failing test first); proof of the fix goes to `change-verify`.
 
-When probes stop giving new evidence, or the problem's boundary is unknown, invoke `zoom-out`. The agent chooses; no count forces it.
+When probes stop giving new evidence, or the problem's boundary is unknown, invoke `approach-reassess`. The agent chooses; no count forces it.
 
 Deep dive: `<this-skill-dir>/references/diagnosis-detail.md`
 
@@ -40,5 +40,5 @@ Deep dive: `<this-skill-dir>/references/diagnosis-detail.md`
 
 ## DO NOT USE FOR:
 - A known fix written test-first (`tdd`)
-- Stalled work with no concrete failure (`zoom-out`)
+- Stalled work with no concrete failure (`approach-reassess`)
 - Ideation or brainstorming

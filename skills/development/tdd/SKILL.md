@@ -36,4 +36,4 @@ Scored-report gate (when required): `node "<this-skill-dir>/scripts/quality-gate
 
 Deep dive: <this-skill-dir>/references/core-discipline.md
 
-When a GREEN attempt reveals a wrong assumption, an unclear impact boundary, or no useful next check, the agent may invoke `zoom-out` to reassess. Continue when each iteration adds evidence and justifies the next step; no failure count requires a pause.
+When a GREEN attempt reveals a wrong assumption, an unclear impact boundary, or no useful next check, the agent may invoke `approach-reassess` to reassess. Continue when each iteration adds evidence and justifies the next step; no failure count requires a pause.

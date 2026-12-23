@@ -136,7 +136,7 @@ flowchart LR
     Y --> S[Summarize]
     S --> R[Record]
     S -- evidence insufficient --> T
-    Y -- evidence shows stagnation --> Z[Agent may use zoom-out]
+    Y -- evidence shows stagnation --> Z[Agent may use approach-reassess]
     Z --> T
 ```
 

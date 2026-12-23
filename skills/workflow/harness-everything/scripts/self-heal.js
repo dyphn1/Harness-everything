@@ -6,7 +6,7 @@
  * Read-only callers use --check. Repair mode is explicit: only a direct run
  * without --check may delegate to the idempotent installer.
  *
- * environment-detection uses the read-only path; ordinary Discover/preflight
+ * environment-sense uses the read-only path; ordinary Discover/preflight
  * must never backfill hooks or advisory files as a side effect.
  *
  * Usage:

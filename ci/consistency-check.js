@@ -21,7 +21,7 @@ const { generatedCopyMatches } = require('../scripts/lib/generated-copy-parity')
 const { getSkillInventory } = require('../scripts/lib/skills');
 const MATERIALIZED_SKILL_ROOT_IDS = [
   'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
-  'error-ledger-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
+  'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
   'change-verify', 'to-spec',
 ];
 const SHARED_GUIDE_IDS = ['maintenance', 'writing-craft'];
@@ -218,10 +218,10 @@ console.log(`Checked disclosure for ${disclosure.skills.length} skill(s) and ${d
 const skillById = new Map(skills.map(skill => [skill.id, skill]));
 const skillFile = (id, relative) => path.join(ROOT, skillById.get(id).dir, relative);
 const retiredClaims = [
-  [skillFile('zoom-out', 'references/circuit-breaker.md'), /breaker hard-locks/i],
-  [skillFile('zoom-out', 'references/circuit-breaker.md'), /clears a hard lock/i],
-  [skillFile('zoom-out', 'SKILL.md'), /reset only after the second cycle/i],
-  [skillFile('zoom-out', 'SKILL.md'), /Clear a repeated breaker cycle with/i],
+  [skillFile('approach-reassess', 'references/circuit-breaker.md'), /breaker hard-locks/i],
+  [skillFile('approach-reassess', 'references/circuit-breaker.md'), /clears a hard lock/i],
+  [skillFile('approach-reassess', 'SKILL.md'), /reset only after the second cycle/i],
+  [skillFile('approach-reassess', 'SKILL.md'), /Clear a repeated breaker cycle with/i],
   [path.join(ROOT, 'opencode-plugin/README.md'), /hard-locks the breaker/i],
   [skillFile('fable-mode', 'agents/fable-orchestrator.md'), /machine-blocked as/i],
   [skillFile('fable-mode', 'agents/fable-orchestrator.md'), /replan-budget-exhausted/i],
@@ -238,7 +238,7 @@ for (const [file, pattern] of retiredClaims) {
 }
 
 // The per-file entries above only freeze the files a past fix touched, so the
-// same retired wording survived elsewhere (#204: docs/workflows/zoom-out.md,
+// same retired wording survived elsewhere (#204: docs/workflows/approach-reassess.md,
 // docker-verify.sh). Scan the whole agent-facing surface instead: docs, routed
 // skills, shared references, the OpenCode README, root shell/container entry
 // points, and the packaged plugin copies that ship to other hosts.

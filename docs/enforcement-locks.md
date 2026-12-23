@@ -52,6 +52,6 @@ The design test is simple:
 When a Harness message appears:
 
 1. If it is a **Reminder**, use the evidence to improve the next action, but there is no Harness reset needed.
-2. If evidence suggests a fresh diagnosis would improve the next step, an agent may choose zoom-out; productive iteration may continue when attempts add evidence or narrow the cause.
+2. If evidence suggests a fresh diagnosis would improve the next step, an agent may choose approach-reassess; productive iteration may continue when attempts add evidence or narrow the cause.
 3. If it is an **action/permission** decision, follow the host/user approval flow.
 4. Do not edit Harness state files merely to recover from a numeric workflow limit; those limits are no longer enforced.

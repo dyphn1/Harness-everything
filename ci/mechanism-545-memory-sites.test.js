@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { skillPath } = require('./lib/skill-paths');
 
-const SCRIPTS = skillPath('error-ledger-bootstrap', 'scripts');
+const SCRIPTS = skillPath('experience-bootstrap', 'scripts');
 const { extractMemorySites } = require(path.join(SCRIPTS, 'lib', 'memory-sites.js'));
 const T = new Set(['AGENTS.md', 'Makefile', 'src/parser.js', 'docs/guide.md', '.husky/commit-msg', '[slug].js', '(group)/layout.js', 'docs/diagram.png', 'docs/foo(1).md']);
 const rows = [

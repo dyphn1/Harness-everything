@@ -17,7 +17,7 @@ flowchart TD
   Map --> Run[Execute one stage at a time]
 ```
 
-`fable-mode` does **not** imply a mandatory `todo-driven-workflow → TDD` pipeline. Each stage chooses only the tactics and domain skills needed for its own artifact and pass condition.
+`fable-mode` does **not** imply a mandatory `todo-track → TDD` pipeline. Each stage chooses only the tactics and domain skills needed for its own artifact and pass condition.
 
 ## 2. Stage Contract
 

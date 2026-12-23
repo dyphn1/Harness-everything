@@ -42,7 +42,7 @@ When runtime or workflow configuration changes, run `npm run docs:sync` and comm
 
 ## Skill Contributions
 
-Each canonical skill lives in `skills/<family>/<id>/` with a `SKILL.md` (for example `skills/learning/zoom-out/SKILL.md`); the copies under `plugins/harness-everything/skills/` are generated. See [AGENTS.md](AGENTS.md) for full rules, but the non-negotiables:
+Each canonical skill lives in `skills/<family>/<id>/` with a `SKILL.md` (for example `skills/learning/approach-reassess/SKILL.md`); the copies under `plugins/harness-everything/skills/` are generated. See [AGENTS.md](AGENTS.md) for full rules, but the non-negotiables:
 
 - SKILL.md <= 500 tokens
 - Must have `## USE FOR:` and `## DO NOT USE FOR:` sections

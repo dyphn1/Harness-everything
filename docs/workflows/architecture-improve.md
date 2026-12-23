@@ -18,7 +18,7 @@ graph TD
   SafetyNet -->|Yes| Extract["Extract incrementally via tdd; verify tests after each change"]
   CharTests --> Extract
   Extract --> ErrorCheck{"Does evidence undermine an assumption or reveal unknown impact?"}
-  ErrorCheck -->|Yes; reassessment helps| Reassess["Agent-initiated zoom-out; revise next check"]
+  ErrorCheck -->|Yes; reassessment helps| Reassess["Agent-initiated approach-reassess; revise next check"]
   ErrorCheck -->|No; next check is justified| DoneState["Continue incremental refactoring"]
   Reassess --> Extract
 ```
@@ -29,7 +29,7 @@ graph TD
 graph LR
   TechDebt["Trigger: refactor architecture or split object or apply SRP or tech debt"] --> ICA["architecture-improve / SKILL.md"]
   ICA --> TDD["tdd: Characterization Tests first, then incremental extraction"]
-  ICA --> ZoomOut["zoom-out: agent-initiated when evidence warrants reassessment"]
+  ICA --> ZoomOut["approach-reassess: agent-initiated when evidence warrants reassessment"]
   ICA --> SelfEvolve["self-evolve: record traps"]
 ```
 

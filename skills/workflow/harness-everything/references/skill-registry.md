@@ -6,9 +6,9 @@ Every skill in this repository is reachable from this router. If a task matches 
 | Skill | Layer | Activated when |
 | :--- | :--- | :--- |
 | `harness-everything` | Entry point | New software request with no skill indicated; emits the tier checkpoint. |
-| `install-cognitive-os` | Foundation | Always, before any action (§1). |
-| `todo-driven-workflow` | Foundation | Every Tier 2/3 task — the base execution loop (§1). |
-| `environment-detection` | Foundation | Session start / `[Discover]` phase, before running shell commands. |
+| `cognition-apply` | Foundation | Always, before any action (§1). |
+| `todo-track` | Foundation | Every Tier 2/3 task — the base execution loop (§1). |
+| `environment-sense` | Foundation | Session start / `[Discover]` phase, before running shell commands. |
 | `fable-mode/execution-guardrails` | Always-on discipline | Every tier: flagging problems, batching warnings, find-and-replace edits (§1). |
 | `claim-verify` | Always-on discipline | Before asserting external-system behavior or unmeasured numbers (§1). |
 | `git-commit` | Tier 1 | Commit creation and conventional commit verification. |
@@ -34,12 +34,12 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `plan-docs-challenge` | Tier 3 | Documenting decisions (ADR / CONTEXT) before large designs. |
 | `to-spec` | Tier 2/3 (advisory, never a gate) | Synthesizing the (already-settled) conversation into whichever doc shape fits — feature spec, CLI/API reference, schema doc, or dev doc — published to this repo's issue tracker. Explicit-invoke only — never auto-executed. |
 | `ticket-split` | Tier 2/3 (advisory, never a gate) | Breaking a `to-spec` feature spec (or an already-settled plan/conversation) into tracer-bullet tickets with declared blocking edges. Reuses `to-spec`'s own `check-project-docs.js` gate — never a second setup interview. Explicit-invoke only — never auto-executed. |
-| `zoom-out` | Diagnosis | Agent-initiated reassessment when evidence undermines an assumption, exposes an unknown impact boundary, or the user asks for it. |
+| `approach-reassess` | Diagnosis | Agent-initiated reassessment when evidence undermines an assumption, exposes an unknown impact boundary, or the user asks for it. |
 | `failure-diagnose` | Diagnosis | A failure, flaky result, or unexplained behavior whose root cause is unknown: reproduce, isolate, confirm with evidence; a known fix goes to `tdd`. |
 | `idea-explore` | Design | Exploring options for an open idea against user constraints; hand an agreed direction to `to-spec`, an existing plan challenge to `plan-challenge`. |
-| `implement-plan` | Execution | An already-approved plan or approved tickets to execute in dependency-ordered slices, each verified before the next; milestone tracking goes to `todo-driven-workflow`, and spec-to-ticket work to `ticket-split`. |
+| `plan-implement` | Execution | An already-approved plan or approved tickets to execute in dependency-ordered slices, each verified before the next; milestone tracking goes to `todo-track`, and spec-to-ticket work to `ticket-split`. |
 | `self-evolve` | Evolution | Capture verified reusable lessons or major breakthroughs (§4). |
-| `error-ledger-bootstrap` | Error ledger | Inventory local lessons for an existing repository and promote only owner-approved entries. |
+| `experience-bootstrap` | Error ledger | Inventory local lessons for an existing repository and promote only owner-approved entries. |
 | `skill-find` | Meta | No static/generated/already-installed skill covers the user's need (checked live via `npx skills list`, not manifest-cached) — searches skills.sh/`npx skills` and, only with explicit approval, applies it ephemerally via a self-expiring OS-temp cache (`<skills-repo-root>/skills/skill-authoring/skill-find/scripts/use-skill.js`, the default — zero persistent footprint) or, only if the user wants to keep it, installs via `npx skills add` (the rare exception). Deliberately not manifest-tracked or router-auto-surfaced like `self-evolve`'s `generated[]` — third-party content isn't lifecycle-owned by Harness the way self-authored skills are. |
 | `skill-style-apply` | Meta | Authoring or modifying any SKILL.md in this repository — the terse Skill Contract format spec. |
 | `skill-write` | Meta | Creating a new skill from scratch, auditing/refactoring an existing SKILL.md, or `self-evolve`'s dynamic skill generation step (§4) — the fuller authoring, quality-checklist, and testing workflow built on `skill-style-apply`. |

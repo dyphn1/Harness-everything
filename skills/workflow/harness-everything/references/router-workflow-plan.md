@@ -61,7 +61,7 @@ If the structured contract is missing or invalid, the kernel emits a degraded/un
 
 Tier 3 alone never implies a persistent workspace. Likewise, an `independent` label alone is insufficient for `team-parallel`: the write set must also be `read-only` or `disjoint`.
 
-The Phase 2 `solo-iterate` plan exposes **8 iterations** as advisory planning guidance, not a machine-enforced stop. The existing `loop-awareness` obligation covers stagnation; an agent may start a zoom-out at the first meaningful signal, and productive iteration may continue at any attempt.
+The Phase 2 `solo-iterate` plan exposes **8 iterations** as advisory planning guidance, not a machine-enforced stop. The existing `loop-awareness` obligation covers stagnation; an agent may start a approach-reassess at the first meaningful signal, and productive iteration may continue at any attempt.
 
 ## Explicit user choice and prohibitions
 

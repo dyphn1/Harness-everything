@@ -30,7 +30,7 @@ const NESTED_ROUTING = new Map([
 // router itself and the todo-driven multi-step strategy.
 const ROUTE_SHAPE_SKILLS = new Map([
   ['harness-everything', output => /=> RECOMMENDED TIER: \S/.test(output)],
-  ['todo-driven-workflow', output => /=> WORKFLOW STRATEGY: (?!deferred)\S+/.test(output)],
+  ['todo-track', output => /=> WORKFLOW STRATEGY: (?!deferred)\S+/.test(output)],
 ]);
 
 function candidateBindingIds(output) {

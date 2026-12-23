@@ -111,7 +111,7 @@ check(!/Applicable workflow is guidance:/i.test(philosophy),'old ambiguous philo
 const advisory=read('scripts/lib/advisory-text.js');
 check(/Selected-topology required obligations are MUSTs/i.test(advisory)&&/numeric.*MAY guide planning/i.test(advisory),'instruction-only installer preserves MUST/MAY semantics');
 check(/USER-VISIBLE STATUS \(MUST\)/i.test(advisory)&&/### 🚦 Harness Status/i.test(advisory)&&/\*\*Read \/ Evidence:\*\*/i.test(advisory),'instruction-only installers carry the readable mandatory status contract');
-check(/zoom-out.*meaningful signal/i.test(advisory)&&/productive iterations may continue/i.test(advisory)&&/Permission boundaries are separate/i.test(advisory)&&!/after 3 same-signature failures/i.test(advisory),'installer text permits agent-initiated reassessment and preserves permission boundaries');
+check(/approach-reassess.*meaningful signal/i.test(advisory)&&/productive iterations may continue/i.test(advisory)&&/Permission boundaries are separate/i.test(advisory)&&!/after 3 same-signature failures/i.test(advisory),'installer text permits agent-initiated reassessment and preserves permission boundaries');
 check(read('plugins/harness-everything/scripts/lib/advisory-text.js')===advisory,'OpenAI advisory mirror matches');
 
 const agents=read('AGENTS.md');
@@ -121,21 +121,21 @@ check(/Tier-3\/Fable isolation disposition is mandatory/i.test(agents)&&/degrade
 
 const architectureSkill=read('skills/design/architecture-improve/SKILL.md');
 check(/first meaningful signal/i.test(architectureSkill)&&/productive iteration may continue/i.test(architectureSkill),'architecture skill allows voluntary reassessment and productive iteration');
-check(!/(?:3 same-signature failures.*(?:rollback|zoom-out)|>3 cascading errors)/i.test(architectureSkill),'architecture skill has no count-triggered rollback or zoom-out');
+check(!/(?:3 same-signature failures.*(?:rollback|zoom-out|approach-reassess)|>3 cascading errors)/i.test(architectureSkill),'architecture skill has no count-triggered rollback or approach-reassess');
 check(read('plugins/harness-everything/skills/architecture-improve/SKILL.md')===architectureSkill,'architecture skill mirror matches');
 
-const envSkill=read('skills/workflow/environment-detection/SKILL.md');
+const envSkill=read('skills/workflow/environment-sense/SKILL.md');
 check(/semantic \*\*MUST\*\*/i.test(envSkill)&&/environment-sensitive/i.test(envSkill),'environment discovery is a conditional semantic MUST');
-check(read('plugins/harness-everything/skills/environment-detection/SKILL.md')===envSkill,'environment skill mirror matches');
+check(read('plugins/harness-everything/skills/environment-sense/SKILL.md')===envSkill,'environment skill mirror matches');
 
-const countTriggeredZoomOut = /\b(?:3|three)\b[^.\n;]{0,100}\b(?:zoom-out|circuit breaker)\b|\b(?:zoom-out|circuit breaker)\b[^.\n;]{0,100}\b(?:3|three)\b/i;
+const countTriggeredZoomOut = /\b(?:3|three)\b[^.\n;]{0,100}\b(?:zoom-out|approach-reassess|circuit breaker)\b|\b(?:zoom-out|approach-reassess|circuit breaker)\b[^.\n;]{0,100}\b(?:3|three)\b/i;
 for (const [source, mirror] of [
   ['skills/development/tdd/SKILL.md', 'plugins/harness-everything/skills/tdd/SKILL.md'],
-  ['skills/workflow/environment-detection/references/shell-syntax-rules.md', 'plugins/harness-everything/skills/environment-detection/references/shell-syntax-rules.md'],
+  ['skills/workflow/environment-sense/references/shell-syntax-rules.md', 'plugins/harness-everything/skills/environment-sense/references/shell-syntax-rules.md'],
 ]) {
   const text = read(source);
-  check(!countTriggeredZoomOut.test(text), source + ' has no count-triggered zoom-out instruction');
-  check(/agent may (?:invoke|choose) `zoom-out`/i.test(text), source + ' permits voluntary zoom-out reassessment');
+  check(!countTriggeredZoomOut.test(text), source + ' has no count-triggered approach-reassess instruction');
+  check(/agent may (?:invoke|choose) `approach-reassess`/i.test(text), source + ' permits voluntary approach-reassess reassessment');
   check(/Continue when .{0,100}\bevidence(?:-based)?\b/i.test(text), source + ' permits productive evidence-based continuation');
   check(text === read(mirror), source + ' packaged mirror matches byte for byte');
 }

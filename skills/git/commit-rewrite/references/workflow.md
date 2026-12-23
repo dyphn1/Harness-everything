@@ -15,4 +15,4 @@ Triggered when the user requests to clean, squash, or rewrite past Git history t
 
 ## 3. Completion and Validation `[Summarize]`
 - Once rewriting is complete, execute `git log --oneline` to let the user confirm the new history tree.
-- If a Merge Conflict occurs, execute `git rebase --abort` immediately to restore a clean workspace, then STOP and hand over to human decision or trigger `zoom-out`.
+- If a Merge Conflict occurs, execute `git rebase --abort` immediately to restore a clean workspace, then STOP and hand over to human decision or trigger `approach-reassess`.

@@ -38,11 +38,11 @@ for (const nested of ['execution-guardrails', 'fable-haiku', 'fable-opus', 'fabl
     `${nested}=${versionOf(skillText(path.join('fable-mode', nested)))}, parent=${fableVersion}`
   );
 }
-const todoVersion = versionOf(skillText('todo-driven-workflow'));
+const todoVersion = versionOf(skillText('todo-track'));
 helper.check(
-  '2u. todo-driven-workflow carries stable release metadata',
+  '2u. todo-track carries stable release metadata',
   isStableSemVer(todoVersion),
-  `todo-driven-workflow=${todoVersion}`
+  `todo-track=${todoVersion}`
 );
 
 const changelog = fs.readFileSync(path.join(helper.root, 'CHANGELOG.md'), 'utf8');

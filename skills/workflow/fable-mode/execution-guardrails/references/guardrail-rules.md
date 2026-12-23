@@ -38,7 +38,7 @@ breaker.
 
 A concern that independently meets the verify-before-flag bar and is material on its own
 may stop the current stage and be surfaced immediately. An agent may also choose
-`zoom-out` when evidence changes the diagnosis; neither this guidance nor the warning
+`approach-reassess` when evidence changes the diagnosis; neither this guidance nor the warning
 threshold forces a pause or report. The warning threshold governs minor-concern reporting only.
 
 ## 3. Find-and-replace safety

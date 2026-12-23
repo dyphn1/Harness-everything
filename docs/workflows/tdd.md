@@ -27,7 +27,7 @@ graph TD
   
   VerifyGreen -->|Exit 1| DebugCode["Read evidence; fix or choose to reassess"]
   DebugCode -->|next check is justified| RunGreen
-  DebugCode -->|assumption is contradicted or impact is unknown| ZoomOut["Agent-initiated zoom-out"]
+  DebugCode -->|assumption is contradicted or impact is unknown| ZoomOut["Agent-initiated approach-reassess"]
   ZoomOut --> ReadFacts["Review goal, acceptance, and evidence"]
   ReadFacts --> RunGreen
   

@@ -346,7 +346,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   const root = path.join(TEMP, 'sync-fixture');
   const families = {
     'harness-everything': 'workflow', 'fable-mode': 'workflow', 'multi-agent-workspace': 'workflow',
-    'self-evolve': 'learning', 'error-ledger-bootstrap': 'learning', 'skill-find': 'skill-authoring',
+    'self-evolve': 'learning', 'experience-bootstrap': 'learning', 'skill-find': 'skill-authoring',
     'agent-evaluate': 'verification', 'security-review': 'verification', 'plan-docs-challenge': 'documentation',
     'repo-docs-write': 'documentation', 'ticket-split': 'documentation',
     'change-verify': 'verification', 'to-spec': 'documentation',
@@ -382,7 +382,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   ], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   const expected = fs.readFileSync(HELPER);
-  for (const id of ['harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve', 'error-ledger-bootstrap', 'skill-find', 'agent-evaluate', 'security-review', 'change-verify', 'to-spec']) {
+  for (const id of ['harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve', 'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review', 'change-verify', 'to-spec']) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'skills', families[id], id, 'scripts/lib/skill-root.js')), expected, `${id} canonical copy`);
     assert.deepEqual(fs.readFileSync(path.join(root, 'plugins/harness-everything/skills', id, 'scripts/lib/skill-root.js')), expected, `${id} plugin copy`);
   }

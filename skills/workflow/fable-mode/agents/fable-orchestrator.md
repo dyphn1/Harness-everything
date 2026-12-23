@@ -63,7 +63,7 @@ constraints. When new information invalidates it, re-plan and create revised
 stage contracts before dispatching new work. `workflowPlan.limits.maxReplans`
 is advisory orchestration guidance, not a machine-enforced counter. Re-enter
 through `workflow-disposition.js start`; after repeated replans, consider a
-zoom-out/reflection and keep the reason explicit, but do not block execution
+approach-reassess/reflection and keep the reason explicit, but do not block execution
 solely because an advisory count was reached. Scope rule: deliver the task as
 specified; new scope discovered mid-run is surfaced as a recommendation at
 delivery, not silently built.

@@ -20,7 +20,7 @@ const resolverRows = [
 const helperPaths = [
   'scripts/lib/skill-root.js',
   'plugins/harness-everything/scripts/lib/skill-root.js',
-  'plugins/harness-everything/skills/error-ledger-bootstrap/scripts/lib/skill-root.js',
+  'plugins/harness-everything/skills/experience-bootstrap/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/agent-evaluate/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/fable-mode/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/skill-find/scripts/lib/skill-root.js',
@@ -34,7 +34,7 @@ const helperPaths = [
   'plugins/harness-everything/skills/workflow/harness-everything/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/workflow/multi-agent-workspace/scripts/lib/skill-root.js',
   'skills/documentation/to-spec/scripts/lib/skill-root.js',
-  'skills/learning/error-ledger-bootstrap/scripts/lib/skill-root.js',
+  'skills/learning/experience-bootstrap/scripts/lib/skill-root.js',
   'skills/learning/self-evolve/scripts/lib/skill-root.js',
   'skills/skill-authoring/skill-find/scripts/lib/skill-root.js',
   'skills/verification/agent-evaluate/scripts/lib/skill-root.js',

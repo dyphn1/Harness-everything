@@ -59,5 +59,5 @@ Illustrative example for a scope that treats inputs as literal strings (fictiona
 - **CI evidence:**
 - **Covered / unexamined risks:**
 - **Findings:** <fixed / open / new counts on re-review>
-- **Convergence:** <new findings per decision class this round vs the previous round; recommend `zoom-out` when a class keeps producing new findings>
+- **Convergence:** <new findings per decision class this round vs the previous round; recommend `approach-reassess` when a class keeps producing new findings>
 - **Conclusion:** <merge recommendation grounded in evidence; “no actionable findings in examined scope” is not a claim of bug-free code>

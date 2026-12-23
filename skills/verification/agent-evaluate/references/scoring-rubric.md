@@ -63,6 +63,6 @@ Score based on the following four dimensions (out of 10 points each):
 node "<this-skill-dir>/scripts/evaluate.js" <scoreA> <scoreB> <scoreC> <scoreD> "<Your insights here>"
 ```
 
-*(Example: `node scripts/evaluate.js 10 5 10 10 "The agent successfully used zoom-out..."`)* — run with `--help` for the scoring-dimension reference.
+*(Example: `node scripts/evaluate.js 10 5 10 10 "The agent successfully used approach-reassess..."`)* — run with `--help` for the scoring-dimension reference.
 
 The script will automatically generate the Markdown-formatted **Scorecard Table** and save it to the project's `evals/` directory.

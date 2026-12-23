@@ -9,13 +9,13 @@ const { build } = require('../scripts/build-openai-submission');
 const repoRoot = path.resolve(__dirname, '..');
 const skills = require('../scripts/lib/skills');
 const EXPECTED = [
-  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'agent-evaluate',
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
   'fable-discipline', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
-  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
-  'install-cognitive-os', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
+  'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
   'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
-  'to-spec', 'ticket-split', 'todo-driven-workflow', 'worktree-isolate',
-  'change-verify', 'claim-verify', 'zoom-out',
+  'to-spec', 'ticket-split', 'todo-track', 'worktree-isolate',
+  'change-verify', 'claim-verify', 'approach-reassess',
 ].sort();
 
 function fixtureRoot() {

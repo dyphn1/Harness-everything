@@ -50,7 +50,7 @@ flowchart TD
   Observe --> Remind["Emit reminders when evidence is weak"]
   Remind --> Complete["Complete when required obligations resolve"]
   Observe --> Signal["Evidence conflicts with an assumption or leaves the next check unclear"]
-  Signal --> Reassess["Agent may choose zoom-out at the first meaningful signal"]
+  Signal --> Reassess["Agent may choose approach-reassess at the first meaningful signal"]
   Observe --> Productive["Attempts add evidence or narrow the cause"]
   Productive --> Continue["Productive iteration may continue with a justified next check"]
 ```

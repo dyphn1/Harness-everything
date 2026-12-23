@@ -30,7 +30,7 @@ graph TD
   VerifyGate -->|Yes| Done([Evidence-backed completion])
   VerifyGate -->|No| Diagnose["Diagnose / bounded re-plan"]
   Diagnose --> Choice{What does the evidence support?}
-  Choice -->|Reassess now| ZoomOut["zoom-out: rebuild facts read-only and revise the next check"]
+  Choice -->|Reassess now| ZoomOut["approach-reassess: rebuild facts read-only and revise the next check"]
   Choice -->|Productive iteration| Execute["Continue while attempts yield evidence or narrow the cause"]
   ZoomOut --> Execute
 ```
@@ -96,4 +96,4 @@ To ensure that the `harness-everything` skill is operating in strict compliance 
 - [ ] **Bind knowledge by step**: required/optional skills and references are declared per ordered requirement; only active paths are loaded/disclosed.
 - [ ] **Resolve selected workflow**: the selected topology executed to resolution; escape only for uncovered scope with evidence.
 - [ ] **Verify before claim**: objective evidence (tests, checks, quoted tool output) supports completion.
-- [ ] **Loop awareness**: an agent may use `zoom-out` at the first meaningful signal, while productive iterations may continue at any attempt.
+- [ ] **Loop awareness**: an agent may use `approach-reassess` at the first meaningful signal, while productive iterations may continue at any attempt.

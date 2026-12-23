@@ -36,7 +36,7 @@ const pluginHooksRoot = path.join(pluginRoot, 'hooks');
 const sourceHooksScriptsRoot = path.join(ROOT, 'hooks', 'scripts');
 const MATERIALIZED_SKILL_ROOT_IDS = [
   'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
-  'error-ledger-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
+  'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
   'change-verify', 'to-spec',
 ];
 const skillRootSource = path.join(ROOT, 'scripts/lib/skill-root.js');

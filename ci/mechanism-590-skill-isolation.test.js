@@ -10,17 +10,17 @@ const { skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const IDS = [
-  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'agent-evaluate',
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
   'fable-discipline', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
-  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
-  'install-cognitive-os', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
+  'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
   'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd', 'to-spec',
-  'ticket-split', 'todo-driven-workflow', 'worktree-isolate', 'change-verify',
-  'claim-verify', 'zoom-out',
+  'ticket-split', 'todo-track', 'worktree-isolate', 'change-verify',
+  'claim-verify', 'approach-reassess',
 ];
 const REFERENCE_FINDINGS = [
-  { skill: 'environment-detection', file: 'references/shell-syntax-rules.md', target: 'scripts/lib/utils.js', reason: 'The guide names a helper that is absent from the published skill directory.' },
-  { skill: 'error-ledger-bootstrap', file: 'references/workflow.md', target: 'scripts/errors-sync.js', reason: 'The guide names a helper that is absent from the published skill directory.' },
+  { skill: 'environment-sense', file: 'references/shell-syntax-rules.md', target: 'scripts/lib/utils.js', reason: 'The guide names a helper that is absent from the published skill directory.' },
+  { skill: 'experience-bootstrap', file: 'references/workflow.md', target: 'scripts/errors-sync.js', reason: 'The guide names a helper that is absent from the published skill directory.' },
   { skill: 'skill-find', file: 'references/discovery-flow.md', target: 'scripts/installer.js', reason: 'The guide names an installer script absent from the published skill directory.' },
   { skill: 'plan-docs-challenge', file: 'CONTEXT-FORMAT.md', target: './src/ordering/CONTEXT.md', reason: 'This is a sample consumer workspace path in the document format, not a shipped skill resource.' },
   { skill: 'plan-docs-challenge', file: 'CONTEXT-FORMAT.md', target: './src/billing/CONTEXT.md', reason: 'This is a sample consumer workspace path in the document format, not a shipped skill resource.' },

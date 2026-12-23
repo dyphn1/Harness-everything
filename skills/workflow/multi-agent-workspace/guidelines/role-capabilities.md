@@ -87,7 +87,7 @@ When generating a specialist or custom agent (using `templates/specialist-agent.
 
 ```markdown
 ### Map Before Analyzing
-*(from skill: zoom-out)*
+*(from skill: approach-reassess)*
 - Before rendering a verdict, you MUST map all relevant modules and architectural boundaries.
 - Do not make assumptions based on a single file; trace the dependency graph.
 

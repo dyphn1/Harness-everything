@@ -29,7 +29,7 @@ Deep dive: <this-skill-dir>/references/memory-resolution.md
 4. Reusable procedures use `<skills-repo-root>/skill-write/SKILL.md`. Never append durable memory directly.
 
 ## USE FOR:
-- Verified debugging or zoom-out recovery
+- Verified debugging or approach-reassess recovery
 - Defensive rule found mid-task
 - Reusable procedure worth packaging
 

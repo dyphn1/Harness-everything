@@ -14,7 +14,7 @@
 
 **Harness Everything** is an **AI Agent Harness** — a lightweight, local **Behavior and Orchestration Runtime** (npm package: `harness-everything`, CLI: `harness`) that wraps around AI coding agent sessions. It provides lifecycle hooks, invariant-first routing, scope boundaries, and objective verification contracts to keep agents out of blind retry loops and context bloat without forcing a rigid workflow.
 
-Harness follows a **minimal rails, maximum freedom** design: semantic workflow obligations (`MUST` / `SHOULD` / `MAY`) are explicit, while runtime observation stays lightweight and mostly fail-open. The former Rule-of-3 counter, forced reflection, and OpenCode hard-lock path were retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394) in favor of agent-initiated zoom-out and explicit permission boundaries.
+Harness follows a **minimal rails, maximum freedom** design: semantic workflow obligations (`MUST` / `SHOULD` / `MAY`) are explicit, while runtime observation stays lightweight and mostly fail-open. The former Rule-of-3 counter, forced reflection, and OpenCode hard-lock path were retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394) in favor of agent-initiated approach-reassess and explicit permission boundaries.
 
 > **Product identity vs. "Skills-only":** Harness Everything is a full behavior and orchestration runtime combining skills, hooks, plugins, and routing. The term **"Skills-only"** refers strictly to the public OpenAI submission artifact built from `plugins/harness-everything/skills/`, which excludes local `.codex-plugin` lifecycle hooks.
 

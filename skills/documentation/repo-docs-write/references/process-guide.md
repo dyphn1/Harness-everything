@@ -44,7 +44,7 @@ flowchart TD
 ## 2. Organization & Writing `[Think] & [Try]`
 - **Reader-Oriented**: If generating a `README.md`, the content MUST focus on the "User Journey": what this product does, how to install it, how to use core features.
 - If generating `AGENTS.md` or developer guidelines: The content MUST focus on "architectural conventions, build commands, test commands" for future AI Agents (or human developers) to read.
-- **Combine with Cognitive Loop**: When writing, obey the `install-cognitive-os` rules, predict the chapter structure of the document first, generate it in one go, and leave room for future expansion.
+- **Combine with Cognitive Loop**: When writing, obey the `cognition-apply` rules, predict the chapter structure of the document first, generate it in one go, and leave room for future expansion.
 
 ## 3. Verification & Alignment `[Summarize]`
 - After generating the document, you MUST ensure the installation or test commands within the document are **actually executable**.

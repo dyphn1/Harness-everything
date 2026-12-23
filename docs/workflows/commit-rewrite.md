@@ -18,7 +18,7 @@ graph TD
   ResetSoft --> AngularMsg["Messages follow Angular Style per git-commit skill"]
   AngularMsg --> ConfirmLog["Confirm with git log --oneline"]
   ConfirmLog --> ConflictCheck{"Merge conflict?"}
-  ConflictCheck -->|Yes| AbortStop["Run git rebase --abort, STOP, hand to human or zoom-out"]
+  ConflictCheck -->|Yes| AbortStop["Run git rebase --abort, STOP, hand to human or approach-reassess"]
   ConflictCheck -->|No| DoneHistory["Rewritten Angular-Style history on temp branch"]
 ```
 
@@ -41,7 +41,7 @@ graph LR
 ```mermaid
 graph LR
   RewriteSkill2["commit-rewrite / SKILL.md"] -->|Message conventions per| GitCommit["git-commit skill"]
-  RewriteSkill2 -->|Conflict handover to| ZoomOut["zoom-out"]
+  RewriteSkill2 -->|Conflict handover to| ZoomOut["approach-reassess"]
   NewCommitReq["New commits on current work"] -->|Not this skill| GitCommit
   PushedMain["Rewrite of pushed main/master without confirmation"] -->|Blocked| NeedConfirm["Require explicit human confirmation"]
 ```

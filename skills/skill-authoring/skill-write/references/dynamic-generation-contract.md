@@ -12,7 +12,7 @@
   metadata:
     type: dynamic
     generated: <YYYY-MM-DD>
-    source: <one-line pointer to the session/root-cause that produced it, e.g. "zoom-out recovery, 2026-07-22, ORM connection-pool exhaustion">
+    source: <one-line pointer to the session/root-cause that produced it, e.g. "approach-reassess recovery, 2026-07-22, ORM connection-pool exhaustion">
     status: draft
   ```
   `triggers` is what `tier-router.js` matches against to auto-surface this skill in future sessions — pick words specific enough to the actual problem domain (e.g. `connection-pool`, `transaction-batching`), not words generic enough to fire on unrelated prompts. Omitting this field falls back to `register-dynamic-skill.js`'s naive keyword inference from the name/description, which is intentionally conservative and a worse signal than a deliberate list — don't rely on it.

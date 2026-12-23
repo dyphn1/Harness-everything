@@ -49,7 +49,7 @@ Use consistent domain terminology (Module, Interface, Implementation, Depth, Sea
 - **Extract Safely**: Extract objects/functions incrementally, verifying test suite execution after each atomic change.
 
 ## 4. Reassessment & Evolution `[Summarize]` & `[Self-Evolve]`
-- When results contradict an assumption or leave the next check unclear, an agent may choose `zoom-out` to review evidence and update the diagnosis. Continue when iterations narrow the cause and justify the next action; roll back when checks show a regression.
+- When results contradict an assumption or leave the next check unclear, an agent may choose `approach-reassess` to review evidence and update the diagnosis. Continue when iterations narrow the cause and justify the next action; roll back when checks show a regression.
 - Write the discovered coupling traps into `self-evolve` memory, ensuring future newly generated code does not repeat the same mistakes.
 
 ## Reference Guides

@@ -8,7 +8,7 @@ Harness may observe only its own structured runtime events. Agent-initiated reas
 
 ## Triggers
 
-- **After Reassessment**: When an agent-chosen `zoom-out` yields a reusable insight.
+- **After Reassessment**: When an agent-chosen `approach-reassess` yields a reusable insight.
 - **Major Breakthrough**: Upon completing complex tasks that revealed non-obvious framework limits or architectural edge cases.
 - **Explicit Request**: When the user asks to "remember this lesson" or "save this to memory".
 

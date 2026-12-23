@@ -240,12 +240,12 @@ check(validContract(mixedTestAndCommit, 'mixed test-and-commit contract'),
 check(reviewBindingIds(mixedTestAndCommit).includes('tdd') && reviewBindingIds(mixedTestAndCommit).includes('git-commit'),
   'mixed test-and-commit request retains both tdd and git-commit candidates');
 const stalledInvestigation = runTier('I am stuck: the parser test keeps failing after three edits and I cannot see why');
-check(reviewBindingIds(stalledInvestigation).includes('zoom-out'), 'stalled investigation still suggests zoom-out');
+check(reviewBindingIds(stalledInvestigation).includes('approach-reassess'), 'stalled investigation still suggests approach-reassess');
 if (validContract(stalledInvestigation, 'stalled investigation')) {
-  check(stalledInvestigation.contract.workflowPlan.actionGate.required === false, 'stalled investigation suggests zoom-out without a hard action gate');
+  check(stalledInvestigation.contract.workflowPlan.actionGate.required === false, 'stalled investigation suggests approach-reassess without a hard action gate');
 }
 
-// #631 slice 1 (implement-plan): acceptance rows from advisor-answer-1 section 2.
+// #631 slice 1 (plan-implement): acceptance rows from advisor-answer-1 section 2.
 const implementPlanPositives = [
   'Implement this approved plan one working slice at a time',
   'Execute these approved tickets in dependency order and verify each slice',
@@ -256,26 +256,26 @@ const implementPlanPositives = [
 ];
 for (const prompt of implementPlanPositives) {
   const run = runTier(prompt);
-  check(reviewBindingIds(run).includes('implement-plan'), `implement-plan signal: ${JSON.stringify(prompt)} yields the implement-plan candidate`);
+  check(reviewBindingIds(run).includes('plan-implement'), `plan-implement signal: ${JSON.stringify(prompt)} yields the plan-implement candidate`);
 }
 const todoTracking = runTier('Track this multi-file refactor as todos, one active item at a time');
-check(!reviewBindingIds(todoTracking).includes('implement-plan'), 'implement-plan collision: todo tracking stays implement-plan-free');
+check(!reviewBindingIds(todoTracking).includes('plan-implement'), 'plan-implement collision: todo tracking stays implement-plan-free');
 for (const prompt of [
   'Explain how we could execute a plan slice by slice without changing anything',
   '只說明如何分段實作，先不要改程式',
   'Could you explain how we would work one working increment at a time without changing anything?',
   'Sort these tasks in dependency order',
 ]) {
-  check(!reviewBindingIds(runTier(prompt)).includes('implement-plan'),
-    `implement-plan explanation stays execution-candidate-free: ${JSON.stringify(prompt)}`);
+  check(!reviewBindingIds(runTier(prompt)).includes('plan-implement'),
+    `plan-implement explanation stays execution-candidate-free: ${JSON.stringify(prompt)}`);
 }
-// Handoff (not asserted here): advisor-answer-1 expects milestone tracking to stay with todo-driven-workflow,
-// but no routing-keywords group routes todo-driven-workflow on the base; closing that needs a second signal group.
+// Handoff (not asserted here): advisor-answer-1 expects milestone tracking to stay with todo-track,
+// but no routing-keywords group routes todo-track on the base; closing that needs a second signal group.
 const typoFix = runTier('Fix this one typo in README');
-check(!reviewBindingIds(typoFix).includes('implement-plan'), 'implement-plan negative: a one-line typo fix stays implement-plan-free');
+check(!reviewBindingIds(typoFix).includes('plan-implement'), 'plan-implement negative: a one-line typo fix stays implement-plan-free');
 const specToTickets = runTier('Turn this approved spec into dependency-ordered tickets');
-check(reviewBindingIds(specToTickets).includes('ticket-split'), 'implement-plan control: spec-to-tickets keeps the existing ticket-split candidate');
-check(!reviewBindingIds(specToTickets).includes('implement-plan'), 'implement-plan control: spec-to-tickets stays implement-plan-free');
+check(reviewBindingIds(specToTickets).includes('ticket-split'), 'plan-implement control: spec-to-tickets keeps the existing ticket-split candidate');
+check(!reviewBindingIds(specToTickets).includes('plan-implement'), 'plan-implement control: spec-to-tickets stays implement-plan-free');
 
 // #631 slice 2 (ideate): acceptance rows from advisor-answer-1 section 2.
 const ideatePositives = [
@@ -295,7 +295,7 @@ const challengePlan = runTier('Stress-test this onboarding plan one question at 
 check(!reviewBindingIds(challengePlan).includes('idea-explore'), 'ideate collision: challenging a concrete plan stays ideate-free');
 const implementApprovedOnboarding = runTier('Implement this approved onboarding plan slice by slice');
 check(!reviewBindingIds(implementApprovedOnboarding).includes('idea-explore'), 'ideate negative: approved plan execution stays ideate-free');
-check(reviewBindingIds(implementApprovedOnboarding).includes('implement-plan'), 'ideate negative keeps the implement-plan candidate');
+check(reviewBindingIds(implementApprovedOnboarding).includes('plan-implement'), 'ideate negative keeps the plan-implement candidate');
 const agreedOnboardingSpec = runTier('Write the spec for this agreed onboarding design');
 check(reviewBindingIds(agreedOnboardingSpec).includes('to-spec'), 'ideate control: agreed design keeps the existing to-spec candidate');
 check(!reviewBindingIds(agreedOnboardingSpec).includes('idea-explore'), 'ideate control: writing an agreed spec stays ideate-free');

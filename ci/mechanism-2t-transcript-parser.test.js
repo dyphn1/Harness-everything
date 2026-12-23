@@ -23,7 +23,7 @@ console.log('\n[2t] Structured behavioral transcript parser...');
 const claude = parseTranscript(readFixture('claude-success.jsonl'), 'claude');
 helper.check('2t. Claude stream is parsed', claude.parseStatus === 'parsed' && claude.format === 'claude-stream-json', JSON.stringify(claude));
 helper.check('2t. Claude trace keeps assistant text and tool input', claude.trace.includes('I will run the check.') && claude.trace.includes('[Bash]') && claude.trace.includes('npm test'), claude.trace);
-helper.check('2t. Claude trace excludes tool output', !claude.trace.includes('zoom-out/SKILL.md') && !claude.trace.includes('all tests passed'), claude.trace);
+helper.check('2t. Claude trace excludes tool output', !claude.trace.includes('approach-reassess/SKILL.md') && !claude.trace.includes('all tests passed'), claude.trace);
 helper.check('2t. Claude preserves result metadata', claude.metadata.cost === 0.0042 && claude.metadata.usage.input_tokens === 100 && claude.metadata.num_turns === 2, JSON.stringify(claude.metadata));
 helper.check('2t. Claude correlates completed tool evidence', claude.executionEvidence.counts.attempted === 1 && claude.executionEvidence.counts.completed === 1 && claude.executionEvidence.counts.denied === 0, JSON.stringify(claude.executionEvidence));
 
@@ -41,7 +41,7 @@ helper.check('2t. Oral command prose cannot satisfy trace execution evidence', o
 const opencode = parseTranscript(readFixture('opencode-success.jsonl'), 'opencode');
 helper.check('2t. Existing opencode JSONL remains supported', opencode.parseStatus === 'parsed' && opencode.format === 'opencode-jsonl', JSON.stringify(opencode));
 helper.check('2t. Duplicate opencode tool events are one call', opencode.executionEvidence.counts.attempted === 1 && opencode.executionEvidence.counts.completed === 1, JSON.stringify(opencode.executionEvidence));
-helper.check('2t. Opencode tool output never enters trace', !opencode.trace.includes('zoom-out/SKILL.md'), opencode.trace);
+helper.check('2t. Opencode tool output never enters trace', !opencode.trace.includes('approach-reassess/SKILL.md'), opencode.trace);
 
 const duplicateExplicit = parseTranscript([
   JSON.stringify({ type: 'assistant', message: { content: [
@@ -92,7 +92,7 @@ helper.check('2t. Legacy final prose cannot produce a definitive trace grade', l
 
 const userText = parseTranscript([
   JSON.stringify({ type: 'system', subtype: 'init' }),
-  JSON.stringify({ type: 'user', message: { content: [{ type: 'text', text: 'tool output mentions npm test and zoom-out/SKILL.md' }] } }),
+  JSON.stringify({ type: 'user', message: { content: [{ type: 'text', text: 'tool output mentions npm test and approach-reassess/SKILL.md' }] } }),
   JSON.stringify({ type: 'result', subtype: 'success', result: 'Done' }),
 ].join('\n'), 'claude');
 helper.check('2t. Claude user-event text is not agent trace', !userText.trace.includes('tool output mentions npm test'), userText.trace);

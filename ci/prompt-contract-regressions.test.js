@@ -108,7 +108,7 @@ assert.ok(!/HALT EXECUTION IMMEDIATELY/i.test(fableDisciplineRules), 'fable refe
 const fableWorkflow = read('docs/workflows/fable-discipline.md');
 const gitWorkflow = read('docs/workflows/git-commit.md');
 assert.ok(/Divergence surfaced without creating an independent hard stop/i.test(fableWorkflow), 'fable workflow keeps divergence advisory');
-assert.ok(!/HALT and call zoom-out|halt immediately/i.test(fableWorkflow), 'fable workflow must not retain divergence hard halt');
+assert.ok(!/HALT and call (?:zoom-out|approach-reassess)|halt immediately/i.test(fableWorkflow), 'fable workflow must not retain divergence hard halt');
 assert.ok(/completed task phase does \*\*not\*\* authorize a commit/i.test(gitWorkflow), 'git workflow rejects phase-completion authorization');
 assert.ok(/Commit authorization existed before mutation/i.test(gitWorkflow), 'git workflow gates mutation on authorization');
 

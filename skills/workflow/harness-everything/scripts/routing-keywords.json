@@ -185,7 +185,7 @@
         "tdd",
         "change-verify",
         "claim-verify",
-        "environment-detection"
+        "environment-sense"
       ],
       "bindingExclusions": {
         "tdd": [
@@ -476,7 +476,7 @@
         "工作區"
       ],
       "bindings": [
-        "environment-detection",
+        "environment-sense",
         "worktree-isolate"
       ]
     },
@@ -543,7 +543,7 @@
         "state handoff"
       ],
       "bindings": [
-        "install-cognitive-os"
+        "cognition-apply"
       ]
     },
     {
@@ -591,14 +591,15 @@
       ]
     },
     {
-      "id": "error-ledger-bootstrap",
+      "id": "experience-bootstrap",
       "keywords": [
         "error ledger",
         "ledger bootstrap",
-        "error-ledger-bootstrap"
+        "error-ledger-bootstrap",
+        "experience-bootstrap"
       ],
       "bindings": [
-        "error-ledger-bootstrap"
+        "experience-bootstrap"
       ]
     },
     {
@@ -649,7 +650,7 @@
         "卡"
       ],
       "bindings": [
-        "zoom-out"
+        "approach-reassess"
       ]
     },
     {
@@ -663,7 +664,7 @@
       "id": "implement-approved-plan",
       "regex": "\\b(?:implement|implementing|execute|executing|carry out|work through|put)\\b[^.\\n]{0,80}\\b(?:approved\\s+(?:[a-z-]+\\s+){0,3}(?:plans?|tickets?|specs?)|plan we agreed on into action)\\b|照已核准的計畫分階段實作|按順序落實已確認的工單",
       "bindings": [
-        "implement-plan"
+        "plan-implement"
       ]
     },
     {

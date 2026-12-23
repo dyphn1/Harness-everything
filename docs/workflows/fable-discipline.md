@@ -14,7 +14,7 @@ graph TD
   Diverge -->|no| Continue[Continue guarded work]
   Diverge -->|yes| Warn[Surface regression and evidence]
   Warn --> Choose{Would reassessment help?}
-  Choose -->|yes| Reassess[Agent-initiated zoom-out]
+  Choose -->|yes| Reassess[Agent-initiated approach-reassess]
   Choose -->|not yet| Continue
   Reassess --> Continue
 ```

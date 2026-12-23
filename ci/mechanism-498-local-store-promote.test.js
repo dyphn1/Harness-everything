@@ -12,8 +12,8 @@ const { render } = require('../scripts/errors-sync');
 const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCANNER = skillPath('error-ledger-bootstrap', 'scripts', 'scan.js');
-const PROMOTER = skillPath('error-ledger-bootstrap', 'scripts', 'promote.js');
+const SCANNER = skillPath('experience-bootstrap', 'scripts', 'scan.js');
+const PROMOTER = skillPath('experience-bootstrap', 'scripts', 'promote.js');
 const SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
 const ERRORS = path.join('.agents', 'harness-everything', 'errors');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-498-promote-')));

@@ -33,10 +33,10 @@ A **context pointer**'s *wording* decides whether the agent actually opens the l
 
 Four related failure modes, roughly in order of how much they cost:
 
-- **Duplication** — the same meaning stated in more than one place. Costs tokens on every load, and drifts over time because nobody remembers to edit both copies. The audit report's §1.1 (33 lines shared verbatim between `install-cognitive-os` and `harness-everything`) and §1.2 (one skill's description independently rewritten in four places, two of which already disagree) are the two worst confirmed cases in this repo. **Test**: could you point to exactly one place that defines this, and would editing only that place actually change the behavior everywhere it matters?
+- **Duplication** — the same meaning stated in more than one place. Costs tokens on every load, and drifts over time because nobody remembers to edit both copies. The audit report's §1.1 (33 lines shared verbatim between `cognition-apply` and `harness-everything`) and §1.2 (one skill's description independently rewritten in four places, two of which already disagree) are the two worst confirmed cases in this repo. **Test**: could you point to exactly one place that defines this, and would editing only that place actually change the behavior everywhere it matters?
 - **Sediment** — stale content nobody removes because adding feels safe and removing feels risky. `docs/workflows/skill-style-apply.md`'s three Mermaid diagrams (audit §1.4) are a mild case: not wrong, just three restatements of one flow that accreted instead of being consolidated.
 - **Sprawl** — a skill simply too long, even if every line is live and unique. The cure is always the information hierarchy above: push reference behind a pointer, split by branch.
-- **No-op** — an instruction the model already follows by default, so you pay tokens to say nothing. Test it against the actual default, not against how important the rule feels: "MUST operate using the cognitive loop" repeated inside a sub-skill when `install-cognitive-os` already declares itself always-loaded (audit §2.3) is a borderline example — not egregious, but a candidate to cut the next time that file is touched.
+- **No-op** — an instruction the model already follows by default, so you pay tokens to say nothing. Test it against the actual default, not against how important the rule feels: "MUST operate using the cognitive loop" repeated inside a sub-skill when `cognition-apply` already declares itself always-loaded (audit §2.3) is a borderline example — not egregious, but a candidate to cut the next time that file is touched.
 
 ## Leading words
 
@@ -50,14 +50,14 @@ A leading word is a compact, already-understood concept the model can think *wit
 | `Red / Green / Refactor` | The TDD cycle and which actions are legal in each phase |
 | `Discover > Think > Try > Summarize > Record` | The base cognitive loop every tier and skill runs inside |
 
-When a new skill refers to a fresh diagnosis, use `zoom-out` for agent-initiated reassessment; do not add a count-based stop or required artifact.
+When a new skill refers to a fresh diagnosis, use `approach-reassess` for agent-initiated reassessment; do not add a count-based stop or required artifact.
 
 ## Negation
 
 A prohibition drags the forbidden behavior into the model's attention rather than out of it — "don't think of an elephant" makes the elephant the only thing present. This repo uses `MUST NOT`/`PROHIBITED` heavily and by design (`skill-style-apply` mandates it), so the actual lever available isn't "stop using negation" — it's **reserve it for gates that are real**, and pair the rest with the positive target:
 
-- **Does this well**: `zoom-out/SKILL.md` names the evidence that can make a fresh diagnosis useful and gives a concrete next-step process. It leaves the choice with the agent instead of imposing a count-based stop.
-- **Could do better**: `environment-detection/SKILL.md`'s "Red Flags & Common Errors" section restates, as a list of ❌ prohibitions, rules the same file already gave positively one section earlier (which shell uses which syntax). The information isn't wrong, it's just said twice in two moods.
+- **Does this well**: `approach-reassess/SKILL.md` names the evidence that can make a fresh diagnosis useful and gives a concrete next-step process. It leaves the choice with the agent instead of imposing a count-based stop.
+- **Could do better**: `environment-sense/SKILL.md`'s "Red Flags & Common Errors" section restates, as a list of ❌ prohibitions, rules the same file already gave positively one section earlier (which shell uses which syntax). The information isn't wrong, it's just said twice in two moods.
 
 If you're about to write `MUST NOT X`, check: is there a script or state mutation that actually enforces this, or human cost if violated (data loss, a broken build, a security gap)? If yes, keep the imperative — that's this repo's real strength, don't soften it. If no, try stating what *good* looks like instead and see if the `MUST NOT` was even carrying information.
 

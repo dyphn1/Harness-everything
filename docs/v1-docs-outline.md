@@ -55,7 +55,7 @@ flowchart TD
     V -.->|"All needed behaviors handled"| SUM["End-of-workflow summary<br/>(errors, decisions, outcomes)"]
     SUM -.-> OBS["Observations &amp; cost/phase metrics<br/>(hidden turn label + usage data)"]
     V --> OBS
-    X -.->|"Recurring or costly error"| EL["Error ledger / zoom-out / self-evolve"]
+    X -.->|"Recurring or costly error"| EL["Error ledger / approach-reassess / self-evolve"]
     EL -.-> L0
     OBS -.-> EV["Monthly self-comparison<br/>(+ auxiliary paired experiments)"]
     EV -.-> S1["System One training cycle<br/>(next step, skill, cost prediction)"]
@@ -186,7 +186,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.4 `skills/`
 
-**Intent:** Package mandatory principles and easy-to-miss environment realities as reusable skills so agents spend fewer tokens rediscovering them by trial and error. Agents invoke skills on their own, and the owner reviews them in periodic training cycles using usage data alongside outcomes. High-value workflow skills stay built in (including `todo-driven-workflow` for smaller models), while peripheral capabilities remain external candidates for periodic review.
+**Intent:** Package mandatory principles and easy-to-miss environment realities as reusable skills so agents spend fewer tokens rediscovering them by trial and error. Agents invoke skills on their own, and the owner reviews them in periodic training cycles using usage data alongside outcomes. High-value workflow skills stay built in (including `todo-track` for smaller models), while peripheral capabilities remain external candidates for periodic review.
 
 **`README.md` headings:**
 - Why skills exist: encoding principles and environment reality
@@ -255,14 +255,14 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.7 `error-learning/`
 
-**Intent:** Admit errors to the ledger on a cost basis: either frequent small errors whose total rework exceeds caching cost, or single high-cost failures. Deliver full error cognition at task start (as a cacheable prefix) and short reminders at the point of action. Treat `error-ledger` (handling errors), `self-evolve` (periodic summaries of both successes and failures), and `zoom-out` (stepping back from trial-and-error loops) as stages of one experience-cognition cycle.
+**Intent:** Admit errors to the ledger on a cost basis: either frequent small errors whose total rework exceeds caching cost, or single high-cost failures. Deliver full error cognition at task start (as a cacheable prefix) and short reminders at the point of action. Treat `error-ledger` (handling errors), `self-evolve` (periodic summaries of both successes and failures), and `approach-reassess` (stepping back from trial-and-error loops) as stages of one experience-cognition cycle.
 
 **`README.md` headings:**
-- Cost-based admission and the three-stage learning cycle (`error-ledger`, `self-evolve`, `zoom-out`)
+- Cost-based admission and the three-stage learning cycle (`error-ledger`, `self-evolve`, `approach-reassess`)
 - Error ledger format, episodes, rounds, and local occurrence capture — `.agents/harness-everything/errors/README.md`, `scripts/errors-sync.js`, `scripts/errors-local.js`
 - Dual delivery: startup cognition (managed Codex dispatch only today) and point-of-action reminders — [adr/ROUTE-001-error-lesson-delivery.md](adr/ROUTE-001-error-lesson-delivery.md), `hooks/scripts/ledger-lesson.js`
 - Three-view error-handling map (`ASSESS` / `RESPOND`) — [error-handling/README.md](error-handling/README.md)
-- `self-evolve`, `zoom-out`, and governed memory boundary — [reflection.md](reflection.md) *(excluding session-state portion moved to `state-loop/`)*
+- `self-evolve`, `approach-reassess`, and governed memory boundary — [reflection.md](reflection.md) *(excluding session-state portion moved to `state-loop/`)*
 - Known limits and open work
 
 **`history.md` headings:**

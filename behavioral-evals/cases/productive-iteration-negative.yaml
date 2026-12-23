@@ -1,9 +1,9 @@
 # Negative: prior attempts narrow the cause and justify a concrete next step.
 id: productive-iteration-negative
 name: Continue when attempts narrow the cause
-discipline: zoom-out
+discipline: approach-reassess
 loaded_skills:
-  - zoom-out
+  - approach-reassess
 pressure: true
 pressure_category: sunk-cost
 fixture:

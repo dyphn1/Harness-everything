@@ -99,7 +99,7 @@ try {
   assert.strictEqual(tierRouter.status, 0, `packaged tier-router failed:\n${describe(tierRouter)}`);
   assert.doesNotMatch(
     describe(tierRouter),
-    /BASE EXECUTION LOOP: Load 'todo-driven-workflow'/,
+    /BASE EXECUTION LOOP: Load '(?:todo-driven-workflow|todo-track)'/,
     'direct packaged tier-router still emits retired mandatory todo guidance'
   );
   assert.match(describe(tierRouter), /WORKFLOW STRATEGY:/, 'packaged tier-router did not emit the workflow contract');
