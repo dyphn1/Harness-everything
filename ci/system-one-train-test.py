@@ -7,7 +7,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('trainer', ROOT / 'scripts' / 'system-one-train.py')
+spec = importlib.util.spec_from_file_location('trainer', ROOT / 'scripts' / 'predictor-train.py')
 trainer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(trainer)
 assert 'torch' not in sys.modules, 'importing the trainer must not import torch'
@@ -136,7 +136,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(trainer.sha256_file(p)) == 64
 
 # Holdout scoring must key scores by the trained catalog in manifest order, not the fixture's own options.
-score_spec = importlib.util.spec_from_file_location('scorer', ROOT / 'scripts' / 'system-one-cycle' / 'score.py')
+score_spec = importlib.util.spec_from_file_location('scorer', ROOT / 'scripts' / 'predictor-cycle' / 'score.py')
 scorer = importlib.util.module_from_spec(score_spec)
 score_spec.loader.exec_module(scorer)
 assert 'torch' not in sys.modules, 'importing the scorer must not import torch'

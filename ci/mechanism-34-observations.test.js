@@ -12,8 +12,8 @@ const { spawnSync, execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const lib = require(path.join(ROOT, 'hooks/scripts/lib/observations.js'));
 const HOOK = path.join(ROOT, 'hooks/scripts/observation-record.js');
-const EXPORTER = path.join(ROOT, 'scripts/system-one-observations-export.js');
-const REVIEW = path.join(ROOT, 'scripts/system-one-observations-review.js');
+const EXPORTER = path.join(ROOT, 'scripts/observation-export.js');
+const REVIEW = path.join(ROOT, 'scripts/observation-review.js');
 const { getWorkspaceKey } = require(path.join(ROOT, 'scripts/lib/workspace.js'));
 const { skillPath } = require('./lib/skill-paths');
 const ROUTER = skillPath('harness-everything', 'scripts/prompt-route.js');
@@ -134,7 +134,7 @@ function hook(env, payload) {
   return r;
 }
 
-function routeWorkflow(s, sessionId, systemOne) {
+function routeWorkflow(s, sessionId, systemOne, field = 'predictor') {
   const routed = spawnSync(process.execPath, [ROUTER], {
     input: JSON.stringify({ session_id: sessionId, cwd: s.repo, prompt: 'update the observation fixture' }),
     env: s.env, cwd: ROOT, encoding: 'utf8', timeout: 15000,
@@ -146,14 +146,14 @@ function routeWorkflow(s, sessionId, systemOne) {
   const run = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert(run.workflowPlan && typeof run.workflowPlan === 'object', 'the router writes a workflowPlan object');
   if (systemOne !== undefined) {
-    run.workflowPlan.systemOne = systemOne;
+    run.workflowPlan[field] = systemOne;
     fs.writeFileSync(file, JSON.stringify(run));
   }
   return file;
 }
 
-function observeWithRouter(s, sessionId, systemOne, label = LABEL) {
-  routeWorkflow(s, sessionId, systemOne);
+function observeWithRouter(s, sessionId, systemOne, label = LABEL, field = 'predictor') {
+  routeWorkflow(s, sessionId, systemOne, field);
   const base = { session_id: sessionId, cwd: s.repo };
   hook(s.env, { ...base, hook_event_name: 'UserPromptSubmit', prompt: 'capture observation metadata' });
   hook(s.env, { ...base, hook_event_name: 'Stop', last_assistant_message: `done\n${label}` });
@@ -317,6 +317,10 @@ test('router System One state is copied, bounded and fail-open', () => {
     tier: { tier1: 0, tier2: 0.4, tier3: 1 },
     decision: { validity: 'actionable', intents: ['d'.repeat(64), ...Array.from({ length: 11 }, (_, index) => `decision-${index}`)], tier: 'tier2' },
   });
+
+  // A plan saved before the rename uses the old field; the record is the same.
+  const saved = sandbox();
+  assert.deepStrictEqual(observeWithRouter(saved, 'system-one-saved', oversized, LABEL, 'systemOne').router.systemOne, boundedRecord.router.systemOne);
 
   const malformed = sandbox();
   const malformedRecord = observeWithRouter(malformed, 'system-one-malformed', {

@@ -17,7 +17,7 @@ function exists(relative) {
 
 test('package entry points target canonical source skill paths', () => {
   assert.equal(packageJson.main, `${core}/scripts/session-bootstrap.js`);
-  for (const scriptName of ['test', 'self-regression', 'tdd:quality', 'system-one:install']) {
+  for (const scriptName of ['test', 'self-regression', 'tdd:quality', 'predictor:install']) {
     const match = packageJson.scripts[scriptName].match(/\bnode\s+([^\s]+)/);
     assert.ok(match, `${scriptName} declares a node entry point`);
     assert.ok(exists(match[1]), `${scriptName} target exists: ${match[1]}`);

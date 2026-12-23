@@ -8,9 +8,9 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const IMPORTER = path.join(ROOT, 'scripts', 'system-one-observations-import-codex-sessions.js');
-const EXPORTER = path.join(ROOT, 'scripts', 'system-one-observations-export.js');
-const REVIEW = path.join(ROOT, 'scripts', 'system-one-observations-review.js');
+const IMPORTER = path.join(ROOT, 'scripts', 'codex-observation-import.js');
+const EXPORTER = path.join(ROOT, 'scripts', 'observation-export.js');
+const REVIEW = path.join(ROOT, 'scripts', 'observation-review.js');
 const obs = require('../hooks/scripts/lib/observations');
 const LABEL = '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":null,"skills":[]} -->';
 const TIER1_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier1","intents":["fix"],"workflow":null,"skills":[]} -->';

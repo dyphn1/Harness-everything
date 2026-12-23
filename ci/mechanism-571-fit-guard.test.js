@@ -5,8 +5,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runGuarded, fitLayerStage, validateFitStage } = require('../scripts/system-one-cycle/train');
-const { trainerCatalogs } = require('../scripts/system-one-cycle/package');
+const { runGuarded, fitLayerStage, validateFitStage } = require('../scripts/predictor-cycle/train');
+const { trainerCatalogs } = require('../scripts/predictor-cycle/package');
 const { test } = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -82,7 +82,7 @@ test('fitLayerStage uses the RSS guard, removes failed outcomes, and permits gua
   let call = 0;
   const run = async (command, args, limits) => {
     assert.equal(command, process.execPath);
-    assert.equal(args[0], path.join(ROOT, 'scripts', 'system-one-fit-layer.py'),
+    assert.equal(args[0], path.join(ROOT, 'scripts', 'predictor-layer-fit.py'),
       'the fitter path must reach the existing guard call');
     assert.equal(limits.maxRssMb, 24);
     assert.equal(limits.threads, 2);
@@ -106,7 +106,7 @@ test('fitLayerStage uses the RSS guard, removes failed outcomes, and permits gua
     for (const [mode, expected] of [
       ['limit', /exceeded the 24 MB RSS limit/],
       ['monitor', /RSS monitoring failed/],
-      ['exit', /system-one-fit-layer\.py failed \(7\)/],
+      ['exit', /predictor-layer-fit\.py failed \(7\)/],
     ]) {
       process.env.S571B_MODE = mode;
       fs.rmSync(fixture.outcomeFile, { force: true });
@@ -147,7 +147,7 @@ test('fitLayerStage uses the RSS guard, removes failed outcomes, and permits gua
     fs.writeFileSync(fixture.outcomeFile, JSON.stringify(stale));
     process.env.S571B_MODE = 'exit';
     await assert.rejects(() => fitLayerStage({ dataDir: fixture.dataDir, runDir: fixture.runDir, task: 'tier',
-      maxRssMb: 24, threads: 2, run }), /system-one-fit-layer\.py failed \(7\)/);
+      maxRssMb: 24, threads: 2, run }), /predictor-layer-fit\.py failed \(7\)/);
     assert.deepEqual(JSON.parse(fs.readFileSync(fixture.outcomeFile, 'utf8')),
       { schemaVersion: 0, task: 'tier', failedFit: true }, 'a failed refit must not restore an older stale outcome');
     assert.throws(() => validateFitStage({ dataDir: fixture.dataDir, runDir: fixture.runDir, task: 'tier' }), /fit outcome.*stale/i);

@@ -90,11 +90,11 @@ try {
   if (priorSystemOneMode === undefined) delete process.env.HARNESS_SYSTEM_ONE_MODE;
   else process.env.HARNESS_SYSTEM_ONE_MODE = priorSystemOneMode;
 }
-check(inheritedLive.result.status === 0 && !inheritedLive.result.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'),
+check(inheritedLive.result.status === 0 && !inheritedLive.result.stdout.includes('PREDICTOR REFERENCE CONFIDENCE'),
   'routing fixtures ignore inherited live mode unless explicitly selected');
 
 const explicitLive = runTier('Create a new feature', { systemOneMode: 'live' });
-check(explicitLive.result.status === 0 && explicitLive.result.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'),
+check(explicitLive.result.status === 0 && explicitLive.result.stdout.includes('PREDICTOR REFERENCE CONFIDENCE'),
   'routing fixtures retain an explicit live-mode control');
 
 function validContract(run, label) {
@@ -795,7 +795,7 @@ const kernelUnknown = withInheritedSystemOneLive(() => spawnSync(process.execPat
   cwd: ROOT,
   encoding: 'utf8',
 }));
-check(!kernelUnknown.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'), 'kernel unknown route ignores inherited live mode');
+check(!kernelUnknown.stdout.includes('PREDICTOR REFERENCE CONFIDENCE'), 'kernel unknown route ignores inherited live mode');
 check(kernelUnknown.status === 0, 'kernel consumes selected/deferred structured contract successfully');
 check(kernelUnknown.stdout.includes('ROUTER WORKFLOW PLAN (JSON)'), 'kernel emits the Phase 2 workflow-plan checkpoint');
 check(kernelUnknown.stdout.includes('"strategySelection":"deferred"'), 'kernel exposes deferred unclassified selection');
@@ -824,7 +824,7 @@ const kernelIterative = withInheritedSystemOneLive(() => spawnSync(process.execP
   cwd: ROOT,
   encoding: 'utf8',
 }));
-check(!kernelIterative.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'), 'kernel iterative route ignores inherited live mode');
+check(!kernelIterative.stdout.includes('PREDICTOR REFERENCE CONFIDENCE'), 'kernel iterative route ignores inherited live mode');
 check(kernelIterative.stdout.includes('"strategy":"solo-iterate"'), 'kernel consumes strategy from structured plan');
 check(kernelIterative.stdout.includes('loop-awareness:'), 'kernel prints dynamic semantic plan obligations');
 check(kernelIterative.stdout.includes('visible-status-updates:'), 'kernel prints the user-visible status invariant');
@@ -847,7 +847,7 @@ const initialRetainedRoute = withInheritedSystemOneLive(() => spawnSync(process.
   env: retainedEnv,
 }));
 check(initialRetainedRoute.status === 0, 'retained workflow fixture routes successfully');
-check(!initialRetainedRoute.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'), 'retained kernel route ignores inherited live mode');
+check(!initialRetainedRoute.stdout.includes('PREDICTOR REFERENCE CONFIDENCE'), 'retained kernel route ignores inherited live mode');
 check(initialRetainedRoute.stdout.includes('PLANNING STEP: decompose → compose'), 'new selected workflow exposes its planning step');
 check(initialRetainedRoute.stdout.includes(`step --session-id "<session-id>" --step-id "<step-id>" --disposition pass --evidence "<completion evidence>"`) &&
   initialRetainedRoute.stdout.includes(`obligation --session-id "<session-id>" --obligation-id "<obligation-id>" --disposition pass --evidence "<completion evidence>"`),

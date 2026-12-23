@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { test } = require('node:test');
-const { collect } = require('../scripts/system-one-cycle/collect');
-const { importStore } = require('../scripts/system-one-observations-import-store');
+const { collect } = require('../scripts/predictor-cycle/collect');
+const { importStore } = require('../scripts/observation-store-import');
 const observations = require('../hooks/scripts/lib/observations');
 const { v2Event } = require('./lib/opencode-v2-driver');
 

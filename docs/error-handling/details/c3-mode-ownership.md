@@ -41,8 +41,8 @@ The invariant-routing file has one `spawnSync` source site, inside `runKernel`; 
 
 | Input | Expected result |
 | --- | --- |
-| Parent mode is `live`; call `runTier` or default `runKernel` | No `SYSTEM ONE REFERENCE CONFIDENCE` block |
-| Parent mode is `live`; spawn `kernelUnknown`, `kernelIterative`, or `initialRetainedRoute` | No `SYSTEM ONE REFERENCE CONFIDENCE` block |
+| Parent mode is `live`; call `runTier` or default `runKernel` | No `PREDICTOR REFERENCE CONFIDENCE` block |
+| Parent mode is `live`; spawn `kernelUnknown`, `kernelIterative`, or `initialRetainedRoute` | No `PREDICTOR REFERENCE CONFIDENCE` block |
 | Explicit `systemOneMode: 'live'` control | The child emits the confidence block |
 | `env HARNESS_SYSTEM_ONE_MODE=live npm run test:routing:invariants` | All routing assertions pass, including inherited-live checks |
 | `env -u HARNESS_SYSTEM_ONE_MODE npm run test:routing:invariants` | The same assertions pass without ambient mode |

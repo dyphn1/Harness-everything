@@ -12,8 +12,8 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const CURVES_CLI = path.join(ROOT, 'scripts', 'system-one-curves.js');
-const COMMON_MODULE = path.join(ROOT, 'scripts', 'system-one-cycle', 'common.js');
+const CURVES_CLI = path.join(ROOT, 'scripts', 'predictor-curves-build.js');
+const COMMON_MODULE = path.join(ROOT, 'scripts', 'predictor-cycle', 'common.js');
 const CHILD_DEADLINE_MS = 15000;
 const BARRIER_TIMEOUT_MS = 8000;
 

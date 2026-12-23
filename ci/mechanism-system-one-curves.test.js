@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
 
 const root = path.resolve(__dirname, '..');
-const cli = path.join(root, 'scripts/system-one-curves.js');
+const cli = path.join(root, 'scripts/predictor-curves-build.js');
 function fixture(t, { stage = 'validity', options = ['invalid'], referenceOnly = [] } = {}) {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-s1-curves-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

@@ -2,9 +2,9 @@
 
 Status: **accepted**, 2026-09-27. Owner decisions are recorded below.
 Implementation: `hooks/scripts/observation-record.js`,
-`hooks/scripts/lib/observations.js`, `scripts/system-one-observations-export.js`, `scripts/system-one-observations-import-codex-sessions.js`,
-`scripts/system-one-observations-import-store.js` and
-`scripts/system-one-observations-review.js`; tests in
+`hooks/scripts/lib/observations.js`, `scripts/observation-export.js`, `scripts/codex-observation-import.js`,
+`scripts/observation-store-import.js` and
+`scripts/observation-review.js`; tests in
 `ci/mechanism-34-observations.test.js` and `ci/mechanism-397-cycle-import.test.js`. Issue
 [#233](https://github.com/dyphn1/Harness-everything/issues/233).
 
@@ -192,7 +192,7 @@ warning sign. The review page samples the turns where they differ.
 
 To recover self-reported labels written before the observation hooks were active, run:
 
-    node scripts/system-one-observations-import-codex-sessions.js --since 2026-09-27
+    node scripts/codex-observation-import.js --since 2026-09-27
 
 The importer scans local Codex rollout files and pairs each completed turn with its first user text item. It reads the final label from `task_complete.last_agent_message`; when that field is absent or not a string, the last assistant `response_item` can provide it unless that item is marked `commentary`. When a string completion has no label and the last assistant item is not marked `commentary` and has a valid label, their bodies are compared after `obs.stripLabels` removes label comments and trims surrounding whitespace. A match lets the assistant label provide the missing label; a difference reports `ambiguousFinalMessage`, skips the turn, and clears previous-message context rather than choosing one representation. An explicitly unlabeled completion never inherits a commentary or earlier assistant label, and an invalid completion label is not replaced by the assistant label.
 
@@ -225,7 +225,7 @@ OpenCode and Codex examples remain attributable after collection.
 
 ## Export
 
-`scripts/system-one-observations-export.js` writes to the private data
+`scripts/observation-export.js` writes to the private data
 repository:
 
 - `prompts-observed.jsonl`: `{id, family, source: "observation", split, text}`
@@ -241,7 +241,7 @@ may later seed a new holdout, but only after owner review.
 
 For a training candidate restricted to labels from the accepted label-line date, use an output directory outside the repository:
 
-    node scripts/system-one-observations-export.js --out <private-output-dir> --since 2026-09-27 --self-report-only
+    node scripts/observation-export.js --out <private-output-dir> --since 2026-09-27 --self-report-only
 
 This keeps unlabeled observations out of the candidate and leaves existing model and holdout directories untouched.
 

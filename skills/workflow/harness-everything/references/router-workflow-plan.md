@@ -130,7 +130,7 @@ The allowed step types are the entries of `hooks/scripts/lib/step-types.json`. T
 - `verification` — required bindings: `change-verify` — forbidden bindings: none
 <!-- step-types:end -->
 
-`doc-change` is declared-only: a plan author chooses it explicitly, and router classification, keyword routing and System One never infer or insert it. It has no default bindings, and an explicitly declared `tdd` binding stays legal. Mixed documentation and code work is written as ordered `doc-change` and `behavior-change` steps, and one shared verification step may verify both.
+`doc-change` is declared-only: a plan author chooses it explicitly, and router classification, keyword routing and predictor never infer or insert it. It has no default bindings, and an explicitly declared `tdd` binding stays legal. Mixed documentation and code work is written as ordered `doc-change` and `behavior-change` steps, and one shared verification step may verify both.
 
 Old runtimes reject a persisted non-team `doc-change` plan visibly at the controller and Stop boundaries (`planning:steps-invalid`). The old retained router does not show that rejection: it shows no active step. Persisted bytes are not renamed or reset. Inert team planning metadata is not rejected by old runtimes, because step bindings are disabled there.
 

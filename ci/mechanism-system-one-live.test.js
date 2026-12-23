@@ -6,10 +6,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
-const { createRequest } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
-const router = require(skillPath('harness-everything', 'scripts/system-one/router'));
-const { INTENT_OPTIONS } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
+const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
+const { createRequest } = require(skillPath('harness-everything', 'scripts/predictor/contract'));
+const router = require(skillPath('harness-everything', 'scripts/predictor/router'));
+const { INTENT_OPTIONS } = require(skillPath('harness-everything', 'scripts/predictor/catalogs'));
 
 const idHash = value => crypto.createHash('sha256').update(value).digest('hex');
 const stages = {
@@ -99,7 +99,7 @@ test('S1-L01 reads the active pointer and rejects a stage that escapes its versi
     assert.equal(active.version, 'v1');
     assert.equal(active.dir, fixture.dir);
     assert.deepEqual(Object.keys(active.stages), ['validity', 'intent', 'tier']);
-    const resident = require(skillPath('harness-everything', 'scripts/system-one/resident'));
+    const resident = require(skillPath('harness-everything', 'scripts/predictor/resident'));
     const [python, args] = resident.defaultActiveCommand(active);
     assert.equal(python, active.python);
     assert.deepEqual(args.slice(1), ['--serve-active']);
@@ -161,7 +161,7 @@ test('reference-only validity reports its score and abstains without scoring lat
     const calls = [];
     const result = await provider.scoreLive('fixture context', fixture.env, {
       validity: router.VALIDITY_OPTIONS,
-      intent: require(skillPath('harness-everything', 'scripts/system-one/catalogs')).INTENT_OPTIONS,
+      intent: require(skillPath('harness-everything', 'scripts/predictor/catalogs')).INTENT_OPTIONS,
       tier: router.TIER_OPTIONS,
     }, async (stage, request) => {
       calls.push(stage);
@@ -170,7 +170,7 @@ test('reference-only validity reports its score and abstains without scoring lat
     assert.deepEqual(calls, ['validity']);
     assert.equal(result.stageScores.validity.invalid, 1);
     const routed = router.routeLive({ tier: 'Tier 2 (Standard Task)', floor: null, explicit: false }, result);
-    assert.equal(routed.systemOne.decision.validity, 'abstain');
+    assert.equal(routed.predictor.decision.validity, 'abstain');
     assert.deepEqual(routed.reference.referenceOnlyOptions, [{ stage: 'validity', id: 'invalid', probability: 1 }]);
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
@@ -182,12 +182,12 @@ function activeFixtureHash(fixture) {
 }
 
 test('F1 provider keeps adapter vectors and projects live sigmoid stages to option keys', async () => {
-  const { validateResponse } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
+  const { validateResponse } = require(skillPath('harness-everything', 'scripts/predictor/contract'));
   const fixture = activeFixture();
   try {
     const catalogs = {
       validity: router.VALIDITY_OPTIONS,
-      intent: require(skillPath('harness-everything', 'scripts/system-one/catalogs')).INTENT_OPTIONS,
+      intent: require(skillPath('harness-everything', 'scripts/predictor/catalogs')).INTENT_OPTIONS,
       tier: router.TIER_OPTIONS,
     };
     const adapterResponses = [];
@@ -223,7 +223,7 @@ test('F1 router keeps legacy simplex selection separate from live keyed sigmoid 
     thresholds: { validity: { invalid: 0.55 }, intent: stages.intent.thresholds, tier: stages.tier.thresholds },
   });
   assert.equal(live.tier, 'Tier 3 (Macro Task)');
-  assert.equal(live.systemOne.decision.tier, 'tier3');
+  assert.equal(live.predictor.decision.tier, 'tier3');
 });
 
 test('S1-L03 precedence keeps explicit choices and the structural floor, otherwise applies a scored tier', () => {
@@ -250,12 +250,12 @@ test('S1-L03 precedence keeps explicit choices and the structural floor, otherwi
   };
   assert.equal(router.routeLive({ tier: 'Tier 2 (Standard Task)', floor: null, explicit: false }, bestBelowThreshold).tier, 'Tier 2 (Standard Task)');
   const tiedBest = { ...result, stageScores: { ...result.stageScores, tier: { tier1: 0.2, tier2: 0.9, tier3: 0.9 } } };
-  assert.equal(router.routeLive({ tier: 'Tier 2 (Standard Task)', floor: null, explicit: false }, tiedBest).systemOne.decision.tier, null);
+  assert.equal(router.routeLive({ tier: 'Tier 2 (Standard Task)', floor: null, explicit: false }, tiedBest).predictor.decision.tier, null);
   const invalid = { ...result, stageScores: { validity: { invalid: 0.9 }, intent: null, tier: null } };
   const invalidRoute = router.routeLive({ tier: 'Tier 2 (Standard Task)', floor: null, explicit: false }, invalid);
   assert.equal(invalidRoute.tier, 'Tier 2 (Standard Task)');
-  assert.deepEqual(invalidRoute.systemOne.decision, { validity: 'invalid', intents: [], tier: null });
-  assert.equal(router.routeLive({ tier: 'Tier 2 (Standard Task)', floor: null, explicit: false }, null).systemOne, undefined);
+  assert.deepEqual(invalidRoute.predictor.decision, { validity: 'invalid', intents: [], tier: null });
+  assert.equal(router.routeLive({ tier: 'Tier 2 (Standard Task)', floor: null, explicit: false }, null).predictor, undefined);
 });
 
 test('S1-L04 workflow plan carries the fixed object and user output labels scores as reference confidence', () => {
@@ -275,17 +275,17 @@ test('S1-L04 workflow plan carries the fixed object and user output labels score
       thresholds: { validity: { invalid: 0.55 }, intent: stages.intent.thresholds, tier: stages.tier.thresholds },
       referenceOnly: { validity: [], intent: ['unclassified'], tier: [] },
     };
-    const contract = run('fixture request with clear scope', null, { systemOneResult: result });
-    assert.deepEqual(Object.keys(contract.workflowPlan.systemOne), ['version', 'sha256', 'mode', 'inputEnrichment', 'validity', 'intents', 'tier', 'decision']);
-    const referencePrefix = '=> SYSTEM ONE REFERENCE CONFIDENCE (not a verdict): ';
+    const contract = run('fixture request with clear scope', null, { predictorResult: result });
+    assert.deepEqual(Object.keys(contract.workflowPlan.predictor), ['version', 'sha256', 'mode', 'inputEnrichment', 'validity', 'intents', 'tier', 'decision']);
+    const referencePrefix = '=> PREDICTOR REFERENCE CONFIDENCE (not a verdict): ';
     const referenceLine = lines.find(line => line.includes(referencePrefix));
     assert.deepEqual(JSON.parse(referenceLine.slice(referenceLine.indexOf(referencePrefix) + referencePrefix.length)).referenceOnlyOptions,
       [{ stage: 'intent', id: 'unclassified', probability: 0.99 }]);
-    assert.deepEqual(contract.workflowPlan.systemOne.inputEnrichment, { handoffFiles: 0 });
-    assert.deepEqual(contract.workflowPlan.systemOne.decision, { validity: 'actionable', intents: ['feature', 'fix', 'docs'], tier: 'tier3' });
-    assert.deepEqual(JSON.parse(fs.readFileSync(env.HARNESS_ROUTER_CONTRACT_PATH, 'utf8')).workflowPlan.systemOne, contract.workflowPlan.systemOne);
+    assert.deepEqual(contract.workflowPlan.predictor.inputEnrichment, { handoffFiles: 0 });
+    assert.deepEqual(contract.workflowPlan.predictor.decision, { validity: 'actionable', intents: ['feature', 'fix', 'docs'], tier: 'tier3' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(env.HARNESS_ROUTER_CONTRACT_PATH, 'utf8')).workflowPlan.predictor, contract.workflowPlan.predictor);
     const output = lines.join('\n');
-    assert.match(output, /SYSTEM ONE REFERENCE CONFIDENCE/);
+    assert.match(output, /PREDICTOR REFERENCE CONFIDENCE/);
     assert.match(output, /0\.91/);
     assert.match(output, /not a verdict/);
     assert.doesNotMatch(output, /selected a tier/i);
@@ -316,7 +316,7 @@ test('S1-L05 explicit off is byte-identical to the historical default and omits 
     const explicitOff = capture('off');
     assert.equal(explicitOff.output, historicalDefault.output);
     assert.deepEqual(explicitOff.contract, historicalDefault.contract);
-    assert.equal(Object.hasOwn(explicitOff.contract.workflowPlan, 'systemOne'), false);
+    assert.equal(Object.hasOwn(explicitOff.contract.workflowPlan, 'predictor'), false);
   } finally {
     if (prior === undefined) delete env.HARNESS_SYSTEM_ONE_MODE; else env.HARNESS_SYSTEM_ONE_MODE = prior;
   }
@@ -337,8 +337,8 @@ test('S1-L06 a packaged intent catalog without the unclassified option still sco
     assert.deepEqual(Object.keys(result.stageScores.intent), trainedIntentIds);
     assert.deepEqual(result.stageScores.tier, { tier1: 0.2, tier2: 0.76, tier3: 0.9 });
     const routed = router.routeLive({ tier: 'Tier 2 (Standard Task)', floor: null, explicit: false }, result);
-    assert.deepEqual(Object.keys(routed.systemOne.intents), trainedIntentIds);
-    assert.deepEqual(routed.systemOne.decision, { validity: 'actionable', intents: ['feature', 'fix', 'docs'], tier: 'tier3' });
+    assert.deepEqual(Object.keys(routed.predictor.intents), trainedIntentIds);
+    assert.deepEqual(routed.predictor.decision, { validity: 'actionable', intents: ['feature', 'fix', 'docs'], tier: 'tier3' });
   } finally {
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }

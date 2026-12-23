@@ -7,19 +7,19 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
-const { REPO } = require('../scripts/system-one-cycle/common');
-const { TASKS, trainCycle } = require('../scripts/system-one-cycle/train');
-const { remoteRunner } = require('../scripts/system-one-colab');
+const { REPO } = require('../scripts/predictor-cycle/common');
+const { TASKS, trainCycle } = require('../scripts/predictor-cycle/train');
+const { remoteRunner } = require('../scripts/predictor-colab-run');
 
 const skipNoColabCli = process.platform === 'win32' && 'google-colab-cli supports Linux and macOS only';
-const launcher = path.join(REPO, 'scripts', 'system-one-colab.js');
-const cycleCli = path.join(REPO, 'scripts', 'system-one-cycle.js');
-const fitter = path.join(REPO, 'scripts', 'system-one-fit-layer.py');
+const launcher = path.join(REPO, 'scripts', 'predictor-colab-run.js');
+const cycleCli = path.join(REPO, 'scripts', 'predictor-cycle-run.js');
+const fitter = path.join(REPO, 'scripts', 'predictor-layer-fit.py');
 const fitterFixture = path.join(__dirname, 'fixtures', 'system-one-colab-fit-layer-sitecustomize.py');
 const allowed = [
   'training/v1/prompts.jsonl', 'training/v1/labels.jsonl', 'training/v1/labels-intent.jsonl',
   'training/v1-validity/prompts.jsonl', 'training/v1-validity/labels.jsonl',
-  'scripts/system-one-train.py',
+  'scripts/predictor-train.py',
   'benchmarks/fixtures/system-one-holdout.json',
   'benchmarks/fixtures/system-one-intent-holdout.json',
 ];
@@ -210,7 +210,7 @@ fs.renameSync = function (source, target, ...args) {
 
 function evaluatePackageAndVerifyArtifacts(f) {
   const scorerDir = path.join(path.dirname(f.bin), 'synthetic-scorer');
-  const scoreScript = path.join(REPO, 'scripts', 'system-one-cycle', 'score.py');
+  const scoreScript = path.join(REPO, 'scripts', 'predictor-cycle', 'score.py');
   fs.mkdirSync(scorerDir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(scorerDir, 'sitecustomize.py'), `import json, os, sys
 _SCORE_SCRIPT = ${JSON.stringify(scoreScript)}
@@ -253,7 +253,7 @@ if sys.argv and os.path.realpath(sys.argv[0]) == os.path.realpath(_SCORE_SCRIPT)
   }
   const versionDir = path.join(f.dataDir, 'training', 'versions', 'synthetic-v1');
   const manifestFile = path.join(versionDir, 'manifest.json');
-  const verify = `import hashlib,json,sys\nsys.path.insert(0, ${JSON.stringify(path.join(REPO, 'skills', 'workflow', 'harness-everything', 'scripts', 'system-one'))})\nfrom cua_adapter import verify_artifacts\nroot=${JSON.stringify(versionDir)}\nmanifest=json.load(open(sys.argv[1], encoding='utf-8'))\nfor stage in manifest['stages'].values():\n weights=__import__('pathlib').Path(root, stage['weights']).resolve()\n config=__import__('pathlib').Path(root, stage['config']).resolve()\n verify_artifacts({'checkpoint':str(weights),'config':str(config),'weightsSha256':stage['sha256'],'configSha256':hashlib.sha256(config.read_bytes()).hexdigest()})\nprint('verified three packaged stages')\n`;
+  const verify = `import hashlib,json,sys\nsys.path.insert(0, ${JSON.stringify(path.join(REPO, 'skills', 'workflow', 'harness-everything', 'scripts', 'predictor'))})\nfrom option_adapter import verify_artifacts\nroot=${JSON.stringify(versionDir)}\nmanifest=json.load(open(sys.argv[1], encoding='utf-8'))\nfor stage in manifest['stages'].values():\n weights=__import__('pathlib').Path(root, stage['weights']).resolve()\n config=__import__('pathlib').Path(root, stage['config']).resolve()\n verify_artifacts({'checkpoint':str(weights),'config':str(config),'weightsSha256':stage['sha256'],'configSha256':hashlib.sha256(config.read_bytes()).hexdigest()})\nprint('verified three packaged stages')\n`;
   const result = spawnSync(env.PYTHON, ['-c', verify, manifestFile], { cwd: REPO, encoding: 'utf8', env });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /verified three packaged stages/);
@@ -449,7 +449,7 @@ test('remote runner rejects a self-consistent substituted manifest before starti
   fs.writeFileSync(trainer, `from pathlib import Path\nPath(${JSON.stringify(marker)}).write_text('started')\n`);
   const script = remoteRunner({ version: 'synthetic-v1', task: 'intent', device: 'cpu', invocationId: 'new-call', expectedManifestSha256 })
     .replace("pathlib.Path('/content')", `pathlib.Path(${JSON.stringify(root)})`)
-    .replace(JSON.stringify('/content/scripts/system-one-train.py'), JSON.stringify(trainer));
+    .replace(JSON.stringify('/content/scripts/predictor-train.py'), JSON.stringify(trainer));
   const runner = path.join(root, 'runner.py');
   fs.writeFileSync(runner, script);
 

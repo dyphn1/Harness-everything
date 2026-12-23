@@ -168,7 +168,7 @@ test('variables: new only, old only, both, neither', () => {
 });
 
 test('the predictor installer follows either variable name', () => {
-  const installer = skillPath('harness-everything', 'scripts/system-one/install.js');
+  const installer = skillPath('harness-everything', 'scripts/predictor/install.js');
   for (const name of ['HARNESS_SYSTEM_ONE_', 'HARNESS_PREDICTOR_']) {
     const env = { ...process.env, [`${name}HOME`]: path.join(temp, name), [`${name}MODE`]: 'live' };
     const run = spawnSync(process.execPath, [installer, 'status'], { env, encoding: 'utf8' });

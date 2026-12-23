@@ -7,11 +7,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const install = require(skillPath('harness-everything', 'scripts/system-one/install'));
-const resident = require(skillPath('harness-everything', 'scripts/system-one/resident'));
-const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
-const { createRequest, decide } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
-const { TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/system-one/router'));
+const install = require(skillPath('harness-everything', 'scripts/predictor/install'));
+const resident = require(skillPath('harness-everything', 'scripts/predictor/resident'));
+const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
+const { createRequest, decide } = require(skillPath('harness-everything', 'scripts/predictor/contract'));
+const { TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/predictor/router'));
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const stub = path.join(__dirname, 'fixtures/system-one-resident-stub.py');
 const request = createRequest('tier', 'fix a typo in README', TIER_OPTIONS);
@@ -262,7 +262,7 @@ test('S1-RS06 provider dispatch uses the real adapter and reports a missing ML r
 test('S1-RS07 operator CLI reports status and stops a running server', () => {
   const f = fixture();
   try {
-    const cli = args => spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/system-one/resident.js'), ...args], { encoding: 'utf8' });
+    const cli = args => spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/predictor/resident.js'), ...args], { encoding: 'utf8' });
     assert.equal(JSON.parse(cli(['status', f.manifestPath]).stdout).running, false);
     assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
     const running = JSON.parse(cli(['status', f.manifestPath]).stdout);
@@ -377,7 +377,7 @@ test('S1-RS11 the hook entry pre-scores over async IPC: it still scores when wor
     assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
     const env = probeEnv('deny', { HARNESS_SYSTEM_ONE_MODE: 'shadow', HARNESS_SYSTEM_ONE_CONFIG: f.manifestPath });
     const kernel = skillPath('harness-everything', 'scripts/prompt-route-core.js');
-    const diagnostic = out => JSON.parse(out.match(/=> SYSTEM ONE: (.*)/)[1]);
+    const diagnostic = out => JSON.parse(out.match(/=> PREDICTOR: (.*)/)[1]);
     const argv = spawnSync(process.execPath, [kernel, 'fix a typo in README'], { cwd: root, encoding: 'utf8', env });
     assert.equal(argv.status, 0, argv.stderr);
     assert.equal(diagnostic(argv.stdout).status, 'accepted');
@@ -386,7 +386,7 @@ test('S1-RS11 the hook entry pre-scores over async IPC: it still scores when wor
     assert.equal(diagnostic(hook.stdout).status, 'accepted');
     const off = spawnSync(process.execPath, [kernel, 'fix a typo in README'], { cwd: root, encoding: 'utf8', env: { ...env, HARNESS_SYSTEM_ONE_MODE: 'off' } });
     assert.equal(off.status, 0, off.stderr);
-    assert.doesNotMatch(off.stdout, /SYSTEM ONE/);
+    assert.doesNotMatch(off.stdout, /PREDICTOR/);
     assert.equal(f.spawns.length, 1);
   } finally { cleanup(f); }
 });
@@ -399,7 +399,7 @@ test('S1-RS12 the evaluator times the async path: no worker thread per warm scor
     const countFile = path.join(f.dir, 'workers.txt');
     const output = path.join(f.dir, 'report.json');
     const corpus = path.join(root, 'benchmarks/fixtures/system-one-routing.json');
-    const child = spawnSync(process.execPath, [path.join(root, 'scripts/evaluate-system-one.js'), corpus, f.manifestPath, output],
+    const child = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), corpus, f.manifestPath, output],
       { cwd: root, encoding: 'utf8', env: probeEnv('count', { HARNESS_TEST_WORKER_COUNT_FILE: countFile }) });
     assert.equal(child.status, 0, child.stderr);
     const report = JSON.parse(fs.readFileSync(output, 'utf8'));
@@ -425,7 +425,7 @@ test('S1-RS13 manifest acceptance thresholds are validated, carried by scored re
   const corpus = path.join(root, 'benchmarks/fixtures/system-one-routing.json');
   const evaluateWith = f => {
     const output = path.join(f.dir, 'report.json');
-    const child = spawnSync(process.execPath, [path.join(root, 'scripts/evaluate-system-one.js'), corpus, f.manifestPath, output], { cwd: root, encoding: 'utf8' });
+    const child = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), corpus, f.manifestPath, output], { cwd: root, encoding: 'utf8' });
     assert.equal(child.status, 0, child.stderr);
     return JSON.parse(fs.readFileSync(output, 'utf8')).records.flatMap(r => r.runs).filter(r => r.decision.reason !== 'provider-exit');
   };
@@ -449,15 +449,20 @@ test('S1-RS13 manifest acceptance thresholds are validated, carried by scored re
 test('S1-RS14 resident transport names its adapter and stays inside the scripts dir', () => {
   const f = fixture();
   try {
-    assert.equal(provider.validateManifest({ ...f.manifest, adapter: 'laya_adapter.py' }), true);
+    assert.equal(provider.validateManifest({ ...f.manifest, adapter: 'dense_adapter.py' }), true);
     for (const bad of ['../evil.py', '/abs/evil.py', '', 'ADAPTER.PY', 'a'.repeat(65) + '.py']) {
       assert.throws(() => provider.validateManifest({ ...f.manifest, adapter: bad }), String(bad));
     }
     const [exe, prefix] = resident.defaultCommand(f.manifest);
     assert.equal(exe, f.manifest.python);
-    assert.deepEqual(prefix, [path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'system-one', 'cua_adapter.py'), '--serve']);
-    const [, layaPrefix] = resident.defaultCommand({ ...f.manifest, adapter: 'laya_adapter.py' });
-    assert.ok(layaPrefix[0].endsWith(path.join('system-one', 'laya_adapter.py')));
+    assert.deepEqual(prefix, [path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'predictor', 'option_adapter.py'), '--serve']);
+    const [, layaPrefix] = resident.defaultCommand({ ...f.manifest, adapter: 'dense_adapter.py' });
+    assert.ok(layaPrefix[0].endsWith(path.join('predictor', 'dense_adapter.py')));
+    // An installed model keeps the adapter name it was packaged with.
+    for (const [old, now] of [['laya_adapter.py', 'dense_adapter.py'], ['cua_adapter.py', 'option_adapter.py']]) {
+      assert.deepEqual(resident.defaultCommand({ ...f.manifest, adapter: old }), resident.defaultCommand({ ...f.manifest, adapter: now }));
+      assert.ok(fs.existsSync(resident.defaultCommand({ ...f.manifest, adapter: old })[1][0]), old);
+    }
     assert.throws(() => resident.defaultCommand({ ...f.manifest, adapter: '../evil.py' }));
   } finally { cleanup(f); }
 });

@@ -4,13 +4,13 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createRequest } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
-const { TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/system-one/router'));
-const { INTENT_OPTIONS, CATALOGS, goldLabels } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
-const { validateCorpus, evaluate } = require(skillPath('harness-everything', 'scripts/system-one/evaluate'));
-const { gradedAgreement, familyConsistency } = require(skillPath('harness-everything', 'scripts/system-one/intent'));
-const { build, promptHash } = require('../scripts/system-one-corpus');
-const label = require('../scripts/system-one-label');
+const { createRequest } = require(skillPath('harness-everything', 'scripts/predictor/contract'));
+const { TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/predictor/router'));
+const { INTENT_OPTIONS, CATALOGS, goldLabels } = require(skillPath('harness-everything', 'scripts/predictor/catalogs'));
+const { validateCorpus, evaluate } = require(skillPath('harness-everything', 'scripts/predictor/evaluate'));
+const { gradedAgreement, familyConsistency } = require(skillPath('harness-everything', 'scripts/predictor/intent'));
+const { build, promptHash } = require('../scripts/predictor-corpus-build');
+const label = require('../scripts/predictor-prompts-label');
 const root = path.resolve(__dirname, '..');
 const INTENTS = ['explain', 'discuss', 'git', 'fix', 'edit', 'feature', 'refactor', 'review', 'test', 'docs', 'plan', 'investigate'];
 
@@ -147,7 +147,7 @@ const probs = masses => { const rest = (1 - Object.values(masses).reduce((s, v) 
   return IDS.map(id => (Object.hasOwn(masses, id) ? masses[id] : rest)); };
 
 test('S1-I07 intent calibration uses graded precision and picks a secondary threshold on validation', () => {
-  const { calibrate } = require('../scripts/system-one-calibrate');
+  const { calibrate } = require('../scripts/predictor-calibrate');
   const rows = [
     { id: 'a', gold: 'fix', secondary: ['test'], probs: probs({ fix: 0.6, test: 0.3 }) },
     { id: 'b', gold: 'test', secondary: ['fix'], probs: probs({ fix: 0.55, test: 0.35 }) },
@@ -179,7 +179,7 @@ test('S1-I08 the ngram trainer trains the intent stage with soft targets (skippe
     fs.writeFileSync(path.join(data, 'owner-overrides-intent.jsonl'), `${JSON.stringify({ id: 'p9-2', gold: 'docs', secondary: ['explain'] })}\n`);
     fs.writeFileSync(path.join(data, 'labels.jsonl'), `${JSON.stringify({ id: 'p0-0', gold: 'tier1' })}\n`);
     const out = path.join(dir, 'model');
-    const r = spawnSync(python, [path.join(root, 'scripts/system-one-train-ngram.py'), '--task', 'intent', '--data-dir', data, '--out', out, '--dim', '4096', '--epochs', '40'], { encoding: 'utf8' });
+    const r = spawnSync(python, [path.join(root, 'scripts/predictor-ngram-train.py'), '--task', 'intent', '--data-dir', data, '--out', out, '--dim', '4096', '--epochs', '40'], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const side = JSON.parse(fs.readFileSync(path.join(out, 'harness-routing-v1.json'), 'utf8'));
     assert.deepEqual(side.catalog, IDS);
@@ -194,8 +194,8 @@ test('S1-I08 the ngram trainer trains the intent stage with soft targets (skippe
 });
 
 test('S1-I09 the manifest carries an optional secondary threshold that decide never sees', () => {
-  const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
-  const { decide } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
+  const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
+  const { decide } = require(skillPath('harness-everything', 'scripts/predictor/contract'));
   const base = { schemaVersion: 1, transport: 'ngram', checkpoint: path.join(root, 'x.bin'), weightsSha256: 'a'.repeat(64), configSha256: 'b'.repeat(64),
     modelId: 'fixture/intent', revision: 'v1', domain: 'harness-routing-v1' };
   assert.equal(provider.validateManifest({ ...base, acceptance: { minConfidence: 0.5, minMargin: 0, secondaryThreshold: 0.2 } }), true);
@@ -246,7 +246,7 @@ test('S1-I11 the evaluation CLI scores an intent holdout with a majority-class b
     const corpus = path.join(dir, 'corpus.json');
     fs.writeFileSync(corpus, JSON.stringify({ schemaVersion: 1, cases: [intentCase('a', 'fix', 'en', ['test']), intentCase('b', 'test', 'zh-TW', ['fix'])] }));
     const out = path.join(dir, 'report.json');
-    const r = spawnSync(process.execPath, [path.join(root, 'scripts/evaluate-system-one.js'), corpus, manifest, out], { encoding: 'utf8', cwd: root });
+    const r = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), corpus, manifest, out], { encoding: 'utf8', cwd: root });
     assert.equal(r.status, 0, r.stderr);
     const report = JSON.parse(fs.readFileSync(out, 'utf8'));
     assert.equal(report.model.coverage, 1);
@@ -340,7 +340,7 @@ test('S1-I13 the ngram trainer learns scored intent labels as per-intent targets
     fs.writeFileSync(path.join(data, 'labels-intent-scores.jsonl'), labels.map(x => JSON.stringify(x)).join('\n') + '\n');
     fs.writeFileSync(path.join(data, 'owner-overrides-intent.jsonl'), `${JSON.stringify({ id: 'p9-2', gold: 'docs', secondary: ['explain'] })}\n`);
     const out = path.join(dir, 'model');
-    const args = [path.join(root, 'scripts/system-one-train-ngram.py'), '--task', 'intent', '--target', 'scores', '--data-dir', data, '--out', out, '--dim', '4096', '--epochs', '60', '--lr', '0.05'];
+    const args = [path.join(root, 'scripts/predictor-ngram-train.py'), '--task', 'intent', '--target', 'scores', '--data-dir', data, '--out', out, '--dim', '4096', '--epochs', '60', '--lr', '0.05'];
     const r = spawnSync(python, args, { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const side = JSON.parse(fs.readFileSync(path.join(out, 'harness-routing-v1.json'), 'utf8'));

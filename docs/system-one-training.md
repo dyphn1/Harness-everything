@@ -12,10 +12,10 @@ For the owner-started monthly collection-to-package workflow, see [System One mo
 ## Pipeline
 
 1. **Collect**: copy the owner's own prompts from local assistant histories into a local
-   dataset (`scripts/system-one-collect.js`).
+   dataset (`scripts/predictor-prompts-collect.js`).
 2. **Label**: an LLM labels each prompt against the owner's rules. The labeler is checked
    once against the holdout, and the owner spot-checks a sample
-   (`scripts/system-one-label.js`).
+   (`scripts/predictor-prompts-label.js`).
 3. **Train**: train a fresh `cua_s1` `tinyx` scorer on the train split and select the epoch
    on the validation split.
 4. **Calibrate**: choose the confidence and margin thresholds on validation.
@@ -132,7 +132,7 @@ prompts written by an agent, not by the owner. VS Code terminal notifications
 
 ## Training and calibration
 
-- **Tier engine**: `scripts/system-one-train-ngram.py` trains the `ngram` transport, a
+- **Tier engine**: `scripts/predictor-ngram-train.py` trains the `ngram` transport, a
   multinomial logistic regression over hashed character n-gram features. Featurization
   follows [system-one-routing.md](system-one-routing.md#n-gram-provider-phase-4).
   - The trainer uses torch for the optimizer only. The features are stdlib Python and match
@@ -161,7 +161,7 @@ prompts written by an agent, not by the owner. VS Code terminal notifications
     same logits, which ranks the intents in relevance order, so the contract's
     probability vector and the calibration below stay as they are. Handing the absolute
     relevance bands to the skills stage is a separate contract change.
-- **CUA-S1 trainer**: `scripts/system-one-train.py` builds a new `cua_s1` `tinyx` scorer
+- **CUA-S1 trainer**: `scripts/predictor-train.py` builds a new `cua_s1` `tinyx` scorer
   with `make_system`. `--task {validity,intent,tier}` selects the head (default `tier`);
   `--target {label,scores}` selects hard labels or scored intent labels (default `label`).
   `--target scores` requires `--task intent` and reads `labels-intent-scores.jsonl`.
@@ -196,7 +196,7 @@ prompts written by an agent, not by the owner. VS Code terminal notifications
 
 ## Evaluation and release
 
-- **Evaluation**: `scripts/evaluate-system-one.js` runs once on
+- **Evaluation**: `scripts/predictor-evaluate.js` runs once on
   `benchmarks/fixtures/system-one-holdout.json` with the new manifest. The rollout gates and
   the lexical baseline (macro-F1 0.254) decide the result. The report goes under
   `benchmarks/results/system-one/`.
@@ -206,7 +206,7 @@ prompts written by an agent, not by the owner. VS Code terminal notifications
 
 ## Evaluating a version over time
 
-Run `scripts/system-one-curves.js` with a version directory, one or more validation score
+Run `scripts/predictor-curves-build.js` with a version directory, one or more validation score
 files, an optional matching set of holdout score files, a history JSONL file and an output
 directory. Each score row has `{id, gold, scores: {option: probability}}`. Options are
 scored independently: log loss, Brier score and 10-bin ECE use every option-row pair, while

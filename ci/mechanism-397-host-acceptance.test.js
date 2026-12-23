@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const observations = require('../hooks/scripts/lib/observations');
-const { collect } = require('../scripts/system-one-cycle/collect');
+const { collect } = require('../scripts/predictor-cycle/collect');
 
 const ROOT = path.resolve(__dirname, '..');
 const VALID = '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"solo-iterate","skills":[]} -->';

@@ -352,7 +352,7 @@ remain unchanged.
 The matrix records the official documentation reviewed for each platform. Important source families include [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins), [OpenAI public submission](https://developers.openai.com/plugins/deploy/submission), [Codex skills](https://learn.chatgpt.com/docs/build-skills), [Codex hooks](https://learn.chatgpt.com/docs/hooks), [Claude skills](https://code.claude.com/docs/en/skills), [OpenCode skills](https://opencode.ai/docs/skills), [OpenCode plugin hooks](https://opencode.ai/docs/build/plugins/server/), [OpenCode V1 plugin migration](https://opencode.ai/docs/build/plugins/migrate-v1/), [GitHub Copilot Agent Skills](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills), [Cursor skills](https://cursor.com/docs/skills), [Continue rules](https://docs.continue.dev/customize/rules), and [Hermes skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills).
 
 When a platform behavior changes, update this page, `docs/platform-compatibility.json`, and every affected current-state surface in the same change. `npm run test:docs:capabilities` and the compatibility mechanism suite enforce the repository-side contract; they do not replace manual live-host evidence.
-# Experimental System One routing
+# Experimental predictor routing
 
 The shared tier router supports opt-in `HARNESS_SYSTEM_ONE_MODE=shadow|prefer`
 with a local CUA-S1 provider manifest (`HARNESS_SYSTEM_ONE_CONFIG`). Default `off`
@@ -360,7 +360,7 @@ retains existing behavior; `prefer` never lowers a tier below the deterministic
 structural floor. Canonical and packaged runtime copies use the same
 contract; this establishes no new live-host capability. Python, PyTorch and a
 compatible local checkpoint are optional external dependencies, not npm payloads;
-the explicit `npm run system-one:install` sets them up and hooks never run it.
+the explicit `npm run predictor:install` sets them up and hooks never run it.
 With `transport: "resident"`, an opted-in router hook may spawn one detached
 loopback-only Python server per manifest. One retained Windows + Claude Code
 headless session showed the hook-spawned server outliving the host; macOS/Linux
@@ -370,7 +370,7 @@ Hooks read the mode from the host process environment: Claude Code settings
 ordinary terminal sees it only when set at user/OS level. Keep the mode `off`
 until a Harness-trained checkpoint passes the rollout gates.
 Public Skills-only artifacts do not acquire lifecycle hooks from this feature.
-See [System One routing](system-one-routing.md) for limits, rollback and evidence.
+See [Predictor routing](system-one-routing.md) for limits, rollback and evidence.
 
 The editorial doc check (`skills/documentation/to-spec/scripts/doc-check.js`, F1) is reached by instruction only: Core's `SKILL.md` deep-dive line leads to `references/triage-and-tiers.md`, whose governed-doc section points to the documentation peer's [`to-spec` doc-check reference](../skills/documentation/to-spec/references/doc-check.md), which holds the command. The check requires the `to-spec` skill. No `doc-change` step binding exists. Evidence is package and mechanism only. It adds no host enforcement, no Stop lock and no trusted document credit, and a non-empty `coverage.unsupported` marks the check as partial.
 
