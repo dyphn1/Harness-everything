@@ -67,7 +67,7 @@ function detectActivePlatform(wsRoot) {
 }
 
 // Runtime hooks must NEVER touch .gitignore - that file is install/uninstall
-// territory (scripts/installer.js -> lib/gitignore.js). Rewriting it on every
+// territory (scripts/harness-install.js -> lib/gitignore.js). Rewriting it on every
 // hook invocation caused repeated diffs and surprised users mid-session.
 
 // Move state a pre-#42 install left inside the workspace (under

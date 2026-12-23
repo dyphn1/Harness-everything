@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: error-ledger-bootstrap
   author: Miya Daniel
-  version: 1.21.3
+  version: 1.21.5
 ---
 
 # Experience Bootstrap
@@ -24,7 +24,7 @@ metadata:
 - Promote individually owner-approved candidates into that repository's ledger.
 
 ## DO NOT USE FOR:
-- Persisting one lesson after a fix (use `self-evolve`).
+- Persisting one lesson after a fix (use `experience-review`).
 - Explaining or changing the general Error Handling map or A–G flow.
 
 ## Workflow

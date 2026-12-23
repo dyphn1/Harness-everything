@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: skill-style
   author: Miya Daniel
-  version: 1.21.3
+  version: 1.21.5
 ---
 
 # Skill Style Apply
@@ -29,7 +29,7 @@ Apply the Harness writing standard when creating or refactoring `SKILL.md` files
 
 ## DO NOT USE FOR:
 - Interviewing intent, drafting, or testing a skill against real prompts (load `<skills-repo-root>/skill-write/SKILL.md`)
-- Routing rules for dynamically generated mid-session skills owned by `self-evolve`
+- Routing rules for dynamically generated mid-session skills owned by `experience-review`
 - Non-Harness skill formats outside `harness-everything`
 
 ## Core Rules

@@ -134,7 +134,7 @@ function emitLessonTelemetry(input = {}) {
     observedAt: input.observedAt || nowIso(),
     sessionId: localId('session', input.sessionId),
     invocationId,
-    skillName: 'self-evolve',
+    skillName: 'experience-review',
     status: STATUSES.has(input.status) ? input.status : 'unknown',
     reasonCodes: input.reasonCodes || [],
   }, { root: input.root, payload: input.payload });

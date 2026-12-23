@@ -12,7 +12,7 @@
  * its own schedule, and the freshness check below (default 6h) means a
  * lingering entry just gets treated as a miss and re-fetched rather than
  * served stale. That's the only "lifecycle" this needs - nothing for
- * Harness to track or govern, unlike self-evolve's `generated[]`.
+ * Harness to track or govern, unlike experience-review's `generated[]`.
  *
  * Usage:
  *   node use-skill.js <owner/repo[@skill]> [--max-age <hours>]

@@ -173,7 +173,7 @@ function contradictions(self, behavior) {
   return out;
 }
 
-// Mirrors normalizeTerms in multi-agent-workspace/scripts/index_memory.js.
+// Mirrors normalizeTerms in agent-workspace-scaffold/scripts/index_memory.js.
 function normalizeTerms(value) {
   const stop = new Set(['the', 'and', 'for', 'with', 'from', 'this', 'that', 'into', 'when', 'then', 'before', 'after', 'always', 'never', 'should', 'must', 'use', 'using', 'verify', 'check']);
   const matches = String(value || '').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}._-]{1,}/gu) || [];

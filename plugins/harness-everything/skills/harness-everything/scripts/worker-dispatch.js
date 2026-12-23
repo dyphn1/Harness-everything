@@ -10,11 +10,11 @@ const RUNNER_PROFILES_PATH = path.join(__dirname, 'runner-profiles.json');
 const DISPATCH_LEDGER = path.join(__dirname, 'dispatch-experience-load.js');
 const dispatchLedger = require(DISPATCH_LEDGER);
 const USAGE = [
-  'Usage: dispatch --runner <codex|opencode|agy> --model <id> --packet <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]',
+  'Usage: dispatch --runner <codex|opencode|agy> --model <id> --card <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]',
   '       dispatch explain <codex|opencode|agy> [--json]',
-  '       dispatch lint --runner <codex|opencode|agy> --packet <path> [--json]',
+  '       dispatch lint --runner <codex|opencode|agy> --card <path> [--json]',
 ].join('\n');
-const VALUE_OPTIONS = new Set(['--runner', '--model', '--packet', '--worktree', '--scratch', '--report', '--effort', '--assignment', '--admission-policy']);
+const VALUE_OPTIONS = new Set(['--runner', '--model', '--card', '--worktree', '--scratch', '--report', '--effort', '--assignment', '--admission-policy']);
 const POOL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 function loadRunnerProfiles() {
@@ -394,7 +394,7 @@ function validateInput(options) {
   const allowedEfforts = Array.isArray(profile.argv?.effortValues) ? new Set(profile.argv.effortValues) : null;
   if (effort !== undefined && !allowedEfforts) fail(10, 'INVALID_INPUT', 'input', '--effort is only supported for codex');
   if (effort !== undefined && !allowedEfforts.has(effort)) fail(10, 'INVALID_INPUT', 'input', '--effort must be low, medium, high, or xhigh');
-  for (const flag of ['--packet', '--worktree', '--scratch', '--report']) {
+  for (const flag of ['--card', '--worktree', '--scratch', '--report']) {
     if (!options[flag]) fail(10, 'INVALID_INPUT', 'input', `missing required option: ${flag}`);
   }
 
@@ -403,15 +403,15 @@ function validateInput(options) {
   if (!worktree || !fs.statSync(worktree).isDirectory() || !isGitRoot(worktree)) {
     fail(10, 'INVALID_INPUT', 'input', '--worktree must name an existing Git repository or worktree root');
   }
-  const packet = pathFrom(worktree, options['--packet']);
-  if (!fs.existsSync(packet) || !fs.statSync(packet).isFile()) fail(10, 'INVALID_INPUT', 'input', '--packet must name an existing file');
+  const packet = pathFrom(worktree, options['--card']);
+  if (!fs.existsSync(packet) || !fs.statSync(packet).isFile()) fail(10, 'INVALID_INPUT', 'input', '--card must name an existing file');
   const report = pathFrom(worktree, options['--report']);
   if (!fs.existsSync(path.dirname(report)) || !fs.statSync(path.dirname(report)).isDirectory()) {
     fail(10, 'INVALID_INPUT', 'input', '--report parent directory must already exist');
   }
   if (existsOrSymlink(report)) fail(10, 'INVALID_INPUT', 'input', '--report already exists; choose a fresh report path');
   const relativeOnly = Boolean(profile.pathRules?.relativeOnly);
-  const packetRelative = relativeOnly ? worktreeRelativePath(worktree, packet, '--packet') : undefined;
+  const packetRelative = relativeOnly ? worktreeRelativePath(worktree, packet, '--card') : undefined;
   const reportRelative = relativeOnly ? worktreeRelativePath(worktree, report, '--report') : undefined;
   const scratch = validateScratch(options['--scratch']);
   const trimmedModel = model.trim();
@@ -981,7 +981,7 @@ const COORDINATOR_DELEGATION = /\b(?:coordinator\s+(?:runs?|will\s+run|executes?
 const REPORT_CLI_WRITE_RE = /\b(?:npm\s+run\s+(?:--silent\s+)?report\s+--\s+write|(?:node\s+)?(?:scripts\/)?report-write\.js\s+write)\b/i;
 const REPORT_FILE_WRITE_RE = /\b(?:write|save|create|output|emit|put|redirect|append|overwrite|generate)\b[^\n()]*?(?:\.w\/[\w./-]*report[\w.-]*\.md|\breport\.md\b|\breport\s+file\b)/i;
 const REPORT_PATH_RE = /(?:\.w\/[\w./-]*report[\w.-]*\.md|\breport\.md\b)/i;
-const VERIFY_ALL_RE = /\b(?:verify:all|scripts\/verify-all\.js)\b/i;
+const VERIFY_ALL_RE = /\b(?:verify:all|scripts\/gates-run\.js)\b/i;
 const NETWORK_CMD_RE = /\b(?:gh\s+(?:pr|issue|run|api|release|repo|auth|gist|workflow|search)\b|(?:curl|wget)\s+\S|git\s+(?:fetch|pull|push)\b|git\s+clone\s+https?:\/\/|npm\s+(?:ci|install|publish)\b|pip3?\s+install\b)/i;
 const NETWORK_PHRASE_RE = /\b(?:run|use|call|invoke|execute|require[sd]?|needs?)\b[^,\n()]*?\b(?:gh\b|network(?:\s+access)?)\b/i;
 const WRITE_VERB_RE = /\b(?:edit|write|modify|update|create|delete|remove|touch|change|add|append|overwrite|mutate|regenerate|sync)\b/i;
@@ -1189,8 +1189,8 @@ function runLint(args) {
       jsonMode = true;
     } else if (arg === '--help') {
       helpMode = true;
-    } else if (arg === '--runner' || arg === '--packet') {
-      if ((arg === '--runner' && runner !== undefined) || (arg === '--packet' && packetArg !== undefined)) {
+    } else if (arg === '--runner' || arg === '--card') {
+      if ((arg === '--runner' && runner !== undefined) || (arg === '--card' && packetArg !== undefined)) {
         return emitSubcommandError('lint', hasJson, `duplicate option: ${arg}`);
       }
       const value = args[i + 1];
@@ -1204,7 +1204,7 @@ function runLint(args) {
   }
 
   if (helpMode) {
-    const usage = 'Usage: dispatch lint --runner <codex|opencode|agy> --packet <path> [--json]';
+    const usage = 'Usage: dispatch lint --runner <codex|opencode|agy> --card <path> [--json]';
     if (jsonMode) process.stdout.write(`${JSON.stringify({ ok: true, code: 'HELP', phase: 'lint', message: usage })}\n`);
     else process.stdout.write(`${usage}\n`);
     process.exitCode = 0;
@@ -1215,17 +1215,17 @@ function runLint(args) {
   if (!SUPPORTED_RUNNERS.has(runner)) {
     return emitSubcommandError('lint', jsonMode, `unknown runner "${runner}"; expected one of: ${[...SUPPORTED_RUNNERS].join(', ')}`);
   }
-  if (!packetArg) return emitSubcommandError('lint', jsonMode, 'missing required option: --packet');
+  if (!packetArg) return emitSubcommandError('lint', jsonMode, 'missing required option: --card');
 
   const packetPath = path.resolve(packetArg);
   let packetText;
   try {
     if (!fs.statSync(packetPath).isFile()) {
-      return emitSubcommandError('lint', jsonMode, `--packet must name an existing file: ${packetArg}`);
+      return emitSubcommandError('lint', jsonMode, `--card must name an existing file: ${packetArg}`);
     }
     packetText = fs.readFileSync(packetPath, 'utf8');
   } catch (cause) {
-    return emitSubcommandError('lint', jsonMode, `--packet cannot be read (${cause.code || 'error'}): ${packetArg}`);
+    return emitSubcommandError('lint', jsonMode, `--card cannot be read (${cause.code || 'error'}): ${packetArg}`);
   }
 
   const findings = lintPacket(runner, packetText);
@@ -1244,7 +1244,8 @@ function runLint(args) {
 }
 
 async function main() {
-  const argv = process.argv.slice(2);
+  // --packet is the old name of --card.
+  const argv = process.argv.slice(2).map(arg => (arg === '--packet' ? '--card' : arg));
   if (argv[0] === 'explain') {
     runExplain(argv.slice(1));
     return;

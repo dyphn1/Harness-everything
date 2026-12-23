@@ -60,4 +60,4 @@ Do not put Mermaid source in `SKILL.md`, copy a full guide into the top-level fi
 - **OS Skills vs. Domain Skills**: Distinguish between the OS layer (which routes and constrains behavior) and the Domain layer (which provides deep technical expertise).
 
 ## 6. For the fuller authoring & quality workflow, see `skill-write`
-This document is the terse format spec — the Skill Contract table shape and the tone rules. For interviewing intent, drafting, testing a skill against real prompts, pruning duplication/no-op/sprawl, and the rules for skills `self-evolve` generates dynamically mid-session, load `skill-write/SKILL.md` instead. It builds on this spec rather than replacing it.
+This document is the terse format spec — the Skill Contract table shape and the tone rules. For interviewing intent, drafting, testing a skill against real prompts, pruning duplication/no-op/sprawl, and the rules for skills `experience-review` generates dynamically mid-session, load `skill-write/SKILL.md` instead. It builds on this spec rather than replacing it.

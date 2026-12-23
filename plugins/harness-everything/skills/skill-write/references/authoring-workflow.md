@@ -8,7 +8,7 @@ Before registering a skill, check the Harness registry for overlap, define one
 human-readable frontmatter description, run realistic isolated with/without
 tests, and complete the Quality Checklist. Static skills belong in the root
 catalog and need a routing eval; dynamic skills use the generated manifest flow
-from `self-evolve`.
+from `experience-review`.
 
-Execution topology belongs to the router/host. `multi-agent-workspace` is only
+Execution topology belongs to the router/host. `agent-workspace-scaffold` is only
 consumed when the router already selected its workspace topology.

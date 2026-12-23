@@ -129,9 +129,9 @@ existing stage audit format merely because the router now supplies topology.
 
 ## Multi-agent workspace handoff
 
-For `team-workspace`, let `multi-agent-workspace` scaffold/select
+For `team-workspace`, let `agent-workspace-scaffold` scaffold/select
 persistent specialists and its memory index first. Then run
-`multi-agent-workspace/scripts/consume-workflow-plan.js` with the same router
+`agent-workspace-scaffold/scripts/consume-workflow-plan.js` with the same router
 contract and `runId`. It may add workflow correlation to the existing
 `.ai/handoff.json`, but must not replace `selectedAgents`, role provenance, or
 `memoryIndex`. Read that handoff as input; execution still returns to this

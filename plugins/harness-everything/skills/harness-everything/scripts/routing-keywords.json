@@ -315,7 +315,7 @@
       "bindings": [
         "team-run",
         "team-stage-check",
-        "multi-agent-workspace",
+        "agent-workspace-scaffold",
         "plan-docs-challenge"
       ]
     },
@@ -422,7 +422,7 @@
         "命令列說明"
       ],
       "bindings": [
-        "to-spec"
+        "spec-write"
       ]
     },
     {
@@ -556,10 +556,11 @@
         "new skill",
         "write a skill",
         "self-evolve",
+        "experience-review",
         "self-evolution",
         "generated",
         "manifest.json",
-        "installer.js",
+        "harness-install.js",
         "自我進化",
         "自動產生",
         "動態索引",
@@ -569,7 +570,7 @@
       "bindings": [
         "skill-write",
         "skill-style-apply",
-        "self-evolve"
+        "experience-review"
       ]
     },
     {

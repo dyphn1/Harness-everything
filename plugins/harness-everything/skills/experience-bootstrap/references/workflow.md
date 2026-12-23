@@ -11,7 +11,7 @@ Bug/regression/flake labels or `fix`/`bug` title prefixes qualify; reports keep 
 - `--instructions <path>` explicitly selects local instruction files; repeat as needed.
 - `--tracker <file.json>` selects an offline issue export; repeat it for additional files.
 - `--no-memory` disables memory and instruction sources; docs and tracker sources remain enabled.
-- `--hide-ledger` excludes existing error-ledger files from the scan.
+- `--hide-experiences` excludes existing error-ledger files from the scan.
 - `--home <dir>` changes the local home used to resolve automatic memory.
 
 - **Redaction scope:** the opaque-ref/no-excerpt rules below apply only to fields derived from local-store rows. Git, doc and tracker fields in the same report keep their own sanitization (repo-existing sites, issue reference only); local-store redaction does not rewrite them. The whole combined report still follows the privacy rules below and stays local.
@@ -88,14 +88,14 @@ mkdir -p "<target repo>/.agents/harness-everything/errors"
 | Candidate source | Index precondition before scan and approval |
 | --- | --- |
 | Legacy (no `local-store` source) | No index file needed beforehand; the first promotion creates it through the sync command below. |
-| `local-store` | `index.jsonl` must already exist and be current in the target. Create/refresh it from the trusted checkout with `node "<Harness checkout>/scripts/errors-sync.js" --root "<target repo>"`. A missing index leaves scan dedupe `unverified` (`ledger-missing`). Scan does not detect a stale index; promotion rechecks it under lock and fails closed (`destination ledger index is stale or unavailable`). Never bypass either; refresh, rescan and reapprove. |
+| `local-store` | `index.jsonl` must already exist and be current in the target. Create/refresh it from the trusted checkout with `node "<Harness checkout>/scripts/experience-index-sync.js" --root "<target repo>"`. A missing index leaves scan dedupe `unverified` (`ledger-missing`). Scan does not detect a stale index; promotion rechecks it under lock and fails closed (`destination ledger index is stale or unavailable`). Never bypass either; refresh, rescan and reapprove. |
 
 Copyable first-promotion sequence for a `local-store` lead:
 
 ```sh
 # 1. Target ledger directory and index (an empty ledger is fine)
 mkdir -p "<target repo>/.agents/harness-everything/errors"
-node "<Harness checkout>/scripts/errors-sync.js" --root "<target repo>"
+node "<Harness checkout>/scripts/experience-index-sync.js" --root "<target repo>"
 
 # 2. Scan from the trusted full checkout, not the packaged Skills-only copy
 node "<Harness checkout>/experience-bootstrap/scripts/scan.js" \
@@ -108,10 +108,10 @@ node "<Harness checkout>/experience-bootstrap/scripts/scan.js" \
 
 If the index was missing or stale, re-run step 1 **before** step 2, then rescan and reapprove the new `reportSha256`; an approval bound to earlier report bytes is stale.
 
-Before promotion, resolve a trusted local Harness checkout containing `scripts/errors-sync.js` and verify its Node dependencies are installed. Local-store candidates also require `hooks/scripts/lib/experience-store.js` in that checkout. The current sync script requires `js-yaml`; a read-only preflight is:
+Before promotion, resolve a trusted local Harness checkout containing `scripts/experience-index-sync.js` and verify its Node dependencies are installed. Local-store candidates also require `hooks/scripts/lib/experience-store.js` in that checkout. The current sync script requires `js-yaml`; a read-only preflight is:
 
 ```sh
-test -f "<Harness checkout>/scripts/errors-sync.js"
+test -f "<Harness checkout>/scripts/experience-index-sync.js"
 node -e "require.resolve('js-yaml', {paths: [process.argv[1]]})" "<Harness checkout>"
 ```
 
@@ -121,7 +121,7 @@ Promote with the packaged script:
 node "<this-skill-dir>/scripts/promote.js" --target "<target repo>" --report "<report.json>" --approval "<approval.json>" --harness "<Harness checkout>"
 ```
 
-Promotion writes one approved `E-xxxx-<slug>.md` record and updates the target index by running `node "<Harness checkout>/scripts/errors-sync.js" --root "<target repo>"`. The checkout's `--root` option is required so the target index, not the Harness checkout's own index, is regenerated. A promoted record has no `match` block, so `experience-deliver` never injects it; the script says so (`match: null` with `--json`). To make the lesson fire, add a `match` block to the record and rerun `errors-sync.js --root`. If no trusted checkout or dependency set is available, stop before promotion and leave the report local. Recover by checking out the trusted Harness source locally, running `npm ci` in that checkout, repeating the read-only preflight, then retrying the approved promotion.
+Promotion writes one approved `E-xxxx-<slug>.md` record and updates the target index by running `node "<Harness checkout>/scripts/experience-index-sync.js" --root "<target repo>"`. The checkout's `--root` option is required so the target index, not the Harness checkout's own index, is regenerated. A promoted record has no `match` block, so `experience-deliver` never injects it; the script says so (`match: null` with `--json`). To make the lesson fire, add a `match` block to the record and rerun `experience-index-sync.js --root`. If no trusted checkout or dependency set is available, stop before promotion and leave the report local. Recover by checking out the trusted Harness source locally, running `npm ci` in that checkout, repeating the read-only preflight, then retrying the approved promotion.
 
 ## Windows paths
 

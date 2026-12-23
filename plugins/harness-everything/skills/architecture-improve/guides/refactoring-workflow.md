@@ -26,7 +26,7 @@ flowchart TD
     Execute --> ErrorsCheck{Did results change the diagnosis?}
 
     ErrorsCheck -- Yes --> Reassess[Choose whether to reassess, revise, or roll back]
-    ErrorsCheck -- No --> Complete[Refactoring Complete & Record Lessons in self-evolve]
+    ErrorsCheck -- No --> Complete[Refactoring Complete & Record Lessons in experience-review]
     Reassess --> Execute
 ```
 
@@ -50,7 +50,7 @@ Use consistent domain terminology (Module, Interface, Implementation, Depth, Sea
 
 ## 4. Reassessment & Evolution `[Summarize]` & `[Self-Evolve]`
 - When results contradict an assumption or leave the next check unclear, an agent may choose `approach-reassess` to review evidence and update the diagnosis. Continue when iterations narrow the cause and justify the next action; roll back when checks show a regression.
-- Write the discovered coupling traps into `self-evolve` memory, ensuring future newly generated code does not repeat the same mistakes.
+- Write the discovered coupling traps into `experience-review` memory, ensuring future newly generated code does not repeat the same mistakes.
 
 ## Reference Guides
 For precise architectural paradigms and deep module analysis, refer to:

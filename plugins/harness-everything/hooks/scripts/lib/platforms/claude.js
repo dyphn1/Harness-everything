@@ -5,7 +5,7 @@ const CLAUDE_PLUGIN_ROOT_TOKEN = '${CLAUDE_PLUGIN_ROOT}';
 
 // Removes legacy static-skill subfolders left behind by the pre-0.2.2 bug
 // that installed skills to .claude/harness-everything/skills/ instead of the
-// native .claude/skills/, WITHOUT touching skills/generated/ - self-evolve
+// native .claude/skills/, WITHOUT touching skills/generated/ - experience-review
 // stores the user's own dynamically-generated skills there (see
 // skill-write/SKILL.md §4), and a blind recursive rmSync on the whole
 // skills/ folder would silently delete that accumulated learning.
@@ -20,7 +20,7 @@ function cleanupLegacySkillsDir(oldSkillsDir) {
       removedAny = true;
     }
     if (fs.readdirSync(oldSkillsDir).length === 0) fs.rmdirSync(oldSkillsDir);
-    if (removedAny) console.log(`  🧹 Cleaned up legacy incorrect local skills folder at: .claude/harness-everything/skills/ (preserved skills/generated/ - self-evolve's own dynamic skills)`);
+    if (removedAny) console.log(`  🧹 Cleaned up legacy incorrect local skills folder at: .claude/harness-everything/skills/ (preserved skills/generated/ - experience-review's own dynamic skills)`);
   } catch (e) {
     console.warn(`  ⚠️ Failed to clean up legacy skills folder: ${e.message}`);
   }

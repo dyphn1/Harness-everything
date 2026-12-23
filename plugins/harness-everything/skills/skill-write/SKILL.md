@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: skill-creator
   author: Miya Daniel
-  version: 1.21.3
+  version: 1.21.5
 ---
 
 # Skill Write
@@ -16,7 +16,7 @@ metadata:
 - Packaging a session insight as a dynamic skill
 
 ## DO NOT USE FOR:
-- Non-skill project docs — use `repo-docs-write`/`to-spec`
+- Non-skill project docs — use `repo-docs-write`/`spec-write`
 - Third-party skill installs (skill-find)
 - Code style outside SKILL.md files
 
@@ -24,7 +24,7 @@ metadata:
 
 | Component | Specification |
 | :--- | :--- |
-| **Trigger / Input** | New skill; SKILL.md audit; self-evolve packaging. |
+| **Trigger / Input** | New skill; SKILL.md audit; experience-review packaging. |
 | **Expected Output** | SKILL.md passing the Quality Checklist. |
 | **State Mutations** | Writes `<skill>/SKILL.md`; updates registry/generated folder. |
 | **Enforcement Gate** | Quality Checklist before registering, incl. USE FOR/DO NOT USE FOR (`<skills-repo-root>/ci/consistency-check.js`). |

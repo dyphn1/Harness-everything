@@ -182,14 +182,14 @@ function harnessTool(harnessInput) {
     if (error.exitCode) throw error;
     problem(`Harness checkout is unavailable: ${error.message}; pass --harness to an installed Harness checkout with Node dependencies`);
   }
-  const script = path.join(root, 'scripts', 'errors-sync.js');
+  const script = path.join(root, 'scripts', 'experience-index-sync.js');
   try {
     if (!fs.statSync(script).isFile() || !isWithin(root, canonical(script))) {
-      problem('Harness checkout is missing scripts/errors-sync.js; pass --harness to a trusted Harness checkout');
+      problem('Harness checkout is missing scripts/experience-index-sync.js; pass --harness to a trusted Harness checkout');
     }
   } catch (error) {
     if (error.exitCode) throw error;
-    problem(`Harness checkout is missing scripts/errors-sync.js; pass --harness to a trusted Harness checkout (${error.message})`);
+    problem(`Harness checkout is missing scripts/experience-index-sync.js; pass --harness to a trusted Harness checkout (${error.message})`);
   }
   try { require.resolve('js-yaml', { paths: [path.dirname(script)] }); }
   catch (error) {
@@ -743,7 +743,7 @@ function main() {
     if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
     else {
       process.stdout.write(`Promoted ${result.id} to ${result.file}; target index is current.\n`);
-      process.stdout.write(`No trigger: ${result.id} has no match block, so it will never be injected. Add one to the record and rerun the Harness checkout's scripts/errors-sync.js --root <target repo> to make it fire.\n`);
+      process.stdout.write(`No trigger: ${result.id} has no match block, so it will never be injected. Add one to the record and rerun the Harness checkout's scripts/experience-index-sync.js --root <target repo> to make it fire.\n`);
     }
   } catch (error) {
     const payload = { ok: false, error: error.message };
