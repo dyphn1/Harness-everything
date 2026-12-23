@@ -175,7 +175,7 @@ try {
   assert.match(crlfStale.stderr, /is stale/, 'a stale CRLF index is reported as stale');
 
   // #690: every run says how many records have no match block and so are never injected.
-  const triggerless = /1 of 1 ledger record has no match block, so experience-deliver will never inject it\./;
+  const triggerless = /1 of 1 ledger record has no match block, so ledger-lesson will never inject it\./;
   const triggerlessControl = seedLedger('triggerless summary control');
   const triggerlessWrite = invoke(['--root', triggerlessControl.root]);
   assert.equal(triggerlessWrite.status, 0, `write succeeds with a triggerless record: ${triggerlessWrite.stderr}`);
