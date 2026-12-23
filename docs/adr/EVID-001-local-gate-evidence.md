@@ -12,7 +12,7 @@ status: proposed
 - `npm run verify:all` is the local evidence for a change. It runs the main CI gates in CI order and prints a report that can be pasted into a pull request.
 - Every known gate appears in a completed report as `PASS`, `FAIL` or `UNCHECKED (<reason>)`. **A gate that did not run is `UNCHECKED` and never counts as passing.**
 - A failed gate makes the command exit 1. An `UNCHECKED` gate does not.
-- `--fast` runs a subset before a push; the rest is reported as `UNCHECKED`.
+- `--fast` runs a subset of the main gates before a push and reports the other main gates as `UNCHECKED`. The optional waza check does not depend on `--fast`: it runs whenever waza is installed, unless `--no-waza` is given. The Node 22 smoke tests run only with `--node22`.
 - The local run **overlaps** hosted CI and does not replace it. Hosted CI also covers other systems, the Node 22 installation, and jobs with no local row.
 - A recorded result is evidence only with its exact commit and its output.
 

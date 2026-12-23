@@ -15,7 +15,7 @@ status: superseded
 
 ## Why it was replaced
 
-- A report writer now prevents `E-0002` by construction ([#462](https://github.com/dyphn1/Harness-everything/pull/462)), so the lesson no longer needs delivery.
+- For managed reports, a report writer now adds and checks the final line ([#462](https://github.com/dyphn1/Harness-everything/pull/462)). Reports written by hand are not covered, and rejected raw outputs are still being observed.
 - Lessons are matched to the action or failure at hand, on Claude Code, Codex and OpenCode, instead of to a marker someone must remember to type.
 - The Rule-of-3 breaker that this design worked around was retired ([#494](https://github.com/dyphn1/Harness-everything/pull/494)).
 

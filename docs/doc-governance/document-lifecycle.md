@@ -21,7 +21,7 @@ flowchart TD
 | **T1 — strict** | ADRs, `docs/policy/`, future `docs/prd/`, named authoritative docs, root `AGENTS.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `PRIVACY.md` and `TERMS.md`, the guard workflow, guard/doc-check/lifecycle/resolver code, policy JSON, the error-ledger schema/generator, generic runners/helpers and policy-bearing fixtures. Membership, delete/rename, policy-map and governance-implementation changes require review. Ordinary content revisions do not require U5; normal lifecycle, conflict and link checks still apply. Root files are membership-only. |
 | **T2 — ordinary CI** | Other docs and skills, plus generated views checked by regenerate-equals. No document-governance verdict. |
 | **T3 — records** | Benchmark/evidence payloads, non-policy fixtures, error-ledger records, `CHANGELOG.md` and notes receive no document-governance verdict; ordinary CI, security and provenance checks still apply. The ledger schema/generator and policy-bearing fixtures remain T1. |
-| **Placement** | Put a new document in its topic folder ([map](../README.md)), never at the `docs/` root. New authoritative documents go in `docs/adr/`, `docs/policy/` or future `docs/prd/`; observations go in `docs/records/`. `docs/overview/architecture.md` and this contract are named exceptions. |
+| **Placement** | Put a new document in its topic folder ([map](../README.md)), never at the `docs/` root. New authoritative documents go in `docs/adr/`, `docs/policy/` or future `docs/prd/`; observations go in `docs/records/`. `docs/overview/architecture.md`, `docs/doc-governance/doc-provider-suggestions.md` and this contract are named exceptions. |
 
 ## Current state
 
