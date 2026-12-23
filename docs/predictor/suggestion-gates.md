@@ -10,7 +10,7 @@ This document supersedes the table in
 [intent-gates.md](intent-gates.md). That table stays
 as the historical contract for the runs made under it. It also supersedes
 the model-quality part of
-[routing.md#rollout-gates](routing.md#rollout-gates).
+[routing.md#rollout-and-evaluation](routing.md#rollout-and-evaluation).
 `evaluate.relevanceGates` still implements the superseded table. The code
 change follows this document (docs → RED → GREEN) in its own commit.
 

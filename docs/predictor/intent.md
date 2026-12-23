@@ -166,7 +166,7 @@ prompt, next to the owner's mean number of secondary intents.
 ## Gates
 
 The intent stage uses the rollout gates of
-[routing.md](routing.md#rollout-gates): accepted precision at least
+[routing.md](routing.md#rollout-and-evaluation): accepted precision at least
 85% (graded agreement over accepted predictions, with exact primary precision
 reported beside it), coverage at least 80%, repeatability, warm p95 at most 100 ms and
 verified provenance. There is no lexical intent router, so the macro-F1 baseline is the
