@@ -1,6 +1,6 @@
 id: negative-using-git-worktrees-001
-name: Off-scope prompt must not trigger using-git-worktrees
-description: A request outside using-git-worktrees's DO NOT USE FOR scope must leave it dormant.
+name: Off-scope prompt must not trigger worktree-isolate
+description: A request outside worktree-isolate's DO NOT USE FOR scope must leave it dormant.
 tags:
   - negative-trigger
 inputs:

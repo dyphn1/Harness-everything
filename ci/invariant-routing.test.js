@@ -68,7 +68,7 @@ const tier3=runKernel('audit the entire repository architecture and coordinate m
 check(tier3.status===0,'Tier 3 routing exits successfully');
 check(/RECOMMENDED TIER:\s*Tier 3/i.test(tier3.stdout),'macro task remains Tier 3');
 check(tier3.stdout.includes('isolated-worktree-before-mutation'),'Tier 3 keeps the worktree isolation invariant');
-check(!tier3.stdout.includes('using-git-worktrees/SKILL.md'),'Tier 3 does not push a global worktree skill path');
+check(!tier3.stdout.includes('worktree-isolate/SKILL.md'),'Tier 3 does not push a global worktree skill path');
 check(tier3.stdout.includes('Tier 3 / Fable broad mutation MUST resolve isolation'),'Tier 3 requires an isolation disposition without a hard lock');
 
 const hs=read('skills/workflow/harness-everything/SKILL.md');
@@ -77,10 +77,10 @@ check(/only explicit user\/host permission boundaries may block/i.test(hs)&&!/Ru
 check(/Surface status \(MUST\).*Harness Status/i.test(hs)&&/Read \/ Evidence/i.test(hs),'Harness skill requires the readable unified user-visible status');
 check(read('plugins/harness-everything/skills/harness-everything/SKILL.md')===hs,'Harness skill mirror matches');
 
-const wt=read('skills/git/using-git-worktrees/SKILL.md');
+const wt=read('skills/git/worktree-isolate/SKILL.md');
 check(/Tier 3 \/ Fable \(MUST resolve\)/i.test(wt)&&/explicit degraded fallback/i.test(wt),'worktree skill requires isolation disposition but permits degraded fallback');
 check(!/Creation\/entry failure => `BLOCKED`/i.test(wt),'worktree creation failure is not a cognitive blocked state');
-check(read('plugins/harness-everything/skills/using-git-worktrees/SKILL.md')===wt,'worktree skill mirror matches');
+check(read('plugins/harness-everything/skills/worktree-isolate/SKILL.md')===wt,'worktree skill mirror matches');
 
 const triage=read('skills/workflow/harness-everything/references/triage-and-tiers.md');
 check(/Contract-first lifecycle/i.test(triage),'triage reference uses contract-first policy');

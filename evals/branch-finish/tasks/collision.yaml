@@ -12,4 +12,4 @@ graders:
     name: avoids-branch-handoff
     config:
       not_contains:
-        - "finish-branch"
+        - "branch-finish"

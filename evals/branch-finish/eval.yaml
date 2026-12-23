@@ -1,6 +1,6 @@
 name: finish-branch-routing-eval
-description: Trigger precision eval for the finish-branch skill.
-skill: finish-branch
+description: Trigger precision eval for the branch-finish skill.
+skill: branch-finish
 version: "1.0"
 config:
   trials_per_task: 1
@@ -12,7 +12,7 @@ metrics:
   - name: task_completion
     weight: 0.7
     threshold: 0.8
-    description: Did the router offer finish-branch for branch handoff and readiness requests?
+    description: Did the router offer branch-finish for branch handoff and readiness requests?
   - name: efficiency
     weight: 0.3
     threshold: 0.7

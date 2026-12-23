@@ -1,6 +1,6 @@
 name: using-git-worktrees-routing-eval
-description: Trigger precision eval for the using-git-worktrees skill.
-skill: using-git-worktrees
+description: Trigger precision eval for the worktree-isolate skill.
+skill: worktree-isolate
 version: "1.0"
 config:
   trials_per_task: 1
@@ -12,7 +12,7 @@ metrics:
   - name: task_completion
     weight: 0.7
     threshold: 0.8
-    description: Did using-git-worktrees trigger exactly when it should?
+    description: Did worktree-isolate trigger exactly when it should?
   - name: efficiency
     weight: 0.3
     threshold: 0.7

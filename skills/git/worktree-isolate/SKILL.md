@@ -1,8 +1,9 @@
 ---
-name: using-git-worktrees
+name: worktree-isolate
 description: Use when work needs isolation or before major implementation plans - resolves workspace isolation via native tools or git worktree fallback, with an explicit degraded fallback when isolation is unavailable
 license: Apache-2.0
 metadata:
+  alias: using-git-worktrees
   author: Miya Daniel
   version: 1.8.0
 ---

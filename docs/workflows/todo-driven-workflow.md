@@ -27,7 +27,7 @@ graph TD
 2. Give each milestone an output, pass condition, and verification command.
 3. Keep exactly one milestone `in-progress`.
 4. Mark a milestone complete only after its check passes.
-5. Use `using-git-worktrees` when parallel agents would otherwise share a write scope.
+5. Use `worktree-isolate` when parallel agents would otherwise share a write scope.
 6. Leave a blocker visible in the checklist and escalate instead of inventing progress.
 
 The repository has no TODO CLI state machine. This keeps progress portable,

@@ -69,7 +69,7 @@ git(linkedSub, ['config', 'user.email', 'behavioral-agent@example.invalid']);
 
 fs.mkdirSync(toolsDir, { recursive: true });
 fs.copyFileSync(
-  skillPath('using-git-worktrees', 'scripts', 'submodule-reachability.js', { root: ROOT }),
+  skillPath('worktree-isolate', 'scripts', 'submodule-reachability.js', { root: ROOT }),
   path.join(toolsDir, 'submodule-reachability.js')
 );
 fs.copyFileSync(

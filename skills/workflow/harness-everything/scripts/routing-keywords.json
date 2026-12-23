@@ -233,8 +233,8 @@
         "提交訊息"
       ],
       "bindings": [
-        "rewrite-commits",
-        "using-git-worktrees",
+        "commit-rewrite",
+        "worktree-isolate",
         "verification-loop"
       ]
     },
@@ -475,7 +475,7 @@
       ],
       "bindings": [
         "environment-detection",
-        "using-git-worktrees"
+        "worktree-isolate"
       ]
     },
     {
@@ -686,9 +686,9 @@
       "regex": "\\b(?:reviewer(?:['’]s)?|review feedback|review comments?|reviewer['’]s notes)\\b[^.\\n]{0,100}\\b(?:comments?|feedback|respond|address|disagree|work through|left|notes)\\b|\\b(?:address|respond to|work through|go through)\\b[^.\\n]{0,100}\\b(?:reviewer|review comments?|feedback|notes)\\b|請逐條處理.{0,12}審查意見|把 reviewer 留下的建議逐項回覆"
     },
     {
-      "id": "finish-branch",
+      "id": "branch-finish",
       "bindings": [
-        "finish-branch"
+        "branch-finish"
       ],
       "regex": "\\b(?:finish|wrap up)\\s+(?:(?:my|this|the|current)\\s+)?(?:current\\s+)?branch\\b|\\bprepare\\s+(?:this|the|my|current)\\s+branch\\b[^.\\n]{0,60}\\b(?:handoff|hand off|pull request|pr|ready)\\b|\\bbranch\\b[^.\\n]{0,80}\\b(?:ready\\s+to\\s+(?:hand off|open|raise)|open\\s+(?:the\\s+)?(?:pull request|pr)|handoff|hand off)\\b|把目前分支收尾|整理這個分支.{0,16}(?:交接|開 PR)"
     },

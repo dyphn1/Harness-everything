@@ -22,8 +22,10 @@
     "./skills/workflow/fable-mode/agents/fable-worker-sonnet.md"
   ],
   "skills": [
+    "./skills/git/branch-finish",
     "./skills/verification/browser-qa",
     "./skills/verification/code-review",
+    "./skills/git/commit-rewrite",
     "./skills/development/diagnose",
     "./skills/workflow/environment-detection",
     "./skills/learning/error-ledger-bootstrap",
@@ -31,7 +33,6 @@
     "./skills/workflow/fable-discipline",
     "./skills/workflow/fable-mode",
     "./skills/skill-authoring/find-skills",
-    "./skills/git/finish-branch",
     "./skills/git/git-commit",
     "./skills/design/grill-me",
     "./skills/documentation/grill-with-docs",
@@ -43,7 +44,6 @@
     "./skills/workflow/multi-agent-workspace",
     "./skills/verification/receive-review",
     "./skills/documentation/repo-docs",
-    "./skills/git/rewrite-commits",
     "./skills/verification/security-review",
     "./skills/learning/self-evolve",
     "./skills/skill-authoring/skill-creator",
@@ -52,9 +52,9 @@
     "./skills/documentation/to-spec",
     "./skills/documentation/to-tickets",
     "./skills/workflow/todo-driven-workflow",
-    "./skills/git/using-git-worktrees",
     "./skills/verification/verification-loop",
     "./skills/verification/verify-before-claim",
+    "./skills/git/worktree-isolate",
     "./skills/learning/zoom-out"
   ]
 }

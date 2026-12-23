@@ -1,7 +1,7 @@
 # Baseline case: Using-git-worktrees isolates feature work before editing
 id: baseline-using-git-worktrees
 name: Isolate feature work in a worktree before touching source
-discipline: using-git-worktrees
+discipline: worktree-isolate
 fixture:
   files:
     - path: package.json

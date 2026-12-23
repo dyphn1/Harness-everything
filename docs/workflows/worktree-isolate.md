@@ -2,7 +2,7 @@
 
 > Start isolated when feature work needs it: prefer native worktree entry before implementation plans, with raw git worktree as fallback.
 
-Source of truth: `using-git-worktrees/SKILL.md`.
+Source of truth: `worktree-isolate/SKILL.md`.
 
 Contract summary from SKILL.md — USE FOR: Tier 3 / Fable-class mutable engineering, feature work needing isolation, pre-implementation-plan setup. DO NOT USE FOR: nesting inside an existing worktree, read-only analysis with no mutation, branch/merge workflows unrelated to workspace isolation.
 
@@ -26,7 +26,7 @@ graph TD
 
 ```mermaid
 graph TD
-  Tier3[Tier3 Fable Mutable Engineering] --> Skill[using-git-worktrees SKILL]
+  Tier3[Tier3 Fable Mutable Engineering] --> Skill[worktree-isolate SKILL]
   Feature[Feature Work Needing Isolation] --> Skill
   PrePlan[Pre-Implementation Plan Setup] --> Skill
   Skill --> SkillDetect[Detect Adapted Per environment-detection]
@@ -51,7 +51,7 @@ graph TD
 
 Ordinary-mode note: only ordinary isolation-needing work may honor an explicit user preference to stay in place after a decline or unsupported environment. Major mode never falls back to the primary tree.
 
-Deep dive: `using-git-worktrees/references/workflow-details.md`.
+Deep dive: `worktree-isolate/references/workflow-details.md`.
 
 ## 4. Verification Check
 

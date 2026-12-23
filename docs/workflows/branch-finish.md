@@ -25,4 +25,4 @@ Apply branch synchronization and generated-file refresh only under the repositor
 
 ## 3. Respect publication authorization
 
-Keep readiness separate from publication. If the existing action gate is not satisfied, report `publication blocked / not authorized` and make zero publication calls. When the host completes an authorized publication, record its pull-request link with the final verification evidence. The optional `finish-branch` candidate does not grant permission to commit, synchronize, publish, or merge.
+Keep readiness separate from publication. If the existing action gate is not satisfied, report `publication blocked / not authorized` and make zero publication calls. When the host completes an authorized publication, record its pull-request link with the final verification evidence. The optional `branch-finish` candidate does not grant permission to commit, synchronize, publish, or merge.

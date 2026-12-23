@@ -24,7 +24,7 @@ metadata:
 
 ## DO NOT USE FOR:
 - Task planning, staging, or fable-mode's staged loop itself
-- Git history rewriting (see `rewrite-commits`)
+- Git history rewriting (see `commit-rewrite`)
 - Skills that never raise warnings or edit files
 
 ## Core Rules

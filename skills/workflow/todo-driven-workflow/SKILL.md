@@ -17,7 +17,7 @@ Single-task milestones prevent context drift in Tier 2/3 work.
 
 ## DO NOT USE FOR:
 - Trivial single-file edits
-- Parallel sub-agent state without worktree isolation (`using-git-worktrees`)
+- Parallel sub-agent state without worktree isolation (`worktree-isolate`)
 
 ## Skill Contract
 

@@ -2,7 +2,7 @@
 
 > Rewrites past Git history into Angular Style messages — cleaning unpushed commits before a PR, squashing fixups, rewording, and reordering safely on a temp branch with abort on conflict.
 
-Source of truth: `rewrite-commits/SKILL.md`.
+Source of truth: `commit-rewrite/SKILL.md`.
 
 ---
 
@@ -25,7 +25,7 @@ graph TD
 ```mermaid
 graph TD
   NoRebaseI["Gate: no bare interactive git rebase -i"] --> ScriptOpt["Use git reset --soft or Node.js scripting, no hardcoded sed -i"]
-  ScriptOpt --> DeepRef["Deep dive: rewrite-commits/references/workflow.md"]
+  ScriptOpt --> DeepRef["Deep dive: commit-rewrite/references/workflow.md"]
   DeepRef --> ConfirmOut["Expected output: temp-branch history confirmed via git log --oneline"]
 ```
 
@@ -33,14 +33,14 @@ graph TD
 
 ```mermaid
 graph LR
-  UserReq["User requests cleaning, squashing, or rewriting past history to Angular Style"] --> RewriteSkill["rewrite-commits / SKILL.md"]
+  UserReq["User requests cleaning, squashing, or rewriting past history to Angular Style"] --> RewriteSkill["commit-rewrite / SKILL.md"]
   RewriteSkill --> TempOut["Output: rewritten history on temp branch"]
   RewriteSkill --> AbortPath["On conflict: git rebase --abort + handover"]
 ```
 
 ```mermaid
 graph LR
-  RewriteSkill2["rewrite-commits / SKILL.md"] -->|Message conventions per| GitCommit["git-commit skill"]
+  RewriteSkill2["commit-rewrite / SKILL.md"] -->|Message conventions per| GitCommit["git-commit skill"]
   RewriteSkill2 -->|Conflict handover to| ZoomOut["zoom-out"]
   NewCommitReq["New commits on current work"] -->|Not this skill| GitCommit
   PushedMain["Rewrite of pushed main/master without confirmation"] -->|Blocked| NeedConfirm["Require explicit human confirmation"]
@@ -61,4 +61,4 @@ A branch has 4 messy unpushed commits before a PR (`wip`, `fix`, `oops`, `final 
 - [ ] If commits were pushed to remote `main` / `master`, warned and obtained secondary human confirmation
 - [ ] On merge conflict, ran `git rebase --abort`, stopped, and handed over instead of resolving beyond abort
 - [ ] Not used for creating new commits on current work (belongs to `git-commit`)
-- [ ] Deep detail checked in `rewrite-commits/references/workflow.md` where needed
+- [ ] Deep detail checked in `commit-rewrite/references/workflow.md` where needed

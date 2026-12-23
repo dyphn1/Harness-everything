@@ -11,11 +11,11 @@ const { skillDirOf } = require('./lib/skill-paths');
 const ROOT = path.resolve(__dirname, '..');
 const IDS = [
   'browser-qa', 'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
-  'fable-discipline', 'fable-mode', 'find-skills', 'finish-branch', 'git-commit', 'grill-me',
+  'fable-discipline', 'fable-mode', 'find-skills', 'branch-finish', 'git-commit', 'grill-me',
   'grill-with-docs', 'harness-everything', 'ideate', 'implement-plan', 'improve-codebase-architecture',
-  'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'rewrite-commits',
+  'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'commit-rewrite',
   'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd', 'to-spec',
-  'to-tickets', 'todo-driven-workflow', 'using-git-worktrees', 'verification-loop',
+  'to-tickets', 'todo-driven-workflow', 'worktree-isolate', 'verification-loop',
   'verify-before-claim', 'zoom-out',
 ];
 const REFERENCE_FINDINGS = [
@@ -50,7 +50,7 @@ const SCRIPT_UNAVAILABLE = [
   { skill: 'self-evolve', file: 'scripts/experience-candidate.js', marker: 'WORKSPACE_HELPER_UNAVAILABLE' },
   { skill: 'self-evolve', file: 'scripts/register-dynamic-skill.js', marker: 'WORKSPACE_HELPER_UNAVAILABLE' },
   { skill: 'security-review', file: 'scripts/audit-secrets.js', marker: 'Cannot scan a workspace outside a git repository.' },
-  { skill: 'using-git-worktrees', file: 'scripts/submodule-reachability.js', marker: 'git rev-parse --show-toplevel failed' },
+  { skill: 'worktree-isolate', file: 'scripts/submodule-reachability.js', marker: 'git rev-parse --show-toplevel failed' },
 ];
 const SCRIPT_UNCHECKED = [
   { skill: 'find-skills', file: 'scripts/use-skill.js', reason: 'The documented CLI accesses the network, which this packet forbids.' },
