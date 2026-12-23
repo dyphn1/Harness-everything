@@ -131,13 +131,13 @@ test('skillDir distinguishes absent from present but invalid entry', () => {
 
 test('real source inventory matches the approved skill family map', () => {
   const expected = {
-    workflow: ['environment-sense', 'team-stage-check', 'team-run', 'harness-everything', 'plan-implement', 'cognition-apply', 'multi-agent-workspace', 'todo-track'],
-    documentation: ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split'],
+    workflow: ['environment-sense', 'team-stage-check', 'team-run', 'harness-everything', 'plan-implement', 'cognition-apply', 'agent-workspace-scaffold', 'todo-track'],
+    documentation: ['plan-docs-challenge', 'repo-docs-write', 'spec-write', 'ticket-split'],
     development: ['failure-diagnose', 'idea-explore', 'tdd'],
     design: ['plan-challenge', 'architecture-improve', 'skill-style-apply'],
     verification: ['browser-qa', 'code-review', 'agent-evaluate', 'review-resolve', 'security-review', 'change-verify', 'claim-verify'],
     git: ['branch-finish', 'git-commit', 'commit-rewrite', 'worktree-isolate'],
-    learning: ['experience-bootstrap', 'self-evolve', 'approach-reassess'],
+    learning: ['experience-bootstrap', 'experience-review', 'approach-reassess'],
     'skill-authoring': ['skill-find', 'skill-write'],
   };
   const expectedInventory = Object.entries(expected).flatMap(([family, ids]) => ids.map(id => ({ id, family, dir: `skills/${family}/${id}` })))

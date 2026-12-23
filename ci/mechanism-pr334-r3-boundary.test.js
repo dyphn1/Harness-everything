@@ -29,8 +29,8 @@ const crypto = require('crypto');
 const helper = require('./test-helper');
 const { skillPath } = require('./lib/skill-paths');
 
-const obligationsPath = skillPath('to-spec', 'scripts', 'doc-obligations.js');
-const evidencePath = skillPath('to-spec', 'scripts', 'doc-evidence.js');
+const obligationsPath = skillPath('spec-write', 'scripts', 'doc-obligations.js');
+const evidencePath = skillPath('spec-write', 'scripts', 'doc-evidence.js');
 const fixtureRoot = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(fixtureRoot, 'config.json'), 'utf8'));
 

@@ -38,10 +38,10 @@ if (!tag) {
   process.exit(2);
 }
 const ignoredPrefixes = new Set(['.claude', '.github', '.cursor', '.codex', '.continue', 'tasks', 'memories', 'specs', 'docs', 'evals']);
-const rootPrefixes = new Set(['hooks', 'harness-everything', 'to-spec', 'ticket-split', 'bin', 'ci', 'skill-write', 'self-evolve']);
+const rootPrefixes = new Set(['hooks', 'harness-everything', 'spec-write', 'ticket-split', 'bin', 'ci', 'skill-write', 'experience-review']);
 const releaseRenames = new Map([
-  ['build-multi-agent-system', 'multi-agent-workspace'],
-  ['create-agent-launcher', 'multi-agent-workspace']
+  ['build-multi-agent-system', 'agent-workspace-scaffold'],
+  ['create-agent-launcher', 'agent-workspace-scaffold']
 ]);
 
 function logicalSkillName(skill) {

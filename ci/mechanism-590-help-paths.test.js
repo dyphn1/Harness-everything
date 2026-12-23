@@ -46,14 +46,14 @@ try {
   fs.mkdirSync(path.join(standaloneWorkspace, '.ai'), { recursive: true });
   fs.writeFileSync(path.join(standaloneWorkspace, '.ai', 'handoff.json'), JSON.stringify({ selectedAgents: [], memoryIndex: 'memory/index.json' }));
 
-  const copiedMultiAgent = copySkill('multi-agent-workspace', 'workflow');
+  const copiedMultiAgent = copySkill('agent-workspace-scaffold', 'workflow');
   const copiedPlanConsumer = path.join(copiedMultiAgent, 'scripts', 'consume-workflow-plan.js');
   assert.equal(fs.existsSync(path.join(temp, 'standalone', 'skills', 'workflow', 'team-run')), false,
     'standalone copy omits the Fable peer');
 
   const planHelp = run(copiedPlanConsumer, ['--help']);
-  assert.equal(planHelp.status, 0, `copied multi-agent-workspace --help exits 0\n${outputOf(planHelp)}`);
-  assert.match(planHelp.stdout, /Usage:/, 'copied multi-agent-workspace --help prints usage');
+  assert.equal(planHelp.status, 0, `copied agent-workspace-scaffold --help exits 0\n${outputOf(planHelp)}`);
+  assert.match(planHelp.stdout, /Usage:/, 'copied agent-workspace-scaffold --help prints usage');
   assert.doesNotMatch(outputOf(planHelp), /Team workflow plan consumer is unavailable|Cannot find module|\n\s+at /,
     'help does not attempt to load the absent Fable peer');
 
@@ -66,18 +66,18 @@ try {
   assert.doesNotMatch(outputOf(missingPeer), /Cannot find module|\n\s+at /,
     'unavailable peer diagnostic has no stack trace');
 
-  const copiedToSpec = copySkill('to-spec', 'documentation');
+  const copiedToSpec = copySkill('spec-write', 'documentation');
   const toSpecHelp = run(path.join(copiedToSpec, 'scripts', 'check-project-docs.js'), ['--help']);
-  assert.equal(toSpecHelp.status, 0, `copied to-spec --help exits 0\n${outputOf(toSpecHelp)}`);
-  assert.match(toSpecHelp.stdout, /Usage:/, 'copied to-spec --help prints usage');
-  assert.equal(toSpecHelp.stderr, '', 'copied to-spec --help has no diagnostic');
+  assert.equal(toSpecHelp.status, 0, `copied spec-write --help exits 0\n${outputOf(toSpecHelp)}`);
+  assert.match(toSpecHelp.stdout, /Usage:/, 'copied spec-write --help prints usage');
+  assert.equal(toSpecHelp.stderr, '', 'copied spec-write --help has no diagnostic');
 
   const workspace = path.join(temp, 'full-workspace');
   fs.mkdirSync(path.join(workspace, '.ai'), { recursive: true });
   const handoffFile = path.join(workspace, '.ai', 'handoff.json');
   fs.writeFileSync(handoffFile, JSON.stringify({ selectedAgents: [], memoryIndex: 'memory/index.json' }));
   const stateHome = path.join(temp, 'state-home');
-  const fullPlan = run(path.join(ROOT, 'skills/workflow/multi-agent-workspace/scripts/consume-workflow-plan.js'), [
+  const fullPlan = run(path.join(ROOT, 'skills/workflow/agent-workspace-scaffold/scripts/consume-workflow-plan.js'), [
     '--plan-file', planFile, '--root', workspace, '--run-id', 'full-artifact-valid',
   ], { ...process.env, HARNESS_STATE_HOME: stateHome });
   assert.equal(fullPlan.status, 0, `full-artifact valid plan hands off\n${outputOf(fullPlan)}`);

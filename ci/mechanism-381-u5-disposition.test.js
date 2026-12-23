@@ -6,7 +6,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { evaluateU5, REVIEW_HEADING } = require('../scripts/doc-governance-u5');
+const { evaluateU5, REVIEW_HEADING } = require('../scripts/docs-review-accept');
 
 const OWNER = 'repo-owner';
 const HEAD = 'a'.repeat(40);

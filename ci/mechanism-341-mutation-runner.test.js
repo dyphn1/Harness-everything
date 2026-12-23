@@ -395,7 +395,7 @@ if (mode === 'control-unscoped-crash') {
       label: `${mutantId} boundary qualification`,
       target: 'ci/lib/doc-evidence-boundary-check.js',
       mutantId,
-      test: 'ci/mechanism-341-boundary-enforcement.test.js',
+      test: 'ci/docs-evidence-boundary-security.test.js',
       caseId,
       assertionId,
     }],

@@ -12,7 +12,7 @@ flowchart TD
     UpdateGlossary --> MoreBranches{3. Unresolved Decision Branches Remain?}
     
     MoreBranches -- Yes --> Loop
-    MoreBranches -- No (Consensus Reached) --> ToSpec[4. Recommend explicit /to-spec handoff]
+    MoreBranches -- No (Consensus Reached) --> ToSpec[4. Recommend explicit /spec-write handoff]
     
     ToSpec --> Execution[5. Suggest /ticket-split / team-run / tdd as appropriate]
 ```
@@ -29,10 +29,10 @@ Your goal is to find loopholes, undefined boundary conditions, and potential per
 - **Rule of Single Question**: **You MUST only ask one question at a time**. Listing a long questionnaire with 5 questions is STRICTLY PROHIBITED.
 - **Tree Parsing**: Go deep down every branch of the decision tree. Only move to the next blind spot after resolving the current one.
 - **Provide Your Insight**: When asking a question, attach your professional insight.
-- **Real-time Glossary & Spec Handoff**: As domain terms and blind spots resolve, update `CONTEXT.md` (glossary) inline. Once consensus is complete, recommend explicit `/to-spec`. Do not auto-run `to-spec` or `ticket-split`; publication remains behind their user-approval gates.
+- **Real-time Glossary & Spec Handoff**: As domain terms and blind spots resolve, update `CONTEXT.md` (glossary) inline. Once consensus is complete, recommend explicit `/spec-write`. Do not auto-run `spec-write` or `ticket-split`; publication remains behind their user-approval gates.
 
 ## 3. Exit Conditions and Handoff
 
 - Continue until you and the user reach a **"Shared Understanding with no suspense"**, and all branches of the decision tree are parsed and resolved.
-- **Specification suggestion (`/to-spec`)**: Once grilling concludes and all branches resolve, recommend explicit `/to-spec`. Only that explicit invocation may enter `to-spec/SKILL.md` and its preview/publication flow.
+- **Specification suggestion (`/spec-write`)**: Once grilling concludes and all branches resolve, recommend explicit `/spec-write`. Only that explicit invocation may enter `spec-write/SKILL.md` and its preview/publication flow.
 - **Execution suggestion**: Suggest `/ticket-split`, `team-run`, or `tdd` as appropriate; do not auto-invoke explicit-only skills.

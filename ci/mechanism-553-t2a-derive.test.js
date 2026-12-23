@@ -15,8 +15,8 @@ const ROOT = path.resolve(__dirname, '..');
 const FIXTURE = path.join(__dirname, 'fixtures', '553-t2a', 'body-edit');
 const CONFIG_REL = '.agents/harness-everything/project-docs.json';
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts') },
-  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts') }
+  { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'spec-write', 'scripts') },
+  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'spec-write', 'scripts') }
 ];
 const EXPECTED_MUSTS = [
   { id: 'doc-change:doc-lint', capability: 'doc-lint', strength: 'MUST', applicability: 'applicable', scope: { paths: ['docs/a.md'] }, acceptance: 'Run document lifecycle lint for every changed governed document.' },

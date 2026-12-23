@@ -1,6 +1,6 @@
 # Shared Writing Craft (D6.7)
 
-Shared by the doc-producing skills (`to-spec`, `ticket-split`, `repo-docs-write`, `plan-docs-challenge`) and by the editorial doc check. Read this before drafting a governed or shared Markdown document.
+Shared by the doc-producing skills (`spec-write`, `ticket-split`, `repo-docs-write`, `plan-docs-challenge`) and by the editorial doc check. Read this before drafting a governed or shared Markdown document.
 
 Attribution: ideas adapted from mattpocock-skills and ECC (both MIT-licensed). The wording here is original; no code is imported.
 

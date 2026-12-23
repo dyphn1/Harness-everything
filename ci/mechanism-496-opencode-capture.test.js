@@ -11,7 +11,7 @@ const { createV2Driver } = require('./lib/opencode-v2-driver');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'opencode-plugin', 'index.mjs');
-const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const ERRORS_SYNC = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const ERRORS_LOCAL = path.join(ROOT, 'scripts', 'experience-draft-manage.js');
 const LEDGER = path.join(ROOT, '.agents', 'harness-everything', 'errors');
 const E3_FILE = fs.readdirSync(LEDGER).find(file => /^E-0003-[a-z0-9-]+\.md$/.test(file));

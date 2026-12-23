@@ -13,7 +13,7 @@ const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = 'plugins/harness-everything';
 const INPUTS = [
   'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js',
-  'scripts/installer.js', 'contract-integrity', '.claude-plugin/plugin.json',
+  'scripts/harness-install.js', 'contract-integrity', '.claude-plugin/plugin.json',
   'package.json', 'AGENTS.md',
   ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json',
     'hooks.json', 'hooks/hooks.json'].map(file => `${PLUGIN}/${file}`),
@@ -47,7 +47,7 @@ function stage(output) {
         recursive: true, filter: file => !isPackagingNoise(path.basename(file)),
       });
     }
-    execFileSync(process.execPath, [path.join(ROOT, 'scripts/sync-openai-plugin.js'), '--root', scratch], { stdio: 'inherit' });
+    execFileSync(process.execPath, [path.join(ROOT, 'scripts/host-plugin-generate.js'), '--root', scratch], { stdio: 'inherit' });
     assertRegularTree(path.join(scratch, PLUGIN), { label: full => path.relative(scratch, full).replace(/\\/g, '/') });
     assertCompleteHostPackage(path.join(scratch, PLUGIN));
     fs.mkdirSync(destination);

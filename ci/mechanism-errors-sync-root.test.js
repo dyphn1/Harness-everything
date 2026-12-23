@@ -7,10 +7,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { render } = require('../scripts/errors-sync');
+const { render } = require('../scripts/experience-index-sync');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCRIPT = path.join(ROOT, 'scripts', 'errors-sync.js');
+const SCRIPT = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const HARNESS_INDEX = path.join(ROOT, '.agents', 'harness-everything', 'errors', 'index.jsonl');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'errors sync root '));
 const targetRoot = path.join(temp, 'target repo');
@@ -73,8 +73,8 @@ function assertInvalidMatch(label, match) {
   fs.writeFileSync(path.join(dir, record), recordWithMatch(match));
 
   const result = invoke(['--root', root]);
-  assert.notEqual(result.status, 0, `${label}: errors:sync rejects malformed match data`);
-  assert.ok(result.stderr.includes(record), `${label}: errors:sync names the malformed record: ${result.stderr}`);
+  assert.notEqual(result.status, 0, `${label}: experience:index rejects malformed match data`);
+  assert.ok(result.stderr.includes(record), `${label}: experience:index names the malformed record: ${result.stderr}`);
   assert.equal(fs.existsSync(path.join(dir, 'index.jsonl')), false, `${label}: malformed data does not publish an index`);
 }
 
@@ -175,7 +175,7 @@ try {
   assert.match(crlfStale.stderr, /is stale/, 'a stale CRLF index is reported as stale');
 
   // #690: every run says how many records have no match block and so are never injected.
-  const triggerless = /1 of 1 ledger record has no match block, so ledger-lesson will never inject it\./;
+  const triggerless = /1 of 1 ledger record has no match block, so experience-deliver will never inject it\./;
   const triggerlessControl = seedLedger('triggerless summary control');
   const triggerlessWrite = invoke(['--root', triggerlessControl.root]);
   assert.equal(triggerlessWrite.status, 0, `write succeeds with a triggerless record: ${triggerlessWrite.stderr}`);
@@ -220,7 +220,7 @@ try {
   fs.writeFileSync(targetIndex, expectedIndex);
 
   const isolatedDefault = seedLedger('isolated default repo');
-  const isolatedScript = path.join(isolatedDefault.root, 'scripts', 'errors-sync.js');
+  const isolatedScript = path.join(isolatedDefault.root, 'scripts', 'experience-index-sync.js');
   fs.mkdirSync(path.dirname(isolatedScript), { recursive: true });
   fs.copyFileSync(SCRIPT, isolatedScript);
   const isolatedInvoke = args => invokeScript(isolatedScript, args, isolatedDefault.root, {

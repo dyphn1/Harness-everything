@@ -4,7 +4,7 @@
 // #325 Phase 3b S3 RED suite: advisory provider suggestions (pure suggestDocProviders).
 //
 // Every assertion runs against both legs: the documentation-owned source module and the packaged
-// plugins/harness-everything/skills/to-spec/scripts/doc-providers.js (pending coordinator regeneration). A missing or unloadable module is reported
+// plugins/harness-everything/skills/spec-write/scripts/doc-providers.js (pending coordinator regeneration). A missing or unloadable module is reported
 // per assertion and per leg as a module-missing (or module-load) reason; the harness itself does not crash. Byte parity
 // between the two copies is one assertion over both files. Expected outputs are hand-derived from the S3 spec in
 // docs/doc-workflow-reconciliation.md and from reconciliation-prep/provider-contract.json, never from an implementation.
@@ -27,13 +27,13 @@ const MODULE = 'doc-providers.js';
 const LEGS = [
   {
     name: 'source',
-    dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts'),
-    obligationsDir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts')
+    dir: path.join(ROOT, 'skills', 'documentation', 'spec-write', 'scripts'),
+    obligationsDir: path.join(ROOT, 'skills', 'documentation', 'spec-write', 'scripts')
   },
   {
     name: 'packaged',
-    dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts'),
-    obligationsDir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')
+    dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'spec-write', 'scripts'),
+    obligationsDir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'spec-write', 'scripts')
   }
 ];
 const INVALID = 'invalid-input';

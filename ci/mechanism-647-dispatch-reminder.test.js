@@ -55,7 +55,7 @@ function fixtureWorkspace(name) {
   const ledger = path.join(workspace, '.agents/harness-everything/errors');
   fs.mkdirSync(ledger, { recursive: true });
   fs.copyFileSync(path.join(ROOT, '.agents/harness-everything/errors', E3_FILE), path.join(ledger, E3_FILE));
-  const synced = spawnSync(process.execPath, [path.join(ROOT, 'scripts/errors-sync.js'), '--root', workspace], {
+  const synced = spawnSync(process.execPath, [path.join(ROOT, 'scripts/experience-index-sync.js'), '--root', workspace], {
     cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: FIXTURE_STATE_HOME }
   });
   assert.equal(synced.status, 0, synced.stderr || synced.stdout);

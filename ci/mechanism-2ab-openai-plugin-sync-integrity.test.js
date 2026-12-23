@@ -45,13 +45,13 @@ try {
 
   const pluginRoot = path.join(copyRoot, 'plugins', 'harness-everything');
   const before = treeDigest(pluginRoot);
-  const run = spawnSync(process.execPath, [path.join(copyRoot, 'scripts', 'sync-openai-plugin.js')], {
+  const run = spawnSync(process.execPath, [path.join(copyRoot, 'scripts', 'host-plugin-generate.js')], {
     cwd: copyRoot,
     encoding: 'utf8',
   });
   assert.strictEqual(run.status, 0, `plugin:sync equivalent failed:\n${run.stdout}\n${run.stderr}`);
   const after = treeDigest(pluginRoot);
-  assert.strictEqual(after, before, 'sync-openai-plugin.js must be idempotent against the committed plugin package');
+  assert.strictEqual(after, before, 'host-plugin-generate.js must be idempotent against the committed plugin package');
 
   const hooks = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'hooks', 'hooks.json'), 'utf8'));
   const referenced = new Set();

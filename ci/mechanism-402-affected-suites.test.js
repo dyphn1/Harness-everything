@@ -3,7 +3,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { selectAffectedSuites } = require('../scripts/affected-suites');
+const { selectAffectedSuites } = require('../scripts/suite-select');
 
 const helperRows = [
   'ci/mechanism-590-skill-root.test.js',
@@ -25,24 +25,24 @@ const helperPaths = [
   'plugins/harness-everything/skills/team-run/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/skill-find/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/harness-everything/scripts/lib/skill-root.js',
-  'plugins/harness-everything/skills/multi-agent-workspace/scripts/lib/skill-root.js',
+  'plugins/harness-everything/skills/agent-workspace-scaffold/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/security-review/scripts/lib/skill-root.js',
-  'plugins/harness-everything/skills/self-evolve/scripts/lib/skill-root.js',
-  'plugins/harness-everything/skills/to-spec/scripts/lib/skill-root.js',
+  'plugins/harness-everything/skills/experience-review/scripts/lib/skill-root.js',
+  'plugins/harness-everything/skills/spec-write/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/change-verify/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/workflow/team-run/scripts/lib/skill-root.js',
   'plugins/harness-everything/skills/workflow/harness-everything/scripts/lib/skill-root.js',
-  'plugins/harness-everything/skills/workflow/multi-agent-workspace/scripts/lib/skill-root.js',
-  'skills/documentation/to-spec/scripts/lib/skill-root.js',
+  'plugins/harness-everything/skills/workflow/agent-workspace-scaffold/scripts/lib/skill-root.js',
+  'skills/documentation/spec-write/scripts/lib/skill-root.js',
   'skills/learning/experience-bootstrap/scripts/lib/skill-root.js',
-  'skills/learning/self-evolve/scripts/lib/skill-root.js',
+  'skills/learning/experience-review/scripts/lib/skill-root.js',
   'skills/skill-authoring/skill-find/scripts/lib/skill-root.js',
   'skills/verification/agent-evaluate/scripts/lib/skill-root.js',
   'skills/verification/security-review/scripts/lib/skill-root.js',
   'skills/verification/change-verify/scripts/lib/skill-root.js',
   'skills/workflow/team-run/scripts/lib/skill-root.js',
   'skills/workflow/harness-everything/scripts/lib/skill-root.js',
-  'skills/workflow/multi-agent-workspace/scripts/lib/skill-root.js',
+  'skills/workflow/agent-workspace-scaffold/scripts/lib/skill-root.js',
 ];
 const resolverPaths = [
   'hooks/scripts/lib/binding-resolver.js',
@@ -68,7 +68,7 @@ for (const alias of resolverPaths.slice(1)) {
 const allPaths = helperPaths.concat(resolverPaths);
 const union = expectedResolvers;
 assert.deepStrictEqual(
-  Object.keys(require('../scripts/affected-suites').AFFECTED_SUITE_MAP).sort(),
+  Object.keys(require('../scripts/suite-select').AFFECTED_SUITE_MAP).sort(),
   allPaths.slice().sort(),
   'the finite alias map exactly matches the tracked resolver/helper inventory',
 );

@@ -13,12 +13,12 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const LEGS = [
-  { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts') },
-  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts') },
+  { name: 'source', dir: path.join(ROOT, 'skills', 'documentation', 'spec-write', 'scripts') },
+  { name: 'packaged', dir: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'spec-write', 'scripts') },
 ];
-if (LEGS[0].dir !== path.join(ROOT, 'skills', 'documentation', 'to-spec', 'scripts')
-  || LEGS[1].dir !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts')) {
-  throw new Error('PR-A conflict-check legs must target the to-spec source and package');
+if (LEGS[0].dir !== path.join(ROOT, 'skills', 'documentation', 'spec-write', 'scripts')
+  || LEGS[1].dir !== path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'spec-write', 'scripts')) {
+  throw new Error('PR-A conflict-check legs must target the spec-write source and package');
 }
 const CONFIG = '.agents/harness-everything/project-docs.json';
 const CONFIG_TEXT = JSON.stringify({

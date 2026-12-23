@@ -26,7 +26,7 @@ flowchart TD
     WriteFallback --> CheckMore
 
     CheckMore -- Unresolved Branches Remain --> Frontier
-    CheckMore -- All Branches Resolved --> ToSpec[6. Recommend explicit /to-spec handoff]
+    CheckMore -- All Branches Resolved --> ToSpec[6. Recommend explicit /spec-write handoff]
 
     ToSpec --> Execution[7. Suggest /ticket-split / team-run / tdd via harness-everything]
 ```
@@ -44,7 +44,7 @@ If a question can be answered by exploring the codebase, explore the codebase in
 Inspect the workspace and resolve document locations dynamically:
 
 1. **Monorepo / Multi-Context**: If `CONTEXT-MAP.md` exists at the root, follow its context-specific mapping.
-2. **Project Configured / Inferred Location**: Run `node "to-spec/scripts/check-project-docs.js" check` or inspect if `docs/adr/` or `docs/` exists in the workspace.
+2. **Project Configured / Inferred Location**: Run `node "spec-write/scripts/check-project-docs.js" check` or inspect if `docs/adr/` or `docs/` exists in the workspace.
 3. **Committable fallback**: If no documentation directory exists, use the shared resolver's `docs/adr/`, `docs/domain/`, and `docs/architecture/` paths, creating them lazily. Do not write ADRs under ignored platform homes.
 
 ```
@@ -99,5 +99,5 @@ If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](
 
 1. **Pre-flight**: If the core proposal is highly vague or its technical robustness (SRE, security, locks, concurrency, fail-safes) is unverified, recommend the user run `plan-challenge` first. Do not attempt to align a glossary for a broken or unstable design.
 2. **Transition**: Once technical issues are hardened in `plan-challenge`, transition here to solidify domain terms and record architectural choices.
-3. **Downstream Specification Suggestion**: Once alignment is complete, recommend explicit `/to-spec`. Do not auto-run `to-spec` or `ticket-split`; their approval gates remain authoritative.
+3. **Downstream Specification Suggestion**: Once alignment is complete, recommend explicit `/spec-write`. Do not auto-run `spec-write` or `ticket-split`; their approval gates remain authoritative.
 4. **Execution Suggestion**: Suggest `/ticket-split`, `team-run`, or `tdd` through `harness-everything` as appropriate.

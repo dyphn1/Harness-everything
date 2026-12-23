@@ -20,14 +20,14 @@ const IDENTITY = {
   GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
 };
 const INPUTS = [
-  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/installer.js',
-  'scripts/host-plugin-stage.js', 'scripts/sync-openai-plugin.js', 'scripts/host-plugin-publish.js',
+  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/harness-install.js',
+  'scripts/host-plugin-stage.js', 'scripts/host-plugin-generate.js', 'scripts/host-plugin-publish.js',
   'scripts/codex-hooks-manage.js', 'contract-integrity', '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md',
   '.agents/plugins/marketplace.json', '.gitignore',
   // The tracked part of the package (see ci/host-distribution-tracked-boundary.test.js).
   ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json', 'hooks.json', 'hooks/hooks.json',
-    'skills/to-spec/scripts/doc-check.js', 'skills/to-spec/scripts/doc-lifecycle.js',
-    'skills/to-spec/scripts/project-docs-resolver.js']
+    'skills/spec-write/scripts/doc-check.js', 'skills/spec-write/scripts/doc-lifecycle.js',
+    'skills/spec-write/scripts/project-docs-resolver.js']
     .map(file => `plugins/harness-everything/${file}`),
 ];
 const VERSIONED = ['package.json', '.claude-plugin/plugin.json',
@@ -118,7 +118,7 @@ try {
 
   // Codex compatibility hooks from a clean checkout: the untracked generated
   // package counts as released only while it equals a fresh staging.
-  run(process.execPath, [path.join(repo, 'scripts', 'sync-openai-plugin.js')]);
+  run(process.execPath, [path.join(repo, 'scripts', 'host-plugin-generate.js')]);
   assert.strictEqual(git(repo, 'status', '--porcelain', '--untracked-files=all'), '', 'plugin:sync must leave a clean checkout');
   const compatScript = path.join(repo, 'scripts', 'codex-hooks-manage.js');
   const installed = JSON.parse(run(process.execPath, [compatScript, 'install', '--codex-home', path.join(work, 'codex-home')]));
@@ -127,7 +127,7 @@ try {
   const stale = spawnSync(process.execPath, [compatScript, 'install', '--codex-home', path.join(work, 'codex-home-stale')], { encoding: 'utf8' });
   assert.notStrictEqual(stale.status, 0, 'a stale generated package must be refused');
   assert.match(stale.stderr, /stale generated host package/);
-  run(process.execPath, [path.join(repo, 'scripts', 'sync-openai-plugin.js')]);
+  run(process.execPath, [path.join(repo, 'scripts', 'host-plugin-generate.js')]);
 
   const rerun = publish(repo, '--push');
   assert.strictEqual(rerun.status, 'up-to-date', 'an unchanged release must not create a new commit');

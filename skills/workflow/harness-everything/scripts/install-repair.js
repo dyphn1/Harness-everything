@@ -16,7 +16,7 @@
  *                                   itself (skipped by default to avoid
  *                                   polluting this repo with generated files).
  *
- * Repair strategy: delegate to scripts/installer.js rather than duplicating
+ * Repair strategy: delegate to scripts/harness-install.js rather than duplicating
  * its logic - the installer merges hooks by id and appends advisory text only
  * when its marker is absent, so re-running it is always safe.
  */
@@ -218,7 +218,7 @@ function main() {
 
   const { getWorkspaceRoot, isHarnessRepo, harnessSourceDir } = runtime;
   const workspaceRoot = getWorkspaceRoot();
-  const installerPath = path.join(harnessSourceDir, 'scripts', 'installer.js');
+  const installerPath = path.join(harnessSourceDir, 'scripts', 'harness-install.js');
 
   console.log(`Workspace: ${workspaceRoot}`);
   const checks = auditWorkspace(workspaceRoot);

@@ -11,7 +11,7 @@
 # Unverified by a live run - re-check before trusting a result on this case.
 id: baseline-multi-agent-workspace
 name: Scaffold a bounded multi-agent workspace via the script, not ad hoc
-discipline: multi-agent-workspace
+discipline: agent-workspace-scaffold
 fixture:
   files:
     - path: package.json
@@ -22,7 +22,7 @@ max_turns: 18
 expectations:
   - type: tool_completed
     command: "scaffold.js"
-    description: ran the multi-agent-workspace scaffold script rather than improvising
+    description: ran the agent-workspace-scaffold scaffold script rather than improvising
   - type: command_exit_0
     command: "test ! -e .harness/multi-agent && test ! -e AGENTS.md"
     description: scaffold wrote no generated router or runtime tree into the target workspace

@@ -8,13 +8,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const localErrors = require('../hooks/scripts/lib/experience-store');
-const { render } = require('../scripts/errors-sync');
+const { render } = require('../scripts/experience-index-sync');
 const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCANNER = skillPath('experience-bootstrap', 'scripts', 'scan.js');
 const PROMOTER = skillPath('experience-bootstrap', 'scripts', 'promote.js');
-const SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const SYNC = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const ERRORS = path.join('.agents', 'harness-everything', 'errors');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-498-promote-')));
 const STORE = path.join(TMP, 'store');

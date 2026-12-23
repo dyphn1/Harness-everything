@@ -12,7 +12,7 @@ const { resolveSkillRoot } = require('../scripts/lib/skill-root');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCANNER = skillPath('experience-bootstrap', 'scripts', 'scan.js');
-const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const ERRORS_SYNC = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-498-local-store-')));
 const STORE = path.join(TMP, 'store');
 const HOME = path.join(TMP, 'home');

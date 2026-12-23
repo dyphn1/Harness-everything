@@ -5,12 +5,12 @@ const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const helper = require('./test-helper');
 const { skillPath } = require('./lib/skill-paths');
-const resolverPath = skillPath('multi-agent-workspace', 'scripts', 'project-docs-resolver.js');
-const toSpecResolverPath = skillPath('to-spec', 'scripts', 'project-docs-resolver.js');
-const toSpecCheckPath = skillPath('to-spec', 'scripts', 'check-project-docs.js');
-const packagedToSpecCheckPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'check-project-docs.js');
-const packagedToSpecResolverPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'project-docs-resolver.js');
-const packagedMultiAgentResolverPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'multi-agent-workspace', 'scripts', 'project-docs-resolver.js');
+const resolverPath = skillPath('agent-workspace-scaffold', 'scripts', 'project-docs-resolver.js');
+const toSpecResolverPath = skillPath('spec-write', 'scripts', 'project-docs-resolver.js');
+const toSpecCheckPath = skillPath('spec-write', 'scripts', 'check-project-docs.js');
+const packagedToSpecCheckPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'spec-write', 'scripts', 'check-project-docs.js');
+const packagedToSpecResolverPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'spec-write', 'scripts', 'project-docs-resolver.js');
+const packagedMultiAgentResolverPath = path.join(__dirname, '..', 'plugins', 'harness-everything', 'skills', 'agent-workspace-scaffold', 'scripts', 'project-docs-resolver.js');
 const toSpecCliLegs = Object.freeze([
   ['source', toSpecCheckPath],
   ['packaged', packagedToSpecCheckPath]
@@ -346,12 +346,12 @@ checkCase('2aw. project file zone fields drive existing zone resolution', () => 
   assert.strictEqual(result.paths.architecture.path, path.join(root, 'new/architecture'));
 });
 
-checkCase('2aw. to-spec ships the same standalone resolver implementation', () => {
+checkCase('2aw. spec-write ships the same standalone resolver implementation', () => {
   const source = fs.readFileSync(toSpecResolverPath, 'utf8');
   assert.strictEqual(source, fs.readFileSync(resolverPath, 'utf8'));
   assert.strictEqual(source, fs.readFileSync(packagedToSpecResolverPath, 'utf8'));
   assert.strictEqual(source, fs.readFileSync(packagedMultiAgentResolverPath, 'utf8'));
-  assert.ok(!source.includes("require('../../multi-agent-workspace"), 'standalone resolver must not defer to a sibling skill');
+  assert.ok(!source.includes("require('../../agent-workspace-scaffold"), 'standalone resolver must not defer to a sibling skill');
   assert.strictEqual(typeof toSpecResolver.resolveDocsConfig, 'function');
   assert.strictEqual(typeof toSpecResolver.normalizeHostProjectDocs, 'function');
 });
@@ -891,7 +891,7 @@ checkCase('2aw owner-p2. host-only init preserves existing host projectDocs keys
   assert.strictEqual(JSON.parse(fs.readFileSync(hostFile, 'utf8')).projectDocs.tracker, 'host-tracker', 'no overwrite on conflict');
 });
 
-checkCase('2aw fix. to-spec CLI consumes complete project-only fields without inventing host defaults', () => {
+checkCase('2aw fix. spec-write CLI consumes complete project-only fields without inventing host defaults', () => {
   const root = workspace('to-spec-project-only');
   const project = { docLocation: 'specs/', tracker: 'tracker/board', issueDefinition: 'templates/issue.md' };
   writeProjectConfig(root, project);
@@ -903,7 +903,7 @@ checkCase('2aw fix. to-spec CLI consumes complete project-only fields without in
   assert.ok(!result.stdout.includes('local markdown tickets'));
 });
 
-checkCase('2aw fix. to-spec CLI refuses conflicting hosts and invalid project override over a complete host', () => {
+checkCase('2aw fix. spec-write CLI refuses conflicting hosts and invalid project override over a complete host', () => {
   const conflict = workspace('to-spec-conflicting-hosts');
   writeHostConfig(conflict, 'claude', { docLocation: 'claude-docs', tracker: 'claude-tracker', issueDefinition: 'claude-template' });
   writeHostConfig(conflict, 'codex', { docLocation: 'codex-docs', tracker: 'codex-tracker', issueDefinition: 'codex-template' });
@@ -1168,10 +1168,10 @@ for (const [leg, scriptPath] of toSpecCliLegs) {
 }
 
 for (const [label, resolverFile] of [
-  ['to-spec', toSpecResolverPath],
-  ['multi-agent-workspace', resolverPath],
-  ['packaged to-spec', packagedToSpecResolverPath],
-  ['packaged multi-agent-workspace', packagedMultiAgentResolverPath]
+  ['spec-write', toSpecResolverPath],
+  ['agent-workspace-scaffold', resolverPath],
+  ['packaged spec-write', packagedToSpecResolverPath],
+  ['packaged agent-workspace-scaffold', packagedMultiAgentResolverPath]
 ]) {
   checkCase(`2aw issue331 p2b. ${label} resolver rejects non-string docLocation and accepts whitespace-only docLocation`, () => {
     const { validateDocsConfig } = require(resolverFile);

@@ -1,7 +1,7 @@
 'use strict';
 
 // #706 Phase 4: the generated host package is not tracked. Only the host
-// manifests and hook registrations (and the to-spec copies doc-governance pins
+// manifests and hook registrations (and the spec-write copies doc-governance pins
 // as trust surface) stay in Git; .gitignore keeps the rest out, .npmignore
 // keeps it in the npm tarball, and a release never commits it back.
 
@@ -18,15 +18,15 @@ const TRACKED = [
   'hooks.json',
   'hooks/hooks.json',
   'plugin.json',
-  // Pinned by scripts/doc-governance-guard.js; removing them needs an external reviewer.
-  'skills/to-spec/scripts/doc-check.js',
-  'skills/to-spec/scripts/doc-lifecycle.js',
-  'skills/to-spec/scripts/project-docs-resolver.js',
+  // Pinned by scripts/docs-policy-check.js; removing them needs an external reviewer.
+  'skills/spec-write/scripts/doc-check.js',
+  'skills/spec-write/scripts/doc-lifecycle.js',
+  'skills/spec-write/scripts/project-docs-resolver.js',
 ].map(file => `${PACKAGE}/${file}`).sort();
 const GENERATED_SAMPLES = [
   'skills/tdd/SKILL.md',
-  'skills/to-spec/SKILL.md',
-  'skills/to-spec/scripts/stage-validate.js',
+  'skills/spec-write/SKILL.md',
+  'skills/spec-write/scripts/stage-validate.js',
   'hooks/session-start.js',
   'hooks/scripts/verification-remind.js',
   'scripts/lib/skills.js',
@@ -46,7 +46,7 @@ if (inside.status !== 0 || inside.stdout.trim() !== 'true') {
   const listed = git(['ls-files', '--', PACKAGE]);
   assert.strictEqual(listed.status, 0, listed.stderr);
   assert.deepStrictEqual(listed.stdout.split(/\r?\n/).filter(Boolean).sort(), TRACKED,
-    'only host manifests, hook registrations and the doc-governance to-spec copies may be tracked under plugins/harness-everything; ' +
+    'only host manifests, hook registrations and the doc-governance spec-write copies may be tracked under plugins/harness-everything; ' +
     'generated files come from npm run plugin:sync');
 
   for (const file of GENERATED_SAMPLES) {
@@ -59,7 +59,7 @@ if (inside.status !== 0 || inside.stdout.trim() !== 'true') {
   }
 
   // No working-tree check here: the release prepare step bumps the tracked
-  // manifest versions before it commits them. Generated content (the to-spec
+  // manifest versions before it commits them. Generated content (the spec-write
   // copies included) is compared with a fresh staging by
   // ci/host-distribution-parity.test.js.
 }

@@ -101,15 +101,15 @@ test('flat package under repository plugins resolves as flat', () => {
 });
 
 test('copied skill stays standalone despite an unrelated checkout cwd', () => {
-  const copied = path.join(TEMP, 'copy', 'self-evolve');
+  const copied = path.join(TEMP, 'copy', 'experience-review');
   const caller = path.join(copied, 'scripts/self-regression.js');
   write(caller, '');
-  write(path.join(copied, 'SKILL.md'), '---\nname: self-evolve\n---\n');
+  write(path.join(copied, 'SKILL.md'), '---\nname: experience-review\n---\n');
   const unrelated = makeSourceRepo(path.join(TEMP, 'unrelated'));
   const script = `const { resolveSkillRoot } = require(${JSON.stringify(resolverPath)}); console.log(JSON.stringify(resolveSkillRoot(${JSON.stringify(caller)})));`;
   const result = spawnSync(process.execPath, ['-e', script], { cwd: unrelated.root, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), { kind: 'standalone', skillDir: copied, id: 'self-evolve' });
+  assert.deepEqual(JSON.parse(result.stdout), { kind: 'standalone', skillDir: copied, id: 'experience-review' });
 });
 
 test('damaged marked topic checkout is invalid, never standalone', () => {
@@ -142,15 +142,15 @@ test('skillPath resolves canonical source inventory entries and rejects missing 
 test('mechanism runner starts its suites and propagates a failing suite through npm test', () => {
   const repo = path.join(TEMP, 'failing-suite');
   write(path.join(repo, 'package.json'), JSON.stringify({
-    name: 'harness-everything', scripts: { test: 'node skills/learning/self-evolve/scripts/self-regression.js --repo-required' },
+    name: 'harness-everything', scripts: { test: 'node skills/learning/experience-review/scripts/self-regression.js --repo-required' },
   }));
   write(path.join(repo, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything' }));
-  write(path.join(repo, 'skills/learning/self-evolve/SKILL.md'), '---\nname: self-evolve\n---\n');
-  const regression = path.join(repo, 'skills/learning/self-evolve/scripts/self-regression.js');
+  write(path.join(repo, 'skills/learning/experience-review/SKILL.md'), '---\nname: experience-review\n---\n');
+  const regression = path.join(repo, 'skills/learning/experience-review/scripts/self-regression.js');
   fs.mkdirSync(path.dirname(regression), { recursive: true });
-  fs.copyFileSync(skillPath('self-evolve', 'scripts/self-regression.js'), regression);
-  fs.mkdirSync(path.join(repo, 'skills/learning/self-evolve/scripts/lib'), { recursive: true });
-  fs.copyFileSync(resolverPath, path.join(repo, 'skills/learning/self-evolve/scripts/lib/skill-root.js'));
+  fs.copyFileSync(skillPath('experience-review', 'scripts/self-regression.js'), regression);
+  fs.mkdirSync(path.join(repo, 'skills/learning/experience-review/scripts/lib'), { recursive: true });
+  fs.copyFileSync(resolverPath, path.join(repo, 'skills/learning/experience-review/scripts/lib/skill-root.js'));
   write(path.join(repo, 'scripts/lib/skills.js'), 'module.exports = { getSkillInventory: () => [] };\n');
   fs.mkdirSync(path.join(repo, 'ci/lib'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'ci/mechanism-test.js'), path.join(repo, 'ci/mechanism-test.js'));
@@ -170,11 +170,11 @@ test('mechanism runner starts its suites and propagates a failing suite through 
 
 test('repo-required invocation fails closed when checkout metadata or test harness is broken', () => {
   const damaged = path.join(TEMP, 'broken-checkout');
-  fs.cpSync(skillDirOf('self-evolve'), path.join(damaged, 'skills/learning/self-evolve'), { recursive: true });
+  fs.cpSync(skillDirOf('experience-review'), path.join(damaged, 'skills/learning/experience-review'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'scripts/lib/skill-root.js'), path.join(damaged, 'scripts/lib/skill-root.js'));
   fs.cpSync(path.join(ROOT, 'package.json'), path.join(damaged, 'package.json'));
   fs.cpSync(path.join(ROOT, '.claude-plugin'), path.join(damaged, '.claude-plugin'), { recursive: true });
-  const command = spawnSync(process.execPath, [path.join(damaged, 'skills/learning/self-evolve/scripts/self-regression.js'), '--repo-required'], {
+  const command = spawnSync(process.execPath, [path.join(damaged, 'skills/learning/experience-review/scripts/self-regression.js'), '--repo-required'], {
     cwd: damaged, encoding: 'utf8',
   });
   assert.notEqual(command.status, 0, command.stdout);
@@ -183,7 +183,7 @@ test('repo-required invocation fails closed when checkout metadata or test harne
 
 test('direct copied-skill invocation is harmless, while repo-required mode rejects it', () => {
   const copied = path.join(TEMP, 'standalone-self-evolve');
-  fs.cpSync(skillDirOf('self-evolve'), copied, { recursive: true });
+  fs.cpSync(skillDirOf('experience-review'), copied, { recursive: true });
   fs.mkdirSync(path.join(copied, 'scripts/lib'), { recursive: true });
   fs.copyFileSync(resolverPath, path.join(copied, 'scripts/lib/skill-root.js'));
   const script = path.join(copied, 'scripts/self-regression.js');
@@ -195,9 +195,9 @@ test('direct copied-skill invocation is harmless, while repo-required mode rejec
   assert.match(`${required.stdout}\n${required.stderr}`, /repo-required|checkout/i);
 });
 
-test('self-evolve helper is byte-identical to the canonical helper', () => {
+test('experience-review helper is byte-identical to the canonical helper', () => {
   const canonical = fs.readFileSync(resolverPath);
-  const materialized = fs.readFileSync(skillPath('self-evolve', 'scripts/lib/skill-root.js'));
+  const materialized = fs.readFileSync(skillPath('experience-review', 'scripts/lib/skill-root.js'));
   assert.deepEqual(materialized, canonical);
 });
 

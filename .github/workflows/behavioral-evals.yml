@@ -17,9 +17,9 @@ jobs:
         run: node behavioral-evals/run.js validate
       # #706: plugins/harness-everything is generated, not tracked.
       - name: Generate host plugin package
-        run: node scripts/sync-openai-plugin.js
+        run: node scripts/host-plugin-generate.js
       - name: Install Harness for eval
-        run: node scripts/installer.js install --force
+        run: node scripts/harness-install.js install --force
       - name: Run behavioral evals
         run: |
           # Run evals if claude CLI is available; skip gracefully otherwise

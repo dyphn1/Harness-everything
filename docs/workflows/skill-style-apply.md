@@ -38,7 +38,7 @@ graph LR
 ```mermaid
 graph LR
   StyleSkill2["skill-style-apply / SKILL.md"] -->|For intent interviews, drafting, prompt tests| CreatorSkill["skill-write / SKILL.md"]
-  DynRoute["Routing rules for dynamically generated mid-session skills"] -->|Owned by| SelfEvolve["self-evolve"]
+  DynRoute["Routing rules for dynamically generated mid-session skills"] -->|Owned by| SelfEvolve["experience-review"]
   NonHarness["Non-Harness skill formats outside harness-everything"] -->|Out of scope| NotStyle["Not skill-style-apply"]
 ```
 
@@ -55,5 +55,5 @@ An author drafts a new `backup-restore` SKILL.md and runs a style pass. They tig
 - [ ] Tone, formatting, and progressive disclosure standardized per `skill-style-apply/references/style-guide.md`
 - [ ] State mutations are none — treated as a writing and review standard only
 - [ ] Intent interviews, drafting, and prompt tests routed to `skill-write/SKILL.md`, not handled here
-- [ ] Routing rules for dynamically generated mid-session skills left to `self-evolve`
+- [ ] Routing rules for dynamically generated mid-session skills left to `experience-review`
 - [ ] Not applied to non-Harness skill formats outside `harness-everything`

@@ -4,7 +4,7 @@
 /**
  * Synchronize the native Harness Everything plugin on Claude Code and Codex.
  *
- * This is deliberately separate from installer.js: installer.js manages the
+ * This is deliberately separate from harness-install.js: harness-install.js manages the
  * portable skills layout, while this command talks to each host's native
  * marketplace/plugin CLI. The installed-state branch is intentionally
  * explicit: an existing plugin is updated, never silently re-added.

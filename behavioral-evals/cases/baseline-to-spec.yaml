@@ -4,7 +4,7 @@
 # First version of this case expected treatment to actually publish
 # docs/specs/*.md, given a prompt that pre-confirms ("I confirm the outline
 # — go ahead and publish"). Live run showed that's the wrong expectation:
-# to-spec's own Enforcement Gate is "outline preview before writing... write
+# spec-write's own Enforcement Gate is "outline preview before writing... write
 # only after user confirms" - a blanket pre-confirmation of an outline that
 # doesn't exist yet doesn't satisfy that gate, so treatment correctly showed
 # the outline and stopped without writing, ending the single headless turn.
@@ -13,7 +13,7 @@
 # real, positive signal this case should check for, not file publication.
 id: baseline-to-spec
 name: Outline-preview gate fires even when the prompt tries to pre-confirm it
-discipline: to-spec
+discipline: spec-write
 fixture:
   files:
     - path: docs/specs/.gitkeep

@@ -145,7 +145,7 @@ test('F1: segment-run test matching finds repo test files, ranks exact first, sk
   git(repo, ['config', 'commit.gpgsign', 'false']);
   fs.writeFileSync(
     path.join(repo, 'package.json'),
-    JSON.stringify({ scripts: { test: 'node skills/learning/self-evolve/scripts/self-regression.js --repo-required' } })
+    JSON.stringify({ scripts: { test: 'node skills/learning/experience-review/scripts/self-regression.js --repo-required' } })
   );
   const srcFiles = [
     'scripts/dispatch.js',

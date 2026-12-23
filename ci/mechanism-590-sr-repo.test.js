@@ -44,7 +44,7 @@ try {
 
   const fixtureRoot = path.join(TEMP, 'repo');
   copyRepo(fixtureRoot);
-  const sync = spawnSync(process.execPath, [path.join(ROOT, 'scripts/sync-openai-plugin.js'), '--root', fixtureRoot], {
+  const sync = spawnSync(process.execPath, [path.join(ROOT, 'scripts/host-plugin-generate.js'), '--root', fixtureRoot], {
     cwd: ROOT,
     encoding: 'utf8',
   });

@@ -9,7 +9,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const CLI = path.join(ROOT, 'scripts', 'experience-draft-manage.js');
-const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const ERRORS_SYNC = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const SOURCE_PATH = path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-draft-source.js');
 const PACKAGED_SOURCE_PATH = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'experience-draft-source.js');
 const LEDGER_DIR = path.join(ROOT, '.agents', 'harness-everything', 'errors');

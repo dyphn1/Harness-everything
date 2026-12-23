@@ -106,7 +106,7 @@ try {
   // OpenCode is a separate runtime surface; its session/plugin startup must
   // not import or invoke the six-adapter installer/install-repair path implicitly.
   const opencode = fs.readFileSync(OPENCODE, 'utf8');
-  assert.doesNotMatch(opencode, /install-repair\.js|scripts[\\/]installer\.js/);
+  assert.doesNotMatch(opencode, /install-repair\.js|scripts[\\/]harness-install\.js/);
 
   console.log('Issue #213 verified: detection is read-only across six adapters, repair is explicit/idempotent, and OpenCode stays separate.');
 } finally {

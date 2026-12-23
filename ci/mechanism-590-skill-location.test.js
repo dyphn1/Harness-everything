@@ -314,9 +314,9 @@ test('cross-skill audit lookup resolves source and flat artifacts and reports a 
 });
 
 test('copied self-regression stays standalone with an unrelated checkout as cwd', () => {
-  const standalone = makeLayout('self-evolve-copy', 'standalone', 'self-evolve', 'scripts/self-regression.js');
-  fs.copyFileSync(path.join(REPO, 'skills/learning/self-evolve/SKILL.md'), path.join(standalone.skillDir, 'SKILL.md'));
-  fs.copyFileSync(path.join(REPO, 'skills/learning/self-evolve/scripts/self-regression.js'), standalone.entry);
+  const standalone = makeLayout('self-evolve-copy', 'standalone', 'experience-review', 'scripts/self-regression.js');
+  fs.copyFileSync(path.join(REPO, 'skills/learning/experience-review/SKILL.md'), path.join(standalone.skillDir, 'SKILL.md'));
+  fs.copyFileSync(path.join(REPO, 'skills/learning/experience-review/scripts/self-regression.js'), standalone.entry);
   fs.mkdirSync(path.dirname(path.join(standalone.skillDir, 'scripts/lib/skill-root.js')), { recursive: true });
   fs.copyFileSync(HELPER, path.join(standalone.skillDir, 'scripts/lib/skill-root.js'));
   const result = require('node:child_process').spawnSync(process.execPath, [standalone.entry], {
@@ -328,9 +328,9 @@ test('copied self-regression stays standalone with an unrelated checkout as cwd'
 });
 
 test('self-regression rejects a damaged checkout instead of downgrading to standalone', () => {
-  const damaged = makeLayout('damaged-self-evolve', 'source', 'self-evolve', 'scripts/self-regression.js');
-  fs.copyFileSync(path.join(REPO, 'skills/learning/self-evolve/SKILL.md'), path.join(damaged.skillDir, 'SKILL.md'));
-  fs.copyFileSync(path.join(REPO, 'skills/learning/self-evolve/scripts/self-regression.js'), damaged.entry);
+  const damaged = makeLayout('damaged-self-evolve', 'source', 'experience-review', 'scripts/self-regression.js');
+  fs.copyFileSync(path.join(REPO, 'skills/learning/experience-review/SKILL.md'), path.join(damaged.skillDir, 'SKILL.md'));
+  fs.copyFileSync(path.join(REPO, 'skills/learning/experience-review/scripts/self-regression.js'), damaged.entry);
   fs.mkdirSync(path.dirname(path.join(damaged.skillDir, 'scripts/lib/skill-root.js')), { recursive: true });
   fs.copyFileSync(HELPER, path.join(damaged.skillDir, 'scripts/lib/skill-root.js'));
   write(path.join(damaged.root, 'package.json'), JSON.stringify({ name: 'wrong-package' }));
@@ -345,11 +345,11 @@ test('self-regression rejects a damaged checkout instead of downgrading to stand
 test('plugin sync materializes byte-identical helpers into canonical and packaged skills', () => {
   const root = path.join(TEMP, 'sync-fixture');
   const families = {
-    'harness-everything': 'workflow', 'team-run': 'workflow', 'multi-agent-workspace': 'workflow',
-    'self-evolve': 'learning', 'experience-bootstrap': 'learning', 'skill-find': 'skill-authoring',
+    'harness-everything': 'workflow', 'team-run': 'workflow', 'agent-workspace-scaffold': 'workflow',
+    'experience-review': 'learning', 'experience-bootstrap': 'learning', 'skill-find': 'skill-authoring',
     'agent-evaluate': 'verification', 'security-review': 'verification', 'plan-docs-challenge': 'documentation',
     'repo-docs-write': 'documentation', 'ticket-split': 'documentation',
-    'change-verify': 'verification', 'to-spec': 'documentation',
+    'change-verify': 'verification', 'spec-write': 'documentation',
   };
   write(path.join(root, 'package.json'), JSON.stringify({ name: 'harness-everything', version: '0.0.0' }));
   write(path.join(root, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything', version: '0.0.0' }));
@@ -366,9 +366,9 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/lib/stored-names.js'), path.join(core, 'scripts/lib/stored-names.js'));
   copy(path.join(REPO, 'skills/workflow/harness-everything/providers.json'), path.join(core, 'providers.json'));
   fs.cpSync(path.join(REPO, 'skills/workflow/harness-everything/scripts/providers'), path.join(core, 'scripts/providers'), { recursive: true });
-  copy(path.join(REPO, 'scripts/sync-openai-plugin.js'), path.join(root, 'scripts/sync-openai-plugin.js'));
+  copy(path.join(REPO, 'scripts/host-plugin-generate.js'), path.join(root, 'scripts/host-plugin-generate.js'));
   copy(path.join(REPO, 'scripts/handoff-write.js'), path.join(root, 'scripts/handoff-write.js'));
-  copy(path.join(REPO, 'scripts/installer.js'), path.join(root, 'scripts/installer.js'));
+  copy(path.join(REPO, 'scripts/harness-install.js'), path.join(root, 'scripts/harness-install.js'));
   copy(path.join(REPO, 'hooks/scripts/codex-session-start.js'), path.join(root, 'hooks/scripts/codex-session-start.js'));
   copy(path.join(REPO, 'hooks/scripts/lib/harness-state.js'), path.join(root, 'hooks/scripts/lib/harness-state.js'));
   for (const file of ['observations.js', 'stored-names.js']) {
@@ -378,15 +378,15 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   copy(path.join(REPO, 'contract-integrity/scripts/node-probe-adapter.js'), path.join(root, 'contract-integrity/scripts/node-probe-adapter.js'));
   copy(path.join(REPO, 'contract-integrity/ADAPTERS.md'), path.join(root, 'contract-integrity/ADAPTERS.md'));
   const result = require('node:child_process').spawnSync(process.execPath, [
-    path.join(root, 'scripts/sync-openai-plugin.js'), '--root', root,
+    path.join(root, 'scripts/host-plugin-generate.js'), '--root', root,
   ], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   const expected = fs.readFileSync(HELPER);
-  for (const id of ['harness-everything', 'team-run', 'multi-agent-workspace', 'self-evolve', 'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review', 'change-verify', 'to-spec']) {
+  for (const id of ['harness-everything', 'team-run', 'agent-workspace-scaffold', 'experience-review', 'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review', 'change-verify', 'spec-write']) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'skills', families[id], id, 'scripts/lib/skill-root.js')), expected, `${id} canonical copy`);
     assert.deepEqual(fs.readFileSync(path.join(root, 'plugins/harness-everything/skills', id, 'scripts/lib/skill-root.js')), expected, `${id} plugin copy`);
   }
-  for (const id of ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split']) {
+  for (const id of ['plan-docs-challenge', 'repo-docs-write', 'spec-write', 'ticket-split']) {
     for (const guide of ['maintenance', 'writing-craft']) {
       const expectedGuide = fs.readFileSync(path.join(REPO, 'skills/documentation/references', `${guide}.md`));
       assert.deepEqual(fs.readFileSync(path.join(root, 'skills/documentation', id, 'references/documentation/_shared', `${guide}.md`)), expectedGuide, `${id} canonical guide`);

@@ -11,7 +11,7 @@ const test = require('node:test');
 const ROOT = path.resolve(__dirname, '..');
 const CANONICAL_ADAPTER = path.join(ROOT, 'hooks/scripts/codex-experience-deliver.js');
 const PACKAGED_ADAPTER = path.join(ROOT, 'plugins/harness-everything/hooks/scripts/codex-experience-deliver.js');
-const ERRORS_SYNC = path.join(ROOT, 'scripts/errors-sync.js');
+const ERRORS_SYNC = path.join(ROOT, 'scripts/experience-index-sync.js');
 const ERRORS_LOCAL = path.join(ROOT, 'scripts/experience-draft-manage.js');
 const LEDGER = path.join(ROOT, '.agents/harness-everything/errors');
 const E3_FILE = fs.readdirSync(LEDGER).find(file => /^E-0003-[a-z0-9-]+\.md$/.test(file));

@@ -486,7 +486,7 @@
     "event": {
       "phase": "pre-action",
       "action": "Edit",
-      "path": "ci/mechanism-325-f3-derived-views.test.js",
+      "path": "ci/docs-derived-views-behavior.test.js",
       "content": "const env = { ...process.env, NODE_OPTIONS: `--require=${preloadPath.replace(/\\\\/g, '/')}` };",
       "fp": {
         "os": "win32",

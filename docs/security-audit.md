@@ -32,7 +32,7 @@ fixture construction, and reflection patch authorization.
 
 ## Verification
 
-`ci/mechanism-2v-verifier-boundaries.test.js` covers normal paths, traversal,
+`ci/verify-path-boundary-security.test.js` covers normal paths, traversal,
 junction/symlink escapes, missing leaves, Windows casing, exact commands, and
 all-or-nothing patch authorization. `npm run test:mutations` then verifies that
 eight corresponding production protections are load-bearing.

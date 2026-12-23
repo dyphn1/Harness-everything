@@ -30,7 +30,7 @@ graph LR
   TechDebt["Trigger: refactor architecture or split object or apply SRP or tech debt"] --> ICA["architecture-improve / SKILL.md"]
   ICA --> TDD["tdd: Characterization Tests first, then incremental extraction"]
   ICA --> ZoomOut["approach-reassess: agent-initiated when evidence warrants reassessment"]
-  ICA --> SelfEvolve["self-evolve: record traps"]
+  ICA --> SelfEvolve["experience-review: record traps"]
 ```
 
 ## 3. Real-World Use Case

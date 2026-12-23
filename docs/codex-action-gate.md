@@ -68,7 +68,7 @@ The current documented PermissionRequest payload does not provide the same `tool
 
 Codex uses the documented `PostToolUse` lifecycle for completion evidence, including non-zero Bash outcomes. Harness does not declare a Codex `PostToolUseFailure` hook.
 
-`codex-action-audit.js` is kept in canonical `hooks/scripts/` and copied into the plugin package by `sync-openai-plugin.js`. This prevents a package sync from deleting the Codex-only adapter.
+`codex-action-audit.js` is kept in canonical `hooks/scripts/` and copied into the plugin package by `host-plugin-generate.js`. This prevents a package sync from deleting the Codex-only adapter.
 
 ## Approval reviewer boundary
 

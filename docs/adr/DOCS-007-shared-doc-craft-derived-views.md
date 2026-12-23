@@ -21,8 +21,8 @@ status: accepted
 
 ## Evidence
 
-- Implementation: [doc-obligations.js](../../skills/documentation/to-spec/scripts/doc-obligations.js) (`derived-regenerate` capability at line 10), canonical [writing-craft.md](../../skills/documentation/references/writing-craft.md) and [maintenance.md](../../skills/documentation/references/maintenance.md). The four skill-local copies are generated consumers, not independent sources.
-- Tests: [mechanism-325-f3-derived-views.test.js](../../ci/mechanism-325-f3-derived-views.test.js), [mechanism-325-f2-doc-craft.test.js](../../ci/mechanism-325-f2-doc-craft.test.js).
+- Implementation: [doc-obligations.js](../../skills/documentation/spec-write/scripts/doc-obligations.js) (`derived-regenerate` capability at line 10), canonical [writing-craft.md](../../skills/documentation/references/writing-craft.md) and [maintenance.md](../../skills/documentation/references/maintenance.md). The four skill-local copies are generated consumers, not independent sources.
+- Tests: [mechanism-325-f3-derived-views.test.js](../../ci/docs-derived-views-behavior.test.js), [mechanism-325-f2-doc-craft.test.js](../../ci/docs-prose-share-remind-behavior.test.js).
 - Repo-wide gate, not row-specific: [reference-check.js](../../ci/reference-check.js).
 
 ## Open gates

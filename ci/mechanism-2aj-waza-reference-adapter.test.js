@@ -107,7 +107,7 @@ check(totalResolved > 0, 'adapter resolves canonical placeholder-orphan advisori
 const nestedReferenceContract = {
   'team-run': ['references/execution-phases.md'],
   'harness-everything': ['references/router-workflow-plan.md', 'references/skill-registry.md'],
-  'multi-agent-workspace': ['references/agency-agents.md'],
+  'agent-workspace-scaffold': ['references/agency-agents.md'],
   'skill-write': [
     'references/authoring-workflow.md',
     'references/testing-workflow.md',
@@ -158,7 +158,7 @@ const badPlaceholder = classifyReportedLink(ROOT, 'repo-docs-write', {
 check(badPlaceholder.category === 'local',
   'unknown placeholder remains a real local-link problem');
 
-const repoScopeLink = classifyReportedLink(ROOT, 'multi-agent-workspace', {
+const repoScopeLink = classifyReportedLink(ROOT, 'agent-workspace-scaffold', {
   source: 'workflows/01-init.md',
   target: '../../../../README.md#supported-ai-ides--tools',
   reason: 'link escapes skill directory',
@@ -166,7 +166,7 @@ const repoScopeLink = classifyReportedLink(ROOT, 'multi-agent-workspace', {
 check(repoScopeLink.category === 'resolved-contract' && repoScopeLink.issue.resolved === 'README.md',
   'existing repo-scope relative link is resolved by the Harness repository contract');
 
-const missingRepoScopeLink = classifyReportedLink(ROOT, 'multi-agent-workspace', {
+const missingRepoScopeLink = classifyReportedLink(ROOT, 'agent-workspace-scaffold', {
   source: 'workflows/01-init.md',
   target: '../../../../definitely-missing.md',
   reason: 'link escapes skill directory',

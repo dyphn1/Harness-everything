@@ -37,14 +37,14 @@ function assertGuidePointers(skillRoot, layout) {
   }
 }
 
-test('to-spec process resolves both shared guides in source, flat, and copied-alone layouts', () => {
-  const source = path.join(ROOT, 'skills/documentation/to-spec');
-  const flat = path.join(ROOT, 'plugins/harness-everything/skills/to-spec');
+test('spec-write process resolves both shared guides in source, flat, and copied-alone layouts', () => {
+  const source = path.join(ROOT, 'skills/documentation/spec-write');
+  const flat = path.join(ROOT, 'plugins/harness-everything/skills/spec-write');
 
   assertGuidePointers(source, 'canonical');
   assertGuidePointers(flat, 'flat');
 
-  const copied = path.join(TEMP, 'to-spec');
+  const copied = path.join(TEMP, 'spec-write');
   fs.cpSync(source, copied, { recursive: true });
   assertGuidePointers(copied, 'copied-alone');
 

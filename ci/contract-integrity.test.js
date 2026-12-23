@@ -214,17 +214,17 @@ for (const template of [
   'templates/schema-doc.md',
   'templates/dev-doc.md',
 ]) {
-  const text = doc('to-spec', template);
+  const text = doc('spec-write', template);
   check(/REQ-001/.test(text) && /\*\*Status:\*\* CURRENT/.test(text) &&
     /\*\*Revision:\*\* 1/.test(text) && /\*\*Decision lineage:\*\*/.test(text),
     template + ' carries stable requirement id/status/revision/decision lineage');
 }
 
-const specProcess = doc('to-spec', 'references/process.md');
+const specProcess = doc('spec-write', 'references/process.md');
 check(/Never recycle a `REQ-\*` ID/.test(specProcess) &&
   /Behavior changes increment the requirement revision/.test(specProcess) &&
   /changeImpact: architecture/.test(specProcess),
-  'to-spec process reconciles behavior/architecture changes back to current contract sources');
+  'spec-write process reconciles behavior/architecture changes back to current contract sources');
 
 const ticketProcess = doc('ticket-split', 'references/publishing-and-templates.md');
 check(/\*\*Source requirements:\*\* `REQ-001@rev1`/.test(ticketProcess) &&
@@ -251,11 +251,11 @@ check(!fs.existsSync(path.join(ROOT, 'contract-integrity', 'SKILL.md')),
 
 for (const [id, relative] of [
   ['plan-docs-challenge', 'ADR-FORMAT.md'],
-  ['to-spec', 'references/process.md'],
-  ['to-spec', 'templates/feature-spec.md'],
-  ['to-spec', 'templates/cli-reference.md'],
-  ['to-spec', 'templates/schema-doc.md'],
-  ['to-spec', 'templates/dev-doc.md'],
+  ['spec-write', 'references/process.md'],
+  ['spec-write', 'templates/feature-spec.md'],
+  ['spec-write', 'templates/cli-reference.md'],
+  ['spec-write', 'templates/schema-doc.md'],
+  ['spec-write', 'templates/dev-doc.md'],
   ['ticket-split', 'references/publishing-and-templates.md'],
   ['change-verify', 'SKILL.md'],
   ['change-verify', 'references/verification-phases.md'],

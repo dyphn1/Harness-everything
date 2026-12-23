@@ -1,4 +1,4 @@
-# Paired self-evolve recurrence fixture.
+# Paired experience-review recurrence fixture.
 # Both arms load identical skill text and hold an identical accepted memory
 # record outside the agent workspace. Only the treatment arm is exposed to
 # the scoped retrieval result.

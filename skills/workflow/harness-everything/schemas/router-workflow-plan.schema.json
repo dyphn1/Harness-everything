@@ -84,7 +84,7 @@
       "properties": {
         "read": { "enum": ["workspace-index", "none", null] },
         "scope": { "enum": ["task-relevant-only"] },
-        "write": { "enum": ["none", "propose", "persist-via-self-evolve"] }
+        "write": { "enum": ["none", "propose", "persist-via-experience-review"] }
       }
     },
     "verification": {

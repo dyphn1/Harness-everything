@@ -26,9 +26,9 @@ fs.writeFileSync(path.join(candidateDir, `${candidateId}.json`), JSON.stringify(
 function layout(name, packaged = false, helper = true) {
   const base = path.join(temp, name);
   const root = packaged ? base : path.join(base, 'skills', 'learning');
-  const scripts = path.join(root, packaged ? 'skills/self-evolve/scripts' : 'self-evolve/scripts');
+  const scripts = path.join(root, packaged ? 'skills/experience-review/scripts' : 'experience-review/scripts');
   fs.mkdirSync(path.dirname(scripts), { recursive: true });
-  fs.cpSync(skillPath('self-evolve', 'scripts'), scripts, { recursive: true });
+  fs.cpSync(skillPath('experience-review', 'scripts'), scripts, { recursive: true });
   if (packaged) {
     fs.mkdirSync(path.join(root, '.codex-plugin'), { recursive: true });
     fs.writeFileSync(path.join(root, '.codex-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything', skills: './skills/' }));
@@ -45,9 +45,9 @@ function layout(name, packaged = false, helper = true) {
       fs.cpSync(path.join(ROOT, 'scripts/lib'), path.join(base, 'scripts/lib'), { recursive: true });
     }
   }
-  const skillDir = path.join(root, packaged ? 'skills/self-evolve' : 'self-evolve');
+  const skillDir = path.join(root, packaged ? 'skills/experience-review' : 'experience-review');
   fs.mkdirSync(skillDir, { recursive: true });
-  fs.copyFileSync(skillPath('self-evolve', 'SKILL.md'), path.join(skillDir, 'SKILL.md'));
+  fs.copyFileSync(skillPath('experience-review', 'SKILL.md'), path.join(skillDir, 'SKILL.md'));
   return { root, scripts, runtime: packaged ? root : base };
 }
 function run(l, file, args = [], extra = {}) {

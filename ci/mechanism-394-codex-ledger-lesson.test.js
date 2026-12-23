@@ -11,7 +11,7 @@ const compat = require('../scripts/codex-hooks-manage');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN_ROOT = path.join(ROOT, 'plugins', 'harness-everything');
-const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const ERRORS_SYNC = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const LEDGER_DIR = path.join(ROOT, '.agents', 'harness-everything', 'errors');
 const TEMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), '394 codex ledger ')));
 const STATE_HOME = path.join(TEMP, 'state');

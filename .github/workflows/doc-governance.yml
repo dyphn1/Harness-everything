@@ -36,8 +36,9 @@ jobs:
           const path = require("node:path");
           const { spawnSync } = require("node:child_process");
           (function main() {
-          const guardPath = "scripts/doc-governance-guard.js";
-          const u5Path = "scripts/doc-governance-u5.js";
+          // The base may predate the rename; an old name must still run the check, never skip it.
+          const guardPaths = ["scripts/docs-policy-check.js", "scripts/doc-governance-guard.js"];
+          const u5Paths = ["scripts/docs-review-accept.js", "scripts/doc-governance-u5.js"];
           const event = process.env.HARNESS_GUARD_EVENT || "unknown";
           const baseInput = process.env.HARNESS_GUARD_BASE_SHA || "";
           const candidateInput = process.env.HARNESS_GUARD_CANDIDATE_SHA || "";
@@ -69,6 +70,10 @@ jobs:
             const bytes = git(["cat-file", "blob", oid]);
             return { oid, bytes, digest: crypto.createHash("sha256").update(bytes).digest("hex") };
           }
+          function firstBaseBlob(base, files) {
+            for (const file of files) { const blob = baseBlob(base, file); if (blob) return blob; }
+            return null;
+          }
           function runBaseScript(blob, name, args, extraEnv) {
             const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "harness-doc-governance-"));
             const tempScript = path.join(tempDir, name);
@@ -92,13 +97,13 @@ jobs:
               console.log("U5 disposition not evaluated: no pull request metadata in this run.");
               return false;
             }
-            const evaluatorBlob = baseBlob(base, u5Path);
+            const evaluatorBlob = firstBaseBlob(base, u5Paths);
             if (!evaluatorBlob) {
-              warn("U5_UNCHECKED", "Trusted base " + base + " has no " + u5Path + "; a U5 disposition cannot accept REVIEW_REQUIRED on this base.");
+              warn("U5_UNCHECKED", "Trusted base " + base + " has no " + u5Paths[0] + "; a U5 disposition cannot accept REVIEW_REQUIRED on this base.");
               return false;
             }
             console.log("Base U5 evaluator blob: " + evaluatorBlob.oid + "; SHA-256: " + evaluatorBlob.digest);
-            const result = runBaseScript(evaluatorBlob, "doc-governance-u5.js", [], { HARNESS_GUARD_BASE_SHA: base, HARNESS_GUARD_CANDIDATE_SHA: candidate });
+            const result = runBaseScript(evaluatorBlob, "docs-review-accept.js", [], { HARNESS_GUARD_BASE_SHA: base, HARNESS_GUARD_CANDIDATE_SHA: candidate });
             if (result.stdout) process.stdout.write(result.stdout);
             if (result.stderr) process.stderr.write(result.stderr);
             return result.status === 0;
@@ -113,13 +118,13 @@ jobs:
             const checkout = process.env.GITHUB_SHA || "unavailable";
             console.log("PR head SHA used by the guard: " + candidate);
             console.log("GITHUB_SHA used by checkout and the ordinary suite: " + checkout + " (the pull_request checkout may be a synthetic merge commit).");
-            const guardBlob = baseBlob(base, guardPath);
+            const guardBlob = firstBaseBlob(base, guardPaths);
             if (!guardBlob) {
-              warn("BOOTSTRAP_UNCHECKED", "Trusted base " + base + " has no " + guardPath + "; candidate guard was not executed. Independent review of the frozen candidate guard is required.");
+              warn("BOOTSTRAP_UNCHECKED", "Trusted base " + base + " has no " + guardPaths[0] + "; candidate guard was not executed. Independent review of the frozen candidate guard is required.");
               return;
             }
             console.log("Base guard blob: " + guardBlob.oid + "; SHA-256: " + guardBlob.digest);
-            const result = runBaseScript(guardBlob, "doc-governance-guard.js", ["--repo", process.cwd(), "--base", base, "--candidate", candidate], {});
+            const result = runBaseScript(guardBlob, "docs-policy-check.js", ["--repo", process.cwd(), "--base", base, "--candidate", candidate], {});
             if (result.stdout) process.stdout.write(result.stdout);
             if (result.stderr) process.stderr.write(result.stderr);
             process.exitCode = result.status === null ? 1 : result.status;

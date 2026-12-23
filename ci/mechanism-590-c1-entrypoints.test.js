@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const core = 'skills/workflow/harness-everything';
 const tdd = 'skills/development/tdd';
-const learning = 'skills/learning/self-evolve';
+const learning = 'skills/learning/experience-review';
 
 function exists(relative) {
   return fs.existsSync(path.join(root, relative));
@@ -24,7 +24,7 @@ test('package entry points target canonical source skill paths', () => {
   }
   assert.equal(packageJson.scripts['tdd:quality'], `node ${tdd}/scripts/quality-gate.js`);
   assert.ok(!exists('tdd/scripts/quality-gate.js'), 'a stale root-level tdd copy cannot mask a missing target');
-  assert.ok(!exists('self-evolve/scripts/self-regression.js'), 'a stale root-level self-evolve copy cannot mask a missing target');
+  assert.ok(!exists('experience-review/scripts/self-regression.js'), 'a stale root-level experience-review copy cannot mask a missing target');
 });
 
 test('registered Claude source hook commands resolve from the source root', () => {

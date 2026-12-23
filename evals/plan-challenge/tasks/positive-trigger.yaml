@@ -1,6 +1,6 @@
 id: positive-grill-me-001
 name: On-scope prompt triggers plan-challenge
-description: Stress-test plans and architectures one question at a time, expose blind spots, update domain terminology, and suggest an explicit to-spec handoff when alignment is complete.
+description: Stress-test plans and architectures one question at a time, expose blind spots, update domain terminology, and suggest an explicit spec-write handoff when alignment is complete.
 tags:
   - positive-trigger
 inputs:

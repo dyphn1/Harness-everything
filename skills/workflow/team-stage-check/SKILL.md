@@ -16,7 +16,7 @@ metadata:
 | :--- | :--- |
 | **Trigger / Input** | Background shadow for the whole duration `team-run` is active — not a standalone trigger. |
 | **Expected Output** | State compaction after milestones; authorized commit-boundary guidance; a state manifest at every sub-agent handoff. |
-| **State Mutations** | None of its own — constrains how `team-run` and `multi-agent-workspace` mutate state. |
+| **State Mutations** | None of its own — constrains how `team-run` and `agent-workspace-scaffold` mutate state. |
 | **Guidance** | Surface build divergence as a warning; an agent may choose `approach-reassess` to reassess it. |
 
 Shadow guard for `team-run`: **MUST** run in the background for its whole duration.
@@ -24,7 +24,7 @@ Shadow guard for `team-run`: **MUST** run in the background for its whole durati
 ## USE FOR:
 - Long architectural tasks under `team-run`
 - Compacting state after milestones
-- Sub-agent handoffs via `multi-agent-workspace`
+- Sub-agent handoffs via `agent-workspace-scaffold`
 - Surfacing diverging build errors
 
 ## DO NOT USE FOR:

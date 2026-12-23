@@ -13,7 +13,7 @@ const LOCAL_GUIDES = [
   'references/documentation/_shared/writing-craft.md',
   'references/documentation/_shared/maintenance.md',
 ];
-const PEER = '<skills-repo-root>/to-spec/scripts/check-project-docs.js';
+const PEER = '<skills-repo-root>/spec-write/scripts/check-project-docs.js';
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-sr-tickets-'));
 
 function inside(root, target) {
@@ -32,16 +32,16 @@ function inspect(skillRoot, label, copiedAlone = false) {
     assert.ok(fs.existsSync(target), `${label}: guide pointer does not resolve: ${locator}`);
   }
 
-  assert.ok(text.includes(PEER), `${label}: missing explicit to-spec peer check ${PEER}`);
-  assert.match(text, /if `?to-spec`? is not installed, report the check as unavailable/i,
+  assert.ok(text.includes(PEER), `${label}: missing explicit spec-write peer check ${PEER}`);
+  assert.match(text, /if `?spec-write`? is not installed, report the check as unavailable/i,
     `${label}: missing optional-when-absent behavior`);
-  assert.match(text, /if the `?to-spec`? skill is installed/i, `${label}: missing installed-peer behavior`);
+  assert.match(text, /if the `?spec-write`? skill is installed/i, `${label}: missing installed-peer behavior`);
   if (copiedAlone) {
-    assert.ok(!fs.existsSync(path.resolve(skillRoot, '../to-spec/scripts/check-project-docs.js')),
-      `${label}: copied-alone fixture unexpectedly includes the to-spec peer`);
+    assert.ok(!fs.existsSync(path.resolve(skillRoot, '../spec-write/scripts/check-project-docs.js')),
+      `${label}: copied-alone fixture unexpectedly includes the spec-write peer`);
   } else {
-    assert.ok(fs.existsSync(path.join(ROOT, 'skills/documentation/to-spec/scripts/check-project-docs.js')),
-      `${label}: installed to-spec peer target is missing`);
+    assert.ok(fs.existsSync(path.join(ROOT, 'skills/documentation/spec-write/scripts/check-project-docs.js')),
+      `${label}: installed spec-write peer target is missing`);
   }
   assert.doesNotMatch(text, /<skills-repo-root>\/harness-everything\/references\/documentation\/_shared\//,
     `${label}: shared guide still points into Core`);

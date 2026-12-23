@@ -2,7 +2,7 @@
 
 Before drafting, read `<this-skill-dir>/references/documentation/_shared/writing-craft.md`; for governed-doc events, follow `<this-skill-dir>/references/documentation/_shared/maintenance.md`.
 `<skills-repo-root>` is the package root. When the first path segment is an admitted skill ID, resolve that ID through the selected skill inventory and check the remaining path inside its canonical skill directory; infrastructure paths such as `hooks/` remain package-root-relative.
-If the `to-spec` skill is installed, its optional editorial configuration check is `<skills-repo-root>/to-spec/scripts/check-project-docs.js`. If `to-spec` is not installed, report the check as unavailable and continue with the workspace conventions below.
+If the `spec-write` skill is installed, its optional editorial configuration check is `<skills-repo-root>/spec-write/scripts/check-project-docs.js`. If `spec-write` is not installed, report the check as unavailable and continue with the workspace conventions below.
 
 ### 0. Resolve Storage Path & Framework (Gated Resolution Loop)
 
@@ -12,7 +12,7 @@ Follow the decision matrix below to determine where ticket artifacts must be pub
 flowchart TD
     Start[Receive /ticket-split Request] --> CheckScript{1. Node.js & Script Executable?}
     
-    CheckScript -- Yes --> RunCheck[Run optional to-spec peer: check-project-docs.js check]
+    CheckScript -- Yes --> RunCheck[Run optional spec-write peer: check-project-docs.js check]
     RunCheck -- Exit 0 (Configured) --> PathConfig[Use Project Configured Path<br>e.g. docs/roadmaps/, tracker, or .scratch/]
     RunCheck -- Exit 1 (Unset) --> InspectRepo
     
@@ -92,7 +92,7 @@ If the impact classification changes during implementation, stop treating the or
 
 ## Parent
 
-A reference to the parent issue/spec on the tracker (the `to-spec` feature spec this came from, if any — otherwise omit this section).
+A reference to the parent issue/spec on the tracker (the `spec-write` feature spec this came from, if any — otherwise omit this section).
 
 ## What to build
 
@@ -113,7 +113,7 @@ In either form, avoid specific file paths or code snippets — they go stale fas
 
 # Gather-Context Notes
 
-If the referenced doc is a cli-reference, schema-doc, or dev-doc (a lighter to-spec shape, not a feature-spec), it is usually already ticket-sized on its own — confirm with the user whether it needs splitting before drafting.
+If the referenced doc is a cli-reference, schema-doc, or dev-doc (a lighter spec-write shape, not a feature-spec), it is usually already ticket-sized on its own — confirm with the user whether it needs splitting before drafting.
 
 # Evidence Format (Zero-Trust Exploration)
 

@@ -167,17 +167,17 @@ test('ordinary normalization rejects duplicate qualifier conflicts and unsupport
 test('ordinary planning rejects cross-list qualifier and path conflicts before persisting', () => withRoot(root => {
   artifact(root);
   const workspace = path.join(root, 'workspace');
-  fs.mkdirSync(path.join(workspace, 'to-spec'), { recursive: true });
-  fs.writeFileSync(path.join(workspace, 'to-spec/SKILL.md'), 'workspace lookalike');
+  fs.mkdirSync(path.join(workspace, 'spec-write'), { recursive: true });
+  fs.writeFileSync(path.join(workspace, 'spec-write/SKILL.md'), 'workspace lookalike');
   fs.mkdirSync(path.join(workspace, 'alternate'), { recursive: true });
   fs.writeFileSync(path.join(workspace, 'alternate/SKILL.md'), 'alternate workspace declaration');
   const plan = { strategySelection: 'selected', strategy: 'solo-iterate', tier: 'tier2' };
   const base = { id: 'edit', stepType: 'behavior-change', summary: 'edit', acceptance: 'done' };
   const verify = { id: 'verify', stepType: 'verification', summary: 'verify', acceptance: 'pass' };
   for (const [index, [requiredBindings, optionalBindings]] of [
-    [[{ id: 'to-spec', path: 'to-spec/SKILL.md' }], [{ id: 'to-spec', source: 'bundled' }]],
-    [[{ id: 'to-spec', source: 'bundled' }], [{ id: 'to-spec', path: 'to-spec/SKILL.md' }]],
-    [[{ id: 'to-spec', path: 'to-spec/SKILL.md' }], [{ id: 'to-spec', path: 'alternate/SKILL.md' }]],
+    [[{ id: 'spec-write', path: 'spec-write/SKILL.md' }], [{ id: 'spec-write', source: 'bundled' }]],
+    [[{ id: 'spec-write', source: 'bundled' }], [{ id: 'spec-write', path: 'spec-write/SKILL.md' }]],
+    [[{ id: 'spec-write', path: 'spec-write/SKILL.md' }], [{ id: 'spec-write', path: 'alternate/SKILL.md' }]],
   ].entries()) {
     const context = { root: workspace, sessionId: 'conflict', sessionDir: path.join(root, `session-${index}`),
       workflow: { workflowId: 'conflict', tier: 'tier2', state: 'running', strategy: plan.strategy, workflowPlan: plan } };
@@ -187,7 +187,7 @@ test('ordinary planning rejects cross-list qualifier and path conflicts before p
     const before = fs.readFileSync(contractPath);
     assert.throws(() => obligations.recordPlanning(context, JSON.stringify([
       { ...base, requiredBindings, optionalBindings }, verify,
-    ]), plan, plan.strategy, 'cross-list conflict'), /binding to-spec.*conflict/i);
+    ]), plan, plan.strategy, 'cross-list conflict'), /binding spec-write.*conflict/i);
     assert.deepEqual(fs.readFileSync(contractPath), before, 'rejection leaves the planning contract bytes unchanged');
   }
 }));
