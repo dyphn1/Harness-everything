@@ -1,5 +1,5 @@
 {
-  "_readme": "Data file for tier-router.js. Tier keywords classify workflow topology; inputSignalGroups normalize prompt vocabulary into requirement-composition signals only. Each group's `bindings` lists candidate step-binding ids (ids, never paths) for requirement composition. Signals never select or load a skill, reference, or guide. This config ships beside tier-router.js.",
+  "_readme": "Data file for tier-classify.js. Tier keywords classify workflow topology; inputSignalGroups normalize prompt vocabulary into requirement-composition signals only. Each group's `bindings` lists candidate step-binding ids (ids, never paths) for requirement composition. Signals never select or load a skill, reference, or guide. This config ships beside tier-classify.js.",
   "tiers": {
     "tier3": [
       "architecture",

@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: fable-sonnet
   author: Miya Daniel
-  version: 1.21.2
+  version: 1.21.3
 ---
 
 # Team Run — Standard Profile

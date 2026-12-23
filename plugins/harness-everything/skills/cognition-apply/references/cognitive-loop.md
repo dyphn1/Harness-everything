@@ -4,7 +4,7 @@
 
 Software development is iterative: hypothesis, execution, feedback, and
 refinement. Ground conclusions in objective verification (`npm test`,
-`pytest`, `harness-everything/scripts/verify-gate.js`, or the project gate) and
+`pytest`, `harness-everything/scripts/project-verify.js`, or the project gate) and
 an active native TODO tracker or Markdown checklist. When a check fails, return
 to Think, inspect the evidence, and update the hypothesis.
 

@@ -63,7 +63,7 @@ Rules:
 
 ## Workflow-plan consumer
 
-For a session with an active mandatory workflow, write the stage array to the router-displayed `workflow-stages.json` path and invoke its `workflow-disposition.js start --session-id <id>` command. This binds the run to the active `workflowId` and bound workspace even after entering a linked worktree. The start/check output exposes bindings only for dependency-ready stages; future-stage paths stay undisclosed. Resolve an active binding with `workflow-disposition.js stage-binding --stage-id <id> --binding-id <id> --disposition loaded|not-needed|unavailable --evidence <evidence>`. A successful check with unresolved bindings records `binding-unresolved`; resolve them, then rerun the exact check before the stage can pass. This state is a reminder, not a tool or Stop lock. Every required stage needs an objective check, and an independent plan needs a read-only `reviewer` stage depending on all other stages. Stage results need observed worker identities and numeric exit codes; missing metadata is unresolved, not success.
+For a session with an active mandatory workflow, write the stage array to the router-displayed `workflow-stages.json` path and invoke its `workflow-control.js start --session-id <id>` command. This binds the run to the active `workflowId` and bound workspace even after entering a linked worktree. The start/check output exposes bindings only for dependency-ready stages; future-stage paths stay undisclosed. Resolve an active binding with `workflow-control.js stage-binding --stage-id <id> --binding-id <id> --disposition loaded|not-needed|unavailable --evidence <evidence>`. A successful check with unresolved bindings records `binding-unresolved`; resolve them, then rerun the exact check before the stage can pass. This state is a reminder, not a tool or Stop lock. Every required stage needs an objective check, and an independent plan needs a read-only `reviewer` stage depending on all other stages. Stage results need observed worker identities and numeric exit codes; missing metadata is unresolved, not success.
 
 For standalone use without an active session contract, write the router contract and stage array to files and run:
 
@@ -144,7 +144,7 @@ a sample count, effect estimate, and uncertainty.
 
 ## Verification evidence
 
-`contract-test.js` watches Bash/PowerShell calls and resolves an exact
+`stage-contract-check.js` watches Bash/PowerShell calls and resolves an exact
 `checkCommand` only when it can correlate the command to one run/stage. The
 result updates the stage contract and writes:
 
@@ -162,7 +162,7 @@ orchestrator for bounded re-planning.
 
 ## Scope audit
 
-`subagent-scope-guard.js` snapshots active stage write sets at the beginning of
+`subagent-scope-check.js` snapshots active stage write sets at the beginning of
 a worker burst and compares the post-burst Git diff paths with that immutable
 snapshot. Expected paths are attributed to the matching stage; worker-level
 attribution is added when the host exposes a worker/subagent id and the stage

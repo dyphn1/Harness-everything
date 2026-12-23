@@ -20,7 +20,7 @@
  * Exit 1 -> required fields are missing, or configuration is invalid/ambiguous.
  *           Run the Step 0 interview in to-spec/SKILL.md, then persist with `init`.
  *
- * manifest.json is read on every single tier-router.js invocation (every
+ * manifest.json is read on every single tier-classify.js invocation (every
  * prompt, not just to-spec runs) to scan for self-evolve's generated
  * skills - so projectDocs MUST stay a short pointer, never a growing log.
  * `init` enforces a length cap per field (see MAX_FIELD_LENGTH) precisely so

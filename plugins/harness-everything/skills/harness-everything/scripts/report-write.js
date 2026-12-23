@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { validLabel } = require('./lib/observations');
 
-const USAGE = 'usage: report-writer write --output <path> --status <DONE|BLOCKED|0|nonzero-int> (--body-file <path>|--context <text>|--from-codex-output <path>) [--reason <text>|--error <text>...] | report-writer check --file <path>';
+const USAGE = 'usage: report-write write --output <path> --status <DONE|BLOCKED|0|nonzero-int> (--body-file <path>|--context <text>|--from-codex-output <path>) [--reason <text>|--error <text>...] | report-write check --file <path>';
 const WRITE_OPTIONS = new Set(['--output', '--status', '--reason', '--error', '--body-file', '--context', '--from-codex-output']);
 const LABEL_MARKER = '<!-- harness-label';
 
@@ -238,7 +238,7 @@ function write(args) {
   validateBody(body);
   const bytes = reportBytes(body, expectedStatus);
   atomicWrite(output, bytes, expectedStatus);
-  if (strippedLabel) console.error('report-writer: stripped the terminal host label from raw Codex output');
+  if (strippedLabel) console.error('report-write: stripped the terminal host label from raw Codex output');
   console.log(`Wrote ${output}`);
 }
 
@@ -257,7 +257,7 @@ function main() {
     else if (command === 'check') check(args);
     else error(USAGE);
   } catch (cause) {
-    console.error(`report-writer: ${cause.message}`);
+    console.error(`report-write: ${cause.message}`);
     process.exitCode = 1;
   }
 }

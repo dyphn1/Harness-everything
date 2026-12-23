@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const core = require('./kernel-router-core');
+const core = require('./prompt-route-core');
 const { resolveSkillRoot } = require('./lib/skill-root');
 const { isTeamWorkflow } = require('./lib/stored-names');
 
@@ -225,13 +225,13 @@ function run(raw) {
       console.log('   - [Workflow Reminder] Active-step context unavailable: ' + activeExecution.error);
     }
     if (activeStep) {
-      const controller = path.join(persisted.hooksRoot, 'workflow-disposition.js');
+      const controller = path.join(persisted.hooksRoot, 'workflow-control.js');
       console.log('   - Resolve only bindings for this active step, then pass this step with evidence.');
       console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '; step: ' + activeStep.id + '.');
       console.log('   - Resolve binding: node "' + controller + '" binding --session-id "' + persisted.sessionId + '" --step-id "' + activeStep.id + '" --binding-id "<active-binding-id>" --disposition <loaded|not-needed|unavailable> --evidence "<binding evidence>"');
       console.log('   - Pass step: node "' + controller + '" step --session-id "' + persisted.sessionId + '" --step-id "' + activeStep.id + '" --disposition pass --evidence "<completion evidence>"');
     } else if (activeStages.length) {
-      const controller = path.join(persisted.hooksRoot, 'workflow-disposition.js');
+      const controller = path.join(persisted.hooksRoot, 'workflow-control.js');
       console.log('   - Resolve only declared bindings with stage-binding --stage-id <active-stage> --binding-id <binding> --disposition <loaded|not-needed|unavailable> --evidence <evidence>.');
       console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '.');
     }
@@ -254,7 +254,7 @@ function run(raw) {
     console.log('   - Escape is only for genuinely uncovered declared scope with evidence; it does not erase covered MUST obligations.');
   }
   if (persisted?.workflow) {
-    const controller = path.join(persisted.hooksRoot, 'workflow-disposition.js');
+    const controller = path.join(persisted.hooksRoot, 'workflow-control.js');
     console.log('   - Workflow id: ' + persisted.workflow.workflowId);
     console.log('   - Memory write disposition: ' + (persisted.workflow.workflowPlan.memory?.write || 'none'));
     if (persisted.memoryCapability) console.log('   - Memory capability (single-use, workflow/session-bound): ' + persisted.memoryCapability);

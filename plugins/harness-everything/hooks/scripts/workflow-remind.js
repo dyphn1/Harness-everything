@@ -12,7 +12,7 @@ function isController(command, cwd) {
   if (/[;&|\x60\r\n<>$(){}]/.test(command)) return false;
   const match = command.match(/^node\s+(?:"([^"]+)"|'([^']+)'|(\S+))\s+([A-Za-z][A-Za-z0-9-]*)\b/);
   return Boolean(match && WORKFLOW_CONTROLLER_COMMANDS.has(match[4]) &&
-    key(path.resolve(cwd, match[1] || match[2] || match[3])) === key(path.join(__dirname, 'workflow-disposition.js')));
+    key(path.resolve(cwd, match[1] || match[2] || match[3])) === key(path.join(__dirname, 'workflow-control.js')));
 }
 function decide(payload) {
   if (!payload) return;

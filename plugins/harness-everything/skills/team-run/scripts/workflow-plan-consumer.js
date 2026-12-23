@@ -19,7 +19,7 @@ function sharedStageSpec() {
   const location = resolveSkillRoot(__filename);
   if (location.kind === 'source' || location.kind === 'flat') {
     const family = location.kind === 'source' ? [location.family] : [];
-    const file = path.join(location.root, 'skills', ...family, 'harness-everything/scripts/stage-spec.js');
+    const file = path.join(location.root, 'skills', ...family, 'harness-everything/scripts/stage-validate.js');
     if (fs.existsSync(file)) return require(file);
   }
   throw new Error('shared stage-spec validator is unavailable');

@@ -47,7 +47,7 @@ Whenever either is true:
 
 ## Why this is a skill, not just a hook
 
-The `tier-router.js` reminder is a keyword net — cheap, broad, and it can
+The `tier-classify.js` reminder is a keyword net — cheap, broad, and it can
 only nudge, not judge whether a specific sentence you're about to write is
 actually an unverified claim. The judgment call is still yours: notice when
 you're about to assert something you haven't actually checked this session,

@@ -134,7 +134,7 @@ function processSkillDir(skillDirPath) {
     // deliberately conservative: only the skill name plus the description's
     // first sentence (not the whole prose block), a longer stopword list,
     // and a length-5+ floor, so a generic skill description doesn't spam
-    // tier-router.js with broad words that fire on unrelated prompts.
+    // tier-classify.js with broad words that fire on unrelated prompts.
     const firstSentence = description.split(/[.!?]/)[0];
     const STOPWORDS = new Set([
       'with', 'from', 'this', 'that', 'your', 'about', 'some', 'than', 'then',

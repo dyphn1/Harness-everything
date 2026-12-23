@@ -17,7 +17,7 @@ flowchart TD
 
     ParseOutput --> AlignSyntax[Adopt Command & Path Syntax Rules]
     ProbeShell --> AlignSyntax
-    AlignSyntax --> SelfHeal[Run self-heal.js if Node available]
+    AlignSyntax --> SelfHeal[Run install-repair.js if Node available]
     SelfHeal --> Done[Environment Context Established]
 ```
 
@@ -34,7 +34,7 @@ flowchart TD
 - **Ignore Other Workspaces**: Even if VS Code context or history exposes other workspaces, temporary paths, or recently opened projects (e.g. `d:\super.h2o.sbom`, `d:\DeveloperDocs`, `c:\Users\DanielCH.Chang\Desktop\XinputDxe_V0.0.5`, etc.), you **MUST completely ignore them**. Never perform structural analysis, tool checks, or execute terminal commands in those non-current project paths.
 - **Single-Workspace Execution**: All terminal commands, tool availability checks, and path resolutions MUST be strictly restricted to the current project root directory. Operating across boundaries on adjacent or unrelated folders is strictly prohibited.
 
-## Preflight & self-heal detail
+## Preflight & install-repair detail
 
 Run the preflight script that lives at `scripts/preflight.js` inside this skill's own directory — resolve the path from wherever this SKILL.md was loaded (do not guess a hard-coded location). Parse the output to understand:
 
@@ -42,7 +42,7 @@ Run the preflight script that lives at `scripts/preflight.js` inside this skill'
 - Active Shell (Git Bash vs. PowerShell vs. Command Prompt)
 - Available CLI Tools (node, pnpm, docker, python, etc.)
 
-Toolchain self-heal: the harness itself is part of the environment. Audit whether this workspace's integration touchpoints (`.claude/settings.json` hooks, `.cursorrules`, `.github/copilot-instructions.md`, `AGENTS.md`) are installed, and repair any missing ones — e.g., installed via Claude Code but now opened in Copilot. The script is idempotent (it delegates to the installer, which merges hooks by id and never duplicates advisory text), so running it on an already-healthy workspace is a no-op. Skip only if the user intentionally removed a touchpoint file.
+Toolchain install-repair: the harness itself is part of the environment. Audit whether this workspace's integration touchpoints (`.claude/settings.json` hooks, `.cursorrules`, `.github/copilot-instructions.md`, `AGENTS.md`) are installed, and repair any missing ones — e.g., installed via Claude Code but now opened in Copilot. The script is idempotent (it delegates to the installer, which merges hooks by id and never duplicates advisory text), so running it on an already-healthy workspace is a no-op. Skip only if the user intentionally removed a touchpoint file.
 
 ## Shell syntax rules in full
 

@@ -4,7 +4,7 @@ description: "Scaffold a verified multi-agent workspace and select bounded speci
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.21.2
+  version: 1.21.3
 ---
 
 # Multi-Agent Workspace

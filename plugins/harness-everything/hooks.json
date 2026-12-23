@@ -3,13 +3,13 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "node ./hooks/scripts/agy-session-start.js"
+        "command": "node ./hooks/scripts/antigravity-session-start.js"
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "node ./hooks/scripts/agy-pre-invocation.js"
+        "command": "node ./hooks/scripts/antigravity-prompt-route.js"
       }
     ],
     "PreToolUse": [
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ./hooks/scripts/agy-pre-tool.js"
+            "command": "node ./hooks/scripts/antigravity-tool-guard.js"
           }
         ]
       }
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ./hooks/scripts/agy-post-tool.js"
+            "command": "node ./hooks/scripts/antigravity-tool-record.js"
           }
         ]
       }
@@ -37,7 +37,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "node ./hooks/scripts/agy-stop.js"
+        "command": "node ./hooks/scripts/antigravity-stop-gate.js"
       }
     ]
   }

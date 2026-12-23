@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: fable-mode
   author: Miya Daniel
-  version: 1.21.2
+  version: 1.21.3
 ---
 
 # Team Run
@@ -17,7 +17,7 @@ metadata:
 | **Trigger / Input** | Profile lookup or Tier 3 execution. |
 | **Expected Output** | Profile record or verified stages. |
 | **State Mutations** | Execution only: stage checklist and audit records. |
-| **Enforcement Gate** | Execution: `<this-skill-dir>/scripts/model-selector.js`, stage contracts, and `<skills-repo-root>/harness-everything/scripts/verify-gate.js`. |
+| **Enforcement Gate** | Execution: `<this-skill-dir>/scripts/model-selector.js`, stage contracts, and `<skills-repo-root>/harness-everything/scripts/project-verify.js`. |
 
 ## USE FOR:
 - Large multi-file, multi-source, or multi-session work

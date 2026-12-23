@@ -41,7 +41,7 @@ function readJsonStdin(timeoutMs = 1500) {
 }
 
 function resolveKernelRouter() {
-  return resolveCoreScript('kernel-router.js');
+  return resolveCoreScript('prompt-route.js');
 }
 
 function getAgySessionId(payload) {

@@ -67,12 +67,12 @@ An active `doc-change` step, or any edit to a file governed by `.agents/harness-
 Use the public kernel entry point:
 
 ```bash
-node "<this-skill-dir>/scripts/kernel-router.js" "<brief prompt summary>"
+node "<this-skill-dir>/scripts/prompt-route.js" "<brief prompt summary>"
 # or
 npx github:dyphn1/Harness-everything next "<brief prompt summary>"
 ```
 
-`kernel-router.js` delegates classification/knowledge-signal detection to `tier-router.js` and emits:
+`prompt-route.js` delegates classification/knowledge-signal detection to `tier-classify.js` and emits:
 
 - classified tier + rationale,
 - structured workflow plan,
@@ -199,8 +199,8 @@ Self-heal and fact-audit behavior remain part of the runtime. Prompt keyword mat
 If bootstrap reports missing integration touchpoints:
 
 ```bash
-node "<this-skill-dir>/scripts/self-heal.js"
-node "<this-skill-dir>/scripts/self-heal.js" --check
+node "<this-skill-dir>/scripts/install-repair.js"
+node "<this-skill-dir>/scripts/install-repair.js" --check
 ```
 
 Respect an explicit user choice to remove/disable an integration.

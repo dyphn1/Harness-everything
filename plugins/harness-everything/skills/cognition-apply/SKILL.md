@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: install-cognitive-os
   author: Miya Daniel
-  version: 1.21.2
+  version: 1.21.3
 ---
 
 # Agent Cognitive OS

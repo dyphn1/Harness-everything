@@ -11,7 +11,7 @@ const path = require('node:path');
 const MAX_INPUT_BYTES = 64 * 1024;
 const MAX_COMMAND_CHARS = 4096;
 const SKILL_DIR = path.resolve(__dirname, '..', '..', 'skills', 'workflow', 'harness-everything');
-const DISPATCH = path.join(SKILL_DIR, 'scripts', 'dispatch.js');
+const DISPATCH = path.join(SKILL_DIR, 'scripts', 'worker-dispatch.js');
 const REFERENCE = path.join(SKILL_DIR, 'references', 'agent-dispatch.md');
 const LAUNCH_SUBCOMMAND = Object.freeze({ codex: 'exec', opencode: 'run', agy: '-p' });
 const CLAUDE_PRINT_FLAGS = new Set(['-p', '--print']);
@@ -153,7 +153,7 @@ function adviceFor(runner) {
   const reference = `Reference: ${REFERENCE}`;
   if (runner === 'claude') {
     return [
-      'Harness dispatch: claude -p has no Claude dispatcher profile; dispatch.js explain covers codex, opencode and agy only.',
+      'Harness dispatch: claude -p has no Claude dispatcher profile; worker-dispatch.js explain covers codex, opencode and agy only.',
       reference
     ].join('\n');
   }
