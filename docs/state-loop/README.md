@@ -11,7 +11,7 @@ flowchart LR
   P["Phase ends"] --> S["Status block:<br/>Current, Evidence, Next"]
   S --> W["Next phase:<br/>tool calls and edits"] --> P
   W -. "tool results" .-> F["Saved session state"]
-  F -. "session-start hook and<br/>a readable failed checkpoint" .-> H["Hand-off shown to the agent"]
+  F -. "session-start hook that recovers hand-offs,<br/>and a readable failed checkpoint" .-> H["Hand-off shown to the agent"]
 ```
 
 | Part | Where |
@@ -20,7 +20,7 @@ flowchart LR
 | Saved session state and recovery | `hooks/scripts/session-state-save.js`, `session-bootstrap.js`; explained in [reflection.md](../error-learning/reflection.md#runtime-transaction-state--session-handoff) |
 | Reminder when uncommitted changes grow large | `hooks/scripts/change-size-remind.js` |
 
-A host without a session-start hook, such as a skills-only installation, shows no hand-off.
+A skills-only installation has no session-start hook, so it shows no hand-off. Antigravity has the hook, but it does not read the checkpoint.
 
 **Status is not the turn label.** Status is for the reader. The hidden label at the end of a message is a machine-readable record for training; see [routing.md](../routing-workflow/routing.md#turn-label-line).
 
