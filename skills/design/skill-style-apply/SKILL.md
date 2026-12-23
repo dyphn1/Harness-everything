@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: skill-style
   author: Miya Daniel
-  version: 1.8.0
+  version: 1.21.2
 ---
 
 # Skill Style Apply

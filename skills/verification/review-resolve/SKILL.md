@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: receive-review
   author: Miya Daniel
-  version: 1.15.0
+  version: 1.21.2
 ---
 
 # Receive Review Feedback
