@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.21.4](https://github.com/dyphn1/Harness-everything/compare/v1.21.3...v1.21.4) (2026-12-23)
+
+### Bug Fixes
+
+* **predictor:** retry the state file replace on windows ([8a741e9](https://github.com/dyphn1/Harness-everything/commit/8a741e9f85486e090d1c5f861b4052cbd0847d52)), closes [#725](https://github.com/dyphn1/Harness-everything/issues/725)
+
 ## [1.21.3](https://github.com/dyphn1/Harness-everything/compare/v1.21.2...v1.21.3) (2026-12-23)
 
 ## [1.21.2](https://github.com/dyphn1/Harness-everything/compare/v1.21.1...v1.21.2) (2026-12-23)
