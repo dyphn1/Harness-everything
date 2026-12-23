@@ -22,7 +22,7 @@ function beginCompactTurn(payload, plan, shape) {
       plan.verification?.mode !== 'objective' || plan.verification.independent ||
       plan.actionGate?.required || plan.ensemble || plan.mutationIsolation?.required ||
       plan.memory?.read !== 'none' || plan.memory?.write !== 'none' ||
-      shape?.observedSignals?.readOnly || shape?.explicitRequest?.strategy || shape?.explicitRequest?.fableProfile) return false;
+      shape?.observedSignals?.readOnly || shape?.explicitRequest?.strategy || shape?.explicitRequest?.profile) return false;
   const context = loadWorkflow(payload);
   if (context.workflow && OPEN_STATES.has(context.workflow.state)) return false;
   const file = path.join(context.sessionDir, TURN_FILE);

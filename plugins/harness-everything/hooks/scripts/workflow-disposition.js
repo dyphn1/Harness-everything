@@ -7,7 +7,7 @@ const { loadWorkflow, saveWorkflow, matchingRun, OPEN_STATES, WORKFLOW_CONTROLLE
 const { getWorkspaceRoot, readCurrentSession } = require('./lib/harness-state');
 const { atomicWriteJson, readJson } = require('./lib/team-contracts');
 const { resolveBinding, bindingIdentity, selectedArtifact } = require('./lib/binding-resolver');
-const { currentName, isTeamWorkflow } = require('./lib/stored-names');
+const { currentName, isReviewer, isTeamWorkflow } = require('./lib/stored-names');
 
 let obligationApi;
 function workflowObligations() {
@@ -153,10 +153,10 @@ function fableScript(file) {
   const artifact = selectedArtifact();
   const packageRoot = path.resolve(__dirname, '..', '..');
   const { skillDir } = require(path.join(packageRoot, 'scripts', 'lib', 'skills'));
-  const skill = skillDir(artifact.root, 'fable-mode', { layout: artifact.layout });
-  if (skill.status !== 'present') throw new Error(`Fable skill is unavailable in selected ${artifact.layout} artifact`);
+  const skill = skillDir(artifact.root, 'team-run', { layout: artifact.layout });
+  if (skill.status !== 'present') throw new Error(`Team skill is unavailable in selected ${artifact.layout} artifact`);
   const target = path.join(skill.dir, 'scripts', file);
-  if (!fs.existsSync(target)) throw new Error(`Fable script is unavailable: ${target}`);
+  if (!fs.existsSync(target)) throw new Error(`Team script is unavailable: ${target}`);
   return target;
 }
 
@@ -193,8 +193,8 @@ function stageSpec() {
 }
 
 function stageBindingDisposition(context, args) {
-  if (!isTeamWorkflow(context.workflow.strategy)) throw new Error('stage bindings are only available on Fable workflows');
-  if (context.workflow.state !== 'running') throw new Error('start the selected Fable workflow before resolving stage bindings');
+  if (!isTeamWorkflow(context.workflow.strategy)) throw new Error('stage bindings are only available on team workflows');
+  if (context.workflow.state !== 'running') throw new Error('start the selected team workflow before resolving stage bindings');
   const match = matchingRun(context);
   if (!match || !match.run.stageIds.includes(args.stageId)) throw new Error('--stage-id must name a stage in the correlated active run');
   if (!ALLOWED_DISPOSITIONS.binding.has(args.disposition)) throw new Error('--disposition must be loaded, not-needed, or unavailable');
@@ -358,7 +358,7 @@ function main() {
     process.stdout.write(JSON.stringify({ state: workflow.state, workflowId: workflow.workflowId, runId: workflow.runId, ...result }) + '\n');
     return;
   } else if (args.command === 'obligation') {
-    if (isTeamWorkflow(workflow.strategy)) throw new Error('Fable workflows use correlated stage contracts, not generic execution obligations');
+    if (isTeamWorkflow(workflow.strategy)) throw new Error('Team workflows use correlated stage contracts, not generic execution obligations');
     if (workflow.state !== 'running') throw new Error('start the selected workflow before recording execution obligation dispositions');
     const obligation = updateObligation(context, args.obligationId, args.disposition, {
       evidence: args.evidence,
@@ -377,7 +377,7 @@ function main() {
     }) + '\n');
     return;
   } else if (args.command === 'binding') {
-    if (isTeamWorkflow(workflow.strategy)) throw new Error('Fable workflows use correlated stage contracts, not generic step bindings');
+    if (isTeamWorkflow(workflow.strategy)) throw new Error('Team workflows use correlated stage contracts, not generic step bindings');
     if (workflow.state !== 'running') throw new Error('start the selected workflow before resolving step bindings');
     const result = updateBinding(context, args.stepId, args.bindingId, args.disposition, {
       evidence: args.evidence,
@@ -398,7 +398,7 @@ function main() {
     }) + '\n');
     return;
   } else if (args.command === 'step') {
-    if (isTeamWorkflow(workflow.strategy)) throw new Error('Fable workflows use correlated stage contracts, not generic step dispositions');
+    if (isTeamWorkflow(workflow.strategy)) throw new Error('Team workflows use correlated stage contracts, not generic step dispositions');
     if (workflow.state !== 'running') throw new Error('start the selected workflow before recording step dispositions');
     const result = updateStep(context, args.stepId, args.disposition, {
       evidence: args.evidence,
@@ -425,7 +425,7 @@ function main() {
     const match = matchingRun(context);
     if (!match || !match.run.stageIds.includes(args.stageId)) throw new Error('--stage-id must name a stage in the correlated active run');
     const contract = readJson(path.join(match.runRoot, 'contracts', args.stageId + '.json'));
-    if (contract?.agent === 'fable-verifier') throw new Error('independent verification cannot be escaped; record BLOCKED when unavailable');
+    if (isReviewer(contract?.agent)) throw new Error('independent verification cannot be escaped; record BLOCKED when unavailable');
     const disposition = {
       status: 'escaped', stageId: args.stageId, runId: match.run.runId,
       reasonCode: args.reasonCode, uncoveredScope: args.scope.trim(), evidence: args.evidence.trim(), recordedAt: new Date().toISOString(),

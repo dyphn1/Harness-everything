@@ -64,6 +64,8 @@ function artifactLayout(root) {
 // inventory supplies the physical family/flat directory at resolution time.
 const PACKAGED_BINDING_PATHS = Object.freeze({
   tdd: 'tdd/SKILL.md',
+  'change-verify': 'change-verify/SKILL.md',
+  // Saved plans may still name the skill by its old id; its alias resolves the folder.
   'verification-loop': 'verification-loop/SKILL.md',
   'git-commit': 'git-commit/SKILL.md',
   'security-review': 'security-review/SKILL.md',
@@ -73,6 +75,7 @@ const PACKAGED_BINDING_PATHS = Object.freeze({
 
 const CORE_BINDING_OWNERS = Object.freeze({
   tdd: 'tdd',
+  'change-verify': 'change-verify',
   'verification-loop': 'verification-loop',
   'git-commit': 'git-commit',
   'security-review': 'security-review',

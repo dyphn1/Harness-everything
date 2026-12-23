@@ -4,7 +4,7 @@ description: "Drive behavior changes and behavior-preserving refactors with Test
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.16.0
+  version: 1.21.2
 ---
 
 # Test-Driven Development
@@ -15,7 +15,7 @@ metadata:
 
 | Component | Specification |
 | :--- | :--- |
-| **Trigger / Input** | Behavior-change step (ordinary or Fable) or behavior-preserving refactor. |
+| **Trigger / Input** | Behavior-change step (ordinary or team) or behavior-preserving refactor. |
 | **Expected Output** | RED/GREEN or baseline/post-refactor evidence; scored report when required. |
 | **State Mutations** | Tests, implementation, TODO state, and optional report JSON. |
 | **Verification** | A semantic acceptance requirement, not an automatically invoked completion hook. If scoring is not required, record “Full scored report — N/A because …” in existing acceptance/evidence text; bindings/checks remain. |
@@ -36,4 +36,4 @@ Scored-report gate (when required): `node "<this-skill-dir>/scripts/quality-gate
 
 Deep dive: <this-skill-dir>/references/core-discipline.md
 
-When a GREEN attempt reveals a wrong assumption, an unclear impact boundary, or no useful next check, the agent may invoke `zoom-out` to reassess. Continue when each iteration adds evidence and justifies the next step; no failure count requires a pause.
+When a GREEN attempt reveals a wrong assumption, an unclear impact boundary, or no useful next check, the agent may invoke `approach-reassess` to reassess. Continue when each iteration adds evidence and justifies the next step; no failure count requires a pause.

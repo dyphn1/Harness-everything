@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { resolveSkillRoot } = require('./lib/skill-root');
-const { currentName } = require('./lib/stored-names');
+const { currentName, isReviewer } = require('./lib/stored-names');
 
 const REQUIRED_FIELDS = ['goal', 'task', 'passCondition', 'agent', 'checkCommand'];
 const ID_PATTERN = /^[A-Za-z0-9._-]+$/;
@@ -228,12 +228,12 @@ function validateStageSpec(stages, ctx = {}) {
   const plan = ctx.workflowPlan || ctx;
   const verification = plan.verification || ctx.verification;
   if (verification?.independent === true) {
-    const verifier = input.find(stage => stage && stage.agent === 'fable-verifier');
+    const verifier = input.find(stage => stage && isReviewer(stage.agent));
     if (verifier) {
       const expectedDependencies = [...ids.keys()].filter(id => id !== verifier.stageId);
       const verifierDependencies = Array.isArray(verifier.dependsOn) ? verifier.dependsOn : [];
       if (!Array.isArray(verifier.writeSet) || verifier.writeSet.length !== 0 || expectedDependencies.some(id => !verifierDependencies.includes(id))) {
-        errors.push({ stageId: verifier.stageId || null, field: 'independentVerifier', message: 'independent verification requires a read-only fable-verifier stage depending on all other stages' });
+        errors.push({ stageId: verifier.stageId || null, field: 'independentVerifier', message: 'independent verification requires a read-only reviewer stage depending on all other stages' });
       }
     }
   }

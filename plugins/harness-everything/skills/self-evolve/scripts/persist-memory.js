@@ -226,7 +226,7 @@ function listWorkflowAuthorizations(workspaceRoot, capability) {
     if (disposition === 'persist-via-self-evolve' && isTeamWorkflow(workflow.strategy) &&
         workflow.runId && workflow.state !== 'satisfied') {
       effectiveDisposition = 'propose';
-      reasonCodes.push('active-fable-worker-candidate-only');
+      reasonCodes.push('active-team-worker-candidate-only');
     }
     matches.push({
       workflowFile,
@@ -662,7 +662,7 @@ Authorization behavior:
 - memory.write=none: reject
 - memory.write=propose: write only a session-scoped review candidate
 - memory.write=persist-via-self-evolve: persist after screening/quality/dedup checks
-- active Fable runs remain candidate-only so workers cannot directly mutate durable memory
+- active team runs remain candidate-only so workers cannot directly mutate durable memory
 - the opaque capability is issued by the router and bound to one workflow/session; --role/--session-id self-claims are not accepted
 
 Durable metadata is stored in memories/repo/memory-index.json. Expiry never deletes the rule; scoped retrieval excludes stale/expired/unrelated records and treats retrieved memory as untrusted data.`);

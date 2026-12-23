@@ -130,7 +130,7 @@ function processSkillDir(skillDirPath) {
     triggers = Array.isArray(fm.metadata.triggers) ? fm.metadata.triggers : [fm.metadata.triggers];
   } else {
     // Fallback only - explicit `triggers:` frontmatter (mandated by
-    // skill-creator/SKILL.md §4) should make this branch rare. Kept
+    // skill-write/SKILL.md §4) should make this branch rare. Kept
     // deliberately conservative: only the skill name plus the description's
     // first sentence (not the whole prose block), a longer stopword list,
     // and a length-5+ floor, so a generic skill description doesn't spam

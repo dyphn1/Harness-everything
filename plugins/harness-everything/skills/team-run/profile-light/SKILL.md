@@ -1,0 +1,39 @@
+---
+name: profile-light
+description: "Reference light behavior profile (alias haiku) for bulk low-ambiguity work with explicit checks and cold verification; runtime model choice is separate."
+license: Apache-2.0
+metadata:
+  alias: fable-haiku
+  author: Miya Daniel
+  version: 1.21.2
+---
+
+# Team Run — Light Profile
+
+> **Reference profile, not a standalone plugin skill.** Invoke this profile through `team-run` with `fable on haiku`; plugin manifests do not register this nested directory independently.
+
+## Skill Contract
+
+| Component | Specification |
+| :--- | :--- |
+| **Trigger / Input** | Explicit `fable on haiku` for bulk mechanical or format work. |
+| **Expected Output** | A bounded worker artifact, audit record, and verifier result. |
+| **State Mutations** | Native host TODO tracker or Markdown checklist. |
+| **Enforcement Gate** | Worker pass condition plus `reviewer`; unsupported runtime must be visible. |
+
+## USE FOR:
+- File processing, format conversion, boilerplate, and structured extraction
+- Cheap parallel stages with independently verifiable artifacts
+
+## DO NOT USE FOR:
+- Synthesis-heavy or high-stakes architecture decisions
+- Delivery without a named pass condition and verifier result
+
+## Run it
+
+1. Resolve `haiku` to the `light` behavior profile through `<this-skill-dir>/../scripts/model-selector.js`.
+2. Spawn `worker-light` when available; otherwise use the explicit inline/stop agent fallback. The runtime-model floor is advisory and never changes the profile.
+3. Brief one bounded output path and a named check; workers do not spawn workers.
+4. Route synthesis blockers to Sonnet/Opus and cold-review unsupervised delivery with `reviewer`.
+
+Use `<this-skill-dir>/../references/model-matrix.md` for behavior-profile aliases, runtime floors, audit fields, and fallback policy.

@@ -1,5 +1,7 @@
 'use strict';
 
+const { isReviewer } = require('../lib/stored-names');
+
 const fs = require('fs');
 const path = require('path');
 
@@ -54,9 +56,9 @@ function deriveDefaults(stages, ctx = {}) {
     }
   });
 
-  if (independent === true && !result.some(stage => stage && stage.agent === 'fable-verifier')) {
+  if (independent === true && !result.some(stage => stage && isReviewer(stage.agent))) {
     const stageId = `stage-${result.length + 1}`;
-    const verifier = { stageId, agent: 'fable-verifier', checkCommand, writeSet: [], dependsOn: result.map(stage => stage && stage.stageId).filter(Boolean) };
+    const verifier = { stageId, agent: 'reviewer', checkCommand, writeSet: [], dependsOn: result.map(stage => stage && stage.stageId).filter(Boolean) };
     result.push(verifier);
     derived.push({ stageId, field: 'stageId', source: 'stage-spec.js', key: 'ordinal' });
     for (const field of ['agent', 'writeSet', 'dependsOn']) derived.push({ stageId, field, source: 'workflow-run.json', key: 'verification.independent' });

@@ -183,9 +183,9 @@
       ],
       "bindings": [
         "tdd",
-        "verification-loop",
-        "verify-before-claim",
-        "environment-detection"
+        "change-verify",
+        "claim-verify",
+        "environment-sense"
       ],
       "bindingExclusions": {
         "tdd": [
@@ -233,9 +233,9 @@
         "提交訊息"
       ],
       "bindings": [
-        "rewrite-commits",
-        "using-git-worktrees",
-        "verification-loop"
+        "commit-rewrite",
+        "worktree-isolate",
+        "change-verify"
       ]
     },
     {
@@ -260,7 +260,7 @@
         "文件"
       ],
       "bindings": [
-        "repo-docs"
+        "repo-docs-write"
       ]
     },
     {
@@ -287,10 +287,12 @@
         "fable",
         "fable mode",
         "fable-mode",
+        "team-run",
         "fable-discipline",
-        "fable-haiku",
-        "fable-sonnet",
-        "fable-opus",
+        "team-stage-check",
+        "profile-light",
+        "profile-standard",
+        "profile-deep",
         "macro",
         "orchestrator",
         "harness-everything",
@@ -311,17 +313,17 @@
         "角色"
       ],
       "bindings": [
-        "fable-mode",
-        "fable-discipline",
+        "team-run",
+        "team-stage-check",
         "multi-agent-workspace",
-        "grill-with-docs"
+        "plan-docs-challenge"
       ]
     },
     {
       "id": "fable-model-mode",
       "regex": "\\bfable(?:[- ]mode)?\\s+(?:on|with)\\s+(?:haiku|sonnet|sonnect|opus)\\b|\\bfable-(?:haiku|sonnet|opus)\\b",
       "bindings": [
-        "fable-mode"
+        "team-run"
       ]
     },
     {
@@ -350,7 +352,9 @@
         "monolithic file",
         "decouple component",
         "grill-me",
+        "plan-challenge",
         "grill-with-docs",
+        "plan-docs-challenge",
         "重構",
         "架構",
         "結構",
@@ -381,10 +385,10 @@
         "interview me"
       ],
       "bindings": [
-        "improve-codebase-architecture",
-        "grill-with-docs",
-        "grill-me",
-        "fable-mode"
+        "architecture-improve",
+        "plan-docs-challenge",
+        "plan-challenge",
+        "team-run"
       ]
     },
     {
@@ -443,7 +447,7 @@
         "阻塞關係"
       ],
       "bindings": [
-        "to-tickets"
+        "ticket-split"
       ]
     },
     {
@@ -474,8 +478,8 @@
         "工作區"
       ],
       "bindings": [
-        "environment-detection",
-        "using-git-worktrees"
+        "environment-sense",
+        "worktree-isolate"
       ]
     },
     {
@@ -525,10 +529,10 @@
         "evidence"
       ],
       "bindings": [
-        "verification-loop",
-        "verify-before-claim",
+        "change-verify",
+        "claim-verify",
         "security-review",
-        "eval-harness"
+        "agent-evaluate"
       ]
     },
     {
@@ -541,11 +545,11 @@
         "state handoff"
       ],
       "bindings": [
-        "install-cognitive-os"
+        "cognition-apply"
       ]
     },
     {
-      "id": "skill-creator",
+      "id": "skill-write",
       "keywords": [
         "skill",
         "skill.md",
@@ -563,13 +567,13 @@
         "進化"
       ],
       "bindings": [
-        "skill-creator",
-        "skill-style",
+        "skill-write",
+        "skill-style-apply",
         "self-evolve"
       ]
     },
     {
-      "id": "find-skills",
+      "id": "skill-find",
       "keywords": [
         "find a skill",
         "is there a skill",
@@ -585,18 +589,19 @@
         "搜尋技能"
       ],
       "bindings": [
-        "find-skills"
+        "skill-find"
       ]
     },
     {
-      "id": "error-ledger-bootstrap",
+      "id": "experience-bootstrap",
       "keywords": [
         "error ledger",
         "ledger bootstrap",
-        "error-ledger-bootstrap"
+        "error-ledger-bootstrap",
+        "experience-bootstrap"
       ],
       "bindings": [
-        "error-ledger-bootstrap"
+        "experience-bootstrap"
       ]
     },
     {
@@ -647,28 +652,28 @@
         "卡"
       ],
       "bindings": [
-        "zoom-out"
+        "approach-reassess"
       ]
     },
     {
       "id": "debug-diagnose",
       "regex": "(?<![\\w-])(?:debug|debugging)\\b(?![\\w=])|\\b(?:diagnose|diagnosing|diagnosis|flaky|unstable|intermittently|intermittent|root cause)\\b|除錯|找原因|根因|根本原因|診斷|不穩定的測試|不穩定|偶爾失敗|查明原因|\\bwhy\\s+(?:does|do|did|is)\\b[^.\\n]{0,80}\\b(?:fail|fails|failing|crash|crashes|hang|hangs|timing out)\\b",
       "bindings": [
-        "diagnose"
+        "failure-diagnose"
       ]
     },
     {
       "id": "implement-approved-plan",
       "regex": "\\b(?:implement|implementing|execute|executing|carry out|work through|put)\\b[^.\\n]{0,80}\\b(?:approved\\s+(?:[a-z-]+\\s+){0,3}(?:plans?|tickets?|specs?)|plan we agreed on into action)\\b|照已核准的計畫分階段實作|按順序落實已確認的工單",
       "bindings": [
-        "implement-plan"
+        "plan-implement"
       ]
     },
     {
       "id": "ideate-open-idea",
       "regex": "\\b(?:brainstorm|ideate|ideation)\\b|\\bexplore\\b[^.\\n]{0,40}\\b(?:alternatives?|approaches?)\\b[^.\\n]{0,100}\\b(?:before\\s+(?:we|i)\\s+(?:choose|pick|decide)|direction|idea|onboarding)\\b|\\bcome up with\\s+(?:several|some|a few)\\s+(?:ways|ideas)\\b|請幫我腦力激盪|先發想幾個.{0,12}方案",
       "bindings": [
-        "ideate"
+        "idea-explore"
       ]
     },
     {
@@ -681,14 +686,14 @@
     {
       "id": "review-feedback",
       "bindings": [
-        "receive-review"
+        "review-resolve"
       ],
       "regex": "\\b(?:reviewer(?:['’]s)?|review feedback|review comments?|reviewer['’]s notes)\\b[^.\\n]{0,100}\\b(?:comments?|feedback|respond|address|disagree|work through|left|notes)\\b|\\b(?:address|respond to|work through|go through)\\b[^.\\n]{0,100}\\b(?:reviewer|review comments?|feedback|notes)\\b|請逐條處理.{0,12}審查意見|把 reviewer 留下的建議逐項回覆"
     },
     {
-      "id": "finish-branch",
+      "id": "branch-finish",
       "bindings": [
-        "finish-branch"
+        "branch-finish"
       ],
       "regex": "\\b(?:finish|wrap up)\\s+(?:(?:my|this|the|current)\\s+)?(?:current\\s+)?branch\\b|\\bprepare\\s+(?:this|the|my|current)\\s+branch\\b[^.\\n]{0,60}\\b(?:handoff|hand off|pull request|pr|ready)\\b|\\bbranch\\b[^.\\n]{0,80}\\b(?:ready\\s+to\\s+(?:hand off|open|raise)|open\\s+(?:the\\s+)?(?:pull request|pr)|handoff|hand off)\\b|把目前分支收尾|整理這個分支.{0,16}(?:交接|開 PR)"
     },

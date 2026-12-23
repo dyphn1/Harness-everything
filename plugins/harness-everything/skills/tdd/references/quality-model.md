@@ -37,7 +37,7 @@ Keep the gate's check statuses at its existing `PASS`, `FAIL`, `SKIPPED`, or rea
 - **Same task, source requires a report:** keep the same acceptance and focused flip, then score every applicable condition. A missing applicable check is not a pass; the report must reach 100%.
 - **Finite invariant, sampled pass with one missing case:** acceptance covers all six declared enum values. Five passing samples leave one required case unverified, so neither a 100% score nor verified completion is allowed. Add the missing case or provide a full proof.
 
-The Fable mapping is `behavior-change` → required `tdd` and `verification` → required `verification-loop`. Put acceptance in existing requirement text or `passCondition`, and correlated evidence in the existing evidence/check record. A report N/A is not a binding exemption or `not-needed` disposition.
+The team mapping is `behavior-change` → required `tdd` and `verification` → required `change-verify`. Put acceptance in existing requirement text or `passCondition`, and correlated evidence in the existing evidence/check record. A report N/A is not a binding exemption or `not-needed` disposition.
 
 - `unit`: follow [unit testing](unit-testing.md). Integration determinism is N/A with a written reason.
 - `integration`: follow [integration testing](integration-testing.md). Determinism is mandatory and cannot be declared N/A.

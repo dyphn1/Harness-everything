@@ -8,7 +8,7 @@ Harness may observe only its own structured runtime events. Agent-initiated reas
 
 ## Triggers
 
-- **After Reassessment**: When an agent-chosen `zoom-out` yields a reusable insight.
+- **After Reassessment**: When an agent-chosen `approach-reassess` yields a reusable insight.
 - **Major Breakthrough**: Upon completing complex tasks that revealed non-obvious framework limits or architectural edge cases.
 - **Explicit Request**: When the user asks to "remember this lesson" or "save this to memory".
 
@@ -31,9 +31,9 @@ flowchart TD
 
 The versioned candidate contract is `<this-skill-dir>/schemas/experience-candidate.schema.json`. Runtime creation records only structured IDs/hashes/status transitions. Candidate states are distinct from effectiveness claims: `accepted` means the evidence is grounded enough to permit governed memory promotion, while `evaluation.improvementClaim` remains false until #71/later recurrence evidence supports a behavioral claim.
 
-For a simple rule, inspect/list the session candidate, evaluate it with a generalized constraint or tip, and promote only an `accepted` candidate. The router-issued capability is opaque, single-use, and bound to the authorizing workflow/session; that promotion session may differ from the original recovery session and both provenances remain recorded. Do not replace the capability with a free-form `--role` or `--session-id` claim. Active Fable runs remain candidate-only; durable promotion happens through a later authorized coordinator/self-evolve path.
+For a simple rule, inspect/list the session candidate, evaluate it with a generalized constraint or tip, and promote only an `accepted` candidate. The router-issued capability is opaque, single-use, and bound to the authorizing workflow/session; that promotion session may differ from the original recovery session and both provenances remain recorded. Do not replace the capability with a free-form `--role` or `--session-id` claim. Active team runs remain candidate-only; durable promotion happens through a later authorized coordinator/self-evolve path.
 
-For a reusable multi-step procedure, load `skill-creator/SKILL.md`, create the draft skill, and use `register-dynamic-skill.js` to update each platform's `manifest.json` `generated[]` registry. The host agent remains responsible for deciding which evidence is relevant; these scripts do not discover session history.
+For a reusable multi-step procedure, load `skill-write/SKILL.md`, create the draft skill, and use `register-dynamic-skill.js` to update each platform's `manifest.json` `generated[]` registry. The host agent remains responsible for deciding which evidence is relevant; these scripts do not discover session history.
 
 ## Workspace helper and diagnostics
 
@@ -87,7 +87,7 @@ Observation records evidence; it does not change durable-memory eligibility. Can
 
 An observation never supplies a durable disposition by itself. A negative result is not automatically a lesson defect; establish applicability, exposure, application and outcome before attribution. Recovery, stable equilibrium, unknown exposure and inconclusive evidence do not imply retirement.
 
-An explicit disposition uses `persist-memory.js` and the existing #134 single-use `persist-via-self-evolve` capability. `memory.write=none`, `propose`, an invalid/used capability, or an active Fable worker downgraded to `propose` cannot change the index. Approved retirement maps `active → stale`; approved replacement maps `active → superseded`. No new status is introduced. Reactivation is unavailable here: `observe validated` and a disposition request for `active` do not restore eligibility. A future reactivation needs its own governed operation and must preserve `validUntil`.
+An explicit disposition uses `persist-memory.js` and the existing #134 single-use `persist-via-self-evolve` capability. `memory.write=none`, `propose`, an invalid/used capability, or an active team worker downgraded to `propose` cannot change the index. Approved retirement maps `active → stale`; approved replacement maps `active → superseded`. No new status is introduced. Reactivation is unavailable here: `observe validated` and a disposition request for `active` do not restore eligibility. A future reactivation needs its own governed operation and must preserve `validUntil`.
 
 The writer matches one record by ID, full `contentSha256`, expected status, and any supplied source under a shared index-writer lock. Missing, duplicate, or mismatched records fail closed. A successful change appends `{fromStatus, toStatus, reasonCode, reason, evidenceRef, writer, appliedAt}` to optional `statusHistory` on that same record and publishes the updated index atomically; `schemaVersion` remains 1. Content, source, writer provenance, scope, and expiry are retained. Retrieval continues to exclude every non-active record using the existing filter.
 

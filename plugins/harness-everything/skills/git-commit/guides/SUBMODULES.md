@@ -18,7 +18,7 @@
 Before staging any changed submodule gitlink in the Main Repo, MUST run the preferred deterministic check:
 
 ```bash
-node <skills-repo-root>/using-git-worktrees/scripts/submodule-reachability.js --json
+node <skills-repo-root>/worktree-isolate/scripts/submodule-reachability.js --json
 ```
 
 - Exit 0: continue to Indexing.
@@ -59,7 +59,7 @@ If the git dir and common dir differ, then for EACH changed Sub Repo:
 
 A branch name alone does not publish a commit. If ANY working/index/HEAD gitlink SHA has neither a containing remote-tracking ref nor a proven exact primary-submodule object, it is an **unpublished gitlink risk**, whether the submodule is detached or on a named branch. MUST stop before `git add <submodule>` and present:
 
-- **[1] Create/publish a branch** — hand off to `<skills-repo-root>/using-git-worktrees/references/submodules-in-worktrees.md`.
+- **[1] Create/publish a branch** — hand off to `<skills-repo-root>/worktree-isolate/references/submodules-in-worktrees.md`.
 - **[2] Stage anyway** — only on explicit user choice; MUST record the unpublished gitlink risk in the handoff.
 - **[3] Abort** — do not stage the gitlink.
 

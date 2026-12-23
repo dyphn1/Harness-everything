@@ -4,7 +4,7 @@ description: "Independently review a PR, diff or finished implementation for cor
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.14.0
+  version: 1.21.2
 ---
 
 # Code Review
@@ -26,7 +26,7 @@ Independently review completed changes for correctness, contract violations, and
 
 ## DO NOT USE FOR:
 - Security-only threat modeling / secrets / OWASP (use `security-review`)
-- Design or plan stress-testing (use `grill-me`); running gates (use `verification-loop`); writing the fix (use `tdd`)
+- Design or plan stress-testing (use `plan-challenge`); running gates (use `change-verify`); writing the fix (use `tdd`)
 
 ## Workflow
 

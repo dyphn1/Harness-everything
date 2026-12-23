@@ -19,7 +19,7 @@ flowchart TD
 
     Green --> CheckPass{Re-run Identical Assertion & Regressions}
     CheckPass -- Tests Pass --> Refactor["3. REFACTOR: Clean Code & Verify Alignments"]
-    CheckPass -- New evidence changes diagnosis --> ZoomOut["Optionally reassess with zoom-out"]
+    CheckPass -- New evidence changes diagnosis --> ZoomOut["Optionally reassess with approach-reassess"]
 
     Refactor --> VerifyFinal["Re-run Regression / Invariant Tests & Mark Todo Complete"]
     VerifyFinal --> Done["TDD Cycle Complete"]
@@ -73,11 +73,11 @@ For completion summaries, distinguish verified evidence from failed and unchecke
 ### 3. REFACTOR (Refactor and Optimize)
 
 **Code-Doc Alignment (Law of Code-Documentation Alignment - 程式碼與文件對齊定律)**:
-In the REFACTOR phase, you MUST verify that the implemented code actually aligns with the documented contracts and doesn't contain hardcoded mocking to "finesse" or cheat the tests. Use the `todo-driven-workflow` checklist items to audit that your implementation aligns 100% with the requirement specifications.
+In the REFACTOR phase, you MUST verify that the implemented code actually aligns with the documented contracts and doesn't contain hardcoded mocking to "finesse" or cheat the tests. Use the `todo-track` checklist items to audit that your implementation aligns 100% with the requirement specifications.
 
 - **Action**: Under the safety net of passing tests, begin optimizing the code.
 - Checks: Is the naming clear? Is there duplicated code? Can performance be improved? Does it comply with the project's Clean Code standards?
 - **Validation**: After every modification, re-run the tests to ensure refactoring hasn't broken the original functionality.
 
 ## Voluntary Reassessment
-During any TDD phase, an agent may choose `zoom-out` when a result contradicts an assumption, exposes an unknown boundary, or leaves the next check unclear. Review the test, evidence, and attempted changes before selecting a next step. Continue when each iteration yields useful evidence and the next action remains justified; no count or report is required.
+During any TDD phase, an agent may choose `approach-reassess` when a result contradicts an assumption, exposes an unknown boundary, or leaves the next check unclear. Review the test, evidence, and attempted changes before selecting a next step. Continue when each iteration yields useful evidence and the next action remains justified; no count or report is required.

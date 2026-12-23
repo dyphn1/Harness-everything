@@ -33,10 +33,10 @@ function decide(payload) {
         targets.length && targets.every(target => key(path.resolve(cwd, target)) === key(spec))) return;
     if (['blocked', 'failed'].includes(workflow.state)) warn('Workflow is marked ' + workflow.state.toUpperCase() + '; review the recorded reason before continuing.');
     if (workflow.state === 'satisfied') warn('Workflow was already marked satisfied; confirm this mutation belongs to the current task.');
-    if (isTeamWorkflow(workflow.strategy) && !matchingRun(context)) warn('Selected Fable workflow has no correlated run; consider creating/updating the stage map before broad changes.');
+    if (isTeamWorkflow(workflow.strategy) && !matchingRun(context)) warn('Selected team workflow has no correlated run; consider creating/updating the stage map before broad changes.');
     if (isMajorWorkflow(workflow)) {
       const isolatedRoot = linkedWorktree(cwd, root);
-      if (!isolatedRoot) warn('Tier-3/Fable isolation disposition is a semantic MUST before broad mutation: enter a linked Git worktree or record an explicit degraded fallback. This reminder does not hard-block.');
+      if (!isolatedRoot) warn('Tier-3/team isolation disposition is a semantic MUST before broad mutation: enter a linked Git worktree or record an explicit degraded fallback. This reminder does not hard-block.');
       else {
         try { if (DIRECT.has(tool)) assertTargets(payload, cwd, isolatedRoot); else assertShellScope(command, cwd, isolatedRoot); }
         catch (error) { warn(error.message); }

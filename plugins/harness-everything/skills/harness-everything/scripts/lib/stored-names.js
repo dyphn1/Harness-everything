@@ -12,6 +12,12 @@ const NAMES = {
     'fable-multi-agent-workspace': 'team-workspace'
   },
   profiles: { orchestrator: 'deep', reasoning: 'standard', mechanical: 'light' },
+  agents: {
+    'fable-orchestrator': 'coordinator',
+    'fable-verifier': 'reviewer',
+    'fable-worker-sonnet': 'worker-standard',
+    'fable-worker-haiku': 'worker-light'
+  },
   prohibitions: { fable: 'team' },
   memory: { 'persist-via-self-evolve': 'persist-via-experience-review' },
   variablePrefixes: { HARNESS_SYSTEM_ONE_: 'HARNESS_PREDICTOR_' },
@@ -23,7 +29,7 @@ const NAMES = {
 };
 
 // Kinds whose values the code already writes under the new name; the others still use the old one.
-const RENAMED = new Set(['workflows']);
+const RENAMED = new Set(['workflows', 'profiles', 'agents', 'prohibitions']);
 
 function currentName(kind, value) {
   if (RENAMED.has(kind)) return Object.hasOwn(NAMES[kind], value) ? NAMES[kind][value] : value;
@@ -55,4 +61,9 @@ function readVariable(name, env = process.env) {
   return prefix ? env[prefix[0] + name.slice(prefix[1].length)] : undefined;
 }
 
-module.exports = { NAMES, currentName, currentPlan, isTeamWorkflow, readVariable };
+// Independent review counts only when this agent did it, under its old or new name.
+function isReviewer(agent) {
+  return currentName('agents', agent) === 'reviewer';
+}
+
+module.exports = { NAMES, currentName, currentPlan, isReviewer, isTeamWorkflow, readVariable };
