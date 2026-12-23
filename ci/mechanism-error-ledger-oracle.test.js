@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const localErrors = require('../hooks/scripts/lib/local-errors');
+const localErrors = require('../hooks/scripts/lib/experience-store');
 const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');

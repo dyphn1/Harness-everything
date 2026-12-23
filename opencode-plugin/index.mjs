@@ -180,8 +180,8 @@ function resolveRuntimeArtifact() {
     observations: join(layoutDirectories.hookScripts, "lib", "observations.js"),
     ledgerMatcher: join(layoutDirectories.hookScripts, "lib", "experience-match.js"),
     harnessState: join(layoutDirectories.hookScripts, "lib", "harness-state.js"),
-    localErrors: join(layoutDirectories.hookScripts, "lib", "local-errors.js"),
-    localErrorSource: join(layoutDirectories.hookScripts, "lib", "local-error-source.js"),
+    localErrors: join(layoutDirectories.hookScripts, "lib", "experience-store.js"),
+    localErrorSource: join(layoutDirectories.hookScripts, "lib", "experience-draft-source.js"),
   }
 
   // Walk only the three runtime trees belonging to this candidate. Resolve and

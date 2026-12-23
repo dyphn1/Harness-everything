@@ -389,7 +389,7 @@ test('Matrix 4a: unwritable store leaves injected context identical to today and
   assert.equal(listRecords(blockedCtx.workspaceRoot, blockedCtx.env).length, 0);
 });
 
-test('Matrix 4b: missing local-error-source and local-errors modules leave injected context identical to today and do not throw', () => {
+test('Matrix 4b: missing experience-draft-source and experience-store modules leave injected context identical to today and do not throw', () => {
   const ctx = newCaseWorkspace('missing-modules');
   const minimalDir = path.join(ctx.caseDir, 'minimal-plugin');
   for (const [src, dest] of [

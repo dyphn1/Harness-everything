@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const localErrors = require('../hooks/scripts/lib/local-errors');
+const localErrors = require('../hooks/scripts/lib/experience-store');
 const { skillPath } = require('./lib/skill-paths');
 const { resolveSkillRoot } = require('../scripts/lib/skill-root');
 
@@ -467,8 +467,8 @@ write(path.join(fullPluginSkill, 'SKILL.md'), '# Error ledger bootstrap\n');
 write(fullPluginScanner, fs.readFileSync(SCANNER, 'utf8'));
 write(path.join(fullPluginSkill, 'scripts', 'lib', 'memory-sites.js'), fs.readFileSync(
   skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
-write(path.join(fullPluginRoot, 'hooks', 'scripts', 'lib', 'local-errors.js'), fs.readFileSync(
-  path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'local-errors.js'), 'utf8'));
+write(path.join(fullPluginRoot, 'hooks', 'scripts', 'lib', 'experience-store.js'), fs.readFileSync(
+  path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'experience-store.js'), 'utf8'));
 const fullPluginLocation = resolveSkillRoot(fullPluginScanner);
 assert.strictEqual(fullPluginLocation.kind, 'flat');
 assert.strictEqual(fullPluginLocation.root, fullPluginRoot);
@@ -490,8 +490,8 @@ function verifyReaderAdmission() {
   write(skillOnlyScanner, fs.readFileSync(SCANNER, 'utf8'));
   write(path.join(skillOnly, 'scripts', 'lib', 'memory-sites.js'), fs.readFileSync(
     skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
-  write(path.join(workspaceA, 'hooks', 'scripts', 'lib', 'local-errors.js'),
-    fs.readFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'local-errors.js')));
+  write(path.join(workspaceA, 'hooks', 'scripts', 'lib', 'experience-store.js'),
+    fs.readFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-store.js')));
 
   const sourceLocation = resolveSkillRoot(SCANNER);
   const skillOnlyLocation = resolveSkillRoot(skillOnlyScanner);
@@ -510,7 +510,7 @@ function verifyReaderAdmission() {
     'the full plugin keeps its previous shipped local-store outcome');
   assert.strictEqual(localSource(fullPluginReport).reason, 'reader-unavailable');
   assert.strictEqual(localCandidates(fullPluginReport).length, 0);
-  console.log(`Reader admission roots: source=${sourceLocation.root} reader=${path.join(sourceLocation.root, 'hooks/scripts/lib/local-errors.js')}; skills-only=${skillOnlyLocation.skillDir} reader=none; full-plugin=${fullPluginLocation.root} bundled-reader=${path.join(fullPluginRoot, 'hooks/scripts/lib/local-errors.js')} (ineligible; previous unavailable outcome)`);
+  console.log(`Reader admission roots: source=${sourceLocation.root} reader=${path.join(sourceLocation.root, 'hooks/scripts/lib/experience-store.js')}; skills-only=${skillOnlyLocation.skillDir} reader=none; full-plugin=${fullPluginLocation.root} bundled-reader=${path.join(fullPluginRoot, 'hooks/scripts/lib/experience-store.js')} (ineligible; previous unavailable outcome)`);
 }
 
 function verifyProvisionalCollision() {
@@ -566,7 +566,7 @@ function verifyIncompleteReaderContract() {
   write(path.join(fixtureRoot, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
   write(path.join(fixtureRoot, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
   write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'SKILL.md'), '# Fixture skill\n');
-  write(path.join(fixtureRoot, 'hooks', 'scripts', 'lib', 'local-errors.js'), incompleteReaderSource());
+  write(path.join(fixtureRoot, 'hooks', 'scripts', 'lib', 'experience-store.js'), incompleteReaderSource());
 
   const readerRowsFile = path.join(TMP, 'incomplete-reader-rows.json');
   write(readerRowsFile, JSON.stringify([{

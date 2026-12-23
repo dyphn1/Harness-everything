@@ -24,7 +24,7 @@ The scanner derives the workspace key from that root, calls the supported reader
 
 | Reader condition | Source status / reason | Recovery |
 | --- | --- | --- |
-| Reader module missing (the packaged Skills-only copy has no `hooks/scripts/lib/local-errors.js`) | `unavailable` / `reader-unavailable` | Re-scan from a trusted full Harness checkout with the command below. |
+| Reader module missing (the packaged Skills-only copy has no `hooks/scripts/lib/experience-store.js`) | `unavailable` / `reader-unavailable` | Re-scan from a trusted full Harness checkout with the command below. |
 | Reader module present but its contract/API is incomplete (for example a missing `DESTINATIONS` export) | `unavailable` / `reader-contract-incomplete` | Repair that checkout's reader, then re-scan. |
 
 Both conditions yield zero local leads, keep the other sources, and fail closed; neither implies routing to another repository. Full-checkout recovery command (choose one destination value, not the literal `harness|project`):
@@ -108,7 +108,7 @@ node "<Harness checkout>/error-ledger-bootstrap/scripts/scan.js" \
 
 If the index was missing or stale, re-run step 1 **before** step 2, then rescan and reapprove the new `reportSha256`; an approval bound to earlier report bytes is stale.
 
-Before promotion, resolve a trusted local Harness checkout containing `scripts/errors-sync.js` and verify its Node dependencies are installed. Local-store candidates also require `hooks/scripts/lib/local-errors.js` in that checkout. The current sync script requires `js-yaml`; a read-only preflight is:
+Before promotion, resolve a trusted local Harness checkout containing `scripts/errors-sync.js` and verify its Node dependencies are installed. Local-store candidates also require `hooks/scripts/lib/experience-store.js` in that checkout. The current sync script requires `js-yaml`; a read-only preflight is:
 
 ```sh
 test -f "<Harness checkout>/scripts/errors-sync.js"

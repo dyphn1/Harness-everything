@@ -199,14 +199,14 @@ function harnessTool(harnessInput) {
 }
 
 function localStoreTool(harnessRoot) {
-  const file = path.join(harnessRoot, 'hooks', 'scripts', 'lib', 'local-errors.js');
+  const file = path.join(harnessRoot, 'hooks', 'scripts', 'lib', 'experience-store.js');
   try {
     const store = require(file);
     if (typeof store.resolveWorkspaceKey !== 'function' || typeof store.listRecords !== 'function' ||
         typeof store.validateMatch !== 'function') throw new Error('local-store reader contract is incomplete');
     return store;
   } catch (_) {
-    problem('local-store promotion requires hooks/scripts/lib/local-errors.js in the trusted Harness checkout');
+    problem('local-store promotion requires hooks/scripts/lib/experience-store.js in the trusted Harness checkout');
   }
 }
 

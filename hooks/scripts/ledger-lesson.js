@@ -15,13 +15,13 @@ try {
 }
 let localErrorSource;
 try {
-  localErrorSource = require('./lib/local-error-source');
+  localErrorSource = require('./lib/experience-draft-source');
 } catch (_) {
   // Missing provisional source leaves the host hook fail-open.
 }
 let localErrors;
 try {
-  localErrors = require('./lib/local-errors');
+  localErrors = require('./lib/experience-store');
 } catch (_) {
   // Missing local error store leaves capture fail-open and silent.
 }

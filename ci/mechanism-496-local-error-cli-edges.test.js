@@ -9,7 +9,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const CLI = path.join(ROOT, 'scripts', 'errors-local.js');
-const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'local-errors.js'));
+const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-store.js'));
 
 let failures = 0;
 const sandboxes = [];

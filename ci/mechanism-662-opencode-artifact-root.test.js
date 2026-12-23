@@ -150,9 +150,9 @@ function writeRuntime(root, { kind, routerText = 'router-ok', routerSource, omit
     `module.exports = { matchLedgerLessons() { return null; }, releaseLedgerMatch() { return false; } };\n`);
   writeText(path.join(hooks, 'lib', 'harness-state.js'),
     `module.exports = { resolveWorkspaceIdentity() { return null; }, getSessionDir() { return ''; } };\n`);
-  writeText(path.join(hooks, 'lib', 'local-errors.js'),
+  writeText(path.join(hooks, 'lib', 'experience-store.js'),
     `module.exports = { appendOccurrence() {} };\n`);
-  writeText(path.join(hooks, 'lib', 'local-error-source.js'),
+  writeText(path.join(hooks, 'lib', 'experience-draft-source.js'),
     `module.exports = { createProvisionalSource() { return null; } };\n`);
 }
 

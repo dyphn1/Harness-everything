@@ -6,7 +6,7 @@
 
 const crypto = require('node:crypto');
 const path = require('node:path');
-const localErrors = require(path.join(__dirname, '..', 'hooks', 'scripts', 'lib', 'local-errors.js'));
+const localErrors = require(path.join(__dirname, '..', 'hooks', 'scripts', 'lib', 'experience-store.js'));
 const observations = require(path.join(__dirname, '..', 'hooks', 'scripts', 'lib', 'observations.js'));
 
 const IDENTIFIER_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;

@@ -11,7 +11,7 @@ const ROOT = path.resolve(__dirname, '..');
 const EXPORTER = path.join(ROOT, 'scripts', 'system-one-observations-export.js');
 const observations = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'));
 const { matchLedgerLessons, validateMatch } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-match.js'));
-const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'local-errors.js'));
+const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-store.js'));
 
 let failures = 0;
 function test(name, fn) {
@@ -387,7 +387,7 @@ test('local error records stay absent from turn index and System One export path
 test('provisional lesson validates match, rejects invalid match and E- namespace, and projects into experience-match', () => {
   assert.strictEqual(typeof validateMatch, 'function', 'experience-match.js must export validateMatch');
   assert.strictEqual(localErrors.validateMatch, validateMatch,
-    'local-errors.js must import validateMatch from experience-match.js rather than copying it');
+    'experience-store.js must import validateMatch from experience-match.js rather than copying it');
   const s = makeSandbox();
   const validMatch = {
     actions: [{ tool: 'shell', executable: 'git', subcommand: 'commit' }],
