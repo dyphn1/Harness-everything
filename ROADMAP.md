@@ -43,7 +43,7 @@ Exploratory research directions and local-first prototypes; interfaces and behav
 
 | Direction | Scope & positioning | Reference |
 | --- | --- | --- |
-| **System One** | Local-only turn observation, labeling, adjudication, and CUA-S1 classifier training loops for routing/intent/validity | [docs/cycle.md](docs/predictor/cycle.md) |
+| **Predictor** | Local-only turn observation, labeling, adjudication, and CUA-S1 classifier training loops for routing/intent/validity | [docs/predictor/cycle.md](docs/predictor/cycle.md) |
 | **Experience-Driven Learning** | Error-ledger and reflection mechanisms for capturing session lessons without rigid retry locks | [docs/error-learning/reflection.md](docs/error-learning/reflection.md) |
 | **Dynamic Workflows** | Composable requirement steps and dependency-ready stage routing beyond static checklists | [docs/routing-workflow/workflow-runtime.md](docs/routing-workflow/workflow-runtime.md) |
 | **Semantic Retrieval** | Improved skill and reference selection beyond keyword routing signals | [docs/routing-workflow/routing.md](docs/routing-workflow/routing.md) |

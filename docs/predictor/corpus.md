@@ -1,7 +1,7 @@
 # Predictor holdout corpus: labeling and review
 
 This document defines how the reviewed tier holdout for
-[System One](routing.md) is written, labeled, reviewed and
+The [predictor](routing.md) is written, labeled, reviewed and
 assembled (issue [#233](https://github.com/dyphn1/Harness-everything/issues/233),
 Phase 3). The `reviewedHoldout` gate requires at least 200 holdout cases, at
 least 50 per language, and `reviewed: true` on every case.

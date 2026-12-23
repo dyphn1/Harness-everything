@@ -1,6 +1,6 @@
 # C3 Treat — Level 3 mode-ownership contract
 
-> C3’s Level 3 detail for #449. Each routing test file owns the System One mode passed to every child process it spawns.
+> C3’s Level 3 detail for #449. Each routing test file owns the predictor mode passed to every child process it spawns.
 
 ## Failure shape
 
@@ -21,7 +21,7 @@ flowchart LR
 
 Each row names a `spawnSync` source site. `execFileSync` is not used in either file.
 
-| File / child | Environment supplied at the call site | Effective System One mode |
+| File / child | Environment supplied at the call site | Effective predictor mode |
 | --- | --- | --- |
 | `ci/router-workflow-plan.test.js` — `runTier` | Parent env, optional `options.env`, and `HARNESS_ROUTER_CONTRACT_PATH` | `off`, except the explicit-live control passes `systemOneMode: 'live'` |
 | `ci/router-workflow-plan.test.js` — `kernelUnknown` | No child env supplied; inherits parent env | `off` |

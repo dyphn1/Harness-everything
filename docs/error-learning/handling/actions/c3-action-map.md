@@ -1,6 +1,6 @@
 # C3 — Level 2 Action Map
 
-> C3 applies the E-0002 action-map shape to routing-test mode ownership. It records how to keep deterministic routing assertions isolated from an inherited System One mode; it does not change production routing.
+> C3 applies the E-0002 action-map shape to routing-test mode ownership. It records how to keep deterministic routing assertions isolated from an inherited predictor mode; it does not change production routing.
 
 ```mermaid
 flowchart TD

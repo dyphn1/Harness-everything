@@ -22,7 +22,7 @@ The [Action identity registry](nodes.yaml) is the only proposed source for the s
 | `C1-detail` | Level 3 · C1 conformance design | [details/c1-authority-conformance.md](details/c1-authority-conformance.md) | Conformance-test design; mechanism stays a follow-up until a target is pinned |
 | `C2-actions` | Level 2 · C2 test oracle | [actions/c2-action-map.md](actions/c2-action-map.md) | Test-root containment on Unix and Windows |
 | `C2-detail` | Level 3 · C2 path predicate | [details/c2-test-root-containment.md](details/c2-test-root-containment.md) | Predicate and matrix in `ci/predictor-cycle-import-behavior.test.js` |
-| `C3-actions` | Level 2 · C3 machine state | [actions/c3-action-map.md](actions/c3-action-map.md) | Routing tests own their System One mode |
+| `C3-actions` | Level 2 · C3 machine state | [actions/c3-action-map.md](actions/c3-action-map.md) | Routing tests own their predictor mode |
 | `C3-detail` | Level 3 · C3 mode ownership | [details/c3-mode-ownership.md](details/c3-mode-ownership.md) | Env builder in the routing fixtures (#449) |
 | `C5-actions` | Level 2 · C5 host protocol | [actions/c5-action-map.md](actions/c5-action-map.md) | Pin one host protocol at its real boundary |
 | `C5-detail` | Level 3 · C5 replay contract | [details/c5-host-replay-contract.md](details/c5-host-replay-contract.md) | Replay contract and the missing retained payload |
