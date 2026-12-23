@@ -250,12 +250,13 @@ const RETIRED_CLAIM_DIRS = [
 const RETIRED_CLAIM_EXTENSIONS = new Set(['.md', '.sh', '.js', '.mjs']);
 
 // Files that legitimately keep the retired wording: retained pre-#190
-// live-host evidence, release history, capability docs whose hard-lock lines
+// live-host evidence, release and topic history, capability docs whose hard-lock lines
 // are explicitly labelled historical/reported-only, code that strips the
 // retired state field, and the CI guards that assert its absence.
 const RETIRED_CLAIM_ALLOWLIST = [
   /^benchmarks\/results\/live-host\/opencode-2026-09-16\//,
   /^CHANGELOG\.md$/,
+  /^docs\/[^/]+\/history\.md$/,
   /^docs\/hosts\/platform-capabilities\.md$/,
   /^opencode-plugin\/index\.mjs$/,
   /^ci\//,

@@ -1,0 +1,33 @@
+# Evaluation
+
+The main question is simple: does Harness help with real work from one month to the next? Daily observation and a monthly comparison answer it best. Public benchmarks are useful references, but a synthetic task differs from everyday engineering.
+
+A monthly comparison cannot say **why** something changed, because models and tasks change too. A claim about a cause still needs a paired experiment.
+
+## How it works today
+
+| Question | Evidence | Where |
+| --- | --- | --- |
+| Does a mechanism keep its contract? | Mechanism test | [VERIFICATION.md](../../VERIFICATION.md) |
+| Did a real host load and run it? | Preserved host session | [platform-capabilities.md](../hosts/platform-capabilities.md) |
+| Did it cause better behavior? | Paired runs, with and without it | [BENCHMARK_SOP.md](../../BENCHMARK_SOP.md) |
+| What was measured so far? | Recorded results | [benchmarks/README.md](../../benchmarks/README.md) |
+| Does a behavior still hold? | Behavior cases run on demand | `behavioral-evals/` |
+
+A failed or unclear experiment is kept. It often shows a trade-off that a success hides.
+
+## Known limits
+
+- No runbook exists for the monthly comparison, and no data feeds it.
+- [AGENTS.md](../../AGENTS.md) and [BENCHMARK_SOP.md](../../BENCHMARK_SOP.md) present paired benchmarks as the main evidence, not as a support.
+- "One completed phase", the unit both comparisons need, is not defined; see the [open questions](../overview/boundaries.md#open-questions).
+
+What was tried before is in [history.md](history.md).
+
+## Open work
+
+| Issue | Subject |
+| --- | --- |
+| [#578](https://github.com/dyphn1/Harness-everything/issues/578) | perf(eval): deferred measurement gates from #271, #290 and #315 |
+| [#231](https://github.com/dyphn1/Harness-everything/issues/231) | claude plugin eval sandbox doesn't fire UserPromptSubmit hook (+ pilot grader-design findings) |
+| [#71](https://github.com/dyphn1/Harness-everything/issues/71) | test(behavioral): establish reproducible paired benchmark and statistical evidence |

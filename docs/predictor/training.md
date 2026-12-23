@@ -1,13 +1,13 @@
 # Predictor training data and weights
 
 This document defines how the `harness-routing-v1` tier checkpoint for
-[System One](routing.md) is trained, calibrated and released
+the [predictor](routing.md) is trained, calibrated and released
 (issue [#233](https://github.com/dyphn1/Harness-everything/issues/233), Phase 4).
 Gold labels follow [corpus.md](corpus.md). The owner-reviewed
 holdout in that document is used only for evaluation. It is never used for training,
 threshold selection or labeler tuning.
 
-For the owner-started monthly collection-to-package workflow, see [System One monthly training cycle](cycle.md).
+For the owner-started monthly collection-to-package workflow, see the [monthly training cycle](cycle.md).
 
 ## Pipeline
 
@@ -227,5 +227,5 @@ Promotion requires the candidate to tie or improve the previous version on cover
 area, log loss and ECE, and a checked old-holdout floor with no regression. Missing holdout
 scores leave the floor unknown and block promotion. History has no active-version identity,
 so the active trend is unknown and rollback advisories are withheld. Candidate comparison
-still uses the whole curve; System One scores remain reference confidence, not absolute
+still uses the whole curve; predictor scores remain reference confidence, not absolute
 answers.

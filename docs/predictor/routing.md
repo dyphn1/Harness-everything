@@ -6,7 +6,7 @@ Implement each phase in **documentation → failing tests → implementation** o
 
 ## Phase 0: scorer contract
 
-For each stage, System One scores the complete, caller-owned candidate list in one pass. It cannot
+For each stage, the predictor scores the complete, caller-owned candidate list in one pass. It cannot
 generate a workflow, execute actions, authorize tools, or write memory. Policy and
 contract assembly remain deterministic. This boundary does not add execution locks.
 
@@ -99,7 +99,7 @@ the atomic `active.json` pointer; it records the prior version for
 `rollback`. `status` reports active and previous versions, verifies their
 checkpoint hashes, and prints the `HARNESS_SYSTEM_ONE_MODE=live` opt-in hint.
 The router remains off by default; set `HARNESS_SYSTEM_ONE_MODE=live` only on
-machines where System One is opted in. The public plugin contains the installer
+machines where the predictor is opted in. The public plugin contains the installer
 code but no private weights.
 
 The adapter verifies both files before `load_checkpoint(..., 'cpu')`, sets one
@@ -247,14 +247,14 @@ quality. Those require retained evidence.
 ## Phase 2: compatibility modes and staged live routing
 
 `HARNESS_SYSTEM_ONE_MODE=off` remains the default. Off starts no provider, emits
-no System One text or workflow field, and preserves the lexical route byte for
+no predictor text or workflow field, and preserves the lexical route byte for
 byte. The older `shadow` and `prefer` single-tier modes remain for compatibility
 and use an absolute `HARNESS_SYSTEM_ONE_CONFIG` manifest path. `live` reads the
 active version pointer described below; it does not use that legacy manifest.
 Set the mode back to `off` to roll back. Unknown modes keep the lexical result.
 
 Live reads `~/.agents/harness-everything/system-one/active.json`; tests can point
-`HARNESS_SYSTEM_ONE_HOME` at another System One home. The pointer has exactly
+`HARNESS_SYSTEM_ONE_HOME` at another predictor home. The pointer has exactly
 `schemaVersion`, `version`, `dir`, `previous`, and `activatedAt`. Its version
 directory contains `manifest.json` with `schemaVersion`, `version`, `createdAt`,
 `stages`, and `evaluation`. `stages` contains `validity`, `intent`, and `tier`;
@@ -279,14 +279,13 @@ thresholds, sorted by probability and capped at three. The highest-scoring tier
 is returned only when it meets that tier's own threshold; otherwise the tier
 stage abstains. A tie at the top also abstains.
 
-Precedence is structural floor and explicit user/workflow choices, then System
-One, then lexical tier when System One abstains, is invalid or unavailable, or
+Precedence is structural floor and explicit user/workflow choices, then the predictor, then lexical tier when the predictor abstains, is invalid or unavailable, or
 mode is off. The structural floor can only raise the route. Existing safety,
 explicit prohibitions, memory ownership, and verification remain deterministic.
 
 When a valid active version is available, `workflowPlan.systemOne` records the
 fixed version, weight hash, mode, raw stage probabilities, and thresholded
-decision. Unscored stages are `null`. When System One has no active version, the
+decision. Unscored stages are `null`. When the predictor has no active version, the
 field is omitted. User-visible routing text labels the highest stage options
 with their probabilities as reference confidence, never as a verdict; it does
 not print prompt text or artifact paths. Reference-only scores are available in
@@ -416,17 +415,17 @@ Invalid prompts receive no intent or tier suggestion. For actionable prompts,
 all intent options are scored independently and up to three above-threshold
 suggestions are reported. Tier uses its own per-option thresholds and abstains
 when no tier meets its threshold. The live tier readout is independent of intent
-scores. System One does not choose workflow strategies or skill paths in this
+scores. The predictor does not choose workflow strategies or skill paths in this
 contract; explicit workflow requests, action gates, memory ownership, the Rule
 of 3 and the active-step binding contract remain deterministic.
 
-In opt-in `live` mode, System One may also read up to three file paths written
+In opt-in `live` mode, the predictor may also read up to three file paths written
 in the prompt: absolute paths, or paths relative to the session working
 directory that stay within it. It considers only existing regular files up to
 1 MiB and reads at most the first 2 KiB with the shared
 [`handoff-write.js`](../../scripts/handoff-write.js) parser. A valid
 `harness-handoff` header adds one `[handoff] kind=... title=... summary=...`
-line per file to the System One scoring input; file bodies are never read.
+line per file to the predictor's scoring input; file bodies are never read.
 The host prompt, lexical routing input and stored prompt observation remain
 unchanged. `workflowPlan.systemOne.inputEnrichment.handoffFiles` records how
 many headers were added. Invalid files and read errors are ignored, and mode
@@ -444,6 +443,6 @@ active version pointer, and the public plugin ships the training method rather
 than weights.
 
 Evaluation records stage distributions, provenance, repeatability, CPU, OS,
-runtime, thread count, cold latency and warm p95. System One provides reference
+runtime, thread count, cold latency and warm p95. The predictor provides reference
 confidence, not absolute answers. Mechanism tests and mock providers establish
 contract behavior only; they do not claim model quality or a live-host result.

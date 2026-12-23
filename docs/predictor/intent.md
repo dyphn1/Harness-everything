@@ -1,6 +1,6 @@
 # Predictor intent stage: catalog and labeling
 
-This document defines the second stage of [System One](routing.md#staged-classification):
+This document defines the second stage of [the predictor](routing.md#staged-classification):
 the **intent** of a prompt, meaning the kind of work it asks for (issue
 [#233](https://github.com/dyphn1/Harness-everything/issues/233)). The tier stage is
 defined in [corpus.md](corpus.md) and is unchanged. The intent
@@ -72,7 +72,7 @@ Rules:
 
 A scored label rates every intent of the catalog, except `null`, from 0 to 1 in steps of
 0.05. The owner set this scale on 2026-09-24 (it replaces a four-level draft of the same
-day). System One only suggests skills, so a scored label is meant to rank every candidate,
+day). The predictor only suggests skills, so a scored label is meant to rank every candidate,
 not to pick one.
 
 | Score | Band |
@@ -121,7 +121,7 @@ like every holdout prompt.
 
 ## Scoring
 
-System One gives a probability for every intent. The highest is the predicted
+The predictor gives a probability for every intent. The highest is the predicted
 primary, and every other intent at or above a calibrated threshold is a predicted
 secondary. The skills stage consumes the primary intent together with the accepted
 secondary intents.

@@ -1,11 +1,11 @@
 ---
 id: EVID-001
-status: proposed
+status: accepted
 ---
 
 # EVID-001 — What a local gate run proves
 
-> Retrospective record of the shipped `npm run verify:all`. It stays `proposed` until the owner accepts it. The [first version](https://github.com/dyphn1/Harness-everything/blob/3b8f1a4c4ff80578ae14bfca85fca703aa95f7bf/docs/adr/EVID-001.md), with its source inventory and recorded runs, stays in Git.
+> Retrospective record of the shipped `npm run verify:all`. The owner accepted it on 2026-12-23. The [first version](https://github.com/dyphn1/Harness-everything/blob/3b8f1a4c4ff80578ae14bfca85fca703aa95f7bf/docs/adr/EVID-001.md), with its source inventory and recorded runs, stays in Git.
 
 ## Decision
 

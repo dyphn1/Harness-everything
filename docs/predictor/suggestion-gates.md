@@ -94,7 +94,7 @@ abstain outcome: no option reaches its threshold.
 
 **The scorer only sees the current prompt.** It never receives earlier
 turns. A prompt whose text alone carries no actionable request is
-`invalid`: System One makes no suggestion, and the host agent, which has
+`invalid`: the predictor makes no suggestion, and the host agent, which has
 the conversation, decides. Validity runs first; the later stages run only
 on `actionable` prompts.
 

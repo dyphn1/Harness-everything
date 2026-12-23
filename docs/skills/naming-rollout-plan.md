@@ -17,7 +17,7 @@ Every merged pull request that changes behavior is released automatically. Each 
 | `HARNESS_SYSTEM_ONE_*` variables | New `HARNESS_PREDICTOR_*` names; the old ones still work |
 | Hook ids (`harness:pre:ledger-lesson` and others) | Rename with the hook; remove the old id during the upgrade |
 | Names inside the code: libraries, functions, reason codes, JSON fields | Rename in the batch that owns them |
-| `docs/system-one-*.md` and other document names | Rename with the topic move described in the [outline](../v1-docs-outline.md), not here |
+| `docs/system-one-*.md` and other document names | Renamed by the topic move of 2026-12-23, not here |
 | Words a user may type, such as "fable" or "zoom out" | Still recognized in prompts |
 
 **Not renamed:**
