@@ -452,7 +452,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### Shared naming table
 
-V1 and V2 will share one naming table across skills, documents, tests, scripts, and concepts. Extending the domain-first direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480), it maps each old name to its replacement and notes the conflict it removes. No file is renamed until the owner approves the table.
+V1 and V2 will share one naming table across skills, documents, tests, scripts, and concepts. Extending the domain-first direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480), it maps each old name to its replacement and notes the conflict it removes. No file is renamed until the owner approves the table. The proposal is in [naming-table.md](naming-table.md).
 
 ### Cross-cutting themes and their homes
 
