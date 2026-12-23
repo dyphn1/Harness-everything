@@ -5,7 +5,6 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const manifest = require('./manifest');
 const { isPackagingNoise } = require('./packaging-noise');
-const { loadRenameMap } = require('./rename-map');
 
 const FAMILIES = Object.freeze([
   'workflow', 'documentation', 'development', 'design',
@@ -523,7 +522,7 @@ function currentSkillId(harnessSourceDir, name) {
   return result.status === 'present' ? path.basename(result.dir) : null;
 }
 
-function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renameMap = loadRenameMap() }) {
+function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renameMap }) {
   const sourceDir = path.join(getSkillSourceDir(harnessSourceDir, 'fable-mode'), 'agents');
   if (!fs.existsSync(sourceDir) || !target || !target.path || !target.manifestPath) return;
 
@@ -555,8 +554,9 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
 
   // Only agents this installer recorded are touched. The old file may hold user edits, so it is
   // set aside under a name no host loads instead of being deleted.
+  const { agents: renamedAgents } = renameMap || require('./rename-map').loadRenameMap();
   for (const filePath of trackedPaths) {
-    const next = renameMap.agents[path.basename(filePath, '.md')];
+    const next = renamedAgents[path.basename(filePath, '.md')];
     if (!next || path.dirname(filePath) !== path.resolve(target.path) || !fs.existsSync(path.join(sourceDir, `${next}.md`))) continue;
     if (fs.existsSync(filePath)) {
       fs.renameSync(filePath, `${filePath}.replaced`);
