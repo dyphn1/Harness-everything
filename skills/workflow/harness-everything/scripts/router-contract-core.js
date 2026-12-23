@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { currentName, isTeamWorkflow } = require('./lib/stored-names');
 
 const SCHEMA_VERSION = 1;
 const ITERATIVE_MAX_ITERATIONS = 8;
@@ -60,7 +61,7 @@ function normalizeConstraints(raw = {}) {
 }
 
 function normalizeFableProfile(value) {
-  const input = String(value || '').trim().toLowerCase();
+  const input = currentName('profiles', String(value || '').trim().toLowerCase());
   if (input === 'mechanical' || input === 'haiku') return { profile: 'mechanical', alias: input };
   if (input === 'reasoning' || input === 'sonnet' || input === 'sonnect') return { profile: 'reasoning', alias: input };
   if (input === 'orchestrator' || input === 'opus') return { profile: 'orchestrator', alias: input };
@@ -68,9 +69,10 @@ function normalizeFableProfile(value) {
 }
 
 function normalizeExplicitRequest(raw = {}) {
-  const requestedStrategy = STRATEGIES.has(raw.strategy) ? raw.strategy : null;
+  const strategy = currentName('workflows', raw.strategy);
+  const requestedStrategy = STRATEGIES.has(strategy) ? strategy : null;
   const prohibitions = Array.isArray(raw.prohibitions)
-    ? raw.prohibitions.filter(value => PROHIBITIONS.has(value))
+    ? raw.prohibitions.map(value => currentName('prohibitions', value)).filter(value => PROHIBITIONS.has(value))
     : [];
   const fable = normalizeFableProfile(raw.fableAlias || raw.fableProfile || raw.fableModel);
   return {
@@ -175,7 +177,7 @@ function buildTaskShape(input = {}) {
 
 function requestedStrategyIsProhibited(strategy, prohibitions) {
   if (!strategy) return false;
-  if (strategy.startsWith('fable-') && prohibitions.includes('fable')) return true;
+  if (isTeamWorkflow(strategy) && prohibitions.includes('fable')) return true;
   if (strategy === 'fable-parallel' && prohibitions.includes('parallel')) return true;
   if (strategy === 'fable-multi-agent-workspace' && prohibitions.includes('workspace')) return true;
   if ((strategy === 'fable-parallel' || strategy === 'fable-multi-agent-workspace') && prohibitions.includes('subagents')) return true;
@@ -249,7 +251,7 @@ function selectWorkflowStrategy(input = {}) {
   }
 
   if (strategy && fallback.disposition !== 'blocked') {
-    if (strategy.startsWith('fable-') && prohibitions.includes('fable')) {
+    if (isTeamWorkflow(strategy) && prohibitions.includes('fable')) {
       strategy = 'iterative-single';
       fallback.disposition = 'reduced';
       fallback.mode = 'inline';

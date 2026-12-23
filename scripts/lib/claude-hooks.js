@@ -1,6 +1,7 @@
 // Merge/remove Harness's hook entries in a Claude Code settings.json without
 // disturbing anything else a user (or another tool) put there.
 const fs = require('fs');
+const { loadRenameMap, renamedHookId } = require('./rename-map');
 
 // Every hook this package ships is namespaced "harness:<phase>:<name>" (see
 // hooks/hooks.json) specifically so removal can match on that prefix alone.
@@ -24,8 +25,17 @@ function isHarnessHook(hook) {
   return false;
 }
 
-function mergeHarnessHooks(claudeConfig, resolvedHooks) {
+function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMap()) {
   claudeConfig.hooks = claudeConfig.hooks || {};
+  // A renamed hook would otherwise stay beside its replacement and run twice.
+  const shipped = new Set(Object.values(resolvedHooks).flat().map(hook => hook.id));
+  for (const [hookType, hookList] of Object.entries(claudeConfig.hooks)) {
+    if (!Array.isArray(hookList)) continue;
+    const kept = hookList.filter(hook => !shipped.has(renamedHookId(hook && hook.id, renameMap)));
+    if (kept.length === hookList.length) continue;
+    if (kept.length) claudeConfig.hooks[hookType] = kept;
+    else delete claudeConfig.hooks[hookType];
+  }
   for (const [hookType, hookList] of Object.entries(resolvedHooks)) {
     const existingList = claudeConfig.hooks[hookType] || [];
     const mergedList = [...existingList];

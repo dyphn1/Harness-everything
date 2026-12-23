@@ -1,5 +1,7 @@
 'use strict';
 
+const { isTeamWorkflow } = require('./lib/stored-names');
+
 const ENSEMBLE_MAX_CANDIDATES = 3;
 
 function unique(values) {
@@ -35,7 +37,7 @@ function applyEnsemblePolicy(contract, prompt) {
   const prohibitions = Array.isArray(explicit.prohibitions) ? explicit.prohibitions : [];
   const signals = detectEnsembleTaskSignals(prompt);
   const highUncertainty = shape.uncertainty === 'high';
-  const fableTopology = typeof plan.strategy === 'string' && plan.strategy.startsWith('fable-');
+  const fableTopology = isTeamWorkflow(plan.strategy);
   const comparable = signals.comparableOutput || signals.explicitDisagreement;
 
   const reasonCodes = [];

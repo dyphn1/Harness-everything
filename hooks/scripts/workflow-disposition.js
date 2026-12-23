@@ -7,6 +7,7 @@ const { loadWorkflow, saveWorkflow, matchingRun, OPEN_STATES, WORKFLOW_CONTROLLE
 const { getWorkspaceRoot, readCurrentSession } = require('./lib/harness-state');
 const { atomicWriteJson, readJson } = require('./lib/fable-contracts');
 const { resolveBinding, bindingIdentity, selectedArtifact } = require('./lib/binding-resolver');
+const { currentName, isTeamWorkflow } = require('./lib/stored-names');
 
 let obligationApi;
 function workflowObligations() {
@@ -160,7 +161,7 @@ function fableScript(file) {
 }
 
 function recomposePlan(workflow, requestedStrategy) {
-  const strategy = String(requestedStrategy || '').trim();
+  const strategy = currentName('workflows', String(requestedStrategy || '').trim());
   if (!SELECTABLE_STRATEGIES.has(strategy)) throw new Error('--strategy must name a supported execution topology');
   if (strategy === workflow.workflowPlan.strategy) return workflow.workflowPlan;
   if (!workflow.taskShape || typeof workflow.taskShape !== 'object') {
@@ -192,7 +193,7 @@ function stageSpec() {
 }
 
 function stageBindingDisposition(context, args) {
-  if (!String(context.workflow.strategy || '').startsWith('fable-')) throw new Error('stage bindings are only available on Fable workflows');
+  if (!isTeamWorkflow(context.workflow.strategy)) throw new Error('stage bindings are only available on Fable workflows');
   if (context.workflow.state !== 'running') throw new Error('start the selected Fable workflow before resolving stage bindings');
   const match = matchingRun(context);
   if (!match || !match.run.stageIds.includes(args.stageId)) throw new Error('--stage-id must name a stage in the correlated active run');
@@ -307,7 +308,7 @@ function main() {
     const unresolvedPlanning = planningUnresolved(context, plan);
     if (unresolvedPlanning.length) throw new Error('resolve requirement decomposition/workflow selection first: ' + unresolvedPlanning.join(', '));
 
-    if (!String(plan.strategy || '').startsWith('fable-')) {
+    if (!isTeamWorkflow(plan.strategy)) {
       activatePlan(workflow, plan);
       workflow.revision++;
       workflow.state = 'running';
@@ -357,7 +358,7 @@ function main() {
     process.stdout.write(JSON.stringify({ state: workflow.state, workflowId: workflow.workflowId, runId: workflow.runId, ...result }) + '\n');
     return;
   } else if (args.command === 'obligation') {
-    if (String(workflow.strategy || '').startsWith('fable-')) throw new Error('Fable workflows use correlated stage contracts, not generic execution obligations');
+    if (isTeamWorkflow(workflow.strategy)) throw new Error('Fable workflows use correlated stage contracts, not generic execution obligations');
     if (workflow.state !== 'running') throw new Error('start the selected workflow before recording execution obligation dispositions');
     const obligation = updateObligation(context, args.obligationId, args.disposition, {
       evidence: args.evidence,
@@ -376,7 +377,7 @@ function main() {
     }) + '\n');
     return;
   } else if (args.command === 'binding') {
-    if (String(workflow.strategy || '').startsWith('fable-')) throw new Error('Fable workflows use correlated stage contracts, not generic step bindings');
+    if (isTeamWorkflow(workflow.strategy)) throw new Error('Fable workflows use correlated stage contracts, not generic step bindings');
     if (workflow.state !== 'running') throw new Error('start the selected workflow before resolving step bindings');
     const result = updateBinding(context, args.stepId, args.bindingId, args.disposition, {
       evidence: args.evidence,
@@ -397,7 +398,7 @@ function main() {
     }) + '\n');
     return;
   } else if (args.command === 'step') {
-    if (String(workflow.strategy || '').startsWith('fable-')) throw new Error('Fable workflows use correlated stage contracts, not generic step dispositions');
+    if (isTeamWorkflow(workflow.strategy)) throw new Error('Fable workflows use correlated stage contracts, not generic step dispositions');
     if (workflow.state !== 'running') throw new Error('start the selected workflow before recording step dispositions');
     const result = updateStep(context, args.stepId, args.disposition, {
       evidence: args.evidence,
@@ -443,7 +444,7 @@ function main() {
     state: workflow.state, workflowId: workflow.workflowId, runId: workflow.runId,
     revision: workflow.revision, escapes: workflow.escapes,
     ...(stageSpecResult ? { unavailable: stageSpecResult.unavailable, derived: stageSpecResult.derived } : {}),
-    activeStages: match && String(workflow.strategy || '').startsWith('fable-') ? consumer().activeStageBindings(match.runRoot, workflow.escapes) : undefined,
+    activeStages: match && isTeamWorkflow(workflow.strategy) ? consumer().activeStageBindings(match.runRoot, workflow.escapes) : undefined,
   }) + '\n');
 }
 

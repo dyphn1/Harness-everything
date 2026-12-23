@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { atomicWriteJson, readJson } = require('./fable-contracts');
 const { resolveBinding, bindingIdentity, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS, CORE_BINDING_OWNERS } = require('./binding-resolver');
+const { isTeamWorkflow } = require('./stored-names');
 
 const OBLIGATION_SCHEMA_VERSION = 1;
 const OBLIGATION_FILE = 'workflow-obligations.json';
@@ -140,7 +141,7 @@ function needsPlanningContract(plan) {
 }
 
 function needsGenericExecutionObligations(plan) {
-  return needsPlanningContract(plan) && !String(plan.strategy).startsWith('fable-');
+  return needsPlanningContract(plan) && !isTeamWorkflow(plan.strategy);
 }
 
 function suggestedBindings(plan, kind) {
@@ -459,7 +460,7 @@ function recordPlanning(context, requirementsJson, selectedPlan, requestedStrate
   if (hasTypedSteps && requirements.some(item => !item.stepType)) {
     throw new Error('all requirement fragments must declare stepType when step bindings are used');
   }
-  const isFable = String(selectedPlan.strategy || '').startsWith('fable-');
+  const isFable = isTeamWorkflow(selectedPlan.strategy);
   if (!isFable && !hasTypedSteps) {
     throw new Error(`selected single-agent workflows require ordered stepType values: ${stepTypeIds().join(', ')}`);
   }

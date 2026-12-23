@@ -5,6 +5,7 @@ const path = require('path');
 const { getWorkspaceRoot, getSessionDir, getSessionId, getStateRoot } = require('./harness-state');
 const { atomicWriteJson, readJson } = require('./fable-contracts');
 const { isBindingCurrent } = require('./binding-resolver');
+const { currentName, currentPlan, isTeamWorkflow } = require('./stored-names');
 
 const OPEN_STATES = new Set(['pending', 'active', 'running', 'failed', 'blocked', 'escaped']);
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -19,7 +20,7 @@ function activeWorkflowPlan(workflow) {
 
 function isMajorWorkflow(workflow) {
   const active = activeWorkflowPlan(workflow);
-  return Boolean(active && (active.mutationIsolation?.required || active.tier === 'tier3' || String(active.strategy || '').startsWith('fable-')));
+  return Boolean(active && (active.mutationIsolation?.required || active.tier === 'tier3' || isTeamWorkflow(active.strategy)));
 }
 
 function loadWorkflow(payload) {
@@ -29,6 +30,10 @@ function loadWorkflow(payload) {
   const file = path.join(sessionDir, 'workflow-run.json');
   if (!fs.existsSync(file)) return { root, sessionId, sessionDir, file, workflow: null };
   const workflow = readJson(file);
+  if (workflow && typeof workflow === 'object') {
+    if (workflow.strategy) workflow.strategy = currentName('workflows', workflow.strategy);
+    if (workflow.workflowPlan) workflow.workflowPlan = currentPlan(workflow.workflowPlan);
+  }
   if (!workflow || !['deferred', 'satisfied', ...OPEN_STATES].includes(workflow.state)) {
     throw new Error('recorded workflow is unreadable or invalid; repair its state before mutation/completion');
   }
@@ -92,7 +97,7 @@ function matchingRun(context) {
     ? runWorkspaceRoot.toLowerCase() === workspaceRoot.toLowerCase()
     : runWorkspaceRoot === workspaceRoot);
   if (!run || run.runId !== workflow.runId || run.workflowId !== workflow.workflowId ||
-      run.sessionId !== sessionId || run.strategy !== workflow.strategy ||
+      run.sessionId !== sessionId || currentName('workflows', run.strategy) !== workflow.strategy ||
       !sameWorkspace ||
       !Number.isFinite(Date.parse(run.createdAt)) || !Array.isArray(run.stageIds) || !run.stageIds.length ||
       new Set(run.stageIds).size !== run.stageIds.length || run.stageIds.some(id => !SAFE_ID.test(id))) return null;

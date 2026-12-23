@@ -363,6 +363,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   const core = path.join(root, 'skills/workflow/harness-everything');
   copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/stage-spec.js'), path.join(core, 'scripts/stage-spec.js'));
   copy(path.join(REPO, 'scripts/lib/skill-root.js'), path.join(core, 'scripts/lib/skill-root.js'));
+  copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/lib/stored-names.js'), path.join(core, 'scripts/lib/stored-names.js'));
   copy(path.join(REPO, 'skills/workflow/harness-everything/providers.json'), path.join(core, 'providers.json'));
   fs.cpSync(path.join(REPO, 'skills/workflow/harness-everything/scripts/providers'), path.join(core, 'scripts/providers'), { recursive: true });
   copy(path.join(REPO, 'scripts/sync-openai-plugin.js'), path.join(root, 'scripts/sync-openai-plugin.js'));
@@ -370,6 +371,9 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   copy(path.join(REPO, 'scripts/installer.js'), path.join(root, 'scripts/installer.js'));
   copy(path.join(REPO, 'hooks/scripts/openai-session-start.js'), path.join(root, 'hooks/scripts/openai-session-start.js'));
   copy(path.join(REPO, 'hooks/scripts/lib/harness-state.js'), path.join(root, 'hooks/scripts/lib/harness-state.js'));
+  for (const file of ['observations.js', 'stored-names.js']) {
+    copy(path.join(REPO, 'hooks/scripts/lib', file), path.join(root, 'hooks/scripts/lib', file));
+  }
   copy(path.join(REPO, 'contract-integrity/scripts/audit.js'), path.join(root, 'contract-integrity/scripts/audit.js'));
   copy(path.join(REPO, 'contract-integrity/scripts/node-probe-adapter.js'), path.join(root, 'contract-integrity/scripts/node-probe-adapter.js'));
   copy(path.join(REPO, 'contract-integrity/ADAPTERS.md'), path.join(root, 'contract-integrity/ADAPTERS.md'));

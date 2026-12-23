@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const core = require('./kernel-router-core');
 const { resolveSkillRoot } = require('./lib/skill-root');
+const { isTeamWorkflow } = require('./lib/stored-names');
 
 function coreArtifact() {
   const location = resolveSkillRoot(__filename);
@@ -49,7 +50,7 @@ function needsStepTypeRegistry(plan) {
   return Boolean(
     plan && plan.strategySelection === 'selected' &&
     ['tier2', 'tier3'].includes(plan.tier) && plan.strategy &&
-    !String(plan.strategy).startsWith('fable-')
+    !isTeamWorkflow(plan.strategy)
   );
 }
 
@@ -145,7 +146,7 @@ function persistWorkflow(contract, payload, prompt) {
 function activeExecutionFor(persisted, plan) {
   if (!persisted?.workflow || !persisted.hooksRoot) return null;
   try {
-    if (String(persisted.workflow.strategy || '').startsWith('fable-')) {
+    if (isTeamWorkflow(persisted.workflow.strategy)) {
       const runtime = require(path.join(persisted.hooksRoot, 'lib/workflow-runtime'));
       const match = runtime.matchingRun(persisted);
       if (!match) return { activeStages: [] };
@@ -266,7 +267,7 @@ function run(raw) {
       console.log('   - Replace <step-type-id> with a registered type you choose explicitly; mixed docs+code work uses separate doc-change and behavior-change steps; keep the verification step.');
       console.log('   - Record plan: node "' + controller + '" plan --session-id "' + persisted.sessionId + '" --requirements-json "[{\\"id\\":\\"req-1\\",\\"stepType\\":\\"<step-type-id>\\",\\"summary\\":\\"...\\",\\"acceptance\\":\\"...\\"},{\\"id\\":\\"req-verify\\",\\"stepType\\":\\"verification\\",\\"summary\\":\\"...\\",\\"acceptance\\":\\"...\\"}]" --strategy "' + plan.strategy + '" --evidence "<why this workflow fits>"');
     }
-    if (!String(plan.strategy || '').startsWith('fable-')) {
+    if (!isTeamWorkflow(plan.strategy)) {
       console.log('   - With the controller above, use IDs from plan/start and pass completed work with evidence:');
       console.log('   - node "<controller>" step --session-id "<session-id>" --step-id "<step-id>" --disposition pass --evidence "<completion evidence>"');
       console.log('   - node "<controller>" obligation --session-id "<session-id>" --obligation-id "<obligation-id>" --disposition pass --evidence "<completion evidence>"');

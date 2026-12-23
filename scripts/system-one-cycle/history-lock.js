@@ -6,6 +6,7 @@
 
 const fs = require('node:fs');
 const crypto = require('node:crypto');
+const { readVariable } = require('../../hooks/scripts/lib/stored-names');
 
 const LOCK_TIMEOUT_MESSAGE = 'private history is locked by another writer; timed out waiting for the history lock';
 const DEFAULT_TIMEOUT_MS = 30000;
@@ -24,7 +25,7 @@ function timeoutMs(override) {
     const value = Number(override);
     if (Number.isFinite(value) && value >= 0) return value;
   }
-  const raw = process.env.HARNESS_SYSTEM_ONE_HISTORY_LOCK_TIMEOUT_MS;
+  const raw = readVariable('HARNESS_PREDICTOR_HISTORY_LOCK_TIMEOUT_MS');
   const value = raw === undefined ? NaN : Number(raw);
   return Number.isFinite(value) && value >= 0 ? value : DEFAULT_TIMEOUT_MS;
 }

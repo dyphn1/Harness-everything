@@ -132,6 +132,7 @@ check('hooks can resolve state from a bound session after cwd changes', result.s
 const installed = path.join(fixture, 'installed', 'fable-mode', 'scripts');
 fs.mkdirSync(installed, { recursive: true });
 fs.copyFileSync(skillPath('fable-mode', 'scripts', 'model-selector.js'), path.join(installed, 'model-selector.js'));
+fs.cpSync(skillPath('fable-mode', 'scripts', 'lib'), path.join(installed, 'lib'), { recursive: true });
 for (const matrix of ['behavior-profile-matrix.json', 'runtime-model-floor-matrix.json']) {
   fs.copyFileSync(skillPath('fable-mode', matrix), path.join(installed, '..', matrix));
 }

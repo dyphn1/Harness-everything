@@ -14,7 +14,7 @@ const HOLDOUTS = { validity: 'system-one-holdout.json', tier: 'system-one-holdou
 
 function runProcess(command, args, { includeError = false } = {}) {
   const result = spawnSync(command, args, { cwd: REPO, stdio: includeError ? ['ignore', 'ignore', 'pipe'] : 'ignore', windowsHide: true,
-    env: { ...process.env, HARNESS_SYSTEM_ONE_NODE: process.execPath } });
+    env: { ...process.env, HARNESS_PREDICTOR_NODE: process.execPath } });
   if (result.error || result.status !== 0) {
     const detail = includeError && result.stderr ? `: ${result.stderr.toString('utf8').trim()}` : '';
     throw new Error(`${path.basename(command)} failed${result.status === null ? '' : ` (${result.status})`}${detail}`);

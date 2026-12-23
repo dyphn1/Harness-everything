@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot, getWorkspaceStateDir, getWorkspaceKey } = require('./workspace-helper');
+const { currentName, isTeamWorkflow } = require('./lib/stored-names');
 
 const SECRET_PATTERNS = [
   ['github-token', /\bgh[pousr]_[A-Za-z0-9]{20,}\b/],
@@ -217,12 +218,12 @@ function listWorkflowAuthorizations(workspaceRoot, capability) {
     if (auth.schemaVersion !== 1 || auth.capabilityHash !== wantedHash || auth.usedAt) continue;
     if (auth.workflowId !== workflow.workflowId || auth.sessionId !== workflow.sessionId) continue;
     if (safeSessionName(workflow.sessionId) !== entry.name) continue;
-    const disposition = workflow.workflowPlan && workflow.workflowPlan.memory && workflow.workflowPlan.memory.write;
-    if (auth.writeDisposition !== disposition || !['none', 'propose', 'persist-via-self-evolve'].includes(disposition)) continue;
+    const disposition = currentName('memory', workflow.workflowPlan && workflow.workflowPlan.memory && workflow.workflowPlan.memory.write);
+    if (currentName('memory', auth.writeDisposition) !== disposition || !['none', 'propose', 'persist-via-self-evolve'].includes(disposition)) continue;
     if (['blocked', 'failed', 'deferred'].includes(workflow.state)) continue;
     let effectiveDisposition = disposition;
     const reasonCodes = [];
-    if (disposition === 'persist-via-self-evolve' && String(workflow.strategy || '').startsWith('fable-') &&
+    if (disposition === 'persist-via-self-evolve' && isTeamWorkflow(workflow.strategy) &&
         workflow.runId && workflow.state !== 'satisfied') {
       effectiveDisposition = 'propose';
       reasonCodes.push('active-fable-worker-candidate-only');
@@ -255,14 +256,14 @@ function resolveMemoryAuthorization(workspaceRoot, capability) {
 function consumeAuthorization(auth, resultDisposition, capability) {
   const workflow = readJson(auth.workflowFile);
   const memoryAuthorization = workflow && workflow.memoryAuthorization;
-  const disposition = workflow && workflow.workflowPlan && workflow.workflowPlan.memory && workflow.workflowPlan.memory.write;
-  const effectiveDisposition = disposition === 'persist-via-self-evolve' && String(workflow && workflow.strategy || '').startsWith('fable-') &&
+  const disposition = currentName('memory', workflow && workflow.workflowPlan && workflow.workflowPlan.memory && workflow.workflowPlan.memory.write);
+  const effectiveDisposition = disposition === 'persist-via-self-evolve' && isTeamWorkflow(workflow && workflow.strategy) &&
     workflow.runId && workflow.state !== 'satisfied' ? 'propose' : disposition;
   if (!workflow || workflow.workflowId !== auth.workflowId || workflow.sessionId !== auth.sessionId ||
       workflow.schemaVersion !== 2 || !memoryAuthorization || memoryAuthorization.schemaVersion !== 1 || memoryAuthorization.usedAt ||
       !capability || memoryAuthorization.capabilityHash !== contentHash(capability) ||
       memoryAuthorization.workflowId !== workflow.workflowId || memoryAuthorization.sessionId !== workflow.sessionId ||
-      memoryAuthorization.writeDisposition !== disposition || effectiveDisposition !== auth.effectiveDisposition ||
+      currentName('memory', memoryAuthorization.writeDisposition) !== disposition || effectiveDisposition !== auth.effectiveDisposition ||
       ['blocked', 'failed', 'deferred'].includes(workflow.state) || safeSessionName(workflow.sessionId) !== path.basename(auth.sessionDir)) {
     throw new Error('memory authorization changed before commit; refusing write');
   }

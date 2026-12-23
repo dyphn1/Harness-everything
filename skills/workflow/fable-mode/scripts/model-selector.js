@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const { readVariable } = require('./lib/stored-names');
 
 const SESSION_REGISTRY_DIR = 'session-workspaces';
 const SESSION_REGISTRY_VERSION = 1;
@@ -41,11 +42,11 @@ function getSessionId(context) {
 }
 
 function getHostId(context) {
-  if (!context || typeof context !== 'object') return process.env.FABLE_HOST_ID || process.env.HARNESS_HOST_ID || null;
+  if (!context || typeof context !== 'object') return readVariable('HARNESS_HOST_ID') || null;
   for (const key of HOST_CONTEXT_KEYS) {
     if (typeof context[key] === 'string' && context[key].trim()) return context[key].trim();
   }
-  return process.env.FABLE_HOST_ID || process.env.HARNESS_HOST_ID || null;
+  return readVariable('HARNESS_HOST_ID') || null;
 }
 
 function getSessionRegistryPath(sessionId, hostId) {
@@ -117,7 +118,7 @@ function getWorkspaceRoot(context) {
   const bound = getRegistryRecord(sessionId, context);
   if (bound) return bound.workspaceRoot;
   const explicit = context && (context.workspace_root || context.workspaceRoot || context.cwd);
-  const hostRoot = explicit || process.env.HARNESS_WORKSPACE_ROOT || process.env.FABLE_WORKSPACE_ROOT;
+  const hostRoot = explicit || readVariable('HARNESS_WORKSPACE_ROOT');
   const root = findWorkspaceRoot(hostRoot || process.cwd(), Boolean(hostRoot));
   if (sessionId) bindWorkspace(sessionId, root, context);
   return root;
@@ -282,7 +283,7 @@ function printHelp() {
 }
 
 function appendAuditRecord(record, auditFile, context) {
-  const target = auditFile || process.env.FABLE_AUDIT_FILE || path.join(getWorkspaceStateDir(getWorkspaceRoot(context)), 'state', 'fable-mode', 'audit.jsonl');
+  const target = auditFile || readVariable('HARNESS_TEAM_AUDIT_FILE') || path.join(getWorkspaceStateDir(getWorkspaceRoot(context)), 'state', 'fable-mode', 'audit.jsonl');
   fs.mkdirSync(path.dirname(path.resolve(target)), { recursive: true });
   fs.appendFileSync(target, JSON.stringify(record) + '\n', 'utf8');
 }

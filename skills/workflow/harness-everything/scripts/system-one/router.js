@@ -1,6 +1,7 @@
 'use strict';
 const { createRequest, decide } = require('./contract');
 const provider = require('./provider');
+const { readVariable } = require('../lib/stored-names');
 const { prepareHandoffInput } = require('./handoff-input');
 const TIER_OPTIONS = Object.freeze([
   { id: 'tier1', text: 'A small bounded edit or operation with clear scope.' },
@@ -79,7 +80,7 @@ function routeLive(input, result) {
   return { tier: applied ? LABELS[selectedTier] : input.tier, systemOne, reference, applied };
 }
 async function prescoreLive(prompt, env = process.env, score = provider.scoreLive, cwd = process.cwd()) {
-  if (env.HARNESS_SYSTEM_ONE_MODE !== 'live') return null;
+  if (readVariable('HARNESS_PREDICTOR_MODE', env) !== 'live') return null;
   try {
     const prepared = prepareHandoffInput(prompt, cwd);
     const result = await score(prepared.input, env, liveOptions());
@@ -89,7 +90,7 @@ async function prescoreLive(prompt, env = process.env, score = provider.scoreLiv
 }
 // input.floor is the deterministic structural minimum; a scorer may raise the tier, never lower it below the floor.
 function selectTier(input, env = process.env, scorer = provider.score) {
-  const mode = env.HARNESS_SYSTEM_ONE_MODE || 'off';
+  const mode = readVariable('HARNESS_PREDICTOR_MODE', env) || 'off';
   if (mode === 'off') return { tier: input.tier, diagnostic: null };
   const fallback = (reason, status = 'unavailable') => ({ tier: input.tier, diagnostic: { mode: ['shadow', 'prefer'].includes(mode) ? mode : 'invalid', status, reason } });
   if (!['shadow', 'prefer'].includes(mode)) return fallback('invalid-mode');
@@ -98,7 +99,7 @@ function selectTier(input, env = process.env, scorer = provider.score) {
   try { request = createRequest('tier', input.prompt, TIER_OPTIONS); }
   catch (_) { return fallback('invalid-request'); }
   let result;
-  try { result = scorer(request, env.HARNESS_SYSTEM_ONE_CONFIG); }
+  try { result = scorer(request, readVariable('HARNESS_PREDICTOR_CONFIG', env)); }
   catch (_) { return fallback('provider-unavailable'); }
   if (!result || result.status !== 'scored') {
     const allowed = ['provider-timeout', 'provider-output-limit', 'provider-exit', 'provider-json', 'provider-config', 'provider-unavailable', 'provider-starting'];
@@ -115,12 +116,12 @@ function selectTier(input, env = process.env, scorer = provider.score) {
 // Hook entry: score the same fixed-catalog request asynchronously before routing (no sync worker bridge).
 // Returns a scorer for selectTier, or null when System One is off/invalid; nothing is called then.
 async function prescoreTier(prompt, env = process.env, scoreAsync = provider.scoreAsync) {
-  if (!['shadow', 'prefer'].includes(env.HARNESS_SYSTEM_ONE_MODE)) return null;
+  if (!['shadow', 'prefer'].includes(readVariable('HARNESS_PREDICTOR_MODE', env))) return null;
   let request;
   try { request = createRequest('tier', prompt, TIER_OPTIONS); }
   catch (_) { return null; }
   let result; let failed = false;
-  try { result = await scoreAsync(request, env.HARNESS_SYSTEM_ONE_CONFIG); }
+  try { result = await scoreAsync(request, readVariable('HARNESS_PREDICTOR_CONFIG', env)); }
   catch (_) { failed = true; }
   return (req, config) => {
     if (req.requestHash !== request.requestHash) return provider.score(req, config);
