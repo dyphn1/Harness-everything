@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot, getSessionDir, getSessionId, getStateRoot } = require('./harness-state');
-const { atomicWriteJson, readJson } = require('./fable-contracts');
+const { atomicWriteJson, readJson } = require('./team-contracts');
 const { isBindingCurrent } = require('./binding-resolver');
 const { currentName, currentPlan, isTeamWorkflow } = require('./stored-names');
 

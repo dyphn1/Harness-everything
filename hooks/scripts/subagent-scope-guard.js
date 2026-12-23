@@ -29,7 +29,7 @@ const {
   getActiveRunContracts,
   getWorkerId,
   stagesForChangedPath,
-} = require('./lib/fable-contracts');
+} = require('./lib/team-contracts');
 const { loadWorkflow, recordBudgetEvent } = require('./lib/workflow-runtime');
 const { isTeamWorkflow } = require('./lib/stored-names');
 
