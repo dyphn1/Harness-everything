@@ -61,7 +61,7 @@ One batch is one pull request. File counts are the number of live files that men
 
 | Batch | Commits | Files | If it goes wrong |
 |---|---|--:|---|
-| **0. Lighter review** | Take `package.json` out of the strict document review tier | 3–5 | Review is too loose or still blocks |
+| **0. Lighter review** | Take `package.json` out of the strict document review tier; the guard code and policy JSON stay in it | 3–5 | Review is too loose or still blocks |
 | **1. Compatibility** | See section 4 | 12 for the `fable-` checks, plus new code | Nothing yet; no name has changed |
 | **2. Internal names** | One commit per library: `fable-contracts`, `ledger-match`, `local-errors` with `local-error-source`, `lesson-candidate` | 45 | Tests fail |
 | **3. Workflow values** | One commit for all five values, their schema and their readers | 81 | A session in progress cannot be read |

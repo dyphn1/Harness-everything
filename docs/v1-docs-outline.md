@@ -338,7 +338,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Working rules:**
 - Prefer diagrams paired with short lists over plain prose; in the owner's practice, this has helped every model used.
 - Delete outdated documents, because Git keeps them. Archive a document only when both old and new versions must stay meaningful.
-- Decided, not implemented yet: `package.json` leaves the strict review tier. Proposed: the guard code and policy JSON leave it too and rely on ordinary tests.
+- Decided, not implemented yet: `package.json` leaves the strict review tier. The guard code and policy JSON stay in it, because no other check would notice a mistake in the rules themselves.
 
 **Repository facts:**
 - Existing docs: [document-lifecycle.md](document-lifecycle.md), [governed-index.md](governed-index.md), [doc-evidence-boundary.md](doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-evidence-baseline-binding.md), and eight ADRs under `docs/adr/` (`DOCS-001` through `DOCS-008`, paths unchanged).
@@ -350,7 +350,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - [#350](https://github.com/dyphn1/Harness-everything/issues/350) — document pilot limitations: code→doc dependency edge and derivation hygiene.
 - [#325](https://github.com/dyphn1/Harness-everything/issues/325) — documentation family, PRD/ADR governance, and `doc-change` workflow.
 
-**Open questions:** What mechanism keeps documents from scattering again; whether the guard code and policy JSON also leave the strict tier.
+**Open questions:** What mechanism keeps documents from scattering again.
 
 ### 5.11 `hosts/`
 
@@ -475,7 +475,7 @@ Deduplicated from all inputs, excluding items already settled (the solo-review b
 4. **`error-learning/` — memory:** Where does durable workspace memory sit in the cycle? Should periodic retrospectives keep successful decisions alongside error lessons?
 5. **`observability/` — usage tooling:** Should `token-monitor` replace `codeburn` as the authoritative token/cost source, what provides skill statistics, and should AgentsView integration ([#678](https://github.com/dyphn1/Harness-everything/issues/678)–[#681](https://github.com/dyphn1/Harness-everything/issues/681)) continue?
 6. **`observability/` & `evaluation/` — phase counting:** What counts as one completed phase task for monthly productivity measurement (especially after replans or partial completion), and what signal should count it now that [#672](https://github.com/dyphn1/Harness-everything/issues/672) blocks counting from **Status**?
-7. **`doc-governance/` — upkeep:** What mechanism keeps documents from scattering again, and do the guard code and policy JSON leave the strict tier?
+7. **`doc-governance/` — upkeep:** What mechanism keeps documents from scattering again?
 8. **`engineering/` — tests and releases:** What are the final test classification levels, and how is a behavior change detected?
 9. **V1 completion:** Is V1 complete when every gap here is closed or explicitly moved to V2?
 10. **`multi-agent/` — work board:** How does the work board move from `v2/` into V1?
