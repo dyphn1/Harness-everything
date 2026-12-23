@@ -435,7 +435,7 @@
     "event": {
       "phase": "pre-action",
       "action": "Edit",
-      "path": "docs/routing.md",
+      "path": "docs/routing-workflow/routing.md",
       "content": "Documented experience matching order and limits.",
       "fp": {
         "os": "darwin",

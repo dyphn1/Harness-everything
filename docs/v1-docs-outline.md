@@ -2,13 +2,13 @@
 
 > **Status:** Draft outline (V1 only; V2 is out of scope and documented separately later).
 > All fourteen topic interviews are complete. Section 7 lists what is still undecided.
-> No existing documentation files have been moved yet.
+> The files are in their topic folders. The topic `README.md` and `history.md` pages are not written yet.
 
 ## 1. Purpose and Status
 
 This outline replaces scattered GitHub issues as the primary map of Harness V1 design, current behavior, history, and open work. It is written for a reader who has never opened the issue tracker.
 
-- **Scope:** Harness V1 only. Existing files stay at their current paths until the content is written and approved.
+- **Scope:** Harness V1 only.
 - **Evidence discipline:** Design intent, owner observations, and implemented V1 behavior are labeled separately. No intent is presented as shipped functionality, and no owner observation is presented as measured experimental evidence.
 - **Terminology:** Throughout this outline, **Status** always refers to the visible Harness Status block shown in agent responses. The separate machine-readable line emitted for training-data capture is called **the hidden turn label**.
 - **Link convention:** Markdown links point only to files that exist today (relative to `docs/`). Planned destinations appear as inline code paths.
@@ -29,7 +29,7 @@ This follows the order in which the author ran into these problems, not a histor
 | Knowing the person, the company and the task | Retrievable knowledge | `skills/` |
 | Too much overlapping knowledge for limited attention | Layered, linked, lazily loaded knowledge | `skills/`, `hooks-safety/` |
 | Knowing the next step and keeping state in long contexts | Workflows and **Status** | `routing-workflow/`, `state-loop/` |
-| Usage limits and cost | Splitting, handing over and matching work to models | `multi-agent/`, `system-one/` |
+| Usage limits and cost | Splitting, handing over and matching work to models | `multi-agent/`, `predictor/` |
 | The human's own understanding limiting the agent | Suggestions and full context instead of forced methods | `overview/`, `hooks-safety/` |
 | Capable agents causing unintended damage | Widening boundaries carefully; stopping only for irreversible or security-sensitive actions | `hooks-safety/` |
 
@@ -76,7 +76,7 @@ flowchart TD
 | `hooks-safety/` | End-of-context reminders and first-layer reflex action gate | Partial | Missing attention-model rationale and paper citation; red-line list unconfirmed |
 | `verification-review/` | Repeatable acceptance targets, role-scoped checks, cross-model review | Aligned | Role independence documented; cross-model diversity not required |
 | `error-learning/` | Cost-based error ledger, startup + action-time recall, periodic reflection | Partial | No general-session startup delivery; only 2/51 records have `match` rules |
-| `system-one/` | Low-cost local predictor for next best step, skill, and cost | Partial | Runtime outputs `validity` / `intent` / `tier` only; no next-step or cost output |
+| `predictor/` | Low-cost local predictor for next best step, skill, and cost | Partial | Runtime outputs `validity` / `intent` / `tier` only; no next-step or cost output |
 | `multi-agent/` | Lower-cost delegation, one-shot workers, five-item dispatch packets | Partial | Packets lack the whole picture and the "why"; the work board that supplies them is not part of V1 yet |
 | `doc-governance/` | Keep every wording change necessary and acceptable in scope | Partial | Strict review still covers non-explanatory files such as test runners (`package.json` left it in rename batch 0) ([#381](https://github.com/dyphn1/Harness-everything/issues/381)) |
 | `hosts/` | Different paths to the same purpose on each host | Partial | Uneven live-host evidence; Codex plugin hooks wait on upstream ([#122](https://github.com/dyphn1/Harness-everything/issues/122)) |
@@ -98,7 +98,7 @@ docs/
 ├── hooks-safety/             README.md, history.md, enforcement-locks, security-checklist
 ├── verification-review/      README.md, history.md, VERIFICATION, verifier-boundaries, contract-integrity
 ├── error-learning/           README.md, history.md, reflection, handling/
-├── system-one/               README.md, history.md, routing, intent, observations, corpus, training, cycle, gates
+├── predictor/                README.md, history.md, routing, intent, observations, corpus, training, cycle, gates
 ├── multi-agent/              README.md, history.md, multi-agent-roles
 ├── doc-governance/           README.md, history.md, document-lifecycle, governed-index, evidence docs
 ├── hosts/                    README.md, history.md, platform matrix, per-host guides, certification
@@ -120,12 +120,12 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Intent:** Explain why Harness exists: to close the cognition gap between human and agent through self-adaptation and self-evolution. It is written first for the owner and the agents working in this repository, then for colleagues, and then for other developers. V1 covers the work board, full context at the start of work, and next-step prediction. V2 keeps improving those pieces and focuses on self-evolution, the hardest part for V1.
 
 **Repository facts:**
-- Existing docs: [architecture.md](architecture.md), [philosophy.md](philosophy.md), [README.md](README.md), plus root [AGENTS.md](../AGENTS.md), [ROADMAP.md](../ROADMAP.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md), [SUPPORT.md](../SUPPORT.md), [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [TERMS.md](../TERMS.md).
-- Delete-or-archive candidate (unconfirmed): [audit.md](audit.md).
-- Neither the root [README.md](../README.md) introduction nor [philosophy.md](philosophy.md) names the cognition gap; both start from behavior control and lifecycle contracts.
+- Existing docs: [architecture.md](overview/architecture.md), [philosophy.md](overview/philosophy.md), [README.md](README.md), plus root [AGENTS.md](../AGENTS.md), [ROADMAP.md](../ROADMAP.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md), [SUPPORT.md](../SUPPORT.md), [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [TERMS.md](../TERMS.md).
+- `audit.md`, a set of dated scorecards, was deleted as outdated; Git keeps it.
+- Neither the root [README.md](../README.md) introduction nor [philosophy.md](overview/philosophy.md) names the cognition gap; both start from behavior control and lifecycle contracts.
 - `history.md` will carry the full version of "How the problem kept moving" from Section 2.
 - Historical milestones for future `history.md`: [#438](https://github.com/dyphn1/Harness-everything/issues/438) (30-day usage and process audit), [#552](https://github.com/dyphn1/Harness-everything/issues/552) (2026-11 whole-project review), [#629](https://github.com/dyphn1/Harness-everything/issues/629), [#634](https://github.com/dyphn1/Harness-everything/issues/634).
-- Assigned cross-cutting homes once confirmed: cost/model allocation policy (linked from `routing-workflow/`, `multi-agent/`, `system-one/`) and privacy boundary.
+- Assigned cross-cutting homes once confirmed: cost/model allocation policy (linked from `routing-workflow/`, `multi-agent/`, `predictor/`) and privacy boundary.
 
 **Open issues:**
 - [#591](https://github.com/dyphn1/Harness-everything/issues/591) — repository professionalization and public readiness (deferred).
@@ -141,17 +141,17 @@ Root-level repository convention files remain at the root: [README.md](../README
 **`README.md` headings:**
 - Why stateless sessions need an outer loop (owner observation, not paired experimental evidence)
 - The **Status** contract: four fields (`Current`, `Read / Evidence`, `Next`, optional `Risk / Blocked`) and phase cadence
-- Session state persistence, compaction warnings, and handoff recovery (`hooks/scripts/lib/harness-state.js`, `hooks/scripts/session-state-save.js`, `hooks/scripts/change-size-remind.js`, session-state portion of [reflection.md](reflection.md))
+- Session state persistence, compaction warnings, and handoff recovery (`hooks/scripts/lib/harness-state.js`, `hooks/scripts/session-state-save.js`, `hooks/scripts/change-size-remind.js`, session-state portion of [reflection.md](error-learning/reflection.md))
 - Distinction between **Status** and the hidden turn label
 - Known limits and open work
 
 **`history.md` headings:**
 - Evolution from mutable TODO lists to **Status**
-- Standardizing the four-field block and visual hierarchy — [routing.md](routing.md), [workflow-runtime.md](workflow-runtime.md), [#215](https://github.com/dyphn1/Harness-everything/issues/215), [#218](https://github.com/dyphn1/Harness-everything/issues/218)
+- Standardizing the four-field block and visual hierarchy — [routing.md](routing-workflow/routing.md), [workflow-runtime.md](routing-workflow/workflow-runtime.md), [#215](https://github.com/dyphn1/Harness-everything/issues/215), [#218](https://github.com/dyphn1/Harness-everything/issues/218)
 - Cadence discrepancy on Codex — [#672](https://github.com/dyphn1/Harness-everything/issues/672)
 
 **Known gaps:**
-- `state-loop/` currently has zero dedicated docs; relevant text is split across [routing.md](routing.md), [workflow-runtime.md](workflow-runtime.md), [architecture.md](architecture.md), and [reflection.md](reflection.md).
+- `state-loop/` currently has zero dedicated docs; relevant text is split across [routing.md](routing-workflow/routing.md), [workflow-runtime.md](routing-workflow/workflow-runtime.md), [architecture.md](overview/architecture.md), and [reflection.md](error-learning/reflection.md).
 - V1 docs describe **Status** as user-visible progress and also trigger it on direction changes and long-run boundaries, not solely on decomposed phases.
 - On Codex, **Status** appears on almost every reply ([#672](https://github.com/dyphn1/Harness-everything/issues/672)), which prevents reliable phase counting from **Status** blocks today.
 
@@ -163,9 +163,9 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **`README.md` headings:**
 - Intent: cost/model triage (`tier`) vs validated feasible paths (`workflow`)
-- Current V1 tier and topology model (scope/complexity classification, not model allocation) — [routing.md](routing.md)
-- Step-scoped knowledge bindings and workflow lifecycle — [workflow-runtime.md](workflow-runtime.md), `hooks/scripts/lib/binding-resolver.js`, `hooks/scripts/workflow-mutation-denied.js`
-- Fable staged engineering standard (pending rename) — [architecture.md](architecture.md), [workflows/team-run.md](workflows/team-run.md)
+- Current V1 tier and topology model (scope/complexity classification, not model allocation) — [routing.md](routing-workflow/routing.md)
+- Step-scoped knowledge bindings and workflow lifecycle — [workflow-runtime.md](routing-workflow/workflow-runtime.md), `hooks/scripts/lib/binding-resolver.js`, `hooks/scripts/workflow-mutation-denied.js`
+- Fable staged engineering standard (pending rename) — [architecture.md](overview/architecture.md), [workflows/team-run.md](skills/catalog/team-run.md)
 - Known limits and open work
 
 **`history.md` headings:**
@@ -190,8 +190,8 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **`README.md` headings:**
 - Why skills exist: encoding principles and environment reality
-- Skill mesh and authoring contract (`≤500` tokens, required sections) — [mechanism-first-skill-mesh.md](mechanism-first-skill-mesh.md)
-- Built-in catalog (34 top-level skills under `docs/workflows/`, plus 4 nested Fable sub-skills) vs external discovery (`skill-find`) — [reflection.md](reflection.md)
+- Skill mesh and authoring contract (`≤500` tokens, required sections) — [skill-mesh.md](skills/skill-mesh.md)
+- Built-in catalog (34 top-level skills under `docs/skills/catalog/`, plus 4 nested Fable sub-skills) vs external discovery (`skill-find`) — [reflection.md](error-learning/reflection.md)
 - Retention review, usage vs actual invocation, and naming/registry home
 - Known limits and open work
 
@@ -214,7 +214,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **`README.md` headings:**
 - Attention rationale: start-of-context entry files plus action-time hook reminders *(citation pending before publication)*
-- Semantic contracts vs mechanical enforcement — [enforcement-locks.md](enforcement-locks.md)
+- Semantic contracts vs mechanical enforcement — [enforcement-locks.md](hooks-safety/enforcement-locks.md)
 - Active action-gate boundary (9 destructive/external rules in `hooks/scripts/action-gate-rules.json`) and host permission deferral — [../references/security-checklist.md](../references/security-checklist.md)
 - Advisory guards (`context-read-remind.js`, `file-overwrite-remind.js`, `commit-atomic-remind.js`)
 - Dual delivery model (full startup cognition + short action-time reminder)
@@ -225,7 +225,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Action-gate and guard hardening — [#90](https://github.com/dyphn1/Harness-everything/issues/90), [#99](https://github.com/dyphn1/Harness-everything/issues/99), [#100](https://github.com/dyphn1/Harness-everything/issues/100), [#107](https://github.com/dyphn1/Harness-everything/issues/107), [#135](https://github.com/dyphn1/Harness-everything/issues/135), [#166](https://github.com/dyphn1/Harness-everything/issues/166), [#283](https://github.com/dyphn1/Harness-everything/issues/283), [#508](https://github.com/dyphn1/Harness-everything/issues/508)
 
 **Known gaps:**
-- [enforcement-locks.md](enforcement-locks.md) explains the [#190](https://github.com/dyphn1/Harness-everything/issues/190) retirement in engineering terms rather than the stateless-model counting rationale.
+- [enforcement-locks.md](hooks-safety/enforcement-locks.md) explains the [#190](https://github.com/dyphn1/Harness-everything/issues/190) retirement in engineering terms rather than the stateless-model counting rationale.
 - The start/end-of-context attention claim needs a primary citation before publication.
 - There are no open issues assigned directly to `hooks-safety/`.
 
@@ -236,9 +236,9 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Intent:** Count work as done only when it repeatedly meets an objective acceptance target (a file state or observed behavior), never on an accidental pass. Verification matches each role's cognitive scope: the coordinator runs full suites, while workers verify only what they changed. Using a different model for review aims to catch blind spots through diversity rather than formal independence alone.
 
 **`README.md` headings:**
-- Repeatable acceptance targets and evidence layers — [../VERIFICATION.md](../VERIFICATION.md), [adr/EVID-001.md](adr/EVID-001.md)
+- Repeatable acceptance targets and evidence layers — [../VERIFICATION.md](../VERIFICATION.md), [adr/EVID-001-local-gate-evidence.md](adr/EVID-001-local-gate-evidence.md)
 - Role-scoped verification: coordinator full suite vs worker targeted tests
-- Verifier boundaries and contract integrity — [verifier-boundaries.md](verifier-boundaries.md), [contract-integrity.md](contract-integrity.md), [../contract-integrity/ADAPTERS.md](../contract-integrity/ADAPTERS.md), [../references/definition-of-done.md](../references/definition-of-done.md) *(delete-or-archive candidate moved from `hooks-safety/`: [security-audit.md](security-audit.md))*
+- Verifier boundaries and contract integrity — [verifier-boundaries.md](verification-review/verifier-boundaries.md), [contract-integrity.md](verification-review/contract-integrity.md), [../contract-integrity/ADAPTERS.md](../contract-integrity/ADAPTERS.md), [../references/definition-of-done.md](../references/definition-of-done.md) *(delete-or-archive candidate moved from `hooks-safety/`: [security-audit.md](verification-review/security-audit.md))*
 - Independent code review, stop gates, and solo-executor rule (settled in [#439](https://github.com/dyphn1/Harness-everything/issues/439))
 - Known limits and open work
 
@@ -251,7 +251,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - V1 emphasizes role independence; cross-model diversity is not a general requirement.
 - Remaining open work: [#538](https://github.com/dyphn1/Harness-everything/issues/538) (cross-host evidence and handoff convergence), [#329](https://github.com/dyphn1/Harness-everything/issues/329) (evidence-driven independent code review).
 
-**Open questions:** Confirm whether [security-audit.md](security-audit.md) moves to `archive/` or stays active beside [verifier-boundaries.md](verifier-boundaries.md).
+**Open questions:** Confirm whether [security-audit.md](verification-review/security-audit.md) moves to `archive/` or stays active beside [verifier-boundaries.md](verification-review/verifier-boundaries.md).
 
 ### 5.7 `error-learning/`
 
@@ -261,8 +261,8 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Cost-based admission and the three-stage learning cycle (`error-ledger`, `experience-review`, `approach-reassess`)
 - Error ledger format, episodes, rounds, and local occurrence capture — `.agents/harness-everything/errors/README.md`, `scripts/experience-index-sync.js`, `scripts/experience-draft-manage.js`
 - Dual delivery: startup cognition (managed Codex dispatch only today) and point-of-action reminders — [adr/ROUTE-001-error-lesson-delivery.md](adr/ROUTE-001-error-lesson-delivery.md), `hooks/scripts/experience-deliver.js`
-- Three-view error-handling map (`ASSESS` / `RESPOND`) — [error-handling/README.md](error-handling/README.md)
-- `experience-review`, `approach-reassess`, and governed memory boundary — [reflection.md](reflection.md) *(excluding session-state portion moved to `state-loop/`)*
+- Three-view error-handling map (`ASSESS` / `RESPOND`) — [error-handling/README.md](error-learning/handling/README.md)
+- `experience-review`, `approach-reassess`, and governed memory boundary — [reflection.md](error-learning/reflection.md) *(excluding session-state portion moved to `state-loop/`)*
 - Known limits and open work
 
 **`history.md` headings:**
@@ -273,25 +273,25 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Known gaps:**
 - General sessions have no startup ledger delivery; only managed Codex dispatches receive the full ledger at start.
 - Point-of-action delivery fires only for records with a `match` block (currently 2 of 51 records: `E-0003`, `E-0034`).
-- The `Accept and retire` step exists in [error-handling/README.md](error-handling/README.md), but does not yet state the agreed criterion: a lesson retires on its long-term trend, once a mechanism prevents the error or the environment has changed. A quiet period alone is not enough, because the reminder may be the reason for it.
+- The `Accept and retire` step exists in [error-handling/README.md](error-learning/handling/README.md), but does not yet state the agreed criterion: a lesson retires on its long-term trend, once a mechanism prevents the error or the environment has changed. A quiet period alone is not enough, because the reminder may be the reason for it.
 - `experience-review` currently focuses on verified recovery and durable lesson candidates rather than periodic reviews of both successes and failures.
 - Remaining open work: [#698](https://github.com/dyphn1/Harness-everything/issues/698), [#690](https://github.com/dyphn1/Harness-everything/issues/690), [#486](https://github.com/dyphn1/Harness-everything/issues/486), [#485](https://github.com/dyphn1/Harness-everything/issues/485), [#465](https://github.com/dyphn1/Harness-everything/issues/465), [#441](https://github.com/dyphn1/Harness-everything/issues/441), [#439](https://github.com/dyphn1/Harness-everything/issues/439), [#402](https://github.com/dyphn1/Harness-everything/issues/402), [#359](https://github.com/dyphn1/Harness-everything/issues/359), [#141](https://github.com/dyphn1/Harness-everything/issues/141).
 
 **Open questions:** Exact place of durable workspace memory inside the learning cycle; whether periodic retrospectives include successful decisions alongside errors.
 
-### 5.8 `system-one/`
+### 5.8 `predictor/`
 
 **Intent:** Pair a low-cost local model with the keyword router, because static regex cannot handle agent-to-agent dispatch text and running large models for routing costs too much. The target is to predict the best next step—including skill choice and cost—so error rate, elapsed time, and completion cost fall across training cycles. Agent self-labels are trusted whenever final inputs and outputs meet the goal, leaving process improvements to retrospectives.
 
 **`README.md` headings:**
 - Goal: low-cost local prediction of best next step, skill, and cost
-- Current V1 scorer contract (`validity` / `intent` / `tier` only) and transports — [system-one-routing.md](system-one-routing.md), [system-one-intent.md](system-one-intent.md)
-- Observations, hidden turn labels, and agent handoff header inputs — [system-one-observations.md](system-one-observations.md)
-- Corpus preparation, training, calibration, and monthly cycles — [system-one-corpus.md](system-one-corpus.md), [system-one-training.md](system-one-training.md), [system-one-cycle.md](system-one-cycle.md), [system-one-intent-gates.md](system-one-intent-gates.md), [system-one-suggestion-gates.md](system-one-suggestion-gates.md)
+- Current V1 scorer contract (`validity` / `intent` / `tier` only) and transports — [routing.md](predictor/routing.md), [intent.md](predictor/intent.md)
+- Observations, hidden turn labels, and agent handoff header inputs — [observations.md](predictor/observations.md)
+- Corpus preparation, training, calibration, and monthly cycles — [corpus.md](predictor/corpus.md), [training.md](predictor/training.md), [cycle.md](predictor/cycle.md), [intent-gates.md](predictor/intent-gates.md), [suggestion-gates.md](predictor/suggestion-gates.md)
 - Research horizon vs shipped runtime
 
 **`history.md` headings:**
-- Early teacher experiments and H-layer rollout — [system-one-laya-training.md](system-one-laya-training.md) *(delete-or-archive candidate)*, [#255](https://github.com/dyphn1/Harness-everything/issues/255), [#563](https://github.com/dyphn1/Harness-everything/issues/563), [#567](https://github.com/dyphn1/Harness-everything/issues/567), [#571](https://github.com/dyphn1/Harness-everything/issues/571), [#572](https://github.com/dyphn1/Harness-everything/issues/572)
+- Early teacher experiments and H-layer rollout — [dense-training.md](predictor/dense-training.md) *(delete-or-archive candidate)*, [#255](https://github.com/dyphn1/Harness-everything/issues/255), [#563](https://github.com/dyphn1/Harness-everything/issues/563), [#567](https://github.com/dyphn1/Harness-everything/issues/567), [#571](https://github.com/dyphn1/Harness-everything/issues/571), [#572](https://github.com/dyphn1/Harness-everything/issues/572)
 - Observation store, cycle history, and cross-platform hardening — [#284](https://github.com/dyphn1/Harness-everything/issues/284), [#304](https://github.com/dyphn1/Harness-everything/issues/304), [#409](https://github.com/dyphn1/Harness-everything/issues/409), [#443](https://github.com/dyphn1/Harness-everything/issues/443), [#446](https://github.com/dyphn1/Harness-everything/issues/446), [#447](https://github.com/dyphn1/Harness-everything/issues/447), [#458](https://github.com/dyphn1/Harness-everything/issues/458), [#459](https://github.com/dyphn1/Harness-everything/issues/459), [#500](https://github.com/dyphn1/Harness-everything/issues/500)
 
 **Known gaps:**
@@ -299,7 +299,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Current curves track classifier metrics rather than task error rate, elapsed time, and cost.
 - Remaining open work: [#612](https://github.com/dyphn1/Harness-everything/issues/612), [#570](https://github.com/dyphn1/Harness-everything/issues/570), [#568](https://github.com/dyphn1/Harness-everything/issues/568), [#566](https://github.com/dyphn1/Harness-everything/issues/566), [#565](https://github.com/dyphn1/Harness-everything/issues/565), [#445](https://github.com/dyphn1/Harness-everything/issues/445), [#397](https://github.com/dyphn1/Harness-everything/issues/397), [#233](https://github.com/dyphn1/Harness-everything/issues/233).
 
-**Open questions:** Whether best-next-action prediction should unify skill choice, model choice, workflow advancement, and stopping in one contract; archive confirmation for [system-one-laya-training.md](system-one-laya-training.md).
+**Open questions:** Whether best-next-action prediction should unify skill choice, model choice, workflow advancement, and stopping in one contract; archive confirmation for [dense-training.md](predictor/dense-training.md).
 
 ### 5.9 `multi-agent/`
 
@@ -307,9 +307,9 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **`README.md` headings:**
 - Cost rationale and one-shot vs long-lived lifetimes
-- Standing roles and verification boundaries — [multi-agent-roles.md](multi-agent-roles.md), `docs/roles/*.md`
+- Standing roles and verification boundaries — [multi-agent-roles.md](multi-agent/multi-agent-roles.md), `docs/roles/*.md`
 - Five-item packet contract, dispatch CLI, runner profiles, and report writer
-- Agent hand-off files (home here; cross-referenced from `routing-workflow/` and `system-one/`)
+- Agent hand-off files (home here; cross-referenced from `routing-workflow/` and `predictor/`)
 - Git and worktree isolation discipline (home here)
 - Matching work to worker traits (see the table below)
 - Whole-picture and "why" context through the work board (planned for V1)
@@ -341,8 +341,8 @@ Root-level repository convention files remain at the root: [README.md](../README
 - `package.json` is outside the strict review tier. The guard code and policy JSON stay in it, because no other check would notice a mistake in the rules themselves.
 
 **Repository facts:**
-- Existing docs: [document-lifecycle.md](document-lifecycle.md), [governed-index.md](governed-index.md), [doc-evidence-boundary.md](doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-evidence-baseline-binding.md), and eight ADRs under `docs/adr/` (`DOCS-001` through `DOCS-008`, paths unchanged).
-- Delete-or-archive candidates: [doc-workflow-reconciliation.md](doc-workflow-reconciliation.md) (E1 runtime retired in [#553](https://github.com/dyphn1/Harness-everything/issues/553)), [own-repo-governance-e1-plan-2026-10-25-2139.md](own-repo-governance-e1-plan-2026-10-25-2139.md).
+- Existing docs: [document-lifecycle.md](doc-governance/document-lifecycle.md), [governed-index.md](doc-governance/governed-index.md), [doc-evidence-boundary.md](doc-governance/doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-governance/doc-evidence-baseline-binding.md), and eight ADRs under `docs/adr/` (`DOCS-001` through `DOCS-008`, paths unchanged).
+- The retired E1 guide and its execution plan were deleted; the one live part became [doc-provider-suggestions.md](doc-governance/doc-provider-suggestions.md).
 - Historical milestones for future `history.md`: [#9](https://github.com/dyphn1/Harness-everything/issues/9), [#331](https://github.com/dyphn1/Harness-everything/issues/331), [#335](https://github.com/dyphn1/Harness-everything/issues/335), [#341](https://github.com/dyphn1/Harness-everything/issues/341), [#383](https://github.com/dyphn1/Harness-everything/issues/383), [#401](https://github.com/dyphn1/Harness-everything/issues/401), [#437](https://github.com/dyphn1/Harness-everything/issues/437), [#553](https://github.com/dyphn1/Harness-everything/issues/553), [#618](https://github.com/dyphn1/Harness-everything/issues/618).
 
 **Open issues:**
@@ -357,8 +357,8 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Intent:** Give every host a path to the same purpose without forcing identical features. Models and hosts have different strengths, so equal treatment for its own sake wastes effort; when one does something best, the others learn from it. One shared set of rules applies on every machine. Cursor, Copilot, Continue, and the ChatGPT Plugin Directory path stay supported because colleagues may use any of them, and each is labeled with the actual evidence behind it.
 
 **Repository facts:**
-- Existing docs: [hosts/README.md](hosts/README.md), [hosts/claude-code.md](hosts/claude-code.md), [hosts/codex.md](hosts/codex.md), [hosts/opencode.md](hosts/opencode.md), [hosts/antigravity.md](hosts/antigravity.md), [openai-plugin.md](openai-plugin.md), [codex-action-gate.md](codex-action-gate.md), [platform-capabilities.md](platform-capabilities.md), [platform-compatibility.json](platform-compatibility.json), [troubleshooting.md](troubleshooting.md), [../references/platform-advisory-template.md](../references/platform-advisory-template.md).
-- Active constraint kept in `hosts/` (not archived): [claude-plugin-certification.md](claude-plugin-certification.md).
+- Existing docs: [hosts/README.md](hosts/README.md), [hosts/claude-code.md](hosts/claude-code.md), [hosts/codex.md](hosts/codex.md), [hosts/opencode.md](hosts/opencode.md), [hosts/antigravity.md](hosts/antigravity.md), [openai-plugin.md](hosts/openai-plugin.md), [codex-action-gate.md](hosts/codex-action-gate.md), [platform-capabilities.md](hosts/platform-capabilities.md), [platform-compatibility.json](hosts/platform-compatibility.json), [troubleshooting.md](hosts/troubleshooting.md), [../references/platform-advisory-template.md](../references/platform-advisory-template.md).
+- Active constraint kept in `hosts/` (not archived): [claude-plugin-certification.md](hosts/claude-plugin-certification.md).
 - Historical milestones for future `history.md`: [#37](https://github.com/dyphn1/Harness-everything/issues/37), [#72](https://github.com/dyphn1/Harness-everything/issues/72), [#78](https://github.com/dyphn1/Harness-everything/issues/78), [#86](https://github.com/dyphn1/Harness-everything/issues/86), [#102](https://github.com/dyphn1/Harness-everything/issues/102), [#109](https://github.com/dyphn1/Harness-everything/issues/109), [#127](https://github.com/dyphn1/Harness-everything/issues/127), [#210](https://github.com/dyphn1/Harness-everything/issues/210), [#323](https://github.com/dyphn1/Harness-everything/issues/323), [#362](https://github.com/dyphn1/Harness-everything/issues/362), [#450](https://github.com/dyphn1/Harness-everything/issues/450), [#453](https://github.com/dyphn1/Harness-everything/issues/453) (OpenCode V2-only), [#509](https://github.com/dyphn1/Harness-everything/issues/509), [#516](https://github.com/dyphn1/Harness-everything/issues/516), [#642](https://github.com/dyphn1/Harness-everything/issues/642), [#662](https://github.com/dyphn1/Harness-everything/issues/662), [#668](https://github.com/dyphn1/Harness-everything/issues/668), [#704](https://github.com/dyphn1/Harness-everything/issues/704).
 
 **Open issues:**
@@ -400,8 +400,8 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **`README.md` headings:**
 - Measurement priorities: cost and completed phase tasks first, skill usage as process data
-- Local privacy-first telemetry — [telemetry.md](telemetry.md)
-- Usage aggregation, skill scanning, and external `token-monitor` (`https://github.com/Javis603/token-monitor`) — [usage-console.md](usage-console.md), [usage-console-ui.md](usage-console-ui.md)
+- Local privacy-first telemetry — [telemetry.md](observability/telemetry.md)
+- Usage aggregation, skill scanning, and external `token-monitor` (`https://github.com/Javis603/token-monitor`) — [usage-console.md](observability/usage-console.md), [usage-console-ui.md](observability/usage-console-ui.md)
 - Known limits and open work
 
 **`history.md` headings:**
@@ -426,7 +426,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Release whenever content delivered to agents changes, regardless of commit type. Skill text edited in a `docs` commit does not trigger a release today.
 
 **Repository facts:**
-- Existing docs: [repository-contract.md](repository-contract.md) (generated by `npm run docs:sync`), [release-evidence.md](release-evidence.md), `docs/path-rules/skills.md`, `docs/path-rules/v2-runtime.md` (path-rules unchanged; V2 file excluded from V1 content), plus root [CONTRIBUTING.md](../CONTRIBUTING.md), [RELEASING.md](../RELEASING.md), [CHANGELOG.md](../CHANGELOG.md).
+- Existing docs: [repository-contract.md](engineering/repository-contract.md) (generated by `npm run docs:sync`), [release-evidence.md](engineering/release-evidence.md), `docs/path-rules/skills.md`, `docs/path-rules/v2-runtime.md` (path-rules unchanged; V2 file excluded from V1 content), plus root [CONTRIBUTING.md](../CONTRIBUTING.md), [RELEASING.md](../RELEASING.md), [CHANGELOG.md](../CHANGELOG.md).
 - Key tooling: `.github/workflows/ci.yml`, `semantic-release`, `plugin:sync`, `host-rules:sync`, `scripts/harness-install.js`, `scripts/sbom-generate.js`.
 - Historical milestones for future `history.md`: [#2](https://github.com/dyphn1/Harness-everything/issues/2), [#6](https://github.com/dyphn1/Harness-everything/issues/6), [#7](https://github.com/dyphn1/Harness-everything/issues/7), [#42](https://github.com/dyphn1/Harness-everything/issues/42), [#80](https://github.com/dyphn1/Harness-everything/issues/80), [#104](https://github.com/dyphn1/Harness-everything/issues/104), [#117](https://github.com/dyphn1/Harness-everything/issues/117), [#221](https://github.com/dyphn1/Harness-everything/issues/221), [#222](https://github.com/dyphn1/Harness-everything/issues/222), [#415](https://github.com/dyphn1/Harness-everything/issues/415), [#548](https://github.com/dyphn1/Harness-everything/issues/548), [#601](https://github.com/dyphn1/Harness-everything/issues/601), [#602](https://github.com/dyphn1/Harness-everything/issues/602), [#621](https://github.com/dyphn1/Harness-everything/issues/621), [#706](https://github.com/dyphn1/Harness-everything/issues/706).
 
@@ -443,24 +443,24 @@ Root-level repository convention files remain at the root: [README.md](../README
 | Overlapping pair / trio | Clear ownership |
 |---|---|
 | `state-loop/` vs `routing-workflow/` vs `hooks-safety/` | `state-loop/` owns **Status**, session state, and compaction; `routing-workflow/` owns tier, topology, step bindings (`binding-resolver.js`, `workflow-mutation-denied.js`); `hooks-safety/` owns hook mechanics and action-gate rules. |
-| `hooks-safety/` vs `hosts/` | `hooks-safety/` owns shared semantics and action-gate rules; `hosts/` owns per-host adapters, packaging, live-host evidence, and [claude-plugin-certification.md](claude-plugin-certification.md). |
-| `observability/` vs `system-one/` vs `evaluation/` | `observability/` owns raw collection and usage/cost reporting; `system-one/` owns local model training and inference; `evaluation/` owns judging real-work improvement. |
+| `hooks-safety/` vs `hosts/` | `hooks-safety/` owns shared semantics and action-gate rules; `hosts/` owns per-host adapters, packaging, live-host evidence, and [claude-plugin-certification.md](hosts/claude-plugin-certification.md). |
+| `observability/` vs `predictor/` vs `evaluation/` | `observability/` owns raw collection and usage/cost reporting; `predictor/` owns local model training and inference; `evaluation/` owns judging real-work improvement. |
 | `skills/` vs domain topics | `skills/` owns the catalog, authoring contract, naming, and retention policy; domain topics explain how their skills serve the subsystem. |
-| `state-loop/` vs `error-learning/` | The session-state portion of [reflection.md](reflection.md) belongs to `state-loop/`; the rest stays in `error-learning/`. |
-| Hand-off files | Home is `multi-agent/`; cross-referenced from `routing-workflow/` and `system-one/`. |
-| Verifier security audit | [security-audit.md](security-audit.md) belongs to `verification-review/` (not `hooks-safety/`). |
+| `state-loop/` vs `error-learning/` | The session-state portion of [reflection.md](error-learning/reflection.md) belongs to `state-loop/`; the rest stays in `error-learning/`. |
+| Hand-off files | Home is `multi-agent/`; cross-referenced from `routing-workflow/` and `predictor/`. |
+| Verifier security audit | [security-audit.md](verification-review/security-audit.md) belongs to `verification-review/` (not `hooks-safety/`). |
 
 ### Shared naming table
 
-V1 and V2 will share one naming table across skills, documents, tests, scripts, and concepts. Extending the domain-first direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480), it maps each old name to its replacement and notes the conflict it removes. No file is renamed until the owner approves the table. The proposal is in [naming-table.md](naming-table.md).
+V1 and V2 will share one naming table across skills, documents, tests, scripts, and concepts. Extending the domain-first direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480), it maps each old name to its replacement and notes the conflict it removes. No file is renamed until the owner approves the table. The proposal is in [naming-table.md](skills/naming-table.md).
 
 ### Cross-cutting themes and their homes
 
 | Theme | Named home | Linked from |
 |---|---|---|
-| Cost and model allocation policy | `overview/` | `routing-workflow/`, `multi-agent/`, `system-one/` |
+| Cost and model allocation policy | `overview/` | `routing-workflow/`, `multi-agent/`, `predictor/` |
 | Memory boundary | `error-learning/` | `state-loop/`, `overview/` |
-| Privacy boundary | `overview/` | `observability/`, `system-one/`, `error-learning/` |
+| Privacy boundary | `overview/` | `observability/`, `predictor/`, `error-learning/` |
 | Naming and registry normalization | `skills/` | `doc-governance/`, `engineering/` |
 | Git and worktree discipline | `multi-agent/` | `skills/`, `routing-workflow/` |
 | Knowledge delivered vs actually used | `skills/` | `error-learning/`, `observability/` |
@@ -469,9 +469,9 @@ V1 and V2 will share one naming table across skills, documents, tests, scripts, 
 
 Deduplicated from all inputs, excluding items already settled (the solo-review boundary was decided in [#439](https://github.com/dyphn1/Harness-everything/issues/439), and the domain-first naming direction was approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480)):
 
-1. **Naming:** Approve the [naming table](naming-table.md) and the [rollout plan](naming-rollout-plan.md) ([#480](https://github.com/dyphn1/Harness-everything/issues/480))?
+1. **Naming:** Approve the [naming table](skills/naming-table.md) and the [rollout plan](skills/naming-rollout-plan.md) ([#480](https://github.com/dyphn1/Harness-everything/issues/480))?
 2. **`routing-workflow/` — merged steps:** What evidence shows that one combined action satisfied multiple declared workflow obligations?
-3. **`system-one/` — prediction target:** Should best-next-action prediction unify skill selection, model selection, workflow advancement, and stopping decisions in one contract?
+3. **`predictor/` — prediction target:** Should best-next-action prediction unify skill selection, model selection, workflow advancement, and stopping decisions in one contract?
 4. **`error-learning/` — memory:** Where does durable workspace memory sit in the cycle? Should periodic retrospectives keep successful decisions alongside error lessons?
 5. **`observability/` — usage tooling:** Should `token-monitor` replace `codeburn` as the authoritative token/cost source, what provides skill statistics, and should AgentsView integration ([#678](https://github.com/dyphn1/Harness-everything/issues/678)–[#681](https://github.com/dyphn1/Harness-everything/issues/681)) continue?
 6. **`observability/` & `evaluation/` — phase counting:** What counts as one completed phase task for monthly productivity measurement (especially after replans or partial completion), and what signal should count it now that [#672](https://github.com/dyphn1/Harness-everything/issues/672) blocks counting from **Status**?
@@ -479,12 +479,14 @@ Deduplicated from all inputs, excluding items already settled (the solo-review b
 8. **`engineering/` — tests and releases:** What are the final test classification levels, and how is a behavior change detected?
 9. **V1 completion:** Is V1 complete when every gap here is closed or explicitly moved to V2?
 10. **`multi-agent/` — work board:** How does the work board move from `v2/` into V1?
-11. **Delete or archive:** Confirm whether [audit.md](audit.md), [security-audit.md](security-audit.md), [system-one-laya-training.md](system-one-laya-training.md), [doc-workflow-reconciliation.md](doc-workflow-reconciliation.md), and [own-repo-governance-e1-plan-2026-10-25-2139.md](own-repo-governance-e1-plan-2026-10-25-2139.md) are deleted or archived under the rule in Section 5.10.
+11. **Delete or archive:** Settled. `audit.md`, the E1 guide and its plan were deleted. `security-audit.md` and `dense-training.md` describe current code and stay.
 12. **Citation check:** Locate a primary citation for the design rationale that model attention peaks at the start and end of context before publishing that claim.
 
 ## 8. Migration Order
 
-Moving files too early breaks code and tests that pin current paths (for example, `scripts/repo-contract-sync.js` generates [repository-contract.md](repository-contract.md), and `scripts/error-map-update.js` reads [error-handling/nodes.yaml](error-handling/nodes.yaml)).
+> The owner chose to move the files (step 5) before writing the topic pages (step 3), so [README.md](README.md) already is the topic map.
+
+Moving files too early breaks code and tests that pin current paths (for example, `scripts/repo-contract-sync.js` generates [repository-contract.md](engineering/repository-contract.md), and `scripts/error-map-update.js` reads [error-handling/nodes.yaml](error-learning/handling/nodes.yaml)).
 
 1. **Agree on the naming table** so new pages start with their final terms.
 2. **Resolve open decisions** that change the outline structure (delete-or-archive candidates, usage tool status).

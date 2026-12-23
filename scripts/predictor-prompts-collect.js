@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Collects the owner's own prompts from local assistant histories into a local training dataset.
-// See docs/system-one-training.md. The dataset is never written inside the repository.
+// See docs/predictor/training.md. The dataset is never written inside the repository.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

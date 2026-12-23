@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const matrix = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'platform-compatibility.json'), 'utf8'));
+const matrix = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'hosts', 'platform-compatibility.json'), 'utf8'));
 const platforms = require('../hooks/scripts/lib/platforms');
 const manifest = require('../scripts/lib/manifest');
 const { build } = require('../scripts/openai-submission-build');
@@ -211,7 +211,7 @@ assert.match(readme, /npx\.cmd github:dyphn1\/Harness-everything uninstall --glo
 assert.match(readme, /Get-Content -Encoding UTF8 -Raw/);
 assert.doesNotMatch(readme, /powershell -File scripts\/plugin-sync\.ps1/);
 
-const troubleshootingDocs = fs.readFileSync(path.join(ROOT, 'docs', 'troubleshooting.md'), 'utf8');
+const troubleshootingDocs = fs.readFileSync(path.join(ROOT, 'docs', 'hosts', 'troubleshooting.md'), 'utf8');
 for (const command of [
   'install',
   'install --global',
@@ -226,7 +226,7 @@ for (const command of [
   );
 }
 
-const capabilityDocs = fs.readFileSync(path.join(ROOT, 'docs', 'platform-capabilities.md'), 'utf8');
+const capabilityDocs = fs.readFileSync(path.join(ROOT, 'docs', 'hosts', 'platform-capabilities.md'), 'utf8');
 assert.match(capabilityDocs, /npx\.cmd github:dyphn1\/Harness-everything plugin-sync/);
 assert.match(capabilityDocs, /node scripts\/plugin-sync\.js/);
 assert.doesNotMatch(capabilityDocs, /powershell -File scripts\/plugin-sync\.ps1/);

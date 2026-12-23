@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Export predictor turn observations to training rows
-// (docs/system-one-observations.md#export). Reads the local store; writes
+// (docs/predictor/observations.md#export). Reads the local store; writes
 // prompts-observed.jsonl, labels-observed.jsonl and a text-free export report.
 
 const crypto = require('crypto');

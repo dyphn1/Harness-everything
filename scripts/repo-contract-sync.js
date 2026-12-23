@@ -166,13 +166,13 @@ function validateContract(contract, root = ROOT) {
     fail(`release.yml must use primary Node ${runtime.primaryNode}`);
   }
 
-  const generatedPath = path.join(root, 'docs', 'repository-contract.md');
+  const generatedPath = path.join(root, 'docs', 'engineering', 'repository-contract.md');
   if (!fs.existsSync(generatedPath)) {
-    fail('docs/repository-contract.md is missing; run npm run docs:sync');
+    fail('docs/engineering/repository-contract.md is missing; run npm run docs:sync');
   } else {
     const actual = fs.readFileSync(generatedPath, 'utf8').replace(/\r\n/g, '\n');
     const expected = renderContractMarkdown(contract).replace(/\r\n/g, '\n');
-    if (actual !== expected) fail('docs/repository-contract.md is stale; run npm run docs:sync');
+    if (actual !== expected) fail('docs/engineering/repository-contract.md is stale; run npm run docs:sync');
   }
 
   return failures;

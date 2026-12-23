@@ -17,21 +17,21 @@
   ],
   "rules": [
     {
-      "match": "docs/architecture.md",
+      "match": "docs/overview/architecture.md",
       "role": "reference",
       "lifecycle": "current",
       "disposition": "applicable",
       "reason": "The current project-docs config declares this exact path as a governed reference; inventory does not expand its policy."
     },
     {
-      "match": "docs/doc-workflow-reconciliation.md",
+      "match": "docs/doc-governance/doc-provider-suggestions.md",
       "role": "reference",
       "lifecycle": "current",
       "disposition": "applicable",
       "reason": "The current project-docs config declares this exact path as a governed reference; inventory does not expand its policy."
     },
     {
-      "match": "docs/governed-index.md",
+      "match": "docs/doc-governance/governed-index.md",
       "role": "generated-view",
       "lifecycle": "generated",
       "disposition": "applicable",

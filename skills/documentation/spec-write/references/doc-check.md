@@ -23,7 +23,7 @@ Replace `<this-skill-dir>` with the directory of the loaded skill. Use an absolu
 node "<this-skill-dir>/scripts/doc-check.js" check \
   --workspace "<absolute-project-root>" \
   --config .agents/harness-everything/project-docs.json \
-  --changed-path "docs/document-lifecycle.md" \
+  --changed-path "docs/doc-governance/document-lifecycle.md" \
   --base <recorded-base-commit>
 ```
 
@@ -93,7 +93,7 @@ These links resolve from this `references/` directory. A copy of the skill witho
 ```text
 node "<this-skill-dir>/scripts/doc-check.js" compare-derived \
   --workspace "<project-root>" --config .agents/harness-everything/project-docs.json \
-  --view docs/governed-index.md --candidate "<scratch-file>" --generation-status ok
+  --view docs/doc-governance/governed-index.md --candidate "<scratch-file>" --generation-status ok
 ```
 
 | Case | Exit | Result |

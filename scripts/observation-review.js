@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Build a local, blind review page for predictor observations
-// (docs/system-one-observations.md#labels-and-how-much-to-trust-them).
+// (docs/predictor/observations.md#labels-and-how-much-to-trust-them).
 // By default it lists missing labels, self-contradictions and router/self
 // tier disagreements; --all lists every record with text. The page shows only
 // the prompt and the previous message; decisions export as JSON for

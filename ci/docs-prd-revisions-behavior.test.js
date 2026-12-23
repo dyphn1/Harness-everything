@@ -1,7 +1,7 @@
 'use strict';
 
 // testProfile: "integration"
-// D6.9 contract source: docs/document-lifecycle.md, section "Contract-style
+// D6.9 contract source: docs/doc-governance/document-lifecycle.md, section "Contract-style
 // PRD revisions". API assumptions kept here are explicit and guarded by
 // assertions so a missing API is reported as expected RED, never as TypeError.
 // `storedBytes` is the pure-API byte input used by these fixtures; Git-backed

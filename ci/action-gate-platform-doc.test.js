@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const matrix = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'platform-compatibility.json'), 'utf8'));
+const matrix = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'hosts', 'platform-compatibility.json'), 'utf8'));
 const gate = matrix.action_gate;
 
 assert.ok(gate, 'platform compatibility matrix must record action_gate evidence');

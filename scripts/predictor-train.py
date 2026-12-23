@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train the predictor harness-routing-v1 scorer (docs/system-one-training.md).
+"""Train the predictor harness-routing-v1 scorer (docs/predictor/training.md).
 
 Run with the predictor venv Python (torch + pinned cua_s1). Data handling is stdlib-only so it is
 tested without torch; torch and cua_s1 are imported only inside train().

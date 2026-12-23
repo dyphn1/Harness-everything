@@ -1,5 +1,5 @@
 'use strict';
-// Predictor turn observations (docs/system-one-observations.md).
+// Predictor turn observations (docs/predictor/observations.md).
 // Local-only, fail-open collection of one record per turn: the prompt and the
 // previous assistant message (private text store), the router's proposal,
 // behavior counters, and the agent's own harness-label line. Telemetry stays
@@ -157,7 +157,7 @@ function classifyCommand(command) {
 }
 
 // The tier label is the agent's own judgement; the owner's review overrides it.
-// There is no file-count rule (docs/system-one-observations.md#labels-and-how-much-to-trust-them).
+// There is no file-count rule (docs/predictor/observations.md#labels-and-how-much-to-trust-them).
 function labelTier(self, owner) {
   if (owner && TIERS.includes(owner.tier)) return { tier: owner.tier, source: 'owner' };
   if (self && TIERS.includes(self.tier)) return { tier: self.tier, source: 'self-report' };

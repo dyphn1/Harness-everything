@@ -1471,7 +1471,7 @@ else checkCase('2ax P2. actual repository inventory matches the raw Git oracle a
     const oracle = inventoryOracle(REPOSITORY_ROOT, P2_BASE_SHA);
     const records = assertInventoryAgainstOracle(report, oracle);
     assert.ok(records.has(Buffer.from('README.md').toString('base64')), 'actual repository positive control is present');
-    assert.ok(records.has(Buffer.from('docs/architecture.md').toString('base64')), 'governed repository path is not dropped');
+    assert.ok(records.has(Buffer.from('docs/overview/architecture.md').toString('base64')), 'governed repository path is not dropped');
     console.log(`  P2 repo oracle: ${report.coverage.identifiedDocumentPaths} document paths, ${oracle.changes.size} changed endpoints, ${oracle.stageEntries.size} index entries, ${oracle.statusPaths.size} status paths matched from raw NUL Git commands`);
   });
 
@@ -1677,7 +1677,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     'scripts/gates-run.js',
     'scripts/docs-review-accept.js'
   ];
-  const membershipPaths = ['AGENTS.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'PRIVACY.md', 'TERMS.md', 'docs/document-lifecycle.md'];
+  const membershipPaths = ['AGENTS.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'PRIVACY.md', 'TERMS.md', 'docs/doc-governance/document-lifecycle.md'];
   const membershipPrefixPaths = ['docs/policy/existing.md', 'docs/prd/future.md'];
   const fixtureSupportPaths = [
     '.github/workflows/ci.yml',
@@ -1946,7 +1946,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     return rawIdentity(tree.get(Buffer.from(relativePath).toString('base64')));
   };
   resetFixture(fixture);
-  writeRelative(fixture.root, 'docs/architecture.md', 'changed governed document content\n');
+  writeRelative(fixture.root, 'docs/overview/architecture.md', 'changed governed document content\n');
   const revisedGovernedCandidate = commitFixture(fixture.root, 'revise governed document');
   const revisedGoverned = runFrozenGuard(fixture, fixture.base, revisedGovernedCandidate);
   const fixtureStatusBeforeRepeat = fixtureGit(fixture.root, ['status', '--porcelain']);
@@ -1956,27 +1956,27 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
   assert.deepStrictEqual(fixtureStatusAfterRepeat, fixtureStatusBeforeRepeat, 'guard execution does not mutate the fixture repository');
   assert.strictEqual(revisedGoverned.status, 0, 'regular governed content revision passes');
   assert.strictEqual(revisedGoverned.report.verdict, 'PASS');
-  const revisedEntry = revisedGoverned.report.policyPreservation.configuredPaths.paths.find(item => item.path === 'docs/architecture.md');
+  const revisedEntry = revisedGoverned.report.policyPreservation.configuredPaths.paths.find(item => item.path === 'docs/overview/architecture.md');
   assert.strictEqual(revisedEntry.state, 'revised', 'governed content revision is informational');
-  assert.deepStrictEqual(revisedEntry.base, configuredIdentity(fixture.base, 'docs/architecture.md'));
-  assert.deepStrictEqual(revisedEntry.candidate, configuredIdentity(revisedGovernedCandidate, 'docs/architecture.md'));
+  assert.deepStrictEqual(revisedEntry.base, configuredIdentity(fixture.base, 'docs/overview/architecture.md'));
+  assert.deepStrictEqual(revisedEntry.candidate, configuredIdentity(revisedGovernedCandidate, 'docs/overview/architecture.md'));
   assert.match(revisedEntry.reason, /not semantically validated by the guard/i);
   assert.ok(revisedGoverned.report.limits.some(limit => /content revisions.*not semantically validated by the guard/i.test(limit)));
   assert.strictEqual(revisedGoverned.report.policyPreservation.configuredPaths.state, 'pass');
   assert.deepStrictEqual(revisedGoverned.report.policyPreservation.configuredPaths.missingOrChanged, []);
 
   resetFixture(fixture);
-  writeRelative(fixture.root, 'docs/governed-index.md', 'changed derived output\n');
+  writeRelative(fixture.root, 'docs/doc-governance/governed-index.md', 'changed derived output\n');
   const derivedCandidate = commitFixture(fixture.root, 'change derived document');
   const derivedChange = runFrozenGuard(fixture, fixture.base, derivedCandidate);
   assert.strictEqual(derivedChange.status, 0, 'generated-view content changes are left to ordinary CI');
   assert.strictEqual(derivedChange.report.verdict, 'PASS');
-  const derivedEntry = derivedChange.report.policyPreservation.configuredPaths.paths.find(item => item.path === 'docs/governed-index.md');
+  const derivedEntry = derivedChange.report.policyPreservation.configuredPaths.paths.find(item => item.path === 'docs/doc-governance/governed-index.md');
   assert.ok(derivedEntry, 'derived content change remains visible in the report');
   assert.strictEqual(derivedEntry.state, 'pass');
   assert.match(derivedEntry.reason, /regenerate-equals CI/);
-  assert.deepStrictEqual(derivedEntry.base, configuredIdentity(fixture.base, 'docs/governed-index.md'));
-  assert.deepStrictEqual(derivedEntry.candidate, configuredIdentity(derivedCandidate, 'docs/governed-index.md'));
+  assert.deepStrictEqual(derivedEntry.base, configuredIdentity(fixture.base, 'docs/doc-governance/governed-index.md'));
+  assert.deepStrictEqual(derivedEntry.candidate, configuredIdentity(derivedCandidate, 'docs/doc-governance/governed-index.md'));
 
   const globPatterns = [
     'docs/adr/*.md',
@@ -2166,7 +2166,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
 
   for (const mutation of ['rename', 'mode', 'symlink']) {
     resetFixture(fixture);
-    const relativePath = 'docs/architecture.md';
+    const relativePath = 'docs/overview/architecture.md';
     if (mutation === 'rename') {
       fixtureGit(fixture.root, ['mv', '--', relativePath, 'docs/renamed-architecture.md']);
     } else if (mutation === 'symlink') {
@@ -2192,12 +2192,12 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
   }
 
   resetFixture(fixture);
-  fixtureGit(fixture.root, ['rm', '--quiet', '--', 'docs/architecture.md']);
+  fixtureGit(fixture.root, ['rm', '--quiet', '--', 'docs/overview/architecture.md']);
   const deletedGovernedCandidate = commitFixture(fixture.root, 'delete configured document');
   const deletedGoverned = runFrozenGuard(fixture, fixture.base, deletedGovernedCandidate);
   assert.strictEqual(deletedGoverned.status, 2);
   assert.strictEqual(deletedGoverned.report.verdict, 'REVIEW_REQUIRED');
-  assert.ok(deletedGoverned.report.policyPreservation.configuredPaths.missingOrChanged.some(item => item.path === 'docs/architecture.md'));
+  assert.ok(deletedGoverned.report.policyPreservation.configuredPaths.missingOrChanged.some(item => item.path === 'docs/overview/architecture.md'));
 
   resetFixture(fixture);
   const registeredPolicy = JSON.parse(fs.readFileSync(path.join(fixture.root, '.agents/harness-everything/project-docs.json'), 'utf8'));

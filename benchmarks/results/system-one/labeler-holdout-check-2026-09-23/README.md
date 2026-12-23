@@ -3,7 +3,7 @@
 Evidence layer: **one-time agreement check** between the training-data labeler and the
 owner's gold. It measures label quality only. It is neither model evidence nor routing
 evidence. Issue [#233](https://github.com/dyphn1/Harness-everything/issues/233). The labeling
-procedure is defined in [system-one-training.md](../../../../docs/system-one-training.md).
+procedure is defined in [system-one-training.md](../../../../docs/predictor/training.md).
 
 ## Command
 

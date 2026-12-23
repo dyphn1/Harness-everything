@@ -1,7 +1,7 @@
 # System One: Laya zero-shot dense-label baseline (2026-09-25)
 
 Local zero-shot evidence for the intent stage
-([system-one-intent.md](../../../../docs/system-one-intent.md)) with Laya as a
+([system-one-intent.md](../../../../docs/predictor/intent.md)) with Laya as a
 typed-decision substrate. It is not live-host evidence. Issue
 [#255](https://github.com/dyphn1/Harness-everything/issues/233) (research
 track for [#233](https://github.com/dyphn1/Harness-everything/issues/233)).

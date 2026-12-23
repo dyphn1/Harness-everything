@@ -12,17 +12,17 @@ status: accepted
 
 ## Context
 
-| Issue | Subject | State |
-| --- | --- | --- |
-| #320 | Compile workflow/skill metadata into a dynamic decision graph | OPEN |
+| Issue | Subject |
+| --- | --- |
+| [#320](https://github.com/dyphn1/Harness-everything/issues/320) | Compile workflow/skill metadata into a dynamic decision graph |
 
-- Phase 3c is planned, not shipped: [document-lifecycle.md § Phase 3c](../document-lifecycle.md#phase-3c--architecture-promotion-gate-for-320-planned-not-shipped).
+- Phase 3c is planned, not shipped: [document-lifecycle.md § Phase 3c](../doc-governance/document-lifecycle.md#phase-3c--architecture-promotion-gate-for-320-planned-not-shipped).
 
 ## Evidence
 
-- Historical implementation at the retired pilot's recorded revision: [doc-reconciliation-core.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/hooks/scripts/lib/doc-reconciliation-core.js) and [doc-obligations.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/skills/workflow/harness-everything/scripts/doc-obligations.js) (the obligation table consumed by the doc path). The current editorial checker and obligation tools are owned by `to-spec`; the E1 reconciliation consumer and its credit path were retired under #553.
+- Historical implementation at the retired pilot's recorded revision: [doc-reconciliation-core.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/hooks/scripts/lib/doc-reconciliation-core.js) and [doc-obligations.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/skills/workflow/harness-everything/scripts/doc-obligations.js) (the obligation table consumed by the doc path). The current editorial checker and obligation tools are owned by `spec-write`; the E1 reconciliation consumer and its credit path were retired under #553.
 - Consumer tests (exercise `doc-reconciliation-core.js` consuming `deriveDocObligations`): [mechanism-325-3b-s2a-core.test.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/ci/mechanism-325-3b-s2a-core.test.js), [mechanism-325-3b-s2b-wiring.test.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/ci/mechanism-325-3b-s2b-wiring.test.js).
-- Fail-closed controls (not evidence of the consumer): [mechanism-325-3b-preparation.test.js](../../ci/docs-reconciliation-controls-behavior.test.js), [mechanism-325-3b-s1-review.test.js](../../ci/docs-reconciliation-index-consistency.test.js), [mechanism-341-opencode-lane.test.js](../../ci/hosts-opencode-workflow-stop-behavior.test.js).
+- Fail-closed controls (not evidence of the consumer): [docs-reconciliation-controls-behavior.test.js](../../ci/docs-reconciliation-controls-behavior.test.js), [docs-reconciliation-index-consistency.test.js](../../ci/docs-reconciliation-index-consistency.test.js), [hosts-opencode-workflow-stop-behavior.test.js](../../ci/hosts-opencode-workflow-stop-behavior.test.js).
 
 ## Open gates
 

@@ -1,7 +1,7 @@
 # System One: first ngram intent model (2026-09-24)
 
 This is local real-model evidence for the intent stage
-([system-one-intent.md](../../../../docs/system-one-intent.md)) on the `ngram` transport. It
+([system-one-intent.md](../../../../docs/predictor/intent.md)) on the `ngram` transport. It
 is not live-host evidence. Issue
 [#233](https://github.com/dyphn1/Harness-everything/issues/233).
 **Result: accepted intents are almost always right (95.6% graded), but the model accepts

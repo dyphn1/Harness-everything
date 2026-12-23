@@ -425,7 +425,7 @@ const referenceSession = 'issue297-custom-reference-binding';
 const referencePayload = { session_id: referenceSession, cwd: ROOT, prompt: 'Fix this checkout bug and add a regression test.' };
 check(run(kernel, [], referencePayload).status === 0, 'custom-reference workflow route persists');
 const referenceRequirements = JSON.stringify([
-  { id: 'req-reference-review', stepType: 'review', summary: 'Review the domain-specific behavior', acceptance: 'the domain rule is checked', requiredBindings: [{ id: 'domain-reference', path: 'docs\\philosophy.md' }] },
+  { id: 'req-reference-review', stepType: 'review', summary: 'Review the domain-specific behavior', acceptance: 'the domain rule is checked', requiredBindings: [{ id: 'domain-reference', path: 'docs\\overview\\philosophy.md' }] },
   { id: 'req-reference-verify', stepType: 'verification', summary: 'Verify the domain change', acceptance: 'objective check evidence exists' },
 ]);
 check(run(controller, [
@@ -434,11 +434,11 @@ check(run(controller, [
 ]).status === 0, 'step contracts accept an explicit skill/reference path');
 const referenceStart = run(controller, ['start', '--session-id', referenceSession]);
 stepResponse = responseOf(referenceStart) || {};
-check(referenceStart.status === 0 && stepResponse.activeStep?.requiredBindings?.[0]?.path === 'docs/philosophy.md',
+check(referenceStart.status === 0 && stepResponse.activeStep?.requiredBindings?.[0]?.path === 'docs/overview/philosophy.md',
   'custom reference path is normalized and disclosed only at its active step');
 check(run(controller, [
   'binding', '--session-id', referenceSession, '--step-id', 'req-reference-review', '--binding-id', 'domain-reference',
-  '--disposition', 'loaded', '--evidence', 'read docs/philosophy.md before completing the review',
+  '--disposition', 'loaded', '--evidence', 'read docs/overview/philosophy.md before completing the review',
 ]).status === 0, 'explicit reference binding can resolve with evidence');
 check(run(controller, [
   'step', '--session-id', referenceSession, '--step-id', 'req-reference-review', '--disposition', 'pass',

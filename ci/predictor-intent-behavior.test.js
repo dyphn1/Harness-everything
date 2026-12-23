@@ -84,7 +84,7 @@ test('S1-I03 the corpus assembler builds an intent holdout from its own draft an
 });
 
 test('S1-I04 the labeler labels intent from the intent document with the intent labels only', async () => {
-  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/system-one-intent.md'), 'utf8'), 'intent');
+  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/predictor/intent.md'), 'utf8'), 'intent');
   assert.match(rules, /^## Intent labels/);
   assert.match(rules, /\| `investigate` \|/);
   assert.match(rules, /One primary intent/);
@@ -272,7 +272,7 @@ const LEVELS = Array.from({ length: 21 }, (_, k) => Number((k / 20).toFixed(2)))
 const scored = levels => Object.fromEntries(INTENTS.map(id => [id, Object.hasOwn(levels, id) ? levels[id] : 0]));
 
 test('S1-I12 the labeler asks for tie-free relevance scores and derives the bands from them', async () => {
-  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/system-one-intent.md'), 'utf8'), 'intent');
+  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/predictor/intent.md'), 'utf8'), 'intent');
   assert.match(rules, /### Relevance scores/, 'the band table reaches the labeler');
   const opts = { scores: true };
   const schema = JSON.parse(label.schemaFor('intent', opts)).properties.labels.items;
@@ -361,7 +361,7 @@ test('S1-I13 the ngram trainer learns scored intent labels as per-intent targets
 });
 
 test('S1-I14 low-scoring labels go to a second model, which replaces them unless it fails', async () => {
-  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/system-one-intent.md'), 'utf8'), 'intent');
+  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/predictor/intent.md'), 'utf8'), 'intent');
   const high = scored({ git: 0.95, docs: 0.3, review: 0.2, test: 0.1 });
   const low = scored({ fix: 0.75, test: 0.5, docs: 0.25, review: 0.1 });
   const rows = [{ id: 'a', gold: 'git', secondary: [], scores: high }, { id: 'b', gold: 'fix', secondary: ['test'], scores: low },
@@ -380,7 +380,7 @@ test('S1-I14 low-scoring labels go to a second model, which replaces them unless
 });
 
 test('S1-I15 scaled labels read the scores relative to the top, and only lagging margins escalate', async () => {
-  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/system-one-intent.md'), 'utf8'), 'intent');
+  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/predictor/intent.md'), 'utf8'), 'intent');
   const raw = scored({ fix: 0.6, docs: 0.45, test: 0.3, review: 0.25 });
   const nul = scored({ explain: 0.2, investigate: 0.15, discuss: 0.1, plan: 0.05 });
   const batch = [{ id: 'x', text: 'fix it' }, { id: 'y', text: 'go' }];

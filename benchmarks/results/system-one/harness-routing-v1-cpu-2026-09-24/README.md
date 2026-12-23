@@ -3,7 +3,7 @@
 This is local real-checkpoint evidence for a candidate tier checkpoint trained on the owner's
 own prompts, evaluated once on the owner-reviewed holdout. It is not live-host evidence.
 Issue [#233](https://github.com/dyphn1/Harness-everything/issues/233); the pipeline is in
-[system-one-training.md](../../../../docs/system-one-training.md). **Result: the checkpoint is
+[system-one-training.md](../../../../docs/predictor/training.md). **Result: the checkpoint is
 not released.**
 
 ## Data and labels

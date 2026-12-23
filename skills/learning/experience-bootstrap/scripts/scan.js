@@ -105,9 +105,9 @@ function resolveWithSymlinks(candidate) {
 
 function isLedgerPath(relative) {
   const rel = relative.replace(/\\/g, '/').replace(/^\.\//, '');
-  return rel === '.agents/harness-everything/errors' ||
-    rel.startsWith('.agents/harness-everything/errors/') ||
-    rel === 'docs/error-handling' || rel.startsWith('docs/error-handling/');
+  // Commits made before the documents moved still use docs/error-handling.
+  return ['.agents/harness-everything/errors', 'docs/error-handling', 'docs/error-learning/handling']
+    .some(dir => rel === dir || rel.startsWith(`${dir}/`));
 }
 
 function isDocumentationPath(relative) {

@@ -28,7 +28,7 @@ check(!dockerVerify.includes(legacyStatePath),
 check((dockerVerify.match(/\$STATE_DIR\//g) || []).length >= 8,
   '#205 docker verifier routes all state checks through STATE_DIR');
 
-const architecture = fs.readFileSync(path.join(ROOT, 'docs/architecture.md'), 'utf8');
+const architecture = fs.readFileSync(path.join(ROOT, 'docs/overview/architecture.md'), 'utf8');
 check(architecture.includes('MAY-level loop-awareness planning hints'),
   '#206 architecture keeps loop-awareness numeric guidance explicitly non-mandatory');
 check(!/\bloop budgets\b/.test(architecture),

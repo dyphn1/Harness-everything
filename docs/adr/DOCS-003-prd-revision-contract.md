@@ -13,17 +13,13 @@ status: accepted
 
 ## Context
 
-| Issue | Subject | State |
-| --- | --- | --- |
-| #325 | Documentation family, PRD/ADR governance and doc-change workflow | OPEN |
+| Issue | Subject |
+| --- | --- |
+| [#325](https://github.com/dyphn1/Harness-everything/issues/325) | Documentation family, PRD/ADR governance and doc-change workflow |
 
-- Contract: [document-lifecycle.md § Contract-style PRD revisions (D6.9)](../document-lifecycle.md#contract-style-prd-revisions-d69).
+- Contract: [document-lifecycle.md § Contract-style PRD revisions (D6.9)](../doc-governance/document-lifecycle.md#contract-style-prd-revisions-d69).
 
 ## Evidence
 
 - Implementation: [doc-lifecycle.js](../../skills/documentation/spec-write/scripts/doc-lifecycle.js) (revision identity, approval, immutability and `immutable-revision-modified` diagnostics).
-- Test: [mechanism-2ay-prd-revisions.test.js](../../ci/docs-prd-revisions-behavior.test.js). Its header cites the D6.9 contract section.
-
-## Open gates
-
-- #325 is OPEN as the documentation-family umbrella. Shipped slices do not close it.
+- Test: [docs-prd-revisions-behavior.test.js](../../ci/docs-prd-revisions-behavior.test.js). Its header cites the D6.9 contract section.

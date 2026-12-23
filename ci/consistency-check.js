@@ -238,7 +238,7 @@ for (const [file, pattern] of retiredClaims) {
 }
 
 // The per-file entries above only freeze the files a past fix touched, so the
-// same retired wording survived elsewhere (#204: docs/workflows/approach-reassess.md,
+// same retired wording survived elsewhere (#204: docs/skills/catalog/approach-reassess.md,
 // docker-verify.sh). Scan the whole agent-facing surface instead: docs, routed
 // skills, shared references, the OpenCode README, root shell/container entry
 // points, and the packaged plugin copies that ship to other hosts.
@@ -256,7 +256,7 @@ const RETIRED_CLAIM_EXTENSIONS = new Set(['.md', '.sh', '.js', '.mjs']);
 const RETIRED_CLAIM_ALLOWLIST = [
   /^benchmarks\/results\/live-host\/opencode-2026-09-16\//,
   /^CHANGELOG\.md$/,
-  /^docs\/platform-capabilities\.md$/,
+  /^docs\/hosts\/platform-capabilities\.md$/,
   /^opencode-plugin\/index\.mjs$/,
   /^ci\//,
   /^behavioral-evals\/[^/]+\.js$/,

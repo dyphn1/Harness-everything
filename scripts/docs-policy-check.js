@@ -28,7 +28,7 @@ const TRUST_SURFACE_PATHS = [
   'scripts/gates-run.js',
   'scripts/docs-review-accept.js'
 ];
-const MEMBERSHIP_ONLY_PATHS = ['AGENTS.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'PRIVACY.md', 'TERMS.md', 'docs/document-lifecycle.md'];
+const MEMBERSHIP_ONLY_PATHS = ['AGENTS.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'PRIVACY.md', 'TERMS.md', 'docs/doc-governance/document-lifecycle.md'];
 const MEMBERSHIP_ONLY_PREFIXES = ['docs/policy/', 'docs/prd/'];
 const TRUST_SURFACE_PREFIXES = ['ci/fixtures/doc-lifecycle/scenarios/'];
 

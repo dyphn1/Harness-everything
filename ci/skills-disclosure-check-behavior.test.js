@@ -7,7 +7,7 @@ console.log('\n[2t] Progressive-disclosure negative controls...');
 
 const root = helper.tempDir('.mechanism-test-disclosure');
 const skill = path.join(root, 'skills', 'workflow', 'fixture-skill');
-const workflow = path.join(root, 'docs', 'workflows', 'fixture-skill.md');
+const workflow = path.join(root, 'docs', 'skills', 'catalog', 'fixture-skill.md');
 const references = path.join(skill, 'references');
 
 function setup() {
@@ -85,7 +85,7 @@ fs.rmSync(references, { recursive: true, force: true });
 helper.check('2t. missing references directory fails', failures().some(f => f.check === 'fixture-skill: references directory'), JSON.stringify(failures()));
 fs.mkdirSync(references, { recursive: true });
 fs.writeFileSync(path.join(references, 'guide.md'), '# Guide\n', 'utf8');
-fs.writeFileSync(path.join(root, 'docs', 'workflows', 'orphan.md'), '# Workflow: Orphan\n```mermaid\nflowchart TD\n  A --> B\n```\n', 'utf8');
+fs.writeFileSync(path.join(root, 'docs', 'skills', 'catalog', 'orphan.md'), '# Workflow: Orphan\n```mermaid\nflowchart TD\n  A --> B\n```\n', 'utf8');
 helper.check('2t. orphan workflow document fails', failures().some(f => f.check === 'orphan: workflow pairing'), JSON.stringify(failures()));
 
 helper.finish();

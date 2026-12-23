@@ -107,7 +107,7 @@ for (const relative of retiredCorePayloadPaths) {
 const installedToSpecChecker = path.join(ws, '.agents', 'skills', 'spec-write', 'scripts', 'doc-check.js');
 const checkerRun = spawnSync(process.execPath, [installedToSpecChecker, 'check', '--workspace', root,
   '--config', path.join(root, '.agents', 'harness-everything', 'project-docs.json'),
-  '--changed-path', 'docs/architecture.md', '--changed-path', 'docs/doc-workflow-reconciliation.md'],
+  '--changed-path', 'docs/overview/architecture.md', '--changed-path', 'docs/doc-governance/doc-provider-suggestions.md'],
 { cwd: os.tmpdir(), encoding: 'utf8' });
 check('refreshed install executes the relocated spec-write checker', checkerRun.status === 0,
   `${checkerRun.stdout}\n${checkerRun.stderr}`);

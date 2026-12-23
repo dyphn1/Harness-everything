@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { createRequest, validateRequest, validateResponse } = require('./contract');
 const { STAGES, validVersion, validateVersionManifest } = require('./manifest');
 const { readVariable } = require('../lib/stored-names');
-// Upstream cua_s1 source revision documented in docs/system-one-routing.md.
+// Upstream cua_s1 source revision documented in docs/predictor/routing.md.
 const PINNED_CUA_S1_REVISION = 'b7f7e2d8714609853a29c7d049140bc46aec0954';
 const ADAPTER = path.join(__dirname, 'option_adapter.py');
 const unavailable = reason => ({ status: 'unavailable', reason });
@@ -16,12 +16,12 @@ const exact = (value, keys) => value && typeof value === 'object' && !Array.isAr
 const label = value => typeof value === 'string' && value.length > 0 && value.length <= 128 && !/[\u0000-\u001f]/.test(value);
 // Resident adapter selection: a basename inside the system-one scripts dir, never a path.
 const adapterName = value => typeof value === 'string' && /^[a-z][a-z0-9_-]{0,63}\.py$/.test(value);
-// Thresholds calibrated on validation for this checkpoint (docs/system-one-training.md).
+// Thresholds calibrated on validation for this checkpoint (docs/predictor/training.md).
 const inRange = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 const LIVE_STAGES = STAGES;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const MAX_LAYER_BYTES = 32 * 1024 * 1024;
-// secondaryThreshold is optional and belongs to intent checkpoints (docs/system-one-intent.md#scoring).
+// secondaryThreshold is optional and belongs to intent checkpoints (docs/predictor/intent.md#scoring).
 const validAcceptance = a => (exact(a, ['minConfidence', 'minMargin']) || (exact(a, ['minConfidence', 'minMargin', 'secondaryThreshold']) && inRange(a.secondaryThreshold, 0.05, 0.5)))
   && inRange(a.minConfidence, 0.5, 0.99) && inRange(a.minMargin, 0, 0.9);
 // The part of the acceptance thresholds that contract.decide takes.

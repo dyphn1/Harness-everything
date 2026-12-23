@@ -16,7 +16,7 @@ dated, and traceable to exported session logs.
 | test-f-fact-audit | not run | not run |
 
 **Until cells above are filled, no effectiveness claim about Harness is backed
-by recorded evidence.** Self-audit scores in `docs/audit.md` measure mechanism
+by recorded evidence.** Passing mechanism tests measure mechanism
 correctness (do the hooks fire), not behavioral effect (does the agent actually
 behave differently). These benchmarks measure the latter.
 

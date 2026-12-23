@@ -2,7 +2,7 @@
 'use strict';
 const { skillPath } = require('./skill-path-resolve');
 // Assembles a predictor holdout (tier or intent stage) from a draft plus human review decisions.
-// See docs/system-one-corpus.md and docs/system-one-intent.md. A decision counts only for the exact prompt text it reviewed.
+// See docs/predictor/corpus.md and docs/predictor/intent.md. A decision counts only for the exact prompt text it reviewed.
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');
 const { createRequest } = require(skillPath('harness-everything', 'scripts/predictor/contract'));

@@ -10,7 +10,7 @@
 //   - PostToolUse runs for zero and nonzero exits alike, and the response is often a bare string.
 //     A run with no structured exit code is recorded with exitCode null, which never counts as a
 //     passing test, so the Stop reminder asks for `harness verify -- <tests>`, which records the
-//     exit code itself (docs/platform-capabilities.md, "Codex post-tool and subagent-stop hooks").
+//     exit code itself (docs/hosts/platform-capabilities.md, "Codex post-tool and subagent-stop hooks").
 // Not live-verified on a Codex host yet; hook failures stay silent like the Claude Code hook.
 
 const fs = require('node:fs');

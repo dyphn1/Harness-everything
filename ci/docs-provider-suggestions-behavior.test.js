@@ -7,7 +7,7 @@
 // plugins/harness-everything/skills/spec-write/scripts/doc-providers.js (pending coordinator regeneration). A missing or unloadable module is reported
 // per assertion and per leg as a module-missing (or module-load) reason; the harness itself does not crash. Byte parity
 // between the two copies is one assertion over both files. Expected outputs are hand-derived from the S3 spec in
-// docs/doc-workflow-reconciliation.md and from reconciliation-prep/provider-contract.json, never from an implementation.
+// docs/doc-governance/doc-provider-suggestions.md and from reconciliation-prep/provider-contract.json, never from an implementation.
 // Exit 1 means at least one assertion FAILED; exit 2 means an infrastructure fault in this suite (unreadable fixture).
 
 const crypto = require('crypto');

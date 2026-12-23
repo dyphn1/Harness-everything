@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Codex UserPromptSubmit adapter (docs/system-one-observations.md#hosts).
+// Codex UserPromptSubmit adapter (docs/predictor/observations.md#hosts).
 // Wrap router output in JSON hookSpecificOutput.additionalContext. Codex
 // treats stdout beginning with "[" (including routing banners) as JSON-like.
 

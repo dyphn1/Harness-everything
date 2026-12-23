@@ -2,6 +2,8 @@
 
 ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
 
+The project's own rules win. When `.agents/harness-everything/project-docs.json` declares `domains`, name the file `<DOMAIN>-NNN-slug.md`, repeat that ID as `id` in the frontmatter, and set `status` to `proposed`, `accepted`, `rejected` or `superseded`.
+
 Create the `docs/adr/` directory lazily — only when the first ADR is needed.
 
 ## Template

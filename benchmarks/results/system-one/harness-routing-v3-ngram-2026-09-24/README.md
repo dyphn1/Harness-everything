@@ -9,7 +9,7 @@ below 85%, so the model is not released.**
 ## What changed since v1
 
 - **Rules.** The owner settled the tier lines from the third training spot-check
-  ([system-one-corpus.md](../../../../docs/system-one-corpus.md#gold-labels)):
+  ([system-one-corpus.md](../../../../docs/predictor/corpus.md#gold-labels)):
   - Git work is `tier1` at any width.
   - Adding an option inside one tool, or fixing a bug, is `tier2`.
   - Short replies follow the work in progress.

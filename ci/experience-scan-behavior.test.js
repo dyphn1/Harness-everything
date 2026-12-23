@@ -114,12 +114,14 @@ try {
   commit(repo, 'fix: mixed ledger change', {
     'src/parser.js': 'module.exports = value => String(value ?? "").trim().toLowerCase();\n',
     '.agents/harness-everything/errors/E-fixture.md': 'NEVER COPY LEDGER BODY INTO A REPORT\n',
-    'docs/error-handling/generated.md': 'GENERATED_LEDGER_COPY_SENTINEL updated\n'
+    'docs/error-handling/generated.md': 'GENERATED_LEDGER_COPY_SENTINEL updated\n',
+    'docs/error-learning/handling/generated.md': 'GENERATED_LEDGER_COPY_SENTINEL updated\n'
   }, 4);
   commit(repo, 'fix: ledger only change', {
     '.agents/harness-everything/errors/E-fixture.md': 'LEDGER_ONLY_SENTINEL\n',
     '.agents/harness-everything/errors/index.jsonl': '{"generated":true}\n',
-    'docs/error-handling/generated.md': 'GENERATED_LEDGER_COPY_SENTINEL\n'
+    'docs/error-handling/generated.md': 'GENERATED_LEDGER_COPY_SENTINEL\n',
+    'docs/error-learning/handling/generated.md': 'GENERATED_LEDGER_COPY_SENTINEL\n'
   }, 5);
   commit(repo, 'fix: clarify documentation paths', {
     'guide.md': '# Repeated guide\nFirst correction.\n',
@@ -226,7 +228,7 @@ try {
   assert.ok(!defaultJson.candidates.some(item => JSON.stringify(item).includes('LEDGER_ONLY_SENTINEL')));
   assert.ok(!defaultJson.candidates.some(item => item.sources.some(source => source.subject === 'fix: ledger only change')));
   assert.ok(!defaultJson.candidates.some(item => item.sites.some(site => site.includes('.agents/harness-everything/errors'))));
-  assert.ok(!defaultJson.candidates.some(item => item.sites.some(site => site.startsWith('docs/error-handling/'))));
+  assert.ok(!defaultJson.candidates.some(item => item.sites.some(site => /^docs\/error-(?:handling|learning\/handling)\//.test(site))));
   assert.ok(!defaultJson.candidates.some(item => JSON.stringify(item).includes('GENERATED_LEDGER_COPY_SENTINEL')));
 
   assert.ok(parserLead.attachments.some(item => item.type === 'test-link' && item.ref === 'ci/parser.test.js'),
@@ -270,8 +272,10 @@ try {
   const noHideJson = JSON.parse(fs.readFileSync(noHidePayload.reportJson, 'utf8'));
   assert.ok(candidate(noHideJson, '.agents/harness-everything/errors/E-fixture.md', 'doc'),
     'positive control sees the repeated ledger path when --hide-ledger is absent');
-  assert.ok(candidate(noHideJson, 'docs/error-handling/generated.md', 'doc'),
-    'positive control sees the generated copy path when --hide-ledger is absent');
+  for (const generated of ['docs/error-handling/generated.md', 'docs/error-learning/handling/generated.md']) {
+    assert.ok(candidate(noHideJson, generated, 'doc'),
+      `positive control sees ${generated} when --hide-ledger is absent`);
+  }
 
   const explicitOut = path.join(TMP, 'explicit-reports');
   const explicitArgs = [

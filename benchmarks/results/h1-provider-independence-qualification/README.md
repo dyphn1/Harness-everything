@@ -68,7 +68,7 @@ The initial fast run was retained as the environment-preflight result and was no
 
 ## Next acceptance packet (preparation only)
 
-The current H1 run is preparation: provider A/B/omitted are tested as side inputs, never as inputs to the F4 consumer. It does not complete H1 or any Phase 3c gate. Keep the existing contracts in [document-lifecycle.md](../../../docs/document-lifecycle.md) authoritative.
+The current H1 run is preparation: provider A/B/omitted are tested as side inputs, never as inputs to the F4 consumer. It does not complete H1 or any Phase 3c gate. Keep the existing contracts in [document-lifecycle.md](../../../docs/doc-governance/document-lifecycle.md) authoritative.
 
 | Gate | Remaining evidence | Required positive and negative result |
 |---|---|---|

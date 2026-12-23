@@ -12,18 +12,13 @@ status: accepted
 
 ## Context
 
-| Issue | Subject | State |
-| --- | --- | --- |
-| #334 | Phase 3a doc-change obligation derivation and evidence producer (#325) | MERGED |
-| #335 | Bind deleted and renamed paths to baseline evidence | CLOSED |
-| #342 | Read baseline and destination identities exactly once (fix for #335) | MERGED |
+| Issue | Subject |
+| --- | --- |
+| [#334](https://github.com/dyphn1/Harness-everything/issues/334) | Phase 3a doc-change obligation derivation and evidence producer (#325) |
+| [#335](https://github.com/dyphn1/Harness-everything/issues/335) | Bind deleted and renamed paths to baseline evidence |
+| [#342](https://github.com/dyphn1/Harness-everything/issues/342) | Read baseline and destination identities exactly once (fix for #335) |
 
 ## Evidence
 
-- Implementation: [doc-obligations.js](../../skills/documentation/spec-write/scripts/doc-obligations.js), [doc-evidence.js](../../skills/documentation/spec-write/scripts/doc-evidence.js) (digest refusal near line 165), [doc-evidence-capture.js](../../skills/documentation/spec-write/scripts/doc-evidence-capture.js). These current source paths are owned by the `to-spec` skill.
-- Tests: [mechanism-325-3a-doc-obligations.test.js](../../ci/docs-obligations-behavior.test.js), [mechanism-325-3a-doc-evidence.test.js](../../ci/docs-evidence-behavior.test.js), [mechanism-335-baseline-evidence.test.js](../../ci/docs-evidence-baseline-behavior.test.js).
-
-## Open gates
-
-- None specific to #334, #335 or #342.
-- #325 is OPEN as the documentation-family umbrella (see DOCS-001).
+- Implementation: [doc-obligations.js](../../skills/documentation/spec-write/scripts/doc-obligations.js), [doc-evidence.js](../../skills/documentation/spec-write/scripts/doc-evidence.js) (digest refusal), [doc-evidence-capture.js](../../skills/documentation/spec-write/scripts/doc-evidence-capture.js). These current source paths are owned by the `spec-write` skill.
+- Tests: [docs-obligations-behavior.test.js](../../ci/docs-obligations-behavior.test.js), [docs-evidence-behavior.test.js](../../ci/docs-evidence-behavior.test.js), [docs-evidence-baseline-behavior.test.js](../../ci/docs-evidence-baseline-behavior.test.js).

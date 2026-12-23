@@ -1,12 +1,12 @@
 {
   "governed": [
-    { "path": "docs/architecture.md", "role": "reference" },
-    { "path": "docs/doc-workflow-reconciliation.md", "role": "reference" },
+    { "path": "docs/overview/architecture.md", "role": "reference" },
+    { "path": "docs/doc-governance/doc-provider-suggestions.md", "role": "reference" },
     { "path": "docs/adr/*.md", "role": "adr" }
   ],
   "domains": ["ROUTE", "GATE", "EVID", "SONE", "DOCS", "DIST"],
   "derived": [
-    { "path": "docs/governed-index.md", "generator": "node skills/documentation/spec-write/scripts/doc-lifecycle.js index --workspace . --config .agents/harness-everything/project-docs.json --all" }
+    { "path": "docs/doc-governance/governed-index.md", "generator": "node skills/documentation/spec-write/scripts/doc-lifecycle.js index --workspace . --config .agents/harness-everything/project-docs.json --all" }
   ],
   "inventory": { "dependencyArtifactRoots": ["node_modules", ".husky/_"] }
 }

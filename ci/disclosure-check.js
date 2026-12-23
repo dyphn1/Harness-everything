@@ -22,7 +22,7 @@ function discoverSkills(root) {
 }
 
 function discoverWorkflowDocs(root) {
-  const dir = path.join(root, 'docs', 'workflows');
+  const dir = path.join(root, 'docs', 'skills', 'catalog');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true })
     .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
@@ -179,14 +179,14 @@ function checkDisclosure(root = DEFAULT_ROOT, options = {}) {
     }
 
     if (/```mermaid\b/i.test(body)) {
-      add(`${skill}: no Mermaid in SKILL.md`, 'put diagram source in docs/workflows/<skill>.md');
+      add(`${skill}: no Mermaid in SKILL.md`, 'put diagram source in docs/skills/catalog/<skill>.md');
     }
   }
 
   for (const skill of skills) {
-    const workflowPath = path.join(root, 'docs', 'workflows', `${skill.id}.md`);
+    const workflowPath = path.join(root, 'docs', 'skills', 'catalog', `${skill.id}.md`);
     if (!fs.existsSync(workflowPath)) {
-      add(`${skill.id}: workflow document`, `missing docs/workflows/${skill.id}.md`);
+      add(`${skill.id}: workflow document`, `missing docs/skills/catalog/${skill.id}.md`);
       continue;
     }
     const workflow = fs.readFileSync(workflowPath, 'utf8');
@@ -201,7 +201,7 @@ function checkDisclosure(root = DEFAULT_ROOT, options = {}) {
 
   for (const workflow of workflows) {
     if (!skillSet.has(workflow)) {
-      add(`${workflow}: workflow pairing`, `orphan docs/workflows/${workflow}.md`);
+      add(`${workflow}: workflow pairing`, `orphan docs/skills/catalog/${workflow}.md`);
     }
   }
 

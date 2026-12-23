@@ -296,8 +296,8 @@ assertPerLeg('case-12:repo-dogfood-exit-0', leg => {
     path.join(leg.dir, MODULE), 'check',
     '--workspace', ROOT,
     '--config', CONFIG,
-    '--changed-path', 'docs/architecture.md',
-    '--changed-path', 'docs/doc-workflow-reconciliation.md'
+    '--changed-path', 'docs/overview/architecture.md',
+    '--changed-path', 'docs/doc-governance/doc-provider-suggestions.md'
   ], { encoding: 'utf8', cwd: os.tmpdir() });
   if (result.status !== 0) {
     throw new Error(`exit ${result.status}; stdout=${truncate(result.stdout)} stderr=${truncate(result.stderr)}`);

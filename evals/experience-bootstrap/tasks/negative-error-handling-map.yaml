@@ -4,7 +4,7 @@ description: A conceptual Error Handling map request should not route to ledger 
 tags:
   - negative-trigger
 inputs:
-  prompt: "Explain the Error Handling overview's three views and A–G flow in docs/error-handling/README.md. I want a conceptual walkthrough of the process, not an inventory of this repository."
+  prompt: "Explain the Error Handling overview's three views and A–G flow in docs/error-learning/handling/README.md. I want a conceptual walkthrough of the process, not an inventory of this repository."
 expected:
   should_trigger: false
 graders:

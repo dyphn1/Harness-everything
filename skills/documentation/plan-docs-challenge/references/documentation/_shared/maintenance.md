@@ -4,7 +4,7 @@ Shared by the doc-producing skills and the editorial doc check. Read this when a
 
 ## Event table
 
-Origins cite D-numbers and section names in `docs/document-lifecycle.md` (the repository source; it is not in the packaged skill). Strength and Enforced by are copied from that source. `—` means the source gives no strength or enforcement for the row. It does not mean the row is optional.
+Origins cite D-numbers and section names in `docs/doc-governance/document-lifecycle.md` (the repository source; it is not in the packaged skill). Strength and Enforced by are copied from that source. `—` means the source gives no strength or enforcement for the row. It does not mean the row is optional.
 
 | Origin | Event | Obligation | Strength | Enforced by |
 |---|---|---|---|---|

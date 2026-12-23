@@ -12,23 +12,19 @@ status: accepted
 - Aliases and `legacy:` references resolve to one document. Self-aliases and collisions are diagnosed.
 - A `supersedes` edge takes effect only from an `accepted` ADR to a target already `superseded`. Cycles are diagnosed.
 - `conflicts_with` stays a recorded conflict until an effective `supersedes` edge exists.
-- The index in `docs/governed-index.md` is generated, not hand-written.
+- The index in `docs/doc-governance/governed-index.md` is generated, not hand-written.
 
 ## Context
 
-| Issue | Subject | State |
-| --- | --- | --- |
-| #325 | Documentation family, PRD/ADR governance and doc-change workflow | OPEN |
+| Issue | Subject |
+| --- | --- |
+| [#325](https://github.com/dyphn1/Harness-everything/issues/325) | Documentation family, PRD/ADR governance and doc-change workflow |
 
-- Contract: [document-lifecycle.md § IDs](../document-lifecycle.md#ids-aliases-and-references-d62-d68), [§ Supersession](../document-lifecycle.md#supersession-d63-d64).
+- Contract: [document-lifecycle.md § IDs](../doc-governance/document-lifecycle.md#ids-aliases-and-references-d62-d68), [§ Supersession](../doc-governance/document-lifecycle.md#supersession-d63-d64).
 
 ## Evidence
 
-- Implementation: [doc-lifecycle.js](../../skills/documentation/spec-write/scripts/doc-lifecycle.js) (`ADR_ID` at line 20; `unknown-domain` at line 1078; `supersede-cycle` at line 1220).
-- Test: [mechanism-2ax-doc-lifecycle.test.js](../../ci/docs-lifecycle-behavior.test.js).
+- Implementation: [doc-lifecycle.js](../../skills/documentation/spec-write/scripts/doc-lifecycle.js) (`ADR_ID`, `unknown-domain`, `supersede-cycle`).
+- Test: [docs-lifecycle-behavior.test.js](../../ci/docs-lifecycle-behavior.test.js).
 - Repo-wide gate, not row-specific: [reference-check.js](../../ci/reference-check.js).
-- Generator: [governed-index.md](../governed-index.md), produced by `doc-lifecycle.js index` (see `derived` in [project-docs.json](../../.agents/harness-everything/project-docs.json)).
-
-## Open gates
-
-- #325 is OPEN as the documentation-family umbrella. Shipped slices do not close it.
+- Generator: [governed-index.md](../doc-governance/governed-index.md), produced by `doc-lifecycle.js index` (see `derived` in [project-docs.json](../../.agents/harness-everything/project-docs.json)).

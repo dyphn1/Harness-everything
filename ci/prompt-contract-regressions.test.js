@@ -27,7 +27,7 @@ for (const [canonical, packaged] of [
 for (const rel of [
   'skills/workflow/team-run/references/execution-phases.md',
   'plugins/harness-everything/skills/team-run/references/execution-phases.md',
-  'docs/workflows/team-run.md',
+  'docs/skills/catalog/team-run.md',
 ]) {
   assert.ok(!/(?:at most|no more than) two (?:full )?replans/i.test(read(rel)), rel + ' must not imply a two-replan hard cap');
 }
@@ -71,8 +71,8 @@ for (const [canonical, packaged] of [
 }
 
 for (const rel of [
-  'docs/workflows/plan-challenge.md',
-  'docs/workflows/plan-docs-challenge.md',
+  'docs/skills/catalog/plan-challenge.md',
+  'docs/skills/catalog/plan-docs-challenge.md',
 ]) {
   const body = read(rel);
   assert.ok(/suggest|recommend/i.test(body) && /explicit `?\/spec-write`?/i.test(body), rel + ' must recommend an explicit spec-write command');
@@ -105,8 +105,8 @@ assert.ok(!/Trigger: Commit Request \/ Task Complete/i.test(gitCommitFlow), 'tas
 // #275 reference surface must agree with the non-blocking divergence contract.
 assert.ok(/divergence alone is not a hard stop/i.test(fableDisciplineRules), 'fable reference keeps divergence advisory');
 assert.ok(!/HALT EXECUTION IMMEDIATELY/i.test(fableDisciplineRules), 'fable reference must not retain the old divergence hard halt');
-const fableWorkflow = read('docs/workflows/team-stage-check.md');
-const gitWorkflow = read('docs/workflows/git-commit.md');
+const fableWorkflow = read('docs/skills/catalog/team-stage-check.md');
+const gitWorkflow = read('docs/skills/catalog/git-commit.md');
 assert.ok(/Divergence surfaced without creating an independent hard stop/i.test(fableWorkflow), 'fable workflow keeps divergence advisory');
 assert.ok(!/HALT and call (?:zoom-out|approach-reassess)|halt immediately/i.test(fableWorkflow), 'fable workflow must not retain divergence hard halt');
 assert.ok(/completed task phase does \*\*not\*\* authorize a commit/i.test(gitWorkflow), 'git workflow rejects phase-completion authorization');
@@ -135,7 +135,7 @@ for (const marker of ['# Skill Style', '## Skill Contract', '## USE FOR:', '## D
 for (const rel of [
   'skills/design/skill-style-apply/SKILL.md',
   'plugins/harness-everything/skills/skill-style-apply/SKILL.md',
-  'docs/workflows/skill-style-apply.md',
+  'docs/skills/catalog/skill-style-apply.md',
   'skills/design/skill-style-apply/references/style-guide.md',
   'plugins/harness-everything/skills/skill-style-apply/references/style-guide.md',
 ]) {
@@ -166,7 +166,7 @@ const contractSurfaces = [
   'skills/skill-authoring/skill-write/SKILL.md',
   'skills/skill-authoring/skill-write/references/testing-workflow.md',
   'skills/skill-authoring/skill-write/references/authoring-workflow.md',
-  'docs/workflows/skill-write.md',
+  'docs/skills/catalog/skill-write.md',
 ];
 const staleExecutorClaims = [
   /Design Audit \(\`agent-workspace-scaffold\`\)/i,

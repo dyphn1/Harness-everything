@@ -1371,7 +1371,7 @@ test('446 cross-cycle: default history remains local and explicit history valida
   assertEvaluationNotMarked(bare.dataDir);
 
   const repositoryPath = setup446Cycle(t, path.join(tmp, 'repository-cycle'), [{ version: 'repo-v0', quality: 0.9 }]);
-  const repoResult = run446Cycle(repositoryPath, 'repo-v0', { history: path.join(root, 'docs/system-one-cycle.md'), quality: 0.9 });
+  const repoResult = run446Cycle(repositoryPath, 'repo-v0', { history: path.join(root, 'docs/predictor/cycle.md'), quality: 0.9 });
   assert.notEqual(repoResult.status, 0, 'repository-contained history must be rejected');
   assert.equal(fs.existsSync(path.join(repositoryPath.dataDir, 'cycle-state.json')), false);
 
@@ -1383,7 +1383,7 @@ test('446 cross-cycle: default history remains local and explicit history valida
   assert.equal(fs.existsSync(path.join(directoryFixture.dataDir, 'cycle-state.json')), false);
 
   const symlink = path.join(tmp, 'history-symlink.jsonl');
-  try { fs.symlinkSync(path.join(root, 'docs/system-one-cycle.md'), symlink); }
+  try { fs.symlinkSync(path.join(root, 'docs/predictor/cycle.md'), symlink); }
   catch (error) {
     if (!['EACCES', 'EPERM', 'ENOSYS', 'ENOTSUP'].includes(error.code)) throw error;
     t.diagnostic(`symlink path leg unavailable: ${error.code}; direct repository-path control ran`);
