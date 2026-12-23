@@ -2,7 +2,7 @@
 
 A skill packages a principle that must not be skipped, or a fact about the environment that is easy to miss. Its purpose is to save an agent from discovering the same thing again by trial and error.
 
-Agents choose skills themselves. A skill is worth keeping when real use and real outcomes support it, across several models.
+Agents choose the skills that fit, but a skill that the active workflow step requires must be loaded. A skill is worth keeping when real use and real outcomes support it, across several models.
 
 ## How it works today
 

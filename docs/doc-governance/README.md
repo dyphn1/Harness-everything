@@ -20,7 +20,7 @@ Work moves from **design**, to **project documents**, to **implementation**, so 
 | [doc-evidence-boundary.md](doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-evidence-baseline-binding.md) | How document evidence is read and bound to a version |
 | [doc-provider-suggestions.md](doc-provider-suggestions.md) | Contract of the advisory provider suggestions |
 
-A change to the policy files or to the list of governed documents needs a review by the owner, marked with the `U5` label for that exact version.
+A change to the policy files or to the list of governed documents needs a review by the owner. The owner's account applies the `U5` label and posts an approval that names the exact candidate commit and the exact base commit; a change to either one voids it.
 
 ## Known limits
 

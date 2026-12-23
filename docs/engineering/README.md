@@ -1,6 +1,6 @@
 # Engineering
 
-Harness must run where its users work, and most of them use Windows. Support for every system and security come first. Time is saved by choosing the tests that match a change, never by reducing what is covered.
+Harness must run where its users work, and Windows is the main platform of the intended users. Support for every system and security come first. Time is saved by choosing the tests that match a change, never by reducing what is covered.
 
 Any change in what an agent receives should be released, whatever the commit is called.
 
@@ -9,7 +9,7 @@ Any change in what an agent receives should be released, whatever the commit is 
 ```mermaid
 flowchart LR
   C["Change"] --> L["Local gates"] --> P["Pull request"]
-  P --> CI["CI on Ubuntu, Windows and macOS<br/>plus a Node 22 floor"] --> M["Merge"] --> R["Automatic release,<br/>if a commit type calls for one"]
+  P --> CI["CI on Ubuntu, Windows and macOS<br/>plus a Node 22 floor"] --> M["Merge"] --> R["Automatic release, if the<br/>commits need a new version"]
 ```
 
 | Document | Read it for |
@@ -23,7 +23,7 @@ Tests are named after the topic, the part they protect and the purpose, for exam
 
 ## Known limits
 
-- Skill text changed in a `docs` commit is not released.
+- A `docs` commit without a breaking change does not trigger a release by itself, even when it changes skill text.
 - Test groups are visible in the names, but CI does not yet choose groups by change.
 - Tests that compete for resources can fail without a real defect; they are watched, not hidden.
 
