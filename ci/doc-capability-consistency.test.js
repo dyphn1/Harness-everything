@@ -38,7 +38,7 @@ const CURRENT_SURFACES = [
   'AGENTS.md',
   'BENCHMARK_SOP.md',
   'VERIFICATION.md',
-  'docs/architecture.md',
+  'docs/overview/architecture.md',
   'docs/skills/skill-mesh.md',
   'docs/overview/philosophy.md',
   'docs/hosts/platform-capabilities.md',
@@ -112,7 +112,7 @@ requireText('BENCHMARK_SOP.md', [
   { name: 'Codex multi-surface distinction', re: /Codex \/ local OpenAI plugin|general Codex installer path/i },
 ]);
 
-requireText('docs/architecture.md', [
+requireText('docs/overview/architecture.md', [
   { name: 'Codex local plugin host adapter', re: /Codex[^\n]*local OpenAI plugin/i },
 ]);
 
@@ -164,7 +164,7 @@ const OPENCODE_SURFACES = [
   'AGENTS.md',
   'BENCHMARK_SOP.md',
   'VERIFICATION.md',
-  'docs/architecture.md',
+  'docs/overview/architecture.md',
   'docs/hosts/platform-capabilities.md',
   'docs/hosts/platform-compatibility.json',
   'opencode-plugin/README.md',

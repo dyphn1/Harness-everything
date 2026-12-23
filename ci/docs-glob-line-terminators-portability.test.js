@@ -1,7 +1,7 @@
 'use strict';
 
 // #383: preserve each consumer's existing glob dialect while fixing only **.
-// Source contract: docs/document-lifecycle.md, project-docs configuration;
+// Source contract: docs/doc-governance/document-lifecycle.md, project-docs configuration;
 // harness-everything/references/doc-check.md, derived-view unsupported cases.
 const assert = require('assert');
 const fs = require('fs');

@@ -34,7 +34,7 @@ Active workstreams tracked in GitHub Issues with partial implementation or bound
 | **ChatGPT Plugin Directory Distribution** | [#75](https://github.com/dyphn1/Harness-everything/issues/75) | Public Skills-only submission prepared under `submission/openai/`; directory approval and distribution remain pending |
 | **Behavioral & Telemetry Evidence** | [#71](https://github.com/dyphn1/Harness-everything/issues/71), [#83](https://github.com/dyphn1/Harness-everything/issues/83), [#578](https://github.com/dyphn1/Harness-everything/issues/578) | Benchmark SOP, fixtures, and local observation store exist; paired baseline-vs.-treatment behavioral evidence is not yet recorded |
 | **Repository Professionalization & Public Readiness** | [#591](https://github.com/dyphn1/Harness-everything/issues/591) | Documentation portal, public roadmap, and contributor/operator onboarding surfaces under active refinement |
-| **Document Governance** | [#325](https://github.com/dyphn1/Harness-everything/issues/325) | Lifecycle metadata, T1–T3 tiers, and generated index are merged; remaining workflow-reconciliation and drift checks are tracked in [docs/document-lifecycle.md](docs/document-lifecycle.md) |
+| **Document Governance** | [#325](https://github.com/dyphn1/Harness-everything/issues/325) | Lifecycle metadata, T1–T3 tiers, and generated index are merged; remaining workflow-reconciliation and drift checks are tracked in [docs/doc-governance/document-lifecycle.md](docs/doc-governance/document-lifecycle.md) |
 | **Whole-Project Architecture Review** | [#552](https://github.com/dyphn1/Harness-everything/issues/552) | Ongoing review of component boundaries, routing, and runtime contracts |
 
 ## Research / Experimental
@@ -47,4 +47,4 @@ Exploratory research directions and local-first prototypes; interfaces and behav
 | **Experience-Driven Learning** | Error-ledger and reflection mechanisms for capturing session lessons without rigid retry locks | [docs/error-learning/reflection.md](docs/error-learning/reflection.md) |
 | **Dynamic Workflows** | Composable requirement steps and dependency-ready stage routing beyond static checklists | [docs/routing-workflow/workflow-runtime.md](docs/routing-workflow/workflow-runtime.md) |
 | **Semantic Retrieval** | Improved skill and reference selection beyond keyword routing signals | [docs/routing-workflow/routing.md](docs/routing-workflow/routing.md) |
-| **Harness2** | Next-generation architectural exploration building on lessons from the current behavior layer | [docs/architecture.md](docs/architecture.md) |
+| **Harness2** | Next-generation architectural exploration building on lessons from the current behavior layer | [docs/overview/architecture.md](docs/overview/architecture.md) |

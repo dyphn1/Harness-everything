@@ -12,20 +12,13 @@ status: accepted
 
 ## Context
 
-| Issue | Subject | State |
-| --- | --- | --- |
-| #356 | Share documentation craft across doc skills (#325) | MERGED |
-| #357 | Check derived views with regenerate-equals (#325) | MERGED |
-
-- #325 is OPEN as the documentation-family umbrella (see DOCS-001). It is the commit-title parent of both merged PRs.
+| Issue | Subject |
+| --- | --- |
+| [#356](https://github.com/dyphn1/Harness-everything/issues/356) | Share documentation craft across doc skills (#325) |
+| [#357](https://github.com/dyphn1/Harness-everything/issues/357) | Check derived views with regenerate-equals (#325) |
 
 ## Evidence
 
-- Implementation: [doc-obligations.js](../../skills/documentation/spec-write/scripts/doc-obligations.js) (`derived-regenerate` capability at line 10), canonical [writing-craft.md](../../skills/documentation/references/writing-craft.md) and [maintenance.md](../../skills/documentation/references/maintenance.md). The four skill-local copies are generated consumers, not independent sources.
-- Tests: [mechanism-325-f3-derived-views.test.js](../../ci/docs-derived-views-behavior.test.js), [mechanism-325-f2-doc-craft.test.js](../../ci/docs-prose-share-remind-behavior.test.js).
+- Implementation: [doc-obligations.js](../../skills/documentation/spec-write/scripts/doc-obligations.js) (`derived-regenerate` capability), canonical [writing-craft.md](../../skills/documentation/references/writing-craft.md) and [maintenance.md](../../skills/documentation/references/maintenance.md). The four skill-local copies are generated consumers, not independent sources.
+- Tests: [docs-derived-views-behavior.test.js](../../ci/docs-derived-views-behavior.test.js), [docs-prose-share-remind-behavior.test.js](../../ci/docs-prose-share-remind-behavior.test.js).
 - Repo-wide gate, not row-specific: [reference-check.js](../../ci/reference-check.js).
-
-## Open gates
-
-- None specific to #356 or #357.
-- #325 is OPEN as the documentation-family umbrella (see DOCS-001).

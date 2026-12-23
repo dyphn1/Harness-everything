@@ -424,7 +424,7 @@ assertPerLeg('case-d13b:64-bit-file-identities-remain-distinct', leg => {
   }
 }
 
-// D15: dogfood — the repo declares docs/governed-index.md; the index generator runs through
+// D15: dogfood — the repo declares docs/doc-governance/governed-index.md; the index generator runs through
 // explicit argv with Buffer capture, then compare-derived must see exit 0 equal. RED until the
 // coordinator generates the index (A2 §2).
 {
@@ -440,7 +440,7 @@ assertPerLeg('case-d13b:64-bit-file-identities-remain-distinct', leg => {
     const dir = candidateDir();
     const candidate = path.join(dir, 'candidate-index.md');
     fs.writeFileSync(candidate, generation.stdout);
-    const result = runCompare(leg.dir, { workspace: ROOT, config: CONFIG, view: 'docs/governed-index.md', candidate, status: 'ok' });
+    const result = runCompare(leg.dir, { workspace: ROOT, config: CONFIG, view: 'docs/doc-governance/governed-index.md', candidate, status: 'ok' });
     same(result.status, 0, 'exit');
     if (!JSON.stringify(jsonOut(result)).includes('equal')) throw new Error(`result state is not equal: ${truncate(result.stdout)}`);
   });

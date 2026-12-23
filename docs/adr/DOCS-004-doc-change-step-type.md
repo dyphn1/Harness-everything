@@ -12,17 +12,12 @@ status: accepted
 
 ## Context
 
-| Issue | Subject | State |
-| --- | --- | --- |
-| #326 | Extract step-type registry and add doc-change step (split from #320 for #325) | CLOSED |
-| #328 | Declarative step-type registry with declared-only doc-change (#326) | MERGED |
+| Issue | Subject |
+| --- | --- |
+| [#326](https://github.com/dyphn1/Harness-everything/issues/326) | Extract step-type registry and add doc-change step (split from #320 for #325) |
+| [#328](https://github.com/dyphn1/Harness-everything/issues/328) | Declarative step-type registry with declared-only doc-change (#326) |
 
 ## Evidence
 
 - Implementation: [step-types.json](../../hooks/scripts/lib/step-types.json) (`"id": "doc-change"`), [workflow-obligations.js](../../hooks/scripts/lib/workflow-obligations.js).
-- Test: [mechanism-2az-step-type-registry.test.js](../../ci/routing-step-type-registry-behavior.test.js).
-
-## Open gates
-
-- None for #326 and #328.
-- #325 is OPEN as the documentation-family umbrella (see DOCS-001).
+- Test: [routing-step-type-registry-behavior.test.js](../../ci/routing-step-type-registry-behavior.test.js).

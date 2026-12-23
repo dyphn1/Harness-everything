@@ -2,7 +2,7 @@
 
 > **Status:** Draft outline (V1 only; V2 is out of scope and documented separately later).
 > All fourteen topic interviews are complete. Section 7 lists what is still undecided.
-> The files are in their topic folders, except the ones under document policy, which move in a separate change. The topic `README.md` and `history.md` pages are not written yet.
+> The files are in their topic folders. The topic `README.md` and `history.md` pages are not written yet.
 
 ## 1. Purpose and Status
 
@@ -120,7 +120,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Intent:** Explain why Harness exists: to close the cognition gap between human and agent through self-adaptation and self-evolution. It is written first for the owner and the agents working in this repository, then for colleagues, and then for other developers. V1 covers the work board, full context at the start of work, and next-step prediction. V2 keeps improving those pieces and focuses on self-evolution, the hardest part for V1.
 
 **Repository facts:**
-- Existing docs: [architecture.md](architecture.md), [philosophy.md](overview/philosophy.md), [README.md](README.md), plus root [AGENTS.md](../AGENTS.md), [ROADMAP.md](../ROADMAP.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md), [SUPPORT.md](../SUPPORT.md), [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [TERMS.md](../TERMS.md).
+- Existing docs: [architecture.md](overview/architecture.md), [philosophy.md](overview/philosophy.md), [README.md](README.md), plus root [AGENTS.md](../AGENTS.md), [ROADMAP.md](../ROADMAP.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md), [SUPPORT.md](../SUPPORT.md), [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [TERMS.md](../TERMS.md).
 - `audit.md`, a set of dated scorecards, was deleted as outdated; Git keeps it.
 - Neither the root [README.md](../README.md) introduction nor [philosophy.md](overview/philosophy.md) names the cognition gap; both start from behavior control and lifecycle contracts.
 - `history.md` will carry the full version of "How the problem kept moving" from Section 2.
@@ -151,7 +151,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Cadence discrepancy on Codex — [#672](https://github.com/dyphn1/Harness-everything/issues/672)
 
 **Known gaps:**
-- `state-loop/` currently has zero dedicated docs; relevant text is split across [routing.md](routing-workflow/routing.md), [workflow-runtime.md](routing-workflow/workflow-runtime.md), [architecture.md](architecture.md), and [reflection.md](error-learning/reflection.md).
+- `state-loop/` currently has zero dedicated docs; relevant text is split across [routing.md](routing-workflow/routing.md), [workflow-runtime.md](routing-workflow/workflow-runtime.md), [architecture.md](overview/architecture.md), and [reflection.md](error-learning/reflection.md).
 - V1 docs describe **Status** as user-visible progress and also trigger it on direction changes and long-run boundaries, not solely on decomposed phases.
 - On Codex, **Status** appears on almost every reply ([#672](https://github.com/dyphn1/Harness-everything/issues/672)), which prevents reliable phase counting from **Status** blocks today.
 
@@ -165,7 +165,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Intent: cost/model triage (`tier`) vs validated feasible paths (`workflow`)
 - Current V1 tier and topology model (scope/complexity classification, not model allocation) — [routing.md](routing-workflow/routing.md)
 - Step-scoped knowledge bindings and workflow lifecycle — [workflow-runtime.md](routing-workflow/workflow-runtime.md), `hooks/scripts/lib/binding-resolver.js`, `hooks/scripts/workflow-mutation-denied.js`
-- Fable staged engineering standard (pending rename) — [architecture.md](architecture.md), [workflows/team-run.md](skills/catalog/team-run.md)
+- Fable staged engineering standard (pending rename) — [architecture.md](overview/architecture.md), [workflows/team-run.md](skills/catalog/team-run.md)
 - Known limits and open work
 
 **`history.md` headings:**
@@ -236,7 +236,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Intent:** Count work as done only when it repeatedly meets an objective acceptance target (a file state or observed behavior), never on an accidental pass. Verification matches each role's cognitive scope: the coordinator runs full suites, while workers verify only what they changed. Using a different model for review aims to catch blind spots through diversity rather than formal independence alone.
 
 **`README.md` headings:**
-- Repeatable acceptance targets and evidence layers — [../VERIFICATION.md](../VERIFICATION.md), [adr/EVID-001.md](adr/EVID-001.md)
+- Repeatable acceptance targets and evidence layers — [../VERIFICATION.md](../VERIFICATION.md), [adr/EVID-001-local-gate-evidence.md](adr/EVID-001-local-gate-evidence.md)
 - Role-scoped verification: coordinator full suite vs worker targeted tests
 - Verifier boundaries and contract integrity — [verifier-boundaries.md](verification-review/verifier-boundaries.md), [contract-integrity.md](verification-review/contract-integrity.md), [../contract-integrity/ADAPTERS.md](../contract-integrity/ADAPTERS.md), [../references/definition-of-done.md](../references/definition-of-done.md) *(delete-or-archive candidate moved from `hooks-safety/`: [security-audit.md](verification-review/security-audit.md))*
 - Independent code review, stop gates, and solo-executor rule (settled in [#439](https://github.com/dyphn1/Harness-everything/issues/439))
@@ -341,8 +341,8 @@ Root-level repository convention files remain at the root: [README.md](../README
 - `package.json` is outside the strict review tier. The guard code and policy JSON stay in it, because no other check would notice a mistake in the rules themselves.
 
 **Repository facts:**
-- Existing docs: [document-lifecycle.md](document-lifecycle.md), [governed-index.md](governed-index.md), [doc-evidence-boundary.md](doc-governance/doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-governance/doc-evidence-baseline-binding.md), and eight ADRs under `docs/adr/` (`DOCS-001` through `DOCS-008`, paths unchanged).
-- Delete-or-archive candidates: [doc-workflow-reconciliation.md](doc-workflow-reconciliation.md) (E1 runtime retired in [#553](https://github.com/dyphn1/Harness-everything/issues/553)), [own-repo-governance-e1-plan-2026-10-25-2139.md](own-repo-governance-e1-plan-2026-10-25-2139.md).
+- Existing docs: [document-lifecycle.md](doc-governance/document-lifecycle.md), [governed-index.md](doc-governance/governed-index.md), [doc-evidence-boundary.md](doc-governance/doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-governance/doc-evidence-baseline-binding.md), and eight ADRs under `docs/adr/` (`DOCS-001` through `DOCS-008`, paths unchanged).
+- The retired E1 guide and its execution plan were deleted; the one live part became [doc-provider-suggestions.md](doc-governance/doc-provider-suggestions.md).
 - Historical milestones for future `history.md`: [#9](https://github.com/dyphn1/Harness-everything/issues/9), [#331](https://github.com/dyphn1/Harness-everything/issues/331), [#335](https://github.com/dyphn1/Harness-everything/issues/335), [#341](https://github.com/dyphn1/Harness-everything/issues/341), [#383](https://github.com/dyphn1/Harness-everything/issues/383), [#401](https://github.com/dyphn1/Harness-everything/issues/401), [#437](https://github.com/dyphn1/Harness-everything/issues/437), [#553](https://github.com/dyphn1/Harness-everything/issues/553), [#618](https://github.com/dyphn1/Harness-everything/issues/618).
 
 **Open issues:**
@@ -479,7 +479,7 @@ Deduplicated from all inputs, excluding items already settled (the solo-review b
 8. **`engineering/` — tests and releases:** What are the final test classification levels, and how is a behavior change detected?
 9. **V1 completion:** Is V1 complete when every gap here is closed or explicitly moved to V2?
 10. **`multi-agent/` — work board:** How does the work board move from `v2/` into V1?
-11. **Delete or archive:** Confirm whether [security-audit.md](verification-review/security-audit.md), [dense-training.md](predictor/dense-training.md), [doc-workflow-reconciliation.md](doc-workflow-reconciliation.md), and [own-repo-governance-e1-plan-2026-10-25-2139.md](own-repo-governance-e1-plan-2026-10-25-2139.md) are deleted or archived under the rule in Section 5.10.
+11. **Delete or archive:** Settled. `audit.md`, the E1 guide and its plan were deleted. `security-audit.md` and `dense-training.md` describe current code and stay.
 12. **Citation check:** Locate a primary citation for the design rationale that model attention peaks at the start and end of context before publishing that claim.
 
 ## 8. Migration Order

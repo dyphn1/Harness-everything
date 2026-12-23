@@ -31,7 +31,7 @@ flowchart LR
 | Topic | Document | What it covers |
 | --- | --- | --- |
 | **overview** | [philosophy.md](overview/philosophy.md) | Design principles and `MUST` / `SHOULD` / `MAY` contract strength |
-| | [architecture.md](architecture.md) | Runtime components, hooks and skill routing |
+| | [architecture.md](overview/architecture.md) | Runtime components, hooks and skill routing |
 | | [ROADMAP.md](../ROADMAP.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md) | Direction, data handling, vulnerability reporting |
 | **routing-workflow** | [routing.md](routing-workflow/routing.md) | Tier selection, routing signals and the turn label line |
 | | [workflow-runtime.md](routing-workflow/workflow-runtime.md) | Requirement steps, bindings, status and isolation |
@@ -58,8 +58,9 @@ flowchart LR
 | | [usage-console.md](observability/usage-console.md), [usage-console-ui.md](observability/usage-console-ui.md) | Usage reporting across agents |
 | **engineering** | [repository-contract.md](engineering/repository-contract.md) | Generated runtime, workflow and gate summary |
 | | [release-evidence.md](engineering/release-evidence.md), [RELEASING.md](../RELEASING.md) | Release process and observations |
-| **doc-governance** | [document-lifecycle.md](document-lifecycle.md) | Governance tiers, placement and lifecycle checks |
-| | [governed-index.md](governed-index.md), [adr/](adr/) | Governed documents and decision records |
+| **doc-governance** | [document-lifecycle.md](doc-governance/document-lifecycle.md) | Governance tiers, placement and lifecycle checks |
+| | [governed-index.md](doc-governance/governed-index.md), [adr/](adr/) | Governed documents and decision records |
 | | [doc-evidence-boundary.md](doc-governance/doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-governance/doc-evidence-baseline-binding.md) | Evidence read boundary and baseline binding |
+| | [doc-provider-suggestions.md](doc-governance/doc-provider-suggestions.md) | Contract of the advisory provider suggestions |
 
 `roles/` and `path-rules/` are source files for `npm run host-rules:sync`, not reader documents. Planned pages, gaps and open questions are in the [V1 documentation outline](v1-docs-outline.md).

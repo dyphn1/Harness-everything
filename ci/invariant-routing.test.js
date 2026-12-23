@@ -87,10 +87,10 @@ check(/Contract-first lifecycle/i.test(triage),'triage reference uses contract-f
 check(/User-visible status contract/i.test(triage)&&/Harness Status/i.test(triage)&&/MUST/i.test(triage),'triage defines the mandatory unified status contract');
 check(read('plugins/harness-everything/skills/harness-everything/references/triage-and-tiers.md')===triage,'triage mirror matches');
 
-for(const p of ['docs/routing-workflow/routing.md','docs/architecture.md','docs/overview/philosophy.md']){
+for(const p of ['docs/routing-workflow/routing.md','docs/overview/architecture.md','docs/overview/philosophy.md']){
  const t=read(p); check(/MUST/i.test(t)&&/MAY/i.test(t),'current doc '+p+' preserves explicit semantic strength');
 }
-for(const p of ['docs/routing-workflow/routing.md','docs/architecture.md','docs/routing-workflow/workflow-runtime.md']){
+for(const p of ['docs/routing-workflow/routing.md','docs/overview/architecture.md','docs/routing-workflow/workflow-runtime.md']){
  const t=read(p); check(/Harness Status/i.test(t)&&/MUST/i.test(t),'current doc '+p+' defines mandatory user-visible status');
 }
 const philosophy=read('docs/overview/philosophy.md');

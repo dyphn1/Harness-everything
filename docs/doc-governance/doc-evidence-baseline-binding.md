@@ -2,7 +2,7 @@
 
 Additive evidence contract for deleted files and the source endpoint of a rename. This extends
 the phase 3a `doc-change` / `requirement-sync` producer in
-[`document-lifecycle.md`](../document-lifecycle.md). It does not reconcile evidence with workflow
+[`document-lifecycle.md`](document-lifecycle.md). It does not reconcile evidence with workflow
 disposition (#325 phase 3b/3c), add a lock, or add a router/provider path.
 
 ## Phase 0 read-boundary contract (#341)

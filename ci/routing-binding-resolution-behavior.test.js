@@ -113,13 +113,13 @@ const absent = canonicalResolver.resolveBinding({ id: 'nowhere', path: 'nowhere/
 check(absent.availability === 'missing', 'a path absent from workspace and package roots is missing');
 
 // 2b. A workspace reference never falls back to a same-named Harness file.
-check(fs.existsSync(path.join(ROOT, 'docs/architecture.md')), 'fixture precondition: Harness ships docs/architecture.md');
-const collision = canonicalResolver.resolveBinding({ id: 'architecture-reference', path: 'docs/architecture.md' }, emptyWorkspace);
+check(fs.existsSync(path.join(ROOT, 'docs/overview/architecture.md')), 'fixture precondition: Harness ships docs/overview/architecture.md');
+const collision = canonicalResolver.resolveBinding({ id: 'architecture-reference', path: 'docs/overview/architecture.md' }, emptyWorkspace);
 check(collision.availability === 'missing' && collision.file === null,
   'a missing workspace reference does not resolve to the Harness package copy');
 const packagedSkill = canonicalResolver.resolveBinding({ id: 'change-verify', path: 'change-verify/SKILL.md' }, emptyWorkspace);
 check(packagedSkill.availability === 'available', 'a skill id naming its own SKILL.md still resolves from the package');
-const disguised = canonicalResolver.resolveBinding({ id: 'tdd', path: 'docs/architecture.md' }, emptyWorkspace);
+const disguised = canonicalResolver.resolveBinding({ id: 'tdd', path: 'docs/overview/architecture.md' }, emptyWorkspace);
 check(disguised.availability === 'missing', 'a registered id at an unregistered path is treated as a workspace reference');
 
 const collisionSession = 'pr303-collision-binding';
@@ -128,7 +128,7 @@ check(run(kernel, [], emptyWorkspace, collisionPayload).status === 0, 'Tier 2 ro
 check(run(controller, [
   'plan', '--session-id', collisionSession, '--requirements-json', JSON.stringify([
     { id: 'req-change', stepType: 'behavior-change', summary: 'Change behavior', acceptance: 'changed',
-      requiredBindings: [{ id: 'architecture-reference', path: 'docs/architecture.md' }] },
+      requiredBindings: [{ id: 'architecture-reference', path: 'docs/overview/architecture.md' }] },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify', acceptance: 'verified' },
   ]),
   '--strategy', 'solo-iterate', '--evidence', 'client workspace without its own architecture doc',
@@ -149,7 +149,7 @@ const stageRun = prepareRun({
   stages: [{
     stageId: 'design', goal: 'design', agent: 'worker-standard', task: 'use the architecture doc',
     dependsOn: [], writeSet: [], inputs: [], expectedOutputs: ['notes'],
-    requiredBindings: [{ id: 'architecture-reference', path: 'docs/architecture.md' }],
+    requiredBindings: [{ id: 'architecture-reference', path: 'docs/overview/architecture.md' }],
     checkCommand: 'node check.js', passCondition: 'exit 0',
   }],
 });
