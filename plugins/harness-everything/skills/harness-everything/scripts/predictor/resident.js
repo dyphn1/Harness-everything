@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Resident System One client: one verified model stays loaded in a loopback server.
+// Resident predictor client: one verified model stays loaded in a loopback server.
 // A score never blocks on model loading; a cold start returns provider-starting (lexical route wins).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,8 +11,10 @@ const { Worker } = require('node:worker_threads');
 const { validateRequest } = require('./contract');
 
 const ADAPTER_PATTERN = /^[a-z][a-z0-9_-]{0,63}\.py$/;
+const RENAMED_ADAPTERS = { 'cua_adapter.py': 'option_adapter.py', 'laya_adapter.py': 'dense_adapter.py' };
 const adapterPath = manifest => {
-  const name = manifest.adapter || 'cua_adapter.py';
+  // An installed model may name its adapter by the old file name.
+  const name = RENAMED_ADAPTERS[manifest.adapter] || manifest.adapter || 'option_adapter.py';
   if (!ADAPTER_PATTERN.test(name)) throw new TypeError('invalid-adapter');
   return path.join(__dirname, name);
 };

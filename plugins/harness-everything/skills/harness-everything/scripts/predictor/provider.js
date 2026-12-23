@@ -9,7 +9,7 @@ const { STAGES, validVersion, validateVersionManifest } = require('./manifest');
 const { readVariable } = require('../lib/stored-names');
 // Upstream cua_s1 source revision documented in docs/system-one-routing.md.
 const PINNED_CUA_S1_REVISION = 'b7f7e2d8714609853a29c7d049140bc46aec0954';
-const ADAPTER = path.join(__dirname, 'cua_adapter.py');
+const ADAPTER = path.join(__dirname, 'option_adapter.py');
 const unavailable = reason => ({ status: 'unavailable', reason });
 const exact = (value, keys) => value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k));

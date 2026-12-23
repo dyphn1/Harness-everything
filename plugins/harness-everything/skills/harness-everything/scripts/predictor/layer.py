@@ -1,4 +1,4 @@
-"""Shared System One H-layer scoring primitives (stdlib only)."""
+"""Shared predictor H-layer scoring primitives (stdlib only)."""
 from collections import Counter
 import hashlib
 import json

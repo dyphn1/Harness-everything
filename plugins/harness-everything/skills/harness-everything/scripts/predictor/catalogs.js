@@ -1,5 +1,5 @@
 'use strict';
-// Fixed System One catalogs, one per stage (docs/system-one-routing.md#staged-classification).
+// Fixed predictor catalogs, one per stage (docs/system-one-routing.md#staged-classification).
 // Option order is the scorer's output order; changing it invalidates trained weights.
 const { TIER_OPTIONS } = require('./router');
 const INTENT_OPTIONS = Object.freeze([

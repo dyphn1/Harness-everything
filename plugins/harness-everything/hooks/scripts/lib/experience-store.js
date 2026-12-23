@@ -1,9 +1,9 @@
 'use strict';
 // Local error store (#496 D1): bounded, redacted local storage for tool-failure
-// occurrences and provisional local lessons alongside System One observations.
+// occurrences and provisional local lessons alongside predictor observations.
 // Shares observations.storeRoot(), .index.lock, and atomic JSON writes, while
 // keeping records in errors-index.json (separate from observations-index.json
-// and System One training exports).
+// and predictor training exports).
 
 const crypto = require('node:crypto');
 const path = require('node:path');

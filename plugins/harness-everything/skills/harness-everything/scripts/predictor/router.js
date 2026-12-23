@@ -54,7 +54,7 @@ function routeLive(input, result) {
   const bestTier = rankedTiers[0];
   const selectedTier = bestTier && tierScores[bestTier] >= thresholds.tier[bestTier]
     && (rankedTiers.length === 1 || tierScores[bestTier] !== tierScores[rankedTiers[1]]) ? bestTier : null;
-  const systemOne = {
+  const predictor = {
     version: result.version,
     sha256: result.sha256,
     mode: 'live',
@@ -77,7 +77,7 @@ function routeLive(input, result) {
   const floorValid = input.floor == null || Object.hasOwn(RANK, input.floor);
   const belowFloor = selectedTier && input.floor != null && RANK[selectedTier] < RANK[input.floor];
   const applied = floorValid && validity === 'actionable' && selectedTier !== null && !input.explicit && !belowFloor;
-  return { tier: applied ? LABELS[selectedTier] : input.tier, systemOne, reference, applied };
+  return { tier: applied ? LABELS[selectedTier] : input.tier, predictor, reference, applied };
 }
 async function prescoreLive(prompt, env = process.env, score = provider.scoreLive, cwd = process.cwd()) {
   if (readVariable('HARNESS_PREDICTOR_MODE', env) !== 'live') return null;
@@ -114,7 +114,7 @@ function selectTier(input, env = process.env, scorer = provider.score) {
   return { tier: applied ? LABELS[decision.selectedId] : input.tier, diagnostic: { mode, ...decision, applied, reason } };
 }
 // Hook entry: score the same fixed-catalog request asynchronously before routing (no sync worker bridge).
-// Returns a scorer for selectTier, or null when System One is off/invalid; nothing is called then.
+// Returns a scorer for selectTier, or null when predictor is off/invalid; nothing is called then.
 async function prescoreTier(prompt, env = process.env, scoreAsync = provider.scoreAsync) {
   if (!['shadow', 'prefer'].includes(readVariable('HARNESS_PREDICTOR_MODE', env))) return null;
   let request;

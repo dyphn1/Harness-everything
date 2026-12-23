@@ -1,6 +1,6 @@
 """Fine-tuned Laya intent provider bridge (#233 shadow, research use).
 
-Speaks the same adapter protocol as cua_adapter.py (oneshot stdin/stdout,
+Speaks the same adapter protocol as option_adapter.py (oneshot stdin/stdout,
 resident --serve, --provenance). It emits RAW independent relevance scores
 (one per intent plus the unclassified ramp): they deliberately do NOT sum to
 one, so the single-winner contract.decide fails closed on them while
@@ -16,10 +16,10 @@ from pathlib import Path
 _HERE = Path(__file__).resolve()
 if str(_HERE.parent) not in sys.path:
     sys.path.insert(0, str(_HERE.parent))
-import cua_adapter  # noqa: E402  (resident serve machinery: socket server, token, phases)
+import option_adapter  # noqa: E402  (resident serve machinery: socket server, token, phases)
 
 _label_spec = importlib.util.spec_from_file_location(
-    'laya_labeler', _HERE.parents[5] / 'scripts' / 'system-one-label-laya.py')
+    'laya_labeler', _HERE.parents[5] / 'scripts' / 'predictor-dense-label.py')
 _label = importlib.util.module_from_spec(_label_spec)
 _label_spec.loader.exec_module(_label)
 INTENTS = _label.INTENTS
@@ -115,7 +115,7 @@ def infer(request, manifest):
     weights = verify_artifacts(manifest)
     score, config = load_scorer(weights, manifest)
     check_limits(request, config)
-    return cua_adapter.build_response(request, manifest, score(request))
+    return option_adapter.build_response(request, manifest, score(request))
 
 
 def main():
@@ -124,7 +124,7 @@ def main():
             print(json.dumps(provenance(), allow_nan=False))
             return 0
         if sys.argv[1:2] == ['--serve']:
-            return cua_adapter.serve_main(sys.argv[2:], scorer_factory=load_scorer)
+            return option_adapter.serve_main(sys.argv[2:], scorer_factory=load_scorer)
         manifest = json.loads(sys.argv[1])
         raw = sys.stdin.buffer.read(2 * 1024 * 1024 + 1)
         if len(raw) > 2 * 1024 * 1024:

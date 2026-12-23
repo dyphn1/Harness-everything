@@ -3,7 +3,7 @@
 
 // Agents hand each other Markdown work orders, and script-generating them keeps
 // the format from drifting. The file begins with a tiny YAML front matter
-// header; System One reads only that header as input (#409 L0). The YAML subset
+// header; predictor reads only that header as input (#409 L0). The YAML subset
 // is flat scalars and flat lists, emitted and parsed here with no dependency.
 
 const fs = require('fs');

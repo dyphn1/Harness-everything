@@ -282,7 +282,7 @@ function status(dir = defaultDir()) {
     active: active ? versionStatus(dir, active.version) : null,
     previous: active ? versionStatus(dir, active.previous) : null,
     mode,
-    modeHint: mode === 'live' ? 'HARNESS_SYSTEM_ONE_MODE=live' : 'Set HARNESS_SYSTEM_ONE_MODE=live to opt in to the active checkpoint.',
+    modeHint: mode === 'live' ? 'HARNESS_PREDICTOR_MODE=live' : 'Set HARNESS_PREDICTOR_MODE=live to opt in to the active checkpoint.',
   };
 }
 
@@ -297,7 +297,7 @@ function plan(opts) {
       `${venvPython(opts.dir)} -m pip install --index-url ${PINS.torchIndex} "${PINS.torchSpec}"`,
       `${venvPython(opts.dir)} -m pip install "${PINS.cuaS1Spec}"`,
     ],
-    modeHint: 'Set HARNESS_SYSTEM_ONE_MODE=live after review; installation does not activate the checkpoint.',
+    modeHint: 'Set HARNESS_PREDICTOR_MODE=live after review; installation does not activate the checkpoint.',
   };
 }
 function setupRuntime(dir, explicitPython) {
@@ -326,7 +326,7 @@ async function main(argv) {
 if (require.main === module) {
   main(process.argv.slice(2)).then(code => { process.exitCode = code; }, error => {
     if (error.message === 'usage') { console.error(USAGE); process.exitCode = 2; return; }
-    console.error(`System One install failed: ${error.message}`); process.exitCode = 1;
+    console.error(`Predictor install failed: ${error.message}`); process.exitCode = 1;
   });
 }
 module.exports = {

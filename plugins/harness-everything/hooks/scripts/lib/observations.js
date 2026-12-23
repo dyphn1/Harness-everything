@@ -1,5 +1,5 @@
 'use strict';
-// System One turn observations (docs/system-one-observations.md).
+// Predictor turn observations (docs/system-one-observations.md).
 // Local-only, fail-open collection of one record per turn: the prompt and the
 // previous assistant message (private text store), the router's proposal,
 // behavior counters, and the agent's own harness-label line. Telemetry stays
@@ -404,7 +404,8 @@ function routerState(payload) {
     return { tier: plan.tier || run.tier || null, strategy: currentName('workflows', plan.strategy || run.strategy) || null,
       strategySelection: plan.strategySelection || run.strategySelection || null,
       suggestedSkills: Array.isArray(plan.suggestedSkills) ? plan.suggestedSkills.slice(0, 12) : [],
-      systemOne: normalizeSystemOne(plan.systemOne) };
+      // The stored field keeps its name, so old and new records stay comparable.
+      systemOne: normalizeSystemOne(plan.predictor || plan.systemOne) };
   } catch (_) {
     return null;
   }
