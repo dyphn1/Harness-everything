@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: repo-docs
   author: Miya Daniel
-  version: 1.21.5
+  version: 1.21.6
 ---
 
 # Repo Docs (Automated Project Documentation Generation & Smart Merging)
