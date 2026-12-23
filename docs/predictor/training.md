@@ -1,7 +1,7 @@
 # Predictor training data and weights
 
 This document defines how the `harness-routing-v1` tier checkpoint for
-The [predictor](routing.md) is trained, calibrated and released
+the [predictor](routing.md) is trained, calibrated and released
 (issue [#233](https://github.com/dyphn1/Harness-everything/issues/233), Phase 4).
 Gold labels follow [corpus.md](corpus.md). The owner-reviewed
 holdout in that document is used only for evaluation. It is never used for training,

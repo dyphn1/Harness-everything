@@ -16,7 +16,7 @@ Agents choose skills themselves. A skill is worth keeping when real use and real
 - The entry file of a skill stays within 500 tokens. Details go in its `references/`.
 - Each skill says when to use it and when not to, and has a routing evaluation.
 - A renamed skill can still be found by its old name.
-- `skill-find` looks for skills outside this repository. It uses them once and installs nothing without approval.
+- `skill-find` looks for skills outside this repository. Fetching or applying one needs explicit approval. It is used once by default; a permanent installation must be requested.
 
 ## Known limits
 

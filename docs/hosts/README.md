@@ -12,7 +12,7 @@ Different hosts have different strengths. Harness gives each one a path to the s
 | [claude-plugin-certification.md](claude-plugin-certification.md) | What the Claude Code plugin may contain |
 | [history.md](history.md) | How host support changed |
 
-Cursor, Copilot, Continue and the ChatGPT Plugin Directory stay supported, each with the evidence it really has.
+Cursor and Copilot have documented support for standalone skills. The installer can write to Continue, but whether Continue finds the skills is unknown. Publishing to the ChatGPT Plugin Directory is still open.
 
 ## Notes per host
 

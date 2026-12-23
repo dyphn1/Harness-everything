@@ -9,13 +9,15 @@ The goal is to predict the **best next step**, including the skill and the cost,
 ```mermaid
 flowchart LR
   O["Local observations"] --> C["Label and build a corpus"] --> T["Train and calibrate"]
-  T --> G{"Gates passed?"}
-  G -->|yes| M["Active local model"] -. "suggestion only" .-> R["Router"]
-  G -->|no| K["Keep the current model"]
+  T --> G["Gate report"] --> D{"Owner decides"}
+  D -->|"install and activate"| M["Active local model"]
+  M -. "live mode only" .-> R["Router"]
   R --> O
 ```
 
-The keyword router always decides. The predictor only adds a reference, and routing continues without it.
+The predictor is off by default. In `live` mode it can change the default tier. It cannot override an explicit choice by the user or go below the tier that the rules require. When it is missing or unsure, keyword routing is used.
+
+The gates inform the owner; they do not switch a model on or off. A monthly cycle ends with a candidate package, and activating it is a separate step.
 
 | Document | Read it for |
 | --- | --- |
@@ -23,7 +25,7 @@ The keyword router always decides. The predictor only adds a reference, and rout
 | [routing.md](routing.md), [intent.md](intent.md) | What the model returns and how the router uses it |
 | [observations.md](observations.md) | What is stored on this machine, and how to turn it off |
 | [corpus.md](corpus.md), [training.md](training.md), [dense-training.md](dense-training.md) | Labels, training and data rules |
-| [suggestion-gates.md](suggestion-gates.md), [intent-gates.md](intent-gates.md) | What a model must pass before it is used |
+| [suggestion-gates.md](suggestion-gates.md), [intent-gates.md](intent-gates.md) | What a model should pass before the owner activates it |
 
 ## Known limits
 

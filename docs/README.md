@@ -2,6 +2,8 @@
 
 Every document lives in the folder of its topic. Start with the topic, then open the page you need.
 
+These pages describe **Harness V1**; V2 is documented separately. A goal, an observation by the author and shipped behavior are named as what they are.
+
 ```mermaid
 flowchart LR
   New["New to Harness"] --> O["overview/"] --> R["routing-workflow/"]

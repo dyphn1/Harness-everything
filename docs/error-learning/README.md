@@ -8,12 +8,15 @@ Three skills belong to one cycle: `experience-bootstrap` collects past lessons, 
 
 ```mermaid
 flowchart LR
-  E["Error"] --> L["Local draft"] --> A{"Owner approves?"}
-  A -->|yes| G["Error ledger"]
-  G --> S["Full ledger at the start<br/>of a dispatched task"]
+  E["Error that cost<br/>a fix round"] --> G["Error ledger"]
+  O["Local occurrences and<br/>lessons from an older project"] --> A{"Owner approves?"}
+  A -->|yes| G
+  G --> S["Full ledger at the start<br/>of a managed Codex dispatch"]
   G --> P["Short lesson at the<br/>matching action or failure"]
   S & P --> N["Next attempt"] --> T["Lesson retires when its cause is gone"]
 ```
+
+An agent may record a failure at once, without asking. Lessons gathered from local drafts or an older project need approval, one by one. Keeping a lesson as a lasting workspace rule or skill is a third step, owned by `experience-review`.
 
 | Document | Read it for |
 | --- | --- |
@@ -26,7 +29,7 @@ flowchart LR
 
 ## Known limits
 
-- General sessions do not receive the ledger at the start.
+- Only managed Codex dispatches receive the full ledger at the start. General sessions and other runners do not.
 - Only 2 of 51 records can fire at an action (`E-0003`, `E-0034`); the others have no `match` block.
 - `experience-review` keeps lessons from recovered failures. It does not yet review decisions that went well.
 

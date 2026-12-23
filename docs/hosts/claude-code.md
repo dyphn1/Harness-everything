@@ -1,5 +1,7 @@
 # Claude Code
 
+Tested version: 2.1.353, from the `version` field in the session records of the 2026-12-19 live probe below. The records stay on the owner's machine.
+
 ## Reads from this repo
 - `AGENTS.md` natively **only while the repo has no `CLAUDE.md`** (2.1.277+). Do not add a root `CLAUDE.md`.
 - `.claude/agents/*.md` (generated roles), `.claude/rules/*.md` (`paths:` rules load when a matching file is read or edited).

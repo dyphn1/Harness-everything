@@ -4,7 +4,7 @@
 
 | Overlap | Owner |
 |---|---|
-| `state-loop`, `routing-workflow`, `hooks-safety` | `state-loop` owns Status, session state and compaction. `routing-workflow` owns tier, workflow and step bindings. `hooks-safety` owns how hooks work and the action-gate rules. |
+| `state-loop`, `routing-workflow`, `hooks-safety` | `state-loop` owns Status, session state (including that part of [reflection.md](../error-learning/reflection.md)) and compaction. `routing-workflow` owns tier, workflow and step bindings. `hooks-safety` owns how hooks work and the action-gate rules. |
 | `hooks-safety`, `hosts` | `hooks-safety` owns shared meaning. `hosts` owns adapters, packaging and live evidence for each host. |
 | `observability`, `predictor`, `evaluation` | `observability` collects usage and cost. `predictor` trains and runs the local model. `evaluation` judges whether real work improved. |
 | `skills` and other topics | `skills` owns the catalog, the writing rules, names and retention. Other topics explain how their skills serve them. |
@@ -18,16 +18,16 @@
 | Memory | [error-learning](../error-learning/README.md) | `state-loop`, `overview` |
 | Names | [skills](../skills/naming-table.md) | `doc-governance`, `engineering` |
 | Git and worktrees | [multi-agent](../multi-agent/README.md) | `skills`, `routing-workflow` |
-| Hand-off files | [routing-workflow](../routing-workflow/workflow-runtime.md#agent-hand-off-files) | `multi-agent`, `predictor` |
+| Hand-off files | [multi-agent](../multi-agent/README.md); the format is described in [workflow-runtime.md](../routing-workflow/workflow-runtime.md#agent-hand-off-files) | `routing-workflow`, `predictor` |
 | Knowledge delivered compared with knowledge used | [skills](../skills/README.md) | `error-learning`, `observability` |
 
 ## Open questions
 
 1. **Merged steps:** what evidence shows that one action met several obligations?
-2. **Prediction target:** should one prediction cover the next step, the skill, the model and when to stop?
+2. **Prediction target:** should one prediction cover the skill, the model, moving the workflow forward and when to stop?
 3. **Memory:** where does lasting workspace memory belong in the learning cycle? Should a periodic review also keep decisions that went well?
 4. **Usage tools:** does token-monitor replace `codeburn`? What supplies skill statistics? Does the AgentsView plan ([#678](https://github.com/dyphn1/Harness-everything/issues/678) to [#681](https://github.com/dyphn1/Harness-everything/issues/681)) continue?
-5. **Completed phase:** what counts as one, and which signal counts it? Status blocks cannot, because of [#672](https://github.com/dyphn1/Harness-everything/issues/672).
+5. **Completed phase:** what counts as one, above all after a new plan or a partial result, and which signal counts it? Status blocks cannot, because of [#672](https://github.com/dyphn1/Harness-everything/issues/672).
 6. **Documents:** what stops them from scattering again?
 7. **Tests and releases:** what are the final test groups, and how is a change in behavior detected?
 8. **V1 completion:** is V1 complete when every known limit is closed or moved to V2?

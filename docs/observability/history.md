@@ -12,7 +12,7 @@ Counts differed between hosts because each one loads skills in its own way. A sc
 
 ## Choosing a usage tool
 
-The repository built its console on `codeburn` and planned a second interface. The author has since moved to token-monitor; no final decision is recorded.
+The repository built its console on `codeburn`, added optional session browsing through AgentsView, and planned a deeper integration. The author has since moved to token-monitor; no final decision is recorded.
 
 | Issue | Subject | Closed |
 | --- | --- | --- |

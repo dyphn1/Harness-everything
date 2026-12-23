@@ -29,7 +29,7 @@ Installation, updates and saved state were made to behave alike, and Windows fil
 
 ## Smaller and safer upkeep
 
-Generated copies left the repository, dependencies were upgraded together, and tests stopped writing into the checkout.
+Most generated copies left the repository; the manifests, hook registrations and three protected scripts stayed. In the same period, dependencies were upgraded together, and tests stopped writing into the checkout.
 
 | Issue | Subject | Closed |
 | --- | --- | --- |

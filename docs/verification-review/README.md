@@ -16,11 +16,11 @@ Each role checks what it can see. A worker runs the tests for its own change; th
 
 - Evidence has layers: package, mechanism, live host and behavior. A pass in one layer says nothing about the next.
 - A review finding names the rule it violates and gives a witness.
-- One person may write and review their own work. A second reviewer is useful, not required.
+- One person working alone may accept their own work on objective evidence, and must say that no independent review took place ([#439](https://github.com/dyphn1/Harness-everything/issues/439)). Work shared between agents, and a workflow that asks for a cold verifier, still need an independent review.
 
 ## Known limits
 
-- Rules ask for an independent reviewer, but not for a different model.
+- Where a rule asks for an independent reviewer, it does not ask for a different model.
 - Hosts record evidence in different ways, so a check passed on one host does not carry over to another.
 
 What was tried before is in [history.md](history.md).

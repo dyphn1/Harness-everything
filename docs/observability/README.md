@@ -12,13 +12,15 @@ The decision to keep, replace or remove a skill weighs several models together. 
 | [usage-console.md](usage-console.md) | Tokens, cost and skill use across agents and machines |
 | [usage-console-ui.md](usage-console-ui.md) | The offline dashboard and its data |
 
+`npm run usage:console` opens the local console. `npm run usage:browser` also opens a pinned release of AgentsView to browse sessions.
+
 Telemetry stays on the machine and stores no prompts, code or paths.
 
 ## Known limits
 
 - Completed phases are not counted, so cost per result is unknown.
 - The author now reads tokens and cost in an external tool, [token-monitor](https://github.com/Javis603/token-monitor), while the repository ships an integration with `codeburn`. Token-monitor has no skill statistics.
-- The plans for a richer interface are open and may be dropped.
+- Whether the AgentsView integration grows further or is dropped is undecided.
 
 What was tried before is in [history.md](history.md).
 
