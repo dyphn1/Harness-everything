@@ -18,7 +18,7 @@ const originalStateHome = process.env.HARNESS_STATE_HOME;
 process.env.HARNESS_STATE_HOME = tempStateHome;
 
 const { getSessionDir, getWorkspaceRoot } = require(path.join(SCRIPTS_DIR, 'lib', 'harness-state'));
-const { resolveKernelRouter } = require(path.join(SCRIPTS_DIR, 'lib', 'agy-adapter-core'));
+const { resolveKernelRouter } = require(path.join(SCRIPTS_DIR, 'lib', 'antigravity-adapter-core'));
 
 function makeCoreFixture(layout, name, withRouter = true) {
   const root = layout === 'flat'
@@ -86,7 +86,7 @@ try {
     else process.env.PLUGIN_ROOT = previousPluginRoot;
 
     const missing = makeCoreFixture('source', 'missing-core', false);
-    const noRouter = runHook('agy-pre-invocation.js', {
+    const noRouter = runHook('antigravity-prompt-route.js', {
       conversationId: 'missing-core-router',
       initialNumSteps: 1,
       lastUserInput: 'Please route this request',
@@ -137,7 +137,7 @@ try {
     const sessionWs = path.join(tempRoot, 'session-start-ws');
     fs.mkdirSync(sessionWs, { recursive: true });
     const convId = 'test-session-start-001';
-    const start = runHook('agy-session-start.js', {
+    const start = runHook('antigravity-session-start.js', {
       conversationId: convId,
       workspacePaths: [sessionWs]
     });
@@ -161,7 +161,7 @@ try {
 
     // 3a. 0-based host (AGY 2.34.0 protojson omits invocationNum=0 on first call)
     const convZeroBased = 'test-conv-dedup-0based-' + Date.now();
-    const turn1Call0 = runHook('agy-pre-invocation.js', {
+    const turn1Call0 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convZeroBased,
       initialNumSteps: 1,
@@ -177,7 +177,7 @@ try {
     assert.strictEqual(workflow.sessionId, convZeroBased, 'Persisted workflow must match conversationId');
 
     // Second model call within the same turn -> must skip injection
-    const turn1Call1 = runHook('agy-pre-invocation.js', {
+    const turn1Call1 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convZeroBased,
       initialNumSteps: 1,
@@ -188,7 +188,7 @@ try {
     assert.deepStrictEqual(turn1Call1.injectSteps, [], 'Second call in same turn must not double-inject');
 
     // Third model call within the same turn -> must skip injection
-    const turn1Call2 = runHook('agy-pre-invocation.js', {
+    const turn1Call2 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convZeroBased,
       initialNumSteps: 1,
@@ -199,7 +199,7 @@ try {
     assert.deepStrictEqual(turn1Call2.injectSteps, [], 'Third call in same turn must not double-inject');
 
     // New user turn (initialNumSteps advanced) -> must inject fresh routing
-    const turn2Call0 = runHook('agy-pre-invocation.js', {
+    const turn2Call0 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convZeroBased,
       initialNumSteps: 9,
@@ -209,7 +209,7 @@ try {
     assert.strictEqual(turn2Call0.injectSteps.length, 1, 'New user turn must inject fresh routing');
 
     // New user turn with identical prompt text but higher initialNumSteps -> must inject fresh routing
-    const turn3Call0 = runHook('agy-pre-invocation.js', {
+    const turn3Call0 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convZeroBased,
       initialNumSteps: 15,
@@ -220,7 +220,7 @@ try {
 
     // 3b. 1-based invocationNum host -> injects on call 1, skips call 2, injects on new turn call 1
     const convOneBased = 'test-conv-dedup-1based-' + Date.now();
-    const oneBasedCall1 = runHook('agy-pre-invocation.js', {
+    const oneBasedCall1 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convOneBased,
       initialNumSteps: 1,
@@ -230,7 +230,7 @@ try {
     });
     assert.strictEqual(oneBasedCall1.injectSteps.length, 1, '1-based host first call must inject');
 
-    const oneBasedCall2 = runHook('agy-pre-invocation.js', {
+    const oneBasedCall2 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convOneBased,
       initialNumSteps: 1,
@@ -240,7 +240,7 @@ try {
     });
     assert.deepStrictEqual(oneBasedCall2.injectSteps, [], '1-based host second call in same turn must skip');
 
-    const oneBasedTurn2 = runHook('agy-pre-invocation.js', {
+    const oneBasedTurn2 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convOneBased,
       initialNumSteps: 7,
@@ -251,7 +251,7 @@ try {
     assert.strictEqual(oneBasedTurn2.injectSteps.length, 1, '1-based host new turn first call must inject');
 
     // 3c. Stateless invocationNum > 0 guard without initialNumSteps
-    const statelessMidTurn = runHook('agy-pre-invocation.js', {
+    const statelessMidTurn = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: 'test-conv-stateless-' + Date.now(),
       invocationNum: 1,
@@ -262,7 +262,7 @@ try {
 
     // 3d. Without initialNumSteps: single-call turn followed by explicit invocationNum: 0 with identical prompt must inject fresh
     const convExplicitZero = 'test-conv-explicit-zero-' + Date.now();
-    const zeroTurn1 = runHook('agy-pre-invocation.js', {
+    const zeroTurn1 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convExplicitZero,
       invocationNum: 0,
@@ -271,7 +271,7 @@ try {
     });
     assert.strictEqual(zeroTurn1.injectSteps.length, 1, 'First turn with explicit invocationNum: 0 must inject');
 
-    const zeroTurn2 = runHook('agy-pre-invocation.js', {
+    const zeroTurn2 = runHook('antigravity-prompt-route.js', {
       hookEventName: 'PreInvocation',
       conversationId: convExplicitZero,
       invocationNum: 0,
@@ -293,14 +293,14 @@ try {
     fs.mkdirSync(outsideDir, { recursive: true });
 
     // Happy path command
-    const allowCmd = runHook('agy-pre-tool.js', {
+    const allowCmd = runHook('antigravity-tool-guard.js', {
       toolCall: { id: 'toolu_safe_1', name: 'run_command', args: { CommandLine: 'npm test', Cwd: wsA } },
       workspacePaths: [wsA]
     });
     assert.strictEqual(allowCmd.decision, 'allow', 'npm test should be allowed');
 
     // Canonical Action Gate: Destructive rm -rf outside scratch
-    const denyRm = runHook('agy-pre-tool.js', {
+    const denyRm = runHook('antigravity-tool-guard.js', {
       toolCall: { id: 'toolu_rm_1', name: 'run_command', args: { CommandLine: 'rm -rf /' } },
       cwd: wsA
     });
@@ -310,14 +310,14 @@ try {
     // Canonical Action Gate: args.Cwd parity for outside-scratch relative delete
     const scratchSubdir = path.join(tempRoot, 'scratch-run');
     fs.mkdirSync(scratchSubdir, { recursive: true });
-    const allowScratchRm = runHook('agy-pre-tool.js', {
+    const allowScratchRm = runHook('antigravity-tool-guard.js', {
       conversationId: 'conv-cwd-parity',
       toolCall: { id: 'toolu_scratch_rm', name: 'run_command', args: { CommandLine: 'rm -rf build-cache', Cwd: scratchSubdir } },
       cwd: ROOT
     });
     assert.strictEqual(allowScratchRm.decision, 'allow', 'rm -rf relative inside args.Cwd scratch dir must be allowed');
 
-    const denyNonScratchRm = runHook('agy-pre-tool.js', {
+    const denyNonScratchRm = runHook('antigravity-tool-guard.js', {
       conversationId: 'conv-cwd-parity',
       toolCall: { id: 'toolu_repo_rm', name: 'run_command', args: { CommandLine: 'rm -rf build-cache', Cwd: ROOT } },
       cwd: scratchSubdir
@@ -338,7 +338,7 @@ try {
       'git push -f origin main',
       'git -C . push -f origin main'
     ]) {
-      const denyPush = runHook('agy-pre-tool.js', {
+      const denyPush = runHook('antigravity-tool-guard.js', {
         toolCall: { name: 'run_command', args: { CommandLine: pushCmd, Cwd: wsA } },
         workspacePaths: [wsA]
       });
@@ -347,7 +347,7 @@ try {
     }
 
     // Canonical Action Gate: git reset --hard
-    const denyReset = runHook('agy-pre-tool.js', {
+    const denyReset = runHook('antigravity-tool-guard.js', {
       toolCall: { name: 'run_command', args: { CommandLine: 'git reset --hard HEAD~1' } },
       cwd: wsA
     });
@@ -355,14 +355,14 @@ try {
     assert.ok(denyReset.reason.includes('reset') || denyReset.reason.includes('actionGate:git-reset-hard'), 'Action gate reason required');
 
     // Canonical Action Gate: npm publish
-    const denyPublish = runHook('agy-pre-tool.js', {
+    const denyPublish = runHook('antigravity-tool-guard.js', {
       toolCall: { name: 'run_command', args: { CommandLine: 'npm publish' } },
       cwd: wsA
     });
     assert.strictEqual(denyPublish.decision, 'deny', 'npm publish must be denied');
 
     // Fallback payload shape: tool_name + tool_input
-    const denyFallbackCmd = runHook('agy-pre-tool.js', {
+    const denyFallbackCmd = runHook('antigravity-tool-guard.js', {
       tool_name: 'run_command',
       tool_input: { command: 'git push --force origin main' },
       cwd: wsA
@@ -380,7 +380,7 @@ try {
 
     for (const { name, argKey } of fileTools) {
       // Missing/empty target file path -> must deny (no silent allow)
-      const denyMissing = runHook('agy-pre-tool.js', {
+      const denyMissing = runHook('antigravity-tool-guard.js', {
         toolCall: { name, args: { Content: 'bad' } },
         workspacePaths: [wsA],
         artifactDirectoryPath: artifactDir
@@ -388,7 +388,7 @@ try {
       assert.strictEqual(denyMissing.decision, 'deny', `${name} with missing path must be denied`);
       assert.ok(denyMissing.reason.includes('missing target file path'), 'Missing path reason required');
 
-      const denyEmpty = runHook('agy-pre-tool.js', {
+      const denyEmpty = runHook('antigravity-tool-guard.js', {
         toolCall: { name, args: { [argKey]: '   ' } },
         workspacePaths: [wsA],
         artifactDirectoryPath: artifactDir
@@ -397,7 +397,7 @@ try {
 
       // Outside all allowed roots -> must deny
       for (const badPath of ['/etc/shadow', path.join(outsideDir, 'outside.txt')]) {
-        const denyOob = runHook('agy-pre-tool.js', {
+        const denyOob = runHook('antigravity-tool-guard.js', {
           toolCall: { name, args: { [argKey]: badPath, Content: 'bad' } },
           workspacePaths: [wsA, wsB],
           artifactDirectoryPath: artifactDir
@@ -407,7 +407,7 @@ try {
       }
 
       // Inside primary workspacePaths[0] -> must allow
-      const allowWsA = runHook('agy-pre-tool.js', {
+      const allowWsA = runHook('antigravity-tool-guard.js', {
         toolCall: { name, args: { [argKey]: path.join(wsA, 'src', 'file.js'), Content: '{}' } },
         workspacePaths: [wsA, wsB],
         artifactDirectoryPath: artifactDir
@@ -415,7 +415,7 @@ try {
       assert.strictEqual(allowWsA.decision, 'allow', `${name} inside workspacePaths[0] must be allowed`);
 
       // Inside secondary multi-root workspacePaths[1] -> must allow
-      const allowWsB = runHook('agy-pre-tool.js', {
+      const allowWsB = runHook('antigravity-tool-guard.js', {
         toolCall: { name, args: { [argKey]: path.join(wsB, 'nested', 'new.js'), Content: '{}' } },
         workspacePaths: [wsA, wsB],
         artifactDirectoryPath: artifactDir
@@ -423,7 +423,7 @@ try {
       assert.strictEqual(allowWsB.decision, 'allow', `${name} inside workspacePaths[1] must be allowed`);
 
       // Inside artifactDirectoryPath (outside workspace) -> must allow
-      const allowArtifact = runHook('agy-pre-tool.js', {
+      const allowArtifact = runHook('antigravity-tool-guard.js', {
         toolCall: { name, args: { [argKey]: path.join(artifactDir, 'implementation_plan.md'), Content: '# Plan' } },
         workspacePaths: [wsA],
         artifactDirectoryPath: artifactDir
@@ -432,7 +432,7 @@ try {
     }
 
     // Fallback payload shape for write tool
-    const denyFallbackWrite = runHook('agy-pre-tool.js', {
+    const denyFallbackWrite = runHook('antigravity-tool-guard.js', {
       tool_name: 'write_file',
       tool_input: { Path: '/etc/shadow' },
       cwd: wsA
@@ -458,31 +458,31 @@ try {
       symlinksSupported = false;
     }
     if (symlinksSupported) {
-      const allowSymlinkNewFile = runHook('agy-pre-tool.js', {
+      const allowSymlinkNewFile = runHook('antigravity-tool-guard.js', {
         toolCall: { name: 'write_file', args: { Path: path.join(symlinkWs, 'new-subdir', 'hello.js') } },
         cwd: fs.realpathSync(wsA)
       });
       assert.strictEqual(allowSymlinkNewFile.decision, 'allow', 'Write via symlinked alias of workspace root must be allowed');
 
-      const denySymlinkEscape = runHook('agy-pre-tool.js', {
+      const denySymlinkEscape = runHook('antigravity-tool-guard.js', {
         toolCall: { name: 'write_file', args: { Path: path.join(escapeLink, 'pwn.txt') } },
         cwd: wsA
       });
       assert.strictEqual(denySymlinkEscape.decision, 'deny', 'Write through symlink escaping outside workspace must be denied');
 
-      const denyDanglingFile = runHook('agy-pre-tool.js', {
+      const denyDanglingFile = runHook('antigravity-tool-guard.js', {
         toolCall: { name: 'write_file', args: { Path: danglingFileLink } },
         cwd: wsA
       });
       assert.strictEqual(denyDanglingFile.decision, 'deny', 'Write through dangling file symlink pointing outside workspace must be denied');
 
-      const denyDanglingDir = runHook('agy-pre-tool.js', {
+      const denyDanglingDir = runHook('antigravity-tool-guard.js', {
         toolCall: { name: 'write_file', args: { Path: path.join(danglingDirLink, 'pwn.txt') } },
         cwd: wsA
       });
       assert.strictEqual(denyDanglingDir.decision, 'deny', 'Write through dangling directory symlink pointing outside workspace must be denied');
 
-      const denySymlinkLoop = runHook('agy-pre-tool.js', {
+      const denySymlinkLoop = runHook('antigravity-tool-guard.js', {
         toolCall: { name: 'write_file', args: { Path: loopA } },
         cwd: wsA
       });
@@ -498,7 +498,7 @@ try {
     const convB = 'test-conv-e2e-b-' + Date.now();
 
     // Step 1: PostToolUse records a write_to_file inside workspacePaths[0] (NO cwd field!)
-    const editRes = runHook('agy-post-tool.js', {
+    const editRes = runHook('antigravity-tool-record.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       toolCall: { name: 'write_to_file', args: { TargetFile: path.join(e2eWs, 'feature.js') } },
@@ -518,13 +518,13 @@ try {
       { terminationReason: 'normal_completion' }
     ].entries()) {
       const caseConv = `${convA}-normal-${idx}`;
-      runHook('agy-post-tool.js', {
+      runHook('antigravity-tool-record.js', {
         conversationId: caseConv,
         workspacePaths: [e2eWs],
         toolCall: { name: 'write_to_file', args: { TargetFile: path.join(e2eWs, 'feature.js') } },
         stepIdx: 2
       });
-      const stopUnverified = runHook('agy-stop.js', {
+      const stopUnverified = runHook('antigravity-stop-gate.js', {
         conversationId: caseConv,
         workspacePaths: [e2eWs],
         continuationActive: false,
@@ -539,7 +539,7 @@ try {
     }
 
     // Session isolation: convB on the same workspace has no edits -> Stop allows ({"decision": "allow"})
-    const stopConvB = runHook('agy-stop.js', {
+    const stopConvB = runHook('antigravity-stop-gate.js', {
       conversationId: convB,
       workspacePaths: [e2eWs],
       continuationActive: false,
@@ -565,7 +565,7 @@ try {
       ' error ',
       'max_steps_exceeded'
     ]) {
-      const stopTerminated = runHook('agy-stop.js', {
+      const stopTerminated = runHook('antigravity-stop-gate.js', {
         conversationId: convA,
         workspacePaths: [e2eWs],
         continuationActive: false,
@@ -576,25 +576,25 @@ try {
 
     // Step 4: Compatibility recursion guards (continuationActive / stop_hook_active) allow stop to prevent loops
     assert.deepStrictEqual(
-      runHook('agy-stop.js', { conversationId: convA, workspacePaths: [e2eWs], continuationActive: true }),
+      runHook('antigravity-stop-gate.js', { conversationId: convA, workspacePaths: [e2eWs], continuationActive: true }),
       { decision: 'allow' },
       'Must allow stop when continuationActive is true'
     );
     assert.deepStrictEqual(
-      runHook('agy-stop.js', { conversationId: convA, workspacePaths: [e2eWs], stop_hook_active: true }),
+      runHook('antigravity-stop-gate.js', { conversationId: convA, workspacePaths: [e2eWs], stop_hook_active: true }),
       { decision: 'allow' },
       'Must allow stop when stop_hook_active is true'
     );
 
     const snakeGuardConv = `${convA}-snake-guard`;
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: snakeGuardConv,
       workspacePaths: [e2eWs],
       toolCall: { name: 'write_to_file', args: { TargetFile: path.join(e2eWs, 'snake-guard.js') } },
       stepIdx: 2
     });
     assert.deepStrictEqual(
-      runHook('agy-stop.js', {
+      runHook('antigravity-stop-gate.js', {
         conversationId: snakeGuardConv,
         workspacePaths: [e2eWs],
         continuationActive: false,
@@ -607,14 +607,14 @@ try {
 
     for (const [idx, guard] of [false, 'true'].entries()) {
       const guardConv = `${convA}-invalid-snake-guard-${idx}`;
-      runHook('agy-post-tool.js', {
+      runHook('antigravity-tool-record.js', {
         conversationId: guardConv,
         workspacePaths: [e2eWs],
         toolCall: { name: 'write_to_file', args: { TargetFile: path.join(e2eWs, `invalid-snake-${idx}.js`) } },
         stepIdx: 2
       });
       assert.strictEqual(
-        runHook('agy-stop.js', {
+        runHook('antigravity-stop-gate.js', {
           conversationId: guardConv,
           workspacePaths: [e2eWs],
           continuation_active: guard,
@@ -626,14 +626,14 @@ try {
     }
 
     const forcedLimitConv = `${convA}-forced-limit`;
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: forcedLimitConv,
       workspacePaths: [e2eWs],
       toolCall: { name: 'write_to_file', args: { TargetFile: path.join(e2eWs, 'forced-limit.js') } },
       stepIdx: 2
     });
     assert.deepStrictEqual(
-      runHook('agy-stop.js', {
+      runHook('antigravity-stop-gate.js', {
         conversationId: forcedLimitConv,
         workspacePaths: [e2eWs],
         terminationReason: 'MAX_FORCED_INVOCATIONS'
@@ -648,7 +648,7 @@ try {
     assert.ok(!forcedLimitHandoff.lastVerifyAt, 'An early allow must preserve pending handoff state');
 
     // Step 5: P1-B Unknown outcome (missing error and exitCode) after unverified edit grants NO verification credit
-    const unknownVerifyRes = runHook('agy-post-tool.js', {
+    const unknownVerifyRes = runHook('antigravity-tool-record.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       toolCall: { name: 'run_command', args: { CommandLine: 'npm test', Cwd: e2eWs } },
@@ -663,7 +663,7 @@ try {
     assert.ok(unknownHandoff.lastEditAt > 0, 'lastEditAt must remain recorded');
     assert.ok(!unknownHandoff.lastVerifyAt, 'Unknown shell outcome (missing exitCode/error) must NOT grant lastVerifyAt');
 
-    const stopAfterUnknownVerify = runHook('agy-stop.js', {
+    const stopAfterUnknownVerify = runHook('antigravity-stop-gate.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       continuationActive: false,
@@ -673,7 +673,7 @@ try {
     });
     assert.strictEqual(stopAfterUnknownVerify.decision, 'continue', 'Stop attempt 1 must continue after unverified edit + unknown shell outcome');
 
-    const stopAfterUnknownVerifyRetry = runHook('agy-stop.js', {
+    const stopAfterUnknownVerifyRetry = runHook('antigravity-stop-gate.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       continuationActive: false,
@@ -686,7 +686,7 @@ try {
     assert.ok(!handoffAfterBoundedStop.lastVerifyAt, 'Bounded Stop allow must leave P1-B lastVerifyAt unset on unknown shell outcome');
 
     // Step 6: PostToolUse observes failing run_command via AGY protojson `error` string (no exitCode) and explicit exitCode
-    const failRes = runHook('agy-post-tool.js', {
+    const failRes = runHook('antigravity-tool-record.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       toolCall: { name: 'run_command', args: { CommandLine: 'npm test', Cwd: e2eWs } },
@@ -701,7 +701,7 @@ try {
 
     // File write with omitted outcome metadata preserves edit observation AND does NOT clear failed state
     const prevEditAt = failHandoff.lastEditAt || 0;
-    const writeWhileFailed = runHook('agy-post-tool.js', {
+    const writeWhileFailed = runHook('antigravity-tool-record.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       toolCall: { name: 'write_file', args: { Path: path.join(e2eWs, 'fix.js'), Content: 'module.exports = 1;' } },
@@ -713,7 +713,7 @@ try {
     assert.ok(handoffAfterWrite.lastEditAt >= prevEditAt, 'File write must preserve/advance lastEditAt even when outcome metadata is omitted');
 
     // Unknown-outcome shell command (missing error/exitCode) MUST preserve existing failed state
-    const unknownWhileFailed = runHook('agy-post-tool.js', {
+    const unknownWhileFailed = runHook('antigravity-tool-record.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       toolCall: { name: 'run_command', args: { CommandLine: 'npm test', Cwd: e2eWs } },
@@ -725,7 +725,7 @@ try {
     assert.strictEqual(handoffStillFailed.status, 'failed', 'Unknown shell outcome must preserve existing failed state');
     assert.ok(!handoffStillFailed.lastVerifyAt, 'Unknown shell outcome while failed must not set lastVerifyAt');
 
-    const stopFailed = runHook('agy-stop.js', {
+    const stopFailed = runHook('antigravity-stop-gate.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       continuationActive: false,
@@ -735,7 +735,7 @@ try {
     assert.ok(stopFailed.reason.includes('pending tool failure'), 'Reason must mention pending tool failure');
 
     // Explicit non-zero exitCode (without error string) also records failed
-    const exitCodeFailRes = runHook('agy-post-tool.js', {
+    const exitCodeFailRes = runHook('antigravity-tool-record.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       toolCall: { name: 'run_command', args: { CommandLine: 'npm test', Cwd: e2eWs } },
@@ -748,7 +748,7 @@ try {
     assert.strictEqual(exitCodeFailHandoff.exitCode, 2, 'Explicit exit_code must be persisted');
 
     // Step 7: PostToolUse observes proven verification success (explicit exitCode: 0) -> Stop now allows ({"decision": "allow"})
-    const passRes = runHook('agy-post-tool.js', {
+    const passRes = runHook('antigravity-tool-record.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       toolCall: { name: 'run_command', args: { CommandLine: 'npm test', Cwd: e2eWs } },
@@ -767,7 +767,7 @@ try {
       { terminationReason: 'NO_TOOL_CALL', fullyIdle: true, executionNum: 1 },
       { terminationReason: 'model_stop', fullyIdle: false, executionNum: 1 }
     ]) {
-      const stopVerified = runHook('agy-stop.js', {
+      const stopVerified = runHook('antigravity-stop-gate.js', {
         conversationId: convA,
         workspacePaths: [e2eWs],
         continuationActive: false,
@@ -776,7 +776,7 @@ try {
       assert.deepStrictEqual(stopVerified, { decision: 'allow' }, 'Stop must allow completion after proven exitCode: 0 verification');
     }
 
-    const stopStrictVerified = runHook('agy-stop.js', {
+    const stopStrictVerified = runHook('antigravity-stop-gate.js', {
       conversationId: convA,
       workspacePaths: [e2eWs],
       continuationActive: false,
@@ -785,14 +785,14 @@ try {
     assert.deepStrictEqual(stopStrictVerified, { decision: 'allow' }, 'Strict verification must allow verified work');
 
     const convStrictBounded = `${convA}-strict-bounded`;
-    const strictAttempt1 = runHook('agy-stop.js', {
+    const strictAttempt1 = runHook('antigravity-stop-gate.js', {
       conversationId: convStrictBounded,
       workspacePaths: [e2eWs],
       continuationActive: false,
       terminationReason: 'NO_TOOL_CALL'
     }, { HARNESS_REQUIRE_VERIFICATION: '1' });
     assert.strictEqual(strictAttempt1.decision, 'continue', 'Strict verification attempt 1 without verify must continue');
-    const strictAttempt2 = runHook('agy-stop.js', {
+    const strictAttempt2 = runHook('antigravity-stop-gate.js', {
       conversationId: convStrictBounded,
       workspacePaths: [e2eWs],
       continuationActive: false,
@@ -820,7 +820,7 @@ try {
     const handoffMultiA = path.join(sessionDirA, 'handoff-state.json');
 
     // 6.1-6.2: PreToolUse allows B/file.js; PostToolUse advances lastEditAt in A-bound session
-    const preWriteB = runHook('agy-pre-tool.js', {
+    const preWriteB = runHook('antigravity-tool-guard.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -828,7 +828,7 @@ try {
     });
     assert.strictEqual(preWriteB.decision, 'allow', 'PreToolUse must allow write inside secondary workspacePaths[1]');
 
-    const postWriteB = runHook('agy-post-tool.js', {
+    const postWriteB = runHook('antigravity-tool-record.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -847,13 +847,13 @@ try {
     );
 
     // 6.3: Unverified edit in B blocks Stop on NO_TOOL_CALL (separate session) and model_stop (after unknown shell outcome)
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: convMultiNoToolCall,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
       toolCall: { id: 'toolu_multi_b_ntc', name: 'write_file', args: { Path: targetInB, Content: 'export const ntc = 1;' } }
     });
-    const stopNoToolCall = runHook('agy-stop.js', {
+    const stopNoToolCall = runHook('antigravity-stop-gate.js', {
       conversationId: convMultiNoToolCall,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -863,7 +863,7 @@ try {
     assert.strictEqual(stopNoToolCall.decision, 'continue', 'Stop (NO_TOOL_CALL) must continue when unverified edit exists in secondary root B');
 
     // Separate conversationId must not inherit convMulti's edit
-    const stopOtherConv = runHook('agy-stop.js', {
+    const stopOtherConv = runHook('antigravity-stop-gate.js', {
       conversationId: convOther,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -873,7 +873,7 @@ try {
     assert.deepStrictEqual(stopOtherConv, { decision: 'allow' }, 'Separate conversationId must not inherit multi-root edit');
 
     // 6.4: Unknown shell outcome (omitted error/exitCode) grants NO verification credit; Stop is bounded to 1 continuation
-    const postUnknownVerify = runHook('agy-post-tool.js', {
+    const postUnknownVerify = runHook('antigravity-tool-record.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -884,7 +884,7 @@ try {
     const stateAfterUnknown = JSON.parse(fs.readFileSync(handoffMultiA, 'utf8'));
     assert.ok(!stateAfterUnknown.lastVerifyAt, 'Unknown shell outcome must not grant lastVerifyAt after multi-root edit');
 
-    const stopAttempt1 = runHook('agy-stop.js', {
+    const stopAttempt1 = runHook('antigravity-stop-gate.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -894,7 +894,7 @@ try {
     });
     assert.strictEqual(stopAttempt1.decision, 'continue', 'Stop attempt 1 (model_stop) must continue when shell outcome after B edit was unknown');
 
-    const stopAttempt2 = runHook('agy-stop.js', {
+    const stopAttempt2 = runHook('antigravity-stop-gate.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -907,7 +907,7 @@ try {
     assert.ok(!stateAfterBoundedAllow.lastVerifyAt, 'Bounded Stop allow must leave P1-B lastVerifyAt unset when shell outcome was unknown');
 
     // Subsequent new edit in same session advances lastEditAt -> Stop reminds once again, then retry allows
-    const postSecondEditB = runHook('agy-post-tool.js', {
+    const postSecondEditB = runHook('antigravity-tool-record.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -917,7 +917,7 @@ try {
     const stateAfterSecondEdit = JSON.parse(fs.readFileSync(handoffMultiA, 'utf8'));
     assert.ok(stateAfterSecondEdit.lastEditAt > stateAfterBoundedAllow.lastEditAt, 'Subsequent edit must advance lastEditAt');
 
-    const stopSecondEditAttempt1 = runHook('agy-stop.js', {
+    const stopSecondEditAttempt1 = runHook('antigravity-stop-gate.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -927,7 +927,7 @@ try {
     });
     assert.strictEqual(stopSecondEditAttempt1.decision, 'continue', 'Stop must continue once again after a new unverified edit');
 
-    const stopSecondEditAttempt2 = runHook('agy-stop.js', {
+    const stopSecondEditAttempt2 = runHook('antigravity-stop-gate.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -938,7 +938,7 @@ try {
     assert.deepStrictEqual(stopSecondEditAttempt2, { decision: 'allow' }, 'Stop retry after second edit must allow (bounded to 1 continuation per edit)');
 
     // Trusted verification (run_command with exitCode: 0) -> Stop allows
-    const postTrustedVerify = runHook('agy-post-tool.js', {
+    const postTrustedVerify = runHook('antigravity-tool-record.js', {
       conversationId: convMulti,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -952,7 +952,7 @@ try {
     assert.strictEqual(stateAfterVerify.lastVerifyExitCode, 0, 'Trusted verification must record exitCode 0');
 
     for (const reason of ['model_stop', 'NO_TOOL_CALL']) {
-      const stopAllowed = runHook('agy-stop.js', {
+      const stopAllowed = runHook('antigravity-stop-gate.js', {
         conversationId: convMulti,
         workspacePaths: [multiA, multiB],
         cwd: multiA,
@@ -968,7 +968,7 @@ try {
 
     // Outside all allowed roots -> PreToolUse denies, PostToolUse does NOT advance lastEditAt
     const outsideTarget = path.join(multiOutside, 'x.js');
-    const preOob = runHook('agy-pre-tool.js', {
+    const preOob = runHook('antigravity-tool-guard.js', {
       conversationId: convIsolated,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -977,7 +977,7 @@ try {
     });
     assert.strictEqual(preOob.decision, 'deny', 'PreToolUse must deny write outside all allowed roots');
 
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: convIsolated,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -989,7 +989,7 @@ try {
 
     // artifactDirectoryPath outside workspacePaths -> PreToolUse allows, PostToolUse does NOT advance lastEditAt
     const artifactTarget = path.join(multiArtifact, 'notes.md');
-    const preArtifact = runHook('agy-pre-tool.js', {
+    const preArtifact = runHook('antigravity-tool-guard.js', {
       conversationId: convIsolated,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -998,7 +998,7 @@ try {
     });
     assert.strictEqual(preArtifact.decision, 'allow', 'PreToolUse must still allow writes to artifactDirectoryPath');
 
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: convIsolated,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -1022,7 +1022,7 @@ try {
     }
     if (multiSymlinksSupported) {
       const symTarget = path.join(escapeInB, 'leak.js');
-      const preSym = runHook('agy-pre-tool.js', {
+      const preSym = runHook('antigravity-tool-guard.js', {
         conversationId: convIsolated,
         workspacePaths: [multiA, multiB],
         cwd: multiA,
@@ -1030,7 +1030,7 @@ try {
       });
       assert.strictEqual(preSym.decision, 'deny', 'PreToolUse must deny symlink in B pointing outside allowed roots');
 
-      runHook('agy-post-tool.js', {
+      runHook('antigravity-tool-record.js', {
         conversationId: convIsolated,
         workspacePaths: [multiA, multiB],
         cwd: multiA,
@@ -1039,7 +1039,7 @@ try {
       const stateAfterSym = JSON.parse(fs.readFileSync(handoffIsolated, 'utf8'));
       assert.ok(!stateAfterSym.lastEditAt, 'PostToolUse through symlink in B escaping outside must NOT advance lastEditAt');
 
-      const preLoop = runHook('agy-pre-tool.js', {
+      const preLoop = runHook('antigravity-tool-guard.js', {
         conversationId: convIsolated,
         workspacePaths: [multiA, multiB],
         cwd: multiA,
@@ -1047,7 +1047,7 @@ try {
       });
       assert.strictEqual(preLoop.decision, 'deny', 'PreToolUse must deny symlink loop in B');
 
-      runHook('agy-post-tool.js', {
+      runHook('antigravity-tool-record.js', {
         conversationId: convIsolated,
         workspacePaths: [multiA, multiB],
         cwd: multiA,
@@ -1080,7 +1080,7 @@ try {
 
     // Relative path resolved against cwd (A -> ../multi-ws-b/rel.js) -> PreToolUse allows & PostToolUse advances lastEditAt
     const relTarget = path.join('..', 'multi-ws-b', 'rel.js');
-    const preRelB = runHook('agy-pre-tool.js', {
+    const preRelB = runHook('antigravity-tool-guard.js', {
       conversationId: convIsolated,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -1088,7 +1088,7 @@ try {
     });
     assert.strictEqual(preRelB.decision, 'allow', 'PreToolUse must allow relative path from cwd A into workspace B');
 
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: convIsolated,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -1097,7 +1097,7 @@ try {
     const stateAfterRelB = JSON.parse(fs.readFileSync(handoffIsolated, 'utf8'));
     assert.ok(stateAfterRelB.lastEditAt > 0, 'PostToolUse relative path into B must advance lastEditAt');
 
-    const stopAfterRelB = runHook('agy-stop.js', {
+    const stopAfterRelB = runHook('antigravity-stop-gate.js', {
       conversationId: convIsolated,
       workspacePaths: [multiA, multiB],
       cwd: multiA,
@@ -1115,7 +1115,7 @@ try {
     const retryHandoffFile = path.join(getSessionDir(retryWs, convRetry), 'handoff-state.json');
 
     // 1. File edit -> lastEditAt = T1
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: convRetry,
       workspacePaths: [retryWs],
       cwd: retryWs,
@@ -1126,7 +1126,7 @@ try {
     assert.ok(t1 > 0, 'Initial file edit must set lastEditAt = T1');
 
     // 2. Stop attempt 0 -> continue
-    const stop0 = runHook('agy-stop.js', {
+    const stop0 = runHook('antigravity-stop-gate.js', {
       conversationId: convRetry,
       workspacePaths: [retryWs],
       cwd: retryWs,
@@ -1137,7 +1137,7 @@ try {
     assert.strictEqual(stop0.decision, 'continue', 'Stop attempt 0 must continue on unverified edit');
 
     // 3. Agent runs npm test with unknown outcome (error: "", no exitCode) -> lastEditAt === T1, lastVerifyAt unset
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: convRetry,
       workspacePaths: [retryWs],
       cwd: retryWs,
@@ -1149,7 +1149,7 @@ try {
     assert.ok(!state2.lastVerifyAt, 'Unknown-outcome npm test must leave lastVerifyAt unset (P1-B)');
 
     // 4. Stop attempt 1 -> allow (bounded retry)
-    const stop1 = runHook('agy-stop.js', {
+    const stop1 = runHook('antigravity-stop-gate.js', {
       conversationId: convRetry,
       workspacePaths: [retryWs],
       cwd: retryWs,
@@ -1160,7 +1160,7 @@ try {
     assert.deepStrictEqual(stop1, { decision: 'allow' }, 'Stop attempt 1 after unknown-outcome npm test must allow');
 
     // 5. Agent retries npm test again (unknown outcome) -> lastEditAt === T1 -> Stop attempt 2 -> allow
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: convRetry,
       workspacePaths: [retryWs],
       cwd: retryWs,
@@ -1171,7 +1171,7 @@ try {
     assert.strictEqual(state3.lastEditAt, t1, 'Repeated unknown-outcome npm test must still NOT advance lastEditAt');
     assert.ok(!state3.lastVerifyAt, 'Repeated unknown-outcome npm test must still leave lastVerifyAt unset');
 
-    const stop2 = runHook('agy-stop.js', {
+    const stop2 = runHook('antigravity-stop-gate.js', {
       conversationId: convRetry,
       workspacePaths: [retryWs],
       cwd: retryWs,
@@ -1182,7 +1182,7 @@ try {
     assert.deepStrictEqual(stop2, { decision: 'allow' }, 'Stop attempt 2 after repeated unknown-outcome npm test must allow');
 
     // 6. Real new file edit -> lastEditAt > T1 -> Stop returns continue once again
-    runHook('agy-post-tool.js', {
+    runHook('antigravity-tool-record.js', {
       conversationId: convRetry,
       workspacePaths: [retryWs],
       cwd: retryWs,
@@ -1191,7 +1191,7 @@ try {
     const state4 = JSON.parse(fs.readFileSync(retryHandoffFile, 'utf8'));
     assert.ok(state4.lastEditAt > t1, 'Real new file edit must advance lastEditAt > T1');
 
-    const stopAfterNewEdit = runHook('agy-stop.js', {
+    const stopAfterNewEdit = runHook('antigravity-stop-gate.js', {
       conversationId: convRetry,
       workspacePaths: [retryWs],
       cwd: retryWs,

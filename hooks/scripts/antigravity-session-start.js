@@ -12,7 +12,7 @@ const {
   readJsonStdin,
   getAgySessionId,
   normalizeAgyStatePayload
-} = require('./lib/agy-adapter-core');
+} = require('./lib/antigravity-adapter-core');
 const { getWorkspaceRoot } = require('./lib/harness-state');
 
 async function main() {

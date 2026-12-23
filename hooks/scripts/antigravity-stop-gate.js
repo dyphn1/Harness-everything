@@ -23,7 +23,7 @@ const {
   readJsonStdin,
   getAgySessionId,
   normalizeAgyStatePayload
-} = require('./lib/agy-adapter-core');
+} = require('./lib/antigravity-adapter-core');
 const { getWorkspaceRoot, getSessionDir } = require('./lib/harness-state');
 const { workspaceFingerprint } = require('./lib/workflow-isolation');
 

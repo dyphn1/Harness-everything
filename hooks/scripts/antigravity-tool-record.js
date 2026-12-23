@@ -15,7 +15,7 @@ const {
   readJsonStdin,
   getAgySessionId,
   getAgyEffectiveCwd
-} = require('./lib/agy-adapter-core');
+} = require('./lib/antigravity-adapter-core');
 
 const FILE_MUTATION_TOOLS = new Set([
   'write_file',

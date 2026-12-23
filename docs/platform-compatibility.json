@@ -96,7 +96,7 @@
         "ask_decision": "Unknown",
         "permission_mode_matrix": "Unknown",
         "fallback": "hook-deny",
-        "notes": "agy-pre-tool.js returns {\"decision\":\"deny\",\"reason\":\"...\"} for canonical Action Gate blocks (verified live for run_command force-push on Antigravity 2.0 Desktop App 2.34.0 macOS) and filesystem boundary violations."
+        "notes": "antigravity-tool-guard.js returns {\"decision\":\"deny\",\"reason\":\"...\"} for canonical Action Gate blocks (verified live for run_command force-push on Antigravity 2.0 Desktop App 2.34.0 macOS) and filesystem boundary violations."
       },
       "other": {
         "ask_decision": "Unknown",

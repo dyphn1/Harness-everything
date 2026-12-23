@@ -9,8 +9,8 @@ const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const VERIFY = skillPath('harness-everything', 'scripts', 'verify-gate.js');
-const PACKAGED_POST_TOOL = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'agy-post-tool.js');
-const PACKAGED_STOP = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'agy-stop.js');
+const PACKAGED_POST_TOOL = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'antigravity-tool-record.js');
+const PACKAGED_STOP = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'antigravity-stop-gate.js');
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-516-win-'));
 const stateHome = path.join(temp, 'state-home');
@@ -295,7 +295,7 @@ try {
   // 4. Read-only PowerShell cmdlets & agy CLI read commands
   for (const cmd of [
     'Get-Command agy',
-    'Get-FileHash hooks/scripts/agy-stop.js',
+    'Get-FileHash hooks/scripts/antigravity-stop-gate.js',
     'Get-ChildItem | Select-Object Name',
     'Get-ChildItem | Sort-Object LastWriteTime | Format-Table Name',
     'agy --version',

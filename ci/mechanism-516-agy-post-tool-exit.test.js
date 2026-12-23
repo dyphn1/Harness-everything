@@ -6,11 +6,11 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const HOOK_REL = path.join('hooks', 'scripts', 'agy-post-tool.js');
-const PACKAGED_POST_TOOL_REL = path.join('plugins', 'harness-everything', 'hooks', 'scripts', 'agy-post-tool.js');
-const PACKAGED_STOP_REL = path.join('plugins', 'harness-everything', 'hooks', 'scripts', 'agy-stop.js');
+const HOOK_REL = path.join('hooks', 'scripts', 'antigravity-tool-record.js');
+const PACKAGED_POST_TOOL_REL = path.join('plugins', 'harness-everything', 'hooks', 'scripts', 'antigravity-tool-record.js');
+const PACKAGED_STOP_REL = path.join('plugins', 'harness-everything', 'hooks', 'scripts', 'antigravity-stop-gate.js');
 const { getSessionDir } = require(path.join('..', 'hooks', 'scripts', 'lib', 'harness-state'));
-const { mapAgyPayloadToStatePersist } = require(path.join('..', 'hooks', 'scripts', 'agy-post-tool'));
+const { mapAgyPayloadToStatePersist } = require(path.join('..', 'hooks', 'scripts', 'antigravity-tool-record'));
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-516-agy-post-tool-'));
 const tempStateHome = path.join(tempRoot, 'state-home');

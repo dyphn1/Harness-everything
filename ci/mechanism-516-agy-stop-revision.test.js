@@ -57,7 +57,7 @@ function makeWorkspace(name, withGit = true) {
 }
 
 function postTool(root, sessionId, toolCall, fields = {}) {
-  return run('agy-post-tool.js', {
+  return run('antigravity-tool-record.js', {
     conversationId: sessionId,
     workspacePaths: [root],
     toolCall,
@@ -91,7 +91,7 @@ function runUnknownCommand(root, sessionId, command = 'harness_unrecognized_comm
 }
 
 function stop(root, sessionId, extraEnv = {}) {
-  return run('agy-stop.js', {
+  return run('antigravity-stop-gate.js', {
     conversationId: sessionId,
     workspacePaths: [root],
     terminationReason: 'NO_TOOL_CALL'
