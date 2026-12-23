@@ -11,12 +11,12 @@
  * `plugins/harness-everything/` holds the package generated from the latest
  * release tag. This command brings that branch up to date:
  *
- *   node scripts/publish-host-plugin-dist.js [--repo <dir>] [--ref <rev>]
+ *   node scripts/host-plugin-publish.js [--repo <dir>] [--ref <rev>]
  *     [--tag <vX.Y.Z>] [--remote origin] [--branch host-plugin] [--push]
  *
  * It is idempotent: it resolves the latest `v*` tag reachable from --ref
  * (default HEAD), stages that tag's sources in a temporary worktree with the
- * tag's own scripts/stage-host-plugin.js, and commits only when the tree
+ * tag's own scripts/host-plugin-stage.js, and commits only when the tree
  * differs from the branch tip. It never moves the branch to an older version
  * and only fast-forwards (the new commit's parent is the current tip).
  * Without --push it builds the commit locally and prints it.
@@ -111,7 +111,7 @@ function writeDistributionExtras(tree, sourceRoot, tag, sha) {
   fs.writeFileSync(path.join(tree, 'README.md'), [
     '# Harness Everything host plugin (generated)',
     '',
-    `This branch is generated from release \`${tag}\` (\`${sha}\`) by \`scripts/publish-host-plugin-dist.js\`.`,
+    `This branch is generated from release \`${tag}\` (\`${sha}\`) by \`scripts/host-plugin-publish.js\`.`,
     'Do not edit it: change the canonical sources on `main` and release.',
     '',
     `The self-contained Codex/Antigravity package is in \`${PACKAGE_PATH}/\`. The marketplace on \`main\``,
@@ -140,8 +140,8 @@ function publish(options) {
   const tree = path.join(work, 'tree');
   try {
     git(repo, ['worktree', 'add', '--quiet', '--detach', worktree, sha]);
-    const stageScript = path.join(worktree, 'scripts', 'stage-host-plugin.js');
-    if (!fs.existsSync(stageScript)) throw new Error(`${tag} predates scripts/stage-host-plugin.js; publish a newer release`);
+    const stageScript = path.join(worktree, 'scripts', 'host-plugin-stage.js');
+    if (!fs.existsSync(stageScript)) throw new Error(`${tag} predates scripts/host-plugin-stage.js; publish a newer release`);
     fs.mkdirSync(path.join(tree, path.dirname(PACKAGE_PATH)), { recursive: true });
     const staged = spawnSync(process.execPath, [stageScript, path.join(tree, PACKAGE_PATH)], { encoding: 'utf8' });
     if (staged.status !== 0) throw new Error(`staging ${tag} failed: ${(staged.stderr || staged.stdout).trim()}`);
@@ -160,7 +160,7 @@ function publish(options) {
       GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME || BOT.name,
       GIT_COMMITTER_EMAIL: process.env.GIT_COMMITTER_EMAIL || BOT.email,
     };
-    const message = `chore(host-plugin): ${tag} [skip ci]\n\nGenerated from ${tag} (${sha}) by scripts/publish-host-plugin-dist.js.\n\nRelease-Tag: ${tag}\nSource-Commit: ${sha}\n`;
+    const message = `chore(host-plugin): ${tag} [skip ci]\n\nGenerated from ${tag} (${sha}) by scripts/host-plugin-publish.js.\n\nRelease-Tag: ${tag}\nSource-Commit: ${sha}\n`;
     const commit = git(repo, ['commit-tree', treeId, ...(tip ? ['-p', tip] : []), '-m', message], { env: identity }).out;
     const result = { ...summary, status: tip ? 'updated' : 'created', commit, tree: treeId };
     if (options.push) {

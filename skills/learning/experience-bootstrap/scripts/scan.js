@@ -9,7 +9,7 @@ const path = require('node:path');
 const { resolveSkillRoot } = require('./lib/skill-root');
 const { extractMemorySites } = require('./lib/memory-sites');
 
-const USAGE = 'usage: node scan.js --root <repo> [--out <dir>] [--no-memory] [--memory <path>]... [--instructions <path>]... [--tracker <file.json>]... [--source local-store --destination harness|project] [--hide-ledger] [--home <dir>] [--json]';
+const USAGE = 'usage: node scan.js --root <repo> [--out <dir>] [--no-memory] [--memory <path>]... [--instructions <path>]... [--tracker <file.json>]... [--source local-store --destination harness|project] [--hide-experiences] [--home <dir>] [--json]';
 const HASH = /^[0-9a-f]{40}$/i;
 const SOURCE_STATUSES = new Set(['used', 'missing', 'disabled', 'unverified', 'unavailable']);
 const GIT_MAX_BUFFER = 32 * 1024 * 1024;
@@ -29,12 +29,13 @@ function parseArgs(args) {
   const seen = new Set();
   const values = new Set(['--root', '--out', '--home', '--memory', '--instructions', '--tracker', '--source', '--destination']);
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === '--no-memory' || arg === '--hide-ledger' || arg === '--json') {
+    // --hide-ledger is the old name of --hide-experiences.
+    const arg = args[i] === '--hide-ledger' ? '--hide-experiences' : args[i];
+    if (arg === '--no-memory' || arg === '--hide-experiences' || arg === '--json') {
       if (seen.has(arg)) failure(`duplicate option: ${arg}`);
       seen.add(arg);
       if (arg === '--no-memory') options.noMemory = true;
-      if (arg === '--hide-ledger') options.hideLedger = true;
+      if (arg === '--hide-experiences') options.hideLedger = true;
       if (arg === '--json') options.json = true;
       continue;
     }

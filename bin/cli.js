@@ -209,7 +209,7 @@ function runDoctor() {
 }
 
 function runInstallVerification(verifyArgs) {
-  const script = path.resolve(__dirname, '..', 'scripts', 'verify-install.js');
+  const script = path.resolve(__dirname, '..', 'scripts', 'install-verify.js');
   if (!fs.existsSync(script)) {
     console.error('[Error] Install verification script not found.');
     process.exit(1);
@@ -219,7 +219,7 @@ function runInstallVerification(verifyArgs) {
 }
 
 function runCodexHooksCompat(compatArgs) {
-  const script = path.resolve(__dirname, '..', 'scripts', 'codex-hooks-compat.js');
+  const script = path.resolve(__dirname, '..', 'scripts', 'codex-hooks-manage.js');
   if (!fs.existsSync(script)) {
     console.error('[Error] Codex hooks compatibility script not found.');
     process.exit(1);

@@ -64,7 +64,7 @@ flowchart LR
     S["Canonical skills, hooks, runtime"] --> G["plugin:sync"]
     M["Tracked host manifests and hook registrations"] --> G
     G --> P["Local package (ignored by Git)"]
-    S --> T["scripts/stage-host-plugin.js"]
+    S --> T["scripts/host-plugin-stage.js"]
     M --> T
     T --> A["CI artifact + parity checks"]
     P --> N["npm tarball (release prepare runs plugin:sync)"]
@@ -78,7 +78,7 @@ The repository tracks only the host-specific manifests and hook registrations of
 To produce the same hook-capable Codex/Antigravity package without reading its generated files or modifying the checkout, choose a new output directory outside the source tree whose parent already exists.
 
 ```bash
-node scripts/stage-host-plugin.js /tmp/harness-host-plugin
+node scripts/host-plugin-stage.js /tmp/harness-host-plugin
 ```
 
 The consistency job compares the staged package against the tracked package (all relative paths and LF-normalized content) and runs a SessionStart hook from the standalone output. Staging and `npm run plugin:sync` accept only regular files and directories: a symlink or special entry in a copied input or in the generated tree stops the run with a diagnostic naming its path, and no partial package is left behind. The parity check reports such entries instead of skipping them, so a link back into the source checkout cannot ship while file lists and hashes still match. The Ubuntu leg uploads `harness-host-plugin.tar.gz` with the package root and dotfiles preserved. This is a CI artifact bound to the tested commit. At release, the prepare step runs `npm run plugin:sync` so the npm tarball carries the package, and the release job publishes the package generated from the new tag to the `host-plugin` branch.
@@ -91,8 +91,8 @@ The consistency job compares the staged package against the tracked package (all
 | Codex local and managed marketplace | `.agents/plugins/marketplace.json` on `main` is a `git-subdir` source: this repository, `ref: host-plugin`, `path: ./plugins/harness-everything` | The release job publishes the package generated from each release tag to `host-plugin`; the branch also carries a local marketplace for `--ref host-plugin` |
 | Antigravity | `scripts/plugin-sync.js` stages a fresh package from the canonical sources when run from a Git checkout, or uses the shipped package from the npm tarball | Completeness check before the atomic copy; fresh install and update parity tests |
 | npm | The tarball carries the canonical runtime and the generated package; `.npmignore` replaces `.gitignore` for npm | Release prepare runs `plugin:sync`; a test checks `.npmignore` equals `.gitignore` minus the generated block and that the tarball package equals a fresh staging |
-| Public OpenAI submission | `scripts/build-openai-submission.js` reads the package skills | Byte-identical bundle from a fresh staging |
-| Codex compatibility hooks | `scripts/codex-hooks-compat.js` copies a complete package (Codex cache, npm package or checkout) into the chosen Codex home | From a checkout, the untracked generated files count as released only if the checkout is clean and they equal a fresh staging; incomplete packages are refused |
+| Public OpenAI submission | `scripts/openai-submission-build.js` reads the package skills | Byte-identical bundle from a fresh staging |
+| Codex compatibility hooks | `scripts/codex-hooks-manage.js` copies a complete package (Codex cache, npm package or checkout) into the chosen Codex home | From a checkout, the untracked generated files count as released only if the checkout is clean and they equal a fresh staging; incomplete packages are refused |
 
 ### Baseline and migration evidence
 
@@ -134,7 +134,7 @@ Not covered: live `codex plugin` and `agy` CLI install and refresh, the managed 
 
 ### Distribution branch and tracked boundary (Phases 3 and 4)
 
-**Phase 3: consumers use the generated package.** `scripts/publish-host-plugin-dist.js` stages the latest `v*` release tag in a temporary worktree with that tag's own `scripts/stage-host-plugin.js` and commits the result to the `host-plugin` branch: `plugins/harness-everything/` (the package), `.agents/plugins/marketplace.json` (local source) and a README. It only fast-forwards, never moves the branch to an older version, and does nothing when the tree is unchanged, so the release job runs it after every `semantic-release` run and a rerun repairs a missed release. `ci/host-plugin-dist.test.js` checks bootstrap, dry run, idempotent rerun, fast-forward and the no-downgrade rule against a fixture repository and a bare remote. The Codex marketplace on `main` now points at that branch; Antigravity and the compatibility hooks use generated packages as described in the table above.
+**Phase 3: consumers use the generated package.** `scripts/host-plugin-publish.js` stages the latest `v*` release tag in a temporary worktree with that tag's own `scripts/host-plugin-stage.js` and commits the result to the `host-plugin` branch: `plugins/harness-everything/` (the package), `.agents/plugins/marketplace.json` (local source) and a README. It only fast-forwards, never moves the branch to an older version, and does nothing when the tree is unchanged, so the release job runs it after every `semantic-release` run and a rerun repairs a missed release. `ci/host-plugin-dist.test.js` checks bootstrap, dry run, idempotent rerun, fast-forward and the no-downgrade rule against a fixture repository and a bare remote. The Codex marketplace on `main` now points at that branch; Antigravity and the compatibility hooks use generated packages as described in the table above.
 
 **Phase 4: generated files are not tracked.** `.gitignore` keeps the generated package out of Git; `ci/host-distribution-tracked-boundary.test.js` (run by `npm run test:plugin:openai`) fails if any other path under `plugins/harness-everything/` is tracked, if the tracked files differ from what `plugin:sync` writes, if `.npmignore` drifts from `.gitignore`, or if a release asset could commit a generated path (`.releaserc.json` no longer lists the package `skills`, `hooks` or `rules`, and `*/**/SKILL.md` excludes the package). Every CI job that reads the package runs `npm run plugin:sync` first, and the consistency job still stages and uploads the complete package.
 

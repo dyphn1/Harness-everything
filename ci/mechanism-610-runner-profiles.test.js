@@ -81,7 +81,7 @@ test('Row 2: lint detects REPORT_SELF_WRITE for codex packets telling worker to 
       '',
     ].join('\n'));
 
-    const res1 = runNode(DISPATCH, ['lint', '--runner', 'codex', '--packet', writeFilePacket, '--json']);
+    const res1 = runNode(DISPATCH, ['lint', '--runner', 'codex', '--card', writeFilePacket, '--json']);
     assert.equal(res1.status, 1, res1.stderr || res1.stdout);
     const out1 = JSON.parse(res1.stdout);
     assert.equal(out1.ok, false);

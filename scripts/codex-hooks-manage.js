@@ -433,7 +433,7 @@ function releasedSourceFiles(sourcePluginRoot, allowUnreleasedSource) {
   const prefix = sourceRelative ? sourceRelative + '/' : '';
   const trackedFiles = new Set(listed.stdout.split('\0').filter(Boolean)
     .filter(file => file.startsWith(prefix)).map(file => file.slice(prefix.length)));
-  const generator = path.join(root, 'scripts', 'stage-host-plugin.js');
+  const generator = path.join(root, 'scripts', 'host-plugin-stage.js');
   if (sourceRelative === 'plugins/harness-everything' && fs.existsSync(generator) &&
       sourceFiles(sourcePluginRoot).some(file => !trackedFiles.has(file))) {
     return verifiedGeneratedSource(root, sourcePluginRoot, generator);

@@ -4,7 +4,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { stageClaudePlugin } = require('./stage-claude-plugin');
+const { stageClaudePlugin } = require('./claude-plugin-stage');
 
 const projectRoot = path.resolve(__dirname, '..');
 const staticTest = path.join(projectRoot, 'ci', 'mechanism-2z-claude-plugin-manifest.test.js');

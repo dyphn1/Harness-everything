@@ -168,7 +168,7 @@ try {
   const statusBefore = git(repo, ['status', '--porcelain']);
   assert.strictEqual(statusBefore, '', 'synthetic target starts clean');
 
-  const defaultResult = run(['--root', repo, '--hide-ledger', '--home', home], home);
+  const defaultResult = run(['--root', repo, '--hide-experiences', '--home', home], home);
   const defaultPayload = reportFrom(defaultResult);
   assert.strictEqual(defaultPayload.ok, true);
   const defaultJson = JSON.parse(fs.readFileSync(defaultPayload.reportJson, 'utf8'));
@@ -1447,7 +1447,7 @@ try {
   checkSite(fs.readFileSync(siteNoMemPresent.reportMd, 'utf8') === fs.readFileSync(siteNoMemAbsent.reportMd, 'utf8'),
     'siteRepo --no-memory Markdown stays byte-identical with verified memory present');
 
-  const ORACLE = path.join(ROOT, 'scripts', 'error-ledger-oracle.js');
+  const ORACLE = path.join(ROOT, 'scripts', 'experience-scan-check.js');
   const runOracle = reportPath => {
     const res = childProcess.spawnSync(process.execPath, [ORACLE, '--report', reportPath, '--ledger', siteLedgerDir, '--json'], {
       encoding: 'utf8',

@@ -30,7 +30,7 @@ The [Action identity registry](./nodes.yaml) is the only proposed source for the
 | `C6-detail` | Level 3 · C6 briefing walkthrough | [details/c6-packet-briefing.md](./details/c6-packet-briefing.md) | Walkthroughs and the report-write dependency |
 | `C6-template` | Template · packet briefing | [templates/packet-briefing.md](./templates/packet-briefing.md) | Copy per packet; every field filled or `N/A: <reason>` |
 | `C7-actions` | Level 2 · C7 write-set | [actions/c7-action-map.md](./actions/c7-action-map.md) | Did the slice stay inside its write-set |
-| `C7-detail` | Level 3 · C7 checker | [details/c7-write-set-check.md](./details/c7-write-set-check.md) | `scripts/check-packet-write-set.js`, run by the coordinator before accepting a slice |
+| `C7-detail` | Level 3 · C7 checker | [details/c7-write-set-check.md](./details/c7-write-set-check.md) | `scripts/card-write-set-check.js`, run by the coordinator before accepting a slice |
 | `C8-actions` | Level 2 · C8 single-run dispatch | [actions/c8-action-map.md](./actions/c8-action-map.md) | One coordinator-selected runner attempt and its outcomes |
 | `C8-detail` | Level 3 · C8 CLI contract | [details/c8-dispatch-cli.md](./details/c8-dispatch-cli.md) | Invocation, exit/JSON behavior, evidence limits, and the #466 boundary |
 

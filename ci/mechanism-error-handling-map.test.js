@@ -9,7 +9,7 @@ const { spawnSync } = require('node:child_process');
 const yaml = require('js-yaml');
 
 const ROOT = path.resolve(__dirname, '..');
-const CLI = path.join(ROOT, 'scripts', 'error-handling-map.js');
+const CLI = path.join(ROOT, 'scripts', 'error-map-update.js');
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'error-handling-map-'));
 const CANONICAL_MAP = path.join(ROOT, 'docs', 'error-handling', 'nodes.yaml');
 const CANONICAL_DIAGRAM = path.join(ROOT, 'docs', 'error-handling', 'README.md');

@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const CLI = path.join(ROOT, 'scripts', 'errors-local.js');
+const CLI = path.join(ROOT, 'scripts', 'experience-draft-manage.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
 const SOURCE_PATH = path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-draft-source.js');
 const PACKAGED_SOURCE_PATH = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'experience-draft-source.js');
@@ -93,9 +93,9 @@ function loadProvisionalSource() {
 
 console.log('mechanism-496-local-error-cli:');
 
-test('package.json registers errors:local script pointing to scripts/errors-local.js', () => {
+test('package.json registers experience:draft script pointing to scripts/experience-draft-manage.js', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(pkg.scripts['errors:local'], 'node scripts/errors-local.js');
+  assert.equal(pkg.scripts['experience:draft'], 'node scripts/experience-draft-manage.js');
 });
 
 test('CLI add valid provisional lesson via flags and list shows it', () => {

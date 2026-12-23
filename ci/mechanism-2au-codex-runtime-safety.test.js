@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const compat = require('../scripts/codex-hooks-compat');
+const compat = require('../scripts/codex-hooks-manage');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-323-'));
 let failures = 0;
 function test(name, run) {
@@ -76,7 +76,7 @@ try {
     assert.strictEqual(report.runtimes.previous.status, 'missing');
     assert.strictEqual(report.observationCapture.status, 'configured-unverified');
     assert.strictEqual(report.observationCapture.reason, 'previous-runtime-missing');
-    const cli = spawnSync(process.execPath, [path.resolve(__dirname, '../scripts/codex-hooks-compat.js'),
+    const cli = spawnSync(process.execPath, [path.resolve(__dirname, '../scripts/codex-hooks-manage.js'),
       'status', '--codex-home', codexHome], { encoding: 'utf8' });
     assert.strictEqual(cli.status, 1, 'CLI status must fail when the previous runtime is lost');
     const again = install();
@@ -131,7 +131,7 @@ try {
       }));
       Promise.all(runs).then(results => process.stdout.write(JSON.stringify(results)));
     `);
-    const compatPath = path.resolve(__dirname, '../scripts/codex-hooks-compat.js');
+    const compatPath = path.resolve(__dirname, '../scripts/codex-hooks-manage.js');
     const run = spawnSync(process.execPath, [driver, child, compatPath, codexHome, barrier, sources.B, sources.C],
       { encoding: 'utf8', timeout: 120000 });
     assert.strictEqual(run.status, 0, run.stderr);
@@ -253,7 +253,7 @@ try {
       }));
       Promise.all(runs).then(results => process.stdout.write(JSON.stringify(results)));
     `);
-    const compatPath = path.resolve(__dirname, '../scripts/codex-hooks-compat.js');
+    const compatPath = path.resolve(__dirname, '../scripts/codex-hooks-manage.js');
     const run = spawnSync(process.execPath,
       [driver, child, compatPath, codexHome, barrier, sources.A, sources.B, sources.C],
       { encoding: 'utf8', timeout: 180000 });
@@ -330,7 +330,7 @@ try {
   });
   test('CLI forwards explicit unreleased-source opt-in', () => {
     const codexHome = path.join(root, 'cli-home');
-    const script = path.resolve(__dirname, '../scripts/codex-hooks-compat.js');
+    const script = path.resolve(__dirname, '../scripts/codex-hooks-manage.js');
     const result = spawnSync(process.execPath, [script, 'install', '--codex-home', codexHome, '--allow-unreleased-source'], { encoding: 'utf8' });
     assert.strictEqual(result.status, 0, result.stderr);
   });

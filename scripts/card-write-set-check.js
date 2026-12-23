@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 
-const { comparePacketWriteSet } = require('../skills/workflow/harness-everything/scripts/providers/check-packet-write-set');
+const { comparePacketWriteSet } = require('../skills/workflow/harness-everything/scripts/providers/card-write-set-check');
 
-const USAGE = 'Usage: node scripts/check-packet-write-set.js --base <sha> [--head <rev>] --allow <path-or-glob>... [--allow-file <file>]';
+const USAGE = 'Usage: node scripts/card-write-set-check.js --base <sha> [--head <rev>] --allow <path-or-glob>... [--allow-file <file>]';
 
 class UsageError extends Error {}
 

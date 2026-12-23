@@ -1,6 +1,6 @@
 # Shared Naming Table
 
-> **Status:** Approved. The [rollout](naming-rollout-plan.md) has renamed the workflow values, four internal libraries, 25 skills, the agents, the capability levels, the hooks, the core scripts and the predictor; the repository scripts come next.
+> **Status:** Approved. The [rollout](naming-rollout-plan.md) has renamed the workflow values, four internal libraries, 25 skills, the agents, the capability levels, the hooks, the core scripts, the predictor and 17 repository scripts; the names that protected files use come next.
 
 V1 and V2 use the same names. This table lists each current name, its replacement and the reason. It extends the direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480).
 

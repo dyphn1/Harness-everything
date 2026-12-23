@@ -180,7 +180,7 @@ function parseArgs(argv) {
 
 function main(argv = process.argv.slice(2)) {
   const { checkOnly, validateOnly, version, base } = parseArgs(argv);
-  if (!version) throw new Error('Usage: sync-release-version.js [--check|--validate] <x.y.z> [--base <git-ref>]');
+  if (!version) throw new Error('Usage: release-version-sync.js [--check|--validate] <x.y.z> [--base <git-ref>]');
   if (validateOnly) {
     if (!isStableSemVer(version)) throw new Error(`Release version must be stable SemVer x.y.z: ${version}`);
     console.log(`Valid stable release version: ${version}`);

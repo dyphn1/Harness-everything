@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const CLI = path.join(ROOT, 'scripts', 'errors-local.js');
+const CLI = path.join(ROOT, 'scripts', 'experience-draft-manage.js');
 const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-store.js'));
 
 let failures = 0;

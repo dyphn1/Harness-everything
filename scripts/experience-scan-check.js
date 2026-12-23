@@ -7,7 +7,7 @@ const path = require('node:path');
 const yaml = require('js-yaml');
 const { normalizedProcessSites } = require('./lib/process-site-classifier');
 
-const USAGE = 'usage: node scripts/error-ledger-oracle.js --report <scan-report.json> --ledger <errors dir> [--labels <labels.json>] [--process-view] [--json] [--out <file>] [--platform <platform>]';
+const USAGE = 'usage: node scripts/experience-scan-check.js --report <scan-report.json> --ledger <errors dir> [--labels <labels.json>] [--process-view] [--json] [--out <file>] [--platform <platform>]';
 const METRIC_NOTE = 'Path overlap is a proxy and may link distinct lessons. Both recall rates are path-linked proxies: recall (all) = linked records / all records; recall (comparable) = linked records / comparable records.';
 const PROCESS_METRIC_NOTE = 'All process-view coverage rates are structural coverage proxies and may link distinct lessons. The conservative syntax-only site classifier is a proxy; unsupported or ambiguous site strings are treated as non-comparable for path overlap. Path-comparable coverage uses only path-comparable records as its denominator; overall coverage uses all records. Multi-record signature matches are disclosed as ambiguous and are not counted as resolved or as unique-link credit.';
 const SHA256_HEX = /^[0-9a-f]{64}$/i;

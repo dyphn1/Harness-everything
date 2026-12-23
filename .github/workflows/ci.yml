@@ -42,7 +42,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          scope="$(node scripts/ci-change-scope.js "$GITHUB_EVENT_NAME" "$PR_BASE_SHA" "$PR_HEAD_SHA")"
+          scope="$(node scripts/change-scope-classify.js "$GITHUB_EVENT_NAME" "$PR_BASE_SHA" "$PR_HEAD_SHA")"
           printf 'scope=%s\n' "$scope" >> "$GITHUB_OUTPUT"
 
   self-regression:
@@ -244,7 +244,7 @@ jobs:
       - name: Stage standalone host plugin artifact
         if: ${{ matrix.os == 'ubuntu-latest' }}
         run: |
-          node scripts/stage-host-plugin.js "$RUNNER_TEMP/harness-host-plugin"
+          node scripts/host-plugin-stage.js "$RUNNER_TEMP/harness-host-plugin"
           tar -czf "$RUNNER_TEMP/harness-host-plugin.tar.gz" -C "$RUNNER_TEMP/harness-host-plugin" .
       - name: Upload standalone host plugin artifact
         if: ${{ matrix.os == 'ubuntu-latest' }}

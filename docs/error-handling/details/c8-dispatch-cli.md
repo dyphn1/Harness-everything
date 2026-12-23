@@ -6,12 +6,12 @@ This detail implements the C8 action map for one coordinator-selected runner att
 
 ```sh
 npm run --silent dispatch -- --runner <codex|opencode|agy> --model <id> \
-  --packet <path> --worktree <git-root> --scratch <absolute-external-path> \
+  --card <path> --worktree <git-root> --scratch <absolute-external-path> \
   --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] \
   [--admission-policy <path>] [--dry-run] [--json]
 
 node scripts/worker-dispatch.js explain <codex|opencode|agy> [--json]
-node scripts/worker-dispatch.js lint --runner <codex|opencode|agy> --packet <path> [--json]
+node scripts/worker-dispatch.js lint --runner <codex|opencode|agy> --card <path> [--json]
 ```
 
 `node scripts/worker-dispatch.js` accepts the same options. `--help` prints this short synopsis. The coordinator supplies every value; packet and report paths may be relative to the worktree or absolute (for `agy`, both must resolve inside `--worktree` so the prompt passes cwd-relative worker paths only). The worktree must be an existing Git root. Scratch must be absolute and outside every Git repository/worktree. A pre-existing report path is rejected as invalid input.
@@ -20,7 +20,7 @@ node scripts/worker-dispatch.js lint --runner <codex|opencode|agy> --packet <pat
 | --- | --- |
 | `--runner` | Required explicit selection: `codex`, `opencode`, or `agy`. |
 | `--model` | Required model id for that runner. |
-| `--packet` | Required existing packet file, resolved from the worktree when relative (must resolve inside `--worktree` for `agy`). |
+| `--card` | Required existing packet file, resolved from the worktree when relative (must resolve inside `--worktree` for `agy`). |
 | `--worktree` | Required existing Git repository or worktree root; child cwd. |
 | `--scratch` | Required absolute path outside all Git repository/worktree roots; child `TMPDIR` (in managed mode: the external root of per-attempt directories, see [Managed scratch](#managed-scratch-and-lifecycle-466-d-scratch)). |
 | `--report` | Required fresh report path, resolved from the worktree when relative (must resolve inside `--worktree` for `agy`). |
@@ -93,7 +93,7 @@ agy -p "<prompt>" --model <id> --mode accept-edits --sandbox \
   --settings '{"permissions":{"allow":["command(*)","read_file(*)"]}}' --print-timeout <N>s
 ```
 
-- **Cwd-relative worker paths:** `--packet` and `--report` must resolve inside `--worktree` (otherwise `10 INVALID_INPUT`), and the execution prompt points only at cwd-relative paths (`<packet-rel>`, `<report-rel>`).
+- **Cwd-relative worker paths:** `--card` and `--report` must resolve inside `--worktree` (otherwise `10 INVALID_INPUT`), and the execution prompt points only at cwd-relative paths (`<packet-rel>`, `<report-rel>`).
 - **Readiness:** runs the same pinned argv with `Reply with the single word READY` and `--print-timeout 120s`; accepts `READY` or `READY.` after dropping an optional trailing Harness host label. A failed readiness check starts no execution.
 - **Sandbox configuration:** `--sandbox` is recorded as requested configuration (`sandbox: "requested"` in JSON). No isolation is claimed; scope any isolation claim to separately executed evidence.
 - **Gate profile:** `runnerProfile('agy')` returns `{ sandboxed: true }` conservatively because `agy` requests `--sandbox` and is not treated as an unsandboxed loopback-capable profile. Assigning `verify:all` or `verify:all --fast` to the worker returns `18 GATE_REFUSED` ("assign it to the coordinator").
@@ -190,7 +190,7 @@ Admission bounds concurrency; a provider can still return quota exhaustion at co
 `scripts/runner-profiles.json` (`schemaVersion: 1`) is the single data source for per-runner limits and CLI facts (`codex`, `opencode`, `agy`): argv templates and settings, `sandboxed`, `network`, `writableRoots`, `cannotWrite`, `reportMode`, `pathRules`, `quotaShapes`, `concurrency`, and `notes`. `scripts/worker-dispatch.js` reads runner membership, sandbox state, `agy` settings, and quota recognizers from this file.
 
 - **`node scripts/worker-dispatch.js explain <runner> [--json]`:** prints the runner's profile (human text by default, JSON with `--json`; exits `0` on success, `2` on bad input).
-- **`node scripts/worker-dispatch.js lint --runner <r> --packet <path> [--json]`:** checks a packet against the runner profile before dispatch and lists all findings at once (exits `0` clean, `1` findings, `2` bad input).
+- **`node scripts/worker-dispatch.js lint --runner <r> --card <path> [--json]`:** checks a packet against the runner profile before dispatch and lists all findings at once (exits `0` clean, `1` findings, `2` bad input).
 
 | Rule code | Applies when | Checks |
 | --- | --- | --- |

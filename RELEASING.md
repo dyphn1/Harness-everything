@@ -37,12 +37,12 @@ A push to `main` runs the full reusable CI gate and then semantic-release. A man
 3. Analyze Conventional Commits since the latest stable release.
 4. Exit without publishing when there is no releasable commit.
 5. Calculate the next stable SemVer.
-6. Run `scripts/sync-release-version.js` to synchronize package, Claude, OpenAI/Codex, OpenCode, lockfile, and changed canonical skill version fields.
+6. Run `scripts/release-version-sync.js` to synchronize package, Claude, OpenAI/Codex, OpenCode, lockfile, and changed canonical skill version fields.
 7. Regenerate and verify plugin packages, then generate and validate the release-only `sbom.cdx.json` CycloneDX 1.7 file.
 8. Update `CHANGELOG.md` and create `chore(release): X.Y.Z [skip ci]`.
 9. Create tag `vX.Y.Z`, publish npm with provenance (including the generated SBOM), create the GitHub Release with the SBOM attached, and retain the same file as an Actions artifact.
 
-The reusable CI gate also generates and uploads a self-contained host plugin at the tested commit, using `scripts/stage-host-plugin.js`. The [distribution migration evidence](docs/openai-plugin.md#generated-host-distribution-706) records its parity checks. After `semantic-release`, the release job runs `scripts/publish-host-plugin-dist.js --push`, which publishes the package generated from the new tag to the `host-plugin` branch that the Codex marketplace installs from; it is a no-op without a new release, and rerunning the job repairs a missed publication. The release commit carries only versioned manifests and canonical `SKILL.md` files, never the generated package.
+The reusable CI gate also generates and uploads a self-contained host plugin at the tested commit, using `scripts/host-plugin-stage.js`. The [distribution migration evidence](docs/openai-plugin.md#generated-host-distribution-706) records its parity checks. After `semantic-release`, the release job runs `scripts/host-plugin-publish.js --push`, which publishes the package generated from the new tag to the `host-plugin` branch that the Codex marketplace installs from; it is a no-op without a new release, and rerunning the job repairs a missed publication. The release commit carries only versioned manifests and canonical `SKILL.md` files, never the generated package.
 
 The SBOM is generated from the release `package.json`/`package-lock.json` as CycloneDX 1.7, the current 1.x format, to satisfy consumers and regulatory baselines requiring CycloneDX 1.6 or later. It is intentionally not committed to Git. The release publishes `sbom.cdx.json` in the npm tarball and as a GitHub Release asset, while the workflow also retains it as an Actions artifact.
 
@@ -68,9 +68,9 @@ Unchanged skills keep the version of the release in which they last changed. Thi
 The release workflow passes the previous stable tag explicitly:
 
 ```bash
-node scripts/sync-release-version.js 1.2.3 --base v1.2.2
-node scripts/sync-release-version.js --check 1.2.3 --base v1.2.2
-node scripts/sync-release-version.js --validate 1.2.3
+node scripts/release-version-sync.js 1.2.3 --base v1.2.2
+node scripts/release-version-sync.js --check 1.2.3 --base v1.2.2
+node scripts/release-version-sync.js --validate 1.2.3
 ```
 
 Prerelease/build suffixes such as `1.2.3-beta` or `1.2.3+meta` are rejected.

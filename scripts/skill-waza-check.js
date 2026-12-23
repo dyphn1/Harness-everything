@@ -335,7 +335,7 @@ function main() {
     process.exit(2);
   }
   if (args.help) {
-    console.log('Usage: node scripts/waza-harness-check.js [--root <repo>] [--waza <binary>] [--format text|json]');
+    console.log('Usage: node scripts/skill-waza-check.js [--root <repo>] [--waza <binary>] [--format text|json]');
     process.exit(0);
   }
 

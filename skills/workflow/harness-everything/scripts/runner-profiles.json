@@ -162,7 +162,7 @@
       },
       "pathRules": {
         "relativeOnly": true,
-        "summary": "relative paths only; absolute paths get rewritten (E-0031), and --packet/--report must resolve inside --worktree"
+        "summary": "relative paths only; absolute paths get rewritten (E-0031), and --card/--report must resolve inside --worktree"
       },
       "quotaShapes": {
         "exitCode": 3,

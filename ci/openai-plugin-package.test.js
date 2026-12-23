@@ -73,7 +73,7 @@ function assertTreesEqual(source, packaged, name) {
 const stageFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-host-plugin-stage-'));
 try {
   const staged = path.join(stageFixture, 'plugin');
-  const stageArgs = [path.join(ROOT, 'scripts', 'stage-host-plugin.js'), staged];
+  const stageArgs = [path.join(ROOT, 'scripts', 'host-plugin-stage.js'), staged];
   const result = spawnSync(process.execPath, stageArgs, { encoding: 'utf8' });
   assert.strictEqual(result.status, 0, result.stderr);
   assertTreesEqual(PLUGIN, staged, 'standalone generated host plugin');
@@ -122,7 +122,7 @@ try {
     const source = path.join(linkFixture, 'source');
     const STAGE_INPUTS = [
       'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/installer.js',
-      'scripts/stage-host-plugin.js', 'scripts/sync-openai-plugin.js', 'contract-integrity',
+      'scripts/host-plugin-stage.js', 'scripts/sync-openai-plugin.js', 'contract-integrity',
       '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', 'plugins/harness-everything',
     ];
     for (const input of STAGE_INPUTS) {
@@ -135,7 +135,7 @@ try {
     fs.symlinkSync(ordinary, path.join(source, 'hooks', 'scripts', 'alias.js'), 'file');
 
     const output = path.join(linkFixture, 'out');
-    const staged = spawnSync(process.execPath, [path.join(source, 'scripts', 'stage-host-plugin.js'), output], { encoding: 'utf8' });
+    const staged = spawnSync(process.execPath, [path.join(source, 'scripts', 'host-plugin-stage.js'), output], { encoding: 'utf8' });
     assert.notStrictEqual(staged.status, 0, 'staging must fail when a copied input contains a symlink');
     assert.match(staged.stderr, /Unsupported symlink in distribution tree: hooks\/scripts\/alias\.js/,
       `staging diagnostic must name the symlink path; got: ${staged.stderr}`);
@@ -281,12 +281,12 @@ assert.strictEqual(marketplace.interface?.displayName, 'Harness Everything');
 const marketEntry = marketplace.plugins.find(plugin => plugin.name === 'harness-everything');
 assert.ok(marketEntry, 'repo marketplace must expose harness-everything');
 // #706 Phase 3: Codex installs the generated package from the distribution
-// branch that scripts/publish-host-plugin-dist.js keeps at the latest release.
+// branch that scripts/host-plugin-publish.js keeps at the latest release.
 assert.deepStrictEqual(marketEntry.source, {
   source: 'git-subdir',
   url: `${PLUGIN_MANIFEST.repository}.git`,
   path: './plugins/harness-everything',
-  ref: require('../scripts/publish-host-plugin-dist').DEFAULTS.branch,
+  ref: require('../scripts/host-plugin-publish').DEFAULTS.branch,
 }, 'marketplace must install the generated package from the host-plugin distribution branch');
 assert.strictEqual(marketEntry.policy?.installation, 'AVAILABLE');
 assert.strictEqual(marketEntry.policy?.authentication, 'ON_INSTALL');

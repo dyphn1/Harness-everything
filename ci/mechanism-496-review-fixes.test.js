@@ -8,7 +8,7 @@ const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const CLI = path.join(ROOT, 'scripts', 'errors-local.js');
+const CLI = path.join(ROOT, 'scripts', 'experience-draft-manage.js');
 const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-store.js'));
 const { createProvisionalSource } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-draft-source.js'));
 const { matchLedgerLessons } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-match.js'));

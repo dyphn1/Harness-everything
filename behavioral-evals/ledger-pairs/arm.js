@@ -245,7 +245,7 @@ async function runArm(args) {
   if (args.dryRun) return { out, manifest };
 
   if (args.runner === 'codex') {
-    const install = await runProcess({ command: process.execPath, args: [path.join(REPO, 'scripts/codex-hooks-compat.js'), 'install', '--codex-home', env.CODEX_HOME, '--allow-unreleased-source'], cwd: REPO }, env, 60000, path.join(out, 'hook-install.log'));
+    const install = await runProcess({ command: process.execPath, args: [path.join(REPO, 'scripts/codex-hooks-manage.js'), 'install', '--codex-home', env.CODEX_HOME, '--allow-unreleased-source'], cwd: REPO }, env, 60000, path.join(out, 'hook-install.log'));
     if (install.code !== 0) throw new Error(`isolated Codex hook install failed; see ${path.join(out, 'hook-install.log')}`);
     installCodexCarrierProbe(env, out, args.arm);
   }

@@ -23,9 +23,9 @@ class UsageError extends Error {
 function usageText() {
   return [
     'Usage:',
-    '  node scripts/errors-local.js add (--match-json <json> | --executable <id> --subcommand <id> [--diagnostic <id>...]) --lesson <text> [--cue <text>] [--issue <https-url>] [--destination harness|project|unknown] [--signature <id>] [--promotion-id <E-xxxx>] [--json]',
-    '  node scripts/errors-local.js list [--kind occurrence|provisional-lesson] [--destination harness|project|unknown] [--signature <id>] [--limit <n>] [--json]',
-    '  node scripts/errors-local.js export [--kind occurrence|provisional-lesson] [--destination harness|project|unknown] [--signature <id>] [--limit <n>]',
+    '  node scripts/experience-draft-manage.js add (--match-json <json> | --executable <id> --subcommand <id> [--diagnostic <id>...]) --lesson <text> [--cue <text>] [--issue <https-url>] [--destination harness|project|unknown] [--signature <id>] [--promotion-id <E-xxxx>] [--json]',
+    '  node scripts/experience-draft-manage.js list [--kind occurrence|provisional-lesson] [--destination harness|project|unknown] [--signature <id>] [--limit <n>] [--json]',
+    '  node scripts/experience-draft-manage.js export [--kind occurrence|provisional-lesson] [--destination harness|project|unknown] [--signature <id>] [--limit <n>]',
   ].join('\n');
 }
 

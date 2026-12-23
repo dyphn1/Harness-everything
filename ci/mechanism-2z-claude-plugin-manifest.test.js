@@ -141,7 +141,7 @@ assert.throws(
 
 // Ensure the optional staging helper can produce a plugin-only tree for host validation
 // without a marketplace file masking per-plugin manifest problems.
-const { stageClaudePlugin } = require('../scripts/stage-claude-plugin');
+const { stageClaudePlugin } = require('../scripts/claude-plugin-stage');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-claude-plugin-'));
 const stagedRoot = path.join(tempRoot, 'plugin');
 try {

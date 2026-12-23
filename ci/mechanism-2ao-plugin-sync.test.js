@@ -14,7 +14,7 @@ const {
 } = require('../scripts/plugin-sync');
 
 const ROOT = path.resolve(__dirname, '..');
-const codexHooksCompat = require('../scripts/codex-hooks-compat');
+const codexHooksCompat = require('../scripts/codex-hooks-manage');
 // A fake host runner does not mock the compatibility installer's filesystem
 // writes. Fail closed if any case forgets to pass its explicit temporary home.
 const realInstall = codexHooksCompat.install;

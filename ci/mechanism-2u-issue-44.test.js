@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
-const { isStableSemVer } = require('../scripts/sync-release-version');
+const { isStableSemVer } = require('../scripts/release-version-sync');
 const { getSkillInventory } = require('../scripts/lib/skills');
 
 console.log('\n[2u] Issue #44 release metadata regression checks...');

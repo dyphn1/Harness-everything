@@ -7,7 +7,7 @@ The checker selects the target repository with `git rev-parse --show-toplevel` f
 ## Command
 
 ```sh
-node scripts/check-packet-write-set.js --base BASE_SHA [--head HEAD_REV] --allow PATH_OR_GLOB... [--allow-file FILE]
+node scripts/card-write-set-check.js --base BASE_SHA [--head HEAD_REV] --allow PATH_OR_GLOB... [--allow-file FILE]
 ```
 
 | Option | Contract |

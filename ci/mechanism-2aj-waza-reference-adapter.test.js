@@ -13,7 +13,7 @@ const {
   normalizeSkillReport,
   normalizeReport,
   runCanonicalWazaChecks,
-} = require('../scripts/waza-harness-check');
+} = require('../scripts/skill-waza-check');
 
 let passed = 0;
 function check(value, message) {

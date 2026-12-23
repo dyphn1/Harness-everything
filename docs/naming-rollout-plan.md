@@ -1,6 +1,6 @@
 # Naming Rollout Plan
 
-> **Status:** Approved; batches 0 to 6 are implemented. Internal library names, workflow values, skills, agents, capability levels, hooks, core scripts and the predictor have changed; `to-spec`, `self-evolve` and `multi-agent-workspace` follow in batch 8. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
+> **Status:** Approved; batches 0 to 7 are implemented. Internal library names, workflow values, skills, agents, capability levels, hooks, core scripts, the predictor and 17 repository scripts have changed; `to-spec`, `self-evolve`, `multi-agent-workspace`, `installer.js`, `sync-openai-plugin.js` and `affected-suites.js` follow in batch 8 with the protected files that name them. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
 
 ## 1. Goal
 

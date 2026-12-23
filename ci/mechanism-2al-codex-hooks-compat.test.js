@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const compat = require('../scripts/codex-hooks-compat');
+const compat = require('../scripts/codex-hooks-manage');
 
 let failed = 0;
 function check(condition, message, detail = '') {

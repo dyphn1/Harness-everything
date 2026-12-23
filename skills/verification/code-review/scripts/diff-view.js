@@ -32,7 +32,7 @@ class DiffViewError extends Error {
   }
 }
 
-// Same plumbing style as scripts/providers/check-packet-write-set.js: argv only,
+// Same plumbing style as scripts/providers/card-write-set-check.js: argv only,
 // no shell, GIT_* from the caller's environment removed so hooks cannot redirect it.
 function git(args, cwd) {
   const env = Object.fromEntries(

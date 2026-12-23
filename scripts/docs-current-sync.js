@@ -3,7 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { collectContract, renderContractMarkdown } = require('./repository-contract');
+const { collectContract, renderContractMarkdown } = require('./repo-contract-sync');
 
 const ROOT = path.resolve(__dirname, '..');
 const output = path.join(ROOT, 'docs', 'repository-contract.md');
