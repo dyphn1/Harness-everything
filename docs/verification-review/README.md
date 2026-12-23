@@ -16,7 +16,7 @@ Each role checks what it can see. A worker runs the tests for its own change; th
 
 - Evidence has layers: package, mechanism, live host and behavior. A pass in one layer says nothing about the next.
 - A review finding names the rule it violates and gives a witness.
-- One person working alone may accept their own work on objective evidence, and must say that no independent review took place ([#439](https://github.com/dyphn1/Harness-everything/issues/439)). Work shared between agents, and a workflow that asks for a cold verifier, still need an independent review.
+- One person working alone may accept their own work on objective evidence only where the contract allows it and no independent review is available, and must say so. Missing mandatory evidence stays unresolved ([#439](https://github.com/dyphn1/Harness-everything/issues/439)). Work shared between agents, and a workflow that asks for a cold verifier, still need an independent review.
 
 ## Known limits
 

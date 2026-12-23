@@ -9,7 +9,7 @@ Any change in what an agent receives should be released, whatever the commit is 
 ```mermaid
 flowchart LR
   C["Change"] --> L["Local gates"] --> P["Pull request"]
-  P --> CI["CI on Ubuntu, Windows and macOS<br/>plus a Node 22 floor"] --> M["Merge"] --> R["Automatic release"]
+  P --> CI["CI on Ubuntu, Windows and macOS<br/>plus a Node 22 floor"] --> M["Merge"] --> R["Automatic release,<br/>if a commit type calls for one"]
 ```
 
 | Document | Read it for |

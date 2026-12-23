@@ -11,7 +11,7 @@ flowchart LR
   E["Error that cost<br/>a fix round"] --> G["Error ledger"]
   O["Local occurrences and<br/>lessons from an older project"] --> A{"Owner approves?"}
   A -->|yes| G
-  G --> S["Full ledger at the start<br/>of a managed Codex dispatch"]
+  G --> S["Full ledger at the start<br/>of a managed Codex dispatch,<br/>if the repository has one"]
   G --> P["Short lesson at the<br/>matching action or failure"]
   S & P --> N["Next attempt"] --> T["Lesson retires when its cause is gone"]
 ```
@@ -29,7 +29,7 @@ An agent may record a failure at once, without asking. Lessons gathered from loc
 
 ## Known limits
 
-- Only managed Codex dispatches receive the full ledger at the start. General sessions and other runners do not.
+- Only managed Codex dispatches receive the full ledger at the start, and only in a repository that has one. General sessions and other runners do not.
 - Only 2 of 51 records can fire at an action (`E-0003`, `E-0034`); the others have no `match` block.
 - `experience-review` keeps lessons from recovered failures. It does not yet review decisions that went well.
 

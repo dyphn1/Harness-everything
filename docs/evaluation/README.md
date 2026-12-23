@@ -8,7 +8,8 @@ A monthly comparison cannot say **why** something changed, because models and ta
 
 | Question | Evidence | Where |
 | --- | --- | --- |
-| Does a mechanism fire? | Mechanism test or preserved host session | [VERIFICATION.md](../../VERIFICATION.md) |
+| Does a mechanism keep its contract? | Mechanism test | [VERIFICATION.md](../../VERIFICATION.md) |
+| Did a real host load and run it? | Preserved host session | [platform-capabilities.md](../hosts/platform-capabilities.md) |
 | Did it cause better behavior? | Paired runs, with and without it | [BENCHMARK_SOP.md](../../BENCHMARK_SOP.md) |
 | What was measured so far? | Recorded results | [benchmarks/README.md](../../benchmarks/README.md) |
 | Does a behavior still hold? | Behavior cases run on demand | `behavioral-evals/` |

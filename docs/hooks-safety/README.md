@@ -2,7 +2,7 @@
 
 Entry files speak at the start of a session. A hook speaks later, next to the action it concerns, in a few words. The two complement each other.
 
-People are asked only when an action is **irreversible or security-sensitive**. Everything else is a reminder. A stateless model cannot track how often something has happened, and a counter cannot tell whether a problem is solved, so counting is not used to stop work.
+People are asked only when an action is **irreversible or security-sensitive**. Everything else is a reminder, with one exception: on Codex and Antigravity, the Stop step can keep a turn open to ask for missing evidence. That continuation is bounded. A stateless model cannot track how often something has happened, and a counter cannot tell whether a problem is solved, so counting is not used to stop work.
 
 ## How it works today
 

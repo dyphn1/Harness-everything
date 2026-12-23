@@ -12,7 +12,7 @@ The decision to keep, replace or remove a skill weighs several models together. 
 | [usage-console.md](usage-console.md) | Tokens, cost and skill use across agents and machines |
 | [usage-console-ui.md](usage-console-ui.md) | The offline dashboard and its data |
 
-`npm run usage:console` opens the local console. `npm run usage:browser` also opens a pinned release of AgentsView to browse sessions.
+`npm run usage:console` starts the local console. `npm run usage:browser` opens it in a browser and tries to start a pinned release of AgentsView for browsing sessions; the console still works without it.
 
 Telemetry stays on the machine and stores no prompts, code or paths.
 
