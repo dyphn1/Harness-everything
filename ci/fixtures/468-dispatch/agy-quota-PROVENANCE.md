@@ -6,8 +6,8 @@ and reset duration are redacted; the advice text is retained as captured.
 
 | Fixture | Source | Live-backed part | Fixture part |
 | --- | --- | --- | --- |
-| `agy-quota-direct-third-party.stderr` | `.w/capture/direct.sanitized.stderr` | Fresh readiness-equivalent call, quota already exhausted before start: **normal exit 3**, no signal, stdout 0 bytes, exactly these two stderr lines, no report created (2026-11-26 22:52). | Managed readiness wrapper in `ci/mechanism-468-dispatch-cli.test.js`. |
-| `agy-quota-direct-individual.stderr` | `.w/capture/direct-gemini.sanitized.stderr` | Direct `gemini-4-neon-medium` call, individual pool exhausted: **normal exit 3**, no signal, stdout 0 bytes, exactly these two stderr lines, no report (2026-11-26 23:4x). | C8 execution wrapper in `ci/mechanism-468-dispatch-cli.test.js`. |
+| `agy-quota-direct-third-party.stderr` | `.w/capture/direct.sanitized.stderr` | Fresh readiness-equivalent call, quota already exhausted before start: **normal exit 3**, no signal, stdout 0 bytes, exactly these two stderr lines, no report created (2026-11-26 22:52). | Managed readiness wrapper in `ci/team-worker-dispatch-behavior.test.js`. |
+| `agy-quota-direct-individual.stderr` | `.w/capture/direct-gemini.sanitized.stderr` | Direct `gemini-4-neon-medium` call, individual pool exhausted: **normal exit 3**, no signal, stdout 0 bytes, exactly these two stderr lines, no report (2026-11-26 23:4x). | C8 execution wrapper in `ci/team-worker-dispatch-behavior.test.js`. |
 | `agy-quota-exec-individual.log` | `.w/capture/exec-individual.sanitized.log` | Managed C8 execution log framing from PR #547 code, `gemini-4-neon-medium`, individual pool: the retained result was **15 RUN_FAILED** (nonzero exit, stderr, no report). | The child exit status is **not** carried by the log. The execution fixture uses this live stderr shape plus a **fixture exit status of 3**. |
 | `agy-quota-exec-individual-truncated.stderr` | 2026-12-04 #544 witness comment (the retained attempt directory is not present in this worktree) | The comment records the exact stderr error line, `90h2m2s` reset duration, literal truncation suffix, and an abbreviated `AGY_ERROR` envelope ending in `...`; it records **15 RUN_FAILED**, but not the child exit status, stdout, signal, or full JSON. | Derived execution fixture with **fixture exit status 3**, no signal, empty stdout, and no report. The `AGY_ERROR` JSON is reconstructed from the abbreviated witness plus the existing valid Individual envelope shape: `short_error` carries the observed reset text; `status`, numeric `error_code`, `code_kind`, and `retryable` retain the existing discriminator values/types; `error_id` is redacted. |
 
@@ -25,7 +25,7 @@ accept-edits`) on 2026-12-06, recorded in the #544 comment of that day. Only
 | stderr | Live: exactly these two lines |
 | Report | Live: none created; quota ran out mid-run after the task's own design file was written |
 | stdout | Live run had 283 bytes of progress lines. Their text was not retained, so the test uses a short stand-in progress text |
-| Managed C8 wrapper | Fixture: the same live pair replayed through managed execution in `ci/mechanism-468-dispatch-cli.test.js` |
+| Managed C8 wrapper | Fixture: the same live pair replayed through managed execution in `ci/team-worker-dispatch-behavior.test.js` |
 
 This makes the suffixed pair with a normal exit 3 live-backed for the
 Third-party pool. The Individual suffixed fixture above stays derived.

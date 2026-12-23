@@ -5,7 +5,7 @@ Implementation: `hooks/scripts/observation-record.js`,
 `hooks/scripts/lib/observations.js`, `scripts/observation-export.js`, `scripts/codex-observation-import.js`,
 `scripts/observation-store-import.js` and
 `scripts/observation-review.js`; tests in
-`ci/mechanism-34-observations.test.js` and `ci/mechanism-397-cycle-import.test.js`. Issue
+`ci/predictor-observations-behavior.test.js` and `ci/predictor-cycle-import-behavior.test.js`. Issue
 [#233](https://github.com/dyphn1/Harness-everything/issues/233).
 
 ## Why

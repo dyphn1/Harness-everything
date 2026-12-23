@@ -123,7 +123,7 @@ The repository implements the real OpenCode plugin API and has deterministic mec
 npm run test:mechanism
 ```
 
-and inspect the OpenCode-specific mechanism suites (`ci/mechanism-2n-opencode-plugin.test.js` for hook behavior, `ci/mechanism-30-opencode-plugin-loadability.test.js` for install-filename loadability).
+and inspect the OpenCode-specific mechanism suites (`ci/hosts-opencode-plugin-behavior.test.js` for hook behavior, `ci/hosts-opencode-plugin-load-packaging.test.js` for install-filename loadability).
 
 **Historical evidence boundary:** deterministic mechanism coverage and partial live-host evidence for project-scope `.js` loading and edit/verification state on OpenCode 1.18.31 (macOS) are retained in [the evidence archive](benchmarks/results/live-host/opencode-2026-09-16/README.md). Its snapshot predates #190, is post-reset, and records the old hard-lock only as an interactive observation with no retained blocked-tool trace; reflection was operator-seeded, then agent-rewritten. The former third-failure reflection boundary and hard-lock path are retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394). The archive does not establish current host behavior or behavioral effectiveness. `.mjs` auto-discovery was reported broken on that host version (issue #127). Global scope, npm-package installation, and other host versions remain unverified.
 

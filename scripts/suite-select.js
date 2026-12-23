@@ -1,18 +1,18 @@
 'use strict';
 
 const HELPER_SUITES = Object.freeze([
-  'ci/mechanism-590-skill-root.test.js',
-  'ci/mechanism-590-skill-location.test.js',
-  'ci/mechanism-codex-prompt-pass-through.test.js',
+  'ci/skills-root-packaging.test.js',
+  'ci/skills-binding-resolver-packaging.test.js',
+  'ci/hosts-codex-prompt-pass-behavior.test.js',
 ]);
 
 const RESOLVER_SUITES = Object.freeze([
   ...HELPER_SUITES,
   'ci/workflow-plan-consumers.test.js',
-  'ci/mechanism-2an-workflow-replay.test.js',
-  'ci/mechanism-590-bindings.test.js',
-  'ci/mechanism-590-bundled-binding.test.js',
-  'ci/mechanism-590-upgrade-identity.test.js',
+  'ci/routing-workflow-replay-packaging.test.js',
+  'ci/team-binding-layout-packaging.test.js',
+  'ci/routing-bundled-binding-packaging.test.js',
+  'ci/routing-binding-upgrade-behavior.test.js',
 ]);
 
 const AFFECTED_SUITE_MAP = Object.freeze({

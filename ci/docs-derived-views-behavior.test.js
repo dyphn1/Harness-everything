@@ -835,7 +835,7 @@ if (process.argv.includes('--mutation-probes')) {
 
 // =====================================================================================================================
 // Appended block (packet T2-C #553) — surviving CLI --derived-view controls moved from
-// ci/mechanism-e1-derived-regenerate.test.js (wholeSeamFixture plain/derived comparison, matching
+// ci/docs-derived-regenerate-behavior.test.js (wholeSeamFixture plain/derived comparison, matching
 // digests/coverage + plain-check firebreak, stale no-overwrite, unsupported no-arbitrary-execution)
 // on both source and packaged legs.
 // =====================================================================================================================

@@ -2,7 +2,7 @@
 """Train the predictor ngram tier scorer (docs/system-one-training.md, docs/system-one-routing.md "N-gram provider").
 
 Featurization is stdlib-only and must match skills/workflow/harness-everything/scripts/predictor/ngram.js exactly
-(ci/mechanism-system-one-ngram.test.js compares them). torch is imported only inside train() for the optimizer.
+(ci/predictor-ngram-behavior.test.js compares them). torch is imported only inside train() for the optimizer.
 """
 import argparse
 import hashlib

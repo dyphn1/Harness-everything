@@ -159,7 +159,7 @@ This table records the P0 mapping at plan formation; later P1/P2 execution is re
 |---|---|---|
 | Self-authored or tampered doc-check earns no credit | `ci/mechanism-325-f4-trust-boundary.test.js` (R1/R2 legs, G0 implementation-pin controls) | Exists; source-traced |
 | Fabricated/missing/stale/substituted/forged/replayed evidence cannot produce false MUST PASS | `ci/mechanism-325-f4-trust-boundary.test.js` (H3 gate) | Exists; source-traced |
-| Config validation rejects invalid project-docs declarations | `ci/mechanism-2aw-project-docs-config.test.js` | Exists; source-traced |
+| Config validation rejects invalid project-docs declarations | `ci/docs-project-config-behavior.test.js` | Exists; source-traced |
 | Lifecycle lint/index diagnostics and graph behavior | `ci/docs-lifecycle-behavior.test.js` | Exists; source-traced |
 | Partial capability never reported as full pass | `doc-check.js` per-capability report contract; `ci/doc-capability-consistency.test.js` | Exists; source-traced |
 | NUL/odd-byte Git paths, symlinks/gitlinks not followed, rename endpoints retained, deleted-at-base, mode/object-identity changes, nested fixture/vendor docs all carry explicit disposition | P1 inventory projection tests beside existing seams (exact path frozen in the P1 packet) | Proposed; not written |
@@ -177,9 +177,9 @@ These may advance independently of E1 GO; none proves E1 or authorizes #320 prom
 | Gate | Existing focused test / required result |
 |---|---|
 | H1 | `ci/mechanism-325-3b-h1-qualification.test.js`: exercise a real alternate executor through the active workflow consumer; valid evidence passes, missing evidence withholds. Existing provider side-input replay is not H1 completion. |
-| H2 | `ci/mechanism-325-3b-s3-providers.test.js`: record actual active-step metadata and content reads, with future/unrelated controls. |
+| H2 | `ci/docs-provider-suggestions-behavior.test.js`: record actual active-step metadata and content reads, with future/unrelated controls. |
 | H3 | `ci/mechanism-325-f4-trust-boundary.test.js`: fabricated, missing, stale, substituted, forged, replayed, unsupported-waiver and contradictory evidence cannot produce false MUST PASS; retain valid control. |
-| H4 | `ci/mechanism-325-3a-cross.test.js`: assert exact obligation union and explicit unknown/unavailable behavior. |
+| H4 | `ci/docs-obligation-evidence-behavior.test.js`: assert exact obligation union and explicit unknown/unavailable behavior. |
 
 Focused command for each packet is `node <listed-test-path>`; after the H1–H4 set, run `npm run verify:all -- --fast`. Coordinator runs full `npm run verify:all` once after the final candidate is frozen; rerun only for a changed candidate or failed gate. Node 22 install/platform lanes not run locally remain UNCHECKED.
 

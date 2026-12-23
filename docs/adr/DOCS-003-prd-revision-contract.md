@@ -22,7 +22,7 @@ status: accepted
 ## Evidence
 
 - Implementation: [doc-lifecycle.js](../../skills/documentation/spec-write/scripts/doc-lifecycle.js) (revision identity, approval, immutability and `immutable-revision-modified` diagnostics).
-- Test: [mechanism-2ay-prd-revisions.test.js](../../ci/mechanism-2ay-prd-revisions.test.js). Its header cites the D6.9 contract section.
+- Test: [mechanism-2ay-prd-revisions.test.js](../../ci/docs-prd-revisions-behavior.test.js). Its header cites the D6.9 contract section.
 
 ## Open gates
 

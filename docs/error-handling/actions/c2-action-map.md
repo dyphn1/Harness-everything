@@ -14,8 +14,8 @@ flowchart TD
 | --- | --- | --- |
 | Capture | Keep the root, candidate and `path.relative` result together when diagnosing a containment verdict. | The values show the path style and drive involved. |
 | Identify | Treat an absolute relative result, `..`, or a `..` parent segment as outside. Treat names such as `..cache` as ordinary child names. | The path segment boundary is explicit. |
-| Treat | Reuse `isOutside` in `ci/mechanism-397-cycle-import.test.js`; use `path.win32` for deterministic Windows cases. | Root child, similar-prefix sibling, parent escape and cross-drive fixtures exercise both verdicts. |
-| Accept | Run the focused cycle-import test and retain its result. | `node --test ci/mechanism-397-cycle-import.test.js` passes. |
+| Treat | Reuse `isOutside` in `ci/predictor-cycle-import-behavior.test.js`; use `path.win32` for deterministic Windows cases. | Root child, similar-prefix sibling, parent escape and cross-drive fixtures exercise both verdicts. |
+| Accept | Run the focused cycle-import test and retain its result. | `node --test ci/predictor-cycle-import-behavior.test.js` passes. |
 
 The `path.win32` fixtures run on every host. The existing fixture assertion also exercises the host's native `path` implementation against its temporary directory.
 

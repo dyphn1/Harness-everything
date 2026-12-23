@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "phase": "workflow-contract-replay",
-  "description": "Surviving CLI/Stop workflow replay controls migrated from reconciliation-s1/cases.json (Issue #553 T2-W). Replayed by ci/mechanism-2an-workflow-replay.test.js through real source and packaged entry points.",
+  "description": "Surviving CLI/Stop workflow replay controls migrated from reconciliation-s1/cases.json (Issue #553 T2-W). Replayed by ci/routing-workflow-replay-packaging.test.js through real source and packaged entry points.",
   "cases": [
     {
       "id": "P01",

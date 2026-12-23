@@ -1,6 +1,6 @@
 # Naming Rollout Plan
 
-> **Status:** Approved; batches 0 to 8 are implemented. Internal library names, workflow values, skills, agents, capability levels, hooks, core scripts, the predictor, the repository scripts and every name that a protected file uses have changed; the other test file names follow in batch 9. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
+> **Status:** Approved; all batches, 0 to 9, are implemented. Internal library names, workflow values, skills, agents, capability levels, hooks, core scripts, the predictor, the repository scripts and the test files have changed. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
 
 ## 1. Goal
 
