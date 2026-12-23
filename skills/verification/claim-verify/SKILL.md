@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: verify-before-claim
   author: Miya Daniel
-  version: 1.21.2
+  version: 1.21.3
 ---
 
 # Claim Verify
