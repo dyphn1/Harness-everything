@@ -191,6 +191,12 @@ function getSkillInventory(root, { layout } = {}) {
   return records.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+function hasAlias(dir, id) {
+  const info = parseFrontmatter(path.join(dir, 'SKILL.md'));
+  return Boolean(info && info.alias.split(/\s+/).includes(id));
+}
+
+// A renamed skill lists its old names, separated by spaces, in metadata.alias.
 function skillDir(root, id, { layout } = {}) {
   if (!['source', 'flat'].includes(layout)) return { status: 'invalid', errors: [inventoryError('invalid-layout', 'layout must be explicitly "source" or "flat"')] };
   const absoluteRoot = path.resolve(root);
@@ -209,6 +215,14 @@ function skillDir(root, id, { layout } = {}) {
         if (fs.existsSync(candidate) || isLinkPath(candidate)) candidates.push(candidate);
       }
     }
+    if (!candidates.length) {
+      const parents = layout === 'flat' ? [skillsRoot] : FAMILIES.map(family => path.join(skillsRoot, family));
+      for (const parent of parents.filter(dir => fs.existsSync(dir))) {
+        for (const name of fs.readdirSync(parent)) {
+          if (!IGNORED_ENTRY(name) && hasAlias(path.join(parent, name), id)) candidates.push(path.join(parent, name));
+        }
+      }
+    }
   } catch (error) {
     return { status: 'invalid', errors: [inventoryError('lookup-failed', error.message)] };
   }
@@ -217,7 +231,7 @@ function skillDir(root, id, { layout } = {}) {
   if (candidates.length > 1) errors.push(inventoryError('duplicate-id', `Multiple ${layout} registrations for ${id}`));
   if (errors.length) return { status: 'invalid', errors };
   const dir = candidates[0];
-  if (!validateSkill(rootReal, dir, id, errors)) return { status: 'invalid', errors };
+  if (!validateSkill(rootReal, dir, path.basename(dir), errors)) return { status: 'invalid', errors };
   return { status: 'present', dir: path.resolve(dir) };
 }
 
@@ -402,6 +416,7 @@ function parseFrontmatter(skillMdPath) {
       description: get('description'),
       author: getMeta('author') || get('author'),
       version: getMeta('version') || get('version'),
+      alias: getMeta('alias'),
     };
   } catch (e) {
     return null;
