@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { validateDraft, validateReviews, build, promptHash } = require('../scripts/system-one-corpus');
-const { validateCorpus } = require('../skills/workflow/harness-everything/scripts/system-one/evaluate');
+const { validateDraft, validateReviews, build, promptHash } = require('../scripts/predictor-corpus-build');
+const { validateCorpus } = require('../skills/workflow/harness-everything/scripts/predictor/evaluate');
 const root = path.resolve(__dirname, '..');
 const draftPath = path.join(root, 'benchmarks/fixtures/system-one-holdout-draft.json');
 
@@ -106,7 +106,7 @@ test('S1-K06 the gate passes only with >=200 reviewed cases and >=50 per languag
 test('S1-K07 CLI builds a corpus file and fails closed on invalid input', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-s1-corpus-'));
   try {
-    const cli = path.join(root, 'scripts/system-one-corpus.js');
+    const cli = path.join(root, 'scripts/predictor-corpus-build.js');
     const input = path.join(dir, 'draft.json'); const review = path.join(dir, 'reviews.json'); const out = path.join(dir, 'corpus.json');
     const d = draft();
     fs.writeFileSync(input, JSON.stringify(d));

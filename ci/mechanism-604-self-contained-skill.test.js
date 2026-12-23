@@ -138,7 +138,7 @@ try {
     const scripts = path.join(skill, 'scripts');
     const file = path.join(temp, 'handoff', 'task.md');
     fs.writeFileSync(file, '---\nharness-handoff: 1\nkind: implement\ntitle: copied\nsummary: works alone\n---\nbody\n');
-    const { prepareHandoffInput } = require(path.join(scripts, 'system-one', 'handoff-input.js'));
+    const { prepareHandoffInput } = require(path.join(scripts, 'predictor', 'handoff-input.js'));
     const result = prepareHandoffInput('Read task.md', path.dirname(file));
     assert.equal(result.handoffFiles, 1);
     assert.match(result.input, /title=copied summary=works alone/);

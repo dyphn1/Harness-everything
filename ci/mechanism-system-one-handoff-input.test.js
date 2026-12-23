@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const test = require('node:test');
-const router = require(skillPath('harness-everything', 'scripts/system-one/router'));
+const router = require(skillPath('harness-everything', 'scripts/predictor/router'));
 
 const HANDOFF_WRITER = path.resolve(__dirname, '../scripts/handoff-write.js');
 const LIVE_ENV = { HARNESS_SYSTEM_ONE_MODE: 'live' };
@@ -81,10 +81,10 @@ test('valid headers enrich only the live scorer input and record the count in th
     process.env.HARNESS_ROUTER_CONTRACT_PATH = path.join(root, 'router-contract.json');
     const lines = [];
     console.log = value => lines.push(String(value));
-    const contract = require(skillPath('harness-everything', 'scripts/tier-classify')).run(prompt, { cwd }, { systemOneResult: result });
+    const contract = require(skillPath('harness-everything', 'scripts/tier-classify')).run(prompt, { cwd }, { predictorResult: result });
     const stored = JSON.parse(fs.readFileSync(process.env.HARNESS_ROUTER_CONTRACT_PATH, 'utf8'));
-    assert.ok(contract.workflowPlan.systemOne.inputEnrichment.handoffFiles === 1, 'the workflow plan should record the header count');
-    assert.ok(stored.workflowPlan.systemOne.inputEnrichment.handoffFiles === 1, 'the stored plan should record the same count');
+    assert.ok(contract.workflowPlan.predictor.inputEnrichment.handoffFiles === 1, 'the workflow plan should record the header count');
+    assert.ok(stored.workflowPlan.predictor.inputEnrichment.handoffFiles === 1, 'the stored plan should record the same count');
     assert.ok(lines.some(line => line.includes('=> RECOMMENDED TIER: Unclassified')),
       'the lexical router should classify the original prompt without the header summary');
     assert.ok(!JSON.stringify(stored).includes(summary), 'the stored router contract should contain only the header count');
@@ -197,7 +197,7 @@ test('the packaged router uses its packaged hand-off reader', async () => {
   const { root, cwd } = tempRoot();
   try {
     const file = createHandoff(cwd, 'packaged.md', 'package-title', 'package-summary');
-    const packagedRouter = require('../plugins/harness-everything/skills/harness-everything/scripts/system-one/router');
+    const packagedRouter = require('../plugins/harness-everything/skills/harness-everything/scripts/predictor/router');
     const { result, scoredInput } = await scoreWith(packagedRouter, `Read ${path.relative(cwd, file)}`, cwd);
     assert.ok(result?.inputEnrichment?.handoffFiles === 1, 'the packaged router should use the hand-off reader');
     assert.ok(scoredInput.includes('[handoff] kind=implement title=package-title summary=package-summary'),

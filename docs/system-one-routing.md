@@ -62,7 +62,7 @@ from upstream revision `b7f7e2d8714609853a29c7d049140bc46aec0954`, using the
 `libs/cua-s1/python` project. This npm package does not install Python, torch or
 weights. Configure its Python executable in the manifest. A manifest alone does
 not prove which Python package was installed, so `provider.provenance(manifestPath)`
-runs `cua_adapter.py --provenance` with the configured interpreter. The probe
+runs `option_adapter.py --provenance` with the configured interpreter. The probe
 reads installed metadata only (no torch import, no checkpoint load) and reports
 the Python implementation/version, the distribution providing `cua_s1`, its
 version, the torch version, and the source revision. Only a PEP 610
@@ -76,9 +76,9 @@ SSH URL. The checkout must contain
 `models/cua-s1/<id>/manifest.json` with validity, intent and tier stages:
 
 ```sh
-node harness-everything/scripts/system-one/install.js install \
+node harness-everything/scripts/predictor/install.js install \
   --from /path/to/private-data-repo --version <id>
-node harness-everything/scripts/system-one/install.js install \
+node harness-everything/scripts/predictor/install.js install \
   --from git@host:private/data-repo.git --version <id>
 ```
 
@@ -94,7 +94,7 @@ The default directory is `~/.agents/harness-everything/system-one`; set
 `HARNESS_SYSTEM_ONE_HOME` to override it.
 
 Installation does not activate a checkpoint. Run
-`node harness-everything/scripts/system-one/install.js activate <id>` to switch
+`node harness-everything/scripts/predictor/install.js activate <id>` to switch
 the atomic `active.json` pointer; it records the prior version for
 `rollback`. `status` reports active and previous versions, verifies their
 checkpoint hashes, and prints the `HARNESS_SYSTEM_ONE_MODE=live` opt-in hint.
@@ -175,7 +175,7 @@ memory. Other manifest rules are unchanged; the timeout remains one-shot only.
 
 **Lifecycle.** A resident-mode score never blocks on model loading. If no live
 server exists, the Node provider creates a start lock with exclusive-create,
-spawns `cua_adapter.py --serve` detached with the configured Python (no shell),
+spawns `option_adapter.py --serve` detached with the configured Python (no shell),
 and returns `unavailable/provider-starting`, so the lexical route is used for
 that prompt. Concurrent callers seeing a lock younger than 60 s do not spawn
 again. The server verifies artifact hashes before `load_checkpoint`, writes its
@@ -233,7 +233,7 @@ refused connection or dead PID → stale state removed and a new start
 (`provider-starting`); `unauthorized` → `provider-unavailable`; any other
 server-declined request → `provider-exit`; malformed replies → `provider-json`.
 
-**Operators.** `node harness-everything/scripts/system-one/resident.js
+**Operators.** `node harness-everything/scripts/predictor/resident.js
 start|status|stop <absolute manifest>` controls a server explicitly; `start`
 waits up to 60 s for readiness. The evaluation CLI waits for readiness before
 measuring, so resident runs are recorded with `coldStart: false`. It times
@@ -332,7 +332,7 @@ behavioral quality require retained host evidence.
 
 ## Phase 3: corpus and paired evaluation
 
-Use `node scripts/evaluate-system-one.js corpus.json /absolute/manifest.json report.json`.
+Use `node scripts/predictor-evaluate.js corpus.json /absolute/manifest.json report.json`.
 The corpus is `{schemaVersion: 1, cases: [...]}`. Each case has exactly `id`,
 `family`, `split` (`train|validation|holdout`), `language` (`en|zh-TW`), `source`
 (human-reviewed provenance, not baseline-generated gold), `reviewed` (boolean),

@@ -10,8 +10,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-PATH_HELPER = ROOT / 'scripts' / 'system-one-skill-path.js'
-MODULE = Path(subprocess.check_output(['node', str(PATH_HELPER), 'scripts/system-one/layer.py'], text=True).strip())
+PATH_HELPER = ROOT / 'scripts' / 'skill-path-resolve.js'
+MODULE = Path(subprocess.check_output(['node', str(PATH_HELPER), 'scripts/predictor/layer.py'], text=True).strip())
 spec = importlib.util.spec_from_file_location('system_one_layer', MODULE)
 layer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(layer)

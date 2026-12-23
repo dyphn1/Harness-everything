@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const { selectTier, TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/system-one/router'));
+const { selectTier, TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/predictor/router'));
 const root = path.resolve(__dirname, '..');
 function scorer(id = 'tier2', domain = 'harness-routing-v1') {
   return req => ({ status: 'scored', response: { schemaVersion: 1, requestHash: req.requestHash, catalogHash: req.catalogHash,
@@ -43,13 +43,13 @@ test('S1-R03 real CLI/kernel off parity and shadow failure repeated', () => {
   const baseline = run(''); assert.equal(off.stdout, baseline.stdout);
   const one = run('shadow'); const two = run('shadow');
   assert.equal(one.status, 0); assert.equal(one.stdout, two.stdout); assert.equal(one.stderr, two.stderr);
-  assert.match(one.stdout, /SYSTEM ONE.*provider-config/);
+  assert.match(one.stdout, /PREDICTOR.*provider-config/);
   const parse = text => JSON.parse(text.match(/ROUTER WORKFLOW PLAN \(JSON\): (.*)/)[1]);
   assert.deepEqual(parse(one.stdout), parse(off.stdout));
   assert.equal(parse(one.stdout).actionGate.required, true);
 });
 test('S1-R04 integrated accepted route preserves policy and explicit model choice', () => {
-  const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
+  const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
   const original = provider.score; const log = console.log; const env = process.env.HARNESS_SYSTEM_ONE_MODE;
   try {
     process.env.HARNESS_SYSTEM_ONE_MODE = 'prefer'; console.log = () => {};
@@ -81,7 +81,7 @@ test('S1-R05 structural floor: a scorer can raise but never lower a deterministi
   assert.equal(selectTier({ ...multi, floor: null }, env, scorer('tier1')).tier, 'Tier 1 (Trivial)');
   assert.equal(selectTier({ ...multi, floor: 'tier9' }, env, () => { throw new Error('must not invoke'); }).diagnostic.reason, 'invalid-request');
 
-  const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
+  const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
   const original = provider.score; const log = console.log; const mode = process.env.HARNESS_SYSTEM_ONE_MODE;
   try {
     console.log = () => {};
@@ -114,8 +114,8 @@ test('S1-R07 a scored result with calibrated acceptance thresholds decides with 
   assert.equal(selectTier(input, env, soft({ minConfidence: 0.6, minMargin: 0.7 })).diagnostic.reason, 'low-margin');
 });
 test('S1-R06 prescoreTier: off loads nothing; a matching request reuses the async result; mismatch and failure keep sync semantics', async () => {
-  const { prescoreTier } = require(skillPath('harness-everything', 'scripts/system-one/router'));
-  const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
+  const { prescoreTier } = require(skillPath('harness-everything', 'scripts/predictor/router'));
+  const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
   const forbidden = () => { throw new Error('must not invoke'); };
   for (const env of [{}, { HARNESS_SYSTEM_ONE_MODE: 'off' }, { HARNESS_SYSTEM_ONE_MODE: 'bogus' }]) assert.equal(await prescoreTier('實作功能', env, forbidden), null);
   assert.equal(await prescoreTier('', { HARNESS_SYSTEM_ONE_MODE: 'shadow' }, forbidden), null);

@@ -99,7 +99,7 @@ A human reviewer decides every case on the review page. The possible decisions a
 
 Each decision records the case ID, the SHA-256 of the exact prompt text it
 reviewed (`promptHash`), the decision, the gold, and the reviewer role. The
-assembler `scripts/system-one-corpus.js` builds the evaluation corpus from the
+assembler `scripts/predictor-corpus-build.js` builds the evaluation corpus from the
 draft and the decisions:
 
 - A case with a valid decision becomes `reviewed: true` with the reviewer's gold.
@@ -123,7 +123,7 @@ a decision on its own.
 | --- | --- |
 | `benchmarks/fixtures/system-one-holdout-draft.json` | Draft cases with proposed gold |
 | `benchmarks/fixtures/system-one-holdout-reviews.json` | Owner decisions (ID, prompt hash, decision, gold, role) |
-| `benchmarks/fixtures/system-one-holdout.json` | Evaluation corpus, rebuilt with `node scripts/system-one-corpus.js build <draft> <reviews> <corpus>` |
+| `benchmarks/fixtures/system-one-holdout.json` | Evaluation corpus, rebuilt with `node scripts/predictor-corpus-build.js build <draft> <reviews> <corpus>` |
 
 The reviewed holdout has 215 cases (11 rejected): en 93 and zh-TW 122; gold
 `tier1` 48, `tier2` 104, `tier3` 43 and `null` 20. It meets the `reviewedHoldout`

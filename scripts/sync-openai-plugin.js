@@ -116,7 +116,7 @@ for (const name of fs.readdirSync(pluginSkillsRoot)) {
   if (!expected.has(name)) fs.rmSync(path.join(pluginSkillsRoot, name), { recursive: true, force: true });
 }
 
-// The System One router uses the hand-off reader as a shared runtime module.
+// The predictor router uses the hand-off reader as a shared runtime module.
 syncTree(path.join(ROOT, 'scripts', 'handoff-write.js'),
   path.join(pluginRoot, 'scripts', 'handoff-write.js'));
 

@@ -241,7 +241,7 @@ in the same paired run.
 | --- | --- |
 | repeatability | identical scores and suggestions across two runs |
 | warm p95 | ≤ 250 ms, with the host record ([latency note](system-one-intent-gates.md#latency-note)) |
-| deployable artifact | CPU only, checkpoint ≤ 10 MB, installed by `npm run system-one:install` with pinned hashes |
+| deployable artifact | CPU only, checkpoint ≤ 10 MB, installed by `npm run predictor:install` with pinned hashes |
 | structural controls | unchanged, rollback path live |
 | policyEvidence / liveHostEvidence | reported; required before the default changes from `shadow` |
 

@@ -46,16 +46,16 @@ Each table traces **every named consumer** to **one proposed authority** and nam
 
 - **Named decision:** which stage-option set is served. [source-traced: E-0001:L71-95; E-0007:L89-101]
 - **Authority (shipped historically):** the trained catalog and `manifest.js` as the single source, commit `1c0d8fcf`. [source-traced: E-0001:L85-87,L151; E-0007:L97-101]
-- **Divergence witness:** F4 changed the producer and the installer rejected it; F6 unified three sites and missed `system-one-curves.js`, found only by independent review R1; P2-1 text mismatch was observed. [source-traced: E-0001:L79,L83,L89-91; E-0007:L93-95]
+- **Divergence witness:** F4 changed the producer and the installer rejected it; F6 unified three sites and missed `predictor-curves-build.js`, found only by independent review R1; P2-1 text mismatch was observed. [source-traced: E-0001:L79,L83,L89-91; E-0007:L93-95]
 - **Boundary:** the class stays open in #445; owner decision is observe-first, no class fix without an owner go. C1 owns docs only until a separate in-scope target is pinned. [source-traced: E-0001:L89-91,L162; advisor-answer-4.md:L7,L21; class-common.md:L3]
 
 | Consumer site (decides stage options) | Traced to the one authority | Evidence |
 | --- | --- | --- |
-| `scripts/system-one-cycle/package.js` | trained catalog + `manifest.js` | [source-traced: E-0001:L9,L151] |
-| `harness-everything/scripts/system-one/install.js` | trained catalog + `manifest.js` | [source-traced: E-0001:L10,L151] |
-| `harness-everything/scripts/system-one/provider.js` | trained catalog + `manifest.js` | [source-traced: E-0001:L11,L151] |
-| `scripts/system-one-cycle/score.py` | trained catalog + `manifest.js` — unchanged consumer must still read the one source | [source-traced: E-0001:L12,L151] |
-| `scripts/system-one-curves.js` | trained catalog + `manifest.js` — the site missed by F6 and found by R1 | [source-traced: E-0001:L13,L83,L151] |
+| `scripts/predictor-cycle/package.js` | trained catalog + `manifest.js` | [source-traced: E-0001:L9,L151] |
+| `harness-everything/scripts/predictor/install.js` | trained catalog + `manifest.js` | [source-traced: E-0001:L10,L151] |
+| `harness-everything/scripts/predictor/provider.js` | trained catalog + `manifest.js` | [source-traced: E-0001:L11,L151] |
+| `scripts/predictor-cycle/score.py` | trained catalog + `manifest.js` — unchanged consumer must still read the one source | [source-traced: E-0001:L12,L151] |
+| `scripts/predictor-curves-build.js` | trained catalog + `manifest.js` — the site missed by F6 and found by R1 | [source-traced: E-0001:L13,L83,L151] |
 
 ### Example C — "Is a pinned target inside the root?"
 

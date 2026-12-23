@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # never leave __pycache__ in the source tree that packaging copies
-path = Path(__file__).resolve().parents[1] / 'scripts/system-one-train-laya.py'
+path = Path(__file__).resolve().parents[1] / 'scripts/predictor-dense-train.py'
 spec = importlib.util.spec_from_file_location('laya_trainer', path)
 laya_trainer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(laya_trainer)

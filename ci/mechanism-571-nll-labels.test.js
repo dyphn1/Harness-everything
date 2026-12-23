@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const { layerFitEvidence } = require('../scripts/system-one-curves');
-const { fitEvidenceMatches } = require('../scripts/system-one-cycle/evaluate');
+const { layerFitEvidence } = require('../scripts/predictor-curves-build');
+const { fitEvidenceMatches } = require('../scripts/predictor-cycle/evaluate');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -20,8 +20,8 @@ def load(name, file):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-fit = load('fit', root / 'scripts/system-one-fit-layer.py')
-layer = load('layer', root / 'skills/workflow/harness-everything/scripts/system-one/layer.py')
+fit = load('fit', root / 'scripts/predictor-layer-fit.py')
+layer = load('layer', root / 'skills/workflow/harness-everything/scripts/predictor/layer.py')
 rows = []
 for fold, target in ((0, [1.0,0.0]), (1, [0.0,1.0])):
     number = 0

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const label = require('../scripts/system-one-label');
+const label = require('../scripts/predictor-prompts-label');
 const root = path.resolve(__dirname, '..');
 const items = n => Array.from({ length: n }, (_, i) => ({ id: `id${i}`, text: `prompt number ${i}` }));
 const reply = (batch, gold = () => 'tier1') => ({ labels: batch.map((_, i) => ({ i, gold: gold(i) })) });
@@ -74,7 +74,7 @@ test('S1-L06 the codex engine runs one stateless exec per batch and reads the sc
     const input = path.join(dir, 'prompts.jsonl');
     fs.writeFileSync(input, items(3).map(r => JSON.stringify({ ...r, family: 'f', source: 'claude', split: 'train' })).join('\n') + '\n');
     const out = path.join(dir, 'labels.jsonl');
-    const r = spawnSync(process.execPath, [path.join(root, 'scripts/system-one-label.js'), 'label', '--engine', 'codex', '--in', input, '--out', out],
+    const r = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-prompts-label.js'), 'label', '--engine', 'codex', '--in', input, '--out', out],
       { encoding: 'utf8', cwd: root, env: { ...process.env, HARNESS_S1_LABEL_COMMAND: JSON.stringify([process.execPath, fake]) } });
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(JSON.parse(r.stdout), { labeled: 3, failed: 0, total: 3 });
@@ -108,7 +108,7 @@ test('S1-L05 CLI labels through the configured command, resumes, checks the hold
     const input = path.join(dir, 'prompts.jsonl');
     fs.writeFileSync(input, items(5).map(r => JSON.stringify({ ...r, family: 'f', source: 'claude', split: 'train' })).join('\n') + '\n');
     const env = { ...process.env, HARNESS_S1_LABEL_COMMAND: JSON.stringify([process.execPath, fake]) };
-    const cli = args => spawnSync(process.execPath, [path.join(root, 'scripts/system-one-label.js'), ...args], { encoding: 'utf8', cwd: root, env });
+    const cli = args => spawnSync(process.execPath, [path.join(root, 'scripts/predictor-prompts-label.js'), ...args], { encoding: 'utf8', cwd: root, env });
     const out = path.join(dir, 'labels.jsonl');
     const one = cli(['label', '--in', input, '--out', out]);
     assert.equal(one.status, 0, one.stderr);

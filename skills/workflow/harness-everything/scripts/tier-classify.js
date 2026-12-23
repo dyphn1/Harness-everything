@@ -480,26 +480,26 @@ function run(userPrompt, context, options = {}) {
     }
   }
 
-  const { selectTier, routeLive } = require('./system-one/router');
+  const { selectTier, routeLive } = require('./predictor/router');
   const structuralFloor = hasMacroSignal ? 'tier3'
     : !isTrivialDocsEdit && hasMultipleTasks && hasMultipleSentences ? 'tier2' : null;
   const routeInput = { prompt: userPrompt, tier: recommendedTier, floor: structuralFloor,
     explicit: profileLookup || Boolean(detectExplicitStrategy(userPrompt)) };
   const liveMode = readVariable('HARNESS_PREDICTOR_MODE') === 'live';
-  const semantic = liveMode ? routeLive(routeInput, options.systemOneResult)
-    : selectTier(routeInput, process.env, options.systemOneScorer || undefined);
-  if (semantic.diagnostic) console.log(`\n=> SYSTEM ONE: ${JSON.stringify(semantic.diagnostic)}`);
+  const semantic = liveMode ? routeLive(routeInput, options.predictorResult)
+    : selectTier(routeInput, process.env, options.predictorScorer || undefined);
+  if (semantic.diagnostic) console.log(`\n=> PREDICTOR: ${JSON.stringify(semantic.diagnostic)}`);
   if (liveMode && semantic.reference?.available === false) {
-    console.log('\n=> SYSTEM ONE REFERENCE CONFIDENCE unavailable; lexical routing retained.');
+    console.log('\n=> PREDICTOR REFERENCE CONFIDENCE unavailable; lexical routing retained.');
   } else if (liveMode && semantic.reference) {
-    console.log(`\n=> SYSTEM ONE REFERENCE CONFIDENCE (not a verdict): ${JSON.stringify(semantic.reference)}`);
+    console.log(`\n=> PREDICTOR REFERENCE CONFIDENCE (not a verdict): ${JSON.stringify(semantic.reference)}`);
   }
-  const systemOneApplied = liveMode ? semantic.applied : semantic.diagnostic?.applied;
-  if (systemOneApplied) {
+  const predictorApplied = liveMode ? semantic.applied : semantic.diagnostic?.applied;
+  if (predictorApplied) {
     recommendedTier = semantic.tier;
-    rationale = 'System One reference confidence informed the default tier; deterministic routing constraints remain authoritative.';
+    rationale = 'Predictor reference confidence informed the default tier; deterministic routing constraints remain authoritative.';
     reasonCodes.splice(loadedConfig.reasonCodes.length);
-    addReason(reasonCodes, 'system-one-tier');
+    addReason(reasonCodes, 'predictor-tier');
   }
 
   console.log(`\n=> RECOMMENDED TIER: ${recommendedTier}`);
@@ -618,7 +618,7 @@ function run(userPrompt, context, options = {}) {
     },
   });
 
-  if (semantic.systemOne) contract.workflowPlan.systemOne = semantic.systemOne;
+  if (semantic.predictor) contract.workflowPlan.predictor = semantic.predictor;
 
   if (knowledgeSignals.length > 0) {
     console.log(`\n=> KNOWLEDGE SIGNALS (STEP INPUT ONLY): ${knowledgeSignals.join(', ')}`);
@@ -656,17 +656,17 @@ function run(userPrompt, context, options = {}) {
   return contract;
 }
 
-// Entry point: pre-score System One asynchronously so routing never needs the sync worker bridge.
+// Entry point: pre-score predictor asynchronously so routing never needs the sync worker bridge.
 async function main(prompt, context) {
-  let systemOneScorer = null;
+  let predictorScorer = null;
   if (['shadow', 'prefer'].includes(readVariable('HARNESS_PREDICTOR_MODE'))) {
-    try { systemOneScorer = await require('./system-one/router').prescoreTier(prompt); } catch (_) { /* the sync path still scores */ }
+    try { predictorScorer = await require('./predictor/router').prescoreTier(prompt); } catch (_) { /* the sync path still scores */ }
   }
-  let systemOneResult = null;
+  let predictorResult = null;
   if (readVariable('HARNESS_PREDICTOR_MODE') === 'live') {
-    try { systemOneResult = await require('./system-one/router').prescoreLive(prompt); } catch (_) { /* lexical route remains available */ }
+    try { predictorResult = await require('./predictor/router').prescoreLive(prompt); } catch (_) { /* lexical route remains available */ }
   }
-  run(prompt, context, { systemOneScorer, systemOneResult });
+  run(prompt, context, { predictorScorer, predictorResult });
 }
 
 if (require.main === module) {

@@ -94,7 +94,7 @@ Harness separates **what** obligations must hold from **how** the agent implemen
 - **Workflow Runtime & Status Contract ([docs/workflow-runtime.md](docs/workflow-runtime.md)):** Enforces objective evidence before completion claims, worktree isolation disposition before Tier-3/team broad mutations, and a scannable `### 🚦 Harness Status` block (`Current`, `Read / Evidence`, `Next`, optional `Risk / Blocked`).
 - **Hooks, Action Gate & Scope Guard ([docs/architecture.md](docs/architecture.md)):** On hook-capable hosts, pre/post-tool and stop handlers observe state, guard dangerous actions via [docs/enforcement-locks.md](docs/enforcement-locks.md), and diff `git status` across subagent bursts.
 - **Session Memory & Self-Evolve ([docs/reflection.md](docs/reflection.md)):** Stateful integrations log WAL session state and promote validated root-cause lessons into workspace rules or dynamic skills.
-- **Experimental System One Routing ([docs/system-one-routing.md](docs/system-one-routing.md)):** Off by default (`HARNESS_SYSTEM_ONE_MODE=off`); kept experimental until a Harness-trained checkpoint passes Phase 4 gates.
+- **Experimental predictor Routing ([docs/system-one-routing.md](docs/system-one-routing.md)):** Off by default (`HARNESS_SYSTEM_ONE_MODE=off`); kept experimental until a Harness-trained checkpoint passes Phase 4 gates.
 
 ---
 

@@ -4,7 +4,7 @@ This document defines the training-data semantics used by the #255 weak-intent e
 
 ## Intent-level oversampling
 
-`system-one-export-laya.py --oversample intent:factor` is an **intent-item** intervention.
+`predictor-dense-export.py --oversample intent:factor` is an **intent-item** intervention.
 
 For a prompt whose teacher score for the selected intent is at least `0.4`:
 
@@ -31,7 +31,7 @@ The calibration selection remains deterministic for a fixed seed and continues t
 
 ## Loss weights
 
-`system-one-train-laya.py --intent-weights '{"refactor": 2.0}'` applies a per-sample multiplier to both RL and CE losses for the named intent. Unlisted intents remain at weight `1.0`. Weights must be finite and greater than zero.
+`predictor-dense-train.py --intent-weights '{"refactor": 2.0}'` applies a per-sample multiplier to both RL and CE losses for the named intent. Unlisted intents remain at weight `1.0`. Weights must be finite and greater than zero.
 
 ## Evidence rule
 

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const collect = require('../scripts/system-one-collect');
+const collect = require('../scripts/predictor-prompts-collect');
 const root = path.resolve(__dirname, '..');
 const jsonl = rows => rows.map(r => JSON.stringify(r)).join('\n');
 
@@ -132,7 +132,7 @@ test('S1-C107 every holdout guards against leakage: the defaults cover the tier 
   fs.writeFileSync(a, JSON.stringify({ schemaVersion: 1, cases: [{ request: { context: 'Commit all changes.' } }] }));
   fs.writeFileSync(b, JSON.stringify({ schemaVersion: 1, cases: [{ request: { context: 'Run npm test and report failures.' } }] }));
   try {
-    const r = spawnSync(process.execPath, [path.join(root, 'scripts/system-one-collect.js'), '--home', home, '--appdata', appdata, '--out', out, '--holdout', a, '--holdout', b],
+    const r = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-prompts-collect.js'), '--home', home, '--appdata', appdata, '--out', out, '--holdout', a, '--holdout', b],
       { encoding: 'utf8', cwd: root });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(JSON.parse(r.stdout).dropped.leak, 2);
@@ -153,7 +153,7 @@ test('S1-C105 CLI writes a deterministic local dataset outside the repository', 
   const holdout = path.join(home, 'holdout.json');
   fs.writeFileSync(holdout, JSON.stringify({ schemaVersion: 1, cases: [{ request: { context: 'Commit all changes.' } }] }));
   try {
-    const run = () => spawnSync(process.execPath, [path.join(root, 'scripts/system-one-collect.js'), '--home', home, '--appdata', appdata, '--out', out, '--holdout', holdout],
+    const run = () => spawnSync(process.execPath, [path.join(root, 'scripts/predictor-prompts-collect.js'), '--home', home, '--appdata', appdata, '--out', out, '--holdout', holdout],
       { encoding: 'utf8', cwd: root });
     const one = run();
     assert.equal(one.status, 0, one.stderr);
@@ -167,7 +167,7 @@ test('S1-C105 CLI writes a deterministic local dataset outside the repository', 
     assert.ok(rows.every(r => Object.keys(r).sort().join() === 'family,id,source,split,text' && /^[0-9a-f]{16}$/.test(r.id)));
     assert.equal(run().status, 0);
     assert.equal(fs.readFileSync(path.join(out, 'prompts.jsonl'), 'utf8'), first, 'deterministic');
-    const inRepo = spawnSync(process.execPath, [path.join(root, 'scripts/system-one-collect.js'), '--home', home, '--appdata', appdata, '--out', path.join(root, 'tmp-dataset'), '--holdout', holdout], { encoding: 'utf8', cwd: root });
+    const inRepo = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-prompts-collect.js'), '--home', home, '--appdata', appdata, '--out', path.join(root, 'tmp-dataset'), '--holdout', holdout], { encoding: 'utf8', cwd: root });
     assert.equal(inRepo.status, 1, 'refuses to write the dataset inside the repository');
     assert.equal(fs.existsSync(path.join(root, 'tmp-dataset')), false);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }

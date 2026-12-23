@@ -8,7 +8,7 @@ const path = require('node:path');
 const { spawnSync, execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPORTER = path.join(ROOT, 'scripts', 'system-one-observations-export.js');
+const EXPORTER = path.join(ROOT, 'scripts', 'observation-export.js');
 const observations = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'observations.js'));
 const { matchLedgerLessons, validateMatch } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-match.js'));
 const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-store.js'));

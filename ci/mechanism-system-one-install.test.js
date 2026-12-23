@@ -6,10 +6,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const install = require('../skills/workflow/harness-everything/scripts/system-one/install');
-const { PINNED_CUA_S1_REVISION, readActive } = require('../skills/workflow/harness-everything/scripts/system-one/provider');
-const { validateVersionManifest } = require('../skills/workflow/harness-everything/scripts/system-one/manifest');
-const script = path.join(__dirname, '../skills/workflow/harness-everything/scripts/system-one/install.js');
+const install = require('../skills/workflow/harness-everything/scripts/predictor/install');
+const { PINNED_CUA_S1_REVISION, readActive } = require('../skills/workflow/harness-everything/scripts/predictor/provider');
+const { validateVersionManifest } = require('../skills/workflow/harness-everything/scripts/predictor/manifest');
+const script = path.join(__dirname, '../skills/workflow/harness-everything/scripts/predictor/install.js');
 const sha = buf => createHash('sha256').update(buf).digest('hex');
 const stages = ['validity', 'intent', 'tier'];
 
@@ -71,12 +71,12 @@ test('443 R4: cycle, publish, install, manifest and both runtimes agree on versi
   const root = tempDir('harness-s1-version-repo-');
   const home = tempDir('harness-s1-version-home-');
   t.after(() => remove(root, home));
-  const { validateVersion, publishVersion } = require('../scripts/system-one-cycle/package');
+  const { validateVersion, publishVersion } = require('../scripts/predictor-cycle/package');
   const adapterDir = path.dirname(script);
   const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
   const activeFile = path.join(home, 'active.json');
   const loadAdapter = () => spawnSync(python, ['-B', '-c',
-    "import sys; sys.path.insert(0,sys.argv[2]); import cua_adapter; b=cua_adapter.load_active_bundle(sys.argv[1], scorer_loader=lambda *_: (lambda _r: [], {})); print(b['version'])",
+    "import sys; sys.path.insert(0,sys.argv[2]); import option_adapter; b=option_adapter.load_active_bundle(sys.argv[1], scorer_loader=lambda *_: (lambda _r: [], {})); print(b['version'])",
     activeFile, adapterDir], { encoding: 'utf8' });
   const env = { ...process.env, HARNESS_SYSTEM_ONE_HOME: home };
   const version = 's1-2026-12';
@@ -153,9 +153,9 @@ test('install verifies and privately copies a layer while stage hashes keep thei
     assert.equal(hashes.hashes.tier, manifest.stages.tier.sha256);
     const active = readActive({ HARNESS_SYSTEM_ONE_HOME: home });
     const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-    const adapterDir = path.join(__dirname, '../skills/workflow/harness-everything/scripts/system-one');
+    const adapterDir = path.join(__dirname, '../skills/workflow/harness-everything/scripts/predictor');
     const probe = spawnSync(python, ['-B', '-c',
-      "import sys; sys.path.insert(0,sys.argv[2]); import cua_adapter; b=cua_adapter.load_active_bundle(sys.argv[1], scorer_loader=lambda *_: (lambda _r: [], {})); print(b['fingerprint'])",
+      "import sys; sys.path.insert(0,sys.argv[2]); import option_adapter; b=option_adapter.load_active_bundle(sys.argv[1], scorer_loader=lambda *_: (lambda _r: [], {})); print(b['fingerprint'])",
       path.join(home, 'active.json'), adapterDir], { encoding: 'utf8' });
     assert.equal(probe.status, 0, probe.stderr);
     assert.equal(probe.stdout.trim(), active.fingerprint);
@@ -297,7 +297,7 @@ test('S1-I06 status reports active and previous hash health with the live-mode h
       const healthy = install.status();
       assert.equal(healthy.active.version, 'v2'); assert.equal(healthy.active.hashesOk, true);
       assert.equal(healthy.previous.version, 'v1'); assert.equal(healthy.previous.hashesOk, true);
-      assert.match(healthy.modeHint, /HARNESS_SYSTEM_ONE_MODE=live/);
+      assert.match(healthy.modeHint, /HARNESS_PREDICTOR_MODE=live/);
       fs.writeFileSync(path.join(home, 'versions', 'v2', 'tier.weights'), 'tampered');
       assert.equal(install.status().active.hashesOk, false);
       assert.equal(fs.existsSync(path.join(source, 'manifest.json')), true);

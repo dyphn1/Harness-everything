@@ -6,7 +6,7 @@ import sys
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('ngram_trainer', ROOT / 'scripts' / 'system-one-train-ngram.py')
+spec = importlib.util.spec_from_file_location('ngram_trainer', ROOT / 'scripts' / 'predictor-ngram-train.py')
 trainer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(trainer)
 assert 'torch' not in sys.modules, 'importing the ngram trainer must not import torch'

@@ -27,9 +27,9 @@ try{
  if(priorMode===undefined)delete process.env.HARNESS_SYSTEM_ONE_MODE;
  else process.env.HARNESS_SYSTEM_ONE_MODE=priorMode;
 }
-check(inheritedLive.status===0&&!inheritedLive.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'),'kernel routing fixture ignores inherited live mode unless explicitly selected');
+check(inheritedLive.status===0&&!inheritedLive.stdout.includes('PREDICTOR REFERENCE CONFIDENCE'),'kernel routing fixture ignores inherited live mode unless explicitly selected');
 const explicitLive=runKernel('add a login endpoint with tests and update the implementation',{systemOneMode:'live'});
-check(explicitLive.status===0&&explicitLive.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'),'kernel routing fixture retains an explicit live-mode control');
+check(explicitLive.status===0&&explicitLive.stdout.includes('PREDICTOR REFERENCE CONFIDENCE'),'kernel routing fixture retains an explicit live-mode control');
 const tier2=runKernel('add a login endpoint with tests and update the implementation');
 check(tier2.status===0,'kernel router exits successfully');
 check(/RECOMMENDED TIER:\s*Tier 2/i.test(tier2.stdout),'classifier result is preserved');

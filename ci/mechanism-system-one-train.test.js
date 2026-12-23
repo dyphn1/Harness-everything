@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { calibrate } = require('../scripts/system-one-calibrate');
-const { CATALOGS } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
+const { calibrate } = require('../scripts/predictor-calibrate');
+const { CATALOGS } = require(skillPath('harness-everything', 'scripts/predictor/catalogs'));
 const root = path.resolve(__dirname, '..');
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
@@ -102,12 +102,12 @@ test('S1-T04 calibration CLI reads validation sigmoid scores and writes per-opti
     const input = path.join(dir, 'val-scores.jsonl');
     fs.writeFileSync(input, tierRows(10).map((r, i) => JSON.stringify({ id: `v${i}`, ...r })).join('\n') + '\n');
     const out = path.join(dir, 'calibration.json');
-    const r = spawnSync(process.execPath, [path.join(root, 'scripts/system-one-calibrate.js'), input, out], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-calibrate.js'), input, out], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     const c = JSON.parse(fs.readFileSync(out, 'utf8'));
     assert.equal(c.feasible, true); assert.equal(c.rows, 30);
     assert.deepEqual(c.thresholds, { tier1: 0.95, tier2: 0.95, tier3: 0.95 });
-    assert.equal(spawnSync(process.execPath, [path.join(root, 'scripts/system-one-calibrate.js')], { encoding: 'utf8' }).status, 1);
+    assert.equal(spawnSync(process.execPath, [path.join(root, 'scripts/predictor-calibrate.js')], { encoding: 'utf8' }).status, 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -122,7 +122,7 @@ test('calibration uses the trainer report catalog, including the unclassified sc
     const output = path.join(dir, 'calibration.json');
     fs.writeFileSync(input, rows.map(row => JSON.stringify(row)).join('\n') + '\n');
     fs.writeFileSync(catalog, JSON.stringify({ task: 'intent', catalog: intentIds }));
-    const result = spawnSync(process.execPath, [path.join(root, 'scripts/system-one-calibrate.js'), input, output,
+    const result = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-calibrate.js'), input, output,
       '--task', 'intent', '--catalog', catalog], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const calibrated = JSON.parse(fs.readFileSync(output, 'utf8'));
@@ -158,7 +158,7 @@ test('S1-T05 real tiny training runs write option-keyed sigmoid scores and load 
       fs.writeFileSync(path.join(data, 'labels.jsonl'), labels.map(p => JSON.stringify(p)).join('\n') + '\n');
       fs.writeFileSync(path.join(data, 'labels-intent.jsonl'), intentLabels.map(p => JSON.stringify(p)).join('\n') + '\n');
       const out = path.join(dir, `${task.name}-out`);
-      const r = spawnSync(python, [path.join(root, 'scripts/system-one-train.py'), '--data-dir', data, '--out', out, '--epochs', '2', '--threads', '1', '--context-tokens', '64', '--task', task.name], { encoding: 'utf8' });
+      const r = spawnSync(python, [path.join(root, 'scripts/predictor-train.py'), '--data-dir', data, '--out', out, '--epochs', '2', '--threads', '1', '--context-tokens', '64', '--task', task.name], { encoding: 'utf8' });
       assert.equal(r.status, 0, r.stdout + r.stderr);
       const report = JSON.parse(fs.readFileSync(path.join(out, 'train-report.json'), 'utf8'));
       assert.deepEqual(report.counts, task.counts);

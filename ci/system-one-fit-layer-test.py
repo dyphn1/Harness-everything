@@ -12,12 +12,12 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True  # keep __pycache__ out of the shipped tree (installer stale-tree check)
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'scripts' / 'system-one-fit-layer.py'
+SCRIPT = Path(__file__).resolve().parents[1] / 'scripts' / 'predictor-layer-fit.py'
 SPEC = importlib.util.spec_from_file_location('system_one_fit_layer', SCRIPT)
 FIT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(FIT)
 SCORE_SPEC = importlib.util.spec_from_file_location(
-    'system_one_cycle_score', Path(__file__).resolve().parents[1] / 'scripts/system-one-cycle/score.py')
+    'system_one_cycle_score', Path(__file__).resolve().parents[1] / 'scripts/predictor-cycle/score.py')
 SCORE = importlib.util.module_from_spec(SCORE_SPEC)
 SCORE_SPEC.loader.exec_module(SCORE)
 
@@ -222,7 +222,7 @@ class FitLayerTest(unittest.TestCase):
         self.assertEqual(index, [{'text': 'train prompt', 'target': [1.0, 0.0]}])
 
     def test_load_data_audits_metadata_and_uses_only_training_prompts_for_index(self):
-        trainer = FIT.load_module('system_one_fit_layer_test_trainer', FIT.REPO / 'scripts/system-one-train.py')
+        trainer = FIT.load_module('system_one_fit_layer_test_trainer', FIT.REPO / 'scripts/predictor-train.py')
         catalog = trainer.catalog_for('tier', Path(__file__).resolve().parents[1] / 'benchmarks/fixtures/system-one-holdout.json')
         options = [item['id'] for item in catalog]
         with tempfile.TemporaryDirectory(prefix='system-one-layer-input-') as temporary:
@@ -303,7 +303,7 @@ class FitLayerTest(unittest.TestCase):
             self.assertEqual(layer_api.apply_layer(loaded, [0.0, 0.0], 'abc'), [1.0, 0.0])
 
     def test_trainer_targets_drive_real_shaped_gold_and_calibrator_rows(self):
-        trainer = FIT.load_module('system_one_fit_layer_real_shape_trainer', FIT.REPO / 'scripts/system-one-train.py')
+        trainer = FIT.load_module('system_one_fit_layer_real_shape_trainer', FIT.REPO / 'scripts/predictor-train.py')
         holdout = Path(__file__).resolve().parents[1] / 'benchmarks/fixtures/system-one-holdout.json'
         validity_catalog = trainer.catalog_for('validity', holdout)
         raw = [
@@ -318,7 +318,7 @@ class FitLayerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='system-one-layer-calibrate-') as temporary:
             input_file, output_file = Path(temporary) / 'layered.jsonl', Path(temporary) / 'calibration.json'
             input_file.write_text(''.join(json.dumps(row) + '\n' for row in layered), encoding='utf-8')
-            result = subprocess.run(['node', str(FIT.REPO / 'scripts/system-one-calibrate.js'), str(input_file),
+            result = subprocess.run(['node', str(FIT.REPO / 'scripts/predictor-calibrate.js'), str(input_file),
                                      str(output_file), '--task', 'validity'], capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(output_file.read_text(encoding='utf-8'))['rows'], 2)

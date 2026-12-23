@@ -7,20 +7,20 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
-const { buildDataset } = require('../scripts/system-one-cycle/build');
-const { collect } = require('../scripts/system-one-cycle/collect');
-const { judgeRows } = require('../scripts/system-one-cycle/judge');
-const { runGuarded, processTreeRssMb, trainCycle, fitLayerStage, validateFitStage, TASKS } = require('../scripts/system-one-cycle/train');
-const { buildVersion, trainerCatalogs, digest } = require('../scripts/system-one-cycle/package');
-const { evaluateCycle, verifyLayerPair } = require('../scripts/system-one-cycle/evaluate');
-const { calibrate } = require('../scripts/system-one-calibrate');
-const install = require(skillPath('harness-everything', 'scripts/system-one/install'));
-const provider = require(skillPath('harness-everything', 'scripts/system-one/provider'));
-const router = require(skillPath('harness-everything', 'scripts/system-one/router'));
-const { CATALOGS } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
+const { buildDataset } = require('../scripts/predictor-cycle/build');
+const { collect } = require('../scripts/predictor-cycle/collect');
+const { judgeRows } = require('../scripts/predictor-cycle/judge');
+const { runGuarded, processTreeRssMb, trainCycle, fitLayerStage, validateFitStage, TASKS } = require('../scripts/predictor-cycle/train');
+const { buildVersion, trainerCatalogs, digest } = require('../scripts/predictor-cycle/package');
+const { evaluateCycle, verifyLayerPair } = require('../scripts/predictor-cycle/evaluate');
+const { calibrate } = require('../scripts/predictor-calibrate');
+const install = require(skillPath('harness-everything', 'scripts/predictor/install'));
+const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
+const router = require(skillPath('harness-everything', 'scripts/predictor/router'));
+const { CATALOGS } = require(skillPath('harness-everything', 'scripts/predictor/catalogs'));
 
 const root = fs.realpathSync.native(path.resolve(__dirname, '..'));
-const cycleCli = path.join(root, 'scripts', 'system-one-cycle.js');
+const cycleCli = path.join(root, 'scripts', 'predictor-cycle-run.js');
 const cycleTrainerCatalogs = {
   validity: ['invalid'],
   intent: CATALOGS.intent.map(option => option.id),
@@ -48,7 +48,7 @@ function write446Scorer(dir) {
     'import math',
     'import os',
     'import sys',
-    `_SCORE_SCRIPT = ${JSON.stringify(path.join(root, 'scripts/system-one-cycle/score.py'))}`,
+    `_SCORE_SCRIPT = ${JSON.stringify(path.join(root, 'scripts/predictor-cycle/score.py'))}`,
     "if (sys.argv and os.path.normcase(os.path.realpath(sys.argv[0])) == os.path.normcase(os.path.realpath(_SCORE_SCRIPT)) and os.environ.get('S1_446_FIXTURE') == '1'):",
     '    try:',
     "        required_env = ('S1_446_CATALOGS', 'S1_446_CALL_LOG', 'S1_446_QUALITY')",
@@ -693,7 +693,7 @@ test('fit evidence rejects a changed or unbound original checkpoint config', t =
   const priorPythonForLegacy = process.env.PYTHON;
   process.env.PYTHON = process.execPath;
   try {
-    assert.throws(() => fitLayerStage({ runDir, task: 'tier', dataDir: dir }), /system-one-fit-layer\.py failed/,
+    assert.throws(() => fitLayerStage({ runDir, task: 'tier', dataDir: dir }), /predictor-layer-fit\.py failed/,
       'a stale config must leave the reuse path and attempt a refit');
   } finally {
     if (priorPythonForLegacy === undefined) delete process.env.PYTHON;
@@ -710,7 +710,7 @@ test('fit evidence rejects a changed or unbound original checkpoint config', t =
   const priorPython = process.env.PYTHON;
   process.env.PYTHON = process.execPath;
   try {
-    assert.throws(() => fitLayerStage({ runDir, task: 'tier', dataDir: dir }), /system-one-fit-layer\.py failed/,
+    assert.throws(() => fitLayerStage({ runDir, task: 'tier', dataDir: dir }), /predictor-layer-fit\.py failed/,
       'an old outcome without a config binding must leave the reuse path');
   } finally {
     if (priorPython === undefined) delete process.env.PYTHON;
@@ -844,7 +844,7 @@ test('package preserves a verified layer and its thresholds through both buildVe
     secondManifest.stages.tier.thresholds = savedThresholds;
     fs.writeFileSync(path.join(repack, 'manifest.json'), JSON.stringify(secondManifest));
 
-    const curvesScript = path.join(root, 'scripts/system-one-curves.js');
+    const curvesScript = path.join(root, 'scripts/predictor-curves-build.js');
     const history = path.join(dir, 'history.jsonl');
     const evaluation = path.join(repack, 'evaluation');
     const validationFiles = {};
@@ -1007,7 +1007,7 @@ test('package publishes a trainer-catalog version that installs, activates, and 
       assert.deepEqual(Object.keys(packaged.stages[stage].thresholds), ids);
     }
     assert.deepEqual(packaged.stages.intent.referenceOnly, ['fix', 'unclassified']);
-    const scoreScript = path.join(root, 'scripts/system-one-cycle/score.py');
+    const scoreScript = path.join(root, 'scripts/predictor-cycle/score.py');
     const pythonCode = "import importlib.util,json,sys; spec=importlib.util.spec_from_file_location('score',sys.argv[1]); module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module); print(json.dumps([o['id'] for o in module.trained_catalog(sys.argv[2],'intent',sys.argv[3])]))";
     const scoredCatalog = spawnSync(process.env.PYTHON || 'python3', ['-c', pythonCode, scoreScript,
       path.join(versionDir, 'intent.safetensors'), path.join(root, 'benchmarks/fixtures/system-one-intent-holdout.json')],
@@ -1015,7 +1015,7 @@ test('package publishes a trainer-catalog version that installs, activates, and 
     assert.equal(scoredCatalog.status, 0, scoredCatalog.stderr);
     assert.deepEqual(JSON.parse(scoredCatalog.stdout), catalogs.intent);
 
-    const publishCommand = spawnSync(process.execPath, [path.join(root, 'scripts/system-one-cycle.js'), 'publish',
+    const publishCommand = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-cycle-run.js'), 'publish',
       '--data-dir', dir, '--version', version], { cwd: root, encoding: 'utf8' });
     assert.equal(publishCommand.status, 0, publishCommand.stderr);
     const published = JSON.parse(publishCommand.stdout).steps[0];
@@ -1045,10 +1045,10 @@ test('package publishes a trainer-catalog version that installs, activates, and 
     assert.equal(result.stageScores.intent.unclassified, 0.1);
     assert.equal(result.stageScores.tier.tier3, 0.99);
     const routed = router.routeLive({ tier: 'Tier 1 (Trivial)', floor: null, explicit: false }, result);
-    assert.equal(routed.systemOne.intents.fix, 0.99);
-    assert.equal(Object.hasOwn(routed.systemOne.intents, 'unclassified'), false);
-    assert.equal(routed.systemOne.decision.intents.includes('fix'), false);
-    assert.equal(routed.systemOne.decision.tier, 'tier2');
+    assert.equal(routed.predictor.intents.fix, 0.99);
+    assert.equal(Object.hasOwn(routed.predictor.intents, 'unclassified'), false);
+    assert.equal(routed.predictor.decision.intents.includes('fix'), false);
+    assert.equal(routed.predictor.decision.tier, 'tier2');
     assert.deepEqual(routed.reference.referenceOnlyOptions, [
       { stage: 'intent', id: 'fix', probability: 0.99 }, { stage: 'intent', id: 'unclassified', probability: 0.1 },
       { stage: 'tier', id: 'tier3', probability: 0.99 },
@@ -1077,7 +1077,7 @@ test('all --until build uses prepared synthetic stages and stops before training
       label: { completedAt: '2026-11-14T00:00:00.000Z' },
       judge: { completedAt: '2026-11-14T00:00:00.000Z' },
     } }));
-    const result = spawnSync(process.execPath, [path.join(root, 'scripts/system-one-cycle.js'), 'all', '--until', 'build', '--data-dir', dir,
+    const result = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-cycle-run.js'), 'all', '--until', 'build', '--data-dir', dir,
       '--sessions', sessions, '--holdout', fixture.holdout], {
       cwd: root, encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home,
         CODEX_HOME: path.join(home, '.codex'), HARNESS_STATE_HOME: path.join(home, '.harness-state'), HARNESS_OBSERVATIONS_DIR: liveStore },
@@ -1175,7 +1175,7 @@ test('446 H3: fixture-selected Python runs commands and intercepts only the prod
     'validity:holdout', 'intent:holdout', 'tier:holdout',
   ]);
 
-  const malformed = spawnSync(fixture.python, [path.join(root, 'scripts/system-one-cycle/score.py'), '--task', 'validity'],
+  const malformed = spawnSync(fixture.python, [path.join(root, 'scripts/predictor-cycle/score.py'), '--task', 'validity'],
     { cwd: root, encoding: 'utf8', env, windowsHide: true });
   assert.notEqual(malformed.status, 0, 'malformed scorer arguments must fail in the fixture hook');
   assert.match(malformed.stderr, /S1_446 fixture scorer: expected --weights, --holdout, --task, --out/);
@@ -1185,7 +1185,7 @@ test('446 H3: fixture-selected Python runs commands and intercepts only the prod
   delete noHookEnv.S1_446_CALL_LOG;
   delete noHookEnv.S1_446_QUALITY;
   const noHookOutput = path.join(fixture.tmp, 'without-hook.jsonl');
-  const noHook = spawnSync(fixture.python, [path.join(root, 'scripts/system-one-cycle/score.py'),
+  const noHook = spawnSync(fixture.python, [path.join(root, 'scripts/predictor-cycle/score.py'),
     '--weights', path.join(versionDir, 'validity.safetensors'), '--holdout', path.join(root, 'benchmarks/fixtures/system-one-holdout.json'),
     '--task', 'validity', '--out', noHookOutput], { cwd: root, encoding: 'utf8', env: noHookEnv, windowsHide: true });
   assert.notEqual(noHook.status, 0, 'without scoring interception the fixture scorer smoke path must fail, not skip');

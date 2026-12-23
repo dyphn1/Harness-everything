@@ -49,7 +49,7 @@ Stale witnesses that must diverge from the authority: a self-authored checker pr
 | trained catalog + `manifest.js` (authority) | serves the one stage-option set | same source; no local re-derivation | [source-traced: E-0001:L85-87,L151; E-0007:L97-101] |
 | `package.js` / `install.js` / `provider.js` | read the one source | installer must not reject a producer change (the F4 failure) | [source-traced: E-0001:L79,L151] |
 | `score.py` (**unchanged consumer**) | reads the one source | must not cache a different option set | [source-traced: E-0001:L12,L151] |
-| `system-one-curves.js` | reads the one source | the site F6 missed and R1 found — primary stale divergence witness | [source-traced: E-0001:L83,L151; E-0007:L93-95] |
+| `predictor-curves-build.js` | reads the one source | the site F6 missed and R1 found — primary stale divergence witness | [source-traced: E-0001:L83,L151; E-0007:L93-95] |
 
 Stale witnesses that must be caught: producer changed while installer expected the old identity (F4); three sites unified while one kept deciding on its own (F6/R1); P2-1 served text differing from trained text. [source-traced: E-0001:L79,L83,L89-91; E-0007:L116]
 
@@ -68,7 +68,7 @@ Stale witnesses that must be caught: producer changed while installer expected t
 | Normal input, complete consumer list | every consumer's decision equals the authority's | design goal [source-traced: E-0001:L45,L147] |
 | Stale-input witness, unchanged consumers included | every consumer still equals the authority; no local re-derivation | design goal [source-traced: E-0001:L164-166; E-0007:L114] |
 | Second-authority probe | fail if any consumer makes the same decision via a different source | [source-traced: advisor-answer-4.md:L30; E-0007:L116] |
-| Known divergence witness (e.g. `system-one-curves.js`, `./`/`..` alias) | test goes RED on the witness; passes only when the class is fixed at the source | [source-traced: E-0001:L83,L151; E-0007:L71] |
+| Known divergence witness (e.g. `predictor-curves-build.js`, `./`/`..` alias) | test goes RED on the witness; passes only when the class is fixed at the source | [source-traced: E-0001:L83,L151; E-0007:L71] |
 | Omitted-consumer probe (file owned by another packet / outside the write-set) | consumer is present in the inventory regardless of ownership | [source-traced: E-0001:L100-108,L164-166] |
 | No pinned target / no current witness | no test promoted; result recorded as follow-up | [source-traced: advisor-answer-4.md:L7,L30] |
 
