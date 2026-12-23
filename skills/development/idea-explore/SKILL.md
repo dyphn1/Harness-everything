@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: ideate
   author: Miya Daniel
-  version: 1.21.2
+  version: 1.21.5
 ---
 
 # Idea Explore

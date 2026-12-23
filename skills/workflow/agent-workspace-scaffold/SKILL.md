@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: multi-agent-workspace
   author: Miya Daniel
-  version: 1.21.3
+  version: 1.21.5
 ---
 
 # Multi-Agent Workspace

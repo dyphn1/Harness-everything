@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: improve-codebase-architecture
   author: Miya Daniel
-  version: 1.21.2
+  version: 1.21.5
 ---
 
 # Improve Codebase Architecture (Deep & SRP Refactoring)
