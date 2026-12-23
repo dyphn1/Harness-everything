@@ -243,8 +243,8 @@ session root.
 
 ## Testing
 
-`ci/mechanism-2n-opencode-plugin.test.js` and
-`ci/mechanism-2p-opencode-v2-entrypoint.test.js` import `index.mjs`, enforce the
+`ci/hosts-opencode-plugin-behavior.test.js` and
+`ci/hosts-opencode-entrypoint-behavior.test.js` import `index.mjs`, enforce the
 V2-only default-export contract (`{ id, setup(ctx) }`), and drive the registered
 V2 hooks with a mock V2 `ctx` - covering edit → `session.execution.succeeded` →
 reminder, repeated failures, legacy pending state remaining inert,
@@ -261,7 +261,7 @@ the limited OpenCode 2.1.4 workspace trace lives at
 [`benchmarks/results/live-host/opencode-2026-11-15-workspace/`](../benchmarks/results/live-host/opencode-2026-11-15-workspace/),
 the historical/unsupported 1.18.31 archive lives at
 [`benchmarks/results/live-host/opencode-2026-09-16/`](../benchmarks/results/live-host/opencode-2026-09-16/),
-and `ci/mechanism-30-opencode-plugin-loadability.test.js` (npm script
+and `ci/hosts-opencode-plugin-load-packaging.test.js` (npm script
 `test:opencode:loadability`) fails any change that reintroduces a
 silently-ignored install filename such as `harness-enforcement.mjs`.
 Verification reminders need a long-lived server (`opencode serve` + `opencode run --server`); `opencode run --standalone` exits before verification completes.

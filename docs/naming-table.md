@@ -1,6 +1,6 @@
 # Shared Naming Table
 
-> **Status:** Approved. The [rollout](naming-rollout-plan.md) has renamed the workflow values, four internal libraries, all renamed skills, the agents, the capability levels, the hooks, the core scripts, the predictor and the repository scripts; the test files come next.
+> **Status:** Approved. The [rollout](naming-rollout-plan.md) has renamed the workflow values, four internal libraries, all renamed skills, the agents, the capability levels, the hooks, the core scripts, the predictor, the repository scripts and the test files.
 
 V1 and V2 use the same names. This table lists each current name, its replacement and the reason. It extends the direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480).
 
@@ -264,7 +264,7 @@ Test files use `<topic>-<component>-<purpose>.test.js`.
 
 Example: `mechanism-2f-stop-gate.test.js` becomes `hooks-verification-remind-behavior.test.js`. The issue number moves into a comment at the top of the file.
 
-The per-file list follows once these rules are approved, because each of the 253 files has to be read to find its purpose.
+The topic is one of `state`, `routing`, `skills`, `hooks`, `verify`, `experience`, `predictor`, `team`, `docs`, `hosts`, `eval`, `usage` and `repo`. `ci/mechanism-test.js` runs every file that follows this pattern. Test files that were already readable, or that another command starts, keep a shorter name.
 
 ## 9. Aliases and rollout
 

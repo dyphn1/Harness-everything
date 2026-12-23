@@ -336,7 +336,7 @@ not reached is reported `NOT_RUN` with its reason, so the report never looks com
 `INFRASTRUCTURE` case names its `offending` leg, mode, action and fault, and `replaysRun` counts the
 replays actually started. `--recapture-candidate` refuses at the first infrastructure case.
 
-The discovered [preparation suite](../ci/mechanism-325-3b-preparation.test.js) validates the
+The discovered [preparation suite](../ci/docs-reconciliation-controls-behavior.test.js) validates the
 inventory, green OFF controls, exact pending-gap qualification and parity. Its report root contains
 `schemaVersion`, `mode`, `baselineSha`, `runtimeFingerprintMatches`, `pilotCredit`, and `cases`.
 Each case reports `caseId`, `status`, `qualifiedGaps`, `parity`, and `assertions`; each assertion

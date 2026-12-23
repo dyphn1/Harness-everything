@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "phase": "workflow-contract-wiring",
-  "description": "Surviving wiring workflow replay controls migrated from reconciliation-s2b/wiring/cases.json (Issue #553 T2-W). Replayed by ci/mechanism-2an-workflow-replay.test.js through real source and packaged entry points with frozen legacy-off-golden.json.",
+  "description": "Surviving wiring workflow replay controls migrated from reconciliation-s2b/wiring/cases.json (Issue #553 T2-W). Replayed by ci/routing-workflow-replay-packaging.test.js through real source and packaged entry points with frozen legacy-off-golden.json.",
   "cases": [
     {
       "id": "W-off-legacy",

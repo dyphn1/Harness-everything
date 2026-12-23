@@ -16,7 +16,7 @@ from pathlib import Path
 INTENTS = ['explain', 'discuss', 'git', 'fix', 'edit', 'feature', 'refactor',
            'review', 'test', 'docs', 'plan', 'investigate']
 
-# (gold_a, sec_a, gold_b, sec_b, want) from ci/mechanism-system-one-intent.test.js S1-I05.
+# (gold_a, sec_a, gold_b, sec_b, want) from ci/predictor-intent-behavior.test.js S1-I05.
 GRADE_TABLE = [
     (('fix', ['test']), ('fix', ['docs', 'review']), 1),
     (('fix', ['test']), ('test', ['fix']), 0.6),

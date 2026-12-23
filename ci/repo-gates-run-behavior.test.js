@@ -58,7 +58,7 @@ assert.strictEqual(wazaRow.reason, 'skipped by --no-waza', '--no-waza row explai
 
 const affectedPaths = ['scripts/lib/skill-root.js'];
 const selectedAffectedSuites = affectedSuites.selectAffectedSuites(affectedPaths);
-assert.ok(selectedAffectedSuites.includes('ci/mechanism-590-skill-root.test.js'),
+assert.ok(selectedAffectedSuites.includes('ci/skills-root-packaging.test.js'),
   'the curated map selects the retained skill-root witness');
 const affectedPlan = verifyAll.buildPlan({
   affected: true,

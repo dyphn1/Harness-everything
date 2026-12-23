@@ -23,7 +23,7 @@ These Windows cases use `path.win32`, so their semantics are exercised on non-Wi
 ## Verification
 
 ```sh
-node --test ci/mechanism-397-cycle-import.test.js
+node --test ci/predictor-cycle-import-behavior.test.js
 ```
 
 A passing local test is deterministic mechanism evidence. The test does not establish a hosted Windows run; the repository's Windows CI lane provides that host evidence.
@@ -32,4 +32,4 @@ A passing local test is deterministic mechanism evidence. The test does not esta
 
 - [E-0019: Windows cross-drive relative paths](../../../.agents/harness-everything/errors/E-0019-windows-cross-drive-relative-path.md)
 - [C2 action map](../actions/c2-action-map.md)
-- [Cycle-import mechanism test](../../../ci/mechanism-397-cycle-import.test.js)
+- [Cycle-import mechanism test](../../../ci/predictor-cycle-import-behavior.test.js)

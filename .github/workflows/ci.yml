@@ -66,7 +66,7 @@ jobs:
       - name: Generate host plugin package
         run: npm run plugin:sync
       - name: Verify OpenCode async process fixtures before the full suite
-        run: node ci/mechanism-338-opencode-async.test.js
+        run: node ci/hosts-opencode-async-verify-behavior.test.js
       - name: Run hermetic self-regression suite
         run: npm test
       - name: Run focused mutation checks
@@ -102,7 +102,7 @@ jobs:
       - name: Verify exact patched runtime
         run: node -e "if (process.versions.node !== '24.22.1') process.exit(1)"
       - name: Exercise real evaluator subprocess and repeated resident teardown
-        run: node --test ci/mechanism-system-one-resident.test.js
+        run: node --test ci/predictor-resident-behavior.test.js
 
   # Node >=22 also includes the odd-numbered Node 23 line. Keep its
   # documented Windows shutdown failure visible, without narrowing engines.
@@ -123,7 +123,7 @@ jobs:
       - name: Verify exact affected runtime
         run: node -e "if (process.versions.node !== '${{ matrix.node }}') process.exit(1)"
       - name: Confirm explicit RS13 skip with version-policy unit coverage
-        run: node --test --test-name-pattern="S1-RS00|S1-RS13" ci/mechanism-system-one-resident.test.js
+        run: node --test --test-name-pattern="S1-RS00|S1-RS13" ci/predictor-resident-behavior.test.js
 
   runtime-floor:
     runs-on: ubuntu-latest

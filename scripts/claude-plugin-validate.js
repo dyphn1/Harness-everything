@@ -7,7 +7,7 @@ const path = require('path');
 const { stageClaudePlugin } = require('./claude-plugin-stage');
 
 const projectRoot = path.resolve(__dirname, '..');
-const staticTest = path.join(projectRoot, 'ci', 'mechanism-2z-claude-plugin-manifest.test.js');
+const staticTest = path.join(projectRoot, 'ci', 'hosts-claude-plugin-manifest-consistency.test.js');
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {

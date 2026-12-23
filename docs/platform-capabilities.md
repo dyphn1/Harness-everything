@@ -303,10 +303,10 @@ coverage of every V2 release:
   `final-message-unavailable`. The next execution recorded a valid label.
 
 The macOS and Linux traces cover the lifecycle paths described above. The adapter
-has deterministic V2 mechanism coverage (`ci/mechanism-2n-opencode-plugin.test.js`,
+has deterministic V2 mechanism coverage (`ci/hosts-opencode-plugin-behavior.test.js`,
 V2 edit/verification/reminder/state shapes;
-`ci/mechanism-2p-opencode-v2-entrypoint.test.js`, V2-only export contract and
-lifecycle shapes; `ci/mechanism-397-opencode-observations.test.js`, router
+`ci/hosts-opencode-entrypoint-behavior.test.js`, V2-only export contract and
+lifecycle shapes; `ci/predictor-opencode-observations-behavior.test.js`, router
 injection, fail-open router diagnostics on launch or runtime failure, turn
 capture, malformed-label export counts, and opt-out). Full router/context
 injection trace, ledger lessons, session create/delete reset, cancellation,
@@ -315,7 +315,7 @@ npm-package install, and untested host/version combinations remain unverified.
 
 The OpenCode install recipes in [`opencode-plugin/README.md`](../opencode-plugin/README.md)
 copy the entry as `plugins/harness-enforcement.js` beside a complete flat
-`harness-everything/` bundle. `ci/mechanism-662-install-recipe.test.js` executes
+`harness-everything/` bundle. `ci/hosts-opencode-install-recipe-packaging.test.js` executes
 the documented global and external-project command blocks in isolated
 directories, including the hidden bundle markers, then loads the copied plugin
 and checks that its router runs without an unavailable-runtime diagnostic. This

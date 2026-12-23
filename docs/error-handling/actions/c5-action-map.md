@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | **A Capture** | Record the boundary observation: which host event shapes reach the consumer, where the session id lives (`data.sessionID` on V2 flat events), which event ends a turn (`session.execution.succeeded`, since V2 sends no `session.idle`), and which message shape the consumer reads (`type`/`content[]`). Capture the ledger class E-0006 (live-kit-host-protocol-mismatch) and its sites. | Give B the boundary sites and the ledger reference. |
 | **B Triage** | Check the three packet-named locations for a retained E-0006 host payload: `benchmarks/results/live-host/`, `ci/*opencode*`, `opencode-plugin/`. Record each retained artifact's provenance. | Only a payload with expected translation and a named fixture owner proceeds to D; otherwise hold the replay. |
-| **C Identify** | Classify as E-0006 class. Pin the boundary sites: `opencode-plugin/index.mjs` event loop (`raw.sessionID` / `raw.data.sessionID`, `turnEnded` on `session.idle` or `session.execution.succeeded`) and the existing consumer test `ci/mechanism-397-opencode-observations.test.js` (its `v2Event` helper and `session.execution.succeeded` pushes). | Identified but replay prerequisites missing → Defer the replay; keep the docs path. |
+| **C Identify** | Classify as E-0006 class. Pin the boundary sites: `opencode-plugin/index.mjs` event loop (`raw.sessionID` / `raw.data.sessionID`, `turnEnded` on `session.idle` or `session.execution.succeeded`) and the existing consumer test `ci/predictor-opencode-observations-behavior.test.js` (its `v2Event` helper and `session.execution.succeeded` pushes). | Identified but replay prerequisites missing → Defer the replay; keep the docs path. |
 
 ## Block 2 — RESPOND: decide, act, deliver and accept
 

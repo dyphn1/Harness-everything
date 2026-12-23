@@ -23,7 +23,7 @@
  *                       after the colon and wildcard-led glob segments are
  *                       exempt, so bad:name.md and bad*name.md are flagged)
  *
- * The exemptions are contextual, and ci/mechanism-37-portability-lint.test.js
+ * The exemptions are contextual, and ci/repo-portability-lint-behavior.test.js
  * holds the positive/negative corpus that locks them down.
  *
  * Known limits, kept deliberately narrow over noisy coverage: it does not

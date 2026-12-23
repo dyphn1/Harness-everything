@@ -1,7 +1,7 @@
 'use strict';
 
 // These values are saved or set on user machines, so every reader accepts the old and the new name. npm run plugin:sync copies this file
-// into the skills that ship standalone; ci/mechanism-stored-names.test.js checks the
+// into the skills that ship standalone; ci/state-stored-names-behavior.test.js checks the
 // lists against rename-map.json.
 const NAMES = {
   workflows: {

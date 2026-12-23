@@ -116,9 +116,9 @@ function main() {
     process.stderr.write(result.stderr || '');
     check(result.status === 0, label, result.error ? result.error.message : `exit ${result.status}`);
   };
-  suite('K1 Claude/Codex skill-load scanner suite passes', () => node(path.join(ROOT, 'ci/usage-skill-k1.test.js'), []));
-  suite('OpenCode V2 SQLite skill-use coverage', () => node(path.join(ROOT, 'ci/usage-skill-k3.test.js'), []));
-  suite('Hermes scanner suite passes', () => spawnSync(process.execPath, [path.join(__dirname, 'usage-skill-k2.test.js')], { encoding: 'utf8' }));
+  suite('K1 Claude/Codex skill-load scanner suite passes', () => node(path.join(ROOT, 'ci/usage-skill-claude-codex.test.js'), []));
+  suite('OpenCode V2 SQLite skill-use coverage', () => node(path.join(ROOT, 'ci/usage-skill-opencode.test.js'), []));
+  suite('Hermes scanner suite passes', () => spawnSync(process.execPath, [path.join(__dirname, 'usage-skill-hermes.test.js')], { encoding: 'utf8' }));
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-usage-test-'));
   const home = path.join(temp, 'home');
   const usage = path.join(temp, 'usage');

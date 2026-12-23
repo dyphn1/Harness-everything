@@ -49,7 +49,7 @@ The preparation design, test-only provider/trust contracts, and qualified RED re
 [Document workflow reconciliation](doc-workflow-reconciliation.md),
 [case corpus](../ci/fixtures/doc-obligations/reconciliation-prep/cases.json),
 [pending-RED registry](../ci/fixtures/doc-obligations/reconciliation-prep/pending-red.json), and
-[preparation suite](../ci/mechanism-325-3b-preparation.test.js). #341 E0 is accepted; S1 ships the
+[preparation suite](../ci/docs-reconciliation-controls-behavior.test.js). #341 E0 is accepted; S1 ships the
 default-OFF gate, and F4 (#358) added limited positive credit for `doc-lint` and `link-check` behind that switch. The switch and credit path have since been retired under #553. S3 provider integration remains pending.
 
 - **Inputs:** explicit active `doc-change` step, D6.5 diff facts, Phase 3a obligations/evidence, available provider *metadata*, and host capabilities.

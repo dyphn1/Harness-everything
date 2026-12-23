@@ -97,7 +97,7 @@ agy -p "<prompt>" --model <id> --mode accept-edits --sandbox \
 - **Readiness:** runs the same pinned argv with `Reply with the single word READY` and `--print-timeout 120s`; accepts `READY` or `READY.` after dropping an optional trailing Harness host label. A failed readiness check starts no execution.
 - **Sandbox configuration:** `--sandbox` is recorded as requested configuration (`sandbox: "requested"` in JSON). No isolation is claimed; scope any isolation claim to separately executed evidence.
 - **Gate profile:** `runnerProfile('agy')` returns `{ sandboxed: true }` conservatively because `agy` requests `--sandbox` and is not treated as an unsandboxed loopback-capable profile. Assigning `verify:all` or `verify:all --fast` to the worker returns `18 GATE_REFUSED` ("assign it to the coordinator").
-- **Evidence:** fixture rows A1–A10 in `ci/mechanism-468-dispatch-cli.test.js` (real Node entry, stubbed `agy` fixture). Live `agy` runs remain out of scope here until admission is in place.
+- **Evidence:** fixture rows A1–A10 in `ci/team-worker-dispatch-behavior.test.js` (real Node entry, stubbed `agy` fixture). Live `agy` runs remain out of scope here until admission is in place.
 
 ## Evidence boundary
 
@@ -130,7 +130,7 @@ One decision function maps the selected runner to a profile: `codex` runs `-s wo
 | `18` | `GATE_REFUSED` | Managed worker gate needs a profile the selected runner does not provide. |
 | `19` | `GATE_ASSIGNMENT_INVALID` | Managed assignment is missing, malformed, or names an unknown gate. |
 
-Evidence: fixture rows G1–G7 in `ci/mechanism-468-dispatch-cli.test.js` (real entry, stubbed runners). The registry is a v1 list of gates C8 can assess; gates outside it are refused rather than assumed.
+Evidence: fixture rows G1–G7 in `ci/team-worker-dispatch-behavior.test.js` (real entry, stubbed runners). The registry is a v1 list of gates C8 can assess; gates outside it are refused rather than assumed.
 
 ## Managed scratch and lifecycle (#466 D-scratch)
 
@@ -149,7 +149,7 @@ This is #466 policy within C8, entered only with `--assignment`. In managed mode
 | --- | --- | --- |
 | `20` | `EVIDENCE_RETENTION_FAILED` | Managed DONE could not copy and verify its evidence outside the run dir; nothing was deleted. |
 
-Scratch and evidence have different lifetimes: scratch is disposable only after a checked DONE has usable retained evidence. Evidence: fixture rows S1–S8 in `ci/mechanism-468-dispatch-cli.test.js`.
+Scratch and evidence have different lifetimes: scratch is disposable only after a checked DONE has usable retained evidence. Evidence: fixture rows S1–S8 in `ci/team-worker-dispatch-behavior.test.js`.
 
 ## Managed per-pool admission (#466 D-admission)
 
@@ -183,7 +183,7 @@ In managed mode (`--assignment`), C8 requires `--admission-policy <path>` (resol
 | `21` | `ADMISSION_POLICY_INVALID` | Managed admission policy is missing, malformed, unsafe, or has no route for the selected runner/model. |
 | `22` | `ADMISSION_CAP_REACHED` | Selected admission pool is at cap; excess attempt refused before spawn (no queueing). |
 
-Admission bounds concurrency; a provider can still return quota exhaustion at concurrency one. Evidence: fixture rows R1–R10 in `ci/mechanism-468-dispatch-cli.test.js`.
+Admission bounds concurrency; a provider can still return quota exhaustion at concurrency one. Evidence: fixture rows R1–R10 in `ci/team-worker-dispatch-behavior.test.js`.
 
 ## Runner profiles, `explain`, and `lint` (#610)
 
@@ -200,7 +200,7 @@ Admission bounds concurrency; a provider can still return quota exhaustion at co
 | `NETWORK_REQUIRED` | `network === false` (`codex`, `agy`) | Packet asks for `gh` or network commands/access (negated instructions are excluded). |
 | `VERIFY_ALL_IN_SANDBOX` | `sandboxed === true` (`codex`, `agy`) | Packet requires running `verify:all` (negated or coordinator-delegated mentions are excluded). |
 
-Evidence: deterministic mechanism tests in `ci/mechanism-610-runner-profiles.test.js` (fixture layer; no live runner call).
+Evidence: deterministic mechanism tests in `ci/team-runner-profiles-behavior.test.js` (fixture layer; no live runner call).
 
 ## #466 boundary
 

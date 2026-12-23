@@ -20,7 +20,7 @@ status: accepted
 ## Evidence
 
 - Implementation: [step-types.json](../../hooks/scripts/lib/step-types.json) (`"id": "doc-change"`), [workflow-obligations.js](../../hooks/scripts/lib/workflow-obligations.js).
-- Test: [mechanism-2az-step-type-registry.test.js](../../ci/mechanism-2az-step-type-registry.test.js).
+- Test: [mechanism-2az-step-type-registry.test.js](../../ci/routing-step-type-registry-behavior.test.js).
 
 ## Open gates
 
