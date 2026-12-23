@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: fable-opus
   author: Miya Daniel
-  version: 1.21.0
+  version: 1.21.1
 ---
 
 # Team Run — Deep Profile
