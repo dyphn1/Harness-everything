@@ -120,7 +120,7 @@ There is no universal `TODO → TDD → verification` pipeline.
 
 ## Step types
 
-The allowed step types are the entries of `hooks/scripts/lib/step-types.json`. The list below is rendered from that registry and checked against it by `ci/mechanism-2ba-step-type-docs.test.js`; examples elsewhere may name a subset.
+The allowed step types are the entries of `hooks/scripts/lib/step-types.json`. The list below is rendered from that registry and checked against it by `ci/routing-step-type-docs-consistency.test.js`; examples elsewhere may name a subset.
 
 <!-- step-types:start -->
 - `behavior-change` — required bindings: `tdd` — forbidden bindings: none

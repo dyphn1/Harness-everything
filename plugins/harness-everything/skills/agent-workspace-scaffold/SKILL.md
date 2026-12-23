@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: multi-agent-workspace
   author: Miya Daniel
-  version: 1.21.5
+  version: 1.21.6
 ---
 
 # Multi-Agent Workspace
@@ -36,4 +36,4 @@ The consumer adds plan/run correlation only. It does not spawn workers, choose m
 
 Deep dive: <this-skill-dir>/references/orchestration.md
 Deep dive: <this-skill-dir>/references/architecture-guide.md
-Deep dive: <skills-repo-root>/docs/workflows/agent-workspace-scaffold.md
+Deep dive: <skills-repo-root>/docs/skills/catalog/agent-workspace-scaffold.md

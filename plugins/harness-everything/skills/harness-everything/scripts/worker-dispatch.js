@@ -663,7 +663,7 @@ const READINESS_DIAGNOSTICS = Object.fromEntries(
     .map(([name, profile]) => [name, profile.quotaShapes.stderrLines]),
 );
 
-// A Harness host appends one hidden turn-label line to every final message (docs/routing.md).
+// A Harness host appends one hidden turn-label line to every final message (docs/routing-workflow/routing.md).
 function withoutHostLabel(text) {
   const lines = text.split(/\r?\n/);
   const last = lines[lines.length - 1];

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Records predictor turn observations (docs/system-one-observations.md).
+// Records predictor turn observations (docs/predictor/observations.md).
 // Fail-open and silent: it never writes to stdout, never blocks, and exits 0.
 
 let input = '';

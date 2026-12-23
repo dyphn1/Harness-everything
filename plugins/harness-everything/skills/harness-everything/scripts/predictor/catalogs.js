@@ -1,5 +1,5 @@
 'use strict';
-// Fixed predictor catalogs, one per stage (docs/system-one-routing.md#staged-classification).
+// Fixed predictor catalogs, one per stage (docs/predictor/routing.md#staged-classification).
 // Option order is the scorer's output order; changing it invalidates trained weights.
 const { TIER_OPTIONS } = require('./router');
 const INTENT_OPTIONS = Object.freeze([
@@ -23,7 +23,7 @@ function goldLabels(task) {
   if (!Object.hasOwn(CATALOGS, task)) throw new TypeError('unknown-task');
   return CATALOGS[task].map(o => (o.id === 'unclassified' ? null : o.id));
 }
-// Stages whose labels carry secondary intents beside the primary choice (docs/system-one-intent.md).
+// Stages whose labels carry secondary intents beside the primary choice (docs/predictor/intent.md).
 const MULTI = Object.freeze(['intent']);
 // Secondary labels: distinct catalog ids other than the primary; none when the primary abstains.
 function validSecondary(task, primary, secondary) {

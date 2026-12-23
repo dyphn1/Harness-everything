@@ -62,7 +62,7 @@ function metrics(gold, predicted, labels) {
 }
 function p95(values) { return values.length ? [...values].sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1] : null; }
 // Intent corpora: accepted predictions are graded against { gold, secondary }; predicted secondaries are the
-// other intents whose probability reaches the checkpoint's secondary threshold (docs/system-one-intent.md#scoring).
+// other intents whose probability reaches the checkpoint's secondary threshold (docs/predictor/intent.md#scoring).
 function gradeIntents(cases, byId, labels, threshold) {
   const ids = labels.map(l => (l === null ? 'unclassified' : l));
   let accepted = 0; let points = 0; let exact = 0;
@@ -76,7 +76,7 @@ function gradeIntents(cases, byId, labels, threshold) {
 }
 // Relevance-native grading (#233): every label except unclassified is an
 // independent Bernoulli against its own threshold. No simplex rule applies
-// to the score vector. Gates live in docs/system-one-intent-gates.md;
+// to the score vector. Gates live in docs/predictor/intent-gates.md;
 // this function reports metrics only.
 function gradeRelevance(cases, byId, labels, thresholds) {
   const ids = labels.map(l => (l === null ? 'unclassified' : l));

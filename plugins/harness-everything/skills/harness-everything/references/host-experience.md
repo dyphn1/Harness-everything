@@ -1,6 +1,6 @@
 # Cross-platform host experience
 
-Use these entries as scoped operating lessons. Runner flags, report ownership, stdin, sandbox limits, path rules, concurrency and quota handling live in `dispatch explain <runner>`; host integration evidence lives in the [platform capability matrix](https://github.com/dyphn1/Harness-everything/blob/main/docs/platform-capabilities.md).
+Use these entries as scoped operating lessons. Runner flags, report ownership, stdin, sandbox limits, path rules, concurrency and quota handling live in `dispatch explain <runner>`; host integration evidence lives in the [platform capability matrix](https://github.com/dyphn1/Harness-everything/blob/main/docs/hosts/platform-capabilities.md).
 
 ## Codex
 
@@ -16,7 +16,7 @@ Use these entries as scoped operating lessons. Runner flags, report ownership, s
 
 - **Lesson:** If managed Codex dispatch returns `REPORT_INVALID`, inspect the raw final message for a whole-message code fence or a host label before `STATUS`. The report writer accepts and strips one valid terminal host label after `STATUS`; a label before it or a surrounding fence fails raw-output admission.
 - **Observed scope:** Managed Codex one-shot dispatch; Codex CLI version was not recorded and is not material to the report-write check. The current source and mechanism tests are at Harness revision `e1002479`.
-- **Evidence:** [Report-writer mechanism tests](https://github.com/dyphn1/Harness-everything/blob/main/ci/mechanism-report-writer.test.js), [dispatch CLI tests](https://github.com/dyphn1/Harness-everything/blob/main/ci/mechanism-468-dispatch-cli.test.js), [stage-1205 report-shape outcomes](https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800), and [stage-1206 fenced-output outcome](https://github.com/dyphn1/Harness-everything/pull/643#issuecomment-7460227679). Related ledger records: E-0044 and E-0045.
+- **Evidence:** [Report-writer mechanism tests](https://github.com/dyphn1/Harness-everything/blob/main/ci/team-report-write-behavior.test.js), [dispatch CLI tests](https://github.com/dyphn1/Harness-everything/blob/main/ci/team-worker-dispatch-behavior.test.js), [stage-1205 report-shape outcomes](https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800), and [stage-1206 fenced-output outcome](https://github.com/dyphn1/Harness-everything/pull/643#issuecomment-7460227679). Related ledger records: E-0044 and E-0045.
 - **Verification date:** 2026-12-08.
 - **Status:** `current` for managed Codex dispatch at the cited Harness revision; use `dispatch explain codex` for the active report mode.
 
@@ -30,15 +30,15 @@ Use these entries as scoped operating lessons. Runner flags, report ownership, s
 - **Verification date:** 2026-12-08.
 - **Status:** `current` for that observed probe setup; re-verify on other host versions, configurations or discovery paths.
 
-For V2 support boundaries and retained host traces, see the [platform capability matrix](https://github.com/dyphn1/Harness-everything/blob/main/docs/platform-capabilities.md). Use `dispatch explain opencode` for runner limits and invocation settings.
+For V2 support boundaries and retained host traces, see the [platform capability matrix](https://github.com/dyphn1/Harness-everything/blob/main/docs/hosts/platform-capabilities.md). Use `dispatch explain opencode` for runner limits and invocation settings.
 
 ## agy
 
-No additional host lesson met the public-evidence bar for this reference. See `dispatch explain agy` for runner constraints and the [platform capability matrix](https://github.com/dyphn1/Harness-everything/blob/main/docs/platform-capabilities.md) for scoped integration evidence.
+No additional host lesson met the public-evidence bar for this reference. See `dispatch explain agy` for runner constraints and the [platform capability matrix](https://github.com/dyphn1/Harness-everything/blob/main/docs/hosts/platform-capabilities.md) for scoped integration evidence.
 
 ## Claude Code
 
-No additional host lesson met the public-evidence bar for this reference. Claude Code has its own operating notes and is not a dispatch profile; see the [platform capability matrix](https://github.com/dyphn1/Harness-everything/blob/main/docs/platform-capabilities.md) for Harness integration evidence.
+No additional host lesson met the public-evidence bar for this reference. Claude Code has its own operating notes and is not a dispatch profile; see the [platform capability matrix](https://github.com/dyphn1/Harness-everything/blob/main/docs/hosts/platform-capabilities.md) for Harness integration evidence.
 
 ## How entries are admitted, re-verified and removed
 

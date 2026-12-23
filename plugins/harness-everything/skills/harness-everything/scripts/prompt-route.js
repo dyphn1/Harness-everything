@@ -162,7 +162,7 @@ function activeExecutionFor(persisted, plan) {
   }
 }
 
-// Printed last so it is the nearest instruction when the turn ends (docs/system-one-observations.md#label-line).
+// Printed last so it is the nearest instruction when the turn ends (docs/predictor/observations.md#label-line).
 function printLabelContract() {
   console.log('\n=> TURN LABEL LINE (MUST, EVERY TURN — short answers, lookups and trivial edits included):');
   console.log('   - The last line of your final message MUST be one hidden label line with your own post-work judgement, not a copy of the router tier above:');
