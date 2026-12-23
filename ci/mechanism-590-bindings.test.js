@@ -199,7 +199,7 @@ test('the ordinary step completion path rejects persisted pre-cutover binding ev
   withRoot(root => {
     const sessionDir = path.join(root, 'session');
     fs.mkdirSync(sessionDir, { recursive: true });
-    const plan = { strategySelection: 'selected', strategy: 'iterative-single', tier: 'tier2' };
+    const plan = { strategySelection: 'selected', strategy: 'solo-iterate', tier: 'tier2' };
     const context = {
       root: '/workspace', sessionId: 'session-1', sessionDir,
       workflow: { workflowId: 'workflow-1', workflowPlan: plan, tier: 'tier2', strategy: plan.strategy },
@@ -266,7 +266,7 @@ test('the flat Fable public consumer resolves an active required Core binding', 
     try {
       const consumer = require(path.join(packageRoot, 'skills/fable-mode/scripts/workflow-plan-consumer.js'));
       const run = consumer.prepareRun({
-        routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
+        routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
         workspaceRoot: root, runId: 'flat-fable-run',
         stages: [{
           stageId: 'implement', goal: 'implement', agent: 'fable-worker-sonnet', task: 'use TDD',

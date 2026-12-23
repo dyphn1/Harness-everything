@@ -9,7 +9,7 @@ const observations = require('../hooks/scripts/lib/observations');
 const { collect } = require('../scripts/system-one-cycle/collect');
 
 const ROOT = path.resolve(__dirname, '..');
-const VALID = '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"iterative-single","skills":[]} -->';
+const VALID = '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"solo-iterate","skills":[]} -->';
 const VALID_INVALID = '<!-- harness-label {"v":1,"validity":"invalid","tier":null,"intents":[],"workflow":null,"skills":[]} -->';
 const MALFORMED = '<!-- harness-label {"v":1,"validity":"unknown","tier":"tier2","intents":[],"workflow":null,"skills":[]} -->';
 

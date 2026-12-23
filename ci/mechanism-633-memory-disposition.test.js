@@ -193,7 +193,7 @@ try {
     'memory.write=propose cannot change durable status');
   const fable = route('disposition-fable', 'Persist this lesson as memory after resolving the checkout regression.');
   const fableWorkflow = JSON.parse(fs.readFileSync(workflowFile('disposition-fable'), 'utf8'));
-  fableWorkflow.strategy = 'fable-staged';
+  fableWorkflow.strategy = 'team-staged';
   fableWorkflow.runId = 'active-fable-run';
   fs.writeFileSync(workflowFile('disposition-fable'), JSON.stringify(fableWorkflow, null, 2));
   const fableRefusal = disposition(retired, 'disposition-fable', 'stale', fable.capability);

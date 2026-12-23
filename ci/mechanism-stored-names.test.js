@@ -21,7 +21,7 @@ for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', '
   assert.strictEqual(spawnSync('git', args, { cwd: workspace }).status, 0);
 }
 process.env.HARNESS_STATE_HOME = path.join(temp, 'state');
-for (const name of ['HARNESS_WORKSPACE_ROOT', 'FABLE_WORKSPACE_ROOT', 'CLAUDE_PROJECT_DIR', 'CODEX_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'PLUGIN_ROOT']) delete process.env[name];
+for (const name of ['HARNESS_SYSTEM_ONE_MODE', 'HARNESS_PREDICTOR_MODE', 'HARNESS_WORKSPACE_ROOT', 'FABLE_WORKSPACE_ROOT', 'CLAUDE_PROJECT_DIR', 'CODEX_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'PLUGIN_ROOT']) delete process.env[name];
 
 const canonical = path.join(root, 'hooks/scripts/lib/stored-names.js');
 const { NAMES, currentPlan, isTeamWorkflow, readVariable } = require(canonical);
@@ -31,12 +31,12 @@ const contractApi = require(skillPath('harness-everything', 'scripts/router-cont
 const consumer = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
 const observations = require('../hooks/scripts/lib/observations');
 
-// Swap whole JSON string values, never parts of a longer word.
-function renamed(value) {
+// The same state under the names the code does not write: workflows are already renamed, the
+// memory value is not. Swaps whole JSON string values, never parts of a longer word.
+function otherNames(value) {
   let text = JSON.stringify(value);
-  for (const kind of ['workflows', 'memory']) {
-    for (const [now, next] of Object.entries(NAMES[kind])) text = text.replaceAll(`:"${now}"`, `:"${next}"`);
-  }
+  for (const [now, next] of Object.entries(NAMES.workflows)) text = text.replaceAll(`:"${next}"`, `:"${now}"`);
+  for (const [now, next] of Object.entries(NAMES.memory)) text = text.replaceAll(`:"${now}"`, `:"${next}"`);
   return JSON.parse(text);
 }
 
@@ -75,7 +75,7 @@ test('requests with old and new names build the same contract', () => {
   const build = explicitRequest => contractApi.buildRouterContract({ routingStatus: 'ok', recommendedTier: 'Tier 3', signals: {}, explicitRequest });
   for (const [now, next] of Object.entries(NAMES.workflows)) {
     const contract = build({ strategy: now });
-    assert.strictEqual(contract.taskShape.explicitRequest.strategy, now);
+    assert.strictEqual(contract.taskShape.explicitRequest.strategy, next);
     assert.deepStrictEqual(build({ strategy: next }), contract);
   }
   for (const [now, next] of Object.entries(NAMES.profiles)) {
@@ -87,13 +87,13 @@ test('requests with old and new names build the same contract', () => {
   assert.deepStrictEqual(build({ strategy: 'team-staged', prohibitions: ['team'] }), prohibited);
 });
 
-test('a saved team workflow with new names loads, matches its run and starts', () => {
+test('a team workflow saved under the old name loads, matches its run and starts', () => {
   const { context } = route('team', 'Use fable-staged to refactor app.js across several dependent stages.');
-  assert.strictEqual(context.workflow.strategy, 'fable-staged');
+  assert.strictEqual(context.workflow.strategy, 'team-staged');
   const saved = JSON.parse(fs.readFileSync(context.file, 'utf8'));
-  const swapped = renamed(saved);
-  assert.strictEqual(swapped.strategy, 'team-staged');
-  assert.strictEqual(swapped.workflowPlan.strategy, 'team-staged');
+  const swapped = otherNames(saved);
+  assert.strictEqual(swapped.strategy, 'fable-staged');
+  assert.strictEqual(swapped.workflowPlan.strategy, 'fable-staged');
   fs.writeFileSync(context.file, JSON.stringify(swapped));
   const loaded = runtime.loadWorkflow({ session_id: 'team', cwd: workspace });
   assert.strictEqual(loaded.workflow.strategy, saved.strategy);
@@ -101,14 +101,14 @@ test('a saved team workflow with new names loads, matches its run and starts', (
 
   const contract = contractApi.buildRouterContract({ routingStatus: 'ok', recommendedTier: 'Tier 3', signals: {}, explicitRequest: { strategy: 'fable-staged' } });
   const stages = [{ stageId: 's1', agent: 'fable-worker-sonnet', dependsOn: [], writeSet: ['app.js'], check: 'node --check app.js', acceptance: 'app.js parses' }];
-  const run = consumer.prepareRun({ routerContract: renamed(contract), stages, workspaceRoot: workspace, runId: 'r1', sessionId: 'team', workflowId: loaded.workflow.workflowId });
+  const run = consumer.prepareRun({ routerContract: otherNames(contract), stages, workspaceRoot: workspace, runId: 'r1', sessionId: 'team', workflowId: loaded.workflow.workflowId });
   const runFile = path.join(run.runRoot, 'run.json');
   const record = JSON.parse(fs.readFileSync(runFile, 'utf8'));
-  assert.strictEqual(record.strategy, 'fable-staged', 'the run is saved under the name in use');
+  assert.strictEqual(record.strategy, 'team-staged', 'the run is saved under the name in use');
   loaded.workflow.runId = 'r1';
   assert.ok(runtime.matchingRun(loaded));
-  fs.writeFileSync(runFile, JSON.stringify(renamed(record)));
-  assert.ok(runtime.matchingRun(loaded), 'a run saved under the new name still matches');
+  fs.writeFileSync(runFile, JSON.stringify(otherNames(record)));
+  assert.ok(runtime.matchingRun(loaded), 'a run saved under the old name still matches');
   fs.writeFileSync(runFile, JSON.stringify({ ...record, strategy: 'team-parallel' }));
   assert.strictEqual(runtime.matchingRun(loaded), null, 'a different workflow does not match');
 });
@@ -116,7 +116,7 @@ test('a saved team workflow with new names loads, matches its run and starts', (
 test('memory saved under the new value keeps its authority', () => {
   const { context, stdout } = route('memory', 'Persist this lesson as memory after resolving the checkout regression.');
   const capability = stdout.match(/Memory capability \(single-use, workflow\/session-bound\): ([A-Za-z0-9_-]+)/)[1];
-  const swapped = renamed(JSON.parse(fs.readFileSync(context.file, 'utf8')));
+  const swapped = otherNames(JSON.parse(fs.readFileSync(context.file, 'utf8')));
   assert.strictEqual(swapped.workflowPlan.memory.write, 'persist-via-experience-review');
   fs.writeFileSync(context.file, JSON.stringify(swapped));
   const saved = node([skillPath('self-evolve', 'scripts/persist-memory.js'),
@@ -125,9 +125,22 @@ test('memory saved under the new value keeps its authority', () => {
   assert.match(saved.stdout, /\[Success\]/, saved.stdout + saved.stderr);
 });
 
+test('a prompt may name a workflow by its old or its new name', () => {
+  for (const [now, next] of Object.entries(NAMES.workflows)) {
+    const requested = name => {
+      const run = node([skillPath('harness-everything', 'scripts/tier-router.js'), `Use ${name} to update the parser module.`]);
+      return run.stdout.match(/^=> WORKFLOW STRATEGY: (\S+)$/m)[1];
+    };
+    // Without proven independence a parallel request is serialized, under either name.
+    const expected = next === 'team-parallel' ? 'team-staged' : next;
+    assert.strictEqual(requested(next), expected, next);
+    assert.strictEqual(requested(now), expected, now);
+  }
+});
+
 test('labels keep one spelling in the store', () => {
   const label = workflow => observations.parseLabelLine(`<!-- harness-label ${JSON.stringify({ v: 1, validity: 'actionable', tier: 'tier3', intents: ['refactor'], workflow, skills: [] })} -->`);
-  assert.strictEqual(label('fable-staged').label.workflow, 'fable-staged');
+  assert.strictEqual(label('fable-staged').label.workflow, 'team-staged');
   assert.deepStrictEqual(label('team-staged'), label('fable-staged'));
   assert.strictEqual(label(null).label.workflow, null);
   assert.strictEqual(label('team-unknown').reason, 'label-invalid');

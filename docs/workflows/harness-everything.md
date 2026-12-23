@@ -18,9 +18,9 @@ graph TD
   CheckSoftware -->|No: Pure Chat / Translation / Web Search| BypassHarness["Bypass Harness Completely - Reply Directly"]
   CheckSoftware -->|Yes: Code / Architecture / Project| ExecuteRouter["Run kernel-router.js OR reuse UserPromptSubmit hook output"]
   ExecuteRouter --> TriageTier{Triage Tier}
-  TriageTier -->|Tier 1: Trivial| Tier1Route["direct-single: smallest sufficient tactic"]
-  TriageTier -->|Tier 2: Standard| Tier2Route["iterative-single: verify each increment"]
-  TriageTier -->|Tier 3: Macro| Tier3Route["fable-staged / fable-parallel / fable-multi-agent-workspace"]
+  TriageTier -->|Tier 1: Trivial| Tier1Route["solo-direct: smallest sufficient tactic"]
+  TriageTier -->|Tier 2: Standard| Tier2Route["solo-iterate: verify each increment"]
+  TriageTier -->|Tier 3: Macro| Tier3Route["team-staged / team-parallel / team-workspace"]
   Tier1Route --> Checkpoint["Surface Harness Routing Checkpoint"]
   Tier2Route --> Checkpoint
   Tier3Route --> Checkpoint
@@ -80,7 +80,7 @@ graph TD
 
   Input3["User: 'Just fix this typo'"] --> Router3["kernel-router.js executes"]
   Router3 --> Triage1["Triaged as Tier 1: Trivial Task"]
-  Triage1 --> Exec3["direct-single: smallest sufficient edit, then verify"]
+  Triage1 --> Exec3["solo-direct: smallest sufficient edit, then verify"]
   Exec3 --> Done3([Typo fixed, no ceremony added])
 ```
 

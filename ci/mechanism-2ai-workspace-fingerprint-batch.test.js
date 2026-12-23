@@ -195,7 +195,7 @@ try {
   const planned = node('hooks/scripts/workflow-disposition.js', undefined, [
     'plan', '--session-id', sessionId,
     '--requirements-json', requirements,
-    '--strategy', 'iterative-single',
+    '--strategy', 'solo-iterate',
     '--evidence', 'single bounded runtime regression uses the iterative workflow',
   ]);
   check(planned.status === 0, '#169 large-workspace Tier-2 fixture resolves requirements/workflow planning');

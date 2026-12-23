@@ -109,28 +109,28 @@ function validContract(run, label) {
 console.log('=== Router Workflow Plan Contract — Phase 2 ===');
 
 const direct = runTier('Update one README typo');
-if (validContract(direct, 'direct-single')) {
+if (validContract(direct, 'solo-direct')) {
   const plan = direct.contract.workflowPlan;
   check(plan.tier === 'tier1', 'one-file trivial task remains tier1');
-  check(plan.strategy === 'direct-single', 'one-file trivial task selects direct-single');
-  check(plan.strategySelection === 'selected', 'direct-single is a selected strategy');
+  check(plan.strategy === 'solo-direct', 'one-file trivial task selects solo-direct');
+  check(plan.strategySelection === 'selected', 'solo-direct is a selected strategy');
   check(plan.requiredInvariants.includes('visible-status-updates'), 'every selected workflow carries the user-visible status invariant');
   check(plan.requiredInvariants.includes('environment-alignment'), 'every selected workflow carries conditional environment-alignment MUST');
-  check(plan.workspace.required === false, 'direct-single does not require a workspace');
-  check(plan.parallelism.allowed === false, 'direct-single does not parallelize');
+  check(plan.workspace.required === false, 'solo-direct does not require a workspace');
+  check(plan.parallelism.allowed === false, 'solo-direct does not parallelize');
 }
 
 const iterative = runTier('Fix this checkout bug and add a regression test.');
-if (validContract(iterative, 'iterative-single')) {
+if (validContract(iterative, 'solo-iterate')) {
   const plan = iterative.contract.workflowPlan;
   check(plan.tier === 'tier2', 'ordinary test-first bug fix is tier2');
-  check(plan.strategy === 'iterative-single', 'ordinary bug fix selects iterative-single');
-  check(plan.limits.maxIterations === ITERATIVE_MAX_ITERATIONS, 'iterative-single retains a MAY iteration planning value');
+  check(plan.strategy === 'solo-iterate', 'ordinary bug fix selects solo-iterate');
+  check(plan.limits.maxIterations === ITERATIVE_MAX_ITERATIONS, 'solo-iterate retains a MAY iteration planning value');
   check(plan.limits.maxRevisionRounds === WORKFLOW_MAX_REVISION_ROUNDS, 'workflow exposes a MAY revision planning value');
   check(plan.limits.maxReplans === FABLE_MAX_REPLANS, 'workflow exposes a MAY replan planning value');
   check(plan.limits.maxWorkers === FABLE_MAX_WORKERS, 'workflow exposes a MAY worker planning value');
-  check(plan.requiredInvariants.includes('objective-verification'), 'iterative-single carries objective verification invariant');
-  check(plan.requiredInvariants.includes('loop-awareness'), 'iterative-single carries semantic loop-awareness obligation while numeric counts remain MAY');
+  check(plan.requiredInvariants.includes('objective-verification'), 'solo-iterate carries objective verification invariant');
+  check(plan.requiredInvariants.includes('loop-awareness'), 'solo-iterate carries semantic loop-awareness obligation while numeric counts remain MAY');
   check(plan.knowledgeSignals.includes('tdd-test'), 'test-related keywords become normalized step input signals');
   check(plan.suggestedSkills.length === 0, 'selected topology no longer pushes a global skill list');
   check(!plan.knowledgeSignals.some(signal => signal.includes('/') || signal.endsWith('.md')), 'knowledge signals do not directly select documents');
@@ -455,7 +455,7 @@ check(reviewBindingIds(parserTests).includes('tdd') && reviewBindingIds(parserTe
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
 if (validContract(memoryPersist, 'self-evolve persistence')) {
   const plan = memoryPersist.contract.workflowPlan;
-  check(plan.strategy === 'direct-single', 'bounded explicit persistence request receives a selected workflow');
+  check(plan.strategy === 'solo-direct', 'bounded explicit persistence request receives a selected workflow');
   check(plan.memory.write === 'persist-via-self-evolve', 'explicit persistence request authorizes only self-evolve durable write');
   check(plan.requiredInvariants.includes('memory-write-authorization'), 'durable memory route carries runtime authorization invariant');
   check(plan.suggestedSkills.length === 0, 'memory authorization does not add a global self-evolve suggestion');
@@ -498,40 +498,40 @@ if (validContract(tier3Keyword, 'Tier 3 keyword rationale')) {
 }
 
 const staged = runTier('Refactor the entire authentication architecture in dependent stages.');
-if (validContract(staged, 'fable-staged')) {
+if (validContract(staged, 'team-staged')) {
   const plan = staged.contract.workflowPlan;
   check(plan.tier === 'tier3', 'multi-stage architecture work is tier3');
-  check(plan.strategy === 'fable-staged', 'dependent multi-stage work selects fable-staged');
+  check(plan.strategy === 'team-staged', 'dependent multi-stage work selects team-staged');
   check(plan.parallelism.allowed === false, 'dependent stages remain sequential');
-  check(plan.verification.mode === 'cold-verifier', 'fable-staged requires cold verification');
-  check(plan.requiredInvariants.includes('isolated-worktree-before-mutation'), 'fable-staged carries mandatory isolation disposition');
-  check(plan.requiredInvariants.includes('isolated-worktree-before-mutation'), 'fable-staged keeps its worktree isolation invariant');
+  check(plan.verification.mode === 'cold-verifier', 'team-staged requires cold verification');
+  check(plan.requiredInvariants.includes('isolated-worktree-before-mutation'), 'team-staged carries mandatory isolation disposition');
+  check(plan.requiredInvariants.includes('isolated-worktree-before-mutation'), 'team-staged keeps its worktree isolation invariant');
   check(plan.suggestedSkills.length === 0, 'fable topology does not globally push worktree/fable skills');
 }
 
 const parallelPrompt = 'Audit the entire repository with independent read-only security, architecture, and documentation workstreams.';
 const parallel = runTier(parallelPrompt);
-if (validContract(parallel, 'fable-parallel')) {
+if (validContract(parallel, 'team-parallel')) {
   const shape = parallel.contract.taskShape;
   const plan = parallel.contract.workflowPlan;
   check(shape.dependencyGraph === 'independent', 'parallel task records independent dependency graph');
   check(shape.writeSetOverlap === 'read-only', 'parallel audit records read-only write set');
-  check(plan.strategy === 'fable-parallel', 'independent read-only audits select fable-parallel');
-  check(plan.parallelism.allowed === true, 'fable-parallel exposes allowed=true');
+  check(plan.strategy === 'team-parallel', 'independent read-only audits select team-parallel');
+  check(plan.parallelism.allowed === true, 'team-parallel exposes allowed=true');
   check(plan.requiredInvariants.includes('synthesis-barrier'), 'parallel strategy requires synthesis barrier');
 }
 
 const sharedWrite = runTier('Audit the entire repository with independent agents in parallel editing the same file.');
 if (validContract(sharedWrite, 'shared-write serialization')) {
   check(sharedWrite.contract.taskShape.writeSetOverlap === 'overlap', 'same-file writers are recorded as overlapping');
-  check(sharedWrite.contract.workflowPlan.strategy === 'fable-staged', 'same-file writers are serialized instead of fable-parallel');
+  check(sharedWrite.contract.workflowPlan.strategy === 'team-staged', 'same-file writers are serialized instead of team-parallel');
   check(sharedWrite.contract.workflowPlan.parallelism.allowed === false, 'overlapping writes cannot dispatch in parallel');
 }
 
 const workspace = runTier('Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.');
 if (validContract(workspace, 'multi-agent workspace')) {
   const plan = workspace.contract.workflowPlan;
-  check(plan.strategy === 'fable-multi-agent-workspace', 'durable reusable specialists select workspace topology');
+  check(plan.strategy === 'team-workspace', 'durable reusable specialists select workspace topology');
   check(plan.workspace.required === true, 'workspace topology marks workspace required');
   check(plan.memory.read === 'workspace-index', 'workspace topology scopes reads through workspace index');
   check(plan.memory.write === 'propose', 'workspace memory writes remain proposals');
@@ -540,7 +540,7 @@ if (validContract(workspace, 'multi-agent workspace')) {
 const unknown = runTier('frobnicate the quux');
 if (validContract(unknown, 'unclassified')) {
   check(unknown.contract.classification.tier === 'unclassified', 'no matched signal remains unclassified');
-  check(unknown.contract.workflowPlan.strategy === null, 'unclassified does not silently select direct-single');
+  check(unknown.contract.workflowPlan.strategy === null, 'unclassified does not silently select solo-direct');
   check(unknown.contract.workflowPlan.strategySelection === 'deferred', 'unclassified strategy selection is deferred');
   check(unknown.contract.workflowPlan.reasonCodes.includes('unclassified-strategy-deferred'), 'deferred selection has deterministic reason code');
 }
@@ -563,12 +563,12 @@ if (validContract(external, 'external side effect')) {
 const fableTypo = runTier('fix typo in the fable-mode readme');
 if (validContract(fableTypo, 'fable keyword trivial edit')) {
   check(fableTypo.contract.classification.tier === 'tier1', 'fable keyword does not force Tier 3 on a trivial README typo');
-  check(fableTypo.contract.workflowPlan.strategy === 'direct-single', 'fable README typo remains direct-single');
+  check(fableTypo.contract.workflowPlan.strategy === 'solo-direct', 'fable README typo remains solo-direct');
 }
 
 const explicitFable = runTier('fable on opus audit the entire repository architecture');
 if (validContract(explicitFable, 'explicit Fable profile')) {
-  check(explicitFable.contract.workflowPlan.strategy === 'fable-staged', 'explicit Fable request selects Fable topology');
+  check(explicitFable.contract.workflowPlan.strategy === 'team-staged', 'explicit Fable request selects Fable topology');
   check(explicitFable.contract.workflowPlan.profileSelection.requested === 'orchestrator', 'legacy opus alias normalizes to orchestrator profile');
   check(explicitFable.contract.workflowPlan.profileSelection.alias === 'opus', 'legacy alias remains auditable');
   check(explicitFable.result.stdout.includes('REQUESTED FABLE PROFILE: opus'), 'explicit Fable profile remains visible');
@@ -615,7 +615,7 @@ for (const prompt of [
   const repeat = runTier(prompt);
   if (validContract(lookup, 'bounded Fable lookup')) {
     check(lookup.contract.classification.tier === 'tier1', `${prompt}: lookup remains a bounded Tier 1 operation`);
-    check(lookup.contract.workflowPlan.strategy === 'direct-single', `${prompt}: lookup selects direct-single before loading references`);
+    check(lookup.contract.workflowPlan.strategy === 'solo-direct', `${prompt}: lookup selects solo-direct before loading references`);
     check(lookup.contract.workflowPlan.parallelism.allowed === false, 'lookup does not delegate');
     check(lookup.result.stdout.includes('references/profile-lookup.md'), `${prompt}: lookup selects only compact reference`);
     check(!lookup.result.stdout.includes('RECOMMENDED KNOWLEDGE GUIDES'), `${prompt}: lookup omits unrelated keyword guides`);
@@ -687,7 +687,7 @@ for (const prompt of [
 ]) {
   const execution = runTier(prompt);
   if (validContract(execution, 'true Fable execution boundary')) {
-    check(execution.contract.workflowPlan.strategy === 'fable-staged', `${prompt}: staged topology remains`);
+    check(execution.contract.workflowPlan.strategy === 'team-staged', `${prompt}: staged topology remains`);
     check(!execution.contract.workflowPlan.reasonCodes.includes('fable-profile-lookup'), `${prompt}: execution is not a lookup`);
     check(execution.contract.workflowPlan.requiredInvariants.includes('isolated-worktree-before-mutation'),
       `${prompt}: execution retains isolation obligation`);
@@ -699,7 +699,7 @@ for (const prompt of [
 }
 const ambiguousLinkedProfile = runTier('Explain fable on opus or sonnet then run it to analyze security.');
 if (validContract(ambiguousLinkedProfile, 'ambiguous profile continuation')) {
-  check(ambiguousLinkedProfile.contract.workflowPlan.strategy !== 'fable-staged',
+  check(ambiguousLinkedProfile.contract.workflowPlan.strategy !== 'team-staged',
     'ambiguous profile continuation follows normal routing');
   check(!ambiguousLinkedProfile.result.stdout.includes('REQUESTED FABLE PROFILE'),
     'ambiguous profile continuation does not choose a profile');
@@ -707,13 +707,13 @@ if (validContract(ambiguousLinkedProfile, 'ambiguous profile continuation')) {
 
 const explicitOverride = runTier('Use iterative-single to audit the entire repository architecture.');
 if (validContract(explicitOverride, 'explicit strategy override')) {
-  check(explicitOverride.contract.workflowPlan.strategy === 'iterative-single', 'explicit user strategy overrides derived Tier 3 topology');
+  check(explicitOverride.contract.workflowPlan.strategy === 'solo-iterate', 'explicit user strategy overrides derived Tier 3 topology');
   check(explicitOverride.contract.workflowPlan.reasonCodes.includes('explicit-strategy-request'), 'explicit strategy override is recorded');
 }
 
 const prohibitedParallel = runTier(`${parallelPrompt} Do not use parallel execution.`);
 if (validContract(prohibitedParallel, 'parallel prohibition')) {
-  check(prohibitedParallel.contract.workflowPlan.strategy === 'fable-staged', 'explicit no-parallel prohibition serializes derived parallel work');
+  check(prohibitedParallel.contract.workflowPlan.strategy === 'team-staged', 'explicit no-parallel prohibition serializes derived parallel work');
   check(prohibitedParallel.contract.workflowPlan.fallback.disposition === 'reduced', 'parallel prohibition is a visible reduced fallback');
   check(prohibitedParallel.contract.workflowPlan.fallback.reasonCodes.includes('user-prohibited-parallelism'), 'parallel prohibition reason is recorded');
 }
@@ -722,7 +722,7 @@ const noParallelCapability = runTier(parallelPrompt, {
   context: { hostCapabilities: { parallelCalls: 'unavailable', subagents: 'available' } },
 });
 if (validContract(noParallelCapability, 'parallel capability fallback')) {
-  check(noParallelCapability.contract.workflowPlan.strategy === 'fable-staged', 'missing parallel capability serializes to fable-staged');
+  check(noParallelCapability.contract.workflowPlan.strategy === 'team-staged', 'missing parallel capability serializes to team-staged');
   check(noParallelCapability.contract.workflowPlan.fallback.mode === 'serialized', 'parallel capability fallback is visibly serialized');
   check(noParallelCapability.contract.workflowPlan.fallback.reasonCodes.includes('parallel-capability-unavailable'), 'missing parallel capability reason is recorded');
 }
@@ -731,7 +731,7 @@ const concurrencyOne = runTier(parallelPrompt, {
   context: { constraints: { concurrency: 1 }, hostCapabilities: { parallelCalls: 'available', subagents: 'available' } },
 });
 if (validContract(concurrencyOne, 'concurrency budget fallback')) {
-  check(concurrencyOne.contract.workflowPlan.strategy === 'fable-staged', 'concurrency=1 serializes fable-parallel');
+  check(concurrencyOne.contract.workflowPlan.strategy === 'team-staged', 'concurrency=1 serializes team-parallel');
   check(concurrencyOne.contract.workflowPlan.fallback.reasonCodes.includes('concurrency-budget-serializes'), 'concurrency budget reason is recorded');
 }
 
@@ -739,7 +739,7 @@ const noWorkspaceState = runTier('Audit the entire repository as a durable multi
   context: { hostCapabilities: { state: 'unavailable', subagents: 'available' } },
 });
 if (validContract(noWorkspaceState, 'workspace state block')) {
-  check(noWorkspaceState.contract.workflowPlan.strategy === 'fable-multi-agent-workspace', 'workspace requirement remains explicit when state is unavailable');
+  check(noWorkspaceState.contract.workflowPlan.strategy === 'team-workspace', 'workspace requirement remains explicit when state is unavailable');
   check(noWorkspaceState.contract.workflowPlan.fallback.disposition === 'blocked', 'missing durable state blocks rather than silently downgrades');
   check(noWorkspaceState.contract.workflowPlan.fallback.reasonCodes.includes('workspace-state-unavailable'), 'workspace block reason is recorded');
 }
@@ -825,7 +825,7 @@ const kernelIterative = withInheritedSystemOneLive(() => spawnSync(process.execP
   encoding: 'utf8',
 }));
 check(!kernelIterative.stdout.includes('SYSTEM ONE REFERENCE CONFIDENCE'), 'kernel iterative route ignores inherited live mode');
-check(kernelIterative.stdout.includes('"strategy":"iterative-single"'), 'kernel consumes strategy from structured plan');
+check(kernelIterative.stdout.includes('"strategy":"solo-iterate"'), 'kernel consumes strategy from structured plan');
 check(kernelIterative.stdout.includes('loop-awareness:'), 'kernel prints dynamic semantic plan obligations');
 check(kernelIterative.stdout.includes('visible-status-updates:'), 'kernel prints the user-visible status invariant');
 check(kernelIterative.stdout.includes('USER-VISIBLE HARNESS STATUS CONTRACT (MUST)'), 'kernel prints the canonical mandatory user-visible status contract');
@@ -873,7 +873,7 @@ const firstTurnFable = spawnSync(process.execPath, [kernelRouter], {
   }),
   env: { HARNESS_STATE_HOME: fableStateHome, HARNESS_WORKSPACE_ROOT: ROOT },
 });
-check(firstTurnFable.status === 0 && firstTurnFable.stdout.includes('"strategy":"fable-staged"'),
+check(firstTurnFable.status === 0 && firstTurnFable.stdout.includes('"strategy":"team-staged"'),
   'first-turn Fable fixture selects the staged topology');
 check(!firstTurnFable.stdout.includes('obligation --session-id'),
   'first-turn Fable context omits the unsupported generic obligation command');
@@ -892,7 +892,7 @@ const typedRequirements = JSON.stringify([
   { id: 'req-verify', stepType: 'verification', summary: 'Verify the checkout behavior', acceptance: 'objective verification evidence is recorded' },
 ]);
 const planCommand = spawnSync(process.execPath, [retainedController, 'plan', '--session-id', retainedSession,
-  '--requirements-json', typedRequirements, '--strategy', 'iterative-single', '--evidence', 'three ordered requirement steps were confirmed'], {
+  '--requirements-json', typedRequirements, '--strategy', 'solo-iterate', '--evidence', 'three ordered requirement steps were confirmed'], {
   cwd: ROOT, encoding: 'utf8', env: retainedEnv,
 });
 check(planCommand.status === 0, 'retained workflow records typed requirements before execution');

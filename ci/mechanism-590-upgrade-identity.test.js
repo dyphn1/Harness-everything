@@ -161,7 +161,7 @@ test('ordinary binding disposition persists the same artifact identity used by r
   artifact(root, 'source');
   const sessionDir = path.join(root, 'session');
   fs.mkdirSync(sessionDir);
-  const plan = { strategySelection: 'selected', strategy: 'iterative-single', tier: 'tier2' };
+  const plan = { strategySelection: 'selected', strategy: 'solo-iterate', tier: 'tier2' };
   const binding = { id: 'tdd', required: true, status: 'pending', path: 'tdd/SKILL.md', availability: 'available', resolvedPath: null };
   const set = {
     schemaVersion: 1, workflowId: 'workflow-1', sessionId: 'session-1', tier: 'tier2', phase: 'execution',
@@ -273,15 +273,15 @@ test('Fable stage-binding disposition persists selected artifact identity', () =
   try {
     select(root, 'source', () => {
       const run = prepareRun({
-        routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
+        routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
         workspaceRoot: workspace, runId: 'run-fable-590', sessionId, workflowId,
         stages: [{ stageId: 'implement', goal: 'implement', agent: 'worker', task: 'read tdd', dependsOn: [],
           writeSet: [], requiredBindings: [{ id: 'tdd', path: 'tdd/SKILL.md' }], checkCommand: 'node check.js', passCondition: 'exit 0' }],
       });
       const sessionDir = getSessionDir(workspace, sessionId);
       fs.writeFileSync(path.join(sessionDir, 'workflow-run.json'), JSON.stringify({
-        schemaVersion: 2, sessionId, workflowId, state: 'running', strategy: 'fable-staged', tier: 'tier3', revision: 1,
-        workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' },
+        schemaVersion: 2, sessionId, workflowId, state: 'running', strategy: 'team-staged', tier: 'tier3', revision: 1,
+        workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' },
         runId: run.runId, escapes: [],
       }));
       const result = spawnSync(process.execPath, [controller, 'stage-binding', '--session-id', sessionId,

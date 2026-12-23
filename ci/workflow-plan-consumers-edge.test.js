@@ -41,7 +41,7 @@ const overlapping = prepareRun({
     { stageId: 'b', goal: 'b', agent: 'worker', task: 'b', dependsOn: [], writeSet: ['src/shared/file.js'], inputs: [], expectedOutputs: [] },
   ],
 });
-check(JSON.stringify(overlapping.execution.batches) === JSON.stringify([['a'], ['b']]), 'fable-staged serializes overlapping writers instead of rejecting them');
+check(JSON.stringify(overlapping.execution.batches) === JSON.stringify([['a'], ['b']]), 'team-staged serializes overlapping writers instead of rejecting them');
 check(pathWithinScope('src/auth/token.js', 'src/auth'), 'scope matcher accepts already-normalized paths');
 
 const isolated = prepareRun({

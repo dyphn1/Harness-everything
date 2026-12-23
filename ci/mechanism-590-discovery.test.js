@@ -46,7 +46,7 @@ try {
     "const prompt = process.argv.slice(2).join(' ');",
     "const id = prompt.includes('optional-control') ? 'optional-control' : 'fable-mode';",
     "console.log('=> RECOMMENDED TIER: Tier 2');",
-    "console.log('=> WORKFLOW STRATEGY: iterative-single');",
+    "console.log('=> WORKFLOW STRATEGY: solo-iterate');",
     "console.log('Candidate step binding ids: ' + id);",
     "console.log('fable-mode/SKILL.md');",
   ].join('\n'));

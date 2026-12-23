@@ -27,7 +27,7 @@ function parallelRouterContract(independent = false) {
     reasonCodes: ['macro-scope-signal'],
     signals: { macroScope: true, dependentStages: true },
   });
-  routerContract.workflowPlan.strategy = 'fable-parallel';
+  routerContract.workflowPlan.strategy = 'team-parallel';
   routerContract.workflowPlan.strategySelection = 'selected';
   routerContract.workflowPlan.parallelism = { allowed: true };
   routerContract.workflowPlan.verification = { independent };
@@ -50,7 +50,7 @@ function checkParallelCase(label, stages, expected, options = {}) {
   const independent = Boolean(options.independent);
   check(`${label}: validateStageSpec`, () => {
     let result;
-    assert.doesNotThrow(() => { result = validateStageSpec(stages, { strategy: 'fable-parallel', parallelism: { allowed: true }, verification: { independent } }); });
+    assert.doesNotThrow(() => { result = validateStageSpec(stages, { strategy: 'team-parallel', parallelism: { allowed: true }, verification: { independent } }); });
     assert.strictEqual(result.ok, expected.ok);
     for (const field of expected.fields || []) assert(result.errors.some(error => error.field === field), `missing ${field} error: ${JSON.stringify(result.errors)}`);
     if (expected.noOverlap) assert(!result.errors.some(error => /parallel write-set overlap/.test(error.message)), JSON.stringify(result.errors));
@@ -69,7 +69,7 @@ function checkParallelCase(label, stages, expected, options = {}) {
       const identity = require(path.join(ROOT, 'scripts', 'lib', 'workspace.js')).resolveWorkspaceIdentity({ cwd: workspace, session_id: sessionId });
       const sessionDir = path.join(identity.stateDir, 'state', 'sessions', sessionId);
       fs.mkdirSync(sessionDir, { recursive: true });
-      writeJson(path.join(sessionDir, 'workflow-run.json'), { strategy: 'fable-parallel', parallelism: { allowed: true }, verification: { independent } });
+      writeJson(path.join(sessionDir, 'workflow-run.json'), { strategy: 'team-parallel', parallelism: { allowed: true }, verification: { independent } });
       const stagesFile = path.join(temp, 'stages.json');
       writeJson(stagesFile, stages);
       const cliPath = process.env.STAGE_SPEC_CLI_PATH || CLI;

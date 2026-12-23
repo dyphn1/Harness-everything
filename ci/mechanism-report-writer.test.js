@@ -10,7 +10,7 @@ const { test } = require('node:test');
 const ROOT = path.resolve(__dirname, '..');
 const CLI = path.join(ROOT, 'scripts', 'report-writer.js');
 // Existing Codex acceptance example in ci/mechanism-397-host-acceptance.test.js.
-const CODEX_LABEL = { v: 1, validity: 'actionable', tier: 'tier2', intents: ['fix'], workflow: 'iterative-single', skills: [] };
+const CODEX_LABEL = { v: 1, validity: 'actionable', tier: 'tier2', intents: ['fix'], workflow: 'solo-iterate', skills: [] };
 const labelLine = value => `<!-- harness-label ${JSON.stringify(value)} -->`;
 const VALID_LABEL = labelLine(CODEX_LABEL);
 

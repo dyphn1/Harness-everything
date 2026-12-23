@@ -41,8 +41,8 @@ check(Boolean(unproven.contract), 'unproven explicit parallel request emits a co
 if (unproven.contract) {
   const validation = validateRouterContract(unproven.contract);
   check(validation.valid, `serialized explicit request validates (${validation.errors.join('; ') || 'no errors'})`);
-  check(unproven.contract.taskShape.explicitRequest.strategy === 'fable-parallel', 'original explicit fable-parallel request remains recorded');
-  check(unproven.contract.workflowPlan.strategy === 'fable-staged', 'unproven parallel request serializes to fable-staged');
+  check(unproven.contract.taskShape.explicitRequest.strategy === 'team-parallel', 'original explicit team-parallel request remains recorded');
+  check(unproven.contract.workflowPlan.strategy === 'team-staged', 'unproven parallel request serializes to team-staged');
   check(unproven.contract.workflowPlan.fallback.disposition === 'reduced', 'unproven parallel request exposes reduced fallback');
   check(unproven.contract.workflowPlan.fallback.mode === 'serialized', 'unproven parallel request exposes serialized fallback mode');
   check(unproven.contract.workflowPlan.fallback.reasonCodes.includes('parallel-preconditions-unproven'), 'unproven parallel request records precondition reason');
@@ -53,7 +53,7 @@ check(overlap.result.status === 0, 'overlapping explicit parallel request does n
 check(Boolean(overlap.contract), 'overlapping explicit parallel request emits a contract');
 if (overlap.contract) {
   check(overlap.contract.taskShape.writeSetOverlap === 'overlap', 'overlap evidence is machine-visible');
-  check(overlap.contract.workflowPlan.strategy === 'fable-staged', 'explicit parallel overlap serializes to staged');
+  check(overlap.contract.workflowPlan.strategy === 'team-staged', 'explicit parallel overlap serializes to staged');
   check(overlap.contract.workflowPlan.fallback.reasonCodes.includes('parallel-write-set-overlap'), 'overlap serialization has a deterministic reason');
 }
 
@@ -63,7 +63,7 @@ check(Boolean(safe.contract), 'validated explicit parallel request emits a contr
 if (safe.contract) {
   const validation = validateRouterContract(safe.contract);
   check(validation.valid, `validated explicit parallel contract passes (${validation.errors.join('; ') || 'no errors'})`);
-  check(safe.contract.workflowPlan.strategy === 'fable-parallel', 'validated explicit parallel request keeps fable-parallel');
+  check(safe.contract.workflowPlan.strategy === 'team-parallel', 'validated explicit parallel request keeps team-parallel');
   check(safe.contract.workflowPlan.parallelism.allowed === true, 'validated explicit parallel request enables parallelism');
   check(safe.contract.workflowPlan.fallback.disposition === 'none', 'validated explicit parallel request needs no fallback');
 }

@@ -81,7 +81,7 @@ function startContext(runtimeRoot, packaged) {
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'verification evidence is recorded' },
   ];
   mustRun(process.execPath, [controller, 'plan', '--session-id', sessionId,
-    '--requirements-json', JSON.stringify(requirements), '--strategy', 'iterative-single',
+    '--requirements-json', JSON.stringify(requirements), '--strategy', 'solo-iterate',
     '--evidence', 'mechanism test plan'], repo, env);
   mustRun(process.execPath, [controller, 'start', '--session-id', sessionId], repo, env);
   mustRun(process.execPath, [controller, 'binding', '--session-id', sessionId,
@@ -201,7 +201,7 @@ function nonStepEscapeControl(context, runtimeRoot, packaged) {
     '--requirements-json', JSON.stringify([
       { id: 'req-implement', stepType: 'behavior-change', summary: 'Implement the change', acceptance: 'the change is implemented' },
       { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'verification evidence is recorded' },
-    ]), '--strategy', 'fable-staged', '--evidence', 'dependent fixture stages'], context.repo, context.env);
+    ]), '--strategy', 'team-staged', '--evidence', 'dependent fixture stages'], context.repo, context.env);
 
   const { getSessionDir } = require(path.join(runtimeRoot, 'hooks/scripts/lib/harness-state.js'));
   const sessionDir = getSessionDir(context.repo, sessionId, payload);

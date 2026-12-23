@@ -66,7 +66,7 @@ const missingRequirements = JSON.stringify([
 ]);
 const missingPlan = run(controller, [
   'plan', '--session-id', missingSession, '--requirements-json', missingRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'behavior change then verification',
+  '--strategy', 'solo-iterate', '--evidence', 'behavior change then verification',
 ], ROOT);
 check(missingPlan.status === 0, `plan with a missing declared path is still recorded: ${missingPlan.stderr || missingPlan.stdout}`);
 const obligationsFile = sessionFile(ROOT, missingSession, missingPayload, 'workflow-obligations.json');
@@ -131,7 +131,7 @@ check(run(controller, [
       requiredBindings: [{ id: 'architecture-reference', path: 'docs/architecture.md' }] },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify', acceptance: 'verified' },
   ]),
-  '--strategy', 'iterative-single', '--evidence', 'client workspace without its own architecture doc',
+  '--strategy', 'solo-iterate', '--evidence', 'client workspace without its own architecture doc',
 ], emptyWorkspace).status === 0, 'client plan declares a workspace reference that collides with a Harness file');
 const collisionState = readJson(sessionFile(emptyWorkspace, collisionSession, collisionPayload, 'workflow-obligations.json'));
 check(collisionState.requirements[0].requiredBindings.find(item => item.id === 'architecture-reference').availability === 'missing',
@@ -144,7 +144,7 @@ check(run(controller, [
 
 const { prepareRun } = require(path.join(ROOT, 'skills/workflow/fable-mode/scripts/workflow-plan-consumer.js'));
 const stageRun = prepareRun({
-  routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
+  routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
   workspaceRoot: emptyWorkspace, runId: 'pr303-collision-stage', sessionId: 'pr303-collision-stage',
   stages: [{
     stageId: 'design', goal: 'design', agent: 'fable-worker-sonnet', task: 'use the architecture doc',
@@ -186,7 +186,7 @@ const genRequirements = JSON.stringify([
 ]);
 check(run(controller, [
   'plan', '--session-id', genSession, '--requirements-json', genRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'fix then verify with the retry lesson',
+  '--strategy', 'solo-iterate', '--evidence', 'fix then verify with the retry lesson',
 ], workspace).status === 0, 'a step can declare the generated skill id as a binding');
 const genStart = responseOf(run(controller, ['start', '--session-id', genSession], workspace)) || {};
 check(genStart.activeStep?.id === 'req-fix' && !JSON.stringify(genStart).includes('flaky-retry-lesson'),

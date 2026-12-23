@@ -22,13 +22,13 @@ function test(name, fn) {
   try { fn(); console.log(`  PASS ${name}`); } catch (error) { failures++; console.error(`  FAIL ${name}\n    ${error.stack.split('\n').slice(0, 3).join('\n    ')}`); }
 }
 
-const LABEL = '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix","test"],"workflow":"iterative-single","skills":["tdd"]} -->';
-const LEGACY_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["fix","test"],"workflow":"iterative-single","skills":["tdd"]} -->';
+const LABEL = '<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix","test"],"workflow":"solo-iterate","skills":["tdd"]} -->';
+const LEGACY_LABEL = '<!-- harness-label {"v":1,"validity":"actionable","contextDependent":false,"tier":"tier2","intents":["fix","test"],"workflow":"solo-iterate","skills":["tdd"]} -->';
 
 test('label line parses and validates', () => {
   const parsed = lib.parseLabelLine(`Done.\n\n${LABEL}\n`);
   assert.deepStrictEqual(parsed.label, { v: 1, validity: 'actionable', tier: 'tier2',
-    intents: ['fix', 'test'], workflow: 'iterative-single', skills: ['tdd'] });
+    intents: ['fix', 'test'], workflow: 'solo-iterate', skills: ['tdd'] });
   assert.deepStrictEqual(lib.parseLabelLine(LEGACY_LABEL).label, parsed.label, 'legacy field is accepted but ignored');
   assert.strictEqual(lib.parseLabelLine('no label here').label, null);
   assert.strictEqual(lib.parseLabelLine('no label here').reason, 'label-missing');
@@ -662,7 +662,7 @@ test('deferred routing instructs an actionable turn to report a null workflow', 
   assert.match(contract, /Use JSON null for workflow when the strategy is deferred/);
 
   const [, example] = contract.match(/<!-- harness-label (.*) -->/);
-  const nullWorkflow = LABEL.replace('"iterative-single"', JSON.stringify(JSON.parse(example).workflow));
+  const nullWorkflow = LABEL.replace('"solo-iterate"', JSON.stringify(JSON.parse(example).workflow));
   assert.strictEqual(lib.parseLabelLine(nullWorkflow).label.workflow, null);
   hook(s.env, promptEvent);
   hook(s.env, { ...base, hook_event_name: 'Stop', last_assistant_message: `done\n${nullWorkflow}` });
@@ -678,7 +678,7 @@ test('deferred routing instructs an actionable turn to report a null workflow', 
   const witness = { v: 1, validity: 'actionable', tier: 'tier1', intents: [], workflow: 'deferred', skills: [] };
   assert.strictEqual(lib.parseLabelLine(`<!-- harness-label ${JSON.stringify(witness)} -->`).reason, 'label-invalid');
   assert.strictEqual(lib.validLabel({ ...witness, workflow: 'unknown' }), false);
-  for (const workflow of ['direct-single', 'iterative-single', 'fable-staged', 'fable-parallel', 'fable-multi-agent-workspace']) {
+  for (const workflow of ['solo-direct', 'solo-iterate', 'team-staged', 'team-parallel', 'team-workspace']) {
     assert.strictEqual(lib.validLabel({ ...witness, workflow }), true, workflow);
   }
 });

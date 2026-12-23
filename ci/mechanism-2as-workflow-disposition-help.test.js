@@ -30,7 +30,7 @@ const commands = {
   plan: {
     flags: ['--requirements-json', '--strategy', '--evidence'],
     dispositions: [],
-    example: `plan --session-id <session-id> --requirements-json '[{"id":"req-fix","stepType":"behavior-change","summary":"Fix behavior","acceptance":"behavior is fixed"},{"id":"req-verify","stepType":"verification","summary":"Verify behavior","acceptance":"verification passes"}]' --strategy iterative-single --evidence "requirements and workflow choice are explicit"`,
+    example: `plan --session-id <session-id> --requirements-json '[{"id":"req-fix","stepType":"behavior-change","summary":"Fix behavior","acceptance":"behavior is fixed"},{"id":"req-verify","stepType":"verification","summary":"Verify behavior","acceptance":"verification passes"}]' --strategy solo-iterate --evidence "requirements and workflow choice are explicit"`,
   },
   start: {
     flags: [], dispositions: [],
@@ -150,7 +150,7 @@ function setupRunningOrdinarySession(sessionId) {
   ]);
   const plan = run(controller, [
     'plan', '--session-id', sessionId, '--requirements-json', requirements,
-    '--strategy', 'iterative-single', '--evidence', 'requirements and workflow choice are explicit',
+    '--strategy', 'solo-iterate', '--evidence', 'requirements and workflow choice are explicit',
   ]);
   assert.strictEqual(plan.status, 0, `ordinary fixture plan succeeds: ${plan.stderr}`);
   const start = run(controller, ['start', '--session-id', sessionId]);
@@ -301,7 +301,7 @@ try {
   const fableSession = 'workflow-help-fable';
   const workflowId = 'workflow-help-fable-id';
   const runInfo = prepareRun({
-    routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3' } },
+    routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
     workspaceRoot: fableWorkspace,
     runId: 'workflow-help-fable-run',
     sessionId: fableSession,
@@ -316,8 +316,8 @@ try {
   const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
   const fableSessionDir = getSessionDir(fableWorkspace, fableSession);
   fs.writeFileSync(path.join(fableSessionDir, 'workflow-run.json'), JSON.stringify({
-    schemaVersion: 2, sessionId: fableSession, workflowId, state: 'running', strategy: 'fable-staged', tier: 'tier3', revision: 1,
-    workflowPlan: { strategySelection: 'selected', strategy: 'fable-staged', tier: 'tier3', verification: { independent: false } },
+    schemaVersion: 2, sessionId: fableSession, workflowId, state: 'running', strategy: 'team-staged', tier: 'tier3', revision: 1,
+    workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3', verification: { independent: false } },
     runId: runInfo.runId, escapes: [],
   }));
   const fableEnv = { HARNESS_STATE_HOME: fableStateHome, HARNESS_WORKSPACE_ROOT: fableWorkspace };

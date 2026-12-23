@@ -42,7 +42,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           }
         },
@@ -217,7 +217,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           }
         },
@@ -412,7 +412,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded test-fix-verify loop"
           }
         },
@@ -729,7 +729,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           }
         },
@@ -940,7 +940,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           }
         },
@@ -1087,7 +1087,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           }
         },
@@ -1300,7 +1300,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "fable-staged",
+            "strategy": "team-staged",
             "evidence": "fable pilot-unavailable probe"
           }
         },
@@ -1515,7 +1515,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "fable-parallel",
+            "strategy": "team-parallel",
             "evidence": "fable pilot-unavailable probe"
           }
         },
@@ -1730,7 +1730,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "fable-multi-agent-workspace",
+            "strategy": "team-workspace",
             "evidence": "fable pilot-unavailable probe"
           }
         },
@@ -1938,7 +1938,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "untyped probe"
           },
           "expectExit": {
@@ -2073,7 +2073,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           }
         },
@@ -2259,7 +2259,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           },
           "pilot": "0"
@@ -2454,7 +2454,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           }
         },
@@ -2607,7 +2607,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "fable-staged",
+            "strategy": "team-staged",
             "evidence": "legacy untyped fable plan persists the untyped record"
           }
         },
@@ -2773,7 +2773,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "fable-staged",
+            "strategy": "team-staged",
             "evidence": "fable pilot-unavailable probe"
           }
         },
@@ -3022,7 +3022,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded test-fix-verify loop"
           }
         },
@@ -3212,7 +3212,7 @@
           "op": "plan",
           "payload": {
             "requirements": "$requirements",
-            "strategy": "iterative-single",
+            "strategy": "solo-iterate",
             "evidence": "two dependent requirements fit a bounded documentation loop"
           }
         },

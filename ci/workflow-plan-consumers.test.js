@@ -60,9 +60,9 @@ const stagedContract = contractFor({ dependentStages: true });
 const workspaceContract = contractFor({ multiSession: true, reusableSpecialists: true, crossDomain: true });
 
 console.log('=== #85 Phase 3 Workflow Plan Consumers ===');
-check(parallelContract.workflowPlan.strategy === 'fable-parallel', 'fixture selects fable-parallel');
-check(stagedContract.workflowPlan.strategy === 'fable-staged', 'fixture selects fable-staged');
-check(workspaceContract.workflowPlan.strategy === 'fable-multi-agent-workspace', 'fixture selects fable-multi-agent-workspace');
+check(parallelContract.workflowPlan.strategy === 'team-parallel', 'fixture selects team-parallel');
+check(stagedContract.workflowPlan.strategy === 'team-staged', 'fixture selects team-staged');
+check(workspaceContract.workflowPlan.strategy === 'team-workspace', 'fixture selects team-workspace');
 
 const planIdA = derivePlanId(parallelContract);
 const planIdB = derivePlanId(JSON.parse(JSON.stringify(parallelContract)));
@@ -175,7 +175,7 @@ const stagedRun = prepareRun({
   workspaceRoot: workspace,
   runId: 'phase3-staged',
 });
-check(JSON.stringify(stagedRun.execution.batches) === JSON.stringify([['one'], ['two']]), 'fable-staged serializes otherwise independent stages');
+check(JSON.stringify(stagedRun.execution.batches) === JSON.stringify([['one'], ['two']]), 'team-staged serializes otherwise independent stages');
 
 expectThrow(() => validateStageGraph([
   { stageId: 'broken', goal: 'x', agent: 'a', task: 'x', dependsOn: ['missing'], writeSet: [], inputs: [], expectedOutputs: [] },

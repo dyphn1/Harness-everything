@@ -8,7 +8,7 @@
       "sessionId": "w-off-legacy-session",
       "promptHash": "5a42f0158e73dbc406b9c4db",
       "tier": "tier3",
-      "strategy": "iterative-single",
+      "strategy": "solo-iterate",
       "strategySelection": "selected",
       "requiredInvariants": [
         "scope-lock",
@@ -34,7 +34,7 @@
         "schemaVersion": 1,
         "routingStatus": "ok",
         "tier": "tier3",
-        "strategy": "iterative-single",
+        "strategy": "solo-iterate",
         "strategySelection": "selected",
         "patterns": [
           "router",
@@ -195,7 +195,7 @@
       "workflowId": "<volatile>",
       "sessionId": "w-off-legacy-session",
       "tier": "tier3",
-      "candidateStrategy": "fable-staged",
+      "candidateStrategy": "team-staged",
       "revision": "<volatile>",
       "phase": "execution",
       "createdAt": "<volatile>",
@@ -256,9 +256,9 @@
         }
       ],
       "workflowSelection": {
-        "candidateStrategy": "fable-staged",
-        "requestedStrategy": "iterative-single",
-        "confirmedStrategy": "iterative-single",
+        "candidateStrategy": "team-staged",
+        "requestedStrategy": "solo-iterate",
+        "confirmedStrategy": "solo-iterate",
         "evidence": "three dependent requirements fit a bounded documentation loop",
         "confirmedAt": "<iso>",
         "disposition": "confirmed",
@@ -325,7 +325,7 @@
       ],
       "stepBindingsEnabled": true,
       "activeStepId": null,
-      "activeStrategy": "iterative-single"
+      "activeStrategy": "solo-iterate"
     },
     "stopGeneric": {
       "state": "satisfied",
@@ -341,7 +341,7 @@
       "sessionId": "w-off-legacy-session",
       "promptHash": "5a42f0158e73dbc406b9c4db",
       "tier": "tier3",
-      "strategy": "iterative-single",
+      "strategy": "solo-iterate",
       "strategySelection": "selected",
       "requiredInvariants": [
         "scope-lock",
@@ -367,7 +367,7 @@
         "schemaVersion": 1,
         "routingStatus": "ok",
         "tier": "tier3",
-        "strategy": "iterative-single",
+        "strategy": "solo-iterate",
         "strategySelection": "selected",
         "patterns": [
           "router",
@@ -528,7 +528,7 @@
       "workflowId": "<volatile>",
       "sessionId": "w-off-legacy-session",
       "tier": "tier3",
-      "candidateStrategy": "fable-staged",
+      "candidateStrategy": "team-staged",
       "revision": "<volatile>",
       "phase": "execution",
       "createdAt": "<volatile>",
@@ -589,9 +589,9 @@
         }
       ],
       "workflowSelection": {
-        "candidateStrategy": "fable-staged",
-        "requestedStrategy": "iterative-single",
-        "confirmedStrategy": "iterative-single",
+        "candidateStrategy": "team-staged",
+        "requestedStrategy": "solo-iterate",
+        "confirmedStrategy": "solo-iterate",
         "evidence": "three dependent requirements fit a bounded documentation loop",
         "confirmedAt": "<iso>",
         "disposition": "confirmed",
@@ -658,7 +658,7 @@
       ],
       "stepBindingsEnabled": true,
       "activeStepId": null,
-      "activeStrategy": "iterative-single"
+      "activeStrategy": "solo-iterate"
     },
     "stopGeneric": {
       "state": "satisfied",

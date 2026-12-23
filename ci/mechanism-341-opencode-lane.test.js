@@ -62,7 +62,7 @@ function seedWorkflow(rootOrFixture, sessionId) {
   const payload = { session_id: sessionId, cwd: root, host_id: 'opencode' };
   const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
   const sessionDir = getSessionDir(root, sessionId, payload);
-  const plan = { strategySelection: 'selected', tier: 'tier2', strategy: 'iterative-single' };
+  const plan = { strategySelection: 'selected', tier: 'tier2', strategy: 'solo-iterate' };
   const context = {
     root,
     sessionId,
@@ -74,7 +74,7 @@ function seedWorkflow(rootOrFixture, sessionId) {
       revision: 1,
       sessionId,
       tier: 'tier2',
-      strategy: 'iterative-single',
+      strategy: 'solo-iterate',
       state: 'running',
       workflowPlan: plan,
     },

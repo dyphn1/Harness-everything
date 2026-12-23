@@ -48,13 +48,13 @@ const workflowFile = path.join(sessionDir, 'workflow-run.json');
 const obligationFile = path.join(sessionDir, 'workflow-obligations.json');
 let workflow = readJson(workflowFile);
 let obligations = readJson(obligationFile);
-check(workflow.tier === 'tier2' && workflow.strategy === 'iterative-single', 'Tier 2 receives a preliminary iterative-single route');
+check(workflow.tier === 'tier2' && workflow.strategy === 'solo-iterate', 'Tier 2 receives a preliminary solo-iterate route');
 check(workflow.state === 'pending', 'selected Tier 2 workflow begins pending');
 check(workflow.guidance?.mode === 'semantic-contract', 'persisted workflow records semantic-contract mode rather than advisory-workflow');
 check(obligations.phase === 'planning', 'Tier 2 immediately materializes a planning contract');
 check(obligations.obligations.map(item => item.id).join(',') === 'decompose,compose', 'planning starts with decompose then compose');
 check(obligations.requirements.length === 0, 'requirements begin empty instead of being invented by the router');
-check(obligations.workflowSelection.candidateStrategy === 'iterative-single', 'router topology is recorded only as candidate strategy');
+check(obligations.workflowSelection.candidateStrategy === 'solo-iterate', 'router topology is recorded only as candidate strategy');
 
 const prematureStart = run(controller, ['start', '--session-id', sessionId]);
 check(prematureStart.status !== 0, 'workflow start refuses to pretend planning is complete');
@@ -83,12 +83,12 @@ const untypedRequirements = JSON.stringify([
 ]);
 check(run(controller, [
   'plan', '--session-id', sessionId, '--requirements-json', untypedRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'legacy untyped planning fixture',
+  '--strategy', 'solo-iterate', '--evidence', 'legacy untyped planning fixture',
 ]).status !== 0, 'new single-agent plans cannot bypass active step typing');
 const planned = run(controller, [
   'plan', '--session-id', sessionId,
   '--requirements-json', requirements,
-  '--strategy', 'iterative-single',
+  '--strategy', 'solo-iterate',
   '--evidence', 'two dependent requirements fit a bounded single-agent test/fix/verify loop',
 ]);
 check(planned.status === 0, 'requirements and workflow selection are recorded before execution');
@@ -177,7 +177,7 @@ for (const field of ['requiredBindings', 'optionalBindings']) {
         : [malformed];
       const result = run(controller, [
         'plan', '--session-id', sessionId, '--requirements-json', JSON.stringify(requirements),
-        '--strategy', 'iterative-single', '--evidence', 'validate binding declaration types',
+        '--strategy', 'solo-iterate', '--evidence', 'validate binding declaration types',
       ]);
       check(result.status === 2, `plan exits 2 for ${field} ${valueName} (${typed ? 'typed' : 'untyped'} requirement)`);
       check(result.stdout === '', `rejected ${field} ${valueName} plan writes no stdout (${typed ? 'typed' : 'untyped'})`);
@@ -201,7 +201,7 @@ const emptyBindingsRequirements = JSON.stringify([
 ]);
 const emptyBindingsPlan = run(controller, [
   'plan', '--session-id', emptyBindingsSession, '--requirements-json', emptyBindingsRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'omitted and empty binding arrays are supported',
+  '--strategy', 'solo-iterate', '--evidence', 'omitted and empty binding arrays are supported',
 ]);
 check(emptyBindingsPlan.status === 0, 'plan accepts omitted and explicit empty binding arrays');
 const emptyBindingsState = readJson(path.join(emptyBindingsDir, 'workflow-obligations.json'));
@@ -219,7 +219,7 @@ const stepRequirements = JSON.stringify([
 check(run(controller, [
   'plan', '--session-id', stepSession,
   '--requirements-json', stepRequirements,
-  '--strategy', 'iterative-single',
+  '--strategy', 'solo-iterate',
   '--evidence', 'the request contains review, behavior-change, verification, and commit steps',
 ]).status === 0, 'normalized ordered steps are recorded in the existing requirements contract');
 let stepState = readJson(stepObligationFile);
@@ -236,7 +236,7 @@ const stepsWithoutVerification = JSON.stringify([
 ]);
 check(run(controller, [
   'plan', '--session-id', stepSession, '--requirements-json', stepsWithoutVerification,
-  '--strategy', 'iterative-single', '--evidence', 'invalid fixture omits mandatory verification',
+  '--strategy', 'solo-iterate', '--evidence', 'invalid fixture omits mandatory verification',
 ]).status !== 0, 'typed-step plan cannot omit the mandatory verification step');
 
 const stepStart = run(controller, ['start', '--session-id', stepSession]);
@@ -357,7 +357,7 @@ const verifyOnlyRequirements = JSON.stringify([
 ]);
 check(run(controller, [
   'plan', '--session-id', verifyOnlySession, '--requirements-json', verifyOnlyRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'the request verifies existing behavior without implementation work',
+  '--strategy', 'solo-iterate', '--evidence', 'the request verifies existing behavior without implementation work',
 ]).status === 0, 'verification-only typed plan is accepted');
 const verifyOnlyStart = run(controller, ['start', '--session-id', verifyOnlySession]);
 check(verifyOnlyStart.status === 0 && responseOf(verifyOnlyStart)?.activeStep?.id === 'req-verify-only',
@@ -392,7 +392,7 @@ const unknownRequirements = JSON.stringify([
 ]);
 check(run(controller, [
   'plan', '--session-id', unknownSession, '--requirements-json', unknownRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'a review-only capability was requested explicitly',
+  '--strategy', 'solo-iterate', '--evidence', 'a review-only capability was requested explicitly',
 ]).status === 0, 'unknown required binding is accepted into the auditable contract');
 const unknownStart = run(controller, ['start', '--session-id', unknownSession]);
 check(unknownStart.status === 0, 'start surfaces rather than silently discarding an unknown required binding');
@@ -430,7 +430,7 @@ const referenceRequirements = JSON.stringify([
 ]);
 check(run(controller, [
   'plan', '--session-id', referenceSession, '--requirements-json', referenceRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'the review step requires one explicit domain reference',
+  '--strategy', 'solo-iterate', '--evidence', 'the review step requires one explicit domain reference',
 ]).status === 0, 'step contracts accept an explicit skill/reference path');
 const referenceStart = run(controller, ['start', '--session-id', referenceSession]);
 stepResponse = responseOf(referenceStart) || {};
@@ -453,7 +453,7 @@ check(run(kernel, [], { session_id: unsafeReferenceSession, cwd: ROOT, prompt: '
   'unsafe-reference workflow route persists');
 check(run(controller, [
   'plan', '--session-id', unsafeReferenceSession, '--requirements-json', unsafeReferenceRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'unsafe traversal path should be rejected',
+  '--strategy', 'solo-iterate', '--evidence', 'unsafe traversal path should be rejected',
 ]).status !== 0, 'step bindings reject paths that traverse outside repository scope');
 const driveReferenceSession = 'issue297-drive-reference-binding';
 check(run(kernel, [], { session_id: driveReferenceSession, cwd: ROOT, prompt: 'Fix this checkout bug and add a regression test.' }).status === 0,
@@ -464,7 +464,7 @@ const driveReferenceRequirements = JSON.stringify([
 ]);
 check(run(controller, [
   'plan', '--session-id', driveReferenceSession, '--requirements-json', driveReferenceRequirements,
-  '--strategy', 'iterative-single', '--evidence', 'drive-relative path should be rejected',
+  '--strategy', 'solo-iterate', '--evidence', 'drive-relative path should be rejected',
 ]).status !== 0, 'step bindings reject Windows drive-relative paths');
 
 const mismatchSession = 'issue85-replan';
@@ -476,17 +476,17 @@ check(initialSignals.includes('tdd-test'), 'initial route records normalized kno
 const mismatchPlan = run(controller, [
   'plan', '--session-id', mismatchSession,
   '--requirements-json', requirements,
-  '--strategy', 'fable-staged',
+  '--strategy', 'team-staged',
   '--evidence', 'decomposition indicates dependent multi-stage work instead',
 ]);
 check(mismatchPlan.status === 0, 'post-decomposition workflow can be recomposed through the router contract');
 const mismatchObligations = readJson(path.join(mismatchDir, 'workflow-obligations.json'));
 const mismatchWorkflow = readJson(path.join(mismatchDir, 'workflow-run.json'));
 check(mismatchObligations.workflowSelection.disposition === 'confirmed', 'recomposed workflow receives an explicit confirmed disposition');
-check(mismatchObligations.workflowSelection.requestedStrategy === 'fable-staged' &&
-  mismatchObligations.workflowSelection.confirmedStrategy === 'fable-staged',
+check(mismatchObligations.workflowSelection.requestedStrategy === 'team-staged' &&
+  mismatchObligations.workflowSelection.confirmedStrategy === 'team-staged',
   'requested and router-confirmed post-decomposition strategy are preserved');
-check(mismatchWorkflow.pendingPlan?.strategy === 'fable-staged', 'recomposed plan becomes the pending execution contract');
+check(mismatchWorkflow.pendingPlan?.strategy === 'team-staged', 'recomposed plan becomes the pending execution contract');
 check(JSON.stringify(mismatchWorkflow.pendingPlan?.knowledgeSignals) === JSON.stringify(initialSignals),
   'strategy recomposition preserves the original knowledge signals');
 const mismatchStop = run(stopGate, [], { session_id: mismatchSession, cwd: ROOT, hook_event_name: 'Stop' });
@@ -511,7 +511,7 @@ const prohibitedRequirements = JSON.stringify([
 const prohibitedPlan = run(controller, [
   'plan', '--session-id', prohibitedSession,
   '--requirements-json', prohibitedRequirements,
-  '--strategy', 'fable-staged',
+  '--strategy', 'team-staged',
   '--evidence', 'candidate considered after decomposition',
 ]);
 check(prohibitedPlan.status === 0, 'prohibited post-decomposition choice is evaluated by router policy');
@@ -528,7 +528,7 @@ check(run(kernel, [], fablePayload).status === 0, 'Tier 3 Fable candidate persis
 const fableDir = getSessionDir(ROOT, fableSession, fablePayload);
 const fableWorkflow = readJson(path.join(fableDir, 'workflow-run.json'));
 const fablePlanning = readJson(path.join(fableDir, 'workflow-obligations.json'));
-check(fableWorkflow.strategy === 'fable-staged', 'Tier 3 keeps Fable as preliminary candidate');
+check(fableWorkflow.strategy === 'team-staged', 'Tier 3 keeps Fable as preliminary candidate');
 check(fablePlanning.obligations.map(item => item.id).join(',') === 'decompose,compose', 'Fable also requires requirements/workflow planning before stage execution');
 check(run(controller, ['start', '--session-id', fableSession]).status !== 0, 'Fable cannot enter stage execution before planning contract resolves');
 
@@ -540,7 +540,7 @@ const tier1WorkflowFile = path.join(tier1Dir, 'workflow-run.json');
 check(!fs.existsSync(path.join(tier1Dir, 'workflow-obligations.json')), 'clear bounded Tier 1 intent has no decomposition overhead');
 check(run(stopGate, [], { session_id: tier1Session, cwd: ROOT, hook_event_name: 'Stop' }).status === 0, 'Tier 1 direct Stop remains lightweight');
 const tier1Workflow = readJson(tier1WorkflowFile);
-check(tier1Workflow.strategy === 'direct-single' && tier1Workflow.state === 'satisfied', 'Tier 1 remains a minimal direct path');
+check(tier1Workflow.strategy === 'solo-direct' && tier1Workflow.state === 'satisfied', 'Tier 1 remains a minimal direct path');
 
 const runtimeSource = fs.readFileSync(path.join(ROOT, 'hooks/scripts/lib/workflow-runtime.js'), 'utf8');
 check(!runtimeSource.includes('.mutation-probes.lock'), '#190 mutation-probe lock remains retired');

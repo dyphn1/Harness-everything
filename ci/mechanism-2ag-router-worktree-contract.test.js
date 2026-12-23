@@ -15,7 +15,7 @@ const tier3 = router.buildRouterContract({
   signals: { macroScope: true, dependentStages: true },
 }).workflowPlan;
 
-assert.strictEqual(tier3.strategy, 'fable-staged');
+assert.strictEqual(tier3.strategy, 'team-staged');
 assert.ok(tier3.requiredInvariants.includes('isolated-worktree-before-mutation'), 'Tier 3 plan must carry mutation isolation invariant');
 assert.strictEqual(tier3.suggestedSkills.length, 0, 'Tier 3 must not push a global worktree skill list');
 assert.strictEqual(tier3.workspace.required, false, 'Git worktree isolation must remain distinct from durable multi-agent workspace state');
@@ -28,7 +28,7 @@ const tier2 = router.buildRouterContract({
   signals: { tier2Keyword: true },
 }).workflowPlan;
 
-assert.strictEqual(tier2.strategy, 'iterative-single');
+assert.strictEqual(tier2.strategy, 'solo-iterate');
 assert.ok(!tier2.requiredInvariants.includes('isolated-worktree-before-mutation'), 'Tier 2 must not be globally forced into major-workflow isolation');
 assert.strictEqual(tier2.suggestedSkills.length, 0, 'Tier 2 also has no topology-wide skill suggestions');
 
@@ -38,7 +38,7 @@ const explicitFable = router.buildWorkflowPlan({
   taskShape: router.buildTaskShape({
     tier: 'tier3',
     signals: { macroScope: true, dependentStages: true },
-    explicitRequest: { strategy: 'fable-staged' },
+    explicitRequest: { strategy: 'team-staged' },
   }),
 });
 assert.ok(explicitFable.requiredInvariants.includes('isolated-worktree-before-mutation'), 'direct buildWorkflowPlan callers receive the same isolation contract');

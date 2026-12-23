@@ -68,10 +68,10 @@ function fixtureWorkspace(name) {
     sessionId,
     workflowId: 'workflow-dispatch-parity-647',
     state: 'blocked',
-    strategy: 'iterative-single',
+    strategy: 'solo-iterate',
     tier: 'tier2',
     revision: 0,
-    workflowPlan: { strategy: 'iterative-single', tier: 'tier2' }
+    workflowPlan: { strategy: 'solo-iterate', tier: 'tier2' }
   }), 'utf8');
   return { workspace, sessionId, stateHome: FIXTURE_STATE_HOME };
 }

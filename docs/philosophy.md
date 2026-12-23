@@ -62,11 +62,11 @@ Harness still rejects a universal `TODO → TDD → Fable → verification` sequ
 
 The router chooses the **smallest sufficient topology**:
 
-- `direct-single` for bounded one-pass work;
-- `iterative-single` for ordinary bounded reason/act work with objective verification;
-- `fable-staged` for dependent multi-stage work;
-- `fable-parallel` only for validated independent workstreams;
-- `fable-multi-agent-workspace` when persistent roles/handoffs/memory are materially needed.
+- `solo-direct` for bounded one-pass work;
+- `solo-iterate` for ordinary bounded reason/act work with objective verification;
+- `team-staged` for dependent multi-stage work;
+- `team-parallel` only for validated independent workstreams;
+- `team-workspace` when persistent roles/handoffs/memory are materially needed.
 
 Domain skills and references are conditional on the needs of each requirement step. The contract says “execute the selected lifecycle”, not “execute every skill in the repository.” Unknown required bindings remain visible and unresolved; they do not turn workflow hooks into a persistent lock.
 

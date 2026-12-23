@@ -12,11 +12,11 @@ const FABLE_MAX_WORKERS = 4;
 const TIERS = new Set(['tier1', 'tier2', 'tier3', 'unclassified']);
 const ROUTING_STATUSES = new Set(['ok', 'degraded']);
 const STRATEGIES = new Set([
-  'direct-single',
-  'iterative-single',
-  'fable-staged',
-  'fable-parallel',
-  'fable-multi-agent-workspace',
+  'solo-direct',
+  'solo-iterate',
+  'team-staged',
+  'team-parallel',
+  'team-workspace',
 ]);
 const STRATEGY_SELECTIONS = new Set(['shadow', 'selected', 'deferred']);
 const CAPABILITY_STATES = new Set(['available', 'unavailable', 'unknown']);
@@ -178,9 +178,9 @@ function buildTaskShape(input = {}) {
 function requestedStrategyIsProhibited(strategy, prohibitions) {
   if (!strategy) return false;
   if (isTeamWorkflow(strategy) && prohibitions.includes('fable')) return true;
-  if (strategy === 'fable-parallel' && prohibitions.includes('parallel')) return true;
-  if (strategy === 'fable-multi-agent-workspace' && prohibitions.includes('workspace')) return true;
-  if ((strategy === 'fable-parallel' || strategy === 'fable-multi-agent-workspace') && prohibitions.includes('subagents')) return true;
+  if (strategy === 'team-parallel' && prohibitions.includes('parallel')) return true;
+  if (strategy === 'team-workspace' && prohibitions.includes('workspace')) return true;
+  if ((strategy === 'team-parallel' || strategy === 'team-workspace') && prohibitions.includes('subagents')) return true;
   return false;
 }
 
@@ -214,8 +214,8 @@ function selectWorkflowStrategy(input = {}) {
       fallback.disposition = 'blocked';
       fallback.mode = 'blocked';
       fallback.reasonCodes.push('explicit-request-conflicts-with-prohibition');
-    } else if (strategy === 'fable-parallel' && !hasValidatedParallelScope(taskShape)) {
-      strategy = 'fable-staged';
+    } else if (strategy === 'team-parallel' && !hasValidatedParallelScope(taskShape)) {
+      strategy = 'team-staged';
       fallback.disposition = 'reduced';
       fallback.mode = 'serialized';
       fallback.reasonCodes.push(
@@ -229,72 +229,72 @@ function selectWorkflowStrategy(input = {}) {
   } else if (tier === 'unclassified') {
     reasonCodes.push('unclassified-strategy-deferred');
   } else if (tier === 'tier1') {
-    strategy = 'direct-single';
+    strategy = 'solo-direct';
     strategySelection = 'selected';
     reasonCodes.push('tier1-bounded-single-pass');
   } else if (tier === 'tier2') {
-    strategy = 'iterative-single';
+    strategy = 'solo-iterate';
     strategySelection = 'selected';
     reasonCodes.push('tier2-iterative-default');
   } else if (taskShape.expectedDuration === 'multi-session' && taskShape.observedSignals.reusableSpecialists) {
-    strategy = 'fable-multi-agent-workspace';
+    strategy = 'team-workspace';
     strategySelection = 'selected';
     reasonCodes.push('durable-reusable-specialists');
   } else if (hasValidatedParallelScope(taskShape)) {
-    strategy = 'fable-parallel';
+    strategy = 'team-parallel';
     strategySelection = 'selected';
     reasonCodes.push('independent-scopes-validated');
   } else {
-    strategy = 'fable-staged';
+    strategy = 'team-staged';
     strategySelection = 'selected';
     reasonCodes.push('tier3-dependent-or-unproven-parallelism');
   }
 
   if (strategy && fallback.disposition !== 'blocked') {
     if (isTeamWorkflow(strategy) && prohibitions.includes('fable')) {
-      strategy = 'iterative-single';
+      strategy = 'solo-iterate';
       fallback.disposition = 'reduced';
       fallback.mode = 'inline';
       fallback.reasonCodes.push('user-prohibited-fable');
     }
 
-    if (strategy === 'fable-multi-agent-workspace' && prohibitions.includes('workspace')) {
-      strategy = 'fable-staged';
+    if (strategy === 'team-workspace' && prohibitions.includes('workspace')) {
+      strategy = 'team-staged';
       fallback.disposition = 'reduced';
       fallback.mode = 'inline';
       fallback.reasonCodes.push('user-prohibited-workspace');
     }
 
-    if (strategy === 'fable-parallel' && prohibitions.includes('parallel')) {
-      strategy = 'fable-staged';
+    if (strategy === 'team-parallel' && prohibitions.includes('parallel')) {
+      strategy = 'team-staged';
       fallback.disposition = 'reduced';
       fallback.mode = 'serialized';
       fallback.reasonCodes.push('user-prohibited-parallelism');
     }
 
     const concurrency = Number(taskShape.constraints && taskShape.constraints.concurrency);
-    if (strategy === 'fable-parallel' && Number.isFinite(concurrency) && concurrency <= 1) {
-      strategy = 'fable-staged';
+    if (strategy === 'team-parallel' && Number.isFinite(concurrency) && concurrency <= 1) {
+      strategy = 'team-staged';
       fallback.disposition = 'reduced';
       fallback.mode = 'serialized';
       fallback.reasonCodes.push('concurrency-budget-serializes');
     }
 
-    if (strategy === 'fable-parallel' && taskShape.hostCapabilities.parallelCalls === 'unavailable') {
-      strategy = 'fable-staged';
+    if (strategy === 'team-parallel' && taskShape.hostCapabilities.parallelCalls === 'unavailable') {
+      strategy = 'team-staged';
       fallback.disposition = 'reduced';
       fallback.mode = 'serialized';
       fallback.reasonCodes.push('parallel-capability-unavailable');
     }
 
-    if (strategy === 'fable-parallel' && (prohibitions.includes('subagents') || taskShape.hostCapabilities.subagents === 'unavailable')) {
-      strategy = 'fable-staged';
+    if (strategy === 'team-parallel' && (prohibitions.includes('subagents') || taskShape.hostCapabilities.subagents === 'unavailable')) {
+      strategy = 'team-staged';
       fallback.disposition = 'reduced';
       fallback.mode = 'inline';
       fallback.reasonCodes.push(prohibitions.includes('subagents') ? 'user-prohibited-subagents' : 'subagents-unavailable');
     }
 
-    if (strategy === 'fable-multi-agent-workspace') {
+    if (strategy === 'team-workspace') {
       if (taskShape.hostCapabilities.state === 'unavailable') {
         fallback.disposition = 'blocked';
         fallback.mode = 'blocked';
@@ -305,7 +305,7 @@ function selectWorkflowStrategy(input = {}) {
         fallback.mode = 'blocked';
         fallback.reasonCodes.push(prohibitions.includes('subagents') ? 'user-prohibited-subagents' : 'subagents-unavailable');
       }
-    } else if (strategy === 'fable-staged' && (prohibitions.includes('subagents') || taskShape.hostCapabilities.subagents === 'unavailable')) {
+    } else if (strategy === 'team-staged' && (prohibitions.includes('subagents') || taskShape.hostCapabilities.subagents === 'unavailable')) {
       fallback.disposition = 'reduced';
       fallback.mode = 'inline';
       fallback.reasonCodes.push(prohibitions.includes('subagents') ? 'user-prohibited-subagents' : 'subagents-unavailable');
@@ -341,7 +341,7 @@ function planMetadataForStrategy(strategy) {
     verificationIndependent: null,
   };
 
-  if (strategy === 'direct-single') {
+  if (strategy === 'solo-direct') {
     return {
       ...base,
       patterns: ['router', 'augmented-llm'],
@@ -353,7 +353,7 @@ function planMetadataForStrategy(strategy) {
     };
   }
 
-  if (strategy === 'iterative-single') {
+  if (strategy === 'solo-iterate') {
     return {
       ...base,
       patterns: ['router', 'react'],
@@ -368,7 +368,7 @@ function planMetadataForStrategy(strategy) {
     };
   }
 
-  if (strategy === 'fable-staged') {
+  if (strategy === 'team-staged') {
     return {
       ...base,
       patterns: ['router', 'planner-executor', 'evaluator-optimizer'],
@@ -382,7 +382,7 @@ function planMetadataForStrategy(strategy) {
     };
   }
 
-  if (strategy === 'fable-parallel') {
+  if (strategy === 'team-parallel') {
     return {
       ...base,
       patterns: ['router', 'planner-executor', 'evaluator-optimizer'],
@@ -396,7 +396,7 @@ function planMetadataForStrategy(strategy) {
     };
   }
 
-  if (strategy === 'fable-multi-agent-workspace') {
+  if (strategy === 'team-workspace') {
     return {
       ...base,
       patterns: ['router', 'planner-executor', 'evaluator-optimizer', 'multi-agent-memory'],
@@ -575,11 +575,11 @@ function validateWorkflowPlan(plan) {
   if (!plan.actionGate || typeof plan.actionGate.required !== 'boolean') errors.push('actionGate.required must be boolean');
   if (plan.actionGate && plan.actionGate.required && plan.actionGate.disposition !== 'pending-approval') errors.push('required actionGate must be pending-approval before execution');
   if (!plan.limits || !Object.prototype.hasOwnProperty.call(plan.limits, 'maxIterations')) errors.push('limits.maxIterations is required');
-  if (plan.strategy === 'iterative-single' && (!Number.isInteger(plan.limits.maxIterations) || plan.limits.maxIterations < 1)) errors.push('iterative-single requires maxIterations');
+  if (plan.strategy === 'solo-iterate' && (!Number.isInteger(plan.limits.maxIterations) || plan.limits.maxIterations < 1)) errors.push('solo-iterate requires maxIterations');
   if (!Number.isInteger(plan.limits?.maxRevisionRounds) || plan.limits.maxRevisionRounds < 0) errors.push('limits.maxRevisionRounds must be a non-negative integer');
   if (!Number.isInteger(plan.limits?.maxReplans) || plan.limits.maxReplans < 0) errors.push('limits.maxReplans must be a non-negative integer');
   if (!Number.isInteger(plan.limits?.maxWorkers) || plan.limits.maxWorkers < 1) errors.push('limits.maxWorkers must be a positive integer');
-  if (plan.strategy === 'fable-parallel' && (!plan.parallelism || plan.parallelism.allowed !== true)) errors.push('fable-parallel requires parallelism.allowed=true');
+  if (plan.strategy === 'team-parallel' && (!plan.parallelism || plan.parallelism.allowed !== true)) errors.push('team-parallel requires parallelism.allowed=true');
   if (!plan.fallback || !['none', 'reduced', 'blocked'].includes(plan.fallback.disposition)) errors.push('fallback.disposition is invalid');
   if (!Array.isArray(plan.reasonCodes)) errors.push('reasonCodes must be an array');
   return { valid: errors.length === 0, errors };
@@ -597,12 +597,12 @@ function validateRouterContract(contract) {
   errors.push(...workflowValidation.errors.map(error => `workflowPlan: ${error}`));
   if (
     contract.workflowPlan &&
-    contract.workflowPlan.strategy === 'fable-parallel' &&
+    contract.workflowPlan.strategy === 'team-parallel' &&
     contract.workflowPlan.fallback &&
     contract.workflowPlan.fallback.disposition !== 'blocked'
   ) {
-    if (contract.taskShape.dependencyGraph !== 'independent') errors.push('fable-parallel requires independent dependencyGraph');
-    if (!['disjoint', 'read-only'].includes(contract.taskShape.writeSetOverlap)) errors.push('fable-parallel requires disjoint/read-only writeSet');
+    if (contract.taskShape.dependencyGraph !== 'independent') errors.push('team-parallel requires independent dependencyGraph');
+    if (!['disjoint', 'read-only'].includes(contract.taskShape.writeSetOverlap)) errors.push('team-parallel requires disjoint/read-only writeSet');
   }
   return { valid: errors.length === 0, errors };
 }

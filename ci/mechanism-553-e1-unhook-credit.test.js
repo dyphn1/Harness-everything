@@ -26,7 +26,7 @@ const LEGS = [
   { id: 'source', hooks: path.join(ROOT, 'hooks', 'scripts') },
   { id: 'packaged', hooks: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts') },
 ];
-const PLAN = { strategySelection: 'selected', tier: 'tier2', strategy: 'iterative-single' };
+const PLAN = { strategySelection: 'selected', tier: 'tier2', strategy: 'solo-iterate' };
 const REQUIREMENTS = [
   { id: 'req-change', stepType: 'behavior-change', summary: 'Make the requested change', acceptance: 'The behavior is corrected' },
   { id: 'req-review', stepType: 'review', summary: 'Review the change', acceptance: 'The changed scope is reviewed' },
@@ -200,7 +200,7 @@ function fableStopControl(leg, workspaceMode) {
   const label = labels[workspaceMode];
   const hasRun = workspaceMode !== 'missing-run';
   const correlated = workspaceMode === 'matched' || workspaceMode === 'symlink-workspace';
-  const plan = { strategySelection: 'selected', tier: 'tier3', strategy: 'fable-staged' };
+  const plan = { strategySelection: 'selected', tier: 'tier3', strategy: 'team-staged' };
   const requirements = [{ id: 'stage-work', summary: 'Implement the stage work', acceptance: 'The stage check passes' }];
   const scenario = createScenario(leg, label, plan, requirements);
   const { context, payload, runtime, stopGate, sessionDir } = scenario;
@@ -217,7 +217,7 @@ function fableStopControl(leg, workspaceMode) {
     const checkCommand = 'node ci/stage-check.js';
     writeJson(path.join(runRoot, 'run.json'), {
       runId, workflowId: context.workflow.workflowId, sessionId: context.sessionId,
-      strategy: 'fable-staged', createdAt: verifiedAt, planId, stageIds: [stageId],
+      strategy: 'team-staged', createdAt: verifiedAt, planId, stageIds: [stageId],
       ...(workspaceMode === 'missing-workspace' ? {} : {
         workspaceRoot: workspaceMode === 'wrong-workspace' ? path.join(TEMP, 'other-workspace')
           : workspaceMode === 'symlink-workspace' ? WORKSPACE_ALIAS : WORKSPACE,

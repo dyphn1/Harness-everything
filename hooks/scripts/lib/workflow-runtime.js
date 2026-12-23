@@ -37,7 +37,7 @@ function loadWorkflow(payload) {
   if (!workflow || !['deferred', 'satisfied', ...OPEN_STATES].includes(workflow.state)) {
     throw new Error('recorded workflow is unreadable or invalid; repair its state before mutation/completion');
   }
-  const strategies = ['direct-single', 'iterative-single', 'fable-staged', 'fable-parallel', 'fable-multi-agent-workspace'];
+  const strategies = ['solo-direct', 'solo-iterate', 'team-staged', 'team-parallel', 'team-workspace'];
   if (![1, 2].includes(workflow.schemaVersion) || workflow.sessionId !== sessionId ||
       (workflow.state !== 'deferred' && !strategies.includes(workflow.strategy)) ||
       (workflow.schemaVersion === 2 && (!workflow.workflowId || !workflow.workflowPlan ||

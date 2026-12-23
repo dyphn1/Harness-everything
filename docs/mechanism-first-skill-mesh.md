@@ -52,7 +52,7 @@ Example:
 ```text
 HARNESS_DECISION
 tier: 2
-strategy: iterative-single
+strategy: solo-iterate
 workflow_state: active
 required: scope-lock, objective-verification, loop-awareness
 knowledge_signals: test-related
