@@ -2,6 +2,8 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.21.3](https://github.com/dyphn1/Harness-everything/compare/v1.21.2...v1.21.3) (2026-12-23)
+
 ## [1.21.2](https://github.com/dyphn1/Harness-everything/compare/v1.21.1...v1.21.2) (2026-12-23)
 
 ## [1.21.1](https://github.com/dyphn1/Harness-everything/compare/v1.21.0...v1.21.1) (2026-12-23)
