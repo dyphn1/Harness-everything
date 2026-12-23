@@ -1,7 +1,6 @@
 'use strict';
 
-// Workflow, profile, prohibition and memory values are saved on user machines, so
-// every reader accepts the old and the new name. npm run plugin:sync copies this file
+// These values are saved or set on user machines, so every reader accepts the old and the new name. npm run plugin:sync copies this file
 // into the skills that ship standalone; ci/mechanism-stored-names.test.js checks the
 // lists against rename-map.json.
 const NAMES = {
@@ -14,7 +13,13 @@ const NAMES = {
   },
   profiles: { orchestrator: 'deep', reasoning: 'standard', mechanical: 'light' },
   prohibitions: { fable: 'team' },
-  memory: { 'persist-via-self-evolve': 'persist-via-experience-review' }
+  memory: { 'persist-via-self-evolve': 'persist-via-experience-review' },
+  variablePrefixes: { HARNESS_SYSTEM_ONE_: 'HARNESS_PREDICTOR_' },
+  variables: {
+    FABLE_HOST_ID: 'HARNESS_HOST_ID',
+    FABLE_WORKSPACE_ROOT: 'HARNESS_WORKSPACE_ROOT',
+    FABLE_AUDIT_FILE: 'HARNESS_TEAM_AUDIT_FILE'
+  }
 };
 
 // The code still works with the old names; the batch that renames the values flips this.
@@ -38,4 +43,13 @@ function currentPlan(plan) {
   return result;
 }
 
-module.exports = { NAMES, currentName, currentPlan, isTeamWorkflow };
+// Takes the new variable name; the old variable is read when the new one is unset or empty.
+function readVariable(name, env = process.env) {
+  if (env[name]) return env[name];
+  const exact = Object.entries(NAMES.variables).find(([, next]) => next === name);
+  if (exact) return env[exact[0]];
+  const prefix = Object.entries(NAMES.variablePrefixes).find(([, next]) => name.startsWith(next));
+  return prefix ? env[prefix[0] + name.slice(prefix[1].length)] : undefined;
+}
+
+module.exports = { NAMES, currentName, currentPlan, isTeamWorkflow, readVariable };

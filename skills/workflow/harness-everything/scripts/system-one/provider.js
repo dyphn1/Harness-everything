@@ -6,6 +6,7 @@ const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { createRequest, validateRequest, validateResponse } = require('./contract');
 const { STAGES, validVersion, validateVersionManifest } = require('./manifest');
+const { readVariable } = require('../lib/stored-names');
 // Upstream cua_s1 source revision documented in docs/system-one-routing.md.
 const PINNED_CUA_S1_REVISION = 'b7f7e2d8714609853a29c7d049140bc46aec0954';
 const ADAPTER = path.join(__dirname, 'cua_adapter.py');
@@ -120,7 +121,7 @@ function provenance(manifestPath) {
 }
 
 function liveHome(env) {
-  return env.HARNESS_SYSTEM_ONE_HOME || path.join(os.homedir(), '.agents', 'harness-everything', 'system-one');
+  return readVariable('HARNESS_PREDICTOR_HOME', env) || path.join(os.homedir(), '.agents', 'harness-everything', 'system-one');
 }
 function readableFile(dir, name, extension) {
   if (typeof name !== 'string' || !/^[A-Za-z0-9._-]+$/.test(name) || path.basename(name) !== name
@@ -171,7 +172,7 @@ function readActive(env = process.env) {
       const entry = loadedStages[stage];
       return `${stage}\0${entry.sha256}\0${entry.configSha256}${entry.layerSha256 ? `\0${entry.layerSha256}` : ''}`;
     }).join('\0')}`);
-    const python = env.HARNESS_SYSTEM_ONE_PYTHON || env.PYTHON || path.join(home, 'venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+    const python = readVariable('HARNESS_PREDICTOR_PYTHON', env) || env.PYTHON || path.join(home, 'venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
     return { home, pointerPath, pointer, version: pointer.version, dir, manifest, stages: loadedStages,
       fingerprint, python, sha256: loadedStages.tier.sha256.slice(0, 16) };
   } catch (_) { return null; }

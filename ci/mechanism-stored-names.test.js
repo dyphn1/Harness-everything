@@ -24,7 +24,7 @@ process.env.HARNESS_STATE_HOME = path.join(temp, 'state');
 for (const name of ['HARNESS_WORKSPACE_ROOT', 'FABLE_WORKSPACE_ROOT', 'CLAUDE_PROJECT_DIR', 'CODEX_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'PLUGIN_ROOT']) delete process.env[name];
 
 const canonical = path.join(root, 'hooks/scripts/lib/stored-names.js');
-const { NAMES, currentPlan, isTeamWorkflow } = require(canonical);
+const { NAMES, currentPlan, isTeamWorkflow, readVariable } = require(canonical);
 const map = JSON.parse(fs.readFileSync(skillPath('harness-everything', 'rename-map.json'), 'utf8'));
 const runtime = require('../hooks/scripts/lib/workflow-runtime');
 const contractApi = require(skillPath('harness-everything', 'scripts/router-contract.js'));
@@ -62,7 +62,7 @@ test('lists match the rename map and shipped copies match the source', () => {
 
 test('no reader checks the prefix of a workflow name', () => {
   const files = spawnSync('git', ['ls-files', '-z', '--', 'hooks', 'skills', 'scripts', 'opencode-plugin', 'v2'], { cwd: root, encoding: 'utf8' })
-    .stdout.split('\0').filter(file => /\.(?:js|mjs)$/.test(file));
+    .stdout.split('\0').filter(file => /\.(?:js|mjs)$/.test(file) && !file.endsWith('/stored-names.js'));
   assert.ok(files.length > 50);
   for (const file of files) {
     assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /startsWith\(['"`](?:fable|team)-/, `${file}: use isTeamWorkflow`);
@@ -132,4 +132,35 @@ test('labels keep one spelling in the store', () => {
   assert.strictEqual(label(null).label.workflow, null);
   assert.strictEqual(label('team-unknown').reason, 'label-invalid');
   assert.strictEqual(currentPlan(null), null);
+});
+
+test('variables: new only, old only, both, neither', () => {
+  const pairs = [['HARNESS_SYSTEM_ONE_MODE', 'HARNESS_PREDICTOR_MODE'], ...Object.entries(NAMES.variables)];
+  for (const [now, next] of pairs) {
+    assert.strictEqual(readVariable(next, { [next]: 'new' }), 'new', next);
+    assert.strictEqual(readVariable(next, { [now]: 'old' }), 'old', now);
+    assert.strictEqual(readVariable(next, { [next]: 'new', [now]: 'old' }), 'new', next);
+    assert.strictEqual(readVariable(next, {}), undefined, next);
+  }
+});
+
+test('the predictor installer follows either variable name', () => {
+  const installer = skillPath('harness-everything', 'scripts/system-one/install.js');
+  for (const name of ['HARNESS_SYSTEM_ONE_', 'HARNESS_PREDICTOR_']) {
+    const env = { ...process.env, [`${name}HOME`]: path.join(temp, name), [`${name}MODE`]: 'live' };
+    const run = spawnSync(process.execPath, [installer, 'status'], { env, encoding: 'utf8' });
+    assert.strictEqual(JSON.parse(run.stdout).mode, 'live', `${name}: ${run.stderr}`);
+  }
+});
+
+test('only the shared reader and the Python fallbacks name an old variable', () => {
+  const files = spawnSync('git', ['ls-files', '-z', '--', 'hooks', 'skills', 'scripts', 'opencode-plugin', 'v2'], { cwd: root, encoding: 'utf8' })
+    .stdout.split('\0').filter(file => /\.(?:js|mjs|py)$/.test(file) && !file.endsWith('/stored-names.js'));
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    if (file.endsWith('.py')) {
+      const old = (text.match(/environ\.get\('HARNESS_SYSTEM_ONE_/g) || []).length;
+      assert.strictEqual((text.match(/environ\.get\('HARNESS_PREDICTOR_/g) || []).length, old, `${file}: read the new name first`);
+    } else assert.doesNotMatch(text, /env\.(?:HARNESS_SYSTEM_ONE_|FABLE_)/, `${file}: use readVariable`);
+  }
 });

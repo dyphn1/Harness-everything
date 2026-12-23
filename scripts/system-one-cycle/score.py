@@ -23,7 +23,7 @@ SKILL_PATH_HELPER = ROOT / 'scripts' / 'system-one-skill-path.js'
 
 
 def core_file(relative):
-    node = os.environ.get('HARNESS_SYSTEM_ONE_NODE') or shutil.which('node')
+    node = os.environ.get('HARNESS_PREDICTOR_NODE') or os.environ.get('HARNESS_SYSTEM_ONE_NODE') or shutil.which('node')
     if not node:
         raise ValueError('System One skill paths are unavailable')
     try:
@@ -35,7 +35,7 @@ def core_file(relative):
 
 
 def validate_manifest(manifest):
-    node = os.environ.get('HARNESS_SYSTEM_ONE_NODE') or shutil.which('node')
+    node = os.environ.get('HARNESS_PREDICTOR_NODE') or os.environ.get('HARNESS_SYSTEM_ONE_NODE') or shutil.which('node')
     if not node:
         raise ValueError('version manifest is invalid')
     try:

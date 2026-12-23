@@ -34,10 +34,10 @@ async function run(corpus, manifest) {
     majority = top === 'unclassified' ? null : top;
   }
   const records = [];
-  const originalMode = process.env.HARNESS_SYSTEM_ONE_MODE;
+  const originalMode = process.env.HARNESS_PREDICTOR_MODE;
   const originalLog = console.log;
   try {
-    process.env.HARNESS_SYSTEM_ONE_MODE = 'off';
+    process.env.HARNESS_PREDICTOR_MODE = 'off';
     console.log = () => {};
     for (const c of corpus.cases.filter(item => item.split === 'holdout')) {
       const tier = task === 'tier' ? route(c.request.context).workflowPlan.tier : null;
@@ -55,8 +55,8 @@ async function run(corpus, manifest) {
   } finally {
     if (isResident && !wasRunning) resident.stop(config, manifest);
     console.log = originalLog;
-    if (originalMode === undefined) delete process.env.HARNESS_SYSTEM_ONE_MODE;
-    else process.env.HARNESS_SYSTEM_ONE_MODE = originalMode;
+    if (originalMode === undefined) delete process.env.HARNESS_PREDICTOR_MODE;
+    else process.env.HARNESS_PREDICTOR_MODE = originalMode;
   }
   let artifact = null;
   try {

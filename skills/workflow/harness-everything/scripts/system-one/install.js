@@ -8,6 +8,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { PINNED_CUA_S1_REVISION } = require('./provider');
 const { STAGES, validVersion, validateVersionManifest } = require('./manifest');
+const { readVariable } = require('../lib/stored-names');
 
 const PINS = Object.freeze({
   cuaS1Revision: PINNED_CUA_S1_REVISION,
@@ -17,7 +18,7 @@ const PINS = Object.freeze({
 });
 const USAGE = 'Usage: install.js install --from <local-path|git-ssh-url> --version <id> [--dir <absolute-dir>] [--python <3.11-3.13>] [--dry-run] | activate <id> | rollback | status';
 
-const defaultDir = () => path.resolve(process.env.HARNESS_SYSTEM_ONE_HOME
+const defaultDir = () => path.resolve(readVariable('HARNESS_PREDICTOR_HOME')
   || path.join(os.homedir(), '.agents', 'harness-everything', 'system-one'));
 const versionDir = (dir, version) => path.join(path.resolve(dir), 'versions', version);
 const activePath = dir => path.join(path.resolve(dir), 'active.json');
@@ -276,7 +277,7 @@ function versionStatus(dir, version) {
 }
 function status(dir = defaultDir()) {
   const active = readActive(dir);
-  const mode = process.env.HARNESS_SYSTEM_ONE_MODE || 'off';
+  const mode = readVariable('HARNESS_PREDICTOR_MODE') || 'off';
   return {
     active: active ? versionStatus(dir, active.version) : null,
     previous: active ? versionStatus(dir, active.previous) : null,
