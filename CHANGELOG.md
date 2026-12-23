@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.21.0](https://github.com/dyphn1/Harness-everything/compare/v1.20.2...v1.21.0) (2026-12-23)
+
+### Features
+
+* **config:** read the new variable names first, then the old ones ([dd8f45d](https://github.com/dyphn1/Harness-everything/commit/dd8f45dcc17ba5047cf5bc387472e878d47aee98)), closes [#480](https://github.com/dyphn1/Harness-everything/issues/480)
+* **doctor:** report old names and replace them on upgrade ([f4f4966](https://github.com/dyphn1/Harness-everything/commit/f4f4966ef9bed5caac0228fc132f66dbe0980f1c)), closes [#480](https://github.com/dyphn1/Harness-everything/issues/480)
+* **naming:** ship one map of old and new names ([3f2462e](https://github.com/dyphn1/Harness-everything/commit/3f2462eb02487ea47ef00312165de3f2583fda05)), closes [#480](https://github.com/dyphn1/Harness-everything/issues/480)
+* **skills:** find a renamed skill by the old name in its metadata ([32615b2](https://github.com/dyphn1/Harness-everything/commit/32615b29130f6127103ffc5034cfe3ba1c120534)), closes [#480](https://github.com/dyphn1/Harness-everything/issues/480)
+* **workflow:** read old and new workflow, profile and memory names ([540cbee](https://github.com/dyphn1/Harness-everything/commit/540cbeecf327b0c71a4a2f637765c65f32a74ff5)), closes [#480](https://github.com/dyphn1/Harness-everything/issues/480)
+
+### Bug Fixes
+
+* **skills:** load the rename map only when agents are installed ([c958dfa](https://github.com/dyphn1/Harness-everything/commit/c958dfa5f5405d61edbca80838c03f53fc3e2bdb)), closes [#480](https://github.com/dyphn1/Harness-everything/issues/480)
+
 ## [1.20.2](https://github.com/dyphn1/Harness-everything/compare/v1.20.1...v1.20.2) (2026-12-22)
 
 ### Bug Fixes
