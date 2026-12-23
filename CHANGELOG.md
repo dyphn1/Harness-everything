@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.21.6](https://github.com/dyphn1/Harness-everything/compare/v1.21.5...v1.21.6) (2026-12-23)
+
+### Bug Fixes
+
+* **experience-bootstrap:** keep hiding the old error-handling path in scans ([51b502d](https://github.com/dyphn1/Harness-everything/commit/51b502d66f1a47e9e53c8bf7cdc021a001f30762))
+
 ## [1.21.5](https://github.com/dyphn1/Harness-everything/compare/v1.21.4...v1.21.5) (2026-12-23)
 
 ## [1.21.4](https://github.com/dyphn1/Harness-everything/compare/v1.21.3...v1.21.4) (2026-12-23)

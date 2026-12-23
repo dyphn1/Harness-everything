@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: self-evolve
   author: Miya Daniel
-  version: 1.21.5
+  version: 1.21.6
 ---
 
 # Self-evolve
