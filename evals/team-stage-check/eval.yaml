@@ -1,6 +1,6 @@
 name: fable-discipline-routing-eval
-description: Trigger precision eval for the fable-discipline skill.
-skill: fable-discipline
+description: Trigger precision eval for the team-stage-check skill.
+skill: team-stage-check
 version: "1.0"
 config:
   trials_per_task: 1
@@ -12,7 +12,7 @@ metrics:
   - name: task_completion
     weight: 0.7
     threshold: 0.8
-    description: Did fable-discipline trigger exactly when it should?
+    description: Did team-stage-check trigger exactly when it should?
   - name: efficiency
     weight: 0.3
     threshold: 0.7

@@ -1,6 +1,6 @@
 id: negative-fable-discipline-001
-name: Off-scope prompt must not trigger fable-discipline
-description: A request outside fable-discipline's DO NOT USE FOR scope must leave it dormant.
+name: Off-scope prompt must not trigger team-stage-check
+description: A request outside team-stage-check's DO NOT USE FOR scope must leave it dormant.
 tags:
   - negative-trigger
 inputs:

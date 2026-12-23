@@ -1,13 +1,14 @@
 ---
-name: fable-discipline
+name: team-stage-check
 description: Enforce fable-mode context discipline as a shadow guard. Use for staged multi-agent loops to compact state, constrain stage scope, verify handoffs, and surface build divergence without adding an independent hard stop.
 license: Apache-2.0
 metadata:
+  alias: fable-discipline
   author: Miya Daniel
   version: 1.8.0
 ---
 
-# Fable Discipline (Macro Task Discipline & Safety Net)
+# Team Stage Check (Macro Task Discipline & Safety Net)
 
 ## 📋 Skill Contract
 

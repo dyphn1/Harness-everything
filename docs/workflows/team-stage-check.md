@@ -1,8 +1,8 @@
-# Workflow: Fable Discipline
+# Workflow: Team Stage Check
 
 > Background guard for compact context, bounded stage scope, explicit handoffs, authorized commit boundaries, and build-divergence signals.
 
-Source of truth: `fable-discipline/SKILL.md`.
+Source of truth: `team-stage-check/SKILL.md`.
 
 ## 1. Workflow
 
@@ -28,4 +28,4 @@ Commit boundaries are guidance only. Create commits only when the user or active
 - [ ] Divergence surfaced without creating an independent hard stop.
 - [ ] Reassessment remains agent-initiated; productive work can continue when checks add evidence.
 - [ ] Commits occur only with user/host authorization.
-- [ ] Detail follows `fable-discipline/references/discipline-rules.md`.
+- [ ] Detail follows `team-stage-check/references/discipline-rules.md`.

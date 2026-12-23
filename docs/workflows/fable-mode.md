@@ -61,7 +61,7 @@ The role split is explicit: `opus` aliases the orchestrator profile, `sonnet` al
 
 ## 4. Scope and Context Discipline
 
-`fable-discipline` acts as the shadow guard while Fable is active. A worker receives the current stage contract and authorized scope, not the entire unresolved history.
+`team-stage-check` acts as the shadow guard while Fable is active. A worker receives the current stage contract and authorized scope, not the entire unresolved history.
 
 ```mermaid
 flowchart TD

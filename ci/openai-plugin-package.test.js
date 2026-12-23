@@ -11,7 +11,7 @@ const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'plugins', 'harness-everything');
 const EXPECTED_SKILLS = [
   'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
-  'fable-discipline', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
+  'team-stage-check', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
   'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
   'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
   'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',

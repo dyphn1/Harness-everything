@@ -37,12 +37,12 @@ assert.ok(/do not block execution/i.test(orchestratorContract), 'orchestrator do
 
 // #275: build divergence is a diagnostic signal, not a second hard-stop.
 // Divergent build state remains diagnostic guidance, not a hard stop.
-const fableDiscipline = read('skills/workflow/fable-discipline/SKILL.md');
-assert.strictEqual(read('plugins/harness-everything/skills/fable-discipline/SKILL.md'), fableDiscipline, 'fable-discipline packaged contract matches canonical');
-assert.ok(/divergence is a warning signal/i.test(fableDiscipline), 'fable-discipline must classify divergence as warning guidance');
+const fableDiscipline = read('skills/workflow/team-stage-check/SKILL.md');
+assert.strictEqual(read('plugins/harness-everything/skills/team-stage-check/SKILL.md'), fableDiscipline, 'team-stage-check packaged contract matches canonical');
+assert.ok(/divergence is a warning signal/i.test(fableDiscipline), 'team-stage-check must classify divergence as warning guidance');
 assert.ok(/does not hard-stop execution/i.test(fableDiscipline), 'divergence must not create an independent hard stop');
-assert.ok(!/HALTS execution immediately/i.test(fableDiscipline), 'fable-discipline must not retain the divergent-build hard halt');
-assert.ok(!/If build errors diverge, HALT/i.test(fableDiscipline), 'fable-discipline must not issue an immediate divergence halt');
+assert.ok(!/HALTS execution immediately/i.test(fableDiscipline), 'team-stage-check must not retain the divergent-build hard halt');
+assert.ok(!/If build errors diverge, HALT/i.test(fableDiscipline), 'team-stage-check must not issue an immediate divergence halt');
 
 // #274: grill skills may recommend the explicit publication/ticket commands,
 // but must not auto-invoke state-mutating explicit-only skills.
@@ -88,10 +88,10 @@ for (const rel of [
 // Commit boundaries are guidance unless the user or active host/workflow grants permission.
 const gitCommit = read('skills/git/git-commit/SKILL.md');
 const gitCommitFlow = read('skills/git/git-commit/references/commit-flow.md');
-const fableDisciplineRules = read('skills/workflow/fable-discipline/references/discipline-rules.md');
+const fableDisciplineRules = read('skills/workflow/team-stage-check/references/discipline-rules.md');
 assert.strictEqual(read('plugins/harness-everything/skills/git-commit/SKILL.md'), gitCommit, 'git-commit packaged contract matches canonical');
 assert.strictEqual(read('plugins/harness-everything/skills/git-commit/references/commit-flow.md'), gitCommitFlow, 'git-commit packaged flow matches canonical');
-assert.strictEqual(read('plugins/harness-everything/skills/fable-discipline/references/discipline-rules.md'), fableDisciplineRules, 'fable-discipline packaged rules match canonical');
+assert.strictEqual(read('plugins/harness-everything/skills/team-stage-check/references/discipline-rules.md'), fableDisciplineRules, 'team-stage-check packaged rules match canonical');
 assert.ok(/task phase alone is not authorization/i.test(gitCommit), 'phase completion must not authorize a commit');
 assert.ok(/commit authorization first/i.test(gitCommit), 'git-commit must gate mutation on authorization');
 assert.ok(/User \/ Host-Authorized Commit/i.test(gitCommitFlow), 'commit flow must begin from explicit authorization');
@@ -105,7 +105,7 @@ assert.ok(!/Trigger: Commit Request \/ Task Complete/i.test(gitCommitFlow), 'tas
 // #275 reference surface must agree with the non-blocking divergence contract.
 assert.ok(/divergence alone is not a hard stop/i.test(fableDisciplineRules), 'fable reference keeps divergence advisory');
 assert.ok(!/HALT EXECUTION IMMEDIATELY/i.test(fableDisciplineRules), 'fable reference must not retain the old divergence hard halt');
-const fableWorkflow = read('docs/workflows/fable-discipline.md');
+const fableWorkflow = read('docs/workflows/team-stage-check.md');
 const gitWorkflow = read('docs/workflows/git-commit.md');
 assert.ok(/Divergence surfaced without creating an independent hard stop/i.test(fableWorkflow), 'fable workflow keeps divergence advisory');
 assert.ok(!/HALT and call (?:zoom-out|approach-reassess)|halt immediately/i.test(fableWorkflow), 'fable workflow must not retain divergence hard halt');

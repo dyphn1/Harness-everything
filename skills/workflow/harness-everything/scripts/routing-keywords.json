@@ -288,6 +288,7 @@
         "fable mode",
         "fable-mode",
         "fable-discipline",
+        "team-stage-check",
         "fable-haiku",
         "fable-sonnet",
         "fable-opus",
@@ -312,7 +313,7 @@
       ],
       "bindings": [
         "fable-mode",
-        "fable-discipline",
+        "team-stage-check",
         "multi-agent-workspace",
         "plan-docs-challenge"
       ]

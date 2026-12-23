@@ -1,5 +1,5 @@
 id: positive-fable-discipline-001
-name: On-scope prompt triggers fable-discipline
+name: On-scope prompt triggers team-stage-check
 description: Enforce fable-mode context discipline as a shadow guard. Use for staged multi-agent loops to compact state, constrain stage scope, verify handoffs, and surface build divergence without adding an independent hard stop.
 tags:
   - positive-trigger
