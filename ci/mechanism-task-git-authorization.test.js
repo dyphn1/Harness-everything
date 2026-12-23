@@ -9,7 +9,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const actionGate = require(path.join(ROOT, 'hooks', 'scripts', 'action-gate.js'));
-const PRE_HOOK = path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate-pre.js');
+const PRE_HOOK = path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate.js');
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-task-git-auth-'));
 const stateHome = path.join(tempRoot, 'state');

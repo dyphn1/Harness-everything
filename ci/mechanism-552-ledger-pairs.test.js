@@ -118,11 +118,11 @@ test('Codex carrier wrapper installs around the real compat hook and remains exe
   try {
     const home = path.join(root, 'codex-home');
     fs.mkdirSync(home);
-    fs.writeFileSync(path.join(home, 'hooks.json'), JSON.stringify({ hooks: { PreToolUse: [{ command: `node ${path.join(process.cwd(), 'hooks/scripts/codex-ledger-lesson.js')}` }] } }));
+    fs.writeFileSync(path.join(home, 'hooks.json'), JSON.stringify({ hooks: { PreToolUse: [{ command: `node ${path.join(process.cwd(), 'hooks/scripts/codex-experience-deliver.js')}` }] } }));
     installCodexCarrierProbe({ CODEX_HOME: home }, root, 'baseline');
     const installed = JSON.parse(fs.readFileSync(path.join(home, 'hooks.json'), 'utf8'));
     assert.match(installed.hooks.PreToolUse[0].command, /ledger-probe\.js/);
-    assert.doesNotMatch(installed.hooks.PreToolUse[0].command, /codex-ledger-lesson\.js/);
+    assert.doesNotMatch(installed.hooks.PreToolUse[0].command, /codex-experience-deliver\.js/);
     assert.equal(spawnSync(process.execPath, ['--check', path.join(home, 'ledger-probe.js')]).status, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

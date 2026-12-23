@@ -79,7 +79,7 @@ helper.check(
   !fs.existsSync(path.join(helper.sessionDir, 'subagent-scope-state.json'))
 );
 helper.writeState('subagent-scope-state.json', { old: true });
-const startup = helper.runHook('openai-session-start.js', {
+const startup = helper.runHook('codex-session-start.js', {
   hook_event_name: 'SessionStart', cwd: helper.root, session_id: helper.SESSION_ID,
 });
 helper.check('2a-retirement.startup. Codex startup completes', startup.code === 0, startup.stderr);

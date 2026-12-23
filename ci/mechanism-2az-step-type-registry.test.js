@@ -26,7 +26,7 @@ delete process.env.PLUGIN_ROOT;
 
 const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
 const controller = path.join(ROOT, 'hooks/scripts/workflow-control.js');
-const codexPromptAdapter = path.join(ROOT, 'hooks/scripts/codex-user-prompt.js');
+const codexPromptAdapter = path.join(ROOT, 'hooks/scripts/codex-prompt-route.js');
 const sourceRegistryFile = path.join(ROOT, 'hooks/scripts/lib/step-types.json');
 const packageRoot = path.join(ROOT, 'plugins/harness-everything');
 const packageRegistryFile = path.join(packageRoot, 'hooks/scripts/lib/step-types.json');
@@ -169,7 +169,7 @@ function createRuntimeFixture(name) {
     kernel: path.join(root, 'skills/harness-everything/scripts/kernel-router.js'),
     controller: path.join(root, 'hooks/scripts/workflow-control.js'),
     stopGate: path.join(root, 'hooks/scripts/workflow-stop-gate.js'),
-    codexAdapter: path.join(root, 'hooks/scripts/codex-user-prompt.js'),
+    codexAdapter: path.join(root, 'hooks/scripts/codex-prompt-route.js'),
   };
 }
 

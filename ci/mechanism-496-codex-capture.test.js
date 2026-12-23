@@ -9,8 +9,8 @@ const path = require('node:path');
 const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
-const CANONICAL_ADAPTER = path.join(ROOT, 'hooks/scripts/codex-ledger-lesson.js');
-const PACKAGED_ADAPTER = path.join(ROOT, 'plugins/harness-everything/hooks/scripts/codex-ledger-lesson.js');
+const CANONICAL_ADAPTER = path.join(ROOT, 'hooks/scripts/codex-experience-deliver.js');
+const PACKAGED_ADAPTER = path.join(ROOT, 'plugins/harness-everything/hooks/scripts/codex-experience-deliver.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts/errors-sync.js');
 const ERRORS_LOCAL = path.join(ROOT, 'scripts/errors-local.js');
 const LEDGER = path.join(ROOT, '.agents/harness-everything/errors');
@@ -393,7 +393,7 @@ test('Matrix 4b: missing experience-draft-source and experience-store modules le
   const ctx = newCaseWorkspace('missing-modules');
   const minimalDir = path.join(ctx.caseDir, 'minimal-plugin');
   for (const [src, dest] of [
-    ['hooks/scripts/codex-ledger-lesson.js', 'hooks/scripts/codex-ledger-lesson.js'],
+    ['hooks/scripts/codex-experience-deliver.js', 'hooks/scripts/codex-experience-deliver.js'],
     ['hooks/scripts/lib/experience-match.js', 'hooks/scripts/lib/experience-match.js'],
     ['hooks/scripts/lib/codex-tool-outcome.js', 'hooks/scripts/lib/codex-tool-outcome.js'],
     ['hooks/scripts/lib/harness-state.js', 'hooks/scripts/lib/harness-state.js'],
@@ -409,7 +409,7 @@ test('Matrix 4b: missing experience-draft-source and experience-store modules le
     fs.readFileSync(statePath, 'utf8').replace("require('../../../scripts/lib/workspace')", "require('./workspace')"),
     'utf8'
   );
-  const minimalAdapter = path.join(minimalDir, 'hooks/scripts/codex-ledger-lesson.js');
+  const minimalAdapter = path.join(minimalDir, 'hooks/scripts/codex-experience-deliver.js');
 
   const preNormal = runHook(CANONICAL_ADAPTER, preToolPayload(ctx.workspaceRoot, {
     session_id: 'mod-pre-normal',
@@ -502,7 +502,7 @@ test('Matrix 5: same tool_use_id or call_id is idempotent; distinct ids record t
 });
 
 test('Matrix 6: packaged copy passes End-to-end A and End-to-end B', () => {
-  assert.ok(fs.existsSync(PACKAGED_ADAPTER), 'packaged codex-ledger-lesson.js exists');
+  assert.ok(fs.existsSync(PACKAGED_ADAPTER), 'packaged codex-experience-deliver.js exists');
   runEndToEndA(PACKAGED_ADAPTER, 'packaged');
   runEndToEndB(PACKAGED_ADAPTER, 'packaged');
 });

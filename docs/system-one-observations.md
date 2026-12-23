@@ -163,7 +163,7 @@ warning sign. The review page samples the turns where they differ.
     the model never saw the routing contract or the label instruction, so
     it wrote no label; the same text as JSON reached the model and all five
     test turns carried a label. The Codex manifest therefore runs the router
-    through `hooks/scripts/codex-user-prompt.js`, which wraps its output.
+    through `hooks/scripts/codex-prompt-route.js`, which wraps its output.
   - The retained `codex-cli 0.157.1` evidence found plugin hooks removed
     (`plugin_hooks`); the local CLI path therefore uses the user-hook
     compatibility installer. Successful `plugin:hosts` runs now install or

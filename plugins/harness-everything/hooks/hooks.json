@@ -21,8 +21,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-user-prompt.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-user-prompt.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-prompt-route.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-prompt-route.js\"",
             "timeout": 30,
             "statusMessage": "Routing with Harness workflow contract",
             "additionalContextLimit": 2500
@@ -59,8 +59,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-action-gate-pre.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-action-gate-pre.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-action-gate.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-action-gate.js\"",
             "timeout": 15,
             "statusMessage": "Checking Harness pre-action approval gate"
           },
@@ -90,8 +90,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-action-gate-pre.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-action-gate-pre.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-action-gate.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-action-gate.js\"",
             "timeout": 15,
             "statusMessage": "Checking Harness structured MCP action gate"
           }
@@ -114,8 +114,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-ledger-lesson.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-ledger-lesson.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-experience-deliver.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-experience-deliver.js\"",
             "timeout": 10,
             "statusMessage": "Checking relevant workspace lessons"
           }
@@ -127,8 +127,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-permission-request.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-permission-request.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-permission-audit.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-permission-audit.js\"",
             "timeout": 15,
             "statusMessage": "Recording Codex native approval request"
           }
@@ -141,8 +141,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-action-gate-post.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-action-gate-post.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-action-audit.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-action-audit.js\"",
             "timeout": 15,
             "statusMessage": "Recording Harness action-gate execution outcome"
           },
@@ -196,8 +196,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-action-gate-post.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-action-gate-post.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-action-audit.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-action-audit.js\"",
             "timeout": 15,
             "statusMessage": "Recording Harness structured MCP action outcome"
           }
@@ -231,8 +231,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-ledger-lesson.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-ledger-lesson.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-experience-deliver.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-experience-deliver.js\"",
             "timeout": 10,
             "statusMessage": "Checking relevant workspace lessons"
           }
@@ -244,8 +244,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/subagent-start.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\subagent-start.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-subagent-start.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-subagent-start.js\"",
             "timeout": 15,
             "statusMessage": "Loading Harness subagent scope"
           }
@@ -257,8 +257,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/subagent-stop.js\"",
-            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\subagent-stop.js\"",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/codex-subagent-stop.js\"",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\codex-subagent-stop.js\"",
             "timeout": 15,
             "statusMessage": "Checking subagent scope changes"
           }

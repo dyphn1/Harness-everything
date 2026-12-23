@@ -53,8 +53,8 @@ const CAPTURE_ONLY_ROUTES = [
   { id: 'pre-agent', event: 'PreToolUse', tool: 'Agent', input: { description: 'F8 capture probe' } },
   { id: 'post-task', event: 'PostToolUse', tool: 'Task', input: { description: 'F8 capture probe' } },
   { id: 'post-agent', event: 'PostToolUse', tool: 'Agent', input: { description: 'F8 capture probe' } },
-  { id: 'subagent-start', event: 'SubagentStart' },
-  { id: 'subagent-stop', event: 'SubagentStop' },
+  { id: 'codex-subagent-start', event: 'SubagentStart' },
+  { id: 'codex-subagent-stop', event: 'SubagentStop' },
 ];
 const RETIRED_SWITCH_VALUES = [
   { id: 'unset' },

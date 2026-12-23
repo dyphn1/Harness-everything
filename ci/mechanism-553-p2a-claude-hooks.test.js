@@ -62,11 +62,11 @@ check(helper.stateExists('handoff-state.json'),
 // Codex native subagent adapters live in the packaged manifest. P2a must not
 // edit that file (coordinator owns the mirror), so they must remain reachable.
 check(codexGroups('SubagentStart').some(group =>
-      commands(group).some(command => /subagent-start\.js/.test(command))),
+      commands(group).some(command => /codex-subagent-start\.js/.test(command))),
   'p2a.codex.control.subagent-start-adapter',
   'Codex SubagentStart adapter missing from plugins/harness-everything/hooks/hooks.json');
 check(codexGroups('SubagentStop').some(group =>
-      commands(group).some(command => /subagent-stop\.js/.test(command))),
+      commands(group).some(command => /codex-subagent-stop\.js/.test(command))),
   'p2a.codex.control.subagent-stop-adapter',
   'Codex SubagentStop adapter missing from plugins/harness-everything/hooks/hooks.json');
 

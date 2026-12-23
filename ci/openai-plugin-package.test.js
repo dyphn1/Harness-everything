@@ -154,7 +154,7 @@ try {
 
 const sessionFixture = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'harness-openai-session-start-'));
 try {
-  const session = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'scripts', 'openai-session-start.js')], {
+  const session = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'scripts', 'codex-session-start.js')], {
     cwd: sessionFixture,
     input: JSON.stringify({
       hook_event_name: 'SessionStart',

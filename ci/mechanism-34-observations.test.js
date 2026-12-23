@@ -719,9 +719,9 @@ test('label slips seen live: unknown intents dropped, unterminated final line ac
 test('Codex router hook returns its contract as JSON additionalContext', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/harness-everything/hooks/hooks.json'), 'utf8')).hooks;
   const commands = manifest.UserPromptSubmit.flatMap(g => g.hooks.map(h => h.command));
-  assert(commands.some(c => c.includes('codex-user-prompt.js')), 'the Codex manifest wraps the router');
+  assert(commands.some(c => c.includes('codex-prompt-route.js')), 'the Codex manifest wraps the router');
   assert(!commands.some(c => c.includes('kernel-router.js')), 'plain router stdout never reaches a Codex model');
-  for (const script of ['hooks/scripts/codex-user-prompt.js', 'plugins/harness-everything/hooks/scripts/codex-user-prompt.js']) {
+  for (const script of ['hooks/scripts/codex-prompt-route.js', 'plugins/harness-everything/hooks/scripts/codex-prompt-route.js']) {
     const s = sandbox();
     const r = spawnSync('node', [path.join(ROOT, script)], { input: JSON.stringify({ session_id: 'cx', turn_id: 't1', hook_event_name: 'UserPromptSubmit', prompt: 'git status', cwd: s.repo }), env: s.env, encoding: 'utf8', timeout: 10000 });
     assert.strictEqual(r.status, 0, `${script}: ${r.stderr}`);

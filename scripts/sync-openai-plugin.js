@@ -166,7 +166,7 @@ fs.writeFileSync(
 );
 
 const packageSessionStart = path.join(pluginHooksRoot, 'session-start.js');
-syncTree(path.join(sourceHooksScriptsRoot, 'openai-session-start.js'), packageSessionStart);
+syncTree(path.join(sourceHooksScriptsRoot, 'codex-session-start.js'), packageSessionStart);
 const sessionSource = fs.readFileSync(packageSessionStart, 'utf8');
 fs.writeFileSync(
   packageSessionStart,

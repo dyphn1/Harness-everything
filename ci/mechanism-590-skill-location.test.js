@@ -369,7 +369,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   copy(path.join(REPO, 'scripts/sync-openai-plugin.js'), path.join(root, 'scripts/sync-openai-plugin.js'));
   copy(path.join(REPO, 'scripts/handoff-file.js'), path.join(root, 'scripts/handoff-file.js'));
   copy(path.join(REPO, 'scripts/installer.js'), path.join(root, 'scripts/installer.js'));
-  copy(path.join(REPO, 'hooks/scripts/openai-session-start.js'), path.join(root, 'hooks/scripts/openai-session-start.js'));
+  copy(path.join(REPO, 'hooks/scripts/codex-session-start.js'), path.join(root, 'hooks/scripts/codex-session-start.js'));
   copy(path.join(REPO, 'hooks/scripts/lib/harness-state.js'), path.join(root, 'hooks/scripts/lib/harness-state.js'));
   for (const file of ['observations.js', 'stored-names.js']) {
     copy(path.join(REPO, 'hooks/scripts/lib', file), path.join(root, 'hooks/scripts/lib', file));

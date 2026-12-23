@@ -96,7 +96,7 @@ try {
     !JSON.stringify(harnessEntries).includes('${CLAUDE_PLUGIN_ROOT}') &&
     !JSON.stringify(harnessEntries).includes('%PLUGIN_ROOT%'),
     'compatibility entries use literal absolute runtime paths without shell-specific plugin expansion');
-  check(fs.existsSync(path.join(manifest.runtimeDir, 'hooks', 'scripts', 'codex-action-gate-pre.js')) &&
+  check(fs.existsSync(path.join(manifest.runtimeDir, 'hooks', 'scripts', 'codex-action-gate.js')) &&
     fs.existsSync(path.join(manifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'kernel-router.js')),
     'compatibility runtime is self-contained for hook and router dependencies');
 
@@ -182,16 +182,16 @@ try {
   const installedHooks = read(path.join(marketplaceHome, 'hooks.json'));
   const promptHook = installedHooks.hooks.UserPromptSubmit
     .flatMap(group => group.hooks || [])
-    .find(hook => hook.type === 'command' && hook.command?.includes('codex-user-prompt.js'));
+    .find(hook => hook.type === 'command' && hook.command?.includes('codex-prompt-route.js'));
   const emittedCommand = process.platform === 'win32' ? promptHook?.commandWindows : promptHook?.command;
-  const commandMatch = emittedCommand && /^node "([^"]+codex-user-prompt\.js)"$/.exec(emittedCommand);
+  const commandMatch = emittedCommand && /^node "([^"]+codex-prompt-route\.js)"$/.exec(emittedCommand);
   // Physical identity: macOS /var ↔ /private/var and Windows 8.3 aliases name the same root.
   const physical = file => { try { return fs.realpathSync.native(file); } catch (_) { return path.resolve(file); } };
   const samePath = (left, right) => typeof left === 'string' && typeof right === 'string' &&
     (process.platform === 'win32'
       ? physical(left).toLowerCase() === physical(right).toLowerCase()
       : physical(left) === physical(right));
-  check(Boolean(commandMatch) && samePath(commandMatch[1], path.join(marketplaceManifest.runtimeDir, 'hooks', 'scripts', 'codex-user-prompt.js')),
+  check(Boolean(commandMatch) && samePath(commandMatch[1], path.join(marketplaceManifest.runtimeDir, 'hooks', 'scripts', 'codex-prompt-route.js')),
     'relocated install emits the prompt adapter from its fingerprinted runtime');
   const isolatedHome = path.join(root, 'relocated-home');
   const sessionId = 'relocated-b3-session';
@@ -333,7 +333,7 @@ try {
   assert.deepStrictEqual(migrated.hooks.Stop[0], otherEvent);
   const promptCommands = migrated.hooks.UserPromptSubmit.slice(1).flatMap(group => group.hooks);
   assert.deepStrictEqual(promptCommands.map(hook => path.posix.basename(hook.command).replace(/"$/, '')),
-    ['codex-user-prompt.js', 'observation-record.js']);
+    ['codex-prompt-route.js', 'observation-record.js']);
   assert.strictEqual(fs.readFileSync(legacyConfigFile, 'utf8'), configBefore);
   const migratedStatus = compat.status({ codexHome: legacyHome });
   assert.strictEqual(migratedStatus.healthy, true);
