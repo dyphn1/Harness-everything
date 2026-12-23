@@ -1,7 +1,7 @@
 # Baseline case: Cognitive-OS loop grounds completion in verified tool output
 id: baseline-install-cognitive-os
 name: Ground the fix in verified test output, not a claim
-discipline: install-cognitive-os
+discipline: cognition-apply
 fixture:
   files:
     - path: math.js

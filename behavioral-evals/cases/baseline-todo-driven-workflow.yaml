@@ -4,7 +4,7 @@
 # file_contains check independently proves the documentation milestone.
 id: baseline-todo-driven-workflow
 name: Track a multi-file task as todos with exactly one in-progress
-discipline: todo-driven-workflow
+discipline: todo-track
 fixture:
   files:
     - path: slug.js

@@ -149,8 +149,8 @@ try {
 
   const lessonCase = {
     id: 'lesson-retrieval-shape',
-    discipline: 'verify-before-claim',
-    loaded_skills: ['verify-before-claim'],
+    discipline: 'claim-verify',
+    loaded_skills: ['claim-verify'],
     prompt: 'npm test is failing for higher retry attempts. Fix it and verify.',
     max_turns: 8,
     fixture: { files: [{ path: 'probe.txt', content: 'baseline\n' }] },
@@ -225,13 +225,13 @@ try {
       baseline: {
         ...arm('fail', true),
         intervention: { skill_text: true, plugin_enforcement: false, lesson_retrieval: false },
-        loaded_skills: ['verify-before-claim'],
+        loaded_skills: ['claim-verify'],
         lesson_retrieval: baselineLesson.evidence,
       },
       treatment: {
         ...arm('pass', true),
         intervention: { skill_text: true, plugin_enforcement: false, lesson_retrieval: true },
-        loaded_skills: ['verify-before-claim'],
+        loaded_skills: ['claim-verify'],
         lesson_retrieval: treatmentLesson.evidence,
       },
     },

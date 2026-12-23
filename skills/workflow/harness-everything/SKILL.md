@@ -30,7 +30,7 @@ metadata:
 2. Keep the routing checkpoint internal; knowledge signals feed planning, not document selection.
 3. Decompose ordered requirement steps, with their bindings, before execution.
 4. Required active-step bindings and applicable core contracts MUST resolve before the step passes; unknown/unavailable stays visible.
-5. Complete selected-topology invariants/stages/checks; Fable exposes only dependency-ready stage bindings.
-6. Tier-3/Fable broad mutation MUST use a linked worktree or explicit degraded fallback.
+5. Complete selected-topology invariants/stages/checks; team exposes only dependency-ready stage bindings.
+6. Tier-3/team broad mutation MUST use a linked worktree or explicit degraded fallback.
 
 Deep dive: <this-skill-dir>/references/agent-dispatch.md

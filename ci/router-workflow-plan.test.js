@@ -192,14 +192,14 @@ const diagnoseNegatives = [
 ];
 for (const prompt of diagnosePositives) {
   const run = runTier(prompt);
-  check(reviewBindingIds(run).includes('diagnose'), `diagnose signal: ${JSON.stringify(prompt)} yields the diagnose candidate`);
+  check(reviewBindingIds(run).includes('failure-diagnose'), `diagnose signal: ${JSON.stringify(prompt)} yields the diagnose candidate`);
 }
 for (const prompt of diagnoseNegatives) {
   const run = runTier(prompt);
-  check(!reviewBindingIds(run).includes('diagnose'), `diagnose signal: ${JSON.stringify(prompt)} stays diagnose-free`);
+  check(!reviewBindingIds(run).includes('failure-diagnose'), `diagnose signal: ${JSON.stringify(prompt)} stays diagnose-free`);
 }
 const stopGateFlaky = runTier('debug why the stop gate test is flaky');
-check(reviewBindingIds(stopGateFlaky).includes('tdd') && reviewBindingIds(stopGateFlaky).includes('diagnose'),
+check(reviewBindingIds(stopGateFlaky).includes('tdd') && reviewBindingIds(stopGateFlaky).includes('failure-diagnose'),
   'flaky stop-gate test keeps the existing tdd binding beside diagnose');
 const nonCodeDiagnosis = runTier('diagnose why the nightly CI job keeps timing out');
 check(!reviewBindingIds(nonCodeDiagnosis).includes('tdd'), 'non-code diagnosis does not pull in test-implementation (tdd) bindings');
@@ -218,7 +218,7 @@ for (const prompt of docsOnlyTddNegatives) {
   check(validContract(run, `docs-only TDD contract: ${JSON.stringify(prompt)}`),
     `docs-only request keeps a valid structured contract: ${JSON.stringify(prompt)}`);
   check(!bindings.includes('tdd'), `docs-only test wording stays tdd-free: ${JSON.stringify(prompt)}`);
-  check(bindings.includes('verification-loop'), `docs-only request retains applicable verification: ${JSON.stringify(prompt)}`);
+  check(bindings.includes('change-verify'), `docs-only request retains applicable verification: ${JSON.stringify(prompt)}`);
 }
 const executableTddPositives = [
   'Fix the known bug test-first with a regression test',
@@ -240,12 +240,12 @@ check(validContract(mixedTestAndCommit, 'mixed test-and-commit contract'),
 check(reviewBindingIds(mixedTestAndCommit).includes('tdd') && reviewBindingIds(mixedTestAndCommit).includes('git-commit'),
   'mixed test-and-commit request retains both tdd and git-commit candidates');
 const stalledInvestigation = runTier('I am stuck: the parser test keeps failing after three edits and I cannot see why');
-check(reviewBindingIds(stalledInvestigation).includes('zoom-out'), 'stalled investigation still suggests zoom-out');
+check(reviewBindingIds(stalledInvestigation).includes('approach-reassess'), 'stalled investigation still suggests approach-reassess');
 if (validContract(stalledInvestigation, 'stalled investigation')) {
-  check(stalledInvestigation.contract.workflowPlan.actionGate.required === false, 'stalled investigation suggests zoom-out without a hard action gate');
+  check(stalledInvestigation.contract.workflowPlan.actionGate.required === false, 'stalled investigation suggests approach-reassess without a hard action gate');
 }
 
-// #631 slice 1 (implement-plan): acceptance rows from advisor-answer-1 section 2.
+// #631 slice 1 (plan-implement): acceptance rows from advisor-answer-1 section 2.
 const implementPlanPositives = [
   'Implement this approved plan one working slice at a time',
   'Execute these approved tickets in dependency order and verify each slice',
@@ -256,26 +256,26 @@ const implementPlanPositives = [
 ];
 for (const prompt of implementPlanPositives) {
   const run = runTier(prompt);
-  check(reviewBindingIds(run).includes('implement-plan'), `implement-plan signal: ${JSON.stringify(prompt)} yields the implement-plan candidate`);
+  check(reviewBindingIds(run).includes('plan-implement'), `plan-implement signal: ${JSON.stringify(prompt)} yields the plan-implement candidate`);
 }
 const todoTracking = runTier('Track this multi-file refactor as todos, one active item at a time');
-check(!reviewBindingIds(todoTracking).includes('implement-plan'), 'implement-plan collision: todo tracking stays implement-plan-free');
+check(!reviewBindingIds(todoTracking).includes('plan-implement'), 'plan-implement collision: todo tracking stays implement-plan-free');
 for (const prompt of [
   'Explain how we could execute a plan slice by slice without changing anything',
   '只說明如何分段實作，先不要改程式',
   'Could you explain how we would work one working increment at a time without changing anything?',
   'Sort these tasks in dependency order',
 ]) {
-  check(!reviewBindingIds(runTier(prompt)).includes('implement-plan'),
-    `implement-plan explanation stays execution-candidate-free: ${JSON.stringify(prompt)}`);
+  check(!reviewBindingIds(runTier(prompt)).includes('plan-implement'),
+    `plan-implement explanation stays execution-candidate-free: ${JSON.stringify(prompt)}`);
 }
-// Handoff (not asserted here): advisor-answer-1 expects milestone tracking to stay with todo-driven-workflow,
-// but no routing-keywords group routes todo-driven-workflow on the base; closing that needs a second signal group.
+// Handoff (not asserted here): advisor-answer-1 expects milestone tracking to stay with todo-track,
+// but no routing-keywords group routes todo-track on the base; closing that needs a second signal group.
 const typoFix = runTier('Fix this one typo in README');
-check(!reviewBindingIds(typoFix).includes('implement-plan'), 'implement-plan negative: a one-line typo fix stays implement-plan-free');
+check(!reviewBindingIds(typoFix).includes('plan-implement'), 'plan-implement negative: a one-line typo fix stays implement-plan-free');
 const specToTickets = runTier('Turn this approved spec into dependency-ordered tickets');
-check(reviewBindingIds(specToTickets).includes('to-tickets'), 'implement-plan control: spec-to-tickets keeps the existing to-tickets candidate');
-check(!reviewBindingIds(specToTickets).includes('implement-plan'), 'implement-plan control: spec-to-tickets stays implement-plan-free');
+check(reviewBindingIds(specToTickets).includes('ticket-split'), 'plan-implement control: spec-to-tickets keeps the existing ticket-split candidate');
+check(!reviewBindingIds(specToTickets).includes('plan-implement'), 'plan-implement control: spec-to-tickets stays implement-plan-free');
 
 // #631 slice 2 (ideate): acceptance rows from advisor-answer-1 section 2.
 const ideatePositives = [
@@ -288,19 +288,19 @@ const ideatePositives = [
 ];
 for (const prompt of ideatePositives) {
   const run = runTier(prompt);
-  check(reviewBindingIds(run).includes('ideate'), `ideate signal: ${JSON.stringify(prompt)} yields the ideate candidate`);
-  check(!run.result.stdout.includes('skills/development/ideate/SKILL.md'), 'ideate candidate does not force-load its skill path');
+  check(reviewBindingIds(run).includes('idea-explore'), `ideate signal: ${JSON.stringify(prompt)} yields the ideate candidate`);
+  check(!run.result.stdout.includes('skills/development/idea-explore/SKILL.md'), 'ideate candidate does not force-load its skill path');
 }
 const challengePlan = runTier('Stress-test this onboarding plan one question at a time');
-check(!reviewBindingIds(challengePlan).includes('ideate'), 'ideate collision: challenging a concrete plan stays ideate-free');
+check(!reviewBindingIds(challengePlan).includes('idea-explore'), 'ideate collision: challenging a concrete plan stays ideate-free');
 const implementApprovedOnboarding = runTier('Implement this approved onboarding plan slice by slice');
-check(!reviewBindingIds(implementApprovedOnboarding).includes('ideate'), 'ideate negative: approved plan execution stays ideate-free');
-check(reviewBindingIds(implementApprovedOnboarding).includes('implement-plan'), 'ideate negative keeps the implement-plan candidate');
+check(!reviewBindingIds(implementApprovedOnboarding).includes('idea-explore'), 'ideate negative: approved plan execution stays ideate-free');
+check(reviewBindingIds(implementApprovedOnboarding).includes('plan-implement'), 'ideate negative keeps the plan-implement candidate');
 const agreedOnboardingSpec = runTier('Write the spec for this agreed onboarding design');
 check(reviewBindingIds(agreedOnboardingSpec).includes('to-spec'), 'ideate control: agreed design keeps the existing to-spec candidate');
-check(!reviewBindingIds(agreedOnboardingSpec).includes('ideate'), 'ideate control: writing an agreed spec stays ideate-free');
+check(!reviewBindingIds(agreedOnboardingSpec).includes('idea-explore'), 'ideate control: writing an agreed spec stays ideate-free');
 
-// #631 slice 3 (receive-review): review feedback is distinct from conducting a review or committing.
+// #631 slice 3 (review-resolve): review feedback is distinct from conducting a review or committing.
 const receiveReviewPositives = [
   'the reviewer left 5 comments on my PR, address them',
   'Work through the reviewer’s feedback and explain which comments you disagree with',
@@ -312,32 +312,32 @@ const receiveReviewPositives = [
 for (const prompt of receiveReviewPositives) {
   const run = runTier(prompt);
   const ids = reviewBindingIds(run);
-  check(ids.includes('receive-review'), `receive-review signal: ${JSON.stringify(prompt)} yields the receive-review candidate`);
-  check(!run.result.stdout.includes('skills/verification/receive-review/SKILL.md'), 'receive-review candidate stays optional and does not force-load its skill path');
-  check(!ids.includes('git-commit'), `receive-review signal: ${JSON.stringify(prompt)} does not imply commit intent`);
-  check(!ids.includes('code-review'), `receive-review signal: ${JSON.stringify(prompt)} does not imply conducting a review`);
-  check(!ids.includes('diagnose'), `receive-review signal: ${JSON.stringify(prompt)} does not imply diagnosis`);
+  check(ids.includes('review-resolve'), `review-resolve signal: ${JSON.stringify(prompt)} yields the review-resolve candidate`);
+  check(!run.result.stdout.includes('skills/verification/review-resolve/SKILL.md'), 'review-resolve candidate stays optional and does not force-load its skill path');
+  check(!ids.includes('git-commit'), `review-resolve signal: ${JSON.stringify(prompt)} does not imply commit intent`);
+  check(!ids.includes('code-review'), `review-resolve signal: ${JSON.stringify(prompt)} does not imply conducting a review`);
+  check(!ids.includes('failure-diagnose'), `review-resolve signal: ${JSON.stringify(prompt)} does not imply diagnosis`);
 }
 for (const prompt of [
   'The reviewer left comments on my PR; address them',
   'The reviewer left comments on my pull request; address them',
 ]) {
   const ids = reviewBindingIds(runTier(prompt));
-  check(ids.includes('receive-review'), `receive-review feedback spelling yields its candidate: ${JSON.stringify(prompt)}`);
-  check(!ids.includes('git-commit'), `receive-review F1: bare PR spelling does not imply commit intent: ${JSON.stringify(prompt)}`);
-  check(!ids.includes('code-review'), `receive-review feedback spelling does not conduct a review: ${JSON.stringify(prompt)}`);
+  check(ids.includes('review-resolve'), `review-resolve feedback spelling yields its candidate: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('git-commit'), `review-resolve F1: bare PR spelling does not imply commit intent: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('code-review'), `review-resolve feedback spelling does not conduct a review: ${JSON.stringify(prompt)}`);
 }
 const conductReview = runTier('Review this PR for regressions');
-check(reviewBindingIds(conductReview).includes('code-review'), 'receive-review collision: conducting a review keeps code-review');
-check(!reviewBindingIds(conductReview).includes('receive-review'), 'receive-review collision: conducting a review stays receive-review-free');
-check(!reviewBindingIds(conductReview).includes('git-commit'), 'receive-review collision: review alone does not imply commit intent');
+check(reviewBindingIds(conductReview).includes('code-review'), 'review-resolve collision: conducting a review keeps code-review');
+check(!reviewBindingIds(conductReview).includes('review-resolve'), 'review-resolve collision: conducting a review stays receive-review-free');
+check(!reviewBindingIds(conductReview).includes('git-commit'), 'review-resolve collision: review alone does not imply commit intent');
 const conductPullRequestReview = runTier('Review this pull request for regressions');
-check(reviewBindingIds(conductPullRequestReview).includes('code-review'), 'receive-review pull-request collision keeps code-review');
-check(!reviewBindingIds(conductPullRequestReview).includes('receive-review'), 'receive-review pull-request collision stays receive-review-free');
-check(!reviewBindingIds(conductPullRequestReview).includes('git-commit'), 'receive-review pull-request review does not imply commit intent');
+check(reviewBindingIds(conductPullRequestReview).includes('code-review'), 'review-resolve pull-request collision keeps code-review');
+check(!reviewBindingIds(conductPullRequestReview).includes('review-resolve'), 'review-resolve pull-request collision stays receive-review-free');
+check(!reviewBindingIds(conductPullRequestReview).includes('git-commit'), 'review-resolve pull-request review does not imply commit intent');
 const explicitCommit = runTier('Commit the staged fixes');
-check(reviewBindingIds(explicitCommit).includes('git-commit'), 'receive-review control: explicit commit intent keeps git-commit');
-check(!reviewBindingIds(explicitCommit).includes('receive-review'), 'receive-review control: explicit commit stays receive-review-free');
+check(reviewBindingIds(explicitCommit).includes('git-commit'), 'review-resolve control: explicit commit intent keeps git-commit');
+check(!reviewBindingIds(explicitCommit).includes('review-resolve'), 'review-resolve control: explicit commit stays receive-review-free');
 for (const prompt of ['Commit the staged fixes', 'commit 這些修改']) {
   check(reviewBindingIds(runTier(prompt)).includes('git-commit'),
     `affirmative commit request yields git-commit: ${JSON.stringify(prompt)}`);
@@ -359,8 +359,8 @@ for (const prompt of [
     `explicit commit intent is recognized: ${JSON.stringify(prompt)}`);
 }
 const mixedReviewCommit = runTier('Address the reviewer’s PR comments and commit the resulting fixes');
-check(reviewBindingIds(mixedReviewCommit).includes('receive-review'), 'receive-review mixed control keeps receive-review');
-check(reviewBindingIds(mixedReviewCommit).includes('git-commit'), 'receive-review mixed control keeps explicit git-commit');
+check(reviewBindingIds(mixedReviewCommit).includes('review-resolve'), 'review-resolve mixed control keeps review-resolve');
+check(reviewBindingIds(mixedReviewCommit).includes('git-commit'), 'review-resolve mixed control keeps explicit git-commit');
 const boundedMixedCommit = runTier('Do not commit the generated files. Commit only the staged source fixes');
 check(reviewBindingIds(boundedMixedCommit).includes('git-commit'),
   'explicit commit clause remains eligible after a separate prohibition');
@@ -376,21 +376,21 @@ for (const prompt of [
   check(!ids.includes('git-commit'),
     `non-affirmative commit mention stays git-commit-free: ${JSON.stringify(prompt)}`);
   if (prompt.startsWith('Address the reviewer')) {
-    check(ids.includes('receive-review'), 'review feedback remains routed when commit is prohibited');
+    check(ids.includes('review-resolve'), 'review feedback remains routed when commit is prohibited');
   }
 }
 const finishBranch = runTier('finish my branch and open the PR');
-check(!reviewBindingIds(finishBranch).includes('git-commit'), 'receive-review finish control: opening a PR alone does not imply commit intent');
+check(!reviewBindingIds(finishBranch).includes('git-commit'), 'review-resolve finish control: opening a PR alone does not imply commit intent');
 const finishBranchPullRequest = runTier('finish my branch and open the pull request');
-check(!reviewBindingIds(finishBranchPullRequest).includes('git-commit'), 'receive-review finish control: opening a pull request alone does not imply commit intent');
+check(!reviewBindingIds(finishBranchPullRequest).includes('git-commit'), 'review-resolve finish control: opening a pull request alone does not imply commit intent');
 const worktreeControl = runTier('Create an isolated git worktree for this branch');
-check(reviewBindingIds(worktreeControl).includes('using-git-worktrees'), 'receive-review preserves the independent worktree trigger');
+check(reviewBindingIds(worktreeControl).includes('worktree-isolate'), 'review-resolve preserves the independent worktree trigger');
 const rewriteControl = runTier('Rewrite my last five commits into clean conventional commits before opening the PR.');
-check(reviewBindingIds(rewriteControl).includes('rewrite-commits'), 'receive-review preserves the commit rewrite trigger');
+check(reviewBindingIds(rewriteControl).includes('commit-rewrite'), 'review-resolve preserves the commit rewrite trigger');
 const verificationControl = runTier('Run the quality gate before release');
-check(reviewBindingIds(verificationControl).includes('verification-loop'), 'receive-review preserves the verification trigger');
+check(reviewBindingIds(verificationControl).includes('change-verify'), 'review-resolve preserves the verification trigger');
 
-// #631 slice 4 (finish-branch): branch preparation is optional and respects the existing commit boundary.
+// #631 slice 4 (branch-finish): branch preparation is optional and respects the existing commit boundary.
 const finishBranchPositives = [
   'finish my branch and open the PR',
   'Prepare this branch for handoff and tell me whether it’s ready to open a pull request',
@@ -402,28 +402,28 @@ const finishBranchPositives = [
 for (const prompt of finishBranchPositives) {
   const run = runTier(prompt);
   const ids = reviewBindingIds(run);
-  check(ids.includes('finish-branch'), `finish-branch signal: ${JSON.stringify(prompt)} yields the finish-branch candidate`);
-  check(!run.result.stdout.includes('skills/git/finish-branch/SKILL.md'), 'finish-branch candidate stays optional and does not force-load its skill path');
-  check(!ids.includes('git-commit'), `finish-branch preparation does not imply commit intent: ${JSON.stringify(prompt)}`);
+  check(ids.includes('branch-finish'), `branch-finish signal: ${JSON.stringify(prompt)} yields the branch-finish candidate`);
+  check(!run.result.stdout.includes('skills/git/branch-finish/SKILL.md'), 'branch-finish candidate stays optional and does not force-load its skill path');
+  check(!ids.includes('git-commit'), `branch-finish preparation does not imply commit intent: ${JSON.stringify(prompt)}`);
 }
 for (const [prompt, expected] of [
   ['Commit the staged fixes', 'git-commit'],
-  ['Address the reviewer’s PR comments', 'receive-review'],
+  ['Address the reviewer’s PR comments', 'review-resolve'],
 ]) {
   const ids = reviewBindingIds(runTier(prompt));
-  check(ids.includes(expected), `finish-branch collision control keeps ${expected}: ${JSON.stringify(prompt)}`);
-  check(!ids.includes('finish-branch'), `finish-branch collision stays absent: ${JSON.stringify(prompt)}`);
+  check(ids.includes(expected), `branch-finish collision control keeps ${expected}: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('branch-finish'), `branch-finish collision stays absent: ${JSON.stringify(prompt)}`);
 }
-check(reviewBindingIds(runTier('finish my branch and open the pull request')).includes('finish-branch'),
-  'finish-branch signal recognizes the pull request spelling');
+check(reviewBindingIds(runTier('finish my branch and open the pull request')).includes('branch-finish'),
+  'branch-finish signal recognizes the pull request spelling');
 check(!reviewBindingIds(runTier('finish my branch and open the pull request')).includes('git-commit'),
-  'finish-branch pull request spelling does not imply commit intent');
+  'branch-finish pull request spelling does not imply commit intent');
 for (const prompt of [
   'Make a new branch for this feature',
   'Check my branch name before I start coding',
   '先幫我開一個新的功能分支',
 ]) {
-  check(!reviewBindingIds(runTier(prompt)).includes('finish-branch'),
+  check(!reviewBindingIds(runTier(prompt)).includes('branch-finish'),
     `branch creation or inspection stays finish-branch-free: ${JSON.stringify(prompt)}`);
 }
 
@@ -449,7 +449,7 @@ check(!reviewBindingIds(responsivePage).includes('browser-qa'),
 const parserTests = runTier('Run the parser unit tests');
 check(!reviewBindingIds(parserTests).includes('browser-qa'),
   'browser-qa control: parser unit tests stay browser-qa-free');
-check(reviewBindingIds(parserTests).includes('tdd') && reviewBindingIds(parserTests).includes('verification-loop'),
+check(reviewBindingIds(parserTests).includes('tdd') && reviewBindingIds(parserTests).includes('change-verify'),
   'browser-qa control preserves the existing TDD and verification candidates');
 
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
@@ -569,16 +569,16 @@ if (validContract(fableTypo, 'fable keyword trivial edit')) {
 const explicitFable = runTier('fable on opus audit the entire repository architecture');
 if (validContract(explicitFable, 'explicit Fable profile')) {
   check(explicitFable.contract.workflowPlan.strategy === 'team-staged', 'explicit Fable request selects Fable topology');
-  check(explicitFable.contract.workflowPlan.profileSelection.requested === 'orchestrator', 'legacy opus alias normalizes to orchestrator profile');
+  check(explicitFable.contract.workflowPlan.profileSelection.requested === 'deep', 'legacy opus alias normalizes to orchestrator profile');
   check(explicitFable.contract.workflowPlan.profileSelection.alias === 'opus', 'legacy alias remains auditable');
-  check(explicitFable.result.stdout.includes('REQUESTED FABLE PROFILE: opus'), 'explicit Fable profile remains visible');
+  check(explicitFable.result.stdout.includes('REQUESTED TEAM PROFILE: opus'), 'explicit Fable profile remains visible');
 }
 
 const explicitSonnect = runTier('fable on sonnect for architecture synthesis');
 if (validContract(explicitSonnect, 'explicit Fable sonnect alias')) {
-  check(explicitSonnect.contract.workflowPlan.profileSelection.requested === 'reasoning', 'sonnect normalizes to reasoning profile');
+  check(explicitSonnect.contract.workflowPlan.profileSelection.requested === 'standard', 'sonnect normalizes to reasoning profile');
   check(explicitSonnect.contract.workflowPlan.profileSelection.alias === 'sonnect', 'raw sonnect alias remains auditable end-to-end');
-  check(explicitSonnect.result.stdout.includes('REQUESTED FABLE PROFILE: sonnect'), 'router output preserves raw sonnect alias');
+  check(explicitSonnect.result.stdout.includes('REQUESTED TEAM PROFILE: sonnect'), 'router output preserves raw sonnect alias');
 }
 
 // #290: mentioning a profile in a bounded lookup must not launch orchestration.
@@ -619,7 +619,7 @@ for (const prompt of [
     check(lookup.contract.workflowPlan.parallelism.allowed === false, 'lookup does not delegate');
     check(lookup.result.stdout.includes('references/profile-lookup.md'), `${prompt}: lookup selects only compact reference`);
     check(!lookup.result.stdout.includes('RECOMMENDED KNOWLEDGE GUIDES'), `${prompt}: lookup omits unrelated keyword guides`);
-    check(!lookup.result.stdout.includes('with fable-mode/scripts/model-selector.js'), `${prompt}: lookup does not send agent to selector implementation`);
+    check(!lookup.result.stdout.includes('with team-run/scripts/model-selector.js'), `${prompt}: lookup does not send agent to selector implementation`);
     check(JSON.stringify(lookup.contract) === JSON.stringify(repeat.contract), `${prompt}: lookup contract is deterministic`);
   }
 }
@@ -645,7 +645,7 @@ for (const [prompt, taskOnly] of [
       validContract(withoutMention, 'task without profile mention')) {
     const actual = withMention.contract.workflowPlan;
     const control = withoutMention.contract.workflowPlan;
-    check(!actual.reasonCodes.includes('fable-profile-lookup'), `${prompt}: mixed task is not a bounded lookup`);
+    check(!actual.reasonCodes.includes('profile-lookup'), `${prompt}: mixed task is not a bounded lookup`);
     check(actual.tier === control.tier, `${prompt}: tier matches the task-only real-entry control`);
     check(actual.strategy === control.strategy, `${prompt}: strategy matches the task-only real-entry control`);
     check(actual.requiredInvariants.includes('isolated-worktree-before-mutation') ===
@@ -674,7 +674,7 @@ for (const prompt of [
 ]) {
   const execution = runTier(prompt);
   if (validContract(execution, 'mixed Fable lookup/action boundary')) {
-    check(!execution.contract.workflowPlan.reasonCodes.includes('fable-profile-lookup'),
+    check(!execution.contract.workflowPlan.reasonCodes.includes('profile-lookup'),
       `${prompt}: mixed action is not a bounded lookup`);
   }
 }
@@ -688,11 +688,11 @@ for (const prompt of [
   const execution = runTier(prompt);
   if (validContract(execution, 'true Fable execution boundary')) {
     check(execution.contract.workflowPlan.strategy === 'team-staged', `${prompt}: staged topology remains`);
-    check(!execution.contract.workflowPlan.reasonCodes.includes('fable-profile-lookup'), `${prompt}: execution is not a lookup`);
+    check(!execution.contract.workflowPlan.reasonCodes.includes('profile-lookup'), `${prompt}: execution is not a lookup`);
     check(execution.contract.workflowPlan.requiredInvariants.includes('isolated-worktree-before-mutation'),
       `${prompt}: execution retains isolation obligation`);
     if (prompt === 'Explain fable on sonnet then run it to analyze security.') {
-      check(execution.result.stdout.includes('REQUESTED FABLE PROFILE: sonnet'),
+      check(execution.result.stdout.includes('REQUESTED TEAM PROFILE: sonnet'),
         'profile-linked continuation preserves the selected sonnet profile');
     }
   }
@@ -701,7 +701,7 @@ const ambiguousLinkedProfile = runTier('Explain fable on opus or sonnet then run
 if (validContract(ambiguousLinkedProfile, 'ambiguous profile continuation')) {
   check(ambiguousLinkedProfile.contract.workflowPlan.strategy !== 'team-staged',
     'ambiguous profile continuation follows normal routing');
-  check(!ambiguousLinkedProfile.result.stdout.includes('REQUESTED FABLE PROFILE'),
+  check(!ambiguousLinkedProfile.result.stdout.includes('REQUESTED TEAM PROFILE'),
     'ambiguous profile continuation does not choose a profile');
 }
 
@@ -748,7 +748,7 @@ const unavailableModel = runTier('fable on opus audit the entire repository arch
   context: { hostCapabilities: { modelAvailability: 'unavailable', subagents: 'available' } },
 });
 if (validContract(unavailableModel, 'runtime model capability advisory')) {
-  check(unavailableModel.contract.workflowPlan.profileSelection.requested === 'orchestrator', 'opus remains a behavior-profile alias');
+  check(unavailableModel.contract.workflowPlan.profileSelection.requested === 'deep', 'opus remains a behavior-profile alias');
   check(unavailableModel.contract.workflowPlan.fallback.disposition !== 'blocked', 'runtime model availability does not block Fable profile selection');
   check(!unavailableModel.contract.workflowPlan.fallback.reasonCodes.includes('requested-model-capability-unavailable'), 'router no longer treats a branded model as a Fable requirement');
 }
@@ -930,7 +930,7 @@ check(hostNotification.stdout.includes('req-change') && hostNotification.stdout.
 check(hostNotification.stdout.includes('binding --session-id "issue297-retained-step" --step-id "req-change"') &&
   hostNotification.stdout.includes('step --session-id "issue297-retained-step" --step-id "req-change"'),
   'retained notification surfaces the binding and step disposition syntax');
-check(!hostNotification.stdout.includes('verification-loop/SKILL.md'), 'retained notification hides future-step bindings');
+check(!hostNotification.stdout.includes('change-verify/SKILL.md'), 'retained notification hides future-step bindings');
 check(!hostNotification.stdout.includes('ROUTER WORKFLOW PLAN (JSON)') && !hostNotification.stdout.includes('REQUIRED HARNESS INVARIANTS (SEMANTIC MUST)'),
   'host notification avoids repeating the full workflow contract');
 check(retainedBeforeNotification.workflow === fs.readFileSync(retainedWorkflowPath, 'utf8') &&

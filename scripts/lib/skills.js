@@ -523,7 +523,7 @@ function currentSkillId(harnessSourceDir, name) {
 }
 
 function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renameMap }) {
-  const sourceDir = path.join(getSkillSourceDir(harnessSourceDir, 'fable-mode'), 'agents');
+  const sourceDir = path.join(getSkillSourceDir(harnessSourceDir, 'team-run'), 'agents');
   if (!fs.existsSync(sourceDir) || !target || !target.path || !target.manifestPath) return;
 
   fs.mkdirSync(target.path, { recursive: true });

@@ -95,8 +95,8 @@ helper.check(
 const agentTargetDir = path.join(manifestMockWs, 'agents');
 const agentManifestPath = path.join(manifestMockWs, 'agent-manifest.json');
 fs.mkdirSync(agentTargetDir, { recursive: true });
-const conflictPath = path.join(agentTargetDir, 'fable-orchestrator.md');
-fs.writeFileSync(conflictPath, '---\nname: fable-orchestrator\n---\nuser-owned\n', 'utf8');
+const conflictPath = path.join(agentTargetDir, 'coordinator.md');
+fs.writeFileSync(conflictPath, '---\nname: coordinator\n---\nuser-owned\n', 'utf8');
 skillsHelper.installAgentsToTarget({
   target: { path: agentTargetDir, label: 'test-agents/', manifestPath: agentManifestPath },
   harnessSourceDir: path.join(__dirname, '..'),
@@ -107,7 +107,7 @@ helper.check(
   '2h. Fable agents are manifest tracked without overwriting a conflicting file',
   installedAgents.length === 3 &&
     fs.readFileSync(conflictPath, 'utf8').includes('user-owned') &&
-    fs.existsSync(path.join(agentTargetDir, 'fable-verifier.md')),
+    fs.existsSync(path.join(agentTargetDir, 'reviewer.md')),
   `Got: ${JSON.stringify(installedAgents)}`
 );
 
@@ -120,8 +120,8 @@ helper.check(
   `Agent conflict or manifest was removed unexpectedly`
 );
 
-const identicalPath = path.join(agentTargetDir, 'fable-verifier.md');
-fs.copyFileSync(path.join(__dirname, '..', 'skills', 'workflow', 'fable-mode', 'agents', 'fable-verifier.md'), identicalPath);
+const identicalPath = path.join(agentTargetDir, 'reviewer.md');
+fs.copyFileSync(path.join(__dirname, '..', 'skills', 'workflow', 'team-run', 'agents', 'reviewer.md'), identicalPath);
 skillsHelper.installAgentsToTarget({
   target: { path: agentTargetDir, label: 'test-agents/', manifestPath: agentManifestPath },
   harnessSourceDir: path.join(__dirname, '..'),

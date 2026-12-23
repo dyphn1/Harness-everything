@@ -302,10 +302,10 @@ test('Core runtime lookup resolves source and flat package roots, and names stan
 });
 
 test('cross-skill audit lookup resolves source and flat artifacts and reports a missing standalone dependency', () => {
-  const source = makeLayout('audit-source', 'source', 'verification-loop', 'scripts/contract-integrity-audit.js');
-  const flat = makeLayout('audit-flat', 'flat', 'verification-loop', 'scripts/contract-integrity-audit.js');
-  const standalone = makeLayout('audit-copy', 'standalone', 'verification-loop', 'scripts/contract-integrity-audit.js');
-  for (const fixture of [source, flat, standalone]) installEntry(fixture, 'skills/verification/verification-loop/scripts/contract-integrity-audit.js');
+  const source = makeLayout('audit-source', 'source', 'change-verify', 'scripts/contract-integrity-audit.js');
+  const flat = makeLayout('audit-flat', 'flat', 'change-verify', 'scripts/contract-integrity-audit.js');
+  const standalone = makeLayout('audit-copy', 'standalone', 'change-verify', 'scripts/contract-integrity-audit.js');
+  for (const fixture of [source, flat, standalone]) installEntry(fixture, 'skills/verification/change-verify/scripts/contract-integrity-audit.js');
   for (const fixture of [source, flat]) write(path.join(fixture.root, 'contract-integrity/scripts/audit.js'), '');
 
   assert.equal(require(source.entry).resolveAuditRuntime(), path.join(source.root, 'contract-integrity/scripts/audit.js'));
@@ -345,11 +345,11 @@ test('self-regression rejects a damaged checkout instead of downgrading to stand
 test('plugin sync materializes byte-identical helpers into canonical and packaged skills', () => {
   const root = path.join(TEMP, 'sync-fixture');
   const families = {
-    'harness-everything': 'workflow', 'fable-mode': 'workflow', 'multi-agent-workspace': 'workflow',
-    'self-evolve': 'learning', 'error-ledger-bootstrap': 'learning', 'find-skills': 'skill-authoring',
-    'eval-harness': 'verification', 'security-review': 'verification', 'grill-with-docs': 'documentation',
-    'repo-docs': 'documentation', 'to-tickets': 'documentation',
-    'verification-loop': 'verification', 'to-spec': 'documentation',
+    'harness-everything': 'workflow', 'team-run': 'workflow', 'multi-agent-workspace': 'workflow',
+    'self-evolve': 'learning', 'experience-bootstrap': 'learning', 'skill-find': 'skill-authoring',
+    'agent-evaluate': 'verification', 'security-review': 'verification', 'plan-docs-challenge': 'documentation',
+    'repo-docs-write': 'documentation', 'ticket-split': 'documentation',
+    'change-verify': 'verification', 'to-spec': 'documentation',
   };
   write(path.join(root, 'package.json'), JSON.stringify({ name: 'harness-everything', version: '0.0.0' }));
   write(path.join(root, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything', version: '0.0.0' }));
@@ -358,7 +358,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   for (const guide of ['maintenance', 'writing-craft']) {
     copy(path.join(REPO, 'skills/documentation/references', `${guide}.md`), path.join(root, 'skills/documentation/references', `${guide}.md`));
   }
-  fs.mkdirSync(path.join(root, 'skills/workflow/fable-mode/agents'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'skills/workflow/team-run/agents'), { recursive: true });
   fs.cpSync(path.join(REPO, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
   const core = path.join(root, 'skills/workflow/harness-everything');
   copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/stage-spec.js'), path.join(core, 'scripts/stage-spec.js'));
@@ -382,11 +382,11 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   ], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   const expected = fs.readFileSync(HELPER);
-  for (const id of ['harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve', 'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review', 'verification-loop', 'to-spec']) {
+  for (const id of ['harness-everything', 'team-run', 'multi-agent-workspace', 'self-evolve', 'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review', 'change-verify', 'to-spec']) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'skills', families[id], id, 'scripts/lib/skill-root.js')), expected, `${id} canonical copy`);
     assert.deepEqual(fs.readFileSync(path.join(root, 'plugins/harness-everything/skills', id, 'scripts/lib/skill-root.js')), expected, `${id} plugin copy`);
   }
-  for (const id of ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets']) {
+  for (const id of ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split']) {
     for (const guide of ['maintenance', 'writing-craft']) {
       const expectedGuide = fs.readFileSync(path.join(REPO, 'skills/documentation/references', `${guide}.md`));
       assert.deepEqual(fs.readFileSync(path.join(root, 'skills/documentation', id, 'references/documentation/_shared', `${guide}.md`)), expectedGuide, `${id} canonical guide`);

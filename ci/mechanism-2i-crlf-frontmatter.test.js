@@ -123,7 +123,7 @@ try {
   // if parsing regressed to empty strings, similarity would be NaN/0 and this
   // would silently pass — exactly the pre-fix failure mode.
   const donor = path.join(tmpRoot, 'skills', 'development', 'tdd', 'SKILL.md');
-  const target = path.join(tmpRoot, 'skills', 'learning', 'zoom-out', 'SKILL.md');
+  const target = path.join(tmpRoot, 'skills', 'learning', 'approach-reassess', 'SKILL.md');
   setDescription(target, getDescription(donor));
   const collisionDup = runGate(tmpRoot, 'description-collision.js');
   if (!check(

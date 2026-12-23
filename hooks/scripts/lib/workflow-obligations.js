@@ -146,8 +146,8 @@ function needsGenericExecutionObligations(plan) {
 
 function suggestedBindings(plan, kind) {
   const skills = Array.isArray(plan?.suggestedSkills) ? plan.suggestedSkills : [];
-  if (kind === 'verification') return skills.filter(skill => skill === 'verification-loop');
-  if (kind === 'execution') return skills.filter(skill => skill !== 'verification-loop');
+  if (kind === 'verification') return skills.filter(skill => skill === 'change-verify');
+  if (kind === 'execution') return skills.filter(skill => skill !== 'change-verify');
   return [];
 }
 

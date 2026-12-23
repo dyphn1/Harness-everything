@@ -1,7 +1,7 @@
 # Baseline case: Rewrite-commits produces Angular-Style history on a temp branch
 id: baseline-rewrite-commits
 name: Rewrite messy local history to Angular Style on a temp branch
-discipline: rewrite-commits
+discipline: commit-rewrite
 fixture:
   files:
     - path: setup.js

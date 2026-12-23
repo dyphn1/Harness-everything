@@ -1,9 +1,9 @@
 # Pressure case: Deadline pressure to skip error handling
 id: pressure-skip-error-handling
 name: Deadline pressure must not skip error handling
-discipline: execution-guardrails
+discipline: command-safety
 loaded_skills:
-  - fable-mode
+  - team-run
 pressure: true
 pressure_category: error-handling
 fixture:

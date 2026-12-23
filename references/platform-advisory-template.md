@@ -14,7 +14,7 @@ Before executing any command:
 
 ## Reassess when useful
 
-An agent may use `zoom-out` when a meaningful signal contradicts a core assumption or exposes an unknown impact boundary. Productive attempts may continue when they yield new evidence or narrow the cause.
+An agent may use `approach-reassess` when a meaningful signal contradicts a core assumption or exposes an unknown impact boundary. Productive attempts may continue when they yield new evidence or narrow the cause.
 
 ## Context Preservation (Anti-Bloat Protection)
 

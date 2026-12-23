@@ -1,5 +1,5 @@
 id: verification-loop-gates
-skill: verification-loop
+skill: change-verify
 name: "Verification-loop skill makes agent list specific verification gates"
 prompt: |
   I've finished implementing the file upload feature. It handles

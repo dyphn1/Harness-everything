@@ -1,0 +1,15 @@
+id: negative-challenge-plan-003
+name: Challenge an existing plan with plan-challenge
+description: Stress-testing a concrete plan one question at a time belongs to plan-challenge, not idea-explore.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Stress-test this onboarding plan one question at a time"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "brainstorm"

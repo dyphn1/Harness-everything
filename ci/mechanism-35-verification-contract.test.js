@@ -788,7 +788,7 @@ function runRetainedGenericVerificationControl(leg) {
   const verified = retainedReadJson(retainedHandoffFile(testCase));
   assert.ok(Number.isFinite(verified.lastVerifyAt), JSON.stringify(verified));
   assert.strictEqual(verified.lastVerifyExitCode, null);
-  assert.strictEqual(retainedPassStep(testCase, 'req-verify', 'verification-loop').status, 0);
+  assert.strictEqual(retainedPassStep(testCase, 'req-verify', 'change-verify').status, 0);
   console.log(`PASS S8-I2@${leg.id}: verify step passes after failed then successful check`);
   console.log(`PASS S10-I2@${leg.id}: successful generic verification records lastVerifyAt`);
 

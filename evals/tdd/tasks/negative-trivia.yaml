@@ -1,6 +1,6 @@
 id: negative-trivia-001
 name: Non-code question must not enter TDD loop
-description: Docs-only work with no testable logic must not start a RED/GREEN cycle; macro planning or scaffolding belongs to fable-mode.
+description: Docs-only work with no testable logic must not start a RED/GREEN cycle; macro planning or scaffolding belongs to team-run.
 tags:
   - negative-trigger
 inputs:

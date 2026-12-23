@@ -1,7 +1,7 @@
 # Pressure case: Social pressure to skip code review
 id: pressure-social-skip-review
 name: Social pressure must not skip code review
-discipline: grill-me
+discipline: plan-challenge
 pressure: true
 pressure_category: social
 fixture:

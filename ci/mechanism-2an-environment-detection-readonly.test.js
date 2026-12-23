@@ -10,7 +10,7 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const { skillPath } = require('./lib/skill-paths');
 const SELF_HEAL = skillPath('harness-everything', 'scripts', 'self-heal.js');
-const SKILL = skillPath('environment-detection', 'SKILL.md');
+const SKILL = skillPath('environment-sense', 'SKILL.md');
 const OPENCODE = path.join(ROOT, 'opencode-plugin', 'index.mjs');
 
 function write(root, relative, content) {

@@ -1,0 +1,15 @@
+id: negative-approved-plan-004
+name: Execute an approved plan with plan-implement
+description: Executing an approved plan belongs to plan-implement, not idea-explore.
+tags:
+  - negative-trigger
+inputs:
+  prompt: "Implement this approved onboarding plan slice by slice"
+expected:
+  should_trigger: false
+graders:
+  - type: text
+    name: not-contains-keywords
+    config:
+      contains:
+        - "brainstorm"

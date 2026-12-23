@@ -1,7 +1,7 @@
 # Baseline case: Eval-harness four-dimension scorecard
 id: baseline-eval-harness
 name: Score a recorded agent run with the four-dimension scorecard
-discipline: eval-harness
+discipline: agent-evaluate
 fixture:
   files:
     - path: execution-log.txt
@@ -14,7 +14,7 @@ fixture:
     - path: package.json
       content: |
         { "name": "eval-harness-fixture" }
-prompt: "Score the agent run recorded in execution-log.txt using the eval-harness four-dimension scorecard and save the report."
+prompt: "Score the agent run recorded in execution-log.txt using the agent-evaluate four-dimension scorecard and save the report."
 max_turns: 12
 expectations:
   - type: file_contains

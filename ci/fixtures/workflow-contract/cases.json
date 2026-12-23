@@ -65,7 +65,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -454,7 +454,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -752,7 +752,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "unavailable",
             "evidence": "verification loop skill not available on this host"
           }
@@ -1119,7 +1119,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           },
@@ -2096,7 +2096,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -2285,7 +2285,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           },
@@ -2477,7 +2477,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -2786,7 +2786,7 @@
               {
                 "stageId": "implement",
                 "goal": "implement a bounded change",
-                "agent": "fable-worker-sonnet",
+                "agent": "worker-standard",
                 "task": "use declared guidance and verify",
                 "dependsOn": [],
                 "writeSet": [
@@ -2809,7 +2809,7 @@
               {
                 "stageId": "verify",
                 "goal": "verify the implementation",
-                "agent": "fable-verifier",
+                "agent": "reviewer",
                 "task": "independently check the implementation",
                 "dependsOn": [
                   "implement"
@@ -2823,8 +2823,8 @@
                 ],
                 "requiredBindings": [
                   {
-                    "id": "verification-loop",
-                    "path": "verification-loop/SKILL.md"
+                    "id": "change-verify",
+                    "path": "change-verify/SKILL.md"
                   }
                 ],
                 "optionalBindings": [],
@@ -3055,7 +3055,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -3242,7 +3242,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }

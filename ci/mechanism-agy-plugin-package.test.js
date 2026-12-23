@@ -17,14 +17,14 @@ function sha256File(filePath) {
 // 1. Manifest structure & schema
 const AGY_MANIFEST_PATH = path.join(PLUGIN, '.antigravity-plugin', 'plugin.json');
 const EXPECTED_SKILLS = [
-  'browser-qa', 'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
-  'fable-discipline', 'fable-mode', 'find-skills', 'finish-branch', 'git-commit', 'grill-me',
-  'grill-with-docs', 'harness-everything', 'ideate', 'implement-plan', 'improve-codebase-architecture',
-  'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'rewrite-commits',
-  'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd',
-  'to-spec', 'to-tickets', 'todo-driven-workflow', 'using-git-worktrees',
-  'verification-loop', 'verify-before-claim', 'zoom-out',
-];
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
+  'team-stage-check', 'team-run', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
+  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
+  'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
+  'to-spec', 'ticket-split', 'todo-track', 'worktree-isolate',
+  'change-verify', 'claim-verify', 'approach-reassess',
+].sort();
 assert.ok(fs.existsSync(AGY_MANIFEST_PATH), '.antigravity-plugin/plugin.json must exist');
 const agyManifest = JSON.parse(fs.readFileSync(AGY_MANIFEST_PATH, 'utf8'));
 

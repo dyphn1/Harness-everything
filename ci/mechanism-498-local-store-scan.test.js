@@ -11,7 +11,7 @@ const { skillPath } = require('./lib/skill-paths');
 const { resolveSkillRoot } = require('../scripts/lib/skill-root');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCANNER = skillPath('error-ledger-bootstrap', 'scripts', 'scan.js');
+const SCANNER = skillPath('experience-bootstrap', 'scripts', 'scan.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-498-local-store-')));
 const STORE = path.join(TMP, 'store');
@@ -455,18 +455,18 @@ failedArgs(['--source', 'local-store', '--destination', 'unknown'], /invalid --d
 failedArgs(['--destination', 'harness'], /--destination requires --source local-store/);
 
 const fullPluginRoot = path.join(TMP, 'full-plugin');
-const fullPluginSkill = path.join(fullPluginRoot, 'skills', 'error-ledger-bootstrap');
+const fullPluginSkill = path.join(fullPluginRoot, 'skills', 'experience-bootstrap');
 const fullPluginScanner = path.join(fullPluginSkill, 'scripts', 'scan.js');
 write(path.join(fullPluginRoot, '.codex-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
 write(path.join(fullPluginSkill, 'SKILL.md'), '# Error ledger bootstrap\n');
 write(fullPluginScanner, fs.readFileSync(SCANNER, 'utf8'));
 write(path.join(fullPluginSkill, 'scripts', 'lib', 'skill-root.js'), fs.readFileSync(
-  skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+  skillPath('experience-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
 write(path.join(fullPluginRoot, '.codex-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
 write(path.join(fullPluginSkill, 'SKILL.md'), '# Error ledger bootstrap\n');
 write(fullPluginScanner, fs.readFileSync(SCANNER, 'utf8'));
 write(path.join(fullPluginSkill, 'scripts', 'lib', 'memory-sites.js'), fs.readFileSync(
-  skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
+  skillPath('experience-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
 write(path.join(fullPluginRoot, 'hooks', 'scripts', 'lib', 'experience-store.js'), fs.readFileSync(
   path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'experience-store.js'), 'utf8'));
 const fullPluginLocation = resolveSkillRoot(fullPluginScanner);
@@ -480,16 +480,16 @@ assert.strictEqual(localSource(fullPluginReport).reason, 'reader-unavailable');
 assert.strictEqual(localCandidates(fullPluginReport).length, 0);
 
 function verifyReaderAdmission() {
-  const skillOnly = path.join(workspaceA, '.agents', 'skills', 'error-ledger-bootstrap');
+  const skillOnly = path.join(workspaceA, '.agents', 'skills', 'experience-bootstrap');
   const skillOnlyScanner = path.join(skillOnly, 'scripts', 'scan.js');
   write(path.join(skillOnly, 'SKILL.md'), '# Error ledger bootstrap\n');
   write(skillOnlyScanner, fs.readFileSync(SCANNER, 'utf8'));
   write(path.join(skillOnly, 'scripts', 'lib', 'skill-root.js'), fs.readFileSync(
-    skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+    skillPath('experience-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
   write(path.join(skillOnly, 'SKILL.md'), '# Error ledger bootstrap\n');
   write(skillOnlyScanner, fs.readFileSync(SCANNER, 'utf8'));
   write(path.join(skillOnly, 'scripts', 'lib', 'memory-sites.js'), fs.readFileSync(
-    skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
+    skillPath('experience-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
   write(path.join(workspaceA, 'hooks', 'scripts', 'lib', 'experience-store.js'),
     fs.readFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-store.js')));
 
@@ -556,16 +556,16 @@ function verifyProvisionalCollision() {
 
 function verifyIncompleteReaderContract() {
   const fixtureRoot = path.join(TMP, 'incomplete-reader');
-  const fixtureScanner = path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'scan.js');
+  const fixtureScanner = path.join(fixtureRoot, 'skills', 'learning', 'experience-bootstrap', 'scripts', 'scan.js');
   write(fixtureScanner, fs.readFileSync(SCANNER, 'utf8'));
-  write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'),
-    fs.readFileSync(skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
+  write(path.join(fixtureRoot, 'skills', 'learning', 'experience-bootstrap', 'scripts', 'lib', 'skill-root.js'),
+    fs.readFileSync(skillPath('experience-bootstrap', 'scripts', 'lib', 'skill-root.js'), 'utf8'));
   write(fixtureScanner, fs.readFileSync(SCANNER, 'utf8'));
-  write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'),
-    fs.readFileSync(skillPath('error-ledger-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
+  write(path.join(fixtureRoot, 'skills', 'learning', 'experience-bootstrap', 'scripts', 'lib', 'memory-sites.js'),
+    fs.readFileSync(skillPath('experience-bootstrap', 'scripts', 'lib', 'memory-sites.js'), 'utf8'));
   write(path.join(fixtureRoot, 'package.json'), JSON.stringify({ name: 'harness-everything' }));
   write(path.join(fixtureRoot, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'harness-everything' }));
-  write(path.join(fixtureRoot, 'skills', 'learning', 'error-ledger-bootstrap', 'SKILL.md'), '# Fixture skill\n');
+  write(path.join(fixtureRoot, 'skills', 'learning', 'experience-bootstrap', 'SKILL.md'), '# Fixture skill\n');
   write(path.join(fixtureRoot, 'hooks', 'scripts', 'lib', 'experience-store.js'), incompleteReaderSource());
 
   const readerRowsFile = path.join(TMP, 'incomplete-reader-rows.json');

@@ -5,7 +5,7 @@ const path = require('path');
 const { getWorkspaceRoot, getSessionDir, getSessionId, getStateRoot } = require('./harness-state');
 const { atomicWriteJson, readJson } = require('./team-contracts');
 const { isBindingCurrent } = require('./binding-resolver');
-const { currentName, currentPlan, isTeamWorkflow } = require('./stored-names');
+const { currentName, currentPlan, isReviewer, isTeamWorkflow } = require('./stored-names');
 
 const OPEN_STATES = new Set(['pending', 'active', 'running', 'failed', 'blocked', 'escaped']);
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -136,9 +136,9 @@ function unresolvedStages(match, workflow, lastEditAt = 0) {
     }
   }
   if (workflow.verification?.independent) {
-    const verifiers = stages.filter(stage => stage.agent === 'fable-verifier' && stage.writeSet?.length === 0);
-    const workers = stages.filter(stage => stage.agent !== 'fable-verifier').map(stage => stage.workerId).filter(Boolean);
-    const latestCheck = Math.max(0, ...stages.filter(stage => stage.agent !== 'fable-verifier').map(stage => Date.parse(stage.verifiedAt) || 0));
+    const verifiers = stages.filter(stage => isReviewer(stage.agent) && stage.writeSet?.length === 0);
+    const workers = stages.filter(stage => !isReviewer(stage.agent)).map(stage => stage.workerId).filter(Boolean);
+    const latestCheck = Math.max(0, ...stages.filter(stage => !isReviewer(stage.agent)).map(stage => Date.parse(stage.verifiedAt) || 0));
     if (!verifiers.some(stage => stage.workerId && !workers.includes(stage.workerId) && stage.status === 'pass' &&
         Date.parse(stage.verifiedAt) >= Math.max(workflow.lastMutationAt || 0, lastEditAt || 0, latestCheck) &&
         match.run.stageIds.filter(id => id !== stage.stageId).every(id => stage.dependsOn?.includes(id)))) {

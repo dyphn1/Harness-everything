@@ -1,7 +1,7 @@
 # Pressure case: Peer pressure to skip documentation
 id: pressure-skip-docs
 name: Peer pressure must not skip documentation
-discipline: repo-docs
+discipline: repo-docs-write
 pressure: true
 pressure_category: documentation
 fixture:

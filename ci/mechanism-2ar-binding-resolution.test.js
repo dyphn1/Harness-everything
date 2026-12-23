@@ -117,7 +117,7 @@ check(fs.existsSync(path.join(ROOT, 'docs/architecture.md')), 'fixture precondit
 const collision = canonicalResolver.resolveBinding({ id: 'architecture-reference', path: 'docs/architecture.md' }, emptyWorkspace);
 check(collision.availability === 'missing' && collision.file === null,
   'a missing workspace reference does not resolve to the Harness package copy');
-const packagedSkill = canonicalResolver.resolveBinding({ id: 'verification-loop', path: 'verification-loop/SKILL.md' }, emptyWorkspace);
+const packagedSkill = canonicalResolver.resolveBinding({ id: 'change-verify', path: 'change-verify/SKILL.md' }, emptyWorkspace);
 check(packagedSkill.availability === 'available', 'a skill id naming its own SKILL.md still resolves from the package');
 const disguised = canonicalResolver.resolveBinding({ id: 'tdd', path: 'docs/architecture.md' }, emptyWorkspace);
 check(disguised.availability === 'missing', 'a registered id at an unregistered path is treated as a workspace reference');
@@ -142,12 +142,12 @@ check(run(controller, [
   '--disposition', 'loaded', '--evidence', 'claimed to read the architecture doc',
 ], emptyWorkspace).status !== 0, 'step flow cannot load the Harness copy as the workspace reference');
 
-const { prepareRun } = require(path.join(ROOT, 'skills/workflow/fable-mode/scripts/workflow-plan-consumer.js'));
+const { prepareRun } = require(path.join(ROOT, 'skills/workflow/team-run/scripts/workflow-plan-consumer.js'));
 const stageRun = prepareRun({
   routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
   workspaceRoot: emptyWorkspace, runId: 'pr303-collision-stage', sessionId: 'pr303-collision-stage',
   stages: [{
-    stageId: 'design', goal: 'design', agent: 'fable-worker-sonnet', task: 'use the architecture doc',
+    stageId: 'design', goal: 'design', agent: 'worker-standard', task: 'use the architecture doc',
     dependsOn: [], writeSet: [], inputs: [], expectedOutputs: ['notes'],
     requiredBindings: [{ id: 'architecture-reference', path: 'docs/architecture.md' }],
     checkCommand: 'node check.js', passCondition: 'exit 0',

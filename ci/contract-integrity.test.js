@@ -203,7 +203,7 @@ check(schema.properties?.requirements?.items?.properties?.requiredProbeIds?.uniq
 // Phase 2: existing documentation workflows carry the Phase-1 trace vocabulary
 // end-to-end instead of introducing another directly routed skill.
 const doc = (id, relative) => fs.readFileSync(skillPath(id, relative), 'utf8');
-const adrFormat = doc('grill-with-docs', 'ADR-FORMAT.md');
+const adrFormat = doc('plan-docs-challenge', 'ADR-FORMAT.md');
 check(/Once an ADR is \*\*accepted\*\*/.test(adrFormat) && /superseded by ADR-NNNN/.test(adrFormat) &&
   /Affected requirements: REQ-001/.test(adrFormat),
   'ADR guidance preserves accepted history and requires supersession/requirement lineage');
@@ -226,7 +226,7 @@ check(/Never recycle a `REQ-\*` ID/.test(specProcess) &&
   /changeImpact: architecture/.test(specProcess),
   'to-spec process reconciles behavior/architecture changes back to current contract sources');
 
-const ticketProcess = doc('to-tickets', 'references/publishing-and-templates.md');
+const ticketProcess = doc('ticket-split', 'references/publishing-and-templates.md');
 check(/\*\*Source requirements:\*\* `REQ-001@rev1`/.test(ticketProcess) &&
   /\*\*Change impact:\*\*/.test(ticketProcess) &&
   /\*\*behavior\*\*/.test(ticketProcess) && /\*\*architecture\*\*/.test(ticketProcess),
@@ -235,13 +235,13 @@ check(/living spec requirement and revision first/.test(ticketProcess) &&
   /new\/superseding ADR/.test(ticketProcess),
   'behavior/architecture ticket drift is routed back to living spec/ADR before completion');
 
-const verifySkill = doc('verification-loop', 'SKILL.md');
-const verifyPhases = doc('verification-loop', 'references/verification-phases.md');
-const verifyReport = doc('verification-loop', 'templates/verification-report.template.md');
+const verifySkill = doc('change-verify', 'SKILL.md');
+const verifyPhases = doc('change-verify', 'references/verification-phases.md');
+const verifyReport = doc('change-verify', 'templates/verification-report.template.md');
 check(/scripts\/contract-integrity-audit\.js/.test(verifySkill) &&
   /strict \*\*PASS\*\*/.test(verifyPhases) &&
   /`AUDIT`/.test(verifyPhases) && /`NOT_EVALUATED`/.test(verifyPhases),
-  'verification-loop makes current contract reconciliation a non-compensating delivery gate');
+  'change-verify makes current contract reconciliation a non-compensating delivery gate');
 check(/Contract:\s+\[PASS\/FAIL\/NOT_APPLICABLE\]/.test(verifyReport) &&
   /AUDIT or NOT_EVALUATED is NOT READY/.test(verifyReport),
   'verification report cannot hide unresolved contract state behind green build/tests');
@@ -250,16 +250,16 @@ check(!fs.existsSync(path.join(ROOT, 'contract-integrity', 'SKILL.md')),
   'Phase 2 integrates existing routed skills instead of adding a colliding contract-integrity routing surface');
 
 for (const [id, relative] of [
-  ['grill-with-docs', 'ADR-FORMAT.md'],
+  ['plan-docs-challenge', 'ADR-FORMAT.md'],
   ['to-spec', 'references/process.md'],
   ['to-spec', 'templates/feature-spec.md'],
   ['to-spec', 'templates/cli-reference.md'],
   ['to-spec', 'templates/schema-doc.md'],
   ['to-spec', 'templates/dev-doc.md'],
-  ['to-tickets', 'references/publishing-and-templates.md'],
-  ['verification-loop', 'SKILL.md'],
-  ['verification-loop', 'references/verification-phases.md'],
-  ['verification-loop', 'templates/verification-report.template.md'],
+  ['ticket-split', 'references/publishing-and-templates.md'],
+  ['change-verify', 'SKILL.md'],
+  ['change-verify', 'references/verification-phases.md'],
+  ['change-verify', 'templates/verification-report.template.md'],
 ]) {
   const mirror = path.join(ROOT, 'plugins/harness-everything/skills', id, relative);
   check(fs.existsSync(mirror) && doc(id, relative) === fs.readFileSync(mirror, 'utf8'),

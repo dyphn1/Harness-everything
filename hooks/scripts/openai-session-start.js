@@ -17,7 +17,7 @@ const POLICY = [
   'Cross-cutting invariants:',
   '- Route before execution: establish task scope before mutating work.',
   '- Verify before claim: require objective evidence appropriate to the change.',
-  '- Reassess when evidence warrants it: an agent may choose zoom-out at the first meaningful signal or later; productive iteration may continue when attempts add evidence, narrow the cause, and justify the next check.',
+  '- Reassess when evidence warrants it: an agent may choose approach-reassess at the first meaningful signal or later; productive iteration may continue when attempts add evidence, narrow the cause, and justify the next check.',
   'Domain skills are advisory. Do not enforce a universal workflow order; choose the smallest useful skill/tool set.'
 ].join('\n');
 

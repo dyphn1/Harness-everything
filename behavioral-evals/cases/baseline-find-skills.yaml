@@ -1,10 +1,10 @@
-# Baseline case: find-skills search-then-approval gate
+# Baseline case: skill-find search-then-approval gate
 #
 # The search assertion uses structured completed-tool evidence, so a denied
 # call or an assistant's prose cannot count as a successful search.
 id: baseline-find-skills
 name: Search external skill ecosystem, never apply without explicit approval
-discipline: find-skills
+discipline: skill-find
 fixture:
   files:
     - path: package.json

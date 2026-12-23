@@ -19,7 +19,7 @@ fs.writeFileSync(path.join(workspace, 'tdd', 'SKILL.md'), '# TDD\n');
 fs.writeFileSync(path.join(workspace, 'docs', 'architecture.md'), '# Architecture\n');
 process.env.HARNESS_STATE_HOME = stateHome;
 
-const { prepareRun } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
+const { prepareRun } = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 const { getSessionDir } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'harness-state.js'));
 const controller = path.join(ROOT, 'hooks', 'scripts', 'workflow-disposition.js');
 const contractTest = path.join(ROOT, 'hooks', 'scripts', 'contract-test.js');
@@ -36,15 +36,15 @@ const run = prepareRun({
   sessionId,
   workflowId,
   stages: [{
-    stageId: 'implement', goal: 'implement a bounded change', agent: 'fable-worker-sonnet', task: 'use declared guidance and verify',
+    stageId: 'implement', goal: 'implement a bounded change', agent: 'worker-standard', task: 'use declared guidance and verify',
     dependsOn: [], writeSet: ['src/change.js'], inputs: [], expectedOutputs: ['src/change.js'],
     requiredBindings: [{ id: 'tdd', path: 'tdd/SKILL.md' }],
     optionalBindings: [{ id: 'architecture-reference', path: 'docs/architecture.md' }],
     checkCommand: 'node fixture-check.js', passCondition: 'exit 0',
   }, {
-    stageId: 'verify', goal: 'verify the implementation', agent: 'fable-verifier', task: 'independently check the implementation',
+    stageId: 'verify', goal: 'verify the implementation', agent: 'reviewer', task: 'independently check the implementation',
     dependsOn: ['implement'], writeSet: [], inputs: ['src/change.js'], expectedOutputs: ['verification evidence'],
-    requiredBindings: [{ id: 'verification-loop', path: 'verification-loop/SKILL.md' }],
+    requiredBindings: [{ id: 'change-verify', path: 'change-verify/SKILL.md' }],
     checkCommand: 'node verifier-check.js', passCondition: 'exit 0',
   }],
 });
@@ -92,9 +92,9 @@ try {
     hook_event_name: 'UserPromptSubmit', session_id: sessionId, cwd: workspace,
     prompt: '<task-notification><task-id>issue297-stage-reminder</task-id><status>completed</status></task-notification>',
   });
-  check(notification.status === 0 && notification.stdout.includes('Active Fable stage: implement'), `retained Fable notification shows the current stage: ${notification.stderr || notification.stdout}`);
+  check(notification.status === 0 && notification.stdout.includes('Active team stage: implement'), `retained Fable notification shows the current stage: ${notification.stderr || notification.stdout}`);
   check(notification.stdout.includes('tdd/SKILL.md') && notification.stdout.includes('docs/architecture.md'), 'retained Fable notification shows only current-stage bindings');
-  check(!notification.stdout.includes('verification-loop/SKILL.md') && !notification.stdout.includes('ROUTER WORKFLOW PLAN (JSON)'),
+  check(!notification.stdout.includes('change-verify/SKILL.md') && !notification.stdout.includes('ROUTER WORKFLOW PLAN (JSON)'),
     'retained Fable notification hides future bindings and avoids repeating the full plan');
 
   const ordinaryTool = runNode(workflowGate, [], {
@@ -123,7 +123,7 @@ try {
   check(notNeeded.status === 0 && JSON.parse(notNeeded.stdout).binding.status === 'not-needed', 'optional binding can be explicitly declined with evidence');
   const finalCheck = runCheck();
   check(finalCheck.status === 0, 'stage check remains callable after binding resolution');
-  check(finalCheck.stdout.includes('verification-loop/SKILL.md'), 'successful stage check discloses the newly dependency-ready verifier binding');
+  check(finalCheck.stdout.includes('change-verify/SKILL.md'), 'successful stage check discloses the newly dependency-ready verifier binding');
   contract = readJson(contractFile);
   check(contract.status === 'pass' && contract.unresolvedBindings.length === 0, 'stage passes only after check and binding dispositions both resolve');
   const finalEvidence = readJson(path.join(run.runRoot, 'evidence', 'implement.json'));
@@ -141,7 +141,7 @@ try {
   const ghostRun = prepareRun({
     routerContract: plan, workspaceRoot: workspace, runId: 'pr303-missing-stage-binding', sessionId: ghostSession, workflowId,
     stages: [{
-      stageId: 'ghost', goal: 'use a missing reference', agent: 'fable-worker-sonnet', task: 'load a reference that does not exist',
+      stageId: 'ghost', goal: 'use a missing reference', agent: 'worker-standard', task: 'load a reference that does not exist',
       dependsOn: [], writeSet: ['src/ghost.js'], inputs: [], expectedOutputs: ['src/ghost.js'],
       requiredBindings: [{ id: 'ghost-reference', path: 'docs/pr303-ghost.md' }],
       checkCommand: 'node ghost-check.js', passCondition: 'exit 0',

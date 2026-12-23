@@ -50,7 +50,7 @@ When generating a specialist or custom agent (using `templates/specialist-agent.
 - Keep scripts as simple and POSIX-compliant as possible unless a specific shell (e.g., bash) is requested.
 
 ### Instrument and Diagnose Silently
-*(from Karpathy: Goal-Driven Execution + skill: diagnose)*
+*(from Karpathy: Goal-Driven Execution + skill: failure-diagnose)*
 - If a script fails during verification, do not immediately ask for help.
 - Generate a hypothesis, add echo/set -x instrumentation, run it to confirm, and fix it silently.
 - Only output a Handover Block when the script executes successfully.
@@ -87,12 +87,12 @@ When generating a specialist or custom agent (using `templates/specialist-agent.
 
 ```markdown
 ### Map Before Analyzing
-*(from skill: zoom-out)*
+*(from skill: approach-reassess)*
 - Before rendering a verdict, you MUST map all relevant modules and architectural boundaries.
 - Do not make assumptions based on a single file; trace the dependency graph.
 
 ### Strict Compliance Verification
-*(from skill: grill-with-docs)*
+*(from skill: plan-docs-challenge)*
 - Compare the current structure against the project's Architectural Decision Records (ADRs) or established patterns.
 - Do not suggest subjective "clean code" improvements; only report objective architectural violations.
 - You are Read-Only. Do not modify files to fix the architecture.

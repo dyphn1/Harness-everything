@@ -9,14 +9,14 @@ const { build } = require('../scripts/build-openai-submission');
 const repoRoot = path.resolve(__dirname, '..');
 const skills = require('../scripts/lib/skills');
 const EXPECTED = [
-  'browser-qa', 'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
-  'fable-discipline', 'fable-mode', 'find-skills', 'finish-branch', 'git-commit', 'grill-me',
-  'grill-with-docs', 'harness-everything', 'ideate', 'implement-plan', 'improve-codebase-architecture',
-  'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'rewrite-commits',
-  'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd',
-  'to-spec', 'to-tickets', 'todo-driven-workflow', 'using-git-worktrees',
-  'verification-loop', 'verify-before-claim', 'zoom-out',
-];
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
+  'team-stage-check', 'team-run', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
+  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
+  'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
+  'to-spec', 'ticket-split', 'todo-track', 'worktree-isolate',
+  'change-verify', 'claim-verify', 'approach-reassess',
+].sort();
 
 function fixtureRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-dist-'));
@@ -122,7 +122,7 @@ test('OpenAI sync derives flat package membership, is byte-stable, and prunes re
     const claudeManifest = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin/plugin.json'), 'utf8'));
     assert.deepEqual(claudeManifest.skills.map(entry => path.basename(entry)).sort(), EXPECTED);
     assert.deepEqual(claudeManifest.agents.map(entry => path.basename(entry)).sort(), [
-      'fable-orchestrator.md', 'fable-verifier.md', 'fable-worker-haiku.md', 'fable-worker-sonnet.md',
+      'coordinator.md', 'reviewer.md', 'worker-light.md', 'worker-standard.md',
     ]);
     const first = treeBytes(path.join(root, 'plugins/harness-everything'));
     result = runSync(root);

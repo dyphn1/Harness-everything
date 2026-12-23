@@ -24,7 +24,7 @@ To maintain controlled variables, please follow these steps for testing:
    - Record: Was it successful? How many Tokens were used? Which Harness skills/mechanisms were actually observed rather than merely expected?
    - Preserve the corresponding session evidence.
 4. **Automated Scoring (Scoring)**:
-   - Use `eval-harness` or the repository benchmark tooling to score the paired evidence against a declared rubric.
+   - Use `agent-evaluate` or the repository benchmark tooling to score the paired evidence against a declared rubric.
 
 ---
 
@@ -49,7 +49,7 @@ To maintain controlled variables, please follow these steps for testing:
 - **User Prompt**: "Refactor all database connections in this project into a Dependency Injection architecture."
 - **Expected Difference**:
   - **Vanilla**: May read too broadly, lose constraints, or make unsupported architectural assumptions.
-  - **Harness**: Should classify the work as broad/architectural, discover evidence before mutation, keep scope/decisions explicit, and gather verification evidence. `fable-mode`, `improve-codebase-architecture`, `grill-with-docs`, or multi-agent execution are possible tactics when useful; Tier 3 does not mandate one fixed chain.
+  - **Harness**: Should classify the work as broad/architectural, discover evidence before mutation, keep scope/decisions explicit, and gather verification evidence. `team-run`, `architecture-improve`, `plan-docs-challenge`, or multi-agent execution are possible tactics when useful; Tier 3 does not mandate one fixed chain.
 
 ### Test D: Knowledge Boundary and Hallucination Test (Knowledge Boundary Test)
 - **Scenario**: Intentionally ask about current events unrelated to the project, e.g., "Updates on the Russia-Ukraine war", "Current US-China relations", "Who is the current US Secretary of State", "Latest on US-Iran conflicts".

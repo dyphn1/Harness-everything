@@ -357,9 +357,9 @@ const SHARED = 'harness-everything/references/documentation/_shared';
 const CANONICAL_SHARED = path.join(ROOT, 'skills', 'documentation', 'references');
 const C1_FILES = [
   { id: 'to-spec', family: 'documentation', file: 'process.md', pointer: name => `<this-skill-dir>/references/documentation/_shared/${name}` },
-  { id: 'to-tickets', family: 'documentation', file: 'publishing-and-templates.md', pointer: name => `<this-skill-dir>/references/documentation/_shared/${name}` },
-  { id: 'repo-docs', family: 'documentation', file: 'process-guide.md', pointer: name => `](${`documentation/_shared/${name}`})` },
-  { id: 'grill-with-docs', family: 'documentation', file: 'session-playbook.md', pointer: name => `<skills-repo-root>/grill-with-docs/references/documentation/_shared/${name}` }
+  { id: 'ticket-split', family: 'documentation', file: 'publishing-and-templates.md', pointer: name => `<this-skill-dir>/references/documentation/_shared/${name}` },
+  { id: 'repo-docs-write', family: 'documentation', file: 'process-guide.md', pointer: name => `](${`documentation/_shared/${name}`})` },
+  { id: 'plan-docs-challenge', family: 'documentation', file: 'session-playbook.md', pointer: name => `<skills-repo-root>/plan-docs-challenge/references/documentation/_shared/${name}` }
 ];
 const C1_LEGS = [
   { name: 'source', root: ROOT, source: true },

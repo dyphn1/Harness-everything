@@ -4,7 +4,7 @@
 
 Source of truth: `code-review/SKILL.md`.
 
-Contract summary from SKILL.md — Trigger: requested review of a PR, diff, implementation, or revised HEAD. Output: source-anchored findings and an evidence-qualified summary. USE FOR: review a PR/diff/finished implementation before merge, re-review a revised HEAD (prior-finding disposition + new risks). DO NOT USE FOR: security-only threat modeling/secrets/OWASP (use `security-review`); design or plan stress-testing (use `grill-me`); running gates (use `verification-loop`); writing the fix (use `tdd`).
+Contract summary from SKILL.md — Trigger: requested review of a PR, diff, implementation, or revised HEAD. Output: source-anchored findings and an evidence-qualified summary. USE FOR: review a PR/diff/finished implementation before merge, re-review a revised HEAD (prior-finding disposition + new risks). DO NOT USE FOR: security-only threat modeling/secrets/OWASP (use `security-review`); design or plan stress-testing (use `plan-challenge`); running gates (use `change-verify`); writing the fix (use `tdd`).
 
 ## 1. Skill Behavior Workflow
 
@@ -28,8 +28,8 @@ graph TD
   ReviewReq[Review This PR Or Diff Request] --> Skill[code-review SKILL]
   ReReviewReq[Re-Review Fix At New HEAD] --> Skill
   SecurityReq[Threat Model Secrets OWASP] --> NotCodeReview[security-review SKILL]
-  DesignReq[Stress Test Plan Or Design] --> Grm[grill-me SKILL]
-  GateReq[Run Build Test Lint Gates] --> VL[verification-loop SKILL]
+  DesignReq[Stress Test Plan Or Design] --> Grm[plan-challenge SKILL]
+  GateReq[Run Build Test Lint Gates] --> VL[change-verify SKILL]
   FixReq[Implement Or Fix] --> Tdd[tdd SKILL]
 ```
 

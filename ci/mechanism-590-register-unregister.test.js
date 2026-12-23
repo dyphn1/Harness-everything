@@ -118,7 +118,7 @@ test('register, sync, install, unregister, and refresh prune only manifest-owned
     assert.ok(claude.skills.includes('./skills/workflow/optional-fixture'));
 
     const [first, second] = targets(root);
-    const unrelatedId = 'fable-mode';
+    const unrelatedId = 'team-run';
     install(root, [first, second], ['harness-everything', 'optional-fixture', unrelatedId]);
     for (const target of [first, second]) {
       const data = manifest.readManifest(target.manifestPath);

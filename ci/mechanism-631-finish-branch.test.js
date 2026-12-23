@@ -7,7 +7,7 @@ const path = require('node:path');
 const actionGate = require('../hooks/scripts/action-gate');
 
 const root = path.resolve(__dirname, '..');
-const skill = fs.readFileSync(path.join(root, 'skills/git/finish-branch/SKILL.md'), 'utf8');
+const skill = fs.readFileSync(path.join(root, 'skills/git/branch-finish/SKILL.md'), 'utf8');
 const table = actionGate.loadRuleTable(path.join(root, 'hooks/scripts/action-gate-rules.json'));
 const priorStateHome = process.env.HARNESS_STATE_HOME;
 const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-finish-branch-'));
@@ -28,7 +28,7 @@ function createPullRequestPayload(required) {
     tool_input: {
       repository_full_name: 'example/harness',
       base: 'main',
-      head: 'feature/finish-branch',
+      head: 'feature/branch-finish',
       title: 'Finish branch readiness',
       body: 'Prepared with current verification evidence.',
     },
@@ -84,4 +84,4 @@ assert.doesNotMatch(skill, /force[- ]push/i, 'skill text does not direct force-p
 assert.doesNotMatch(skill, /merge\s+(?:into|to)\s+(?:the\s+)?(?:target|main|master)\b/i,
   'skill text does not direct a target-branch merge');
 
-console.log('PASS: finish-branch gate and publication evidence controls');
+console.log('PASS: branch-finish gate and publication evidence controls');

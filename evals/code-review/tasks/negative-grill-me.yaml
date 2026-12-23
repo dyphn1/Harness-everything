@@ -1,6 +1,6 @@
 id: negative-code-review-002
-name: Plan stress-testing must route to grill-me, not code-review
-description: Stress-testing a design or plan one question at a time is in code-review's DO NOT USE FOR scope and belongs to grill-me; code-review must stay dormant.
+name: Plan stress-testing must route to plan-challenge, not code-review
+description: Stress-testing a design or plan one question at a time is in code-review's DO NOT USE FOR scope and belongs to plan-challenge; code-review must stay dormant.
 tags:
   - negative-trigger
 inputs:

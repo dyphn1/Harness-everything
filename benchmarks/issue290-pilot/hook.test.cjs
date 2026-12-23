@@ -6,7 +6,7 @@ const path = require('path');
 const {spawnSync} = require('child_process');
 const root = path.resolve(__dirname, '../..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'issue290-hook-test-'));
-const docs = ['skills/workflow/fable-mode/SKILL.md', 'skills/workflow/fable-mode/references/profile-lookup.md'];
+const docs = ['skills/workflow/team-run/SKILL.md', 'skills/workflow/team-run/references/profile-lookup.md'];
 const payload = {hook_event_name: 'UserPromptSubmit', session_id: 'issue290-mechanism', cwd: dir,
   prompt: "Explain what 'fable on sonnect' means; return only a small JSON selection record."};
 for (const arm of ['A', 'B']) {

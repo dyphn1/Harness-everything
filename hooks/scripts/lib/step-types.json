@@ -29,7 +29,7 @@
   },
   {
     "id": "verification",
-    "requiredBindings": ["verification-loop"],
+    "requiredBindings": ["change-verify"],
     "optionalBindings": [],
     "forbiddenBindings": [],
     "evidenceHint": "Evidence should record objective checks appropriate to the change."

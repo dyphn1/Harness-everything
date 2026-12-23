@@ -1,6 +1,6 @@
 # Naming Rollout Plan
 
-> **Status:** Approved; batches 0 to 3 are implemented. Internal library names and the five workflow values have changed. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
+> **Status:** Approved; batches 0 to 4 are implemented. Internal library names, workflow values, skills, agents and capability levels have changed; `to-spec`, `self-evolve` and `multi-agent-workspace` follow in batch 8. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
 
 ## 1. Goal
 
@@ -69,10 +69,10 @@ One batch is one pull request. File counts are the number of live files that men
 | **5. Hooks and core scripts** | Shared hooks; Codex adapters; Antigravity adapters; core scripts with the OpenCode plugin | 129 + 150 | Hooks stop on installed machines |
 | **6. Predictor** | Variables; runtime folder; the 22 `system-one` scripts; visible text | 164 | Settings or training data are not found |
 | **7. Repository scripts** | 23 scripts, one commit per group: install and plugins, releases, experience tools, reports and cards | 129 | A maintainer command fails |
-| **8. Protected files** | `to-spec`; `self-evolve`; `doc-governance-guard`, `doc-governance-u5`, `errors-sync` and `verify-all` | 126 + 72 | The policy check blocks every pull request |
+| **8. Protected files** | `to-spec`; `self-evolve`; `multi-agent-workspace`; `doc-governance-guard`, `doc-governance-u5`, `errors-sync` and `verify-all` | 126 + 72 | The policy check blocks every pull request |
 | **9. Tests** | One commit per topic | 253 | Development only |
 
-`to-spec` and `self-evolve` wait for batch 8 because the document policy check names their files by path. That check runs from the base branch, so those paths need the owner's review.
+`to-spec`, `self-evolve` and `multi-agent-workspace` wait for batch 8 because the document policy check, or a test it protects, names their files by path. That check runs from the base branch, so those paths need the owner's review.
 
 ## 4. Batch 1 in detail
 

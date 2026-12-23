@@ -159,7 +159,7 @@ function projectExpectedArtifactIdentity(value, leg) {
   if (value === (leg === 'source' ? 'source' : 'flat')) return '<fixture-artifact-layout>';
   if (leg === 'source') return value
     .replace(/^skills\/development\/tdd\//, 'skills/tdd/')
-    .replace(/^skills\/verification\/verification-loop\//, 'skills/verification-loop/');
+    .replace(/^skills\/verification\/change-verify\//, 'skills/change-verify/');
   return value;
 }
 
@@ -219,21 +219,21 @@ function checkInventory(corpus) {
 
 function scrubTextPathControls() {
   const roots = { repo: '/private/tmp/harness', tmp: ['/private/tmp'] };
-  const macosSkill = fx.scrubText('/private/tmp/harness/plugins/harness-everything/skills/verification-loop/SKILL.md', roots);
-  const unrelatedPath = fx.scrubText('/private/tmp/unrelated/verification-loop/SKILL.md', roots);
+  const macosSkill = fx.scrubText('/private/tmp/harness/plugins/harness-everything/skills/change-verify/SKILL.md', roots);
+  const unrelatedPath = fx.scrubText('/private/tmp/unrelated/change-verify/SKILL.md', roots);
   const ordinaryTmp = fx.scrubText('/tmp/unrelated/workflow-run.json', roots);
-  record(macosSkill === '<skill:verification-loop>' ? 'PASS' : 'FAIL', 'w-scrub.macos-private-tmp-skill', macosSkill === '<skill:verification-loop>' ? '' : `expected <skill:verification-loop>, got ${macosSkill}`);
+  record(macosSkill === '<skill:change-verify>' ? 'PASS' : 'FAIL', 'w-scrub.macos-private-tmp-skill', macosSkill === '<skill:change-verify>' ? '' : `expected <skill:change-verify>, got ${macosSkill}`);
   record(unrelatedPath === '<tmp>' ? 'PASS' : 'FAIL', 'w-scrub.unrelated-private-tmp', unrelatedPath === '<tmp>' ? '' : `expected <tmp>, got ${unrelatedPath}`);
   record(ordinaryTmp === '<tmp>' ? 'PASS' : 'FAIL', 'w-scrub.ordinary-tmp', ordinaryTmp === '<tmp>' ? '' : `expected <tmp>, got ${ordinaryTmp}`);
 
   const sourceIdentity = {
     artifactRoot: path.resolve(__dirname, '..'), layout: 'source', release: '1.2.3',
-    entry: 'skills/verification/verification-loop/SKILL.md', sha256: 'same-digest',
+    entry: 'skills/verification/change-verify/SKILL.md', sha256: 'same-digest',
   };
   const packagedIdentity = {
     ...sourceIdentity,
     artifactRoot: path.resolve(__dirname, '..', 'plugins', 'harness-everything'),
-    layout: 'flat', entry: 'skills/verification-loop/SKILL.md',
+    layout: 'flat', entry: 'skills/change-verify/SKILL.md',
   };
   const project = (identity, leg) => JSON.stringify(normalizeArtifactLayout(projectExpectedArtifactIdentity(identity, leg)));
   const same = project(sourceIdentity, 'source') === project(packagedIdentity, 'packaged');

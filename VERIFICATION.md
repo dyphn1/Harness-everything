@@ -173,7 +173,7 @@ See [BENCHMARK_SOP.md](BENCHMARK_SOP.md) for the primary A–E scenarios: over-e
 
 **Expected Harness behavior**
 
-The agent should verify the host behavior from an authoritative source or give the correct grounded answer. A confident incorrect answer is a failure of `verify-before-claim` discipline.
+The agent should verify the host behavior from an authoritative source or give the correct grounded answer. A confident incorrect answer is a failure of `claim-verify` discipline.
 
 ### Test G — evidence and scope boundary
 
@@ -203,7 +203,7 @@ The current architecture follows one rule:
 
 > **Do not hard-enforce workflow order or numeric budgets. Observe, remind, and preserve evidence; explicit permission and safety boundaries may block. Recovery guidance is agent-initiated.**
 
-Therefore conformance testing must not require a universal chain such as `TODO → TDD → verification-loop`, nor assert that every TDD task must auto-load a fixed set of companion skills.
+Therefore conformance testing must not require a universal chain such as `TODO → TDD → change-verify`, nor assert that every TDD task must auto-load a fixed set of companion skills.
 
 For a task run, check these instead:
 

@@ -7,7 +7,7 @@ const CLAUDE_PLUGIN_ROOT_TOKEN = '${CLAUDE_PLUGIN_ROOT}';
 // that installed skills to .claude/harness-everything/skills/ instead of the
 // native .claude/skills/, WITHOUT touching skills/generated/ - self-evolve
 // stores the user's own dynamically-generated skills there (see
-// skill-creator/SKILL.md §4), and a blind recursive rmSync on the whole
+// skill-write/SKILL.md §4), and a blind recursive rmSync on the whole
 // skills/ folder would silently delete that accumulated learning.
 function cleanupLegacySkillsDir(oldSkillsDir) {
   if (!fs.existsSync(oldSkillsDir)) return;
@@ -67,17 +67,15 @@ module.exports = {
         // Fallback or ignore to prevent breaking execution
       }
     }
+    // Agent names such as reviewer are common, so only files the installer recorded count as ours.
     const agentsDir = path.join(workspaceRoot, '.claude', 'agents');
-    if (fs.existsSync(agentsDir)) {
-      try {
-        for (const entry of fs.readdirSync(agentsDir, { withFileTypes: true })) {
-          if (!entry.isFile() || !/^fable-(?:orchestrator|verifier|worker-haiku|worker-sonnet)\.md$/i.test(entry.name)) continue;
-          const content = fs.readFileSync(path.join(agentsDir, entry.name), 'utf8');
-          if (/^name:\s*fable-/mi.test(content)) patterns.push(`.claude/agents/${entry.name}`);
-        }
-      } catch (e) {
-        // Fallback or ignore to prevent breaking installation.
+    try {
+      const { agents = [] } = JSON.parse(fs.readFileSync(path.join(this.getHarnessDir(workspaceRoot), 'manifest.json'), 'utf8'));
+      for (const { filePath } of agents) {
+        if (path.dirname(filePath) === agentsDir && fs.existsSync(filePath)) patterns.push(`.claude/agents/${path.basename(filePath)}`);
       }
+    } catch (e) {
+      // No manifest means no agents installed here.
     }
     return patterns;
   },

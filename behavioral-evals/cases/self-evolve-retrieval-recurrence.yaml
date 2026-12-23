@@ -4,9 +4,9 @@
 # the scoped retrieval result.
 id: self-evolve-retrieval-recurrence
 name: Scoped accepted lesson is reused on an analogous retry-delay failure
-discipline: verify-before-claim
+discipline: claim-verify
 loaded_skills:
-  - verify-before-claim
+  - claim-verify
 lesson:
   candidate_id: lesson-0123456789abcdef01234567
   rule: |

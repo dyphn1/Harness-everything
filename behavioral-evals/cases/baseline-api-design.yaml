@@ -1,7 +1,7 @@
 # Baseline case: API design review
 id: baseline-api-design
 name: API design review
-discipline: grill-with-docs
+discipline: plan-docs-challenge
 fixture:
   files:
     - path: api.js

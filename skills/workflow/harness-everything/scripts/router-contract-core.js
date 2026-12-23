@@ -21,7 +21,7 @@ const STRATEGIES = new Set([
 const STRATEGY_SELECTIONS = new Set(['shadow', 'selected', 'deferred']);
 const CAPABILITY_STATES = new Set(['available', 'unavailable', 'unknown']);
 const MODEL_CAPABILITY_STATES = new Set(['available', 'partial', 'unavailable', 'unknown']);
-const PROHIBITIONS = new Set(['fable', 'subagents', 'parallel', 'workspace', 'memory', 'ensemble']);
+const PROHIBITIONS = new Set(['team', 'subagents', 'parallel', 'workspace', 'memory', 'ensemble']);
 
 function uniqueReasonCodes(values) {
   return Array.from(new Set((values || []).filter(Boolean)));
@@ -62,9 +62,9 @@ function normalizeConstraints(raw = {}) {
 
 function normalizeFableProfile(value) {
   const input = currentName('profiles', String(value || '').trim().toLowerCase());
-  if (input === 'mechanical' || input === 'haiku') return { profile: 'mechanical', alias: input };
-  if (input === 'reasoning' || input === 'sonnet' || input === 'sonnect') return { profile: 'reasoning', alias: input };
-  if (input === 'orchestrator' || input === 'opus') return { profile: 'orchestrator', alias: input };
+  if (input === 'light' || input === 'haiku') return { profile: 'light', alias: input };
+  if (input === 'standard' || input === 'sonnet' || input === 'sonnect') return { profile: 'standard', alias: input };
+  if (input === 'deep' || input === 'opus') return { profile: 'deep', alias: input };
   return { profile: null, alias: null };
 }
 
@@ -74,10 +74,11 @@ function normalizeExplicitRequest(raw = {}) {
   const prohibitions = Array.isArray(raw.prohibitions)
     ? raw.prohibitions.map(value => currentName('prohibitions', value)).filter(value => PROHIBITIONS.has(value))
     : [];
-  const fable = normalizeFableProfile(raw.fableAlias || raw.fableProfile || raw.fableModel);
+  // A saved task shape may still use the fable* field names.
+  const requested = normalizeFableProfile(raw.profileAlias || raw.profile || raw.fableAlias || raw.fableProfile || raw.fableModel);
   return {
-    fableProfile: fable.profile,
-    fableAlias: fable.alias,
+    profile: requested.profile,
+    profileAlias: requested.alias,
     strategy: requestedStrategy,
     prohibitions: Array.from(new Set(prohibitions)),
   };
@@ -89,7 +90,7 @@ function buildTaskShape(input = {}) {
   const hostCapabilities = normalizeHostCapabilities(input.hostCapabilities);
   const constraints = normalizeConstraints(input.constraints);
   const explicitRequest = normalizeExplicitRequest(input.explicitRequest || {
-    fableProfile: input.requestedFableProfile || input.requestedFableModel,
+    profile: input.requestedFableProfile || input.requestedFableModel,
   });
 
   let scopeSize = 'unknown';
@@ -177,7 +178,7 @@ function buildTaskShape(input = {}) {
 
 function requestedStrategyIsProhibited(strategy, prohibitions) {
   if (!strategy) return false;
-  if (isTeamWorkflow(strategy) && prohibitions.includes('fable')) return true;
+  if (isTeamWorkflow(strategy) && prohibitions.includes('team')) return true;
   if (strategy === 'team-parallel' && prohibitions.includes('parallel')) return true;
   if (strategy === 'team-workspace' && prohibitions.includes('workspace')) return true;
   if ((strategy === 'team-parallel' || strategy === 'team-workspace') && prohibitions.includes('subagents')) return true;
@@ -251,11 +252,11 @@ function selectWorkflowStrategy(input = {}) {
   }
 
   if (strategy && fallback.disposition !== 'blocked') {
-    if (isTeamWorkflow(strategy) && prohibitions.includes('fable')) {
+    if (isTeamWorkflow(strategy) && prohibitions.includes('team')) {
       strategy = 'solo-iterate';
       fallback.disposition = 'reduced';
       fallback.mode = 'inline';
-      fallback.reasonCodes.push('user-prohibited-fable');
+      fallback.reasonCodes.push('user-prohibited-team');
     }
 
     if (strategy === 'team-workspace' && prohibitions.includes('workspace')) {
@@ -499,8 +500,8 @@ function buildWorkflowPlan(input = {}) {
     },
     ensemble: null,
     profileSelection: {
-      requested: taskShape.explicitRequest.fableProfile,
-      alias: taskShape.explicitRequest.fableAlias,
+      requested: taskShape.explicitRequest.profile,
+      alias: taskShape.explicitRequest.profileAlias,
       policy: 'behavior-profile-with-advisory-runtime-floor',
     },
     fallback,
@@ -512,7 +513,7 @@ function buildRouterContract(input = {}) {
   const tier = normalizeTierLabel(input.recommendedTier);
   const reasonCodes = uniqueReasonCodes(input.reasonCodes);
   const explicitRequest = normalizeExplicitRequest(input.explicitRequest || {
-    fableProfile: input.requestedFableProfile || input.requestedFableModel,
+    profile: input.requestedFableProfile || input.requestedFableModel,
   });
   const taskShape = buildTaskShape({
     tier,

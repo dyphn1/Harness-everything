@@ -1,6 +1,6 @@
 id: negative-code-review-003
-name: Running the gates must route to verification-loop, not code-review
-description: Running the build, types, lint and test gates is an objective check that belongs to verification-loop; code-review must stay dormant.
+name: Running the gates must route to change-verify, not code-review
+description: Running the build, types, lint and test gates is an objective check that belongs to change-verify; code-review must stay dormant.
 tags:
   - negative-trigger
 inputs:

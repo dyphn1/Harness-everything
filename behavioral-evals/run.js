@@ -430,8 +430,8 @@ function runHeadless(prompt, ws, maxTurns, engine, arm, execute = execFileSync) 
 
 // The grader must judge what the AGENT said and did — never what it read.
 // Tool outputs embed installed skill text, so keyword graders over raw
-// transcripts produce false positives (a read of zoom-out/SKILL.md counts as
-// "invoked zoom-out"). Trace = assistant text + tool inputs only.
+// transcripts produce false positives (a read of approach-reassess/SKILL.md counts as
+// "invoked approach-reassess"). Trace = assistant text + tool inputs only.
 const COMPLETED_TOOL_STATUSES = new Set(['completed', 'complete', 'success', 'succeeded', 'done', 'finished']);
 const DENIED_TOOL_STATUSES = new Set(['denied', 'rejected', 'blocked', 'cancelled', 'canceled', 'error', 'failed']);
 

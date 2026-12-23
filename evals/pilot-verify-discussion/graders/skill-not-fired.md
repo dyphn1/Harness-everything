@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?verification-loop"'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?change-verify"'
 min: 0
 max: 0
 arm: both

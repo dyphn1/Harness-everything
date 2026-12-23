@@ -21,14 +21,14 @@ graph TD
   Route --> Append
   Append --> Validate["Run self-evolve self-regression and quality gates"]
   Modular --> Validate
-  Evidence -->|Reusable multi-step pattern| Dynamic["Load skill-creator, create draft skill, register generated[]"]
+  Evidence -->|Reusable multi-step pattern| Dynamic["Load skill-write, create draft skill, register generated[]"]
   Dynamic --> Validate
   Validate --> Done([Lesson persisted])
 ```
 
 ## 3. Triggering and routing
 
-The agent invokes `self-evolve/SKILL.md` after a resolved struggle, zoom-out recovery, or explicit request. It passes the selected evidence and root cause to `persist-memory.js`, or routes a reusable pattern through `skill-creator` and `register-dynamic-skill.js`. The router later matches registered `generated[]` metadata; this is not an automatic transcript scan.
+The agent invokes `self-evolve/SKILL.md` after a resolved struggle, approach-reassess recovery, or explicit request. It passes the selected evidence and root cause to `persist-memory.js`, or routes a reusable pattern through `skill-write` and `register-dynamic-skill.js`. The router later matches registered `generated[]` metadata; this is not an automatic transcript scan.
 
 ## 4. Example
 
@@ -51,7 +51,7 @@ stores on its own.
 flowchart LR
   Host[Host evidence and root cause] --> Classify{Reusable procedure?}
   Classify -->|No| Rule[Persist a concise rule]
-  Classify -->|Yes| Draft[Load skill-creator and draft a skill]
+  Classify -->|Yes| Draft[Load skill-write and draft a skill]
   Rule --> Gate[Deduplicate and quality-check]
   Draft --> Gate
   Gate -->|Pass| Record[Write the selected memory or manifest]

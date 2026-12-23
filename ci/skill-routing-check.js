@@ -20,17 +20,17 @@ const ROUTER = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scri
 const EVALS = path.join(ROOT, 'evals');
 
 const NESTED_ROUTING = new Map([
-  ['fable-mode/execution-guardrails', 'internal'],
-  ['fable-mode/fable-haiku', 'parent'],
-  ['fable-mode/fable-sonnet', 'parent'],
-  ['fable-mode/fable-opus', 'parent'],
+  ['team-run/command-safety', 'internal'],
+  ['team-run/profile-light', 'parent'],
+  ['team-run/profile-standard', 'parent'],
+  ['team-run/profile-deep', 'parent'],
 ]);
 
 // Skills whose positive evals prove a route shape rather than a binding: the
 // router itself and the todo-driven multi-step strategy.
 const ROUTE_SHAPE_SKILLS = new Map([
   ['harness-everything', output => /=> RECOMMENDED TIER: \S/.test(output)],
-  ['todo-driven-workflow', output => /=> WORKFLOW STRATEGY: (?!deferred)\S+/.test(output)],
+  ['todo-track', output => /=> WORKFLOW STRATEGY: (?!deferred)\S+/.test(output)],
 ]);
 
 function candidateBindingIds(output) {

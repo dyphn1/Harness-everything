@@ -15,7 +15,7 @@ fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
 process.env.HARNESS_STATE_HOME = stateHome;
 
 const { buildRouterContract } = require(skillPath('harness-everything', 'scripts', 'router-contract.js'));
-const { prepareRun } = require(skillPath('fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+const { prepareRun } = require(skillPath('team-run', 'scripts', 'workflow-plan-consumer.js'));
 const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'team-contracts.js'));
 
 let failed = 0;
@@ -50,7 +50,7 @@ const isolated = prepareRun({
   runId: 'session-b-only',
   sessionId: 'session-b',
   stages: [{
-    stageId: 'verify', goal: 'verify', agent: 'fable-verifier', task: 'verify', dependsOn: [], writeSet: [],
+    stageId: 'verify', goal: 'verify', agent: 'reviewer', task: 'verify', dependsOn: [], writeSet: [],
     inputs: [], expectedOutputs: [], checkCommand: 'node --test isolated.test.js', passCondition: 'exit 0',
   }],
 });

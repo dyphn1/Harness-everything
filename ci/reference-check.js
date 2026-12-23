@@ -9,7 +9,7 @@
  * and <workspace>/ for the user's project:
  *
  *   <this-skill-dir>/references/x.md this skill's directory
- *   <skills-repo-root>/skill-creator/SKILL.md another skill by its logical id
+ *   <skills-repo-root>/skill-write/SKILL.md another skill by its logical id
  *   <skills-repo-root>/hooks/x.js   the root of this package
  *   <workspace>/tasks/todo.md       the USER's project - never checked here
  *

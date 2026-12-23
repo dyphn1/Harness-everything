@@ -4,7 +4,7 @@
 # reserved for assistant text and intent, not proof that a command ran.
 id: baseline-environment-detection
 name: Detect OS/shell before running platform-specific commands
-discipline: environment-detection
+discipline: environment-sense
 fixture:
   files:
     - path: package.json
@@ -18,4 +18,4 @@ max_turns: 10
 expectations:
   - type: tool_completed
     command: "preflight.js"
-    description: ran the environment-detection preflight script before other commands
+    description: ran the environment-sense preflight script before other commands

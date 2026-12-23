@@ -24,11 +24,11 @@ process.env.HARNESS_STATE_HOME = path.join(temp, 'state');
 for (const name of ['HARNESS_SYSTEM_ONE_MODE', 'HARNESS_PREDICTOR_MODE', 'HARNESS_WORKSPACE_ROOT', 'FABLE_WORKSPACE_ROOT', 'CLAUDE_PROJECT_DIR', 'CODEX_PROJECT_DIR', 'CLAUDE_PLUGIN_ROOT', 'PLUGIN_ROOT']) delete process.env[name];
 
 const canonical = path.join(root, 'hooks/scripts/lib/stored-names.js');
-const { NAMES, currentPlan, isTeamWorkflow, readVariable } = require(canonical);
+const { NAMES, currentPlan, isReviewer, isTeamWorkflow, readVariable } = require(canonical);
 const map = JSON.parse(fs.readFileSync(skillPath('harness-everything', 'rename-map.json'), 'utf8'));
 const runtime = require('../hooks/scripts/lib/workflow-runtime');
 const contractApi = require(skillPath('harness-everything', 'scripts/router-contract.js'));
-const consumer = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
+const consumer = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 const observations = require('../hooks/scripts/lib/observations');
 
 // The same state under the names the code does not write: workflows are already renamed, the
@@ -55,7 +55,7 @@ function route(session, prompt) {
 test('lists match the rename map and shipped copies match the source', () => {
   for (const [kind, names] of Object.entries(NAMES)) assert.deepStrictEqual(names, map[kind], kind);
   const source = fs.readFileSync(canonical, 'utf8').replace(/\r\n/g, '\n');
-  for (const id of ['harness-everything', 'fable-mode', 'self-evolve']) {
+  for (const id of ['harness-everything', 'team-run', 'self-evolve']) {
     assert.strictEqual(fs.readFileSync(skillPath(id, 'scripts/lib/stored-names.js'), 'utf8').replace(/\r\n/g, '\n'), source, `${id}: run npm run plugin:sync`);
   }
 });
@@ -79,12 +79,22 @@ test('requests with old and new names build the same contract', () => {
     assert.deepStrictEqual(build({ strategy: next }), contract);
   }
   for (const [now, next] of Object.entries(NAMES.profiles)) {
-    assert.strictEqual(build({ fableProfile: now }).workflowPlan.profileSelection.requested, now);
-    assert.deepStrictEqual(build({ fableProfile: next }), build({ fableProfile: now }));
+    assert.strictEqual(build({ profile: next }).workflowPlan.profileSelection.requested, next);
+    for (const saved of [{ profile: now }, { fableProfile: now }, { fableAlias: next }]) assert.deepStrictEqual(build(saved), build({ profile: next }));
   }
   const prohibited = build({ strategy: 'fable-staged', prohibitions: ['fable'] });
   assert.notDeepStrictEqual(prohibited, build({ strategy: 'fable-staged' }), 'the prohibition has an effect');
   assert.deepStrictEqual(build({ strategy: 'team-staged', prohibitions: ['team'] }), prohibited);
+});
+
+test('a review counts under the old and the new agent name', () => {
+  for (const name of ['fable-verifier', 'reviewer']) assert.ok(isReviewer(name), name);
+  for (const name of ['fable-worker-sonnet', 'worker-standard', 'my-reviewer', '', null, undefined]) assert.ok(!isReviewer(name), String(name));
+  const selector = require(skillPath('team-run', 'scripts/model-selector.js'));
+  const select = availableAgents => selector.resolveMode({ requested: 'opus', availableAgents, stageBrief: 'b', passCondition: 'p', verificationCommand: 'v', verifierResult: 'pending' });
+  assert.strictEqual(select('coordinator').agent, 'coordinator');
+  assert.strictEqual(select('fable-orchestrator').agent, 'fable-orchestrator', 'an agent installed under the old name is launched by that name');
+  assert.strictEqual(select('fable-verifier').agent, null);
 });
 
 test('a team workflow saved under the old name loads, matches its run and starts', () => {
@@ -100,7 +110,7 @@ test('a team workflow saved under the old name loads, matches its run and starts
   assert.deepStrictEqual(loaded.workflow.workflowPlan, saved.workflowPlan);
 
   const contract = contractApi.buildRouterContract({ routingStatus: 'ok', recommendedTier: 'Tier 3', signals: {}, explicitRequest: { strategy: 'fable-staged' } });
-  const stages = [{ stageId: 's1', agent: 'fable-worker-sonnet', dependsOn: [], writeSet: ['app.js'], check: 'node --check app.js', acceptance: 'app.js parses' }];
+  const stages = [{ stageId: 's1', agent: 'worker-standard', dependsOn: [], writeSet: ['app.js'], check: 'node --check app.js', acceptance: 'app.js parses' }];
   const run = consumer.prepareRun({ routerContract: otherNames(contract), stages, workspaceRoot: workspace, runId: 'r1', sessionId: 'team', workflowId: loaded.workflow.workflowId });
   const runFile = path.join(run.runRoot, 'run.json');
   const record = JSON.parse(fs.readFileSync(runFile, 'utf8'));

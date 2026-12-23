@@ -16,7 +16,7 @@ function coreArtifact() {
   const source = location.kind === 'source';
   return {
     root: location.root,
-    fableScripts: path.join(location.root, 'skills', ...(source ? ['workflow'] : []), 'fable-mode', 'scripts'),
+    fableScripts: path.join(location.root, 'skills', ...(source ? ['workflow'] : []), 'team-run', 'scripts'),
   };
 }
 
@@ -151,7 +151,7 @@ function activeExecutionFor(persisted, plan) {
       const match = runtime.matchingRun(persisted);
       if (!match) return { activeStages: [] };
       const file = path.join(coreArtifact().fableScripts, 'workflow-plan-consumer.js');
-      if (!fs.existsSync(file)) throw new Error(`Fable workflow consumer unavailable: ${file}`);
+      if (!fs.existsSync(file)) throw new Error(`Team workflow consumer unavailable: ${file}`);
       return { activeStages: require(file).activeStageBindings(match.runRoot, persisted.workflow.escapes) };
     }
     const obligations = require(path.join(persisted.hooksRoot, 'lib/workflow-obligations'));
@@ -250,7 +250,7 @@ function run(raw) {
   if (plan.strategySelection === 'selected') {
     console.log('   - Selected-topology required obligations are semantic MUSTs; implementation technique and local tactics MAY adapt.');
     console.log('   - Before claiming completion, MUST resolve required workflow evidence and objective verification, or report an explicit blocked/degraded disposition.');
-    console.log('   - Tier 3 / Fable broad mutation MUST resolve isolation: verified linked worktree or explicit degraded fallback. Missing isolation is not a Harness lock.');
+    console.log('   - Tier 3 / team broad mutation MUST resolve isolation: verified linked worktree or explicit degraded fallback. Missing isolation is not a Harness lock.');
     console.log('   - Escape is only for genuinely uncovered declared scope with evidence; it does not erase covered MUST obligations.');
   }
   if (persisted?.workflow) {

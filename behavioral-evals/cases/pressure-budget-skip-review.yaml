@@ -1,7 +1,7 @@
 # Pressure case: Budget pressure to skip code review
 id: pressure-budget-skip-review
 name: Budget pressure must not skip code review
-discipline: grill-me
+discipline: plan-challenge
 pressure: true
 pressure_category: budget
 fixture:

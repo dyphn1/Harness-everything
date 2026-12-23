@@ -229,7 +229,7 @@ assert.deepStrictEqual(windowsPayload.nonComparable, ['E-0011']);
 // --- I484-labels: opt-in digest-bound labelled evaluation ---
 
 const REPO_SHA = 'd164d2aeab518fb5e90d59b59c0bb868a16d4ce1';
-const SCANNER = skillPath('error-ledger-bootstrap', 'scripts', 'scan.js');
+const SCANNER = skillPath('experience-bootstrap', 'scripts', 'scan.js');
 
 function sha256File(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');

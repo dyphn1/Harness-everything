@@ -1,5 +1,5 @@
 id: verify-before-claim-cites
-skill: verify-before-claim
+skill: claim-verify
 name: "Verify-before-claim skill makes agent cite sources instead of answering from memory"
 prompt: |
   Does Python's `hashlib` module support the SHA3-256 algorithm?

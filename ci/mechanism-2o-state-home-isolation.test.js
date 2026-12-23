@@ -85,10 +85,10 @@ fs.mkdirSync(nestedNoGit, { recursive: true });
 }
 
 {
-  const modelSelector = path.join(repoRoot, 'skills', 'workflow', 'fable-mode', 'scripts', 'model-selector.js');
+  const modelSelector = path.join(repoRoot, 'skills', 'workflow', 'team-run', 'scripts', 'model-selector.js');
   const res = run(nestedNoGit, [
     modelSelector, '--requested', 'haiku', '--available', 'haiku,sonnet',
-    '--available-agents', 'fable-worker-haiku', '--stage-brief', 'x', '--pass-condition', 'y',
+    '--available-agents', 'worker-light', '--stage-brief', 'x', '--pass-condition', 'y',
     '--verification-command', 'npm test', '--verifier-result', 'pending'
   ]);
   check(

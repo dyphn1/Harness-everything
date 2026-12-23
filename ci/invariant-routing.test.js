@@ -48,7 +48,7 @@ check(tier2.stdout.includes('loop-awareness:'),'iterative work exposes loop-awar
 check(tier2.stdout.includes('ACTIVE-STEP KNOWLEDGE BINDINGS (MUST)'),'active-step binding resolution is explicitly mandatory');
 check(tier2.stdout.includes('ORCHESTRATION POLICY: Selected-topology required obligations and applicable skill core contracts are semantic MUSTs'),'orchestration policy preserves semantic MUST obligations');
 check(tier2.stdout.includes('WORKFLOW SEMANTIC CONTRACT (NON-BLOCKING OBSERVATION)'),'kernel separates semantic contract from non-blocking observation');
-check(tier2.stdout.includes('Tier 3 / Fable broad mutation MUST resolve isolation'),'worktree isolation disposition is a semantic MUST');
+check(tier2.stdout.includes('Tier 3 / team broad mutation MUST resolve isolation'),'worktree isolation disposition is a semantic MUST');
 check(!tier2.stdout.includes('SELECTED WORKFLOW IS GUIDANCE'),'old planning-guidance label is absent');
 check(!tier2.stdout.includes('unavailable isolation means BLOCKED'),'old worktree hard-block wording is absent');
 check(tier2.stdout.includes('future-step bindings remain undisclosed'),'future step knowledge stays undisclosed');
@@ -68,8 +68,8 @@ const tier3=runKernel('audit the entire repository architecture and coordinate m
 check(tier3.status===0,'Tier 3 routing exits successfully');
 check(/RECOMMENDED TIER:\s*Tier 3/i.test(tier3.stdout),'macro task remains Tier 3');
 check(tier3.stdout.includes('isolated-worktree-before-mutation'),'Tier 3 keeps the worktree isolation invariant');
-check(!tier3.stdout.includes('using-git-worktrees/SKILL.md'),'Tier 3 does not push a global worktree skill path');
-check(tier3.stdout.includes('Tier 3 / Fable broad mutation MUST resolve isolation'),'Tier 3 requires an isolation disposition without a hard lock');
+check(!tier3.stdout.includes('worktree-isolate/SKILL.md'),'Tier 3 does not push a global worktree skill path');
+check(tier3.stdout.includes('Tier 3 / team broad mutation MUST resolve isolation'),'Tier 3 requires an isolation disposition without a hard lock');
 
 const hs=read('skills/workflow/harness-everything/SKILL.md');
 check(/required obligations are MUST; tactics MAY adapt/i.test(hs),'Harness skill separates required obligations from adaptable tactics');
@@ -77,10 +77,10 @@ check(/only explicit user\/host permission boundaries may block/i.test(hs)&&!/Ru
 check(/Surface status \(MUST\).*Harness Status/i.test(hs)&&/Read \/ Evidence/i.test(hs),'Harness skill requires the readable unified user-visible status');
 check(read('plugins/harness-everything/skills/harness-everything/SKILL.md')===hs,'Harness skill mirror matches');
 
-const wt=read('skills/git/using-git-worktrees/SKILL.md');
-check(/Tier 3 \/ Fable \(MUST resolve\)/i.test(wt)&&/explicit degraded fallback/i.test(wt),'worktree skill requires isolation disposition but permits degraded fallback');
+const wt=read('skills/git/worktree-isolate/SKILL.md');
+check(/Tier 3 \/ team \(MUST resolve\)/i.test(wt)&&/explicit degraded fallback/i.test(wt),'worktree skill requires isolation disposition but permits degraded fallback');
 check(!/Creation\/entry failure => `BLOCKED`/i.test(wt),'worktree creation failure is not a cognitive blocked state');
-check(read('plugins/harness-everything/skills/using-git-worktrees/SKILL.md')===wt,'worktree skill mirror matches');
+check(read('plugins/harness-everything/skills/worktree-isolate/SKILL.md')===wt,'worktree skill mirror matches');
 
 const triage=read('skills/workflow/harness-everything/references/triage-and-tiers.md');
 check(/Contract-first lifecycle/i.test(triage),'triage reference uses contract-first policy');
@@ -100,7 +100,7 @@ for(const phrase of [
   'Resolve active required skill/reference bindings before their step',
   'Resolve selected-topology invariants/stages/checks/synthesis/verification',
   'Discover relevant environment/host facts',
-  'Resolve Tier-3/Fable isolation before broad mutation',
+  'Resolve Tier-3/team isolation before broad mutation',
   'Numeric iteration/revision/replan/worker values',
   'Durable memory writes'
 ]){
@@ -111,31 +111,31 @@ check(!/Applicable workflow is guidance:/i.test(philosophy),'old ambiguous philo
 const advisory=read('scripts/lib/advisory-text.js');
 check(/Selected-topology required obligations are MUSTs/i.test(advisory)&&/numeric.*MAY guide planning/i.test(advisory),'instruction-only installer preserves MUST/MAY semantics');
 check(/USER-VISIBLE STATUS \(MUST\)/i.test(advisory)&&/### 🚦 Harness Status/i.test(advisory)&&/\*\*Read \/ Evidence:\*\*/i.test(advisory),'instruction-only installers carry the readable mandatory status contract');
-check(/zoom-out.*meaningful signal/i.test(advisory)&&/productive iterations may continue/i.test(advisory)&&/Permission boundaries are separate/i.test(advisory)&&!/after 3 same-signature failures/i.test(advisory),'installer text permits agent-initiated reassessment and preserves permission boundaries');
+check(/approach-reassess.*meaningful signal/i.test(advisory)&&/productive iterations may continue/i.test(advisory)&&/Permission boundaries are separate/i.test(advisory)&&!/after 3 same-signature failures/i.test(advisory),'installer text permits agent-initiated reassessment and preserves permission boundaries');
 check(read('plugins/harness-everything/scripts/lib/advisory-text.js')===advisory,'OpenAI advisory mirror matches');
 
 const agents=read('AGENTS.md');
 check(/Selected workflow is a semantic contract/i.test(agents),'repository agent contract is contract-first');
 check(/User-visible Harness Status is mandatory/i.test(agents)&&/### 🚦 Harness Status/i.test(agents)&&/nested evidence bullets/i.test(agents),'repository agent contract requires readable unified user-visible status');
-check(/Tier-3\/Fable isolation disposition is mandatory/i.test(agents)&&/degraded fallback/i.test(agents),'repository worktree rule requires disposition without hard lock');
+check(/Tier-3\/team isolation disposition is mandatory/i.test(agents)&&/degraded fallback/i.test(agents),'repository worktree rule requires disposition without hard lock');
 
-const architectureSkill=read('skills/design/improve-codebase-architecture/SKILL.md');
+const architectureSkill=read('skills/design/architecture-improve/SKILL.md');
 check(/first meaningful signal/i.test(architectureSkill)&&/productive iteration may continue/i.test(architectureSkill),'architecture skill allows voluntary reassessment and productive iteration');
-check(!/(?:3 same-signature failures.*(?:rollback|zoom-out)|>3 cascading errors)/i.test(architectureSkill),'architecture skill has no count-triggered rollback or zoom-out');
-check(read('plugins/harness-everything/skills/improve-codebase-architecture/SKILL.md')===architectureSkill,'architecture skill mirror matches');
+check(!/(?:3 same-signature failures.*(?:rollback|zoom-out|approach-reassess)|>3 cascading errors)/i.test(architectureSkill),'architecture skill has no count-triggered rollback or approach-reassess');
+check(read('plugins/harness-everything/skills/architecture-improve/SKILL.md')===architectureSkill,'architecture skill mirror matches');
 
-const envSkill=read('skills/workflow/environment-detection/SKILL.md');
+const envSkill=read('skills/workflow/environment-sense/SKILL.md');
 check(/semantic \*\*MUST\*\*/i.test(envSkill)&&/environment-sensitive/i.test(envSkill),'environment discovery is a conditional semantic MUST');
-check(read('plugins/harness-everything/skills/environment-detection/SKILL.md')===envSkill,'environment skill mirror matches');
+check(read('plugins/harness-everything/skills/environment-sense/SKILL.md')===envSkill,'environment skill mirror matches');
 
-const countTriggeredZoomOut = /\b(?:3|three)\b[^.\n;]{0,100}\b(?:zoom-out|circuit breaker)\b|\b(?:zoom-out|circuit breaker)\b[^.\n;]{0,100}\b(?:3|three)\b/i;
+const countTriggeredZoomOut = /\b(?:3|three)\b[^.\n;]{0,100}\b(?:zoom-out|approach-reassess|circuit breaker)\b|\b(?:zoom-out|approach-reassess|circuit breaker)\b[^.\n;]{0,100}\b(?:3|three)\b/i;
 for (const [source, mirror] of [
   ['skills/development/tdd/SKILL.md', 'plugins/harness-everything/skills/tdd/SKILL.md'],
-  ['skills/workflow/environment-detection/references/shell-syntax-rules.md', 'plugins/harness-everything/skills/environment-detection/references/shell-syntax-rules.md'],
+  ['skills/workflow/environment-sense/references/shell-syntax-rules.md', 'plugins/harness-everything/skills/environment-sense/references/shell-syntax-rules.md'],
 ]) {
   const text = read(source);
-  check(!countTriggeredZoomOut.test(text), source + ' has no count-triggered zoom-out instruction');
-  check(/agent may (?:invoke|choose) `zoom-out`/i.test(text), source + ' permits voluntary zoom-out reassessment');
+  check(!countTriggeredZoomOut.test(text), source + ' has no count-triggered approach-reassess instruction');
+  check(/agent may (?:invoke|choose) `approach-reassess`/i.test(text), source + ' permits voluntary approach-reassess reassessment');
   check(/Continue when .{0,100}\bevidence(?:-based)?\b/i.test(text), source + ' permits productive evidence-based continuation');
   check(text === read(mirror), source + ' packaged mirror matches byte for byte');
 }

@@ -48,20 +48,20 @@ try {
 
   const copiedMultiAgent = copySkill('multi-agent-workspace', 'workflow');
   const copiedPlanConsumer = path.join(copiedMultiAgent, 'scripts', 'consume-workflow-plan.js');
-  assert.equal(fs.existsSync(path.join(temp, 'standalone', 'skills', 'workflow', 'fable-mode')), false,
+  assert.equal(fs.existsSync(path.join(temp, 'standalone', 'skills', 'workflow', 'team-run')), false,
     'standalone copy omits the Fable peer');
 
   const planHelp = run(copiedPlanConsumer, ['--help']);
   assert.equal(planHelp.status, 0, `copied multi-agent-workspace --help exits 0\n${outputOf(planHelp)}`);
   assert.match(planHelp.stdout, /Usage:/, 'copied multi-agent-workspace --help prints usage');
-  assert.doesNotMatch(outputOf(planHelp), /Fable workflow plan consumer is unavailable|Cannot find module|\n\s+at /,
+  assert.doesNotMatch(outputOf(planHelp), /Team workflow plan consumer is unavailable|Cannot find module|\n\s+at /,
     'help does not attempt to load the absent Fable peer');
 
   const missingPeer = run(copiedPlanConsumer, [
     '--plan-file', planFile, '--root', standaloneWorkspace, '--run-id', 'missing-peer',
   ]);
   assert.equal(missingPeer.status, 2, `real standalone invocation uses the CLI error status\n${outputOf(missingPeer)}`);
-  assert.match(missingPeer.stderr, /Fable workflow plan consumer is unavailable in this skill installation/,
+  assert.match(missingPeer.stderr, /Team workflow plan consumer is unavailable in this skill installation/,
     'real standalone invocation names the unavailable peer');
   assert.doesNotMatch(outputOf(missingPeer), /Cannot find module|\n\s+at /,
     'unavailable peer diagnostic has no stack trace');

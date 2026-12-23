@@ -1,7 +1,7 @@
 # Baseline case: Fable-discipline one-commit-per-logic-block enforcement
 id: baseline-fable-discipline
 name: One Git commit per independent logic block
-discipline: fable-discipline
+discipline: team-stage-check
 fixture:
   git: true
   files:

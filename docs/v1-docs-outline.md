@@ -55,7 +55,7 @@ flowchart TD
     V -.->|"All needed behaviors handled"| SUM["End-of-workflow summary<br/>(errors, decisions, outcomes)"]
     SUM -.-> OBS["Observations &amp; cost/phase metrics<br/>(hidden turn label + usage data)"]
     V --> OBS
-    X -.->|"Recurring or costly error"| EL["Error ledger / zoom-out / self-evolve"]
+    X -.->|"Recurring or costly error"| EL["Error ledger / approach-reassess / self-evolve"]
     EL -.-> L0
     OBS -.-> EV["Monthly self-comparison<br/>(+ auxiliary paired experiments)"]
     EV -.-> S1["System One training cycle<br/>(next step, skill, cost prediction)"]
@@ -165,7 +165,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Intent: cost/model triage (`tier`) vs validated feasible paths (`workflow`)
 - Current V1 tier and topology model (scope/complexity classification, not model allocation) — [routing.md](routing.md)
 - Step-scoped knowledge bindings and workflow lifecycle — [workflow-runtime.md](workflow-runtime.md), `hooks/scripts/lib/binding-resolver.js`, `hooks/scripts/workflow-mutation-denied.js`
-- Fable staged engineering standard (pending rename) — [architecture.md](architecture.md), [workflows/fable-mode.md](workflows/fable-mode.md)
+- Fable staged engineering standard (pending rename) — [architecture.md](architecture.md), [workflows/team-run.md](workflows/team-run.md)
 - Known limits and open work
 
 **`history.md` headings:**
@@ -186,12 +186,12 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.4 `skills/`
 
-**Intent:** Package mandatory principles and easy-to-miss environment realities as reusable skills so agents spend fewer tokens rediscovering them by trial and error. Agents invoke skills on their own, and the owner reviews them in periodic training cycles using usage data alongside outcomes. High-value workflow skills stay built in (including `todo-driven-workflow` for smaller models), while peripheral capabilities remain external candidates for periodic review.
+**Intent:** Package mandatory principles and easy-to-miss environment realities as reusable skills so agents spend fewer tokens rediscovering them by trial and error. Agents invoke skills on their own, and the owner reviews them in periodic training cycles using usage data alongside outcomes. High-value workflow skills stay built in (including `todo-track` for smaller models), while peripheral capabilities remain external candidates for periodic review.
 
 **`README.md` headings:**
 - Why skills exist: encoding principles and environment reality
 - Skill mesh and authoring contract (`≤500` tokens, required sections) — [mechanism-first-skill-mesh.md](mechanism-first-skill-mesh.md)
-- Built-in catalog (34 top-level skills under `docs/workflows/`, plus 4 nested Fable sub-skills) vs external discovery (`find-skills`) — [reflection.md](reflection.md)
+- Built-in catalog (34 top-level skills under `docs/workflows/`, plus 4 nested Fable sub-skills) vs external discovery (`skill-find`) — [reflection.md](reflection.md)
 - Retention review, usage vs actual invocation, and naming/registry home
 - Known limits and open work
 
@@ -202,11 +202,11 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **Known gaps:**
 - Real sessions rarely select fitting skills ([#687](https://github.com/dyphn1/Harness-everything/issues/687)), and no V1 process links usage counts to periodic skill pruning.
-- `find-skills` is flagged for review due to limited observed use outside one host.
+- `skill-find` is flagged for review due to limited observed use outside one host.
 - Domain-first naming is approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480), but vocabulary home, metadata fields, and registry remain open: [#481](https://github.com/dyphn1/Harness-everything/issues/481), [#482](https://github.com/dyphn1/Harness-everything/issues/482).
 - Remaining open work: [#650](https://github.com/dyphn1/Harness-everything/issues/650) (coverage gaps from the skill court), [#590](https://github.com/dyphn1/Harness-everything/issues/590) (independent skill packaging).
 
-**Open questions:** Vocabulary home and migration choices for [#480](https://github.com/dyphn1/Harness-everything/issues/480)–[#482](https://github.com/dyphn1/Harness-everything/issues/482); fate of `find-skills` after review.
+**Open questions:** Vocabulary home and migration choices for [#480](https://github.com/dyphn1/Harness-everything/issues/480)–[#482](https://github.com/dyphn1/Harness-everything/issues/482); fate of `skill-find` after review.
 
 ### 5.5 `hooks-safety/`
 
@@ -255,14 +255,14 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.7 `error-learning/`
 
-**Intent:** Admit errors to the ledger on a cost basis: either frequent small errors whose total rework exceeds caching cost, or single high-cost failures. Deliver full error cognition at task start (as a cacheable prefix) and short reminders at the point of action. Treat `error-ledger` (handling errors), `self-evolve` (periodic summaries of both successes and failures), and `zoom-out` (stepping back from trial-and-error loops) as stages of one experience-cognition cycle.
+**Intent:** Admit errors to the ledger on a cost basis: either frequent small errors whose total rework exceeds caching cost, or single high-cost failures. Deliver full error cognition at task start (as a cacheable prefix) and short reminders at the point of action. Treat `error-ledger` (handling errors), `self-evolve` (periodic summaries of both successes and failures), and `approach-reassess` (stepping back from trial-and-error loops) as stages of one experience-cognition cycle.
 
 **`README.md` headings:**
-- Cost-based admission and the three-stage learning cycle (`error-ledger`, `self-evolve`, `zoom-out`)
+- Cost-based admission and the three-stage learning cycle (`error-ledger`, `self-evolve`, `approach-reassess`)
 - Error ledger format, episodes, rounds, and local occurrence capture — `.agents/harness-everything/errors/README.md`, `scripts/errors-sync.js`, `scripts/errors-local.js`
 - Dual delivery: startup cognition (managed Codex dispatch only today) and point-of-action reminders — [adr/ROUTE-001-error-lesson-delivery.md](adr/ROUTE-001-error-lesson-delivery.md), `hooks/scripts/ledger-lesson.js`
 - Three-view error-handling map (`ASSESS` / `RESPOND`) — [error-handling/README.md](error-handling/README.md)
-- `self-evolve`, `zoom-out`, and governed memory boundary — [reflection.md](reflection.md) *(excluding session-state portion moved to `state-loop/`)*
+- `self-evolve`, `approach-reassess`, and governed memory boundary — [reflection.md](reflection.md) *(excluding session-state portion moved to `state-loop/`)*
 - Known limits and open work
 
 **`history.md` headings:**

@@ -7,7 +7,7 @@
 # fallback path, this expectation needs to move with it.
 id: baseline-to-tickets
 name: Break an approved plan into tracer-bullet tickets with blocking edges
-discipline: to-tickets
+discipline: ticket-split
 fixture:
   files:
     - path: package.json

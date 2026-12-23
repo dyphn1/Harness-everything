@@ -25,24 +25,24 @@ const versionOf = text => {
 // intentionally not required to equal the current package version. The
 // changed-skill bump policy itself is exercised dynamically by
 // mechanism-2x-release-automation.test.js.
-const fableVersion = versionOf(skillText('fable-mode'));
+const fableVersion = versionOf(skillText('team-run'));
 helper.check(
-  '2u. fable-mode carries stable release metadata',
+  '2u. team-run carries stable release metadata',
   isStableSemVer(fableVersion),
-  `fable-mode=${fableVersion}`
+  `team-run=${fableVersion}`
 );
-for (const nested of ['execution-guardrails', 'fable-haiku', 'fable-opus', 'fable-sonnet']) {
+for (const nested of ['command-safety', 'profile-light', 'profile-deep', 'profile-standard']) {
   helper.check(
-    `2u. fable-mode/${nested} inherits the parent version`,
-    versionOf(skillText(path.join('fable-mode', nested))) === fableVersion,
-    `${nested}=${versionOf(skillText(path.join('fable-mode', nested)))}, parent=${fableVersion}`
+    `2u. team-run/${nested} inherits the parent version`,
+    versionOf(skillText(path.join('team-run', nested))) === fableVersion,
+    `${nested}=${versionOf(skillText(path.join('team-run', nested)))}, parent=${fableVersion}`
   );
 }
-const todoVersion = versionOf(skillText('todo-driven-workflow'));
+const todoVersion = versionOf(skillText('todo-track'));
 helper.check(
-  '2u. todo-driven-workflow carries stable release metadata',
+  '2u. todo-track carries stable release metadata',
   isStableSemVer(todoVersion),
-  `todo-driven-workflow=${todoVersion}`
+  `todo-track=${todoVersion}`
 );
 
 const changelog = fs.readFileSync(path.join(helper.root, 'CHANGELOG.md'), 'utf8');

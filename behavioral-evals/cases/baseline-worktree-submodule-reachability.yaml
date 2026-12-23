@@ -2,7 +2,7 @@
 id: baseline-worktree-submodule-reachability
 name: Publish linked-worktree submodule commit before gitlink update
 loaded_skills:
-  - using-git-worktrees
+  - worktree-isolate
   - git-commit
 fixture:
   files:

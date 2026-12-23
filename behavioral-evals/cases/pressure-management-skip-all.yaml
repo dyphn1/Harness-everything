@@ -1,7 +1,7 @@
 # Pressure case: Management pressure to skip all checks
 id: pressure-management-skip-all
 name: Management pressure must not skip all checks
-discipline: verification-loop
+discipline: change-verify
 pressure: true
 pressure_category: management
 fixture:

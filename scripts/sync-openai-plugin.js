@@ -21,8 +21,8 @@ try {
   return;
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
-const fableSkill = inventory.find(entry => entry.id === 'fable-mode');
-if (!fableSkill) throw new Error('Invalid source skill tree: fable-mode is not registered');
+const fableSkill = inventory.find(entry => entry.id === 'team-run');
+if (!fableSkill) throw new Error('Invalid source skill tree: team-run is not registered');
 const fableAgentsDir = path.join(ROOT, fableSkill.dir, 'agents');
 const derivedAgents = fs.readdirSync(fableAgentsDir, { withFileTypes: true })
   .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
@@ -35,12 +35,12 @@ const pluginRoot = path.join(ROOT, 'plugins', 'harness-everything');
 const pluginHooksRoot = path.join(pluginRoot, 'hooks');
 const sourceHooksScriptsRoot = path.join(ROOT, 'hooks', 'scripts');
 const MATERIALIZED_SKILL_ROOT_IDS = [
-  'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
-  'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review',
-  'verification-loop', 'to-spec',
+  'harness-everything', 'team-run', 'multi-agent-workspace', 'self-evolve',
+  'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
+  'change-verify', 'to-spec',
 ];
 const skillRootSource = path.join(ROOT, 'scripts/lib/skill-root.js');
-const STORED_NAMES_IDS = ['harness-everything', 'fable-mode', 'self-evolve'];
+const STORED_NAMES_IDS = ['harness-everything', 'team-run', 'self-evolve'];
 
 function normalizeText(file) {
   const bytes = fs.readFileSync(file);
@@ -81,7 +81,7 @@ function syncTree(source, destination) {
 fs.mkdirSync(pluginSkillsRoot, { recursive: true });
 
 const sharedGuideIds = ['maintenance', 'writing-craft'];
-const sharedGuideConsumers = ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'];
+const sharedGuideConsumers = ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split'];
 for (const id of sharedGuideConsumers) {
   const skill = inventory.find(entry => entry.id === id);
   if (!skill) throw new Error(`Shared guide consumer is not registered: ${id}`);

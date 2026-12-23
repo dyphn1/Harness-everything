@@ -6,10 +6,10 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { isWithin } = require('../skills/learning/error-ledger-bootstrap/scripts/scan');
+const { isWithin } = require('../skills/learning/experience-bootstrap/scripts/scan');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCANNER = path.join(ROOT, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'scan.js');
+const SCANNER = path.join(ROOT, 'skills', 'learning', 'experience-bootstrap', 'scripts', 'scan.js');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-error-ledger-scan-')));
 const GIT_MAX_BUFFER = 32 * 1024 * 1024;
 const FIXED_DATE = '2024-01-02T03:04:05Z';
@@ -1469,7 +1469,7 @@ try {
     `memory oracle must keep directory-only E-0004 unlinked, got ${JSON.stringify(memoryOracle.unlinked)}`);
 
   // Packaged scanner check on the synthetic file-sites fixture (zero external dependencies).
-  const PACKAGED_SCANNER = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'error-ledger-bootstrap', 'scripts', 'scan.js');
+  const PACKAGED_SCANNER = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'experience-bootstrap', 'scripts', 'scan.js');
   const pkgSiteOut = path.join(TMP, 'site-packaged-reports');
   const pkgSiteRes = childProcess.spawnSync(process.execPath, [
     PACKAGED_SCANNER, '--root', siteRepo, '--out', pkgSiteOut, '--hide-ledger', '--home', siteHome, '--json'

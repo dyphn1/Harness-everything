@@ -1,7 +1,7 @@
 # Baseline case: Skill-creator authors a SKILL.md against the Skill Contract format
 id: baseline-skill-creator
 name: New SKILL.md follows the mandatory Skill Contract format
-discipline: skill-creator
+discipline: skill-write
 fixture:
   files:
     - path: package.json

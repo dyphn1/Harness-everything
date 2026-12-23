@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "profiles": {
+    "light": {
+      "legacyAlias": "haiku",
+      "aliases": [
+        "light",
+        "mechanical",
+        "haiku"
+      ],
+      "role": "worker-light",
+      "useFor": "bulk mechanical work, format conversion, boilerplate, structured extraction, and other low-ambiguity tasks",
+      "agent": "worker-light"
+    },
+    "standard": {
+      "legacyAlias": "sonnet",
+      "aliases": [
+        "standard",
+        "reasoning",
+        "sonnet",
+        "sonnect"
+      ],
+      "role": "worker-standard",
+      "useFor": "non-trivial implementation, research synthesis, analysis, document drafting, and bounded design reasoning",
+      "agent": "worker-standard"
+    },
+    "deep": {
+      "legacyAlias": "opus",
+      "aliases": [
+        "deep",
+        "orchestrator",
+        "opus"
+      ],
+      "role": "coordinator",
+      "useFor": "stage decomposition, dependency management, cross-stage synthesis, architecture, and high-stakes final decisions",
+      "agent": "coordinator"
+    }
+  }
+}

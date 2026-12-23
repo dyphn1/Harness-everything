@@ -154,10 +154,10 @@ function createRuntimeFixture(name) {
     fs.cpSync(path.join(ROOT, directory), path.join(root, directory), { recursive: true });
   }
   fs.mkdirSync(path.join(root, 'skills'), { recursive: true });
-  for (const id of ['harness-everything', 'fable-mode', 'multi-agent-workspace']) {
+  for (const id of ['harness-everything', 'team-run', 'multi-agent-workspace']) {
     fs.cpSync(skillDirOf(id), path.join(root, 'skills', id), { recursive: true });
   }
-  for (const skill of ['git-commit', 'security-review', 'tdd', 'verification-loop']) {
+  for (const skill of ['git-commit', 'security-review', 'tdd', 'change-verify']) {
     fs.cpSync(skillDirOf(skill), path.join(root, 'skills', skill), { recursive: true });
   }
   const workspace = path.join(tempRoot, `${name}-workspace`);
@@ -200,8 +200,9 @@ function semanticRegistryError(result, registryFile) {
 
 function frozenObligationHash(file, workspace) {
   let normalized = JSON.stringify(frozenObligation(readJson(file), workspace), null, 2) + '\n';
-  // The baseline predates the workflow rename: with the old names put back, every other byte must match.
+  // The baseline predates the renames: with the old names put back, every other byte must match.
   for (const [now, next] of Object.entries(NAMES.workflows)) normalized = normalized.replaceAll(`"${next}"`, `"${now}"`);
+  normalized = normalized.replaceAll('change-verify', 'verification-loop');
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }
 
@@ -257,7 +258,7 @@ checkCase('registry defaults preserve the four existing types and leave doc-chan
   assert.deepStrictEqual(byId.get('review').forbiddenBindings, ['tdd']);
   assert.deepStrictEqual(byId.get('behavior-change').requiredBindings, ['tdd']);
   assert.deepStrictEqual(byId.get('behavior-change').optionalBindings, []);
-  assert.deepStrictEqual(byId.get('verification').requiredBindings, ['verification-loop']);
+  assert.deepStrictEqual(byId.get('verification').requiredBindings, ['change-verify']);
   assert.deepStrictEqual(byId.get('commit').requiredBindings, ['git-commit']);
   assert.deepStrictEqual(byId.get('doc-change').requiredBindings, []);
   assert.deepStrictEqual(byId.get('doc-change').optionalBindings, []);
@@ -406,12 +407,12 @@ const UNTYPED_REQUIREMENTS = [{ id: 'req-work', summary: 'Do the work', acceptan
 const TYPED_FABLE_REQUIREMENTS = [{ id: 'req-docs', stepType: 'doc-change', summary: 'Update the docs', acceptance: 'the contract text is clear', optionalBindings: ['tdd'] }];
 const FABLE_STAGES = [
   {
-    stageId: 'implement', goal: 'implement a bounded change', agent: 'fable-worker-sonnet', task: 'implement the change',
+    stageId: 'implement', goal: 'implement a bounded change', agent: 'worker-standard', task: 'implement the change',
     dependsOn: [], writeSet: ['src/change.js'], inputs: [], expectedOutputs: ['src/change.js'], requiredBindings: [], optionalBindings: [],
     checkCommand: 'node fixture-check.js', passCondition: 'exit 0',
   },
   {
-    stageId: 'verify', goal: 'verify the implementation', agent: 'fable-verifier', task: 'independently check the implementation',
+    stageId: 'verify', goal: 'verify the implementation', agent: 'reviewer', task: 'independently check the implementation',
     dependsOn: ['implement'], writeSet: [], inputs: ['src/change.js'], expectedOutputs: ['verification evidence'], requiredBindings: [], optionalBindings: [],
     checkCommand: 'node verifier-check.js', passCondition: 'exit 0',
   },
@@ -448,7 +449,7 @@ function plannedFableSession(fixture, sessionId, requirements, strategy) {
 }
 
 function createFableRun(fixture, sessionId) {
-  const { prepareRun } = require(path.join(fixture.root, 'skills/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+  const { prepareRun } = require(path.join(fixture.root, 'skills/team-run', 'scripts', 'workflow-plan-consumer.js'));
   fs.mkdirSync(path.join(fixture.workspace, 'tdd'), { recursive: true });
   fs.writeFileSync(path.join(fixture.workspace, 'tdd', 'SKILL.md'), '# TDD\n');
   const workflowId = `workflow-${sessionId}`;
@@ -460,13 +461,13 @@ function createFableRun(fixture, sessionId) {
     sessionId,
     workflowId,
     stages: [{
-      stageId: 'implement', goal: 'implement a bounded change', agent: 'fable-worker-sonnet', task: 'use declared guidance and verify',
+      stageId: 'implement', goal: 'implement a bounded change', agent: 'worker-standard', task: 'use declared guidance and verify',
       dependsOn: [], writeSet: ['src/change.js'], inputs: [], expectedOutputs: ['src/change.js'],
       requiredBindings: [{ id: 'tdd', path: 'tdd/SKILL.md' }], checkCommand: 'node fixture-check.js', passCondition: 'exit 0',
     }, {
-      stageId: 'verify', goal: 'verify the implementation', agent: 'fable-verifier', task: 'independently check the implementation',
+      stageId: 'verify', goal: 'verify the implementation', agent: 'reviewer', task: 'independently check the implementation',
       dependsOn: ['implement'], writeSet: [], inputs: ['src/change.js'], expectedOutputs: ['verification evidence'],
-      requiredBindings: [{ id: 'verification-loop', path: 'verification-loop/SKILL.md' }], checkCommand: 'node verifier-check.js', passCondition: 'exit 0',
+      requiredBindings: [{ id: 'change-verify', path: 'change-verify/SKILL.md' }], checkCommand: 'node verifier-check.js', passCondition: 'exit 0',
     }],
   });
   const sessionDir = getSessionDir(fixture.workspace, sessionId);
@@ -688,7 +689,7 @@ for (const registryFault of ['missing', 'malformed']) {
     for (const args of [
       ['start', '--session-id', retained.payload.session_id],
       ['step', '--session-id', running.payload.session_id, '--step-id', 'req-docs', '--disposition', 'pass', '--evidence', 'fixture step'],
-      ['binding', '--session-id', running.payload.session_id, '--step-id', 'req-docs', '--binding-id', 'verification-loop', '--disposition', 'not-needed', '--evidence', 'fixture binding'],
+      ['binding', '--session-id', running.payload.session_id, '--step-id', 'req-docs', '--binding-id', 'change-verify', '--disposition', 'not-needed', '--evidence', 'fixture binding'],
     ]) {
       const result = run(fixture.controller, args, fixture.workspace);
       assert.strictEqual(result.status, 2, `${args[0]} exited ${result.status}: ${result.stderr}`);

@@ -61,15 +61,15 @@ If the structured contract is missing or invalid, the kernel emits a degraded/un
 
 Tier 3 alone never implies a persistent workspace. Likewise, an `independent` label alone is insufficient for `team-parallel`: the write set must also be `read-only` or `disjoint`.
 
-The Phase 2 `solo-iterate` plan exposes **8 iterations** as advisory planning guidance, not a machine-enforced stop. The existing `loop-awareness` obligation covers stagnation; an agent may start a zoom-out at the first meaningful signal, and productive iteration may continue at any attempt.
+The Phase 2 `solo-iterate` plan exposes **8 iterations** as advisory planning guidance, not a machine-enforced stop. The existing `loop-awareness` obligation covers stagnation; an agent may start a approach-reassess at the first meaningful signal, and productive iteration may continue at any attempt.
 
 ## Explicit user choice and prohibitions
 
 The task-shape contract records:
 
 - an explicit requested strategy, when named;
-- an explicit Fable behavior-profile request; legacy aliases `haiku`/`sonnet`/`opus` are delegated to `fable-mode/scripts/model-selector.js`;
-- prohibitions such as no Fable, no subagents, no parallel execution, or no workspace.
+- an explicit team behavior-profile request; legacy aliases `haiku`/`sonnet`/`opus` are delegated to `team-run/scripts/model-selector.js`;
+- prohibitions such as no team, no subagents, no parallel execution, or no workspace.
 
 Explicit choices override derived topology. Contradictory choice + prohibition is visible as a blocked fallback rather than silently guessing which instruction to ignore.
 
@@ -82,7 +82,7 @@ Examples:
 - missing parallel calls or `concurrency: 1` serializes `team-parallel` to `team-staged` with a `reduced/serialized` fallback;
 - unavailable subagents may reduce staged execution to visible inline execution;
 - missing durable state for a required multi-agent workspace is `blocked`, not silently downgraded;
-- Fable profile choice is independent of runtime-model availability; host-specific model floors are advisory and recorded by Fable rather than blocking routing;
+- Team profile choice is independent of runtime-model availability; host-specific model floors are advisory and recorded by team rather than blocking routing;
 - a required `actionGate` with known unavailable hook capability is `blocked`.
 
 Fallbacks carry deterministic reason codes.
@@ -111,8 +111,8 @@ This does not choose a topology and does not itself enforce the gate. Phase 5 ow
 Examples:
 
 - `loop-awareness` and `objective-verification` are mandatory for `solo-iterate`, on top of the base `scope-lock` and `verify-before-claim`;
-- TDD and verification-loop bindings are declared on behavior-change and verification steps, respectively;
-- `stage-contracts` and `cold-verification` are mandatory for Fable topologies;
+- TDD and change-verify bindings are declared on behavior-change and verification steps, respectively;
+- `stage-contracts` and `cold-verification` are mandatory for team topologies;
 - domain skills and references are bound only to steps that need them;
 - `team-workspace` selects durable workspace behavior without globally loading a skill path.
 
@@ -127,18 +127,18 @@ The allowed step types are the entries of `hooks/scripts/lib/step-types.json`. T
 - `commit` — required bindings: `git-commit` — forbidden bindings: none
 - `doc-change` — required bindings: none — forbidden bindings: none
 - `review` — required bindings: none — forbidden bindings: `tdd`
-- `verification` — required bindings: `verification-loop` — forbidden bindings: none
+- `verification` — required bindings: `change-verify` — forbidden bindings: none
 <!-- step-types:end -->
 
 `doc-change` is declared-only: a plan author chooses it explicitly, and router classification, keyword routing and System One never infer or insert it. It has no default bindings, and an explicitly declared `tdd` binding stays legal. Mixed documentation and code work is written as ordered `doc-change` and `behavior-change` steps, and one shared verification step may verify both.
 
-Old runtimes reject a persisted non-Fable `doc-change` plan visibly at the controller and Stop boundaries (`planning:steps-invalid`). The old retained router does not show that rejection: it shows no active step. Persisted bytes are not renamed or reset. Inert Fable planning metadata is not rejected by old runtimes, because step bindings are disabled there.
+Old runtimes reject a persisted non-team `doc-change` plan visibly at the controller and Stop boundaries (`planning:steps-invalid`). The old retained router does not show that rejection: it shows no active step. Persisted bytes are not renamed or reset. Inert team planning metadata is not rejected by old runtimes, because step bindings are disabled there.
 
 Registry revisions: binding defaults and required/forbidden binding policy are materialized when a plan is recorded and are not reapplied on ordinary load. Existing typed plans must still reference currently registered step types; removing a type can invalidate a plan rather than migrate or waive its stored bindings. A policy fingerprint or migration path is future work and is not implemented today.
 
 ## Binding and disclosure rule
 
-Each ordered requirement or Fable stage may declare `requiredBindings` and `optionalBindings` by stable id and concrete repository-relative path. Only the active requirement or dependency-ready stage exposes its paths. Required bindings must resolve before that step/stage passes; unknown required bindings remain visible and unresolved. Future-step paths and keyword-matched documents are never preloaded.
+Each ordered requirement or team stage may declare `requiredBindings` and `optionalBindings` by stable id and concrete repository-relative path. Only the active requirement or dependency-ready stage exposes its paths. Required bindings must resolve before that step/stage passes; unknown required bindings remain visible and unresolved. Future-step paths and keyword-matched documents are never preloaded.
 
 For single-agent steps, `workflow-disposition.js start`, `binding`, and `step` return command templates for resolving the current binding and passing the active step. Retained workflow reminders print the same commands. Record the binding evidence before the step disposition; the next step and its paths are disclosed only after the current step passes.
 

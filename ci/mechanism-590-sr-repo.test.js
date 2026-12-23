@@ -40,7 +40,7 @@ function assertLocalGuideLinks(skillRoot) {
 }
 
 try {
-  assertLocalGuideLinks(path.join(ROOT, 'skills/documentation/repo-docs'));
+  assertLocalGuideLinks(path.join(ROOT, 'skills/documentation/repo-docs-write'));
 
   const fixtureRoot = path.join(TEMP, 'repo');
   copyRepo(fixtureRoot);
@@ -50,17 +50,17 @@ try {
   });
   assert.equal(sync.status, 0, `${sync.stdout}\n${sync.stderr}`);
 
-  const canonical = path.join(fixtureRoot, 'skills/documentation/repo-docs');
-  const flat = path.join(fixtureRoot, 'plugins/harness-everything/skills/repo-docs');
+  const canonical = path.join(fixtureRoot, 'skills/documentation/repo-docs-write');
+  const flat = path.join(fixtureRoot, 'plugins/harness-everything/skills/repo-docs-write');
   assert.deepEqual(fs.readFileSync(path.join(canonical, GUIDE)), fs.readFileSync(path.join(flat, GUIDE)),
-    'flat repo-docs guide must match canonical source');
+    'flat repo-docs-write guide must match canonical source');
   assertLocalGuideLinks(canonical);
   assertLocalGuideLinks(flat);
 
   const copiedAlone = path.join(TEMP, 'repo-docs-copied-alone');
   fs.cpSync(canonical, copiedAlone, { recursive: true });
   assertLocalGuideLinks(copiedAlone);
-  console.log('PASS: repo-docs shared-guide links resolve in canonical, flat, and copied-alone layouts');
+  console.log('PASS: repo-docs-write shared-guide links resolve in canonical, flat, and copied-alone layouts');
 } finally {
   fs.rmSync(TEMP, { recursive: true, force: true });
 }

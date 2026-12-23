@@ -131,14 +131,14 @@ test('skillDir distinguishes absent from present but invalid entry', () => {
 
 test('real source inventory matches the approved skill family map', () => {
   const expected = {
-    workflow: ['environment-detection', 'fable-discipline', 'fable-mode', 'harness-everything', 'implement-plan', 'install-cognitive-os', 'multi-agent-workspace', 'todo-driven-workflow'],
-    documentation: ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'],
-    development: ['diagnose', 'ideate', 'tdd'],
-    design: ['grill-me', 'improve-codebase-architecture', 'skill-style'],
-    verification: ['browser-qa', 'code-review', 'eval-harness', 'receive-review', 'security-review', 'verification-loop', 'verify-before-claim'],
-    git: ['finish-branch', 'git-commit', 'rewrite-commits', 'using-git-worktrees'],
-    learning: ['error-ledger-bootstrap', 'self-evolve', 'zoom-out'],
-    'skill-authoring': ['find-skills', 'skill-creator'],
+    workflow: ['environment-sense', 'team-stage-check', 'team-run', 'harness-everything', 'plan-implement', 'cognition-apply', 'multi-agent-workspace', 'todo-track'],
+    documentation: ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split'],
+    development: ['failure-diagnose', 'idea-explore', 'tdd'],
+    design: ['plan-challenge', 'architecture-improve', 'skill-style-apply'],
+    verification: ['browser-qa', 'code-review', 'agent-evaluate', 'review-resolve', 'security-review', 'change-verify', 'claim-verify'],
+    git: ['branch-finish', 'git-commit', 'commit-rewrite', 'worktree-isolate'],
+    learning: ['experience-bootstrap', 'self-evolve', 'approach-reassess'],
+    'skill-authoring': ['skill-find', 'skill-write'],
   };
   const expectedInventory = Object.entries(expected).flatMap(([family, ids]) => ids.map(id => ({ id, family, dir: `skills/${family}/${id}` })))
     .sort((a, b) => a.id.localeCompare(b.id));

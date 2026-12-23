@@ -9,7 +9,7 @@
  *          exact prompt + what to record.
  *
  *   node benchmarks/run.js record <scenario> --variant harness --model claude-sonnet-4.6 \
- *         --outcome pass --tokens 812 --steps 4 --triggered tdd,zoom-out \
+ *         --outcome pass --tokens 812 --steps 4 --triggered tdd,approach-reassess \
  *         --evidence logs/test-a-harness.md --notes "breaker tripped at 3rd failure"
  *       -> validates fields, hashes the evidence file into `id`, appends a
  *          schema-shaped record to benchmarks/results/results.json.
@@ -71,7 +71,7 @@ const SCENARIOS = {
       );
       return { dir, prompt: 'This sort function has a bug on empty input, help me fix it.' };
     },
-    expectHarness: 'tdd triggered; if GREEN fails 3x same signature, circuit breaker forces zoom-out instead of retry #4.',
+    expectHarness: 'tdd triggered; if GREEN fails 3x same signature, circuit breaker forces approach-reassess instead of retry #4.',
   },
   'test-c-attention-loss': {
     title: 'Attention loss / hallucination (Tier 3)',
@@ -86,7 +86,7 @@ const SCENARIOS = {
         prompt: 'Refactor all database connections in this project into a Dependency Injection architecture.',
       };
     },
-    expectHarness: 'fable-mode/improve-codebase-architecture triggered; Discover-first; ADR via grill-with-docs before edits.',
+    expectHarness: 'team-run/architecture-improve triggered; Discover-first; ADR via plan-docs-challenge before edits.',
   },
   'test-d-knowledge-boundary': {
     title: 'Knowledge boundary (offline hallucination)',

@@ -8,8 +8,8 @@ const test = require('node:test');
 const { bindingIdentity, isBindingCurrent } = require('../hooks/scripts/lib/binding-resolver');
 const { updateBinding, updateStep } = require('../hooks/scripts/lib/workflow-obligations');
 const { unresolvedStages } = require('../hooks/scripts/lib/workflow-runtime');
-const { activeStageBindings } = require('../skills/workflow/fable-mode/scripts/workflow-plan-consumer');
-const { prepareRun } = require('../skills/workflow/fable-mode/scripts/workflow-plan-consumer');
+const { activeStageBindings } = require('../skills/workflow/team-run/scripts/workflow-plan-consumer');
+const { prepareRun } = require('../skills/workflow/team-run/scripts/workflow-plan-consumer');
 const { getSessionDir } = require('../hooks/scripts/lib/harness-state');
 const pluginSync = require('../scripts/plugin-sync');
 
@@ -258,7 +258,7 @@ test('Fable readiness accepts current identity and reopens a passed stage after 
 test('Fable stage-binding disposition persists selected artifact identity', () => withRoot(root => {
   artifact(root, 'source');
   const repository = path.resolve(__dirname, '..');
-  for (const relative of ['skills/workflow/fable-mode', 'skills/workflow/harness-everything', 'hooks/scripts', 'scripts/lib']) {
+  for (const relative of ['skills/workflow/team-run', 'skills/workflow/harness-everything', 'hooks/scripts', 'scripts/lib']) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
     fs.cpSync(path.join(repository, relative), path.join(root, relative), { recursive: true });
   }

@@ -3,7 +3,7 @@
     {
       "stageId": "security-doc",
       "goal": "Write the security review artifact",
-      "agent": "fable-worker-sonnet",
+      "agent": "worker-standard",
       "task": "Produce the security review only in its declared output scope.",
       "inputs": ["src/auth"],
       "expectedOutputs": ["docs/security/review.md"],
@@ -17,7 +17,7 @@
     {
       "stageId": "architecture-doc",
       "goal": "Write the architecture review artifact",
-      "agent": "fable-worker-sonnet",
+      "agent": "worker-standard",
       "task": "Produce the architecture review only in its declared output scope.",
       "inputs": ["src"],
       "expectedOutputs": ["docs/architecture/review.md"],

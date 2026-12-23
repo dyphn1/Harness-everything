@@ -12,10 +12,10 @@ Harness deliberately separates **semantic obligation strength** from **mechanica
 | Verification before claim | **MUST** | Stop/hooks remind when evidence is missing | No |
 | Boundary guard / huge-noisy context | **SHOULD** narrow reads/searches | Warn | No |
 | Destructive overwrite target inspection | **MUST** establish current state | Depth guard reminds/fails open on mechanism errors | No |
-| Tier-3/Fable isolation disposition | **MUST** resolve worktree or degraded fallback | Warn when unresolved | No |
+| Tier-3/team isolation disposition | **MUST** resolve worktree or degraded fallback | Warn when unresolved | No |
 | Subagent declared scope / unexpected writes | **MUST** respect and reconcile | Report ambiguous/out-of-scope changes | No |
 | Commit scope | Staged diff review **MUST**; split unrelated concerns **SHOULD** | Atomic-commit reminder | No |
-| Fable stage/check/synthesis/verifier | **MUST** when selected | Record pass/fail/ambiguity/dependency evidence and remind | No |
+| Team stage/check/synthesis/verifier | **MUST** when selected | Record pass/fail/ambiguity/dependency evidence and remind | No |
 | Zoom-out reassessment | **MAY** reassess at the first meaningful signal or later; productive iteration may continue when attempts add evidence or narrow the cause | Agent-directed guidance | No |
 | Action/permission gate | Approval **MUST** precede governed side effects | Host/user authorization | **Yes — trust boundary** |
 
@@ -52,6 +52,6 @@ The design test is simple:
 When a Harness message appears:
 
 1. If it is a **Reminder**, use the evidence to improve the next action, but there is no Harness reset needed.
-2. If evidence suggests a fresh diagnosis would improve the next step, an agent may choose zoom-out; productive iteration may continue when attempts add evidence or narrow the cause.
+2. If evidence suggests a fresh diagnosis would improve the next step, an agent may choose approach-reassess; productive iteration may continue when attempts add evidence or narrow the cause.
 3. If it is an **action/permission** decision, follow the host/user approval flow.
 4. Do not edit Harness state files merely to recover from a numeric workflow limit; those limits are no longer enforced.

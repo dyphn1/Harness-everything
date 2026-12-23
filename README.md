@@ -14,7 +14,7 @@
 
 **Harness Everything** is an **AI Agent Harness** — a lightweight, local **Behavior and Orchestration Runtime** (npm package: `harness-everything`, CLI: `harness`) that wraps around AI coding agent sessions. It provides lifecycle hooks, invariant-first routing, scope boundaries, and objective verification contracts to keep agents out of blind retry loops and context bloat without forcing a rigid workflow.
 
-Harness follows a **minimal rails, maximum freedom** design: semantic workflow obligations (`MUST` / `SHOULD` / `MAY`) are explicit, while runtime observation stays lightweight and mostly fail-open. The former Rule-of-3 counter, forced reflection, and OpenCode hard-lock path were retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394) in favor of agent-initiated zoom-out and explicit permission boundaries.
+Harness follows a **minimal rails, maximum freedom** design: semantic workflow obligations (`MUST` / `SHOULD` / `MAY`) are explicit, while runtime observation stays lightweight and mostly fail-open. The former Rule-of-3 counter, forced reflection, and OpenCode hard-lock path were retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394) in favor of agent-initiated approach-reassess and explicit permission boundaries.
 
 > **Product identity vs. "Skills-only":** Harness Everything is a full behavior and orchestration runtime combining skills, hooks, plugins, and routing. The term **"Skills-only"** refers strictly to the public OpenAI submission artifact built from `plugins/harness-everything/skills/`, which excludes local `.codex-plugin` lifecycle hooks.
 
@@ -91,7 +91,7 @@ npx.cmd github:dyphn1/Harness-everything uninstall --global
 Harness separates **what** obligations must hold from **how** the agent implements them:
 
 - **Kernel & Tier Routing ([docs/routing.md](docs/routing.md)):** Classifies task scope into Tiers 1–3, injects baseline `MUST` invariants, and composes ordered requirement steps. Active-step skill/reference bindings are disclosed only when needed and must resolve before the step passes.
-- **Workflow Runtime & Status Contract ([docs/workflow-runtime.md](docs/workflow-runtime.md)):** Enforces objective evidence before completion claims, worktree isolation disposition before Tier-3/Fable broad mutations, and a scannable `### 🚦 Harness Status` block (`Current`, `Read / Evidence`, `Next`, optional `Risk / Blocked`).
+- **Workflow Runtime & Status Contract ([docs/workflow-runtime.md](docs/workflow-runtime.md)):** Enforces objective evidence before completion claims, worktree isolation disposition before Tier-3/team broad mutations, and a scannable `### 🚦 Harness Status` block (`Current`, `Read / Evidence`, `Next`, optional `Risk / Blocked`).
 - **Hooks, Action Gate & Scope Guard ([docs/architecture.md](docs/architecture.md)):** On hook-capable hosts, pre/post-tool and stop handlers observe state, guard dangerous actions via [docs/enforcement-locks.md](docs/enforcement-locks.md), and diff `git status` across subagent bursts.
 - **Session Memory & Self-Evolve ([docs/reflection.md](docs/reflection.md)):** Stateful integrations log WAL session state and promote validated root-cause lessons into workspace rules or dynamic skills.
 - **Experimental System One Routing ([docs/system-one-routing.md](docs/system-one-routing.md)):** Off by default (`HARNESS_SYSTEM_ONE_MODE=off`); kept experimental until a Harness-trained checkpoint passes Phase 4 gates.

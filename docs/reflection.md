@@ -33,7 +33,7 @@ When a complex issue — such as an environment-specific bug, unique framework q
 2. **Rule Generation:** abstract the lesson into a concise rule when a simple local reminder is enough.
 3. **Memory vs. Dynamic Skill Judgment:** decide whether the insight is a simple localized tip or a reusable multi-step procedure. Packaging every lesson as a skill would create unnecessary context and maintenance cost.
    * **Simple Rule (default path):** persist to authorized local workspace rules via `persist-memory.js`.
-   * **Dynamic Skill (exception path):** create a standalone `SKILL.md` that satisfies `skill-creator`'s Dynamic Skill Generation Contract and register it through the supported manifest workflow so routing can surface it later.
+   * **Dynamic Skill (exception path):** create a standalone `SKILL.md` that satisfies `skill-write`'s Dynamic Skill Generation Contract and register it through the supported manifest workflow so routing can surface it later.
 4. **Validation Before Persistence:** persistence is allowed only after the relevant validation/self-regression checks establish that the artifact is structurally valid and does not break the repository contract.
 
 `self-evolve` is not assumed to auto-trigger on every completed task. It is a reusable persistence workflow the agent selects when a lesson is both verified and worth keeping.
@@ -42,16 +42,16 @@ When a complex issue — such as an environment-specific bug, unique framework q
 
 ## External Skills: A Deliberately Different Loop for Third-Party Content
 
-`self-evolve`-generated skills are workspace-authored content whose lifecycle Harness can validate and manage. `find-skills` solves a different problem: discovering third-party skills that may change independently of this repository.
+`self-evolve`-generated skills are workspace-authored content whose lifecycle Harness can validate and manage. `skill-find` solves a different problem: discovering third-party skills that may change independently of this repository.
 
 Treating those two sources as the same trust tier would create silent drift. A fetched external skill can change upstream, be updated/removed outside Harness, or have metadata that no longer matches a cached copy.
 
-For that reason, `find-skills` prefers live/ephemeral discovery rather than silently converting borrowed content into durable Harness memory. `find-skills/scripts/use-skill.js` wraps the external fetch/apply path behind a content-addressed temporary cache, avoiding repository or manifest pollution for one-off use. Permanent installation remains an explicit user choice rather than the default persistence path.
+For that reason, `skill-find` prefers live/ephemeral discovery rather than silently converting borrowed content into durable Harness memory. `skill-find/scripts/use-skill.js` wraps the external fetch/apply path behind a content-addressed temporary cache, avoiding repository or manifest pollution for one-off use. Permanent installation remains an explicit user choice rather than the default persistence path.
 
 This separation keeps two questions distinct:
 
 - **What did this workspace learn and intentionally persist?** → `self-evolve` / generated rules or skills.
-- **What external expertise can this task borrow right now?** → `find-skills` / third-party discovery.
+- **What external expertise can this task borrow right now?** → `skill-find` / third-party discovery.
 
 ---
 

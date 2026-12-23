@@ -114,7 +114,7 @@ const MUTATIONS = {
     )],
   },
   'submodule-reachability': {
-    target: sourceSkillTarget('using-git-worktrees', 'scripts', 'submodule-reachability.js'),
+    target: sourceSkillTarget('worktree-isolate', 'scripts', 'submodule-reachability.js'),
     replacements: [replacement(
       '    const externallyReachable = !linkedWorktree || reachableFromRemote || presentInPrimary;',
       '    const externallyReachable = true; // mutation: accept isolated worktree-only commits'

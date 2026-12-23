@@ -11,7 +11,7 @@ The runtime follows **minimal rails, maximum freedom**:
 - selected-topology required obligations and applicable skill core contracts are semantic **MUSTs**;
 - the agent **MUST** verify before claiming completion and use the single user-visible Harness Status at required phase boundaries for non-trivial work;
 - verification hooks may only remind when evidence is missing, but the semantic verification obligation remains **MUST**;
-- Tier-3/Fable broad mutation **MUST** resolve isolation disposition: verified linked worktree or explicit degraded fallback;
+- Tier-3/team broad mutation **MUST** resolve isolation disposition: verified linked worktree or explicit degraded fallback;
 - iteration, revision, replan, and worker counts are **MAY** planning hints only.
 
 Those cognitive workflow conditions **MUST NOT** trap a session or require a reset command.
@@ -50,7 +50,7 @@ flowchart TD
   Observe --> Remind["Emit reminders when evidence is weak"]
   Remind --> Complete["Complete when required obligations resolve"]
   Observe --> Signal["Evidence conflicts with an assumption or leaves the next check unclear"]
-  Signal --> Reassess["Agent may choose zoom-out at the first meaningful signal"]
+  Signal --> Reassess["Agent may choose approach-reassess at the first meaningful signal"]
   Observe --> Productive["Attempts add evidence or narrow the cause"]
   Productive --> Continue["Productive iteration may continue with a justified next check"]
 ```
@@ -82,19 +82,19 @@ Direct edits can still update `lastMutationAt`. Shell outcomes can update handof
 
 ## Completion
 
-`workflow-stop-gate.js` and `stop-gate.js` are reminder surfaces. When verification or Fable stage evidence is incomplete they report the missing evidence and return success to the host.
+`workflow-stop-gate.js` and `stop-gate.js` are reminder surfaces. When verification or team stage evidence is incomplete they report the missing evidence and return success to the host.
 
 A workflow may retain `blocked` as a descriptive status recorded by the controller or legacy state, but workflow hooks do not use that value as a persistent execution lock.
 
-## Fable and worktrees
+## Team and worktrees
 
 Any present `requiredBindings` or `optionalBindings` declaration MUST be an array. Omitted declarations and empty arrays are supported; `null`, objects, strings, booleans, and numbers are rejected before a requirement plan changes workflow state, including fragments without `stepType`.
 
-When a Fable topology is selected, its stage graphs, dependencies, write sets, objective checks, synthesis barrier, and required verifier are semantic **MUSTs**. `maxWorkers` remains a **MAY** planning hint and no longer chunks ready stages as a hard concurrency cap.
+When a team topology is selected, its stage graphs, dependencies, write sets, objective checks, synthesis barrier, and required verifier are semantic **MUSTs**. `maxWorkers` remains a **MAY** planning hint and no longer chunks ready stages as a hard concurrency cap.
 
-Requirement steps and Fable stages may declare required/optional skill or reference bindings. Runtime output exposes only the active single-agent step or dependency-ready Fable stages. A successful Fable check with unresolved bindings records `binding-unresolved`; after dispositions resolve, the exact check must be rerun before the stage passes. Unknown/unavailable bindings remain visible, while full-workflow hooks and Stop remain fail-open reminders. The explicitly selected Codex compact profile defers full composition for eligible bounded tasks and can request one host continuation for missing objective verification (§ Codex CLI compact profile in [routing](routing.md#codex-cli-compact-profile)). A binding disposition is auditable agent evidence, not proof that a host actually loaded or followed the referenced document.
+Requirement steps and team stages may declare required/optional skill or reference bindings. Runtime output exposes only the active single-agent step or dependency-ready team stages. A successful team check with unresolved bindings records `binding-unresolved`; after dispositions resolve, the exact check must be rerun before the stage passes. Unknown/unavailable bindings remain visible, while full-workflow hooks and Stop remain fail-open reminders. The explicitly selected Codex compact profile defers full composition for eligible bounded tasks and can request one host continuation for missing objective verification (§ Codex CLI compact profile in [routing](routing.md#codex-cli-compact-profile)). A binding disposition is auditable agent evidence, not proof that a host actually loaded or followed the referenced document.
 
-Evidence selection never rewrites acceptance or binding strength. For behavior-change, keep `tdd` required; for verification, keep `verification-loop` required. Put authoritative acceptance in existing requirement text or a stage `passCondition`, and put the correlated check evidence in the existing evidence/check record. If no full scored report is required, record `Full scored report — N/A because …` there; this applies only to the report and cannot turn a required binding or acceptance check into `not-needed`. Evidence demonstrates acceptance, while templates and tactics remain flexible.
+Evidence selection never rewrites acceptance or binding strength. For behavior-change, keep `tdd` required; for verification, keep `change-verify` required. Put authoritative acceptance in existing requirement text or a stage `passCondition`, and put the correlated check evidence in the existing evidence/check record. If no full scored report is required, record `Full scored report — N/A because …` there; this applies only to the report and cannot turn a required binding or acceptance check into `not-needed`. Evidence demonstrates acceptance, while templates and tactics remain flexible.
 
 ### Adaptable example: documentation without behavior
 
@@ -102,7 +102,7 @@ Use the doc-change path when the requested outcome is a clearer contract and doe
 
 For a document control, remove a required reference or section from the candidate: a failed reference/section check remains a failure even if prose review is favorable. Restore the item and rerun the same check; record both outcomes against that criterion. If the requested wording exposes a newly testable behavior, split that requirement onto a behavior-change step, keep `tdd` required there, and establish behavior-specific RED, GREEN, and relevant regression evidence. These controls are illustrative; select checks from the actual source requirements and record only checks that ran. State the verified scope and residual limits, since a finite suite or a complete applicable-evidence score does not prove every possible behavior.
 
-For Tier-3/Fable broad mutation, isolation disposition is a semantic **MUST**: use/reuse a verified linked worktree, or record an explicit degraded fallback when isolation is unavailable or the user explicitly chooses to stay in place. Missing isolation is surfaced prominently, but Harness-owned cognitive workflow hooks do not turn it into a self-deadlocking runtime state.
+For Tier-3/team broad mutation, isolation disposition is a semantic **MUST**: use/reuse a verified linked worktree, or record an explicit degraded fallback when isolation is unavailable or the user explicitly chooses to stay in place. Missing isolation is surfaced prominently, but Harness-owned cognitive workflow hooks do not turn it into a self-deadlocking runtime state.
 
 ## Legacy state
 

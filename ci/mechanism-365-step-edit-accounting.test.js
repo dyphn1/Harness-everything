@@ -207,13 +207,13 @@ function nonStepEscapeControl(context, runtimeRoot, packaged) {
   const sessionDir = getSessionDir(context.repo, sessionId, payload);
   fs.writeFileSync(path.join(sessionDir, 'workflow-stages.json'), JSON.stringify([
     {
-      stageId: 'implement', goal: 'implement a bounded fixture change', agent: 'fable-worker-sonnet',
+      stageId: 'implement', goal: 'implement a bounded fixture change', agent: 'worker-standard',
       task: 'prepare the run artifact control', dependsOn: [], writeSet: ['generated.js'], inputs: [],
       expectedOutputs: ['generated.js'], requiredBindings: [], optionalBindings: [],
       checkCommand: 'node fixture-check.js', passCondition: 'exit 0',
     },
     {
-      stageId: 'verify', goal: 'verify the fixture change', agent: 'fable-verifier',
+      stageId: 'verify', goal: 'verify the fixture change', agent: 'reviewer',
       task: 'independently verify the fixture', dependsOn: ['implement'], writeSet: [],
       inputs: ['generated.js'], expectedOutputs: ['verification evidence'], requiredBindings: [],
       optionalBindings: [], checkCommand: 'node verifier-check.js', passCondition: 'exit 0',
@@ -222,8 +222,8 @@ function nonStepEscapeControl(context, runtimeRoot, packaged) {
   mustRun(process.execPath, [context.controller, 'start', '--session-id', sessionId], context.repo, context.env);
 
   const consumerPath = path.join(runtimeRoot, packaged
-    ? 'skills/fable-mode/scripts/workflow-plan-consumer.js'
-    : 'skills/workflow/fable-mode/scripts/workflow-plan-consumer.js');
+    ? 'skills/team-run/scripts/workflow-plan-consumer.js'
+    : 'skills/workflow/team-run/scripts/workflow-plan-consumer.js');
   const consumer = require(consumerPath);
   const workflow = JSON.parse(fs.readFileSync(path.join(sessionDir, 'workflow-run.json'), 'utf8'));
   const runRoot = path.join(consumer.getWorkspaceStateRoot(context.repo), 'fable-runs', workflow.runId);

@@ -7,7 +7,7 @@ const test = require('node:test');
 const { skillPath } = require('./lib/skill-paths');
 const { resolveBinding } = require('../hooks/scripts/lib/binding-resolver');
 const { refreshLoadedBindings, updateStep } = require('../hooks/scripts/lib/workflow-obligations');
-const { activeStageBindings } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
+const { activeStageBindings } = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 
 const testOwnedRoots = new Set();
 
@@ -238,7 +238,7 @@ test('old loaded Fable evidence cannot activate a passed stage or its dependent'
     }));
     fs.writeFileSync(path.join(runRoot, 'contracts', 'verify.json'), JSON.stringify({
       runId: 'run-1', stageId: 'verify', status: 'planned', dependsOn: ['implement'],
-      requiredBindings: [{ id: 'verification-loop', required: true, status: 'pending', availability: 'missing' }], optionalBindings: [],
+      requiredBindings: [{ id: 'change-verify', required: true, status: 'pending', availability: 'missing' }], optionalBindings: [],
     }));
     withSeededArtifact(root, 'source', () => {
       const active = activeStageBindings(runRoot);
@@ -256,7 +256,7 @@ test('the flat Fable public consumer resolves an active required Core binding', 
     const packageRoot = path.join(root, 'package');
     fs.cpSync(path.resolve(__dirname, '../plugins/harness-everything'), packageRoot, { recursive: true });
     assert.ok(fs.existsSync(path.join(packageRoot, '.codex-plugin/plugin.json')), 'flat fixture must carry its package marker');
-    for (const skill of ['fable-mode', 'harness-everything', 'tdd']) {
+    for (const skill of ['team-run', 'harness-everything', 'tdd']) {
       assert.ok(fs.existsSync(path.join(packageRoot, 'skills', skill, 'SKILL.md')), `flat fixture must own ${skill}/SKILL.md`);
     }
     const previous = process.env.PLUGIN_ROOT;
@@ -264,12 +264,12 @@ test('the flat Fable public consumer resolves an active required Core binding', 
     process.env.PLUGIN_ROOT = packageRoot;
     process.env.HARNESS_STATE_HOME = path.join(root, 'state');
     try {
-      const consumer = require(path.join(packageRoot, 'skills/fable-mode/scripts/workflow-plan-consumer.js'));
+      const consumer = require(path.join(packageRoot, 'skills/team-run/scripts/workflow-plan-consumer.js'));
       const run = consumer.prepareRun({
         routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
         workspaceRoot: root, runId: 'flat-fable-run',
         stages: [{
-          stageId: 'implement', goal: 'implement', agent: 'fable-worker-sonnet', task: 'use TDD',
+          stageId: 'implement', goal: 'implement', agent: 'worker-standard', task: 'use TDD',
           dependsOn: [], writeSet: [], requiredBindings: [{ id: 'tdd', path: 'tdd/SKILL.md' }],
           checkCommand: 'node check.js', passCondition: 'exit 0',
         }],

@@ -1,0 +1,16 @@
+id: positive-fable-opus-004
+name: Explicit Opus mode routes macro orchestration
+description: "Stage large tasks through plans, named agents, failable checks, skeptical review; team-run (fable) on deep|standard|light selects a behavior profile, not a runtime model."
+tags:
+  - positive-trigger
+  - profile-deep
+inputs:
+  prompt: "Fable on opus: orchestrate the cross-service migration, delegate artifacts to named workers, and cold-verify the final architecture decision."
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: routes-opus
+    config:
+      contains:
+        - "opus"

@@ -41,25 +41,18 @@ for (const [layout, family] of [['source', 'learning/'], ['flat', '']]) {
   });
 }
 
-// A packaged artifact after a rename: a saved binding that names the old skill still resolves.
-for (const [variable, layout, from, family] of [
-  ['CLAUDE_PLUGIN_ROOT', 'source', repo, 'verification'],
-  ['PLUGIN_ROOT', 'flat', path.join(repo, 'plugins/harness-everything'), '']
+// A plan saved before the rename names verification-loop, which is now change-verify.
+for (const [variable, layout, root] of [
+  ['CLAUDE_PLUGIN_ROOT', 'source', repo],
+  ['PLUGIN_ROOT', 'flat', path.join(repo, 'plugins/harness-everything')]
 ]) {
   test(`${variable}: saved bindings with the old name resolve`, () => {
-    const root = path.join(temp, variable);
-    fs.cpSync(path.join(from, 'skills'), path.join(root, 'skills'), { recursive: true });
-    const base = path.join(root, 'skills', family);
-    fs.renameSync(path.join(base, 'verification-loop'), path.join(base, 'change-verify'));
-    const file = path.join(base, 'change-verify', 'SKILL.md');
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
-      .replace(/^name: .*$/m, 'name: change-verify')
-      .replace(/^metadata:(\r?\n)/m, 'metadata:$1  alias: verification-loop$1'));
     const env = { ...process.env, [variable]: root };
     delete env[variable === 'PLUGIN_ROOT' ? 'CLAUDE_PLUGIN_ROOT' : 'PLUGIN_ROOT'];
     const bindings = [
       { id: 'verification-loop', path: 'verification-loop/SKILL.md' },
-      { id: 'change-verify', source: 'bundled' },
+      { id: 'change-verify', path: 'change-verify/SKILL.md' },
+      { id: 'zoom-out', source: 'bundled' },
       { id: 'no-such-skill', source: 'bundled' }
     ];
     const resolver = path.join(repo, 'hooks/scripts/lib/binding-resolver.js');
@@ -67,10 +60,22 @@ for (const [variable, layout, from, family] of [
       + 'console.log(JSON.stringify(JSON.parse(bindings).map(binding => resolveBinding(binding, null))));';
     const run = spawnSync(process.execPath, ['-e', script, resolver, JSON.stringify(bindings)], { env, encoding: 'utf8' });
     assert.strictEqual(run.status, 0, run.stderr);
-    const [old, current, missing] = JSON.parse(run.stdout);
+    const [old, current, bundled, missing] = JSON.parse(run.stdout);
     assert.strictEqual(old.availability, 'available', `${layout}: old name`);
-    assert.strictEqual(old.file, fs.realpathSync.native(file));
+    assert.strictEqual(path.basename(path.dirname(old.file)), 'change-verify');
     assert.deepStrictEqual(current, old);
+    assert.strictEqual(bundled.availability, 'available');
     assert.strictEqual(missing.availability, 'missing');
   });
 }
+
+test('every renamed skill carries its old name, exactly as the rename map says', () => {
+  const map = JSON.parse(fs.readFileSync(path.join(repo, 'skills/workflow/harness-everything/rename-map.json'), 'utf8')).skills;
+  for (const [layout, root] of [['source', repo], ['flat', path.join(repo, 'plugins/harness-everything')]]) {
+    for (const [old, next] of Object.entries(map)) {
+      const found = skillDir(root, old, { layout });
+      assert.strictEqual(found.status, 'present', `${layout}: ${old}`);
+      assert.ok([old, next].includes(path.basename(found.dir)), `${layout}: ${old} -> ${path.basename(found.dir)}`);
+    }
+  }
+});

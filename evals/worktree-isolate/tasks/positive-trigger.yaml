@@ -1,0 +1,15 @@
+id: positive-using-git-worktrees-001
+name: On-scope prompt triggers worktree-isolate
+description: "Use when work needs isolation or before major implementation plans - resolves workspace isolation via native tools or git worktree fallback, with an explicit degraded fallback when isolation is unavailable"
+tags:
+  - positive-trigger
+inputs:
+  prompt: "Set up a git worktree so I can prototype in parallel without disturbing my checked-out branch."
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "worktree"

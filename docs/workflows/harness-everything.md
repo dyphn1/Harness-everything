@@ -30,7 +30,7 @@ graph TD
   VerifyGate -->|Yes| Done([Evidence-backed completion])
   VerifyGate -->|No| Diagnose["Diagnose / bounded re-plan"]
   Diagnose --> Choice{What does the evidence support?}
-  Choice -->|Reassess now| ZoomOut["zoom-out: rebuild facts read-only and revise the next check"]
+  Choice -->|Reassess now| ZoomOut["approach-reassess: rebuild facts read-only and revise the next check"]
   Choice -->|Productive iteration| Execute["Continue while attempts yield evidence or narrow the cause"]
   ZoomOut --> Execute
 ```
@@ -46,8 +46,8 @@ graph LR
   UserPrompt([User Input]) --> Router["harness-everything / kernel-router.js + tier-router.js"]
 
   Router -->|Behavior change| Ch1["Bind TDD to the behavior-change step"]
-  Router -->|Verification| Ch2["Bind verification-loop to the verification step"]
-  Router -->|Large / Multi-source / Multi-session| Ch3["Fable stages expose bindings only when dependencies pass"]
+  Router -->|Verification| Ch2["Bind change-verify to the verification step"]
+  Router -->|Large / Multi-source / Multi-session| Ch3["Team stages expose bindings only when dependencies pass"]
   Router -->|Architecture / Plan review| Ch4["Bind domain skills/references only to their consuming step"]
 
   Ch1 --> Invariants["Invariants: route-before-execution, verify-before-claim, loop-awareness, resolve-active-required-bindings, resolve-selected-workflow"]
@@ -68,14 +68,14 @@ graph TD
   Input1["User: 'Add a new settings page'"] --> Router1["kernel-router.js executes"]
   Router1 --> Triage2["Triaged as Tier 2: Standard Task"]
   Triage2 --> Checkpoint1["Planning signals help decompose ordered requirements"]
-  Checkpoint1 --> Eval1["Bind TDD to behavior change; verification-loop to verification"]
+  Checkpoint1 --> Eval1["Bind TDD to behavior change; change-verify to verification"]
   Eval1 --> Exec1["Load current-step binding, execute, and verify before claiming done"]
   Exec1 --> Done1([Feature delivered with objective evidence])
 
   Input2["User: 'Refactor DB architecture across services'"] --> Router2["kernel-router.js executes"]
   Router2 --> Triage3["Triaged as Tier 3: Macro Task"]
   Triage3 --> Iso["Verify linked Git worktree isolation before source mutation"]
-  Iso --> Exec2["fable-mode stage map + per-stage checks + cold verification"]
+  Iso --> Exec2["team-run stage map + per-stage checks + cold verification"]
   Exec2 --> Done2([Staged delivery with per-stage evidence])
 
   Input3["User: 'Just fix this typo'"] --> Router3["kernel-router.js executes"]
@@ -96,4 +96,4 @@ To ensure that the `harness-everything` skill is operating in strict compliance 
 - [ ] **Bind knowledge by step**: required/optional skills and references are declared per ordered requirement; only active paths are loaded/disclosed.
 - [ ] **Resolve selected workflow**: the selected topology executed to resolution; escape only for uncovered scope with evidence.
 - [ ] **Verify before claim**: objective evidence (tests, checks, quoted tool output) supports completion.
-- [ ] **Loop awareness**: an agent may use `zoom-out` at the first meaningful signal, while productive iterations may continue at any attempt.
+- [ ] **Loop awareness**: an agent may use `approach-reassess` at the first meaningful signal, while productive iterations may continue at any attempt.

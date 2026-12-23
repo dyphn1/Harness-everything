@@ -14,8 +14,8 @@ const { skillPath } = require('./lib/skill-paths');
 const ROOT = path.resolve(__dirname, '..');
 const REPORT_WRITER = path.join(ROOT, 'scripts', 'report-writer.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
-const PROMOTE = skillPath('error-ledger-bootstrap', 'scripts', 'promote.js');
-const SCAN = skillPath('error-ledger-bootstrap', 'scripts', 'scan.js');
+const PROMOTE = skillPath('experience-bootstrap', 'scripts', 'promote.js');
+const SCAN = skillPath('experience-bootstrap', 'scripts', 'scan.js');
 const LARGE = 2n ** 60n;
 
 function canonical(file) {

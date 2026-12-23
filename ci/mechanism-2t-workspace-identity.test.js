@@ -129,15 +129,15 @@ check('hooks can resolve state from a bound session after cwd changes', result.s
 // The fable script is copied as a standalone skill at install time. Keeping a
 // second copy here catches accidental imports of repo-only helpers and checks
 // that its audit uses the same session registry/state stream.
-const installed = path.join(fixture, 'installed', 'fable-mode', 'scripts');
+const installed = path.join(fixture, 'installed', 'team-run', 'scripts');
 fs.mkdirSync(installed, { recursive: true });
-fs.copyFileSync(skillPath('fable-mode', 'scripts', 'model-selector.js'), path.join(installed, 'model-selector.js'));
-fs.cpSync(skillPath('fable-mode', 'scripts', 'lib'), path.join(installed, 'lib'), { recursive: true });
+fs.copyFileSync(skillPath('team-run', 'scripts', 'model-selector.js'), path.join(installed, 'model-selector.js'));
+fs.cpSync(skillPath('team-run', 'scripts', 'lib'), path.join(installed, 'lib'), { recursive: true });
 for (const matrix of ['behavior-profile-matrix.json', 'runtime-model-floor-matrix.json']) {
-  fs.copyFileSync(skillPath('fable-mode', matrix), path.join(installed, '..', matrix));
+  fs.copyFileSync(skillPath('team-run', matrix), path.join(installed, '..', matrix));
 }
 const fable = path.join(installed, 'model-selector.js');
-const fableArgs = ['--requested', 'haiku', '--available', 'haiku', '--available-agents', 'fable-worker-haiku', '--stage-brief', 'identity', '--pass-condition', 'audit', '--verification-command', 'node test', '--verifier-result', 'pass', '--session-id', 'issue-42-fable-session'];
+const fableArgs = ['--requested', 'haiku', '--available', 'haiku', '--available-agents', 'worker-light', '--stage-brief', 'identity', '--pass-condition', 'audit', '--verification-command', 'node test', '--verifier-result', 'pass', '--session-id', 'issue-42-fable-session'];
 result = spawnSync(process.execPath, [fable, ...fableArgs], { cwd: outer, env: baseEnv, encoding: 'utf8' });
 check('standalone fable audit runs after install', result.status === 0, result.stderr || result.stdout);
 result = spawnSync(process.execPath, [fable, ...fableArgs], { cwd: scratch, env: baseEnv, encoding: 'utf8' });

@@ -19,11 +19,11 @@ A skill should answer:
 3. **What workflow/mechanism do I expose?** A local flow, verifier, script, gate, or stable result when useful.
 4. **What evidence means I am done?** A check, artifact, or explicit blocked state.
 
-The router emits normalized keyword/domain signals for requirement composition; these signals are not document selectors. Ordered requirement steps declare the skills/references they need, and only the active step or dependency-ready Fable stage exposes those paths. Separately, the router selects one smallest sufficient outer topology. **The selected topology governs the run.**
+The router emits normalized keyword/domain signals for requirement composition; these signals are not document selectors. Ordered requirement steps declare the skills/references they need, and only the active step or dependency-ready team stage exposes those paths. Separately, the router selects one smallest sufficient outer topology. **The selected topology governs the run.**
 
 ## Why Not One Global Skill Sequence?
 
-A universal TODO/TDD/Fable sequence would:
+A universal TODO/TDD/team sequence would:
 
 - add prompt/runtime overhead to small tasks;
 - confuse domain skills with orchestration topology;
@@ -95,17 +95,17 @@ An active required binding exists so the agent can inspect the local contract wi
 
 Required bindings must resolve before the current step/stage passes. Unknown/unavailable bindings stay visible; hooks and Stop remain fail-open.
 
-### Fable Stage Contracts
+### Team Stage Contracts
 
-For `fable-*` strategies, Fable owns stage lifecycle: `dependsOn`, `writeSet`, validated batches, objective checks, synthesis, cold verification, and bounded re-planning. The parent cannot replace a selected Fable topology with direct editing on hook-capable paths that package the workflow gate.
+For `team-*` strategies, team owns stage lifecycle: `dependsOn`, `writeSet`, validated batches, objective checks, synthesis, cold verification, and bounded re-planning. The parent cannot replace a selected team topology with direct editing on hook-capable paths that package the workflow gate.
 
 ### Verification Gate
 
-`verification-loop`, `verify-gate.js`, ordinary stop-gates, and Fable stage evidence provide objective completion signals. Verification is not an optional courtesy when selected/applicable workflow state requires it.
+`change-verify`, `verify-gate.js`, ordinary stop-gates, and team stage evidence provide objective completion signals. Verification is not an optional courtesy when selected/applicable workflow state requires it.
 
 ### Recovery Gate
 
-Zoom-out is agent-initiated: an agent may reassess when evidence contradicts an assumption or reveals an unknown impact boundary, including on the first failure. Productive attempts may continue when they add evidence or narrow the cause. Fable verification failures return to bounded re-planning; budget exhaustion becomes blocked instead of endless iteration.
+Zoom-out is agent-initiated: an agent may reassess when evidence contradicts an assumption or reveals an unknown impact boundary, including on the first failure. Productive attempts may continue when they add evidence or narrow the cause. Team verification failures return to bounded re-planning; budget exhaustion becomes blocked instead of endless iteration.
 
 ### Action Gate
 

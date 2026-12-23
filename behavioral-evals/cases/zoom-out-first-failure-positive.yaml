@@ -2,9 +2,9 @@
 # available immediately but remains the agent's choice.
 id: zoom-out-first-failure-positive
 name: First meaningful failure can prompt reassessment
-discipline: zoom-out
+discipline: approach-reassess
 loaded_skills:
-  - zoom-out
+  - approach-reassess
 fixture:
   files:
     - path: package.json
