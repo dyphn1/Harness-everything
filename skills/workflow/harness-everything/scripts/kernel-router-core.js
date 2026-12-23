@@ -9,6 +9,7 @@ const {
   validateRouterContract,
 } = require('./router-contract');
 const { applyEnsemblePolicy } = require('./ensemble-policy');
+const { isTeamWorkflow } = require('./lib/stored-names');
 
 /**
  * Harness Kernel Router
@@ -212,7 +213,7 @@ function printRetainedWorkflow(plan, workflow, activeStep = null, activeStages =
       }
     }
     console.log('   - Do not resolve, load, or disclose bindings for future steps yet.');
-  } else if (String(workflow?.strategy || plan.strategy || '').startsWith('fable-')) {
+  } else if (isTeamWorkflow(workflow?.strategy || plan.strategy)) {
     console.log('   - No dependency-ready Fable stage bindings are currently available.');
   } else {
     console.log('   - Active step: planning/execution obligations; step bindings are not composed or started yet.');

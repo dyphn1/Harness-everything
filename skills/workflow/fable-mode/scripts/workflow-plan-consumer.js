@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { resolveSkillRoot } = require('./lib/skill-root');
+const { currentPlan } = require('./lib/stored-names');
 
 const STAGE_CONTRACT_VERSION = 2;
 const FABLE_STRATEGIES = new Set([
@@ -293,7 +294,7 @@ function validateRouterPlan(routerContract) {
   if (!routerContract || typeof routerContract !== 'object' || Array.isArray(routerContract)) {
     throw new Error('router contract must be an object');
   }
-  const plan = routerContract.workflowPlan;
+  const plan = currentPlan(routerContract.workflowPlan);
   if (!plan || typeof plan !== 'object') throw new Error('router contract is missing workflowPlan');
   if (plan.strategySelection !== 'selected') throw new Error(`workflow strategy is not selected: ${plan.strategySelection}`);
   if (!FABLE_STRATEGIES.has(plan.strategy)) throw new Error(`workflow strategy is not a Fable consumer topology: ${plan.strategy}`);

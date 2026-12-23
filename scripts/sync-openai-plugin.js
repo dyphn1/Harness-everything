@@ -40,6 +40,7 @@ const MATERIALIZED_SKILL_ROOT_IDS = [
   'verification-loop', 'to-spec',
 ];
 const skillRootSource = path.join(ROOT, 'scripts/lib/skill-root.js');
+const STORED_NAMES_IDS = ['harness-everything', 'fable-mode', 'self-evolve'];
 
 function normalizeText(file) {
   const bytes = fs.readFileSync(file);
@@ -100,6 +101,12 @@ for (const entry of inventory) {
   expected.add(name);
   if (MATERIALIZED_SKILL_ROOT_IDS.includes(name)) {
     syncTree(skillRootSource, path.join(source, 'scripts/lib/skill-root.js'));
+  }
+  if (STORED_NAMES_IDS.includes(name)) {
+    syncTree(path.join(sourceHooksScriptsRoot, 'lib/stored-names.js'), path.join(source, 'scripts/lib/stored-names.js'));
+  }
+  if (name === 'harness-everything') {
+    syncTree(path.join(sourceHooksScriptsRoot, 'lib/observations.js'), path.join(source, 'scripts/lib/observations.js'));
   }
   syncTree(source, destination);
   console.log(`synced ${name}`);

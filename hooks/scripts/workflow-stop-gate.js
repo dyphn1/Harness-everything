@@ -3,6 +3,7 @@
 const path = require('path');
 const { readJson } = require('./lib/fable-contracts');
 const { loadWorkflow, saveWorkflow, matchingRun, unresolvedStages, readHookInput } = require('./lib/workflow-runtime');
+const { isTeamWorkflow } = require('./lib/stored-names');
 
 const REGISTRY_UNAVAILABLE = 'step-type-registry-unavailable';
 const STEP_TYPE_REGISTRY_UNAVAILABLE = 'STEP_TYPE_REGISTRY_UNAVAILABLE';
@@ -59,7 +60,7 @@ function decide(payload, codex = false) {
     };
 
     required(() => planningUnresolved(context));
-    if (String(workflow.strategy || '').startsWith('fable-')) {
+    if (isTeamWorkflow(workflow.strategy)) {
       const match = matchingRun(context);
       unresolved.push(...(match ? unresolvedStages(match, workflow, handoff?.lastEditAt || 0) : ['correlated-run-missing']));
     } else {

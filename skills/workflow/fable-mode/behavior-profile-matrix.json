@@ -5,6 +5,7 @@
       "legacyAlias": "haiku",
       "aliases": [
         "mechanical",
+        "light",
         "haiku"
       ],
       "role": "mechanical-worker",
@@ -15,6 +16,7 @@
       "legacyAlias": "sonnet",
       "aliases": [
         "reasoning",
+        "standard",
         "sonnet",
         "sonnect"
       ],
@@ -26,6 +28,7 @@
       "legacyAlias": "opus",
       "aliases": [
         "orchestrator",
+        "deep",
         "opus"
       ],
       "role": "orchestrator",

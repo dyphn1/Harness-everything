@@ -57,9 +57,15 @@ for (const [variable, layout, from, family] of [
       .replace(/^metadata:(\r?\n)/m, 'metadata:$1  alias: verification-loop$1'));
     const env = { ...process.env, [variable]: root };
     delete env[variable === 'PLUGIN_ROOT' ? 'CLAUDE_PLUGIN_ROOT' : 'PLUGIN_ROOT'];
-    const script = `const r=require(${JSON.stringify(path.join(repo, 'hooks/scripts/lib/binding-resolver.js'))});` +
-      `console.log(JSON.stringify([{id:'verification-loop',path:'verification-loop/SKILL.md'},{id:'change-verify',source:'bundled'},{id:'no-such-skill',source:'bundled'}].map(b=>r.resolveBinding(b,null))))`;
-    const run = spawnSync(process.execPath, ['-e', script], { env, encoding: 'utf8' });
+    const bindings = [
+      { id: 'verification-loop', path: 'verification-loop/SKILL.md' },
+      { id: 'change-verify', source: 'bundled' },
+      { id: 'no-such-skill', source: 'bundled' }
+    ];
+    const resolver = path.join(repo, 'hooks/scripts/lib/binding-resolver.js');
+    const script = 'const [resolver, bindings] = process.argv.slice(1); const { resolveBinding } = require(resolver);'
+      + 'console.log(JSON.stringify(JSON.parse(bindings).map(binding => resolveBinding(binding, null))));';
+    const run = spawnSync(process.execPath, ['-e', script, resolver, JSON.stringify(bindings)], { env, encoding: 'utf8' });
     assert.strictEqual(run.status, 0, run.stderr);
     const [old, current, missing] = JSON.parse(run.stdout);
     assert.strictEqual(old.availability, 'available', `${layout}: old name`);
