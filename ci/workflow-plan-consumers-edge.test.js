@@ -16,7 +16,7 @@ process.env.HARNESS_STATE_HOME = stateHome;
 
 const { buildRouterContract } = require(skillPath('harness-everything', 'scripts', 'router-contract.js'));
 const { prepareRun } = require(skillPath('fable-mode', 'scripts', 'workflow-plan-consumer.js'));
-const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'fable-contracts.js'));
+const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'team-contracts.js'));
 
 let failed = 0;
 function check(condition, message) {

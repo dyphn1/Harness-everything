@@ -10,11 +10,11 @@ const test = require('node:test');
 
 let matcher;
 try {
-  matcher = require('../hooks/scripts/lib/ledger-match.js');
+  matcher = require('../hooks/scripts/lib/experience-match.js');
 } catch (error) {
   if (error.code !== 'MODULE_NOT_FOUND') throw error;
 }
-const packagedMatcher = require('../plugins/harness-everything/hooks/scripts/lib/ledger-match.js');
+const packagedMatcher = require('../plugins/harness-everything/hooks/scripts/lib/experience-match.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
@@ -502,7 +502,7 @@ test('concurrent processes atomically emit one copy of a phase key', async () =>
   assert.equal(typeof matcher?.matchLedgerLessons, 'function', 'concurrent acceptance requires the shared matcher');
   const shared = input({ stateDir: stateDir('concurrent-state') });
   const script = [
-    "const { matchLedgerLessons } = require('./hooks/scripts/lib/ledger-match.js');",
+    "const { matchLedgerLessons } = require('./hooks/scripts/lib/experience-match.js');",
     'process.stdout.write(JSON.stringify(matchLedgerLessons(JSON.parse(process.env.INPUT))));'
   ].join('\n');
   const run = () => new Promise((resolve, reject) => {

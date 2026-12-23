@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/dyphn1/Harness-everything/self-evolve/schemas/lesson-candidate.schema.json",
+  "$id": "https://github.com/dyphn1/Harness-everything/self-evolve/schemas/experience-candidate.schema.json",
   "title": "Harness Lesson Candidate",
   "type": "object",
   "required": [

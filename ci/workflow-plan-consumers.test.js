@@ -25,7 +25,7 @@ const {
 const { activeStageBindings } = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
 const { consumeWorkspacePlan } = require(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'scripts', 'consume-workflow-plan.js'));
 const { resolveBinding, bindingIdentity } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'));
-const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'fable-contracts.js'));
+const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'team-contracts.js'));
 
 let failed = 0;
 function check(condition, message) {

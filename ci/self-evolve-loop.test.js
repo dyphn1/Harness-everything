@@ -51,7 +51,7 @@ const {
   loadCandidate,
   observeCandidate,
   promoteCandidate,
-} = require(skillPath('self-evolve', 'scripts/lesson-candidate.js'));
+} = require(skillPath('self-evolve', 'scripts/experience-candidate.js'));
 const {
   createLearningOpportunity,
 } = require(path.join(ROOT, 'hooks/scripts/lib/learning-opportunity.js'));
@@ -237,7 +237,7 @@ try {
   const memoryIndexFile = path.join(workspace, 'memories', 'repo', 'memory-index.json');
   const memoryIndex = JSON.parse(fs.readFileSync(memoryIndexFile, 'utf8'));
   const stored = memoryIndex.records.find(record => record.source === `lesson-candidate:${verifyCandidate.candidateId}`);
-  check(Boolean(stored), 'durable memory retains originating lesson-candidate provenance');
+  check(Boolean(stored), 'durable memory retains originating experience-candidate provenance');
   check(stored?.writer?.sessionId === promotionSession, 'durable memory records the actual #134 promotion writer provenance');
 
   const retrieval = retrieveMemoryRecords({
@@ -396,7 +396,7 @@ try {
     !telemetryText.includes('SECRET_OUTPUT_SHOULD_NOT_BE_RETAINED'),
     'lesson telemetry excludes generalized rules, evidence refs, and raw runtime output');
 
-  const lessonSchema = JSON.parse(fs.readFileSync(skillPath('self-evolve', 'schemas/lesson-candidate.schema.json'), 'utf8'));
+  const lessonSchema = JSON.parse(fs.readFileSync(skillPath('self-evolve', 'schemas/experience-candidate.schema.json'), 'utf8'));
   check(lessonSchema.properties?.state?.enum?.includes('inconclusive') &&
     lessonSchema.properties?.trigger?.properties?.type?.enum?.includes('verifier-fail-pass') &&
     lessonSchema.properties?.trigger?.properties?.type?.enum?.includes('rule-of-3-recovery') &&
@@ -406,9 +406,9 @@ try {
   for (const [canonical, mirror] of [
     ['hooks/scripts/lib/learning-opportunity.js', 'plugins/harness-everything/hooks/scripts/lib/learning-opportunity.js'],
     ['hooks/scripts/contract-test.js', 'plugins/harness-everything/hooks/scripts/contract-test.js'],
-    ['skills/learning/self-evolve/scripts/lesson-candidate.js', 'plugins/harness-everything/skills/self-evolve/scripts/lesson-candidate.js'],
+    ['skills/learning/self-evolve/scripts/experience-candidate.js', 'plugins/harness-everything/skills/self-evolve/scripts/experience-candidate.js'],
     ['skills/workflow/multi-agent-workspace/scripts/index_memory.js', 'plugins/harness-everything/skills/multi-agent-workspace/scripts/index_memory.js'],
-    ['skills/learning/self-evolve/schemas/lesson-candidate.schema.json', 'plugins/harness-everything/skills/self-evolve/schemas/lesson-candidate.schema.json'],
+    ['skills/learning/self-evolve/schemas/experience-candidate.schema.json', 'plugins/harness-everything/skills/self-evolve/schemas/experience-candidate.schema.json'],
   ]) {
     check(
       fs.readFileSync(path.join(ROOT, canonical), 'utf8') === fs.readFileSync(path.join(ROOT, mirror), 'utf8'),

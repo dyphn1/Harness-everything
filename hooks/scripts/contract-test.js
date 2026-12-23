@@ -21,7 +21,7 @@ const {
   commandMatches,
   listRunContracts,
   getWorkerId,
-} = require('./lib/fable-contracts');
+} = require('./lib/team-contracts');
 const { loadWorkflow, matchingRun } = require('./lib/workflow-runtime');
 const { createLearningOpportunity } = require('./lib/learning-opportunity');
 const { readCodexToolOutcome } = require('./lib/codex-tool-outcome');

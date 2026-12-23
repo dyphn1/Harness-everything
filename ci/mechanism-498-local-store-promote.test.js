@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const localErrors = require('../hooks/scripts/lib/local-errors');
+const localErrors = require('../hooks/scripts/lib/experience-store');
 const { render } = require('../scripts/errors-sync');
 const { skillPath } = require('./lib/skill-paths');
 

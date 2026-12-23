@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const path = require('path');
-const { readJson } = require('./lib/fable-contracts');
+const { readJson } = require('./lib/team-contracts');
 const { loadWorkflow, saveWorkflow, matchingRun, unresolvedStages, readHookInput } = require('./lib/workflow-runtime');
 const { isTeamWorkflow } = require('./lib/stored-names');
 

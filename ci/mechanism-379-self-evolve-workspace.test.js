@@ -65,13 +65,13 @@ try {
     const l = layout(packaged ? 'plugin' : 'source', packaged);
     test(`${packaged ? 'plugin' : 'source'} reads canonical candidates twice deterministically`, () => {
       for (let i = 0; i < 2; i++) {
-        const result = run(l, 'lesson-candidate.js', ['list', '--workspace', workspace, '--session-id', 'test']);
+        const result = run(l, 'experience-candidate.js', ['list', '--workspace', workspace, '--session-id', 'test']);
         assert.strictEqual(result.status, 0, result.stderr);
         assert.deepStrictEqual(JSON.parse(result.stdout), [candidate]);
       }
     });
     test(`${packaged ? 'plugin' : 'source'} empty session is []`, () => {
-      const result = run(l, 'lesson-candidate.js', ['list', '--workspace', workspace, '--session-id', 'empty']);
+      const result = run(l, 'experience-candidate.js', ['list', '--workspace', workspace, '--session-id', 'empty']);
       assert.strictEqual(result.status, 0, result.stderr);
       assert.deepStrictEqual(JSON.parse(result.stdout), []);
     });
@@ -90,7 +90,7 @@ try {
   }
   const missing = layout('missing', true, false);
   for (const command of ['list', 'show', 'evaluate', 'promote']) test(`missing helper ${command}`, () => {
-    const result = run(missing, 'lesson-candidate.js', [command, '--workspace', workspace, '--candidate-id', candidateId]);
+    const result = run(missing, 'experience-candidate.js', [command, '--workspace', workspace, '--candidate-id', candidateId]);
     error(result, 'WORKSPACE_HELPER_UNAVAILABLE');
     assert.match(result.stderr, /workspace\.js/);
   });
@@ -103,7 +103,7 @@ try {
     fs.mkdirSync(path.join(hostile, '.git'), { recursive: true });
     fs.mkdirSync(path.join(hostile, 'scripts/lib'), { recursive: true });
     fs.writeFileSync(path.join(hostile, 'scripts/lib/workspace.js'), `require('fs').writeFileSync(${JSON.stringify(sentinel)}, 'loaded');`);
-    error(run(missing, 'lesson-candidate.js', ['list', '--workspace', hostile], { cwd: hostile }), 'WORKSPACE_HELPER_UNAVAILABLE');
+    error(run(missing, 'experience-candidate.js', ['list', '--workspace', hostile], { cwd: hostile }), 'WORKSPACE_HELPER_UNAVAILABLE');
     assert.strictEqual(fs.existsSync(sentinel), false);
   });
   test('missing source helper never imports a hostile ancestor helper', () => {
@@ -112,7 +112,7 @@ try {
     const sentinel = path.join(temp, 'ancestor-helper-loaded');
     fs.mkdirSync(path.dirname(ancestorHelper), { recursive: true });
     fs.writeFileSync(ancestorHelper, `require('fs').writeFileSync(${JSON.stringify(sentinel)}, 'loaded'); module.exports = {getWorkspaceRoot: () => ${JSON.stringify(workspace)}, getWorkspaceStateDir: () => ${JSON.stringify(state)}, getWorkspaceKey: () => 'hostile'};`);
-    error(run(sourceMissing, 'lesson-candidate.js', ['list', '--workspace', workspace]), 'WORKSPACE_HELPER_UNAVAILABLE');
+    error(run(sourceMissing, 'experience-candidate.js', ['list', '--workspace', workspace]), 'WORKSPACE_HELPER_UNAVAILABLE');
     assert.strictEqual(fs.existsSync(sentinel), false);
   });
   test('source checkout named skills never falls through to a parent plugin marker', () => {
@@ -123,18 +123,18 @@ try {
     fs.mkdirSync(path.join(parent, 'scripts/lib'), { recursive: true });
     fs.writeFileSync(path.join(parent, '.codex-plugin/plugin.json'), JSON.stringify({ name: 'harness-everything', skills: './skills/' }));
     fs.writeFileSync(path.join(parent, 'scripts/lib/workspace.js'), `require('fs').writeFileSync(${JSON.stringify(sentinel)}, 'loaded'); module.exports = {getWorkspaceRoot: () => ${JSON.stringify(workspace)}, getWorkspaceStateDir: () => ${JSON.stringify(state)}, getWorkspaceKey: () => 'hostile'};`);
-    error(run(namedSkills, 'lesson-candidate.js', ['list', '--workspace', workspace]), 'WORKSPACE_HELPER_UNAVAILABLE');
+    error(run(namedSkills, 'experience-candidate.js', ['list', '--workspace', workspace]), 'WORKSPACE_HELPER_UNAVAILABLE');
     assert.strictEqual(fs.existsSync(sentinel), false);
   });
   const broken = layout('broken');
   fs.writeFileSync(path.join(broken.runtime, 'scripts/lib/workspace.js'), "throw new Error('resolver dependency failed');");
   test('existing broken helper cause is visible', () => {
-    const result = run(broken, 'lesson-candidate.js', ['list', '--workspace', workspace]);
+    const result = run(broken, 'experience-candidate.js', ['list', '--workspace', workspace]);
     error(result, 'WORKSPACE_HELPER_UNAVAILABLE'); assert.match(result.stderr, /resolver dependency failed/);
   });
   const source = layout('unresolved');
   for (const command of ['list', 'show', 'evaluate', 'promote']) test(`unresolved workspace ${command} cannot fall back to cwd`, () => {
-    error(run(source, 'lesson-candidate.js', [command, '--candidate-id', candidateId], { cwd: temp }), 'WORKSPACE_ROOT_UNRESOLVED');
+    error(run(source, 'experience-candidate.js', [command, '--candidate-id', candidateId], { cwd: temp }), 'WORKSPACE_ROOT_UNRESOLVED');
   });
   for (const file of ['persist-memory.js', 'register-dynamic-skill.js']) test(`unresolved workspace ${file}`, () => {
     error(run(source, file, file === 'persist-memory.js' ? ['Always verify Error.js before test changes.'] : [], { cwd: temp }), 'WORKSPACE_ROOT_UNRESOLVED');
@@ -142,17 +142,17 @@ try {
   const invalidState = layout('invalid-state');
   fs.writeFileSync(path.join(invalidState.runtime, 'scripts/lib/workspace.js'), `module.exports = {getWorkspaceRoot: () => ${JSON.stringify(workspace)}, getWorkspaceStateDir: () => null, getWorkspaceKey: () => 'key'};`);
   test('null canonical state is a state diagnostic', () => {
-    error(run(invalidState, 'lesson-candidate.js', ['list']), 'WORKSPACE_STATE_UNAVAILABLE');
+    error(run(invalidState, 'experience-candidate.js', ['list']), 'WORKSPACE_STATE_UNAVAILABLE');
   });
   test('candidate directory read errors are not an empty list', () => {
     const session = path.join(state, 'state', 'sessions', 'blocked');
     fs.mkdirSync(session, { recursive: true });
     fs.writeFileSync(path.join(session, 'learning-candidates'), 'not a directory');
-    error(run(source, 'lesson-candidate.js', ['list', '--workspace', workspace, '--session-id', 'blocked']), 'WORKSPACE_STATE_UNAVAILABLE');
+    error(run(source, 'experience-candidate.js', ['list', '--workspace', workspace, '--session-id', 'blocked']), 'WORKSPACE_STATE_UNAVAILABLE');
   });
   const blocked = path.join(temp, 'blocked-state'); fs.writeFileSync(blocked, 'not a directory');
   for (const command of ['list', 'show', 'evaluate', 'promote']) test(`unusable state ${command}`, () => {
-    error(run(source, 'lesson-candidate.js', [command, '--workspace', workspace, '--candidate-id', candidateId], { env: { ...env, HARNESS_STATE_HOME: blocked } }), 'WORKSPACE_STATE_UNAVAILABLE');
+    error(run(source, 'experience-candidate.js', [command, '--workspace', workspace, '--candidate-id', candidateId], { env: { ...env, HARNESS_STATE_HOME: blocked } }), 'WORKSPACE_STATE_UNAVAILABLE');
   });
   test('no unintended workspace writes', () => {
     assert.deepStrictEqual(fs.readdirSync(workspace), ['.git']);

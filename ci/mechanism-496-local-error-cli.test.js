@@ -10,14 +10,14 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const CLI = path.join(ROOT, 'scripts', 'errors-local.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
-const SOURCE_PATH = path.join(ROOT, 'hooks', 'scripts', 'lib', 'local-error-source.js');
-const PACKAGED_SOURCE_PATH = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'local-error-source.js');
+const SOURCE_PATH = path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-draft-source.js');
+const PACKAGED_SOURCE_PATH = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'lib', 'experience-draft-source.js');
 const LEDGER_DIR = path.join(ROOT, '.agents', 'harness-everything', 'errors');
 const E3_FILE = fs.readdirSync(LEDGER_DIR).find(file => /^E-0003-[a-z0-9-]+\.md$/.test(file));
 const E3_TEXT = fs.readFileSync(path.join(LEDGER_DIR, E3_FILE), 'utf8');
 
-const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'local-errors.js'));
-const { matchLedgerLessons } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'ledger-match.js'));
+const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-store.js'));
+const { matchLedgerLessons } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-match.js'));
 
 let failures = 0;
 const sandboxes = [];
@@ -425,7 +425,7 @@ test('unreadable or corrupt store fails open and matcher still serves repo lesso
   assert.deepEqual(matched.ids, ['E-0003']);
 });
 
-test('packaged local-error-source copy exists and matches canonical behavior', () => {
+test('packaged experience-draft-source copy exists and matches canonical behavior', () => {
   const s = makeSandbox();
   const { createProvisionalSource } = require(PACKAGED_SOURCE_PATH);
 

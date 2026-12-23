@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { atomicWriteJson, readJson } = require('./fable-contracts');
+const { atomicWriteJson, readJson } = require('./team-contracts');
 const { resolveBinding, bindingIdentity, isBindingCurrent, PACKAGED_BINDING_PATHS: BINDING_PATHS, CORE_BINDING_OWNERS } = require('./binding-resolver');
 const { isTeamWorkflow } = require('./stored-names');
 

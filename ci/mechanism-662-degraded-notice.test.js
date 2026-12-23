@@ -49,10 +49,10 @@ function artifact(kind, mode) {
   for (const file of [
     'hooks/scripts/workflow-stop-gate.js',
     'hooks/scripts/lib/observations.js',
-    'hooks/scripts/lib/ledger-match.js',
+    'hooks/scripts/lib/experience-match.js',
     'hooks/scripts/lib/harness-state.js',
-    'hooks/scripts/lib/local-errors.js',
-    'hooks/scripts/lib/local-error-source.js',
+    'hooks/scripts/lib/experience-store.js',
+    'hooks/scripts/lib/experience-draft-source.js',
   ]) write(path.join(root, file), 'module.exports = {};\n');
   return { dir, plugin: path.join(pluginDir, 'index.mjs') };
 }

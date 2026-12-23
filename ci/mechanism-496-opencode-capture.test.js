@@ -116,8 +116,8 @@ function packagePlugin(name, { includeLocalErrors = true } = {}) {
   const artifactRoot = path.join(installed, 'harness-everything');
   fs.cpSync(path.join(ROOT, 'plugins/harness-everything'), artifactRoot, { recursive: true });
   if (!includeLocalErrors) {
-    fs.rmSync(path.join(artifactRoot, 'hooks/scripts/lib/local-errors.js'));
-    fs.rmSync(path.join(artifactRoot, 'hooks/scripts/lib/local-error-source.js'));
+    fs.rmSync(path.join(artifactRoot, 'hooks/scripts/lib/experience-store.js'));
+    fs.rmSync(path.join(artifactRoot, 'hooks/scripts/lib/experience-draft-source.js'));
   }
   return path.join(pluginDir, 'harness-enforcement.mjs');
 }
@@ -388,7 +388,7 @@ test('Row 4: unwritable store or missing modules leave injected context identica
   assert.equal(listRecords(normalCtx.workspaceRoot, normalCtx.env).length, 1, 'positive control captured 1 row');
   assert.equal(listRecords(blockedCtx.workspaceRoot, blockedCtx.env).length, 0, 'blocked store captured 0 rows');
 
-  // Missing local-errors.js / local-error-source.js in a packaged plugin -> identical context, no throw.
+  // Missing experience-store.js / experience-draft-source.js in a packaged plugin -> identical context, no throw.
   const missingCtx = newCaseWorkspace('failopen-missing-mod');
   const missingPlugin = packagePlugin('missing-local-errors', { includeLocalErrors: false });
   const missingContext = await runWithDriver(missingCtx, async driver => {
@@ -399,7 +399,7 @@ test('Row 4: unwritable store or missing modules leave injected context identica
   assert.equal(missingContext, normalContext, 'missing local-error modules leave injected context identical');
   assert.equal(listRecords(missingCtx.workspaceRoot, missingCtx.env).length, 0);
 
-  // Packaged plugin WITH local-errors.js / local-error-source.js -> captures AND delivers provisional lesson.
+  // Packaged plugin WITH experience-store.js / experience-draft-source.js -> captures AND delivers provisional lesson.
   const packagedCtx = newCaseWorkspace('packaged-full');
   const fullPlugin = packagePlugin('full-local-errors', { includeLocalErrors: true });
   const addRes = runCli(

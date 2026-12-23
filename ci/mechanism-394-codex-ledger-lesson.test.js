@@ -53,7 +53,7 @@ function stagePlugin() {
   fs.cpSync(PLUGIN_ROOT, staged, { recursive: true });
   for (const [source, target] of [
     ['hooks/scripts/codex-ledger-lesson.js', 'hooks/scripts/codex-ledger-lesson.js'],
-    ['hooks/scripts/lib/ledger-match.js', 'hooks/scripts/lib/ledger-match.js'],
+    ['hooks/scripts/lib/experience-match.js', 'hooks/scripts/lib/experience-match.js'],
     ['hooks/scripts/lib/codex-tool-outcome.js', 'hooks/scripts/lib/codex-tool-outcome.js'],
     ['hooks/scripts/lib/harness-state.js', 'hooks/scripts/lib/harness-state.js'],
     ['scripts/lib/workspace.js', 'scripts/lib/workspace.js'],

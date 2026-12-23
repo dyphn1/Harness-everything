@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { loadWorkflow, saveWorkflow, matchingRun, OPEN_STATES, WORKFLOW_CONTROLLER_COMMANDS } = require('./lib/workflow-runtime');
 const { getWorkspaceRoot, readCurrentSession } = require('./lib/harness-state');
-const { atomicWriteJson, readJson } = require('./lib/fable-contracts');
+const { atomicWriteJson, readJson } = require('./lib/team-contracts');
 const { resolveBinding, bindingIdentity, selectedArtifact } = require('./lib/binding-resolver');
 const { currentName, isTeamWorkflow } = require('./lib/stored-names');
 
