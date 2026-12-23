@@ -37,14 +37,14 @@ graph LR
 
 ```mermaid
 graph LR
-  StyleSkill2["skill-style-apply / SKILL.md"] -->|For intent interviews, drafting, prompt tests| CreatorSkill["skill-creator / SKILL.md"]
+  StyleSkill2["skill-style-apply / SKILL.md"] -->|For intent interviews, drafting, prompt tests| CreatorSkill["skill-write / SKILL.md"]
   DynRoute["Routing rules for dynamically generated mid-session skills"] -->|Owned by| SelfEvolve["self-evolve"]
   NonHarness["Non-Harness skill formats outside harness-everything"] -->|Out of scope| NotStyle["Not skill-style-apply"]
 ```
 
 ## 3. Real-World Use Case
 
-An author drafts a new `backup-restore` SKILL.md and runs a style pass. They tighten the frontmatter description for routing, check that the skill purpose, Skill Contract, usage/applicability, and actionable rules are all present without forcing a global section order, rewrite vague advice in imperative language naming `npm run test:consistency` as the gate, remove duplicated routing already owned elsewhere, and check `skill-style-apply/references/style-guide.md`. Intent interviewing and prompt testing are handed to `skill-creator/SKILL.md` per the Core Rules.
+An author drafts a new `backup-restore` SKILL.md and runs a style pass. They tighten the frontmatter description for routing, check that the skill purpose, Skill Contract, usage/applicability, and actionable rules are all present without forcing a global section order, rewrite vague advice in imperative language naming `npm run test:consistency` as the gate, remove duplicated routing already owned elsewhere, and check `skill-style-apply/references/style-guide.md`. Intent interviewing and prompt testing are handed to `skill-write/SKILL.md` per the Core Rules.
 
 ## 4. Verification Check
 
@@ -54,6 +54,6 @@ An author drafts a new `backup-restore` SKILL.md and runs a style pass. They tig
 - [ ] No overlap with OS-layer routing or domain expertise; catalog overlap checked
 - [ ] Tone, formatting, and progressive disclosure standardized per `skill-style-apply/references/style-guide.md`
 - [ ] State mutations are none — treated as a writing and review standard only
-- [ ] Intent interviews, drafting, and prompt tests routed to `skill-creator/SKILL.md`, not handled here
+- [ ] Intent interviews, drafting, and prompt tests routed to `skill-write/SKILL.md`, not handled here
 - [ ] Routing rules for dynamically generated mid-session skills left to `self-evolve`
 - [ ] Not applied to non-Harness skill formats outside `harness-everything`

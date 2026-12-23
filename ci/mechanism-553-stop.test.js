@@ -279,7 +279,7 @@ function runNormaliseWriteFailureUnitChecks() {
 function seedSatisfied(testCase) {
   routeAndPlan(testCase);
   start(testCase);
-  resolveAndPass(testCase, 'req-verify', 'verification-loop');
+  resolveAndPass(testCase, 'req-verify', 'change-verify');
   expectZero(genericVerify(testCase), 'successful generic verification');
   expectZero(stop(testCase), 'initial Stop marks workflow satisfied');
   assert.equal(readJson(workflowFile(testCase)).state, 'satisfied');
@@ -388,7 +388,7 @@ function runOrdinaryStopControl(leg, hasGenericVerify) {
   start(testCase);
   markWorkspaceEdited(testCase);
   if (hasGenericVerify) {
-    resolveAndPass(testCase, 'req-verify', 'verification-loop');
+    resolveAndPass(testCase, 'req-verify', 'change-verify');
     expectZero(genericVerify(testCase), 'ordinary successful verification');
   }
   const beforeHandoff = fs.readFileSync(handoffFile(testCase), 'utf8');

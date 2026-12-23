@@ -2,7 +2,7 @@
 /**
  * Project Docs Framework Check
  *
- * Mechanized gate for `to-spec` (and `to-tickets`, once installed): has this
+ * Mechanized gate for `to-spec` (and `ticket-split`, once installed): has this
  * repo already pinned down where reference docs live, how issues are
  * tracked, and what counts as a valid issue? Read the validated project
  * configuration first; its project-docs.json file wholly overrides host

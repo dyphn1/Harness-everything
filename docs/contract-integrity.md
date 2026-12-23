@@ -106,4 +106,4 @@ Markdown stays concise. Detailed lineage belongs in the generated graph/report, 
 
 Phase 1 consumes declared probe evidence but does not create it. Phase 3 of #84 will define project adapters and execute source-derived probes in isolated/recoverable workspaces. Until then, absent probe evidence is `NOT_EVALUATED`, never PASS.
 
-No new directly routed skill is introduced in Phase 1. Phase 2 must first review routing/description collision before integrating this audit into `grill-with-docs`, `to-spec`, `to-tickets`, or completion workflows.
+No new directly routed skill is introduced in Phase 1. Phase 2 must first review routing/description collision before integrating this audit into `plan-docs-challenge`, `to-spec`, `ticket-split`, or completion workflows.

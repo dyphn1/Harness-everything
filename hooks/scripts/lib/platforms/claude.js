@@ -7,7 +7,7 @@ const CLAUDE_PLUGIN_ROOT_TOKEN = '${CLAUDE_PLUGIN_ROOT}';
 // that installed skills to .claude/harness-everything/skills/ instead of the
 // native .claude/skills/, WITHOUT touching skills/generated/ - self-evolve
 // stores the user's own dynamically-generated skills there (see
-// skill-creator/SKILL.md §4), and a blind recursive rmSync on the whole
+// skill-write/SKILL.md §4), and a blind recursive rmSync on the whole
 // skills/ folder would silently delete that accumulated learning.
 function cleanupLegacySkillsDir(oldSkillsDir) {
   if (!fs.existsSync(oldSkillsDir)) return;

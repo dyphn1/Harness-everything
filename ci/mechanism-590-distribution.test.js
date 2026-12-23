@@ -9,13 +9,13 @@ const { build } = require('../scripts/build-openai-submission');
 const repoRoot = path.resolve(__dirname, '..');
 const skills = require('../scripts/lib/skills');
 const EXPECTED = [
-  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
-  'fable-discipline', 'fable-mode', 'find-skills', 'branch-finish', 'git-commit', 'plan-challenge',
-  'grill-with-docs', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
-  'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'commit-rewrite',
-  'security-review', 'self-evolve', 'skill-creator', 'skill-style-apply', 'tdd',
-  'to-spec', 'to-tickets', 'todo-driven-workflow', 'worktree-isolate',
-  'verification-loop', 'verify-before-claim', 'zoom-out',
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'agent-evaluate',
+  'fable-discipline', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
+  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
+  'install-cognitive-os', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
+  'to-spec', 'ticket-split', 'todo-driven-workflow', 'worktree-isolate',
+  'change-verify', 'claim-verify', 'zoom-out',
 ].sort();
 
 function fixtureRoot() {

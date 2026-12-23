@@ -9,7 +9,7 @@ flowchart LR
   Request[Runnable target and requested flow] --> Available{Browser tooling available?}
   Available -->|yes| Observe[Record actions, UI outcomes, and relevant console errors]
   Available -->|no| Gap[Report missing capability and mark browser evidence UNCHECKED]
-  Observe --> Verify[Hand result to verification-loop]
+  Observe --> Verify[Hand result to change-verify]
   Gap --> Verify
 ```
 
@@ -18,10 +18,10 @@ flowchart LR
 - Take the runnable target and requested user flow from implementation or verification.
 - Use the host’s available browser tooling to record actions, observed outcomes, and relevant console errors.
 - When tooling is unavailable, report the capability gap and mark browser evidence unchecked.
-- Hand the result to `verification-loop`.
+- Hand the result to `change-verify`.
 
 ## Scope
 
 - Browser QA checks user-visible behavior for the requested flow.
-- UI implementation stays with the implementation step; parser and service tests stay with `tdd` and `verification-loop`.
+- UI implementation stays with the implementation step; parser and service tests stay with `tdd` and `change-verify`.
 - Browser capability remains optional and does not alter workflow topology or permission behavior.

@@ -64,4 +64,4 @@ To ensure that the `install-cognitive-os` skill is operating in strict complianc
 - [ ] **Policy, not installation**: no hook deployment, file copying, or config mutation claimed as this skill's effect.
 - [ ] **Full five-step loop**: Discover → Think → Try → Summarize → Record applied in order, not the truncated four-step variant.
 - [ ] **Evidence gates honored**: completion claims need evidence; an agent may choose `zoom-out` when evidence warrants reassessment, while productive work may continue.
-- [ ] **No prerequisite fabrication**: domain skills (`tdd`, `security-review`, `repo-docs`) proceed without selecting this skill first.
+- [ ] **No prerequisite fabrication**: domain skills (`tdd`, `security-review`, `repo-docs-write`) proceed without selecting this skill first.

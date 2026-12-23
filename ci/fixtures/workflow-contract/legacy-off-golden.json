@@ -241,12 +241,12 @@
           "updatedAt": "<volatile>",
           "requiredBindings": [
             {
-              "id": "verification-loop",
+              "id": "change-verify",
               "required": true,
               "status": "loaded",
-              "path": "verification-loop/SKILL.md",
+              "path": "change-verify/SKILL.md",
               "availability": "available",
-              "resolvedPath": "<skill:verification-loop>",
+              "resolvedPath": "<skill:change-verify>",
               "evidence": "verification loop skill located",
               "reasonCode": null,
               "updatedAt": "<volatile>"
@@ -574,12 +574,12 @@
           "updatedAt": "<volatile>",
           "requiredBindings": [
             {
-              "id": "verification-loop",
+              "id": "change-verify",
               "required": true,
               "status": "loaded",
-              "path": "verification-loop/SKILL.md",
+              "path": "change-verify/SKILL.md",
               "availability": "available",
-              "resolvedPath": "<skill:verification-loop>",
+              "resolvedPath": "<skill:change-verify>",
               "evidence": "verification loop skill located",
               "reasonCode": null,
               "updatedAt": "<volatile>"

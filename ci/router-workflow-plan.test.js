@@ -218,7 +218,7 @@ for (const prompt of docsOnlyTddNegatives) {
   check(validContract(run, `docs-only TDD contract: ${JSON.stringify(prompt)}`),
     `docs-only request keeps a valid structured contract: ${JSON.stringify(prompt)}`);
   check(!bindings.includes('tdd'), `docs-only test wording stays tdd-free: ${JSON.stringify(prompt)}`);
-  check(bindings.includes('verification-loop'), `docs-only request retains applicable verification: ${JSON.stringify(prompt)}`);
+  check(bindings.includes('change-verify'), `docs-only request retains applicable verification: ${JSON.stringify(prompt)}`);
 }
 const executableTddPositives = [
   'Fix the known bug test-first with a regression test',
@@ -274,7 +274,7 @@ for (const prompt of [
 const typoFix = runTier('Fix this one typo in README');
 check(!reviewBindingIds(typoFix).includes('implement-plan'), 'implement-plan negative: a one-line typo fix stays implement-plan-free');
 const specToTickets = runTier('Turn this approved spec into dependency-ordered tickets');
-check(reviewBindingIds(specToTickets).includes('to-tickets'), 'implement-plan control: spec-to-tickets keeps the existing to-tickets candidate');
+check(reviewBindingIds(specToTickets).includes('ticket-split'), 'implement-plan control: spec-to-tickets keeps the existing ticket-split candidate');
 check(!reviewBindingIds(specToTickets).includes('implement-plan'), 'implement-plan control: spec-to-tickets stays implement-plan-free');
 
 // #631 slice 2 (ideate): acceptance rows from advisor-answer-1 section 2.
@@ -300,7 +300,7 @@ const agreedOnboardingSpec = runTier('Write the spec for this agreed onboarding 
 check(reviewBindingIds(agreedOnboardingSpec).includes('to-spec'), 'ideate control: agreed design keeps the existing to-spec candidate');
 check(!reviewBindingIds(agreedOnboardingSpec).includes('idea-explore'), 'ideate control: writing an agreed spec stays ideate-free');
 
-// #631 slice 3 (receive-review): review feedback is distinct from conducting a review or committing.
+// #631 slice 3 (review-resolve): review feedback is distinct from conducting a review or committing.
 const receiveReviewPositives = [
   'the reviewer left 5 comments on my PR, address them',
   'Work through the reviewer’s feedback and explain which comments you disagree with',
@@ -312,32 +312,32 @@ const receiveReviewPositives = [
 for (const prompt of receiveReviewPositives) {
   const run = runTier(prompt);
   const ids = reviewBindingIds(run);
-  check(ids.includes('receive-review'), `receive-review signal: ${JSON.stringify(prompt)} yields the receive-review candidate`);
-  check(!run.result.stdout.includes('skills/verification/receive-review/SKILL.md'), 'receive-review candidate stays optional and does not force-load its skill path');
-  check(!ids.includes('git-commit'), `receive-review signal: ${JSON.stringify(prompt)} does not imply commit intent`);
-  check(!ids.includes('code-review'), `receive-review signal: ${JSON.stringify(prompt)} does not imply conducting a review`);
-  check(!ids.includes('failure-diagnose'), `receive-review signal: ${JSON.stringify(prompt)} does not imply diagnosis`);
+  check(ids.includes('review-resolve'), `review-resolve signal: ${JSON.stringify(prompt)} yields the review-resolve candidate`);
+  check(!run.result.stdout.includes('skills/verification/review-resolve/SKILL.md'), 'review-resolve candidate stays optional and does not force-load its skill path');
+  check(!ids.includes('git-commit'), `review-resolve signal: ${JSON.stringify(prompt)} does not imply commit intent`);
+  check(!ids.includes('code-review'), `review-resolve signal: ${JSON.stringify(prompt)} does not imply conducting a review`);
+  check(!ids.includes('failure-diagnose'), `review-resolve signal: ${JSON.stringify(prompt)} does not imply diagnosis`);
 }
 for (const prompt of [
   'The reviewer left comments on my PR; address them',
   'The reviewer left comments on my pull request; address them',
 ]) {
   const ids = reviewBindingIds(runTier(prompt));
-  check(ids.includes('receive-review'), `receive-review feedback spelling yields its candidate: ${JSON.stringify(prompt)}`);
-  check(!ids.includes('git-commit'), `receive-review F1: bare PR spelling does not imply commit intent: ${JSON.stringify(prompt)}`);
-  check(!ids.includes('code-review'), `receive-review feedback spelling does not conduct a review: ${JSON.stringify(prompt)}`);
+  check(ids.includes('review-resolve'), `review-resolve feedback spelling yields its candidate: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('git-commit'), `review-resolve F1: bare PR spelling does not imply commit intent: ${JSON.stringify(prompt)}`);
+  check(!ids.includes('code-review'), `review-resolve feedback spelling does not conduct a review: ${JSON.stringify(prompt)}`);
 }
 const conductReview = runTier('Review this PR for regressions');
-check(reviewBindingIds(conductReview).includes('code-review'), 'receive-review collision: conducting a review keeps code-review');
-check(!reviewBindingIds(conductReview).includes('receive-review'), 'receive-review collision: conducting a review stays receive-review-free');
-check(!reviewBindingIds(conductReview).includes('git-commit'), 'receive-review collision: review alone does not imply commit intent');
+check(reviewBindingIds(conductReview).includes('code-review'), 'review-resolve collision: conducting a review keeps code-review');
+check(!reviewBindingIds(conductReview).includes('review-resolve'), 'review-resolve collision: conducting a review stays receive-review-free');
+check(!reviewBindingIds(conductReview).includes('git-commit'), 'review-resolve collision: review alone does not imply commit intent');
 const conductPullRequestReview = runTier('Review this pull request for regressions');
-check(reviewBindingIds(conductPullRequestReview).includes('code-review'), 'receive-review pull-request collision keeps code-review');
-check(!reviewBindingIds(conductPullRequestReview).includes('receive-review'), 'receive-review pull-request collision stays receive-review-free');
-check(!reviewBindingIds(conductPullRequestReview).includes('git-commit'), 'receive-review pull-request review does not imply commit intent');
+check(reviewBindingIds(conductPullRequestReview).includes('code-review'), 'review-resolve pull-request collision keeps code-review');
+check(!reviewBindingIds(conductPullRequestReview).includes('review-resolve'), 'review-resolve pull-request collision stays receive-review-free');
+check(!reviewBindingIds(conductPullRequestReview).includes('git-commit'), 'review-resolve pull-request review does not imply commit intent');
 const explicitCommit = runTier('Commit the staged fixes');
-check(reviewBindingIds(explicitCommit).includes('git-commit'), 'receive-review control: explicit commit intent keeps git-commit');
-check(!reviewBindingIds(explicitCommit).includes('receive-review'), 'receive-review control: explicit commit stays receive-review-free');
+check(reviewBindingIds(explicitCommit).includes('git-commit'), 'review-resolve control: explicit commit intent keeps git-commit');
+check(!reviewBindingIds(explicitCommit).includes('review-resolve'), 'review-resolve control: explicit commit stays receive-review-free');
 for (const prompt of ['Commit the staged fixes', 'commit 這些修改']) {
   check(reviewBindingIds(runTier(prompt)).includes('git-commit'),
     `affirmative commit request yields git-commit: ${JSON.stringify(prompt)}`);
@@ -359,8 +359,8 @@ for (const prompt of [
     `explicit commit intent is recognized: ${JSON.stringify(prompt)}`);
 }
 const mixedReviewCommit = runTier('Address the reviewer’s PR comments and commit the resulting fixes');
-check(reviewBindingIds(mixedReviewCommit).includes('receive-review'), 'receive-review mixed control keeps receive-review');
-check(reviewBindingIds(mixedReviewCommit).includes('git-commit'), 'receive-review mixed control keeps explicit git-commit');
+check(reviewBindingIds(mixedReviewCommit).includes('review-resolve'), 'review-resolve mixed control keeps review-resolve');
+check(reviewBindingIds(mixedReviewCommit).includes('git-commit'), 'review-resolve mixed control keeps explicit git-commit');
 const boundedMixedCommit = runTier('Do not commit the generated files. Commit only the staged source fixes');
 check(reviewBindingIds(boundedMixedCommit).includes('git-commit'),
   'explicit commit clause remains eligible after a separate prohibition');
@@ -376,19 +376,19 @@ for (const prompt of [
   check(!ids.includes('git-commit'),
     `non-affirmative commit mention stays git-commit-free: ${JSON.stringify(prompt)}`);
   if (prompt.startsWith('Address the reviewer')) {
-    check(ids.includes('receive-review'), 'review feedback remains routed when commit is prohibited');
+    check(ids.includes('review-resolve'), 'review feedback remains routed when commit is prohibited');
   }
 }
 const finishBranch = runTier('finish my branch and open the PR');
-check(!reviewBindingIds(finishBranch).includes('git-commit'), 'receive-review finish control: opening a PR alone does not imply commit intent');
+check(!reviewBindingIds(finishBranch).includes('git-commit'), 'review-resolve finish control: opening a PR alone does not imply commit intent');
 const finishBranchPullRequest = runTier('finish my branch and open the pull request');
-check(!reviewBindingIds(finishBranchPullRequest).includes('git-commit'), 'receive-review finish control: opening a pull request alone does not imply commit intent');
+check(!reviewBindingIds(finishBranchPullRequest).includes('git-commit'), 'review-resolve finish control: opening a pull request alone does not imply commit intent');
 const worktreeControl = runTier('Create an isolated git worktree for this branch');
-check(reviewBindingIds(worktreeControl).includes('worktree-isolate'), 'receive-review preserves the independent worktree trigger');
+check(reviewBindingIds(worktreeControl).includes('worktree-isolate'), 'review-resolve preserves the independent worktree trigger');
 const rewriteControl = runTier('Rewrite my last five commits into clean conventional commits before opening the PR.');
-check(reviewBindingIds(rewriteControl).includes('commit-rewrite'), 'receive-review preserves the commit rewrite trigger');
+check(reviewBindingIds(rewriteControl).includes('commit-rewrite'), 'review-resolve preserves the commit rewrite trigger');
 const verificationControl = runTier('Run the quality gate before release');
-check(reviewBindingIds(verificationControl).includes('verification-loop'), 'receive-review preserves the verification trigger');
+check(reviewBindingIds(verificationControl).includes('change-verify'), 'review-resolve preserves the verification trigger');
 
 // #631 slice 4 (branch-finish): branch preparation is optional and respects the existing commit boundary.
 const finishBranchPositives = [
@@ -408,7 +408,7 @@ for (const prompt of finishBranchPositives) {
 }
 for (const [prompt, expected] of [
   ['Commit the staged fixes', 'git-commit'],
-  ['Address the reviewer’s PR comments', 'receive-review'],
+  ['Address the reviewer’s PR comments', 'review-resolve'],
 ]) {
   const ids = reviewBindingIds(runTier(prompt));
   check(ids.includes(expected), `branch-finish collision control keeps ${expected}: ${JSON.stringify(prompt)}`);
@@ -449,7 +449,7 @@ check(!reviewBindingIds(responsivePage).includes('browser-qa'),
 const parserTests = runTier('Run the parser unit tests');
 check(!reviewBindingIds(parserTests).includes('browser-qa'),
   'browser-qa control: parser unit tests stay browser-qa-free');
-check(reviewBindingIds(parserTests).includes('tdd') && reviewBindingIds(parserTests).includes('verification-loop'),
+check(reviewBindingIds(parserTests).includes('tdd') && reviewBindingIds(parserTests).includes('change-verify'),
   'browser-qa control preserves the existing TDD and verification candidates');
 
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
@@ -930,7 +930,7 @@ check(hostNotification.stdout.includes('req-change') && hostNotification.stdout.
 check(hostNotification.stdout.includes('binding --session-id "issue297-retained-step" --step-id "req-change"') &&
   hostNotification.stdout.includes('step --session-id "issue297-retained-step" --step-id "req-change"'),
   'retained notification surfaces the binding and step disposition syntax');
-check(!hostNotification.stdout.includes('verification-loop/SKILL.md'), 'retained notification hides future-step bindings');
+check(!hostNotification.stdout.includes('change-verify/SKILL.md'), 'retained notification hides future-step bindings');
 check(!hostNotification.stdout.includes('ROUTER WORKFLOW PLAN (JSON)') && !hostNotification.stdout.includes('REQUIRED HARNESS INVARIANTS (SEMANTIC MUST)'),
   'host notification avoids repeating the full workflow contract');
 check(retainedBeforeNotification.workflow === fs.readFileSync(retainedWorkflowPath, 'utf8') &&

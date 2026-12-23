@@ -96,7 +96,7 @@ test('ordinary active-step binding carries provenance, exposes missing optional,
   artifact(root);
   const entry = path.join(addSkill(root, 'workflow', 'optional-fixture'), 'SKILL.md');
   addSkill(root, 'development', 'tdd');
-  addSkill(root, 'verification', 'verification-loop');
+  addSkill(root, 'verification', 'change-verify');
   const workspace = path.join(root, 'workspace');
   fs.mkdirSync(path.join(workspace, 'optional-fixture'), { recursive: true });
   fs.writeFileSync(path.join(workspace, 'optional-fixture/SKILL.md'), 'workspace collision');

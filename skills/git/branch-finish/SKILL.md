@@ -29,6 +29,6 @@ metadata:
 
 ## Handoff
 
-Inspect status, branch/base, and test evidence. Use `worktree-isolate` for isolation and `git-commit` for an authorized commit. Where applicable, integrate `origin/main` into the working branch under repository rules, refresh generated files with `npm run plugin:sync`, and use `verification-loop` on the final tree. Record readiness and pull-request evidence. Existing authorization governs branch synchronization, push, pull-request creation, and any merge.
+Inspect status, branch/base, and test evidence. Use `worktree-isolate` for isolation and `git-commit` for an authorized commit. Where applicable, integrate `origin/main` into the working branch under repository rules, refresh generated files with `npm run plugin:sync`, and use `change-verify` on the final tree. Record readiness and pull-request evidence. Existing authorization governs branch synchronization, push, pull-request creation, and any merge.
 
 Deep dive: <this-skill-dir>/references/finish-path.md

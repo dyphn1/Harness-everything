@@ -82,7 +82,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -191,7 +191,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -290,7 +290,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -429,7 +429,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }
@@ -530,7 +530,7 @@
           "op": "binding",
           "payload": {
             "stepId": "req-verify",
-            "bindingId": "verification-loop",
+            "bindingId": "change-verify",
             "disposition": "loaded",
             "evidence": "verification loop skill located"
           }

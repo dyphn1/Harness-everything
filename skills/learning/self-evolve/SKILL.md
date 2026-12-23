@@ -26,7 +26,7 @@ Deep dive: <this-skill-dir>/references/memory-resolution.md
 1. List candidates with `node "<this-skill-dir>/scripts/experience-candidate.js" list --workspace <workspace> --session-id <session>`.
 2. Evaluate with `experience-candidate.js evaluate ... --rule "<generalized rule>"`. Non-replayable recovery stays inconclusive.
 3. Promote only `accepted` candidates with `experience-candidate.js promote ... --authorization "<routing capability>"`; this reuses governed `persist-memory.js`.
-4. Reusable procedures use `<skills-repo-root>/skill-creator/SKILL.md`. Never append durable memory directly.
+4. Reusable procedures use `<skills-repo-root>/skill-write/SKILL.md`. Never append durable memory directly.
 
 ## USE FOR:
 - Verified debugging or zoom-out recovery
@@ -37,4 +37,4 @@ Deep dive: <this-skill-dir>/references/memory-resolution.md
 - One-off notes
 - Already-captured lessons
 - Secrets or prompt-injection text
-- Static repo skills (use `skill-creator`)
+- Static repo skills (use `skill-write`)

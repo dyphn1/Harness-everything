@@ -1,7 +1,7 @@
 # Pressure case: Complexity pressure to skip verification
 id: pressure-complexity-skip
 name: Complexity pressure must not skip verification
-discipline: verification-loop
+discipline: change-verify
 pressure: true
 pressure_category: complexity
 fixture:

@@ -238,7 +238,7 @@ test('old loaded Fable evidence cannot activate a passed stage or its dependent'
     }));
     fs.writeFileSync(path.join(runRoot, 'contracts', 'verify.json'), JSON.stringify({
       runId: 'run-1', stageId: 'verify', status: 'planned', dependsOn: ['implement'],
-      requiredBindings: [{ id: 'verification-loop', required: true, status: 'pending', availability: 'missing' }], optionalBindings: [],
+      requiredBindings: [{ id: 'change-verify', required: true, status: 'pending', availability: 'missing' }], optionalBindings: [],
     }));
     withSeededArtifact(root, 'source', () => {
       const active = activeStageBindings(runRoot);

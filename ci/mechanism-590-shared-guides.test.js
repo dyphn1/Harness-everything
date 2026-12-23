@@ -13,10 +13,10 @@ const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-shared-guides-')
 const GUIDE_IDS = ['maintenance', 'writing-craft'];
 const DOC_CHECK_REFERENCE = '<skills-repo-root>/to-spec/references/doc-check.md';
 const CONSUMERS = [
-  'skills/documentation/grill-with-docs',
-  'skills/documentation/repo-docs',
+  'skills/documentation/plan-docs-challenge',
+  'skills/documentation/repo-docs-write',
   'skills/documentation/to-spec',
-  'skills/documentation/to-tickets',
+  'skills/documentation/ticket-split',
 ];
 
 function runSync() {
@@ -56,9 +56,9 @@ test('shared guides sync deterministically, work copied alone, and stale or miss
     path.join(ROOT, 'skills/documentation/to-spec/references/doc-check.md'),
     path.join(ROOT, 'plugins/harness-everything/skills/to-spec/references/doc-check.md'),
   ];
-  const sourcePeer = classifyReference(ROOT, 'grill-with-docs', DOC_CHECK_REFERENCE, { layout: 'source' });
+  const sourcePeer = classifyReference(ROOT, 'plan-docs-challenge', DOC_CHECK_REFERENCE, { layout: 'source' });
   const flatRoot = path.join(ROOT, 'plugins/harness-everything');
-  const flatPeer = classifyReference(flatRoot, 'grill-with-docs', DOC_CHECK_REFERENCE, { layout: 'flat' });
+  const flatPeer = classifyReference(flatRoot, 'plan-docs-challenge', DOC_CHECK_REFERENCE, { layout: 'flat' });
   assert.equal(sourcePeer.target, docCheckPaths[0]);
   assert.equal(flatPeer.target, docCheckPaths[1]);
   assert.ok(fs.existsSync(sourcePeer.target));
@@ -86,7 +86,7 @@ test('shared guides sync deterministically, work copied alone, and stale or miss
 
   const missingPeerFixture = path.join(TEMP, 'missing-peer');
   fs.cpSync(path.join(ROOT, 'skills'), path.join(missingPeerFixture, 'skills'), { recursive: true });
-  const fixtureEntry = path.join(missingPeerFixture, 'skills/documentation/grill-with-docs/SKILL.md');
+  const fixtureEntry = path.join(missingPeerFixture, 'skills/documentation/plan-docs-challenge/SKILL.md');
   fs.appendFileSync(fixtureEntry, `\nEditorial check: \`${DOC_CHECK_REFERENCE}\`\n`);
   fs.rmSync(path.join(missingPeerFixture, 'skills/documentation/to-spec/references/doc-check.md'));
   const missingPeer = checkSkillReferences(missingPeerFixture, undefined, { layout: 'source' });
@@ -119,13 +119,13 @@ test('shared guides sync deterministically, work copied alone, and stale or miss
     fs.appendFileSync(stalePath, 'stale\n');
     const stale = runConsistencyCheck();
     assert.notEqual(stale.status, 0);
-    assert.match(`${stale.stdout}\n${stale.stderr}`, /grill-with-docs\/maintenance: source materialization is missing or stale/);
+    assert.match(`${stale.stdout}\n${stale.stderr}`, /plan-docs-challenge\/maintenance: source materialization is missing or stale/);
     fs.writeFileSync(stalePath, staleBytes);
 
     fs.unlinkSync(missingPath);
     const missing = runConsistencyCheck();
     assert.notEqual(missing.status, 0);
-    assert.match(`${missing.stdout}\n${missing.stderr}`, /repo-docs\/writing-craft: source materialization is missing or stale/);
+    assert.match(`${missing.stdout}\n${missing.stderr}`, /repo-docs-write\/writing-craft: source materialization is missing or stale/);
   } finally {
     fs.writeFileSync(stalePath, staleBytes);
     fs.writeFileSync(missingPath, missingBytes);

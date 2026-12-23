@@ -33,7 +33,7 @@ The versioned candidate contract is `<this-skill-dir>/schemas/experience-candida
 
 For a simple rule, inspect/list the session candidate, evaluate it with a generalized constraint or tip, and promote only an `accepted` candidate. The router-issued capability is opaque, single-use, and bound to the authorizing workflow/session; that promotion session may differ from the original recovery session and both provenances remain recorded. Do not replace the capability with a free-form `--role` or `--session-id` claim. Active Fable runs remain candidate-only; durable promotion happens through a later authorized coordinator/self-evolve path.
 
-For a reusable multi-step procedure, load `skill-creator/SKILL.md`, create the draft skill, and use `register-dynamic-skill.js` to update each platform's `manifest.json` `generated[]` registry. The host agent remains responsible for deciding which evidence is relevant; these scripts do not discover session history.
+For a reusable multi-step procedure, load `skill-write/SKILL.md`, create the draft skill, and use `register-dynamic-skill.js` to update each platform's `manifest.json` `generated[]` registry. The host agent remains responsible for deciding which evidence is relevant; these scripts do not discover session history.
 
 ## Workspace helper and diagnostics
 

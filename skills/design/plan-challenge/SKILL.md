@@ -29,7 +29,7 @@ Stress-test a plan one question at a time.
 | **Trigger / Input** | Plan evaluation or explicit "grill me". |
 | **Expected Output** | Resolved decision tree plus explicit `/to-spec` handoff suggestion. |
 | **State Mutations** | May update `CONTEXT.md`; does not auto-run publication/ticket skills. |
-| **Enforcement Gate** | Ask ONE question at a time. Never auto-run `to-spec` or `to-tickets`. |
+| **Enforcement Gate** | Ask ONE question at a time. Never auto-run `to-spec` or `ticket-split`. |
 
 ## Workflow
 

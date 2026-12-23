@@ -1,6 +1,6 @@
 # Dev / Design Doc Template
 
-Use this shape for a scoped technical decision that doesn't rise to a full ADR (see `grill-with-docs`'s three-criteria test) but is still worth writing down before implementing — the kind of thing a Tier 2 task produces when it makes a real design call along the way.
+Use this shape for a scoped technical decision that doesn't rise to a full ADR (see `plan-docs-challenge`'s three-criteria test) but is still worth writing down before implementing — the kind of thing a Tier 2 task produces when it makes a real design call along the way.
 
 <spec-template>
 

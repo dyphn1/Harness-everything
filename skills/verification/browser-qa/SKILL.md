@@ -15,8 +15,8 @@ metadata:
 
 ## DO NOT USE FOR:
 - Building or changing the web interface (implementation work).
-- Running unit or integration tests without a browser request (`tdd`, `verification-loop`).
+- Running unit or integration tests without a browser request (`tdd`, `change-verify`).
 
-Take the runnable target and requested user flow from implementation or verification. Use the host’s available browser tooling to record actions, observed outcomes, and relevant console errors. When tooling is unavailable, report that capability gap and mark browser evidence `UNCHECKED`. Hand the result to `verification-loop`.
+Take the runnable target and requested user flow from implementation or verification. Use the host’s available browser tooling to record actions, observed outcomes, and relevant console errors. When tooling is unavailable, report that capability gap and mark browser evidence `UNCHECKED`. Hand the result to `change-verify`.
 
 Deep dive: <this-skill-dir>/references/evidence.md

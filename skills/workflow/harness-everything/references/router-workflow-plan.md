@@ -111,7 +111,7 @@ This does not choose a topology and does not itself enforce the gate. Phase 5 ow
 Examples:
 
 - `loop-awareness` and `objective-verification` are mandatory for `solo-iterate`, on top of the base `scope-lock` and `verify-before-claim`;
-- TDD and verification-loop bindings are declared on behavior-change and verification steps, respectively;
+- TDD and change-verify bindings are declared on behavior-change and verification steps, respectively;
 - `stage-contracts` and `cold-verification` are mandatory for Fable topologies;
 - domain skills and references are bound only to steps that need them;
 - `team-workspace` selects durable workspace behavior without globally loading a skill path.
@@ -127,7 +127,7 @@ The allowed step types are the entries of `hooks/scripts/lib/step-types.json`. T
 - `commit` — required bindings: `git-commit` — forbidden bindings: none
 - `doc-change` — required bindings: none — forbidden bindings: none
 - `review` — required bindings: none — forbidden bindings: `tdd`
-- `verification` — required bindings: `verification-loop` — forbidden bindings: none
+- `verification` — required bindings: `change-verify` — forbidden bindings: none
 <!-- step-types:end -->
 
 `doc-change` is declared-only: a plan author chooses it explicitly, and router classification, keyword routing and System One never infer or insert it. It has no default bindings, and an explicitly declared `tdd` binding stays legal. Mixed documentation and code work is written as ordered `doc-change` and `behavior-change` steps, and one shared verification step may verify both.

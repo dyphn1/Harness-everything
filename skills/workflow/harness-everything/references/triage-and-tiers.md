@@ -51,7 +51,7 @@ The model remains free to choose tools, implementation technique, decomposition 
 
 ### What is intentionally *not* mandatory
 
-- One universal `TODO → TDD → verification-loop` sequence for every Tier 2/3 task.
+- One universal `TODO → TDD → change-verify` sequence for every Tier 2/3 task.
 - Multi-agent execution merely because a task is Tier 3.
 - Every keyword-matched skill/reference regardless of whether an active requirement needs it.
 - Every optional deep-dive/reference linked from a skill.
@@ -115,7 +115,7 @@ Default topology is normally `solo-direct`. Keep the lifecycle minimal, but stil
 
 Typical shape: specific feature/bug fix, multi-file coordination, behavioral change, focused benchmark/review.
 
-The router normally selects `solo-iterate`: bounded reason/act work plus objective verification. Compose ordered steps and bind TDD to behavior-change, verification-loop to verification, and domain references only to steps whose acceptance needs them. Keyword matches alone never select or load documents.
+The router normally selects `solo-iterate`: bounded reason/act work plus objective verification. Compose ordered steps and bind TDD to behavior-change, change-verify to verification, and domain references only to steps whose acceptance needs them. Keyword matches alone never select or load documents.
 
 When an evaluated skill is applicable, follow its workflow rather than reading it and then discarding it because the implementation seems obvious.
 

@@ -44,7 +44,7 @@ const run = prepareRun({
   }, {
     stageId: 'verify', goal: 'verify the implementation', agent: 'fable-verifier', task: 'independently check the implementation',
     dependsOn: ['implement'], writeSet: [], inputs: ['src/change.js'], expectedOutputs: ['verification evidence'],
-    requiredBindings: [{ id: 'verification-loop', path: 'verification-loop/SKILL.md' }],
+    requiredBindings: [{ id: 'change-verify', path: 'change-verify/SKILL.md' }],
     checkCommand: 'node verifier-check.js', passCondition: 'exit 0',
   }],
 });
@@ -94,7 +94,7 @@ try {
   });
   check(notification.status === 0 && notification.stdout.includes('Active Fable stage: implement'), `retained Fable notification shows the current stage: ${notification.stderr || notification.stdout}`);
   check(notification.stdout.includes('tdd/SKILL.md') && notification.stdout.includes('docs/architecture.md'), 'retained Fable notification shows only current-stage bindings');
-  check(!notification.stdout.includes('verification-loop/SKILL.md') && !notification.stdout.includes('ROUTER WORKFLOW PLAN (JSON)'),
+  check(!notification.stdout.includes('change-verify/SKILL.md') && !notification.stdout.includes('ROUTER WORKFLOW PLAN (JSON)'),
     'retained Fable notification hides future bindings and avoids repeating the full plan');
 
   const ordinaryTool = runNode(workflowGate, [], {
@@ -123,7 +123,7 @@ try {
   check(notNeeded.status === 0 && JSON.parse(notNeeded.stdout).binding.status === 'not-needed', 'optional binding can be explicitly declined with evidence');
   const finalCheck = runCheck();
   check(finalCheck.status === 0, 'stage check remains callable after binding resolution');
-  check(finalCheck.stdout.includes('verification-loop/SKILL.md'), 'successful stage check discloses the newly dependency-ready verifier binding');
+  check(finalCheck.stdout.includes('change-verify/SKILL.md'), 'successful stage check discloses the newly dependency-ready verifier binding');
   contract = readJson(contractFile);
   check(contract.status === 'pass' && contract.unresolvedBindings.length === 0, 'stage passes only after check and binding dispositions both resolve');
   const finalEvidence = readJson(path.join(run.runRoot, 'evidence', 'implement.json'));

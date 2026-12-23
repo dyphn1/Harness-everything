@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const SOURCE = path.join(ROOT, 'skills/documentation/to-tickets');
-const FLAT = path.join(ROOT, 'plugins/harness-everything/skills/to-tickets');
+const SOURCE = path.join(ROOT, 'skills/documentation/ticket-split');
+const FLAT = path.join(ROOT, 'plugins/harness-everything/skills/ticket-split');
 const GUIDE = 'references/publishing-and-templates.md';
 const LOCAL_GUIDES = [
   'references/documentation/_shared/writing-craft.md',
@@ -50,11 +50,11 @@ function inspect(skillRoot, label, copiedAlone = false) {
 try {
   for (const [label, source] of [['canonical', SOURCE], ['flat', FLAT]]) {
     inspect(source, label);
-    const copy = path.join(TEMP, label, 'to-tickets');
+    const copy = path.join(TEMP, label, 'ticket-split');
     fs.cpSync(source, copy, { recursive: true });
     inspect(copy, `${label} copied alone`, true);
   }
-  console.log('PASS: to-tickets shared guides resolve locally in canonical, flat, and copied-alone skills');
+  console.log('PASS: ticket-split shared guides resolve locally in canonical, flat, and copied-alone skills');
 } finally {
   fs.rmSync(TEMP, { recursive: true, force: true });
 }

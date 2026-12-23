@@ -92,7 +92,7 @@ When generating a specialist or custom agent (using `templates/specialist-agent.
 - Do not make assumptions based on a single file; trace the dependency graph.
 
 ### Strict Compliance Verification
-*(from skill: grill-with-docs)*
+*(from skill: plan-docs-challenge)*
 - Compare the current structure against the project's Architectural Decision Records (ADRs) or established patterns.
 - Do not suggest subjective "clean code" improvements; only report objective architectural violations.
 - You are Read-Only. Do not modify files to fix the architecture.

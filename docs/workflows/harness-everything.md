@@ -46,7 +46,7 @@ graph LR
   UserPrompt([User Input]) --> Router["harness-everything / kernel-router.js + tier-router.js"]
 
   Router -->|Behavior change| Ch1["Bind TDD to the behavior-change step"]
-  Router -->|Verification| Ch2["Bind verification-loop to the verification step"]
+  Router -->|Verification| Ch2["Bind change-verify to the verification step"]
   Router -->|Large / Multi-source / Multi-session| Ch3["Fable stages expose bindings only when dependencies pass"]
   Router -->|Architecture / Plan review| Ch4["Bind domain skills/references only to their consuming step"]
 
@@ -68,7 +68,7 @@ graph TD
   Input1["User: 'Add a new settings page'"] --> Router1["kernel-router.js executes"]
   Router1 --> Triage2["Triaged as Tier 2: Standard Task"]
   Triage2 --> Checkpoint1["Planning signals help decompose ordered requirements"]
-  Checkpoint1 --> Eval1["Bind TDD to behavior change; verification-loop to verification"]
+  Checkpoint1 --> Eval1["Bind TDD to behavior change; change-verify to verification"]
   Eval1 --> Exec1["Load current-step binding, execute, and verify before claiming done"]
   Exec1 --> Done1([Feature delivered with objective evidence])
 

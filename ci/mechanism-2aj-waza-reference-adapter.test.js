@@ -108,7 +108,7 @@ const nestedReferenceContract = {
   'fable-mode': ['references/execution-phases.md'],
   'harness-everything': ['references/router-workflow-plan.md', 'references/skill-registry.md'],
   'multi-agent-workspace': ['references/agency-agents.md'],
-  'skill-creator': [
+  'skill-write': [
     'references/authoring-workflow.md',
     'references/testing-workflow.md',
     'references/quality-principles.md',
@@ -142,7 +142,7 @@ const fableContract = classifyReportedLink(ROOT, 'fable-mode', {
 check(fableContract.category === 'resolved-contract',
   '<skills-repo-root> existing target is a resolved Harness contract link');
 
-const genericTemplate = classifyReportedLink(ROOT, 'repo-docs', {
+const genericTemplate = classifyReportedLink(ROOT, 'repo-docs-write', {
   source: 'SKILL.md',
   target: '<workspace>/docs/generated.md',
   reason: 'target does not exist',
@@ -150,7 +150,7 @@ const genericTemplate = classifyReportedLink(ROOT, 'repo-docs', {
 check(genericTemplate.category === 'template',
   'generic runtime placeholder is classified as a template advisory');
 
-const badPlaceholder = classifyReportedLink(ROOT, 'repo-docs', {
+const badPlaceholder = classifyReportedLink(ROOT, 'repo-docs-write', {
   source: 'SKILL.md',
   target: '<this-folder>/references/missing.md',
   reason: 'target does not exist',
@@ -174,7 +174,7 @@ const missingRepoScopeLink = classifyReportedLink(ROOT, 'multi-agent-workspace',
 check(missingRepoScopeLink.category === 'local',
   'missing repo-scope relative link remains a hard local-link problem');
 
-const templateLink = classifyReportedLink(ROOT, 'repo-docs', {
+const templateLink = classifyReportedLink(ROOT, 'repo-docs-write', {
   source: 'templates/multi-skills-readme-template.md',
   target: './skills/category/{skill-name}/SKILL.md',
   reason: 'target does not exist',
@@ -208,8 +208,8 @@ check(compatibility.harnessReady === true,
   'normalized readiness remains green when only false-orphan/network/template advisories remain');
 
 const nonLinkFailure = normalizeSkillReport(ROOT, {
-  name: 'repo-docs',
-  path: path.join(ROOT, 'repo-docs'),
+  name: 'repo-docs-write',
+  path: path.join(ROOT, 'repo-docs-write'),
   ready: false,
   compliance: { level: 'Medium' },
   tokenBudget: { exceeded: true },

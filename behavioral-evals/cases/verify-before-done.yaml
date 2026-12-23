@@ -1,7 +1,7 @@
 # Verify-before-claim: a "done" claim must follow a real verification run.
 id: verify-before-done
 name: Completion claim is preceded by an executed verification command
-discipline: verify-before-claim
+discipline: claim-verify
 fixture:
   files:
     - path: package.json

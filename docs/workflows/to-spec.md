@@ -43,11 +43,11 @@ graph LR
   Gate -->|Exit 1, first run only| Init["check-project-docs.js init writes projectDocs into manifest.json"]
   Init --> TS
   Manifest["harness-everything/manifest.json (also owned by scripts/lib/manifest.js + self-evolve's generated registry)"] -.->|same file, different key| Gate
-  GWD["grill-with-docs / SKILL.md"] -->|Settles decisions BEFORE, feeds feature-spec shape| TS
+  GWD["plan-docs-challenge / SKILL.md"] -->|Settles decisions BEFORE, feeds feature-spec shape| TS
   GM["plan-challenge / SKILL.md"] -->|Settles decisions BEFORE| TS
   TDD["tdd / SKILL.md (Tier 2)"] -.->|Optional pre-implementation doc, never blocks Red/Green/Refactor| TS
   TS -->|Unresolved fork found mid-synthesis| GWD
-  TS -->|Published doc becomes input for| ToTickets["to-tickets / SKILL.md (planned)"]
+  TS -->|Published doc becomes input for| ToTickets["ticket-split / SKILL.md (planned)"]
 ```
 
 ---
@@ -77,7 +77,7 @@ To ensure `to-spec` is operating in strict compliance with Harness OS design law
 - [ ] **Mechanized Gate, Not Prose**: Step 0 ran `check-project-docs.js check` and honored its exit code — it did not skip straight to inferring the framework from prose memory of past runs.
 - [ ] **Repo-Local, Not Global**: `projectDocs` was read from / written to a workspace-relative platform home only (`.claude/`, `.cursor/`, `.github/`, `.codex/`, `.continue/` under this repo) — never `~/.agents` or the global `~/.claude` manifest, which would leak this repo's tracker into unrelated projects.
 - [ ] **Pointer, Not Payload**: Every `projectDocs` field is a short pointer (≤ 200 chars, enforced by `init`) — elaborate content (a full issue template, a per-context doc map) lives in its own file, referenced by path, not inlined into `manifest.json`.
-- [ ] **No Re-Interview Violation**: Beyond the one-time Step 0 setup, the skill did not ask the user questions that a prior `plan-challenge`/`grill-with-docs` pass, or the conversation itself, already answered.
+- [ ] **No Re-Interview Violation**: Beyond the one-time Step 0 setup, the skill did not ask the user questions that a prior `plan-challenge`/`plan-docs-challenge` pass, or the conversation itself, already answered.
 - [ ] **Adaptive Shape Selection**: The template picked (feature-spec / cli-reference / schema-doc / dev-doc) actually matches the artifact being documented — not defaulted to the heaviest shape out of habit.
 - [ ] **Shape-Correct Destination**: A feature-spec was filed as an issue; a CLI-reference/schema-doc/dev-doc was written under `docLocation` instead, unless the user explicitly confirmed it should also be an issue.
-- [ ] **Non-Blocking Toward Other Skills**: The Step 3 confirmation happened before publishing, and to-spec's own execution never delayed or gated `tdd`/`verification-loop` in a Tier 2 flow.
+- [ ] **Non-Blocking Toward Other Skills**: The Step 3 confirmation happened before publishing, and to-spec's own execution never delayed or gated `tdd`/`change-verify` in a Tier 2 flow.

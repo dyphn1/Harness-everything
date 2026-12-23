@@ -10,13 +10,13 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'plugins', 'harness-everything');
 const EXPECTED_SKILLS = [
-  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
-  'fable-discipline', 'fable-mode', 'find-skills', 'branch-finish', 'git-commit', 'plan-challenge',
-  'grill-with-docs', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
-  'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'commit-rewrite',
-  'security-review', 'self-evolve', 'skill-creator', 'skill-style-apply', 'tdd',
-  'to-spec', 'to-tickets', 'todo-driven-workflow', 'worktree-isolate',
-  'verification-loop', 'verify-before-claim', 'zoom-out',
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'agent-evaluate',
+  'fable-discipline', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
+  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
+  'install-cognitive-os', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
+  'to-spec', 'ticket-split', 'todo-driven-workflow', 'worktree-isolate',
+  'change-verify', 'claim-verify', 'zoom-out',
 ].sort();
 // #706: the package is generated, not tracked. Say so plainly instead of
 // failing later with a file-list diff.
@@ -266,13 +266,13 @@ assert.strictEqual(packagedAdapter.ADAPTER, 'node-npm-v1',
 assert.match(fs.readFileSync(packagedAdapterDocs, 'utf8'), /does \*\*not\*\* claim generic mutation-testing support/,
   'packaged adapter docs must preserve the narrow support boundary');
 
-const verificationContractWrapper = path.join(PLUGIN, 'skills', 'verification-loop', 'scripts', 'contract-integrity-audit.js');
-assert.ok(fs.existsSync(verificationContractWrapper), 'verification-loop must package its contract audit wrapper');
+const verificationContractWrapper = path.join(PLUGIN, 'skills', 'change-verify', 'scripts', 'contract-integrity-audit.js');
+assert.ok(fs.existsSync(verificationContractWrapper), 'change-verify must package its contract audit wrapper');
 const verificationWrapper = require(verificationContractWrapper);
 assert.strictEqual(
   verificationWrapper.resolveAuditRuntime(),
   packagedContractAudit,
-  'packaged verification-loop wrapper must resolve the plugin-root contract audit runtime'
+  'packaged change-verify wrapper must resolve the plugin-root contract audit runtime'
 );
 
 const marketplace = JSON.parse(fs.readFileSync(path.join(ROOT, '.agents', 'plugins', 'marketplace.json'), 'utf8'));

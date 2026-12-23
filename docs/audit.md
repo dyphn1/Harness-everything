@@ -88,7 +88,7 @@ This incident is why VERIFICATION.md's recipes were rewritten to be Windows-safe
 ### 2026-09-01
 - Fable v3 integration exposed explicit Haiku, Sonnet, and Opus entrypoints, with deterministic model selection and visible inline fallback or blocked escalation in `fable-mode/model-matrix.json` and `fable-mode/scripts/model-selector.js`.
 - The workflow used native host TODO tracking or Markdown checklists. The older shared TODO CLI/state-machine references below are retained only as historical audit evidence; no current runtime, test, or active workflow depends on them.
-- Strict catalog audit: removed obsolete compatibility directories and stale workflow; added the missing `find-skills` workflow.
+- Strict catalog audit: removed obsolete compatibility directories and stale workflow; added the missing `skill-find` workflow.
 - Corrected documentation and runtime references to the per-session `.claude/harness-everything/state/` path, aligned README/registry layer labels, and removed unimplemented workflow claims.
 - Added `ci/skill-routing-check.js`; all 34 positive routing cases across the 26-skill catalog passed locally, and all positive eval descriptions exactly matched their skill frontmatter.
 

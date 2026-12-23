@@ -125,7 +125,7 @@ check(run(controller, ['binding', '--session-id', sessionId, '--step-id', 'req-f
   'behavior-change binding resolves before its active step passes');
 check(run(controller, ['step', '--session-id', sessionId, '--step-id', 'req-fix', '--disposition', 'pass', '--evidence', 'behavior fix and regression case are complete']).status === 0,
   'behavior-change step advances after TDD binding resolution');
-check(run(controller, ['binding', '--session-id', sessionId, '--step-id', 'req-verify', '--binding-id', 'verification-loop', '--disposition', 'loaded', '--evidence', 'read the verification contract for this step']).status === 0,
+check(run(controller, ['binding', '--session-id', sessionId, '--step-id', 'req-verify', '--binding-id', 'change-verify', '--disposition', 'loaded', '--evidence', 'read the verification contract for this step']).status === 0,
   'verification skill resolves only when the verification step becomes active');
 check(run(controller, ['step', '--session-id', sessionId, '--step-id', 'req-verify', '--disposition', 'pass', '--evidence', 'objective checks completed and recorded']).status === 0,
   'verification step passes with objective evidence');
@@ -227,8 +227,8 @@ check(stepState.requirements.map(item => item.stepType || 'legacy').join(',') ==
   'typed steps preserve request order');
 check((stepState.requirements[1].requiredBindings || []).map(item => item.id).join(',') === 'tdd',
   'behavior-change step materializes required TDD binding');
-check((stepState.requirements[2].requiredBindings || []).map(item => item.id).join(',') === 'verification-loop',
-  'verification step owns its verification-loop binding');
+check((stepState.requirements[2].requiredBindings || []).map(item => item.id).join(',') === 'change-verify',
+  'verification step owns its change-verify binding');
 check((stepState.requirements[3].requiredBindings || []).map(item => item.id).join(',') === 'git-commit',
   'commit step materializes required git-commit binding');
 const stepsWithoutVerification = JSON.stringify([
@@ -291,7 +291,7 @@ check(stepResponse.activeStep?.id === 'req-change' &&
   stepResponse.activeStep?.requiredBindings?.map(item => item.id).join(',') === 'tdd',
   'review advance returns only the behavior-change step and its required TDD binding');
 check(stepResponse.activeStep?.requiredBindings?.[0]?.path === 'tdd/SKILL.md' &&
-  !JSON.stringify(stepResponse).includes('verification-loop') && !JSON.stringify(stepResponse).includes('git-commit'),
+  !JSON.stringify(stepResponse).includes('change-verify') && !JSON.stringify(stepResponse).includes('git-commit'),
   'behavior-change output includes its TDD path but keeps later bindings hidden');
 check(run(controller, [
   'step', '--session-id', stepSession, '--step-id', 'req-change', '--disposition', 'pass',
@@ -309,12 +309,12 @@ const changeResponse = responseOf(changeAdvance) || {};
 check(changeAdvance.status === 0 && changeResponse.activeStep?.id === 'req-verify',
   'resolved behavior-change advances to the mandatory verification step');
 stepResponse = changeResponse;
-check(stepResponse.activeStep?.requiredBindings?.map(item => item.id).join(',') === 'verification-loop' &&
+check(stepResponse.activeStep?.requiredBindings?.map(item => item.id).join(',') === 'change-verify' &&
   !JSON.stringify(stepResponse).includes('git-commit'),
   'verification binding is disclosed only when verification becomes active');
 check(run(controller, [
-  'binding', '--session-id', stepSession, '--step-id', 'req-verify', '--binding-id', 'verification-loop',
-  '--disposition', 'loaded', '--evidence', 'read the verification-loop contract for this verification step',
+  'binding', '--session-id', stepSession, '--step-id', 'req-verify', '--binding-id', 'change-verify',
+  '--disposition', 'loaded', '--evidence', 'read the change-verify contract for this verification step',
 ]).status === 0, 'verification binding resolves at its own step');
 const verifyAdvance = run(controller, [
   'step', '--session-id', stepSession, '--step-id', 'req-verify', '--disposition', 'pass',
@@ -325,7 +325,7 @@ check(verifyAdvance.status === 0 && verifyResponse.activeStep?.id === 'req-commi
   'verification step advances to commit only after its binding resolves');
 stepResponse = verifyResponse;
 check(stepResponse.activeStep?.requiredBindings?.map(item => item.id).join(',') === 'git-commit' &&
-  !JSON.stringify(stepResponse).includes('tdd') && !JSON.stringify(stepResponse).includes('verification-loop'),
+  !JSON.stringify(stepResponse).includes('tdd') && !JSON.stringify(stepResponse).includes('change-verify'),
   'commit binding is disclosed only when the commit step becomes active');
 check(run(controller, [
   'binding', '--session-id', stepSession, '--step-id', 'req-commit', '--binding-id', 'git-commit',
@@ -367,7 +367,7 @@ check(verifyOnlyState.obligations.find(item => item.id === 'execute')?.status ==
   verifyOnlyState.obligations.find(item => item.id === 'execute')?.evidence.includes('verification-only workflow'),
   'empty typed execution group resolves as explicit verification-only evidence');
 check(run(controller, [
-  'binding', '--session-id', verifyOnlySession, '--step-id', 'req-verify-only', '--binding-id', 'verification-loop',
+  'binding', '--session-id', verifyOnlySession, '--step-id', 'req-verify-only', '--binding-id', 'change-verify',
   '--disposition', 'loaded', '--evidence', 'loaded and followed the verification binding for the active step',
 ]).status === 0, 'verification-only step resolves its required binding');
 check(run(controller, [

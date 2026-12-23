@@ -126,7 +126,7 @@ function completeOrdinaryWorkflow(leg, flag, label, options = {}) {
     attempt('change-binding', () => api.updateBinding(context, 'req-change', 'tdd', 'loaded', { evidence: 'Read the TDD binding' }));
     attempt('change-step', () => api.updateStep(context, 'req-change', 'pass', { evidence: 'Behavior change implemented' }));
     attempt('review-step', () => api.updateStep(context, 'req-review', 'pass', { evidence: 'Changed files reviewed' }));
-    attempt('verify-binding', () => api.updateBinding(context, 'req-verify', 'verification-loop', 'loaded', { evidence: 'Read the verification binding' }));
+    attempt('verify-binding', () => api.updateBinding(context, 'req-verify', 'change-verify', 'loaded', { evidence: 'Read the verification binding' }));
     attempt('verify-step', () => api.updateStep(context, 'req-verify', 'pass', { evidence: 'Objective checks passed' }));
     const unresolved = api.unresolvedObligations(context);
     if (options.initialState) {

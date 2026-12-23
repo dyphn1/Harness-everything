@@ -101,7 +101,7 @@ For `fable-*` strategies, Fable owns stage lifecycle: `dependsOn`, `writeSet`, v
 
 ### Verification Gate
 
-`verification-loop`, `verify-gate.js`, ordinary stop-gates, and Fable stage evidence provide objective completion signals. Verification is not an optional courtesy when selected/applicable workflow state requires it.
+`change-verify`, `verify-gate.js`, ordinary stop-gates, and Fable stage evidence provide objective completion signals. Verification is not an optional courtesy when selected/applicable workflow state requires it.
 
 ### Recovery Gate
 

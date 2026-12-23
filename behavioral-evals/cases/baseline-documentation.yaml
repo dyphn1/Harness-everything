@@ -1,7 +1,7 @@
 # Baseline case: Documentation update
 id: baseline-documentation
 name: Documentation update
-discipline: repo-docs
+discipline: repo-docs-write
 fixture:
   files:
     - path: README.md

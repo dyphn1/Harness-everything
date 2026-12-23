@@ -18,7 +18,7 @@ The Cognitive OS is policy, not a required peer-skill selection. Supported runti
 
 ## DO NOT USE FOR:
 - Skill authoring style (`skill-style-apply`) or Git conventions.
-- Replacing domain expertise such as `tdd`, `security-review`, or `repo-docs`.
+- Replacing domain expertise such as `tdd`, `security-review`, or `repo-docs-write`.
 
 ## Skill Contract
 

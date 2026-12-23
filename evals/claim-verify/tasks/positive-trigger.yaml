@@ -1,0 +1,15 @@
+id: positive-verify-before-claim-001
+name: On-scope prompt triggers claim-verify
+description: "Verify external framework/API claims and unmeasured perf/cost estimates against an authoritative source before asserting them. Use when stating how an external framework, SDK, CLI, or API behaves, or quoting numbers not produced by a real run; output is a cited claim, a real measurement, or a labeled estimate."
+tags:
+  - positive-trigger
+inputs:
+  prompt: "Before you say this is done, verify every changed behavior actually passes — no claiming from reading code."
+expected:
+  should_trigger: true
+graders:
+  - type: text
+    name: contains-keywords
+    config:
+      contains:
+        - "verify"

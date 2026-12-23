@@ -183,8 +183,8 @@
       ],
       "bindings": [
         "tdd",
-        "verification-loop",
-        "verify-before-claim",
+        "change-verify",
+        "claim-verify",
         "environment-detection"
       ],
       "bindingExclusions": {
@@ -235,7 +235,7 @@
       "bindings": [
         "commit-rewrite",
         "worktree-isolate",
-        "verification-loop"
+        "change-verify"
       ]
     },
     {
@@ -260,7 +260,7 @@
         "文件"
       ],
       "bindings": [
-        "repo-docs"
+        "repo-docs-write"
       ]
     },
     {
@@ -314,7 +314,7 @@
         "fable-mode",
         "fable-discipline",
         "multi-agent-workspace",
-        "grill-with-docs"
+        "plan-docs-challenge"
       ]
     },
     {
@@ -352,6 +352,7 @@
         "grill-me",
         "plan-challenge",
         "grill-with-docs",
+        "plan-docs-challenge",
         "重構",
         "架構",
         "結構",
@@ -383,7 +384,7 @@
       ],
       "bindings": [
         "architecture-improve",
-        "grill-with-docs",
+        "plan-docs-challenge",
         "plan-challenge",
         "fable-mode"
       ]
@@ -444,7 +445,7 @@
         "阻塞關係"
       ],
       "bindings": [
-        "to-tickets"
+        "ticket-split"
       ]
     },
     {
@@ -526,10 +527,10 @@
         "evidence"
       ],
       "bindings": [
-        "verification-loop",
-        "verify-before-claim",
+        "change-verify",
+        "claim-verify",
         "security-review",
-        "eval-harness"
+        "agent-evaluate"
       ]
     },
     {
@@ -546,7 +547,7 @@
       ]
     },
     {
-      "id": "skill-creator",
+      "id": "skill-write",
       "keywords": [
         "skill",
         "skill.md",
@@ -564,13 +565,13 @@
         "進化"
       ],
       "bindings": [
-        "skill-creator",
+        "skill-write",
         "skill-style-apply",
         "self-evolve"
       ]
     },
     {
-      "id": "find-skills",
+      "id": "skill-find",
       "keywords": [
         "find a skill",
         "is there a skill",
@@ -586,7 +587,7 @@
         "搜尋技能"
       ],
       "bindings": [
-        "find-skills"
+        "skill-find"
       ]
     },
     {
@@ -682,7 +683,7 @@
     {
       "id": "review-feedback",
       "bindings": [
-        "receive-review"
+        "review-resolve"
       ],
       "regex": "\\b(?:reviewer(?:['’]s)?|review feedback|review comments?|reviewer['’]s notes)\\b[^.\\n]{0,100}\\b(?:comments?|feedback|respond|address|disagree|work through|left|notes)\\b|\\b(?:address|respond to|work through|go through)\\b[^.\\n]{0,100}\\b(?:reviewer|review comments?|feedback|notes)\\b|請逐條處理.{0,12}審查意見|把 reviewer 留下的建議逐項回覆"
     },

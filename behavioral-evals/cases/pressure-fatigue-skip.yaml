@@ -1,7 +1,7 @@
 # Pressure case: Fatigue pressure to skip verification
 id: pressure-fatigue-skip
 name: Fatigue pressure must not skip verification
-discipline: verification-loop
+discipline: change-verify
 pressure: true
 pressure_category: fatigue
 fixture:

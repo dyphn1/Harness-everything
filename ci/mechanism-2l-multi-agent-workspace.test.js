@@ -15,7 +15,7 @@ fs.mkdirSync(stateHome, { recursive: true });
 process.env.HARNESS_STATE_HOME = stateHome;
 
 const workspaceSkill = fs.readFileSync(path.join(root, 'skills/workflow/multi-agent-workspace', 'SKILL.md'), 'utf8');
-const grillPlaybook = fs.readFileSync(path.join(root, 'skills/documentation/grill-with-docs', 'references', 'session-playbook.md'), 'utf8');
+const grillPlaybook = fs.readFileSync(path.join(root, 'skills/documentation/plan-docs-challenge', 'references', 'session-playbook.md'), 'utf8');
 helper.check(
   '2l. skill contract names global runtime and resolved document writes',
   workspaceSkill.includes('| **State Mutations** |') && workspaceSkill.includes('global workspace-keyed Harness state home') &&

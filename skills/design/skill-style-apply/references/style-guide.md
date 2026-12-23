@@ -35,7 +35,7 @@ Every path a `SKILL.md` names is checked by `node <skills-repo-root>/ci/referenc
 | Form | Base | Checked? |
 | :--- | :--- | :--- |
 | `<this-skill-dir>/references/x.md`, `<this-skill-dir>/../x.md` | this skill's own directory | yes |
-| `<skills-repo-root>/skill-creator/SKILL.md` | the admitted `skill-creator` ID and its canonical directory | yes |
+| `<skills-repo-root>/skill-write/SKILL.md` | the admitted `skill-write` ID and its canonical directory | yes |
 | `<skills-repo-root>/hooks/x.js` | the root of this package | yes |
 | `<workspace>/anywhere/x.md` | a path in the USER's project | no - recorded as intentional |
 
@@ -59,5 +59,5 @@ Do not put Mermaid source in `SKILL.md`, copy a full guide into the top-level fi
 ## 5. Avoid Functional Overlap
 - **OS Skills vs. Domain Skills**: Distinguish between the OS layer (which routes and constrains behavior) and the Domain layer (which provides deep technical expertise).
 
-## 6. For the fuller authoring & quality workflow, see `skill-creator`
-This document is the terse format spec — the Skill Contract table shape and the tone rules. For interviewing intent, drafting, testing a skill against real prompts, pruning duplication/no-op/sprawl, and the rules for skills `self-evolve` generates dynamically mid-session, load `skill-creator/SKILL.md` instead. It builds on this spec rather than replacing it.
+## 6. For the fuller authoring & quality workflow, see `skill-write`
+This document is the terse format spec — the Skill Contract table shape and the tone rules. For interviewing intent, drafting, testing a skill against real prompts, pruning duplication/no-op/sprawl, and the rules for skills `self-evolve` generates dynamically mid-session, load `skill-write/SKILL.md` instead. It builds on this spec rather than replacing it.

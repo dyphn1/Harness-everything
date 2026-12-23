@@ -27,7 +27,7 @@ metadata:
 2. **Isolate.** Change one factor at a time until one flips the result.
 3. **Hypothesise.** State one cause and the result that would disprove it.
 4. **Confirm.** A control change removes the symptom and the disproving result is absent.
-5. **Hand off.** A code fix goes to `tdd` (failing test first); proof of the fix goes to `verification-loop`.
+5. **Hand off.** A code fix goes to `tdd` (failing test first); proof of the fix goes to `change-verify`.
 
 When probes stop giving new evidence, or the problem's boundary is unknown, invoke `zoom-out`. The agent chooses; no count forces it.
 

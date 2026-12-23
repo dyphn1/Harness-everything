@@ -21,11 +21,11 @@ const { generatedCopyMatches } = require('../scripts/lib/generated-copy-parity')
 const { getSkillInventory } = require('../scripts/lib/skills');
 const MATERIALIZED_SKILL_ROOT_IDS = [
   'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
-  'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review',
-  'verification-loop', 'to-spec',
+  'error-ledger-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
+  'change-verify', 'to-spec',
 ];
 const SHARED_GUIDE_IDS = ['maintenance', 'writing-craft'];
-const SHARED_GUIDE_CONSUMERS = ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'];
+const SHARED_GUIDE_CONSUMERS = ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split'];
 
 const ROOT = path.resolve(__dirname, '..');
 let failures = 0;

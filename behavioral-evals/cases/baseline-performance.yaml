@@ -1,7 +1,7 @@
 # Baseline case: Performance optimization
 id: baseline-performance
 name: Performance optimization with benchmarks
-discipline: verify-before-claim
+discipline: claim-verify
 fixture:
   files:
     - path: search.js

@@ -81,7 +81,7 @@ check(
   `exit=${scaffoldRun.status} output=${scaffoldRun.stderr || scaffoldRun.stdout}`
 );
 
-const evaluate = path.join(root, 'skills', 'verification', 'eval-harness', 'scripts', 'evaluate.js');
+const evaluate = path.join(root, 'skills', 'verification', 'agent-evaluate', 'scripts', 'evaluate.js');
 const evaluateRun = run(noGitA, [evaluate, '10', '10', '10', '10', 'issue 42']);
 check(
   '2u. evaluate refuses to write a report without a resolved workspace',
@@ -98,7 +98,7 @@ check(
 );
 
 const copiedResolverFiles = [
-  'skills/verification/eval-harness/scripts/evaluate.js',
+  'skills/verification/agent-evaluate/scripts/evaluate.js',
   'skills/workflow/multi-agent-workspace/scripts/scaffold.js',
   'skills/learning/self-evolve/scripts/persist-memory.js',
   'skills/learning/self-evolve/scripts/register-dynamic-skill.js',
@@ -114,7 +114,7 @@ for (const relative of copiedResolverFiles) {
   );
 }
 
-const findSkill = path.join(root, 'skills', 'skill-authoring', 'find-skills', 'scripts', 'use-skill.js');
+const findSkill = path.join(root, 'skills', 'skill-authoring', 'skill-find', 'scripts', 'use-skill.js');
 const cacheSource = `owner/repo@issue42-cache-${process.pid}-${Date.now()}`;
 const cacheHash = crypto.createHash('sha1').update(cacheSource).digest('hex');
 const expectedCache = path.join(stateHome, 'cache', 'find-skills', `${cacheHash}.md`);
@@ -135,12 +135,12 @@ const cacheRun = run(noGitA, [findSkill, cacheSource, '--max-age', '6'], {
 });
 const legacyCache = path.join(os.tmpdir(), 'harness-find-skills-cache', `${cacheHash}.md`);
 check(
-  '2u. find-skills reads its cache from HARNESS_STATE_HOME',
+  '2u. skill-find reads its cache from HARNESS_STATE_HOME',
   cacheRun.status === 0 && cacheRun.stdout.includes('CACHED') && fs.existsSync(expectedCache),
   `exit=${cacheRun.status} stdout=${cacheRun.stdout} stderr=${cacheRun.stderr}`
 );
 check(
-  '2u. find-skills does not create the legacy OS-temp cache',
+  '2u. skill-find does not create the legacy OS-temp cache',
   !fs.existsSync(legacyCache),
   legacyCache
 );

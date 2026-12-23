@@ -10,39 +10,39 @@ const { skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const IDS = [
-  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
-  'fable-discipline', 'fable-mode', 'find-skills', 'branch-finish', 'git-commit', 'plan-challenge',
-  'grill-with-docs', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
-  'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'commit-rewrite',
-  'security-review', 'self-evolve', 'skill-creator', 'skill-style-apply', 'tdd', 'to-spec',
-  'to-tickets', 'todo-driven-workflow', 'worktree-isolate', 'verification-loop',
-  'verify-before-claim', 'zoom-out',
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'agent-evaluate',
+  'fable-discipline', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
+  'plan-docs-challenge', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
+  'install-cognitive-os', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd', 'to-spec',
+  'ticket-split', 'todo-driven-workflow', 'worktree-isolate', 'change-verify',
+  'claim-verify', 'zoom-out',
 ];
 const REFERENCE_FINDINGS = [
   { skill: 'environment-detection', file: 'references/shell-syntax-rules.md', target: 'scripts/lib/utils.js', reason: 'The guide names a helper that is absent from the published skill directory.' },
   { skill: 'error-ledger-bootstrap', file: 'references/workflow.md', target: 'scripts/errors-sync.js', reason: 'The guide names a helper that is absent from the published skill directory.' },
-  { skill: 'find-skills', file: 'references/discovery-flow.md', target: 'scripts/installer.js', reason: 'The guide names an installer script absent from the published skill directory.' },
-  { skill: 'grill-with-docs', file: 'CONTEXT-FORMAT.md', target: './src/ordering/CONTEXT.md', reason: 'This is a sample consumer workspace path in the document format, not a shipped skill resource.' },
-  { skill: 'grill-with-docs', file: 'CONTEXT-FORMAT.md', target: './src/billing/CONTEXT.md', reason: 'This is a sample consumer workspace path in the document format, not a shipped skill resource.' },
-  { skill: 'grill-with-docs', file: 'CONTEXT-FORMAT.md', target: './src/fulfillment/CONTEXT.md', reason: 'This is a sample consumer workspace path in the document format, not a shipped skill resource.' },
+  { skill: 'skill-find', file: 'references/discovery-flow.md', target: 'scripts/installer.js', reason: 'The guide names an installer script absent from the published skill directory.' },
+  { skill: 'plan-docs-challenge', file: 'CONTEXT-FORMAT.md', target: './src/ordering/CONTEXT.md', reason: 'This is a sample consumer workspace path in the document format, not a shipped skill resource.' },
+  { skill: 'plan-docs-challenge', file: 'CONTEXT-FORMAT.md', target: './src/billing/CONTEXT.md', reason: 'This is a sample consumer workspace path in the document format, not a shipped skill resource.' },
+  { skill: 'plan-docs-challenge', file: 'CONTEXT-FORMAT.md', target: './src/fulfillment/CONTEXT.md', reason: 'This is a sample consumer workspace path in the document format, not a shipped skill resource.' },
   { skill: 'harness-everything', file: 'scripts/lib/observations.js', target: './harness-state', kind: 'missing code', reason: 'The optional helper module is absent from the published skill tree.' },
   { skill: 'multi-agent-workspace', file: 'examples/typescript-cli.md', target: 'scripts/build.sh', reason: 'The example describes a consumer project build script that is not a resource shipped by this skill.' },
   { skill: 'multi-agent-workspace', file: 'templates/README.md', target: './compile.sh', reason: 'The template README describes a generated project script that is not a resource shipped by this skill.' },
   { skill: 'multi-agent-workspace', file: 'templates/tool-maker.md', target: 'scripts/ai_tools/', reason: 'The template describes a generated project directory that is not a resource shipped by this skill.' },
-  { skill: 'repo-docs', file: 'templates/agents-template.md', target: '../', kind: 'escaping', reason: 'The template contains a parent-directory path outside its published skill directory.' },
-  { skill: 'repo-docs', file: 'templates/knowledge-readme-template.md', target: './path/to/file.md', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
-  { skill: 'repo-docs', file: 'templates/knowledge-readme-template.md', target: './path/', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
-  { skill: 'repo-docs', file: 'templates/knowledge-readme-template.md', target: './tasks/', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
-  { skill: 'repo-docs', file: 'templates/multi-skills-readme-template.md', target: './skills/category/{skill-name}/SKILL.md', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
-  { skill: 'repo-docs', file: 'templates/multi-skills-readme-template.md', target: './skills/category/{skill-name-2}/SKILL.md', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
-  { skill: 'repo-docs', file: 'templates/product-readme-template.md', target: 'CONTRIBUTING.md', reason: 'The template cites a file expected in a generated consumer repository.' },
-  { skill: 'repo-docs', file: 'templates/product-readme-template.md', target: 'AGENTS.md', reason: 'The template cites a file expected in a generated consumer repository.' },
-  { skill: 'repo-docs', file: 'templates/skills-agents-template.md', target: 'scripts/list-skills.sh', reason: 'The template cites generated consumer-repository scripts not shipped by this skill.' },
-  { skill: 'repo-docs', file: 'templates/skills-agents-template.md', target: 'scripts/link-skills.sh', reason: 'The template cites generated consumer-repository scripts not shipped by this skill.' },
+  { skill: 'repo-docs-write', file: 'templates/agents-template.md', target: '../', kind: 'escaping', reason: 'The template contains a parent-directory path outside its published skill directory.' },
+  { skill: 'repo-docs-write', file: 'templates/knowledge-readme-template.md', target: './path/to/file.md', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
+  { skill: 'repo-docs-write', file: 'templates/knowledge-readme-template.md', target: './path/', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
+  { skill: 'repo-docs-write', file: 'templates/knowledge-readme-template.md', target: './tasks/', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
+  { skill: 'repo-docs-write', file: 'templates/multi-skills-readme-template.md', target: './skills/category/{skill-name}/SKILL.md', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
+  { skill: 'repo-docs-write', file: 'templates/multi-skills-readme-template.md', target: './skills/category/{skill-name-2}/SKILL.md', reason: 'The template contains placeholder paths intended to be replaced in a consumer repository.' },
+  { skill: 'repo-docs-write', file: 'templates/product-readme-template.md', target: 'CONTRIBUTING.md', reason: 'The template cites a file expected in a generated consumer repository.' },
+  { skill: 'repo-docs-write', file: 'templates/product-readme-template.md', target: 'AGENTS.md', reason: 'The template cites a file expected in a generated consumer repository.' },
+  { skill: 'repo-docs-write', file: 'templates/skills-agents-template.md', target: 'scripts/list-skills.sh', reason: 'The template cites generated consumer-repository scripts not shipped by this skill.' },
+  { skill: 'repo-docs-write', file: 'templates/skills-agents-template.md', target: 'scripts/link-skills.sh', reason: 'The template cites generated consumer-repository scripts not shipped by this skill.' },
   { skill: 'self-evolve', file: 'references/memory-resolution.md', target: 'scripts/lib/workspace.js', reason: 'The guide names a helper that is absent from the published skill directory.' },
-  { skill: 'skill-creator', file: 'references/quality-checklist.md', target: 'scripts/installer.js', reason: 'The guide names a helper absent from this skill and does not qualify it as a repository dependency.' },
-  { skill: 'skill-creator', file: 'references/quality-principles.md', target: 'guides/mocking.md', reason: 'The guide names a reference file absent from the published skill directory.' },
-  { skill: 'skill-creator', file: 'references/quality-principles.md', target: 'scripts/installer.js', reason: 'The guide names a helper absent from this skill and does not qualify it as a repository dependency.' },
+  { skill: 'skill-write', file: 'references/quality-checklist.md', target: 'scripts/installer.js', reason: 'The guide names a helper absent from this skill and does not qualify it as a repository dependency.' },
+  { skill: 'skill-write', file: 'references/quality-principles.md', target: 'guides/mocking.md', reason: 'The guide names a reference file absent from the published skill directory.' },
+  { skill: 'skill-write', file: 'references/quality-principles.md', target: 'scripts/installer.js', reason: 'The guide names a helper absent from this skill and does not qualify it as a repository dependency.' },
   { skill: 'skill-style-apply', file: 'references/style-guide.md', target: '../x.md', kind: 'escaping', reason: 'The guide uses x.md as a placeholder path in an example.' },
   { skill: 'skill-style-apply', file: 'references/style-guide.md', target: 'references/x.md', reason: 'The guide uses references/x.md as a placeholder path in an example.' },
 ];
@@ -53,10 +53,10 @@ const SCRIPT_UNAVAILABLE = [
   { skill: 'worktree-isolate', file: 'scripts/submodule-reachability.js', marker: 'git rev-parse --show-toplevel failed' },
 ];
 const SCRIPT_UNCHECKED = [
-  { skill: 'find-skills', file: 'scripts/use-skill.js', reason: 'The documented CLI accesses the network, which this packet forbids.' },
+  { skill: 'skill-find', file: 'scripts/use-skill.js', reason: 'The documented CLI accesses the network, which this packet forbids.' },
 ];
 const EXTERNAL_REFERENCES = [
-  { skill: 'skill-creator', file: 'references/dynamic-generation-contract.md', target: 'scripts/lib/skills.js' },
+  { skill: 'skill-write', file: 'references/dynamic-generation-contract.md', target: 'scripts/lib/skills.js' },
 ];
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-skill-isolation-'));
 const rows = [];

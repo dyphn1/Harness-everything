@@ -18,7 +18,7 @@ graph TD
   Isolate --> Hypothesis[State one hypothesis and its disproving result]
   Hypothesis --> Confirm{Control change removes the symptom?}
   Confirm -->|no| Isolate
-  Confirm -->|yes| Hand[Hand a code fix to tdd; verify with verification-loop]
+  Confirm -->|yes| Hand[Hand a code fix to tdd; verify with change-verify]
 ```
 
 ## 2. Routing and Escalation Path

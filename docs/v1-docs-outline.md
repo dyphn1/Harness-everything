@@ -191,7 +191,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 **`README.md` headings:**
 - Why skills exist: encoding principles and environment reality
 - Skill mesh and authoring contract (`≤500` tokens, required sections) — [mechanism-first-skill-mesh.md](mechanism-first-skill-mesh.md)
-- Built-in catalog (34 top-level skills under `docs/workflows/`, plus 4 nested Fable sub-skills) vs external discovery (`find-skills`) — [reflection.md](reflection.md)
+- Built-in catalog (34 top-level skills under `docs/workflows/`, plus 4 nested Fable sub-skills) vs external discovery (`skill-find`) — [reflection.md](reflection.md)
 - Retention review, usage vs actual invocation, and naming/registry home
 - Known limits and open work
 
@@ -202,11 +202,11 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **Known gaps:**
 - Real sessions rarely select fitting skills ([#687](https://github.com/dyphn1/Harness-everything/issues/687)), and no V1 process links usage counts to periodic skill pruning.
-- `find-skills` is flagged for review due to limited observed use outside one host.
+- `skill-find` is flagged for review due to limited observed use outside one host.
 - Domain-first naming is approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480), but vocabulary home, metadata fields, and registry remain open: [#481](https://github.com/dyphn1/Harness-everything/issues/481), [#482](https://github.com/dyphn1/Harness-everything/issues/482).
 - Remaining open work: [#650](https://github.com/dyphn1/Harness-everything/issues/650) (coverage gaps from the skill court), [#590](https://github.com/dyphn1/Harness-everything/issues/590) (independent skill packaging).
 
-**Open questions:** Vocabulary home and migration choices for [#480](https://github.com/dyphn1/Harness-everything/issues/480)–[#482](https://github.com/dyphn1/Harness-everything/issues/482); fate of `find-skills` after review.
+**Open questions:** Vocabulary home and migration choices for [#480](https://github.com/dyphn1/Harness-everything/issues/480)–[#482](https://github.com/dyphn1/Harness-everything/issues/482); fate of `skill-find` after review.
 
 ### 5.5 `hooks-safety/`
 

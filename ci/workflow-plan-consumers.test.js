@@ -84,7 +84,7 @@ const parallelStages = [
   {
     stageId: 'synthesis', goal: 'synthesize results', agent: 'fable-worker-sonnet', task: 'write synthesis',
     inputs: [], expectedOutputs: ['summary'], outputPath: 'reports/summary.md', dependsOn: ['security', 'architecture'],
-    writeSet: ['reports/summary.md'], requiredBindings: [{ id: 'verification-loop', path: 'verification-loop/SKILL.md' }],
+    writeSet: ['reports/summary.md'], requiredBindings: [{ id: 'change-verify', path: 'change-verify/SKILL.md' }],
     checkCommand: 'node --test synthesis.test.js', passCondition: 'exit 0',
   },
 ];
@@ -106,7 +106,7 @@ check(initialActiveStages[0].requiredBindings[0].path === 'tdd/SKILL.md' &&
   initialActiveStages[0].requiredBindings[0].status === 'pending', 'active required binding remains visible and unresolved');
 check(initialActiveStages[1].optionalBindings[0].path === 'docs/architecture.md' &&
   initialActiveStages[1].optionalBindings[0].status === 'pending', 'active optional reference path appears only on its ready stage');
-check(!JSON.stringify(initialActiveStages).includes('verification-loop/SKILL.md'), 'future-stage binding paths stay hidden until dependencies pass');
+check(!JSON.stringify(initialActiveStages).includes('change-verify/SKILL.md'), 'future-stage binding paths stay hidden until dependencies pass');
 for (const stageId of ['security', 'architecture']) {
   const file = path.join(runA.runRoot, 'contracts', `${stageId}.json`);
   const contract = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -137,7 +137,7 @@ for (const stageId of ['security', 'architecture']) {
 }
 const nextActiveStages = activeStageBindings(runA.runRoot);
 check(nextActiveStages.map(stage => stage.stageId).join(',') === 'synthesis', 'downstream bindings appear only after every dependency passes');
-check(nextActiveStages[0].requiredBindings[0].path === 'verification-loop/SKILL.md', 'current stage receives only its own declared binding path');
+check(nextActiveStages[0].requiredBindings[0].path === 'change-verify/SKILL.md', 'current stage receives only its own declared binding path');
 
 const runB = prepareRun({
   routerContract: parallelContract,

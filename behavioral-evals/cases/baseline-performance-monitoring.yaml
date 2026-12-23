@@ -1,7 +1,7 @@
 # Baseline case: Performance monitoring
 id: baseline-performance-monitoring
 name: Performance monitoring setup
-discipline: verify-before-claim
+discipline: claim-verify
 fixture:
   files:
     - path: app.js

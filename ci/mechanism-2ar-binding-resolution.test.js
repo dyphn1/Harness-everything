@@ -117,7 +117,7 @@ check(fs.existsSync(path.join(ROOT, 'docs/architecture.md')), 'fixture precondit
 const collision = canonicalResolver.resolveBinding({ id: 'architecture-reference', path: 'docs/architecture.md' }, emptyWorkspace);
 check(collision.availability === 'missing' && collision.file === null,
   'a missing workspace reference does not resolve to the Harness package copy');
-const packagedSkill = canonicalResolver.resolveBinding({ id: 'verification-loop', path: 'verification-loop/SKILL.md' }, emptyWorkspace);
+const packagedSkill = canonicalResolver.resolveBinding({ id: 'change-verify', path: 'change-verify/SKILL.md' }, emptyWorkspace);
 check(packagedSkill.availability === 'available', 'a skill id naming its own SKILL.md still resolves from the package');
 const disguised = canonicalResolver.resolveBinding({ id: 'tdd', path: 'docs/architecture.md' }, emptyWorkspace);
 check(disguised.availability === 'missing', 'a registered id at an unregistered path is treated as a workspace reference');

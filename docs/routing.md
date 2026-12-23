@@ -136,11 +136,11 @@ Typical triggers: typo/docs correction, narrow local edit, bounded explanation, 
 
 ### Tier 2 — Standard
 
-Typical triggers: normal feature work, bug fixes, multi-file changes, focused benchmark/review. Usually selects `solo-iterate`: bounded reason/act work plus objective verification. Compose ordered requirements before execution; bind TDD to behavior-change steps, verification-loop to verification steps, and domain knowledge only where that step needs it.
+Typical triggers: normal feature work, bug fixes, multi-file changes, focused benchmark/review. Usually selects `solo-iterate`: bounded reason/act work plus objective verification. Compose ordered requirements before execution; bind TDD to behavior-change steps, change-verify to verification steps, and domain knowledge only where that step needs it.
 
 Operation labels such as `audit`, `evaluate`, `benchmark`, or `compare` describe **what** work is being done; they do not by themselves establish macro scope. A focused audit/review remains bounded unless an independent scope/structure signal (for example repository-wide, all files/modules, or multi-workstream structure) elevates it. A structured A/B experiment is different: its explicit control/treatment comparison is itself a multi-lane execution structure, so `A/B test` / `A/B benchmark` remains a macro signal.
 
-No universal `TODO → TDD → verification-loop` order is implied. But when a skill is applicable, reading it does not grant permission to ignore its flow.
+No universal `TODO → TDD → change-verify` order is implied. But when a skill is applicable, reading it does not grant permission to ignore its flow.
 
 ### Tier 3 — Macro
 

@@ -36,8 +36,8 @@ const pluginHooksRoot = path.join(pluginRoot, 'hooks');
 const sourceHooksScriptsRoot = path.join(ROOT, 'hooks', 'scripts');
 const MATERIALIZED_SKILL_ROOT_IDS = [
   'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
-  'error-ledger-bootstrap', 'find-skills', 'eval-harness', 'security-review',
-  'verification-loop', 'to-spec',
+  'error-ledger-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
+  'change-verify', 'to-spec',
 ];
 const skillRootSource = path.join(ROOT, 'scripts/lib/skill-root.js');
 const STORED_NAMES_IDS = ['harness-everything', 'fable-mode', 'self-evolve'];
@@ -81,7 +81,7 @@ function syncTree(source, destination) {
 fs.mkdirSync(pluginSkillsRoot, { recursive: true });
 
 const sharedGuideIds = ['maintenance', 'writing-craft'];
-const sharedGuideConsumers = ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'];
+const sharedGuideConsumers = ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split'];
 for (const id of sharedGuideConsumers) {
   const skill = inventory.find(entry => entry.id === id);
   if (!skill) throw new Error(`Shared guide consumer is not registered: ${id}`);
