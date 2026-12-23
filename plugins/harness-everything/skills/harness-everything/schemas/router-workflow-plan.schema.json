@@ -29,7 +29,7 @@
     "routingStatus": { "enum": ["ok", "degraded"] },
     "tier": { "enum": ["tier1", "tier2", "tier3", "unclassified"] },
     "strategy": {
-      "enum": ["direct-single", "iterative-single", "fable-staged", "fable-parallel", "fable-multi-agent-workspace", null]
+      "enum": ["solo-direct", "solo-iterate", "team-staged", "team-parallel", "team-workspace", null]
     },
     "strategySelection": { "enum": ["shadow", "selected", "deferred"] },
     "patterns": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },

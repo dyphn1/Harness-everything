@@ -22,8 +22,11 @@ const NAMES = {
   }
 };
 
-// The code still works with the old names; the batch that renames the values flips this.
+// Kinds whose values the code already writes under the new name; the others still use the old one.
+const RENAMED = new Set(['workflows']);
+
 function currentName(kind, value) {
+  if (RENAMED.has(kind)) return Object.hasOwn(NAMES[kind], value) ? NAMES[kind][value] : value;
   const entry = Object.entries(NAMES[kind]).find(([, next]) => next === value);
   return entry ? entry[0] : value;
 }

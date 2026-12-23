@@ -46,13 +46,13 @@ function parseArgs(argv) {
   return args;
 }
 
-const SELECTABLE_STRATEGIES = new Set(['direct-single', 'iterative-single', 'fable-staged', 'fable-parallel', 'fable-multi-agent-workspace']);
+const SELECTABLE_STRATEGIES = new Set(['solo-direct', 'solo-iterate', 'team-staged', 'team-parallel', 'team-workspace']);
 
 const COMMAND_HELP = {
   plan: {
     usage: 'plan --requirements-json <json> --strategy <strategy> --evidence <text> [--session-id <id>]',
     required: '--requirements-json, --strategy, --evidence',
-    example: `plan --session-id <session-id> --requirements-json '[{"id":"req-fix","stepType":"behavior-change","summary":"Fix behavior","acceptance":"behavior is fixed"},{"id":"req-verify","stepType":"verification","summary":"Verify behavior","acceptance":"verification passes"}]' --strategy iterative-single --evidence "requirements and workflow choice are explicit"`,
+    example: `plan --session-id <session-id> --requirements-json '[{"id":"req-fix","stepType":"behavior-change","summary":"Fix behavior","acceptance":"behavior is fixed"},{"id":"req-verify","stepType":"verification","summary":"Verify behavior","acceptance":"verification passes"}]' --strategy solo-iterate --evidence "requirements and workflow choice are explicit"`,
   },
   start: {
     usage: 'start [--session-id <id>]', required: 'none',

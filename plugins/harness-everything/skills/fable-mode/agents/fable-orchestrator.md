@@ -21,14 +21,14 @@ strategy, parallelism constraints, verifier requirement, workspace/memory hints,
 limits, and requested-profile metadata. The router does not spawn workers and
 Fable does not reclassify the task.
 
-- `fable-staged` — execute validated stages sequentially.
-- `fable-parallel` — execute only the validated ready batches produced by
+- `team-staged` — execute validated stages sequentially.
+- `team-parallel` — execute only the validated ready batches produced by
   `fable-mode/scripts/workflow-plan-consumer.js`.
-- `fable-multi-agent-workspace` — consume the correlated workspace handoff, then
+- `team-workspace` — consume the correlated workspace handoff, then
   execute stages here; the workspace owns persistent roles/handoffs/memory and
   Fable owns execution.
 
-If the plan is blocked, deferred, direct-single, or iterative-single, do not
+If the plan is blocked, deferred, solo-direct, or solo-iterate, do not
 silently coerce it into Fable. Return control to the caller with the plan reason.
 
 Before the first stage, resolve the requested behavior profile with
@@ -82,7 +82,7 @@ output path, declared `writeSet`, relevant upstream outputs named by
 `dependsOn`, and the pass condition its artifact must satisfy. Workers do not
 spawn workers.
 
-For `fable-parallel`, spawn only stages in the same validated execution batch;
+For `team-parallel`, spawn only stages in the same validated execution batch;
 never invent an additional parallel edge. A stage depending on another stage is
 not in the same ready batch. Treat `workflowPlan.limits.maxWorkers` as a
 planning cap you are expected to respect: it is advisory. `workflow-plan-consumer.js`
@@ -129,7 +129,7 @@ existing stage audit format merely because the router now supplies topology.
 
 ## Multi-agent workspace handoff
 
-For `fable-multi-agent-workspace`, let `multi-agent-workspace` scaffold/select
+For `team-workspace`, let `multi-agent-workspace` scaffold/select
 persistent specialists and its memory index first. Then run
 `multi-agent-workspace/scripts/consume-workflow-plan.js` with the same router
 contract and `runId`. It may add workflow correlation to the existing

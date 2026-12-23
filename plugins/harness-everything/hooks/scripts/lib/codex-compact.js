@@ -17,7 +17,7 @@ function fingerprint(root) {
 
 function beginCompactTurn(payload, plan, shape) {
   if (!payload?.session_id || !payload?.turn_id || !CHANGE_REQUEST.test(String(payload.prompt || '').trim()) || plan?.routingStatus !== 'ok' ||
-      plan.tier !== 'tier2' || plan.strategySelection !== 'selected' || plan.strategy !== 'iterative-single' ||
+      plan.tier !== 'tier2' || plan.strategySelection !== 'selected' || plan.strategy !== 'solo-iterate' ||
       plan.fallback?.disposition !== 'none' ||
       plan.verification?.mode !== 'objective' || plan.verification.independent ||
       plan.actionGate?.required || plan.ensemble || plan.mutationIsolation?.required ||

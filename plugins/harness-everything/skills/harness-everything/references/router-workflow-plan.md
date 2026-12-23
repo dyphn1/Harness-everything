@@ -21,13 +21,13 @@ flowchart TD
     X -- no --> H{Routing healthy?}
     H -- no --> D[deferred strategy + degraded fallback]
     H -- yes --> W{Durable reusable specialists?}
-    W -- yes --> MW[fable-multi-agent-workspace]
+    W -- yes --> MW[team-workspace]
     W -- no --> P{Independent + read-only/disjoint?}
-    P -- yes --> FP[fable-parallel]
+    P -- yes --> FP[team-parallel]
     P -- no --> T{Tier}
-    T -- Tier 1 --> DS[direct-single]
-    T -- Tier 2 --> IS[iterative-single]
-    T -- Tier 3 --> FS[fable-staged]
+    T -- Tier 1 --> DS[solo-direct]
+    T -- Tier 2 --> IS[solo-iterate]
+    T -- Tier 3 --> FS[team-staged]
     T -- unclassified --> DU[deferred strategy]
     O --> F[Capability/budget fallback pass]
     MW --> F
@@ -41,7 +41,7 @@ flowchart TD
     G --> K[kernel-router consumes structured plan]
 ```
 
-`unclassified` is not a synonym for Tier 1 or `direct-single`. Missing classification evidence leaves strategy selection deferred, while independent risk signals such as `actionGate` are still evaluated.
+`unclassified` is not a synonym for Tier 1 or `solo-direct`. Missing classification evidence leaves strategy selection deferred, while independent risk signals such as `actionGate` are still evaluated.
 
 ## Structured transport
 
@@ -53,15 +53,15 @@ If the structured contract is missing or invalid, the kernel emits a degraded/un
 
 | Strategy | Selection rule | Key invariants |
 |---|---|---|
-| `direct-single` | Tier 1 bounded/trivial task | scope lock, verify before claim |
-| `iterative-single` | Tier 2 ordinary diagnosis/TDD/tool loop | objective verification, advisory iteration guidance |
-| `fable-staged` | Tier 3 dependent work or parallel independence not proven | stage contracts, cold verifier |
-| `fable-parallel` | Tier 3 with explicit independent workstreams and read-only/disjoint write scope | stage contracts, parallel scope contract, synthesis barrier |
-| `fable-multi-agent-workspace` | durable multi-session task needing reusable specialists | workspace state, handoffs, stage contracts, cold verifier |
+| `solo-direct` | Tier 1 bounded/trivial task | scope lock, verify before claim |
+| `solo-iterate` | Tier 2 ordinary diagnosis/TDD/tool loop | objective verification, advisory iteration guidance |
+| `team-staged` | Tier 3 dependent work or parallel independence not proven | stage contracts, cold verifier |
+| `team-parallel` | Tier 3 with explicit independent workstreams and read-only/disjoint write scope | stage contracts, parallel scope contract, synthesis barrier |
+| `team-workspace` | durable multi-session task needing reusable specialists | workspace state, handoffs, stage contracts, cold verifier |
 
-Tier 3 alone never implies a persistent workspace. Likewise, an `independent` label alone is insufficient for `fable-parallel`: the write set must also be `read-only` or `disjoint`.
+Tier 3 alone never implies a persistent workspace. Likewise, an `independent` label alone is insufficient for `team-parallel`: the write set must also be `read-only` or `disjoint`.
 
-The Phase 2 `iterative-single` plan exposes **8 iterations** as advisory planning guidance, not a machine-enforced stop. The existing `loop-awareness` obligation covers stagnation; an agent may start a zoom-out at the first meaningful signal, and productive iteration may continue at any attempt.
+The Phase 2 `solo-iterate` plan exposes **8 iterations** as advisory planning guidance, not a machine-enforced stop. The existing `loop-awareness` obligation covers stagnation; an agent may start a zoom-out at the first meaningful signal, and productive iteration may continue at any attempt.
 
 ## Explicit user choice and prohibitions
 
@@ -79,7 +79,7 @@ Host capabilities can be supplied in hook context (`hostCapabilities`) or determ
 
 Examples:
 
-- missing parallel calls or `concurrency: 1` serializes `fable-parallel` to `fable-staged` with a `reduced/serialized` fallback;
+- missing parallel calls or `concurrency: 1` serializes `team-parallel` to `team-staged` with a `reduced/serialized` fallback;
 - unavailable subagents may reduce staged execution to visible inline execution;
 - missing durable state for a required multi-agent workspace is `blocked`, not silently downgraded;
 - Fable profile choice is independent of runtime-model availability; host-specific model floors are advisory and recorded by Fable rather than blocking routing;
@@ -110,11 +110,11 @@ This does not choose a topology and does not itself enforce the gate. Phase 5 ow
 
 Examples:
 
-- `loop-awareness` and `objective-verification` are mandatory for `iterative-single`, on top of the base `scope-lock` and `verify-before-claim`;
+- `loop-awareness` and `objective-verification` are mandatory for `solo-iterate`, on top of the base `scope-lock` and `verify-before-claim`;
 - TDD and verification-loop bindings are declared on behavior-change and verification steps, respectively;
 - `stage-contracts` and `cold-verification` are mandatory for Fable topologies;
 - domain skills and references are bound only to steps that need them;
-- `fable-multi-agent-workspace` selects durable workspace behavior without globally loading a skill path.
+- `team-workspace` selects durable workspace behavior without globally loading a skill path.
 
 There is no universal `TODO → TDD → verification` pipeline.
 
