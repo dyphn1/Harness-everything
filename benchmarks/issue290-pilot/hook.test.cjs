@@ -19,7 +19,7 @@ for (const arm of ['A', 'B']) {
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout).hookSpecificOutput;
   assert.equal(out.hookEventName, 'UserPromptSubmit');
-  assert.match(out.additionalContext, /direct-single/);
+  assert.match(out.additionalContext, /solo-direct/);
   assert.match(fs.readFileSync(path.join(dir, arm+'.router'), 'utf8'), /profile-lookup/);
   if (arm === 'A') assert.match(out.additionalContext, /read every listed reference now/);
   else assert.doesNotMatch(out.additionalContext, /read every listed reference now/);
