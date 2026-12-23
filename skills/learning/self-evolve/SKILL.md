@@ -23,9 +23,9 @@ Deep dive: <this-skill-dir>/references/memory-resolution.md
 
 ## Core Workflow
 
-1. List candidates with `node "<this-skill-dir>/scripts/lesson-candidate.js" list --workspace <workspace> --session-id <session>`.
-2. Evaluate with `lesson-candidate.js evaluate ... --rule "<generalized rule>"`. Non-replayable recovery stays inconclusive.
-3. Promote only `accepted` candidates with `lesson-candidate.js promote ... --authorization "<routing capability>"`; this reuses governed `persist-memory.js`.
+1. List candidates with `node "<this-skill-dir>/scripts/experience-candidate.js" list --workspace <workspace> --session-id <session>`.
+2. Evaluate with `experience-candidate.js evaluate ... --rule "<generalized rule>"`. Non-replayable recovery stays inconclusive.
+3. Promote only `accepted` candidates with `experience-candidate.js promote ... --authorization "<routing capability>"`; this reuses governed `persist-memory.js`.
 4. Reusable procedures use `<skills-repo-root>/skill-creator/SKILL.md`. Never append durable memory directly.
 
 ## USE FOR:

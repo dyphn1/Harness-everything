@@ -47,7 +47,7 @@ const REFERENCE_FINDINGS = [
   { skill: 'skill-style', file: 'references/style-guide.md', target: 'references/x.md', reason: 'The guide uses references/x.md as a placeholder path in an example.' },
 ];
 const SCRIPT_UNAVAILABLE = [
-  { skill: 'self-evolve', file: 'scripts/lesson-candidate.js', marker: 'WORKSPACE_HELPER_UNAVAILABLE' },
+  { skill: 'self-evolve', file: 'scripts/experience-candidate.js', marker: 'WORKSPACE_HELPER_UNAVAILABLE' },
   { skill: 'self-evolve', file: 'scripts/register-dynamic-skill.js', marker: 'WORKSPACE_HELPER_UNAVAILABLE' },
   { skill: 'security-review', file: 'scripts/audit-secrets.js', marker: 'Cannot scan a workspace outside a git repository.' },
   { skill: 'using-git-worktrees', file: 'scripts/submodule-reachability.js', marker: 'git rev-parse --show-toplevel failed' },
@@ -204,7 +204,7 @@ function scriptsToRun(skillRoot) {
     { file: 'scripts/preflight.js', args: [], citation: 'scripts/preflight.js' },
     { file: 'scripts/audit-secrets.js', args: [], citation: 'scripts/audit-secrets.js' },
     { file: 'scripts/submodule-reachability.js', args: ['--json'], citation: 'scripts/submodule-reachability.js --json' },
-    { file: 'scripts/lesson-candidate.js', args: ['list', '--workspace', temp, '--session-id', 'skill-isolation'], citation: 'scripts/lesson-candidate.js" list' },
+    { file: 'scripts/experience-candidate.js', args: ['list', '--workspace', temp, '--session-id', 'skill-isolation'], citation: 'scripts/experience-candidate.js" list' },
     { file: 'scripts/index_memory.js', args: ['--retrieve', '--workspace', temp, '--task', 'skill isolation'], citation: 'scripts/index_memory.js --retrieve' },
   ];
   for (const spec of documentedRuns) {
