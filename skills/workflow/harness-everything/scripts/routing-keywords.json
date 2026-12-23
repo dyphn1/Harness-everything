@@ -350,6 +350,7 @@
         "monolithic file",
         "decouple component",
         "grill-me",
+        "plan-challenge",
         "grill-with-docs",
         "重構",
         "架構",
@@ -381,9 +382,9 @@
         "interview me"
       ],
       "bindings": [
-        "improve-codebase-architecture",
+        "architecture-improve",
         "grill-with-docs",
-        "grill-me",
+        "plan-challenge",
         "fable-mode"
       ]
     },
@@ -564,7 +565,7 @@
       ],
       "bindings": [
         "skill-creator",
-        "skill-style",
+        "skill-style-apply",
         "self-evolve"
       ]
     },
@@ -654,7 +655,7 @@
       "id": "debug-diagnose",
       "regex": "(?<![\\w-])(?:debug|debugging)\\b(?![\\w=])|\\b(?:diagnose|diagnosing|diagnosis|flaky|unstable|intermittently|intermittent|root cause)\\b|除錯|找原因|根因|根本原因|診斷|不穩定的測試|不穩定|偶爾失敗|查明原因|\\bwhy\\s+(?:does|do|did|is)\\b[^.\\n]{0,80}\\b(?:fail|fails|failing|crash|crashes|hang|hangs|timing out)\\b",
       "bindings": [
-        "diagnose"
+        "failure-diagnose"
       ]
     },
     {
@@ -668,7 +669,7 @@
       "id": "ideate-open-idea",
       "regex": "\\b(?:brainstorm|ideate|ideation)\\b|\\bexplore\\b[^.\\n]{0,40}\\b(?:alternatives?|approaches?)\\b[^.\\n]{0,100}\\b(?:before\\s+(?:we|i)\\s+(?:choose|pick|decide)|direction|idea|onboarding)\\b|\\bcome up with\\s+(?:several|some|a few)\\s+(?:ways|ideas)\\b|請幫我腦力激盪|先發想幾個.{0,12}方案",
       "bindings": [
-        "ideate"
+        "idea-explore"
       ]
     },
     {

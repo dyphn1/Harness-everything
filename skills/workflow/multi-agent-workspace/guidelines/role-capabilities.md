@@ -50,7 +50,7 @@ When generating a specialist or custom agent (using `templates/specialist-agent.
 - Keep scripts as simple and POSIX-compliant as possible unless a specific shell (e.g., bash) is requested.
 
 ### Instrument and Diagnose Silently
-*(from Karpathy: Goal-Driven Execution + skill: diagnose)*
+*(from Karpathy: Goal-Driven Execution + skill: failure-diagnose)*
 - If a script fails during verification, do not immediately ask for help.
 - Generate a hypothesis, add echo/set -x instrumentation, run it to confirm, and fix it silently.
 - Only output a Handover Block when the script executes successfully.

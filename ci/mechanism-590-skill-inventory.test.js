@@ -133,8 +133,8 @@ test('real source inventory matches the approved skill family map', () => {
   const expected = {
     workflow: ['environment-detection', 'fable-discipline', 'fable-mode', 'harness-everything', 'implement-plan', 'install-cognitive-os', 'multi-agent-workspace', 'todo-driven-workflow'],
     documentation: ['grill-with-docs', 'repo-docs', 'to-spec', 'to-tickets'],
-    development: ['diagnose', 'ideate', 'tdd'],
-    design: ['grill-me', 'improve-codebase-architecture', 'skill-style'],
+    development: ['failure-diagnose', 'idea-explore', 'tdd'],
+    design: ['plan-challenge', 'architecture-improve', 'skill-style-apply'],
     verification: ['browser-qa', 'code-review', 'eval-harness', 'receive-review', 'security-review', 'verification-loop', 'verify-before-claim'],
     git: ['branch-finish', 'git-commit', 'commit-rewrite', 'worktree-isolate'],
     learning: ['error-ledger-bootstrap', 'self-evolve', 'zoom-out'],

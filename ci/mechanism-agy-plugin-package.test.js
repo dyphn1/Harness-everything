@@ -17,11 +17,11 @@ function sha256File(filePath) {
 // 1. Manifest structure & schema
 const AGY_MANIFEST_PATH = path.join(PLUGIN, '.antigravity-plugin', 'plugin.json');
 const EXPECTED_SKILLS = [
-  'browser-qa', 'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
-  'fable-discipline', 'fable-mode', 'find-skills', 'branch-finish', 'git-commit', 'grill-me',
-  'grill-with-docs', 'harness-everything', 'ideate', 'implement-plan', 'improve-codebase-architecture',
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
+  'fable-discipline', 'fable-mode', 'find-skills', 'branch-finish', 'git-commit', 'plan-challenge',
+  'grill-with-docs', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
   'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'commit-rewrite',
-  'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd',
+  'security-review', 'self-evolve', 'skill-creator', 'skill-style-apply', 'tdd',
   'to-spec', 'to-tickets', 'todo-driven-workflow', 'worktree-isolate',
   'verification-loop', 'verify-before-claim', 'zoom-out',
 ].sort();

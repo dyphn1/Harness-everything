@@ -27,7 +27,7 @@ Interview the design tree one question at a time with recommended answers; explo
 3. Stress-test relationships with concrete scenarios; cross-check claims against code.
 4. Update the context glossary inline, never batch; zero implementation details.
 5. Offer an ADR only if hard to reverse + surprising without context + a real trade-off.
-6. Hand off unverified design to `grill-me`; for aligned design suggest explicit `/to-spec`; for execution suggest `/to-tickets`, `fable-mode`, or `tdd` as appropriate without auto-invoking explicit-only skills.
+6. Hand off unverified design to `plan-challenge`; for aligned design suggest explicit `/to-spec`; for execution suggest `/to-tickets`, `fable-mode`, or `tdd` as appropriate without auto-invoking explicit-only skills.
 
 Deep dive: <this-skill-dir>/references/session-playbook.md
 
@@ -37,5 +37,5 @@ Deep dive: <this-skill-dir>/references/session-playbook.md
 - capturing decisions into CONTEXT.md/ADRs inline
 
 ## DO NOT USE FOR:
-- verifying unstable designs (`grill-me`)
+- verifying unstable designs (`plan-challenge`)
 - spec publishing without a grilling pass

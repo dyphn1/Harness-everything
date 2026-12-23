@@ -36,7 +36,7 @@ Merges codebase scan facts and bespoke notes into `README.md`/`AGENTS.md`.
 2. Read existing docs fully first; extract bespoke notes (env vars, URLs, gotchas); never overwrite blindly.
 3. Pick a template below; else built-in structure.
 4. Draft: `README.md` = user journey; `AGENTS.md` = conventions, build/test commands.
-5. [Summarize] Verify commands run; mark doubts `// TODO: Pending confirmation`; ask (`grill-me`).
+5. [Summarize] Verify commands run; mark doubts `// TODO: Pending confirmation`; ask (`plan-challenge`).
 6. Write to root; if protected, `<workspace>/.github/AGENTS.md`/`<workspace>/docs/README.md`.
 
 Deep dive: <this-skill-dir>/references/process-guide.md

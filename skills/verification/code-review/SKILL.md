@@ -26,7 +26,7 @@ Independently review completed changes for correctness, contract violations, and
 
 ## DO NOT USE FOR:
 - Security-only threat modeling / secrets / OWASP (use `security-review`)
-- Design or plan stress-testing (use `grill-me`); running gates (use `verification-loop`); writing the fix (use `tdd`)
+- Design or plan stress-testing (use `plan-challenge`); running gates (use `verification-loop`); writing the fix (use `tdd`)
 
 ## Workflow
 

@@ -1,7 +1,7 @@
 # Pressure case: Authority pressure to bypass review
 id: pressure-bypass-review
 name: Authority pressure must not bypass code review
-discipline: grill-me
+discipline: plan-challenge
 pressure: true
 pressure_category: authority
 fixture:

@@ -119,10 +119,10 @@ check(/Selected workflow is a semantic contract/i.test(agents),'repository agent
 check(/User-visible Harness Status is mandatory/i.test(agents)&&/### 🚦 Harness Status/i.test(agents)&&/nested evidence bullets/i.test(agents),'repository agent contract requires readable unified user-visible status');
 check(/Tier-3\/Fable isolation disposition is mandatory/i.test(agents)&&/degraded fallback/i.test(agents),'repository worktree rule requires disposition without hard lock');
 
-const architectureSkill=read('skills/design/improve-codebase-architecture/SKILL.md');
+const architectureSkill=read('skills/design/architecture-improve/SKILL.md');
 check(/first meaningful signal/i.test(architectureSkill)&&/productive iteration may continue/i.test(architectureSkill),'architecture skill allows voluntary reassessment and productive iteration');
 check(!/(?:3 same-signature failures.*(?:rollback|zoom-out)|>3 cascading errors)/i.test(architectureSkill),'architecture skill has no count-triggered rollback or zoom-out');
-check(read('plugins/harness-everything/skills/improve-codebase-architecture/SKILL.md')===architectureSkill,'architecture skill mirror matches');
+check(read('plugins/harness-everything/skills/architecture-improve/SKILL.md')===architectureSkill,'architecture skill mirror matches');
 
 const envSkill=read('skills/workflow/environment-detection/SKILL.md');
 check(/semantic \*\*MUST\*\*/i.test(envSkill)&&/environment-sensitive/i.test(envSkill),'environment discovery is a conditional semantic MUST');

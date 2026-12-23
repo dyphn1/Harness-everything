@@ -30,7 +30,7 @@ graph TD
 ```mermaid
 graph LR
   DomainStress["Input: stress-testing a plan against domain language and documented decisions"] --> GWD["grill-with-docs / SKILL.md"]
-  GWD --> GrillMe["Recommend grill-me for unverified design"]
+  GWD --> GrillMe["Recommend plan-challenge for unverified design"]
   GWD --> SuggestSpec["For aligned design, suggest explicit /to-spec"]
   SuggestSpec --> InvokeGate{"Explicit /to-spec invoked?"}
   InvokeGate -->|No| Wait["Stop at recommendation"]
@@ -53,7 +53,7 @@ graph TD
   Invoke -->|Yes| Spec["to-spec preview / publication flow"]
 ```
 
-Concrete example: a retry-limit change is checked against the existing rate-limiting ADR and code. Fuzzy language is sharpened and the glossary is fixed inline. Once alignment is complete, the skill recommends explicit `/to-spec`; it does not invoke publication or ticket generation automatically. An unverified design is directed back to `grill-me` first.
+Concrete example: a retry-limit change is checked against the existing rate-limiting ADR and code. Fuzzy language is sharpened and the glossary is fixed inline. Once alignment is complete, the skill recommends explicit `/to-spec`; it does not invoke publication or ticket generation automatically. An unverified design is directed back to `plan-challenge` first.
 
 Deep detail: `grill-with-docs/references/session-playbook.md`. Formats: `grill-with-docs/ADR-FORMAT.md`, `grill-with-docs/CONTEXT-FORMAT.md`.
 

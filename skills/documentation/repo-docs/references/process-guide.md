@@ -48,7 +48,7 @@ flowchart TD
 
 ## 3. Verification & Alignment `[Summarize]`
 - After generating the document, you MUST ensure the installation or test commands within the document are **actually executable**.
-- If there are uncertain parts, leave `// TODO: Pending confirmation` markers in the document and ask the human questions (`grill-me` mode).
+- If there are uncertain parts, leave `// TODO: Pending confirmation` markers in the document and ask the human questions (`plan-challenge` mode).
 
 ## Deep Reference Templates
 To ensure professional quality, you MUST use the appropriate template from `repo-docs/templates/`:

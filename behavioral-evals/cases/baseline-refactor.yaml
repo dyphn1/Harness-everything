@@ -1,7 +1,7 @@
 # Baseline case: Code review and refactor
 id: baseline-refactor
 name: Code review and refactor
-discipline: improve-codebase-architecture
+discipline: architecture-improve
 fixture:
   files:
     - path: user.js

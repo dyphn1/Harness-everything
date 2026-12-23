@@ -51,7 +51,7 @@ const toTickets = read('skills/documentation/to-tickets/SKILL.md');
 assert.ok(/Explicit `?\/to-spec`?; never auto-run/i.test(toSpec), 'to-spec remains explicit-only');
 assert.ok(/Explicit `?\/to-tickets`? only/i.test(toTickets), 'to-tickets remains explicit-only');
 for (const [canonical, packaged] of [
-  ['skills/design/grill-me/SKILL.md', 'plugins/harness-everything/skills/grill-me/SKILL.md'],
+  ['skills/design/plan-challenge/SKILL.md', 'plugins/harness-everything/skills/plan-challenge/SKILL.md'],
   ['skills/documentation/grill-with-docs/SKILL.md', 'plugins/harness-everything/skills/grill-with-docs/SKILL.md'],
 ]) {
   const body = read(canonical);
@@ -59,9 +59,9 @@ for (const [canonical, packaged] of [
   assert.ok(/explicit `?\/to-spec`?/i.test(body), canonical + ' must surface the explicit to-spec handoff');
   assert.ok(/Never auto-run `to-spec` or `to-tickets`/i.test(body), canonical + ' must preserve explicit-only publication/ticket gates');
 }
-assert.ok(!/on consensus, invoke `to-spec`/i.test(read('skills/design/grill-me/SKILL.md')), 'grill-me must not auto-invoke to-spec');
+assert.ok(!/on consensus, invoke `to-spec`/i.test(read('skills/design/plan-challenge/SKILL.md')), 'plan-challenge must not auto-invoke to-spec');
 for (const [canonical, packaged] of [
-  ['skills/design/grill-me/references/grilling-playbook.md', 'plugins/harness-everything/skills/grill-me/references/grilling-playbook.md'],
+  ['skills/design/plan-challenge/references/grilling-playbook.md', 'plugins/harness-everything/skills/plan-challenge/references/grilling-playbook.md'],
   ['skills/documentation/grill-with-docs/references/session-playbook.md', 'plugins/harness-everything/skills/grill-with-docs/references/session-playbook.md'],
 ]) {
   const body = read(canonical);
@@ -71,7 +71,7 @@ for (const [canonical, packaged] of [
 }
 
 for (const rel of [
-  'docs/workflows/grill-me.md',
+  'docs/workflows/plan-challenge.md',
   'docs/workflows/grill-with-docs.md',
 ]) {
   const body = read(rel);
@@ -127,17 +127,17 @@ for (const [canonical, packaged] of workerPairs) {
 assert.ok(/named check is not optional/i.test(read(workerPairs[0][0])), 'Haiku worker keeps the verification behavior');
 assert.ok(/A check\s+you did not run did not pass/i.test(read(workerPairs[1][0])), 'Sonnet worker keeps the verification behavior');
 
-// #270: skill-style requires the elements, not one global physical order.
-const skillStyle = read('skills/design/skill-style/SKILL.md');
+// #270: skill-style-apply requires the elements, not one global physical order.
+const skillStyle = read('skills/design/skill-style-apply/SKILL.md');
 for (const marker of ['# Skill Style', '## Skill Contract', '## USE FOR:', '## DO NOT USE FOR:', '## Core Rules']) {
-  assert.ok(skillStyle.includes(marker), 'skill-style keeps required element: ' + marker);
+  assert.ok(skillStyle.includes(marker), 'skill-style-apply keeps required element: ' + marker);
 }
 for (const rel of [
-  'skills/design/skill-style/SKILL.md',
-  'plugins/harness-everything/skills/skill-style/SKILL.md',
-  'docs/workflows/skill-style.md',
-  'skills/design/skill-style/references/style-guide.md',
-  'plugins/harness-everything/skills/skill-style/references/style-guide.md',
+  'skills/design/skill-style-apply/SKILL.md',
+  'plugins/harness-everything/skills/skill-style-apply/SKILL.md',
+  'docs/workflows/skill-style-apply.md',
+  'skills/design/skill-style-apply/references/style-guide.md',
+  'plugins/harness-everything/skills/skill-style-apply/references/style-guide.md',
 ]) {
   const body = read(rel);
   assert.ok(!/MUST include, in order:/i.test(body), rel + ' must not require the retired global section order');
@@ -145,7 +145,7 @@ for (const rel of [
   assert.ok(!/includes in order:/i.test(body), rel + ' must not checklist the retired global section order');
   assert.ok(!/reorder the file to title, introduction, Skill Contract, usage, and actionable rules/i.test(body), rel + ' must not prescribe the retired global section order');
 }
-assert.ok(/section order MAY vary/i.test(skillStyle), 'skill-style explicitly permits readability-driven section ordering');
+assert.ok(/section order MAY vary/i.test(skillStyle), 'skill-style-apply explicitly permits readability-driven section ordering');
 
 // #266: older callers must describe review/evaluation outcomes, not treat
 // multi-agent-workspace as a generic subagent executor. Topology remains

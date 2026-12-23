@@ -192,14 +192,14 @@ const diagnoseNegatives = [
 ];
 for (const prompt of diagnosePositives) {
   const run = runTier(prompt);
-  check(reviewBindingIds(run).includes('diagnose'), `diagnose signal: ${JSON.stringify(prompt)} yields the diagnose candidate`);
+  check(reviewBindingIds(run).includes('failure-diagnose'), `diagnose signal: ${JSON.stringify(prompt)} yields the diagnose candidate`);
 }
 for (const prompt of diagnoseNegatives) {
   const run = runTier(prompt);
-  check(!reviewBindingIds(run).includes('diagnose'), `diagnose signal: ${JSON.stringify(prompt)} stays diagnose-free`);
+  check(!reviewBindingIds(run).includes('failure-diagnose'), `diagnose signal: ${JSON.stringify(prompt)} stays diagnose-free`);
 }
 const stopGateFlaky = runTier('debug why the stop gate test is flaky');
-check(reviewBindingIds(stopGateFlaky).includes('tdd') && reviewBindingIds(stopGateFlaky).includes('diagnose'),
+check(reviewBindingIds(stopGateFlaky).includes('tdd') && reviewBindingIds(stopGateFlaky).includes('failure-diagnose'),
   'flaky stop-gate test keeps the existing tdd binding beside diagnose');
 const nonCodeDiagnosis = runTier('diagnose why the nightly CI job keeps timing out');
 check(!reviewBindingIds(nonCodeDiagnosis).includes('tdd'), 'non-code diagnosis does not pull in test-implementation (tdd) bindings');
@@ -288,17 +288,17 @@ const ideatePositives = [
 ];
 for (const prompt of ideatePositives) {
   const run = runTier(prompt);
-  check(reviewBindingIds(run).includes('ideate'), `ideate signal: ${JSON.stringify(prompt)} yields the ideate candidate`);
-  check(!run.result.stdout.includes('skills/development/ideate/SKILL.md'), 'ideate candidate does not force-load its skill path');
+  check(reviewBindingIds(run).includes('idea-explore'), `ideate signal: ${JSON.stringify(prompt)} yields the ideate candidate`);
+  check(!run.result.stdout.includes('skills/development/idea-explore/SKILL.md'), 'ideate candidate does not force-load its skill path');
 }
 const challengePlan = runTier('Stress-test this onboarding plan one question at a time');
-check(!reviewBindingIds(challengePlan).includes('ideate'), 'ideate collision: challenging a concrete plan stays ideate-free');
+check(!reviewBindingIds(challengePlan).includes('idea-explore'), 'ideate collision: challenging a concrete plan stays ideate-free');
 const implementApprovedOnboarding = runTier('Implement this approved onboarding plan slice by slice');
-check(!reviewBindingIds(implementApprovedOnboarding).includes('ideate'), 'ideate negative: approved plan execution stays ideate-free');
+check(!reviewBindingIds(implementApprovedOnboarding).includes('idea-explore'), 'ideate negative: approved plan execution stays ideate-free');
 check(reviewBindingIds(implementApprovedOnboarding).includes('implement-plan'), 'ideate negative keeps the implement-plan candidate');
 const agreedOnboardingSpec = runTier('Write the spec for this agreed onboarding design');
 check(reviewBindingIds(agreedOnboardingSpec).includes('to-spec'), 'ideate control: agreed design keeps the existing to-spec candidate');
-check(!reviewBindingIds(agreedOnboardingSpec).includes('ideate'), 'ideate control: writing an agreed spec stays ideate-free');
+check(!reviewBindingIds(agreedOnboardingSpec).includes('idea-explore'), 'ideate control: writing an agreed spec stays ideate-free');
 
 // #631 slice 3 (receive-review): review feedback is distinct from conducting a review or committing.
 const receiveReviewPositives = [
@@ -316,7 +316,7 @@ for (const prompt of receiveReviewPositives) {
   check(!run.result.stdout.includes('skills/verification/receive-review/SKILL.md'), 'receive-review candidate stays optional and does not force-load its skill path');
   check(!ids.includes('git-commit'), `receive-review signal: ${JSON.stringify(prompt)} does not imply commit intent`);
   check(!ids.includes('code-review'), `receive-review signal: ${JSON.stringify(prompt)} does not imply conducting a review`);
-  check(!ids.includes('diagnose'), `receive-review signal: ${JSON.stringify(prompt)} does not imply diagnosis`);
+  check(!ids.includes('failure-diagnose'), `receive-review signal: ${JSON.stringify(prompt)} does not imply diagnosis`);
 }
 for (const prompt of [
   'The reviewer left comments on my PR; address them',

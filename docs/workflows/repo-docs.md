@@ -12,7 +12,7 @@ graph TD
   ScanConfigs --> ReadExisting["Read existing docs fully first; extract bespoke notes: env vars, URLs, gotchas"]
   ReadExisting --> PickTemplate["Pick template from repo-docs/templates/ else built-in structure"]
   PickTemplate --> DraftDocs["Draft README as user journey; AGENTS.md as conventions and build/test commands"]
-  DraftDocs --> VerifyCmds["Verify commands run; mark doubts with TODO Pending confirmation; ask via grill-me"]
+  DraftDocs --> VerifyCmds["Verify commands run; mark doubts with TODO Pending confirmation; ask via plan-challenge"]
   VerifyCmds --> WriteRoot["Write to root; if protected use .github/AGENTS.md or docs/README.md"]
 ```
 
@@ -22,7 +22,7 @@ graph TD
 graph LR
   UndocProject["Trigger: undocumented project needs README"] --> RepoDocs["repo-docs / SKILL.md"]
   StructuralChange["Trigger: structural change needs AGENTS.md refresh"] --> RepoDocs
-  RepoDocs --> GrillMe["grill-me: clarify doubts marked TODO Pending confirmation"]
+  RepoDocs --> GrillMe["plan-challenge: clarify doubts marked TODO Pending confirmation"]
   RepoDocs --> WriteOut["Write README.md and AGENTS.md to root or fallback locations"]
 ```
 
@@ -48,6 +48,6 @@ Deep detail: `repo-docs/references/process-guide.md`.
 - [ ] Existing docs read fully first; bespoke notes preserved and never overwritten blindly
 - [ ] Template picked from `repo-docs/templates/` or built-in structure applied
 - [ ] `README.md` covers the user journey; `AGENTS.md` covers conventions and build/test commands
-- [ ] Commands verified to run; unresolved doubts marked `// TODO: Pending confirmation` and clarified with `grill-me`
+- [ ] Commands verified to run; unresolved doubts marked `// TODO: Pending confirmation` and clarified with `plan-challenge`
 - [ ] Written to root, or to `<workspace>/.github/AGENTS.md` and `<workspace>/docs/README.md` when root is protected
 - [ ] Not used for marketing copy, fabrication without scanning, or non-repository wikis

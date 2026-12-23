@@ -10,11 +10,11 @@ const { skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const IDS = [
-  'browser-qa', 'code-review', 'diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
-  'fable-discipline', 'fable-mode', 'find-skills', 'branch-finish', 'git-commit', 'grill-me',
-  'grill-with-docs', 'harness-everything', 'ideate', 'implement-plan', 'improve-codebase-architecture',
+  'browser-qa', 'code-review', 'failure-diagnose', 'environment-detection', 'error-ledger-bootstrap', 'eval-harness',
+  'fable-discipline', 'fable-mode', 'find-skills', 'branch-finish', 'git-commit', 'plan-challenge',
+  'grill-with-docs', 'harness-everything', 'idea-explore', 'implement-plan', 'architecture-improve',
   'install-cognitive-os', 'multi-agent-workspace', 'receive-review', 'repo-docs', 'commit-rewrite',
-  'security-review', 'self-evolve', 'skill-creator', 'skill-style', 'tdd', 'to-spec',
+  'security-review', 'self-evolve', 'skill-creator', 'skill-style-apply', 'tdd', 'to-spec',
   'to-tickets', 'todo-driven-workflow', 'worktree-isolate', 'verification-loop',
   'verify-before-claim', 'zoom-out',
 ];
@@ -43,8 +43,8 @@ const REFERENCE_FINDINGS = [
   { skill: 'skill-creator', file: 'references/quality-checklist.md', target: 'scripts/installer.js', reason: 'The guide names a helper absent from this skill and does not qualify it as a repository dependency.' },
   { skill: 'skill-creator', file: 'references/quality-principles.md', target: 'guides/mocking.md', reason: 'The guide names a reference file absent from the published skill directory.' },
   { skill: 'skill-creator', file: 'references/quality-principles.md', target: 'scripts/installer.js', reason: 'The guide names a helper absent from this skill and does not qualify it as a repository dependency.' },
-  { skill: 'skill-style', file: 'references/style-guide.md', target: '../x.md', kind: 'escaping', reason: 'The guide uses x.md as a placeholder path in an example.' },
-  { skill: 'skill-style', file: 'references/style-guide.md', target: 'references/x.md', reason: 'The guide uses references/x.md as a placeholder path in an example.' },
+  { skill: 'skill-style-apply', file: 'references/style-guide.md', target: '../x.md', kind: 'escaping', reason: 'The guide uses x.md as a placeholder path in an example.' },
+  { skill: 'skill-style-apply', file: 'references/style-guide.md', target: 'references/x.md', reason: 'The guide uses references/x.md as a placeholder path in an example.' },
 ];
 const SCRIPT_UNAVAILABLE = [
   { skill: 'self-evolve', file: 'scripts/experience-candidate.js', marker: 'WORKSPACE_HELPER_UNAVAILABLE' },
