@@ -11,14 +11,14 @@ const { getWorkspaceKey } = require('../scripts/lib/workspace');
 
 const ROOT = path.resolve(__dirname, '..');
 const HOOKS = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks;
-const ID = 'harness:pre:dispatch-reminder';
-const ADAPTER = path.join(ROOT, 'hooks/scripts/dispatch-reminder.js');
+const ID = 'harness:pre:dispatch-remind';
+const ADAPTER = path.join(ROOT, 'hooks/scripts/dispatch-remind.js');
 const SKILL_DIR = path.join(ROOT, 'skills/workflow/harness-everything');
-const DISPATCH = path.join(SKILL_DIR, 'scripts/dispatch.js');
+const DISPATCH = path.join(SKILL_DIR, 'scripts/worker-dispatch.js');
 const REFERENCE = path.join(SKILL_DIR, 'references/agent-dispatch.md');
 const SECRET_PROMPT = 'SECRET-PROMPT-647';
-const WORKFLOW_ID = 'harness:pre:workflow-gate';
-const LEDGER_ID = 'harness:pre:ledger-lesson';
+const WORKFLOW_ID = 'harness:pre:workflow-remind';
+const LEDGER_ID = 'harness:pre:experience-deliver';
 const FIXTURE_TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), '647-dispatch-parity-')));
 const FIXTURE_STATE_HOME = path.join(FIXTURE_TMP, 'state-home');
 const E3_FILE = fs.readdirSync(path.join(ROOT, '.agents/harness-everything/errors'))
@@ -164,9 +164,9 @@ function assertSilent(result) {
 function assertAdvisesRunner(command, runner) {
   const text = contextOf(run(bash(command)));
   assert.ok(text.includes(`explain ${runner}`), `advice names explain ${runner}: ${text}`);
-  assert.ok(text.includes(DISPATCH), 'advice names the installed dispatch.js path');
+  assert.ok(text.includes(DISPATCH), 'advice names the installed worker-dispatch.js path');
   assert.ok(text.includes(REFERENCE), 'advice names the installed reference');
-  assert.ok(fs.existsSync(DISPATCH), 'the named dispatch.js exists on disk');
+  assert.ok(fs.existsSync(DISPATCH), 'the named worker-dispatch.js exists on disk');
   assert.ok(fs.existsSync(REFERENCE), 'the named reference exists on disk');
   assert.ok(!text.includes(SECRET_PROMPT), 'advice never echoes the launched prompt');
   assert.ok(text.length < 1024, 'advice stays bounded');
@@ -186,12 +186,12 @@ test('registers one Bash-only PreToolUse advisory hook and keeps the existing Ba
   assert.equal(entry.matcher, 'Bash', 'the advisory hook matches Bash only');
   assert.deepEqual(entry.hooks, [{
     type: 'command',
-    command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch-reminder.js"'
+    command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch-remind.js"'
   }]);
-  assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:workflow-gate'),
+  assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:workflow-remind'),
     'the existing workflow gate registration is unchanged');
-  assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:ledger-lesson' && item.matcher === 'Bash|PowerShell'),
-    'the existing ledger-lesson Bash and PowerShell carrier is unchanged');
+  assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:experience-deliver' && item.matcher === 'Bash|PowerShell'),
+    'the existing experience-deliver Bash and PowerShell carrier is unchanged');
 });
 
 test('an absent Bash manifest entry contributes no advice and preserves both existing hooks on fixture dispatch', () => {
@@ -228,18 +228,18 @@ test('an absent Bash manifest entry contributes no advice and preserves both exi
   let negativeQuote = '';
   assert.throws(() => assertExistingHookParity(negativeEnabled, negativeAbsent), error => {
     negativeQuote = error.message;
-    return /H4 requires harness:pre:workflow-gate to be invoked in the reminder-enabled manifest leg/.test(error.message);
+    return /H4 requires harness:pre:workflow-remind to be invoked in the reminder-enabled manifest leg/.test(error.message);
   });
   console.log(`NEGATIVE CONTROL failed as expected: "${negativeQuote}"`);
   const restoredEnabled = runManifest(reminderManifest, fixtureWorkspace('restored-enabled'), launch);
   const restoredAbsent = runManifest(noReminderManifest, fixtureWorkspace('restored-absent'), launch);
   assertExistingHookParity(restoredEnabled, restoredAbsent);
-  console.log('NEGATIVE CONTROL restored: workflow-gate and ledger-lesson parity passes.');
+  console.log('NEGATIVE CONTROL restored: workflow-remind and experience-deliver parity passes.');
 
   assert.deepEqual(withoutReminder.map(item => item.id), baselineIds,
     'removing the reminder entry leaves every other hook unchanged');
-  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:workflow-gate'));
-  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:ledger-lesson' && item.matcher === 'Bash|PowerShell'));
+  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:workflow-remind'));
+  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:experience-deliver' && item.matcher === 'Bash|PowerShell'));
 });
 
 test('raw one-shot launches of codex, opencode and agy advise once with the supported explain path', () => {
@@ -255,8 +255,8 @@ test('quoted executable paths route like the bare command and claude -p / --prin
   assertAdvisesClaude(`claude --print "${SECRET_PROMPT}"`);
 });
 
-test('already using dispatch.js is silent, with a positive control on the same run', () => {
-  assertSilent(run(bash(`node "/installed path/scripts/dispatch.js" --runner codex --packet packet.md`)));
+test('already using worker-dispatch.js is silent, with a positive control on the same run', () => {
+  assertSilent(run(bash(`node "/installed path/scripts/worker-dispatch.js" --runner codex --packet packet.md`)));
   assertSilent(run(bash(`node "${DISPATCH}" explain codex`)));
   assertSilent(run(bash(`node "${DISPATCH}" lint --runner codex --packet packet.md`)));
   assertAdvisesRunner(`codex exec "${SECRET_PROMPT}"`, 'codex');

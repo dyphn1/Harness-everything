@@ -18,8 +18,8 @@
 | Gate (dependsOn) | The invocation this gate binds, verbatim | The exact command the worker runs |
 | Verification commands | Commands with expected exit codes | Runnable in this worktree |
 | Error-ledger instruction | Read errors README and every E-*.md first | Name applied E-ids in the report |
-| Report path + report-writer invocation | `write --body-file … --output … --status DONE\|BLOCKED --reason …`, then `check --file …` | The packet's own report path, never another packet's |
-| Terminal STATUS rule | Last line column-zero `STATUS: DONE` / `STATUS: BLOCKED: <reason>`, nothing after | Enforced by report-writer `check` |
+| Report path + report-write invocation | `write --body-file … --output … --status DONE\|BLOCKED --reason …`, then `check --file …` | The packet's own report path, never another packet's |
+| Terminal STATUS rule | Last line column-zero `STATUS: DONE` / `STATUS: BLOCKED: <reason>`, nothing after | Enforced by report-write `check` |
 | Real dispatch cite | Added by the coordinator on the next dispatch | `N/A: real dispatch cite added by the coordinator on the next dispatch` until retained |
 
 ## Walkthrough: one stale shared default through the template

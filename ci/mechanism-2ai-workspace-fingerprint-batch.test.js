@@ -183,7 +183,7 @@ try {
   }
   const sessionId = 'workspace-fingerprint-limit';
   const payload = { session_id: sessionId, cwd: repo };
-  const routed = node('skills/workflow/harness-everything/scripts/kernel-router.js', {
+  const routed = node('skills/workflow/harness-everything/scripts/prompt-route.js', {
     ...payload,
     prompt: 'Fix this checkout bug with a regression test',
   });
@@ -192,17 +192,17 @@ try {
     { id: 'req-fingerprint', stepType: 'behavior-change', summary: 'Exercise large-workspace shell admission', acceptance: 'the shell call remains available above the fingerprint observation cap' },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify shell admission', acceptance: 'objective test evidence is recorded' },
   ]);
-  const planned = node('hooks/scripts/workflow-disposition.js', undefined, [
+  const planned = node('hooks/scripts/workflow-control.js', undefined, [
     'plan', '--session-id', sessionId,
     '--requirements-json', requirements,
     '--strategy', 'solo-iterate',
     '--evidence', 'single bounded runtime regression uses the iterative workflow',
   ]);
   check(planned.status === 0, '#169 large-workspace Tier-2 fixture resolves requirements/workflow planning');
-  const started = node('hooks/scripts/workflow-disposition.js', undefined, ['start', '--session-id', sessionId]);
+  const started = node('hooks/scripts/workflow-control.js', undefined, ['start', '--session-id', sessionId]);
   check(started.status === 0, '#169 large-workspace Tier-2 fixture starts after planning');
 
-  const admitted = node('hooks/scripts/workflow-gate.js', {
+  const admitted = node('hooks/scripts/workflow-remind.js', {
     ...payload,
     tool_name: 'Bash',
     tool_use_id: 'toolu_fingerprint_limit',

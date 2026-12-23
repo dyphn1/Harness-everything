@@ -136,7 +136,7 @@ for (const [skill, expected] of Object.entries(nestedReferenceContract)) {
 
 const fableContract = classifyReportedLink(ROOT, 'team-run', {
   source: 'SKILL.md',
-  target: '<skills-repo-root>/harness-everything/scripts/verify-gate.js',
+  target: '<skills-repo-root>/harness-everything/scripts/project-verify.js',
   reason: 'link escapes skill directory',
 });
 check(fableContract.category === 'resolved-contract',

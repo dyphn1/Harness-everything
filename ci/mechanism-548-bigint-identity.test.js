@@ -12,7 +12,7 @@ const walk = require('acorn-walk');
 const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const REPORT_WRITER = path.join(ROOT, 'scripts', 'report-writer.js');
+const REPORT_WRITER = path.join(ROOT, 'scripts', 'report-write.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
 const PROMOTE = skillPath('experience-bootstrap', 'scripts', 'promote.js');
 const SCAN = skillPath('experience-bootstrap', 'scripts', 'scan.js');
@@ -41,7 +41,7 @@ function writeStatPreload(file, body) {
   return file;
 }
 
-test('548 report-writer allows distinct files whose 64-bit dev/ino collide as Number (#546 witness)', t => {
+test('548 report-write allows distinct files whose 64-bit dev/ino collide as Number (#546 witness)', t => {
   assert.equal(Number(LARGE), Number(LARGE + 1n), 'fixture IDs must collide when converted to Number');
 
   const dir = tempDir(t, 'harness-548-report-');
@@ -85,7 +85,7 @@ test('548 report-writer allows distinct files whose 64-bit dev/ino collide as Nu
 
     if (scenario === 'same-alias') {
       assert.notEqual(result.status, 0, 'true alias must still be rejected');
-      assert.match(result.stderr, /report-writer: output aliases an input file/);
+      assert.match(result.stderr, /report-write: output aliases an input file/);
       assert.equal(fs.readFileSync(output, 'utf8'), 'Previous\nSTATUS: DONE\n');
     } else {
       assert.equal(result.status, 0, `${scenario} failed: ${result.stderr || result.stdout}`);
@@ -94,7 +94,7 @@ test('548 report-writer allows distinct files whose 64-bit dev/ino collide as Nu
   }
 });
 
-test('548 report-writer rejects a zero-inode parent-directory alias and preserves the raw input', t => {
+test('548 report-write rejects a zero-inode parent-directory alias and preserves the raw input', t => {
   const dir = tempDir(t, 'harness-548-alias-');
   const files = path.join(dir, 'files');
   fs.mkdirSync(files);
@@ -133,7 +133,7 @@ test('548 report-writer rejects a zero-inode parent-directory alias and preserve
   );
 
   assert.notEqual(result.status, 0, 'zero-inode directory alias must be rejected');
-  assert.match(result.stderr, /report-writer: output aliases an input file/);
+  assert.match(result.stderr, /report-write: output aliases an input file/);
   assert.deepEqual(fs.readFileSync(raw), rawBytes, 'raw input bytes must be preserved');
 });
 

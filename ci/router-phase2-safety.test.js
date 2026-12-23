@@ -6,8 +6,8 @@ const { spawnSync } = require('child_process');
 const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const tierRouter = skillPath('harness-everything', 'scripts', 'tier-router.js');
-const { validateRouterContract } = require(skillPath('harness-everything', 'scripts', 'router-contract.js'));
+const tierRouter = skillPath('harness-everything', 'scripts', 'tier-classify.js');
+const { validateRouterContract } = require(skillPath('harness-everything', 'scripts', 'route-plan-build.js'));
 let failed = 0;
 
 function check(condition, message) {

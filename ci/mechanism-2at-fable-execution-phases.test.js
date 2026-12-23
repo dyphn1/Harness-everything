@@ -20,9 +20,9 @@ assert.strictEqual(packagedGuide, guide, 'OpenAI package includes the canonical 
 assert.ok(activeStart >= 0 && recoveryStart > activeStart, 'active workflow and blocked recovery are explicit sections');
 assert.ok(legacyStart > recoveryStart, 'legacy instructions are isolated after current recovery guidance');
 assert.match(active, /workflow-stages\.json/);
-assert.match(active, /workflow-disposition\.js.*start/s);
+assert.match(active, /workflow-control\.js.*start/s);
 assert.match(active, /stage-binding.*--session-id.*--stage-id.*--binding-id.*--disposition.*--evidence/s);
-assert.match(active, /contract-test\.js/);
+assert.match(active, /stage-contract-check\.js/);
 assert.match(active, /worker identity/i);
 assert.match(active, /exit code/i);
 assert.match(active, /semantic MUSTs/i);
@@ -34,9 +34,9 @@ assert.match(contract, /stage results need observed worker identities and numeri
 
 const recovery = guide.slice(recoveryStart, legacyStart);
 assert.match(recovery, /workflow already running; record a blocker before replanning/);
-assert.match(recovery, /workflow-disposition\.js.*block/s);
+assert.match(recovery, /workflow-control\.js.*block/s);
 assert.match(recovery, /workflow-stages\.json/);
-assert.match(recovery, /workflow-disposition\.js.*start/s);
+assert.match(recovery, /workflow-control\.js.*start/s);
 assert.match(recovery, /retaining|preserving/i);
 assert.match(recovery, /plan.*blocked|blocked.*plan/s);
 
@@ -62,7 +62,7 @@ const routing = [
 assert.ok(skill.includes(routing), 'the existing team routing text is preserved');
 assert.match(workflow, /^1\. Discover the runtime and lock the authorized file scope before edits\.$/m);
 assert.ok(skill.includes('Execution only: stage checklist and audit records.'));
-assert.match(skill, /Execution: `<this-skill-dir>\/scripts\/model-selector\.js`, stage contracts, and `<skills-repo-root>\/harness-everything\/scripts\/verify-gate\.js`\./);
+assert.match(skill, /Execution: `<this-skill-dir>\/scripts\/model-selector\.js`, stage contracts, and `<skills-repo-root>\/harness-everything\/scripts\/project-verify\.js`\./);
 assert.ok(skill.includes('For explanation/profile-only lookup, read only `<this-skill-dir>/references/profile-lookup.md` and answer. No stage state, delegation, or selector source reads. Quoted aliases do not start team. Mixed execution retains its topology; execution follows the workflow below.'));
 assert.match(workflow, /^4\. Delegate by profile: deep coordinates, standard takes bounded judgment, light takes low-ambiguity work; workers never spawn workers\./m);
 assert.match(workflow, /^5\. The host runtime-model floor is advisory; record it, never block on model choice alone\.$/m);

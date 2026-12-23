@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 'use strict';
 
-// General state-persist PostToolUse compatibility controls, moved here from the
+// General session-state-save PostToolUse compatibility controls, moved here from the
 // S2b capture/provider suite when the E1 pilot was retired (issue #553, T2-H).
-// These are ordinary state-persist outcomes: retired manifest callbacks stay
+// These are ordinary session-state-save outcomes: retired manifest callbacks stay
 // quiet, the legacy handoff golden survives unset/0/unknown flag values, and
 // ordinary success/failure posts do not depend on the retired pilot switch.
 //
 // Every assertion runs on both legs (canonical hooks/scripts and the packaged
-// plugins/harness-everything copy) against the real state-persist.js entry.
+// plugins/harness-everything copy) against the real session-state-save.js entry.
 // This suite does not require any E1 runtime module at load time.
 
 const { spawnSync } = require('child_process');
@@ -20,11 +20,11 @@ const H = require('./fixtures/state-persist-post-tool-use/harness');
 const ROOT = path.resolve(__dirname, '..');
 const PILOT_SWITCH = 'HARNESS_DOC_RECONCILIATION_PILOT';
 
-const runner = H.createRunner('state-persist PostToolUse');
+const runner = H.createRunner('session-state-save PostToolUse');
 const GOLDEN = H.golden();
 
 function legacyGoldenChecks(id, drive) {
-  if (drive.code !== 0) throw new Error(`state-persist exited ${drive.code}: ${(drive.stderr || drive.stdout).slice(0, 200)}`);
+  if (drive.code !== 0) throw new Error(`session-state-save exited ${drive.code}: ${(drive.stderr || drive.stdout).slice(0, 200)}`);
   const names = Object.keys(drive.files);
   for (const rel of names) {
     if (!rel.endsWith('/handoff-state.json')) throw new Error(`OFF created an unexpected session file: ${rel}`);
@@ -53,8 +53,8 @@ const CAPTURE_ONLY_ROUTES = [
   { id: 'pre-agent', event: 'PreToolUse', tool: 'Agent', input: { description: 'F8 capture probe' } },
   { id: 'post-task', event: 'PostToolUse', tool: 'Task', input: { description: 'F8 capture probe' } },
   { id: 'post-agent', event: 'PostToolUse', tool: 'Agent', input: { description: 'F8 capture probe' } },
-  { id: 'subagent-start', event: 'SubagentStart' },
-  { id: 'subagent-stop', event: 'SubagentStop' },
+  { id: 'codex-subagent-start', event: 'SubagentStart' },
+  { id: 'codex-subagent-stop', event: 'SubagentStop' },
 ];
 const RETIRED_SWITCH_VALUES = [
   { id: 'unset' },
@@ -100,7 +100,7 @@ function driveStatePersistPayload(leg, inputPayload, switchSetting) {
 
   const payload = JSON.parse(JSON.stringify(inputPayload));
   payload.cwd = wsRoot;
-  const statePersist = path.join(leg.hooksScripts, 'state-persist.js');
+  const statePersist = path.join(leg.hooksScripts, 'session-state-save.js');
   const sentinel = path.join(temp, 'e1-module-loads.txt');
   const preload = path.join(temp, 'e1-load-sentinel.js');
   fs.writeFileSync(preload, [
@@ -114,7 +114,7 @@ function driveStatePersistPayload(leg, inputPayload, switchSetting) {
     "Module._load = function (request, parent, isMain) {",
     "  if (parent?.filename && path.resolve(parent.filename) === statePersist &&",
     "      (request === './lib/doc-reconciliation-pilot' || request === './lib/doc-reconciliation-provider')) {",
-    "    fs.appendFileSync(sentinel, 'state-persist.js -> ' + request + '\\n');",
+    "    fs.appendFileSync(sentinel, 'session-state-save.js -> ' + request + '\\n');",
     "  }",
     "  return Reflect.apply(original, this, [request, parent, isMain]);",
     "};",
@@ -199,14 +199,14 @@ runner.run('P2B-553-OLD-MANIFEST-CAPTURE-ONLY-QUIET', [], (_mods, leg) => {
       if (result.e1Loads.length) providerLoadCases += 1;
     }
   }
-  console.log('  SENTINEL ' + path.relative(ROOT, path.join(leg.hooksScripts, 'state-persist.js'))
+  console.log('  SENTINEL ' + path.relative(ROOT, path.join(leg.hooksScripts, 'session-state-save.js'))
     + ': E1 provider load in ' + providerLoadCases + '/' + routeSwitchCases + ' callback cases');
   const failures = [];
   if (badExitCases) failures.push('nonzero exit in ' + badExitCases + '/' + routeSwitchCases + ' retired callback cases');
   if (outputCases) failures.push('output emitted in ' + outputCases + '/' + routeSwitchCases + ' retired callback cases');
   if (stateChangeCases) failures.push('state changed in ' + stateChangeCases + '/' + routeSwitchCases + ' retired callback cases');
   if (captureCases) failures.push('capture written in ' + captureCases + '/' + routeSwitchCases + ' retired callback cases');
-  if (providerLoadCases) failures.push('E1 provider loaded from state-persist in ' + providerLoadCases + '/' + routeSwitchCases + ' retired callback cases');
+  if (providerLoadCases) failures.push('E1 provider loaded from session-state-save in ' + providerLoadCases + '/' + routeSwitchCases + ' retired callback cases');
   if (failures.length) failures.push(`observed side effects: state=${stateChangeCases}, capture=${captureCases}, output=${outputCases}, nonzero-exit=${badExitCases}`);
   if (failures.length) throw new Error(failures.join('; '));
 });
@@ -229,7 +229,7 @@ runner.run('P2B-553-LEGACY-GOLDEN-OTHER', [], (_mods, leg) => {
 // ---- ordinary post outcomes ignore the retired pilot switch -----------
 
 function assertLegacyPost(drive, label, expectedStatus) {
-  if (drive.code !== 0) throw new Error(label + ': state-persist exited ' + drive.code);
+  if (drive.code !== 0) throw new Error(label + ': session-state-save exited ' + drive.code);
   if (drive.stdout || drive.stderr) throw new Error(label + ': hook emitted output');
   if (drive.e1Loads.length) throw new Error(label + ': E1 provider loaded: ' + drive.e1Loads.join('; '));
   const names = Object.keys(drive.files);
@@ -290,17 +290,17 @@ runner.run('P2B-553-ORDINARY-POST-FLAG-INDEPENDENCE', [], (_mods, leg) => {
       failures.push(scenario.id + ': ordinary post result changed across unset/0/1');
     }
   }
-  console.log('  SENTINEL ' + path.relative(ROOT, path.join(leg.hooksScripts, 'state-persist.js'))
+  console.log('  SENTINEL ' + path.relative(ROOT, path.join(leg.hooksScripts, 'session-state-save.js'))
     + ': no E1 provider load across success/failure at unset/0/1');
   if (failures.length) throw new Error(failures.join('; '));
 });
 
 function finish(counts) {
   if (counts.FAIL === 0 && counts.INFRA === 0) {
-    console.log('state-persist PostToolUse suite: all assertions PASS.');
+    console.log('session-state-save PostToolUse suite: all assertions PASS.');
     process.exit(0);
   }
-  console.log(`state-persist PostToolUse suite: FAIL/INFRA present (failed assertions: ${counts.FAIL}, infra faults: ${counts.INFRA}).`);
+  console.log(`session-state-save PostToolUse suite: FAIL/INFRA present (failed assertions: ${counts.FAIL}, infra faults: ${counts.INFRA}).`);
   process.exit(1);
 }
 

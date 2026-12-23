@@ -121,7 +121,7 @@ try {
     // Isolated copy of the staging inputs plus the two staging scripts.
     const source = path.join(linkFixture, 'source');
     const STAGE_INPUTS = [
-      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js', 'scripts/installer.js',
+      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/installer.js',
       'scripts/stage-host-plugin.js', 'scripts/sync-openai-plugin.js', 'contract-integrity',
       '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', 'plugins/harness-everything',
     ];
@@ -154,7 +154,7 @@ try {
 
 const sessionFixture = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'harness-openai-session-start-'));
 try {
-  const session = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'scripts', 'openai-session-start.js')], {
+  const session = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'scripts', 'codex-session-start.js')], {
     cwd: sessionFixture,
     input: JSON.stringify({
       hook_event_name: 'SessionStart',
@@ -304,12 +304,12 @@ assert.ok(hooks.hooks.Stop?.length, 'Stop hook missing');
 const hookText = JSON.stringify(hooks);
 assert.match(hookText, /PLUGIN_ROOT/, 'plugin hooks must resolve from PLUGIN_ROOT');
 assert.match(hookText, /commandWindows/, 'plugin hooks need a Windows command override');
-assert.match(hookText, /workflow-gate\.js/, 'plugin hooks must package workflow contract observation');
+assert.match(hookText, /workflow-remind\.js/, 'plugin hooks must package workflow contract observation');
 assert.match(hookText, /workflow-stop-gate\.js/, 'plugin hooks must package workflow completion reminders');
 assert.doesNotMatch(hookText, /rule-of-3(?:-tracker)?\.js|reset-circuit-breaker\.js/,
   'OpenAI package must not register retired breaker entry points');
 
-const kernel = path.join(PLUGIN, 'skills', 'harness-everything', 'scripts', 'kernel-router.js');
+const kernel = path.join(PLUGIN, 'skills', 'harness-everything', 'scripts', 'prompt-route.js');
 function route(prompt) {
   return spawnSync(process.execPath, [kernel], {
     input: JSON.stringify({ prompt }),

@@ -7,14 +7,14 @@ const { spawnSync } = require('child_process');
 const {
   createDegradedRouterContract,
   validateRouterContract,
-} = require('./router-contract');
-const { applyEnsemblePolicy } = require('./ensemble-policy');
+} = require('./route-plan-build');
+const { applyEnsemblePolicy } = require('./ensemble-select');
 const { isTeamWorkflow } = require('./lib/stored-names');
 
 /**
  * Harness Kernel Router
  *
- * tier-router remains the human-readable classifier/guide detector. The
+ * tier-classify remains the human-readable classifier/guide detector. The
  * kernel consumes its versioned side-channel JSON contract instead of
  * scraping human-readable stdout. Phase 2 selects an execution topology, but
  * the router still only emits a plan: executors retain responsibility for
@@ -223,7 +223,7 @@ function printRetainedWorkflow(plan, workflow, activeStep = null, activeStages =
 }
 
 function route(prompt, stdinPayload) {
-  const classifierPath = path.join(__dirname, 'tier-router.js');
+  const classifierPath = path.join(__dirname, 'tier-classify.js');
   const contractPath = path.join(os.tmpdir(), `harness-router-${process.pid}-${crypto.randomUUID()}.json`);
   const args = prompt ? [classifierPath, prompt] : [classifierPath];
   const result = spawnSync(process.execPath, args, {
@@ -236,7 +236,7 @@ function route(prompt, stdinPayload) {
   });
 
   if (result.error) {
-    console.error(`[Harness Kernel] Failed to execute tier-router.js: ${result.error.message}`);
+    console.error(`[Harness Kernel] Failed to execute tier-classify.js: ${result.error.message}`);
     process.exit(1);
   }
 

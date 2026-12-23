@@ -8,16 +8,16 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const { skillPath } = require('./lib/skill-paths');
-const kernelRouter = skillPath('harness-everything', 'scripts', 'kernel-router.js');
+const kernelRouter = skillPath('harness-everything', 'scripts', 'prompt-route.js');
 const persistMemoryScript = skillPath('self-evolve', 'scripts', 'persist-memory.js');
 const {
   buildRouterContract,
-} = require(skillPath('harness-everything', 'scripts', 'router-contract.js'));
+} = require(skillPath('harness-everything', 'scripts', 'route-plan-build.js'));
 const {
   ENSEMBLE_MAX_CANDIDATES,
   applyEnsemblePolicy,
   detectEnsembleTaskSignals,
-} = require(skillPath('harness-everything', 'scripts', 'ensemble-policy.js'));
+} = require(skillPath('harness-everything', 'scripts', 'ensemble-select.js'));
 const {
   prepareRun,
 } = require(skillPath('team-run', 'scripts', 'workflow-plan-consumer.js'));
@@ -409,8 +409,8 @@ try {
 }
 
 const parityPairs = [
-  [skillPath('harness-everything', 'scripts/ensemble-policy.js'), 'plugins/harness-everything/skills/harness-everything/scripts/ensemble-policy.js'],
-  [skillPath('harness-everything', 'scripts/kernel-router.js'), 'plugins/harness-everything/skills/harness-everything/scripts/kernel-router.js'],
+  [skillPath('harness-everything', 'scripts/ensemble-select.js'), 'plugins/harness-everything/skills/harness-everything/scripts/ensemble-select.js'],
+  [skillPath('harness-everything', 'scripts/prompt-route.js'), 'plugins/harness-everything/skills/harness-everything/scripts/prompt-route.js'],
   [skillPath('harness-everything', 'schemas/router-workflow-plan.schema.json'), 'plugins/harness-everything/skills/harness-everything/schemas/router-workflow-plan.schema.json'],
   [skillPath('team-run', 'scripts/ensemble-review.js'), 'plugins/harness-everything/skills/team-run/scripts/ensemble-review.js'],
   [skillPath('self-evolve', 'scripts/persist-memory.js'), 'plugins/harness-everything/skills/self-evolve/scripts/persist-memory.js'],

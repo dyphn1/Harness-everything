@@ -64,7 +64,7 @@ try {
     }));
     function read(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
     function post(response) {
-      for (const script of ['state-persist.js', 'contract-test.js']) {
+      for (const script of ['session-state-save.js', 'stage-contract-check.js']) {
         hook('PostToolUse', script, { ...shell, tool_response: response });
       }
     }
@@ -99,14 +99,14 @@ try {
     assert.equal(read(contract).status, 'pass');
 
     const priorEdit = read(handoff).lastEditAt;
-    const edits = hook('PostToolUse', 'state-persist.js', {
+    const edits = hook('PostToolUse', 'session-state-save.js', {
       tool_name: 'Bash', tool_input: { command: 'echo changed > generated.txt' },
       tool_response: 'opaque',
     });
     assert.equal(edits.stdout, '');
     assert.ok(read(handoff).lastEditAt > priorEdit);
 
-    const { inferOutcome } = require(path.join(layout, 'hooks/scripts/codex-action-gate-post.js'));
+    const { inferOutcome } = require(path.join(layout, 'hooks/scripts/codex-action-audit.js'));
     assert.equal(inferOutcome({ ...shell, tool_response: 'done' }), 'unknown');
     assert.equal(inferOutcome({ ...shell, tool_response: { stderr: 'error' } }), 'unknown');
     assert.equal(inferOutcome({ ...shell, tool_response: { exitCode: 0, isError: true } }), 'failure');
@@ -117,29 +117,29 @@ try {
       host: 'codex', tool_use_id, tool_name: 'mcp__codex_apps__github__update_pull_request',
       tool_input: { repository_full_name: 'example/repo', pr_number: 7, body: 'test fixture' },
     };
-    hook('PreToolUse', 'codex-action-gate-pre.js', gated);
+    hook('PreToolUse', 'codex-action-gate.js', gated);
     const audit = path.join(session, 'action-gate', tool_use_id + '.json');
-    hook('PostToolUse', 'codex-action-gate-post.js', { ...gated, tool_response: 'opaque' });
+    hook('PostToolUse', 'codex-action-audit.js', { ...gated, tool_response: 'opaque' });
     assert.equal(read(audit).executionOutcome, 'unknown');
-    hook('PostToolUse', 'codex-action-gate-post.js', { ...gated, tool_response: { exitCode: 1 } });
+    hook('PostToolUse', 'codex-action-audit.js', { ...gated, tool_response: { exitCode: 1 } });
     assert.equal(read(audit).executionOutcome, 'failure');
-    hook('PostToolUse', 'codex-action-gate-post.js', { ...gated, tool_response: 'opaque' });
+    hook('PostToolUse', 'codex-action-audit.js', { ...gated, tool_response: 'opaque' });
     assert.equal(read(audit).executionOutcome, 'failure');
 
     const worker = { agent_id: 'worker-1', agent_type: 'default' };
-    hook('SubagentStart', 'subagent-start.js', worker);
-    const clean = hook('SubagentStop', 'subagent-stop.js', worker);
+    hook('SubagentStart', 'codex-subagent-start.js', worker);
+    const clean = hook('SubagentStop', 'codex-subagent-stop.js', worker);
     assert.equal(clean.stdout, '');
     assert.equal(clean.stderr, '');
     fs.writeFileSync(path.join(cwd, 'unexpected.txt'), 'change\n');
-    const changed = hook('SubagentStop', 'subagent-stop.js', worker);
+    const changed = hook('SubagentStop', 'codex-subagent-stop.js', worker);
     const warning = JSON.parse(changed.stdout);
     assert.deepEqual(Object.keys(warning), ['systemMessage']);
     assert.match(warning.systemMessage, /unexpected\.txt/);
     assert.equal(changed.stderr, '');
     const scopeAudit = path.join(session, 'subagent-scope-last.json');
     assert.equal(read(scopeAudit).outOfScope.length, 1);
-    assert.equal(hook('SubagentStop', 'subagent-stop.js', worker).stdout, '');
+    assert.equal(hook('SubagentStop', 'codex-subagent-stop.js', worker).stdout, '');
     assert.deepEqual(read(scopeAudit).outOfScope, []);
     assert.equal(fs.readFileSync(path.join(cwd, 'unexpected.txt'), 'utf8'), 'change\n');
     console.log('PASS Codex ' + label + ' outcome and advisory SubagentStop contracts');

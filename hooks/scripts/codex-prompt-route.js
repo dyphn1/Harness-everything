@@ -6,7 +6,7 @@
 
 const { spawnSync } = require('child_process');
 const { resolveCoreScript } = require('./lib/binding-resolver');
-const ROUTER = resolveCoreScript('kernel-router.js');
+const ROUTER = resolveCoreScript('prompt-route.js');
 
 let input = '';
 let finished = false;

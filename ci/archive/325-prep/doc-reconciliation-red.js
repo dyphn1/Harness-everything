@@ -41,7 +41,7 @@ const ENTRY_KEYS = ['caseId', 'assertionId', 'distribution', 'baselineSha', 'act
 const RETIRED_PILOT_FINGERPRINT_FILE = 'hooks/scripts/lib/doc-reconciliation-pilot.js';
 const FINGERPRINT_FILES = [
   'hooks/scripts/lib/workflow-obligations.js',
-  'hooks/scripts/workflow-disposition.js',
+  'hooks/scripts/workflow-control.js',
   'hooks/scripts/workflow-stop-gate.js',
   RETIRED_PILOT_FINGERPRINT_FILE
 ];

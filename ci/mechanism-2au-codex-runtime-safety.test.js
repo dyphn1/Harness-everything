@@ -37,7 +37,7 @@ try {
     const a = install();
     fs.writeFileSync(path.join(source, 'revision.txt'), 'B');
     const b = install();
-    const oldScript = path.join(a.runtimeDir, 'hooks', 'scripts', 'codex-action-gate-pre.js');
+    const oldScript = path.join(a.runtimeDir, 'hooks', 'scripts', 'codex-action-gate.js');
     assert(fs.existsSync(oldScript), 'A hook script must still resolve after B');
     // Resolve the retained script without executing a hook against any user state.
     assert.strictEqual(require.resolve(oldScript), fs.realpathSync(oldScript));

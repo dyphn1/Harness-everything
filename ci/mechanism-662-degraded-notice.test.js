@@ -42,7 +42,7 @@ function artifact(kind, mode) {
     ? path.join(root, 'skills', 'harness-everything', 'scripts')
     : path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts');
   if (mode !== 'incomplete') {
-    write(path.join(scripts, 'kernel-router.js'), mode === 'unloadable'
+    write(path.join(scripts, 'prompt-route.js'), mode === 'unloadable'
       ? 'this is not valid javascript !\n'
       : 'process.stdin.resume(); process.stdin.on("end", () => {});\n');
   }

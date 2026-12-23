@@ -82,7 +82,7 @@ check(`Found ${skills.length} canonical skills on disk`, skills.length >= 20, `G
 const coreSkill = skills.find(skill => skill.id === 'harness-everything');
 if (!coreSkill) throw new Error('Missing canonical skill harness-everything');
 const coreDir = path.join(ROOT, coreSkill.dir);
-const providerManifestCheck = require(path.join(coreDir, 'scripts', 'stage-spec.js')).releaseProviderManifest({
+const providerManifestCheck = require(path.join(coreDir, 'scripts', 'stage-validate.js')).releaseProviderManifest({
   skillRoots: skills.map(skill => ({ id: skill.id, root: path.join(ROOT, skill.dir) })),
 });
 check(
@@ -98,9 +98,9 @@ check(
   'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/verification-contract.js',
 );
 check(
-  'harness-everything: bundled handoff-file reader matches canonical source',
-  generatedCopyMatches(path.join(ROOT, 'scripts', 'handoff-file.js'), path.join(coreDir, 'scripts', 'handoff-file.js')),
-  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/handoff-file.js',
+  'harness-everything: bundled handoff-write reader matches canonical source',
+  generatedCopyMatches(path.join(ROOT, 'scripts', 'handoff-write.js'), path.join(coreDir, 'scripts', 'handoff-write.js')),
+  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/handoff-write.js',
 );
 check(
   'harness-everything: bundled observation label validator matches canonical source',

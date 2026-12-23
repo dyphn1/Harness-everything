@@ -99,7 +99,7 @@ A submodule with no checks remains visible as its own `UNCHECKED_NO_CHECKS` root
 Run:
 
 ```bash
-node harness-everything/scripts/verify-gate.js --json
+node harness-everything/scripts/project-verify.js --json
 ```
 
 The output contains:

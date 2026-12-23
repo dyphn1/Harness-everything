@@ -15,12 +15,12 @@ const LEGS = [
   {
     name: 'source',
     harnessState: path.join(ROOT, 'hooks/scripts/lib/harness-state.js'),
-    statePersist: path.join(ROOT, 'hooks/scripts/state-persist.js'),
+    statePersist: path.join(ROOT, 'hooks/scripts/session-state-save.js'),
   },
   {
     name: 'packaged',
     harnessState: path.join(ROOT, 'plugins/harness-everything/hooks/scripts/lib/harness-state.js'),
-    statePersist: path.join(ROOT, 'plugins/harness-everything/hooks/scripts/state-persist.js'),
+    statePersist: path.join(ROOT, 'plugins/harness-everything/hooks/scripts/session-state-save.js'),
   },
 ];
 const failures = [];
@@ -141,7 +141,7 @@ for (const leg of LEGS) {
           tool_name: 'Bash', tool_input: { command: 'echo legacy-state-probe' },
           tool_response: { exitCode: 0, stdout: '', stderr: '' },
         });
-        assert.strictEqual(legacy.status, 0, `generic PostToolUse state-persist remains fail-open: ${legacy.stderr}`);
+        assert.strictEqual(legacy.status, 0, `generic PostToolUse session-state-save remains fail-open: ${legacy.stderr}`);
         return {
           legacyExit: legacy.status,
           handoffInAliasSession: fs.existsSync(path.join(aliasSessionDir, 'handoff-state.json')),

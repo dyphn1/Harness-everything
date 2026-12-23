@@ -21,7 +21,7 @@ function fixture(layout, session) {
   const id = { session_id: session, turn_id: 'turn-1' };
   const user = { ...id, hook_event_name: 'UserPromptSubmit', prompt: 'Fix the bug in index.js and run the tests. Keep the tests unchanged.' };
   const stop = { ...id, hook_event_name: 'Stop', stop_hook_active: false };
-  const context = hook(layout, 'codex-user-prompt.js', user).hookSpecificOutput.additionalContext;
+  const context = hook(layout, 'codex-prompt-route.js', user).hookSpecificOutput.additionalContext;
   assert.match(context, /Harness compact execution/);
   assert.ok(context.length < 1800, 'compact injection must stay small');
   assert.doesNotMatch(context, /Record plan:|WORKFLOW SEMANTIC CONTRACT/);
@@ -29,16 +29,16 @@ function fixture(layout, session) {
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, stop_hook_active: true }, ['--codex']), {});
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, turn_id: 'different-turn' }, ['--codex']), {});
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, stop_hook_active: undefined }, ['--codex']), {});
-  hook(layout, 'state-persist.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
+  hook(layout, 'session-state-save.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
   assert.equal(hook(layout, 'workflow-stop-gate.js', stop, ['--codex']).decision, 'block', 'passing a check alone cannot establish a requested edit');
   fs.writeFileSync(path.join(repo, session + '-edit.js'), 'module.exports = 1;\n');
-  hook(layout, 'state-persist.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
+  hook(layout, 'session-state-save.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', stop, ['--codex']), {}, 'observed edit and verification permit completion');
-  hook(layout, 'state-persist.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 1 } }, ['--codex']);
+  hook(layout, 'session-state-save.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 1 } }, ['--codex']);
   assert.equal(hook(layout, 'workflow-stop-gate.js', stop, ['--codex']).decision, 'block', 'failed verification must not complete');
   // The CLI may expose structured completion only in its host transcript.
   const traceId = { ...id, session_id: session + '-transcript' };
-  hook(layout, 'codex-user-prompt.js', { ...user, ...traceId });
+  hook(layout, 'codex-prompt-route.js', { ...user, ...traceId });
   const transcript = path.join(temp, session + '-transcript.jsonl');
   const traceStop = { ...stop, ...traceId, transcript_path: transcript };
   function event(item, turn = id.turn_id) {
@@ -56,18 +56,18 @@ function fixture(layout, session) {
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', traceStop, ['--codex']), {}, 'host transcript zero exit is sufficient');
   fs.appendFileSync(transcript, event({ type: 'FileChange', status: 'completed' }));
   assert.equal(hook(layout, 'workflow-stop-gate.js', traceStop, ['--codex']).decision, 'block', 'a later edit invalidates transcript evidence');
-  const testOnly = hook(layout, 'codex-user-prompt.js', { ...user, session_id: session + '-test-only', prompt: 'Run the test suite and report failures.' }).hookSpecificOutput.additionalContext;
+  const testOnly = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-test-only', prompt: 'Run the test suite and report failures.' }).hookSpecificOutput.additionalContext;
   assert.match(testOnly, /WORKFLOW SEMANTIC CONTRACT/);
-  const full = hook(layout, 'codex-user-prompt.js', { ...user, session_id: session + '-full' }, [], { HARNESS_CODEX_PROFILE: '' }).hookSpecificOutput.additionalContext;
+  const full = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-full' }, [], { HARNESS_CODEX_PROFILE: '' }).hookSpecificOutput.additionalContext;
   assert.match(full, /WORKFLOW SEMANTIC CONTRACT/);
   const fullStop = hook(layout, 'workflow-stop-gate.js', { ...stop, session_id: session + '-full' }, ['--codex']);
   assert.match(fullStop.systemMessage, /unresolved workflow evidence/);
   assert.equal(fullStop.decision, undefined, 'full profile keeps reminder-only workflow completion');
-  const retained = hook(layout, 'codex-user-prompt.js', { ...user, session_id: session + '-full' }).hookSpecificOutput.additionalContext;
+  const retained = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-full' }).hookSpecificOutput.additionalContext;
   assert.match(retained, /RETAINED EXECUTION CONTRACT/);
-  const complex = hook(layout, 'codex-user-prompt.js', { ...user, session_id: session + '-major', prompt: 'Build a large feature with multiple modules and integrate it.' }).hookSpecificOutput.additionalContext;
+  const complex = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-major', prompt: 'Build a large feature with multiple modules and integrate it.' }).hookSpecificOutput.additionalContext;
   assert.match(complex, /WORKFLOW SEMANTIC CONTRACT/);
-  const read = hook(layout, 'codex-user-prompt.js', { ...user, session_id: session + '-read', prompt: 'Explain how this function works.' }).hookSpecificOutput.additionalContext;
+  const read = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-read', prompt: 'Explain how this function works.' }).hookSpecificOutput.additionalContext;
   assert.doesNotMatch(read, /Harness compact execution/);
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, session_id: session + '-read' }, ['--codex']), {});
 }

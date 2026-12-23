@@ -141,7 +141,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 **`README.md` headings:**
 - Why stateless sessions need an outer loop (owner observation, not paired experimental evidence)
 - The **Status** contract: four fields (`Current`, `Read / Evidence`, `Next`, optional `Risk / Blocked`) and phase cadence
-- Session state persistence, compaction warnings, and handoff recovery (`hooks/scripts/lib/harness-state.js`, `hooks/scripts/state-persist.js`, `hooks/scripts/context-compact.js`, session-state portion of [reflection.md](reflection.md))
+- Session state persistence, compaction warnings, and handoff recovery (`hooks/scripts/lib/harness-state.js`, `hooks/scripts/session-state-save.js`, `hooks/scripts/change-size-remind.js`, session-state portion of [reflection.md](reflection.md))
 - Distinction between **Status** and the hidden turn label
 - Known limits and open work
 
@@ -216,7 +216,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Attention rationale: start-of-context entry files plus action-time hook reminders *(citation pending before publication)*
 - Semantic contracts vs mechanical enforcement — [enforcement-locks.md](enforcement-locks.md)
 - Active action-gate boundary (9 destructive/external rules in `hooks/scripts/action-gate-rules.json`) and host permission deferral — [../references/security-checklist.md](../references/security-checklist.md)
-- Advisory guards (`boundary-guard.js`, `depth-guard.js`, `atomic-commit-check.js`)
+- Advisory guards (`context-read-remind.js`, `file-overwrite-remind.js`, `commit-atomic-remind.js`)
 - Dual delivery model (full startup cognition + short action-time reminder)
 - Known limits and open work
 
@@ -260,7 +260,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 **`README.md` headings:**
 - Cost-based admission and the three-stage learning cycle (`error-ledger`, `self-evolve`, `approach-reassess`)
 - Error ledger format, episodes, rounds, and local occurrence capture — `.agents/harness-everything/errors/README.md`, `scripts/errors-sync.js`, `scripts/errors-local.js`
-- Dual delivery: startup cognition (managed Codex dispatch only today) and point-of-action reminders — [adr/ROUTE-001-error-lesson-delivery.md](adr/ROUTE-001-error-lesson-delivery.md), `hooks/scripts/ledger-lesson.js`
+- Dual delivery: startup cognition (managed Codex dispatch only today) and point-of-action reminders — [adr/ROUTE-001-error-lesson-delivery.md](adr/ROUTE-001-error-lesson-delivery.md), `hooks/scripts/experience-deliver.js`
 - Three-view error-handling map (`ASSESS` / `RESPOND`) — [error-handling/README.md](error-handling/README.md)
 - `self-evolve`, `approach-reassess`, and governed memory boundary — [reflection.md](reflection.md) *(excluding session-state portion moved to `state-loop/`)*
 - Known limits and open work
@@ -316,7 +316,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **`history.md` headings:**
 - From workspace templates to managed one-shot dispatch — [#1](https://github.com/dyphn1/Harness-everything/issues/1), [#26](https://github.com/dyphn1/Harness-everything/issues/26), [#43](https://github.com/dyphn1/Harness-everything/issues/43), [#466](https://github.com/dyphn1/Harness-everything/issues/466), [#468](https://github.com/dyphn1/Harness-everything/issues/468), [#497](https://github.com/dyphn1/Harness-everything/issues/497), [#610](https://github.com/dyphn1/Harness-everything/issues/610), [#647](https://github.com/dyphn1/Harness-everything/issues/647)
-- Write-set checks and report-writer hardening — [#464](https://github.com/dyphn1/Harness-everything/issues/464), [#470](https://github.com/dyphn1/Harness-everything/issues/470), [#542](https://github.com/dyphn1/Harness-everything/issues/542)
+- Write-set checks and report-write hardening — [#464](https://github.com/dyphn1/Harness-everything/issues/464), [#470](https://github.com/dyphn1/Harness-everything/issues/470), [#542](https://github.com/dyphn1/Harness-everything/issues/542)
 
 **Known gaps:**
 - V1 packets cover boundaries, target, references, and error lookup, but lack the whole picture and "why". The work board that supplies them belongs in V1, but its code currently lives under `v2/`.

@@ -6,7 +6,7 @@ flowchart TD
   Discover --> Profile[Resolve behavior profile and runtime choice]
   Profile --> Plan[Write dependency-aware stage map and checks]
   Plan --> Register[Write workflow-stages.json in session state]
-  Register --> Execute[Start workflow-disposition and execute ready stages]
+  Register --> Execute[Start workflow-control and execute ready stages]
   Execute --> Check[Run exact check and record correlated evidence]
   Check --> Review[Cold-review when the selected plan requires it]
   Review --> Done[Record result or blocker]
@@ -38,7 +38,7 @@ unavailable, use a declared inline fallback or report the gap.
 ## Active workflow
 
 For an active mandatory workflow, use the router-displayed session path for
-`workflow-stages.json` and the router-displayed `workflow-disposition.js`
+`workflow-stages.json` and the router-displayed `workflow-control.js`
 controller. Do not register active stages in a repository-local contracts
 directory. Every required stage needs `dependsOn`, `writeSet`, `checkCommand`,
 and `passCondition`; an independent plan also needs a read-only `reviewer`
@@ -47,20 +47,20 @@ stage that depends on all implementation stages.
 Start the selected run with the controller path and session id from the router:
 
 ```bash
-node "<workflow-disposition.js path from the router>" start --session-id "<session-id>"
+node "<workflow-control.js path from the router>" start --session-id "<session-id>"
 ```
 
 The controller creates correlated run-scoped contracts. Load only bindings on
 dependency-ready stages. Record each disposition with evidence:
 
 ```bash
-node "<workflow-disposition.js path from the router>" stage-binding \
+node "<workflow-control.js path from the router>" stage-binding \
   --session-id "<session-id>" --stage-id "<stage-id>" \
   --binding-id "<binding-id>" --disposition loaded \
   --evidence "Read the resolved required reference for this stage."
 ```
 
-Run the exact `checkCommand`; the post-tool `contract-test.js` records the
+Run the exact `checkCommand`; the post-tool `stage-contract-check.js` records the
 session, run, stage, worker identity, numeric exit code, and check evidence. If
 bindings are unresolved, resolve them and rerun the exact check before passing
 the stage. Keep results under the run's `contracts/<stageId>.json` and
@@ -77,7 +77,7 @@ If `start` is called while the workflow is running, it exits 2 with
 running state, record evidence with `block`:
 
 ```bash
-node "<workflow-disposition.js path from the router>" block \
+node "<workflow-control.js path from the router>" block \
   --session-id "<session-id>" \
   --evidence "The current stage map needs a bounded recovery update."
 ```
@@ -87,7 +87,7 @@ requirements, workflow selection, dependencies, and required bindings. Then
 start the revised stage map:
 
 ```bash
-node "<workflow-disposition.js path from the router>" start --session-id "<session-id>"
+node "<workflow-control.js path from the router>" start --session-id "<session-id>"
 ```
 
 This starts a new run and clears the recorded block reason. If the session is

@@ -48,13 +48,13 @@ assert.ok(fs.existsSync(HOOKS_JSON), 'plugins/harness-everything/hooks.json must
 JSON.parse(fs.readFileSync(HOOKS_JSON, 'utf8'));
 
 const agyHookFiles = [
-  'agy-session-start.js',
-  'agy-pre-invocation.js',
-  'agy-pre-tool.js',
-  'agy-post-tool.js',
-  'agy-stop.js',
-  'state-persist.js',
-  path.join('lib', 'agy-adapter-core.js')
+  'antigravity-session-start.js',
+  'antigravity-prompt-route.js',
+  'antigravity-tool-guard.js',
+  'antigravity-tool-record.js',
+  'antigravity-stop-gate.js',
+  'session-state-save.js',
+  path.join('lib', 'antigravity-adapter-core.js')
 ];
 for (const rel of agyHookFiles) {
   const sourceFile = path.join(ROOT, 'hooks', 'scripts', rel);

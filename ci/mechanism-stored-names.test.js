@@ -27,7 +27,7 @@ const canonical = path.join(root, 'hooks/scripts/lib/stored-names.js');
 const { NAMES, currentPlan, isReviewer, isTeamWorkflow, readVariable } = require(canonical);
 const map = JSON.parse(fs.readFileSync(skillPath('harness-everything', 'rename-map.json'), 'utf8'));
 const runtime = require('../hooks/scripts/lib/workflow-runtime');
-const contractApi = require(skillPath('harness-everything', 'scripts/router-contract.js'));
+const contractApi = require(skillPath('harness-everything', 'scripts/route-plan-build.js'));
 const consumer = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 const observations = require('../hooks/scripts/lib/observations');
 
@@ -45,7 +45,7 @@ function node(args, input) {
 }
 
 function route(session, prompt) {
-  const run = node([skillPath('harness-everything', 'scripts/kernel-router.js')], JSON.stringify({ session_id: session, cwd: workspace, prompt }));
+  const run = node([skillPath('harness-everything', 'scripts/prompt-route.js')], JSON.stringify({ session_id: session, cwd: workspace, prompt }));
   assert.strictEqual(run.status, 0, run.stderr);
   const context = runtime.loadWorkflow({ session_id: session, cwd: workspace });
   assert.ok(context.workflow, 'the router saved a workflow');
@@ -138,7 +138,7 @@ test('memory saved under the new value keeps its authority', () => {
 test('a prompt may name a workflow by its old or its new name', () => {
   for (const [now, next] of Object.entries(NAMES.workflows)) {
     const requested = name => {
-      const run = node([skillPath('harness-everything', 'scripts/tier-router.js'), `Use ${name} to update the parser module.`]);
+      const run = node([skillPath('harness-everything', 'scripts/tier-classify.js'), `Use ${name} to update the parser module.`]);
       return run.stdout.match(/^=> WORKFLOW STRATEGY: (\S+)$/m)[1];
     };
     // Without proven independence a parallel request is serialized, under either name.

@@ -216,12 +216,12 @@ For a task run, check these instead:
 Useful routing checks:
 
 ```bash
-node harness-everything/scripts/kernel-router.js "<Task Prompt>"
+node harness-everything/scripts/prompt-route.js "<Task Prompt>"
 npm run test:routing:invariants
 npm run test:routing:skills
 ```
 
-`kernel-router.js` is the public invariant-first entry point. `tier-router.js` remains the underlying classifier/guide-discovery helper. `test:routing:skills` executes the real router for every directly-routable skill and fails if a nested `SKILL.md` appears without an explicit parent/internal classification.
+`prompt-route.js` is the public invariant-first entry point. `tier-classify.js` remains the underlying classifier/guide-discovery helper. `test:routing:skills` executes the real router for every directly-routable skill and fails if a nested `SKILL.md` appears without an explicit parent/internal classification.
 
 ---
 
@@ -253,7 +253,7 @@ Check that each `SKILL.md` has precise trigger/use boundaries, expected output, 
 
 ### 7b. Routing accuracy
 
-Verify `kernel-router.js` / `tier-router.js` classification and normalized knowledge signals using deterministic routing tests plus live/behavioral evidence where appropriate. Signals are composition inputs, not document selectors; routing should not be graded as a hard workflow scheduler.
+Verify `prompt-route.js` / `tier-classify.js` classification and normalized knowledge signals using deterministic routing tests plus live/behavioral evidence where appropriate. Signals are composition inputs, not document selectors; routing should not be graded as a hard workflow scheduler.
 
 ### 7c. Test coverage
 

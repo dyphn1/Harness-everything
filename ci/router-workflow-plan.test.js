@@ -20,15 +20,15 @@ function spawnSync(command, args, options = {}) {
 }
 
 const ROOT = path.resolve(__dirname, '..');
-const tierRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'tier-router.js');
-const kernelRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'kernel-router.js');
+const tierRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'tier-classify.js');
+const kernelRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'prompt-route.js');
 const {
   ITERATIVE_MAX_ITERATIONS,
   WORKFLOW_MAX_REVISION_ROUNDS,
   FABLE_MAX_REPLANS,
   FABLE_MAX_WORKERS,
   validateRouterContract,
-} = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'router-contract.js'));
+} = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'route-plan-build.js'));
 const { splitProfileLookupClauses } = require(tierRouter);
 let failed = 0;
 
@@ -200,7 +200,7 @@ for (const prompt of diagnoseNegatives) {
 }
 const stopGateFlaky = runTier('debug why the stop gate test is flaky');
 check(reviewBindingIds(stopGateFlaky).includes('tdd') && reviewBindingIds(stopGateFlaky).includes('failure-diagnose'),
-  'flaky stop-gate test keeps the existing tdd binding beside diagnose');
+  'flaky verification-remind test keeps the existing tdd binding beside diagnose');
 const nonCodeDiagnosis = runTier('diagnose why the nightly CI job keeps timing out');
 check(!reviewBindingIds(nonCodeDiagnosis).includes('tdd'), 'non-code diagnosis does not pull in test-implementation (tdd) bindings');
 const ordinaryTestFix = runTier('fix the failing unit test in parser.js');
@@ -885,7 +885,7 @@ const sessionPathResult = spawnSync(process.execPath, ['-e', "const s=require('.
   env: { ...retainedEnv, TEST_SESSION_ID: retainedSession },
 });
 const retainedSessionDir = sessionPathResult.stdout;
-const retainedController = path.join(ROOT, 'hooks', 'scripts', 'workflow-disposition.js');
+const retainedController = path.join(ROOT, 'hooks', 'scripts', 'workflow-control.js');
 const typedRequirements = JSON.stringify([
   { id: 'req-review', stepType: 'review', summary: 'Review the checkout behavior', acceptance: 'the affected behavior is understood' },
   { id: 'req-change', stepType: 'behavior-change', summary: 'Change the checkout behavior', acceptance: 'the requested behavior is corrected' },

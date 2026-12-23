@@ -60,9 +60,9 @@ function startContext(runtimeRoot, packaged) {
   mustRun('git', ['commit', '-m', 'seed verification fixture'], repo, env);
 
   const kernel = packaged
-    ? path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js')
-    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/kernel-router.js');
-  const controller = path.join(runtimeRoot, 'hooks/scripts/workflow-disposition.js');
+    ? path.join(runtimeRoot, 'skills/harness-everything/scripts/prompt-route.js')
+    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/prompt-route.js');
+  const controller = path.join(runtimeRoot, 'hooks/scripts/workflow-control.js');
   const sessionId = `pm2-365-${label}`;
   const routePayload = {
     hook_event_name: 'UserPromptSubmit',
@@ -117,7 +117,7 @@ function shell(context, command) {
 }
 
 function shellEvent(context, runtimeRoot, command, result) {
-  return hook(context, runtimeRoot, 'state-persist.js', {
+  return hook(context, runtimeRoot, 'session-state-save.js', {
     hook_event_name: result.status === 0 ? 'PostToolUse' : 'PostToolUseFailure',
     tool_name: 'Bash',
     tool_input: { command },
@@ -128,7 +128,7 @@ function shellEvent(context, runtimeRoot, command, result) {
 function verifyFresh(context, runtimeRoot, label) {
   const changed = path.join(context.repo, `${label}.js`);
   fs.writeFileSync(changed, `// ${label}\n`);
-  hook(context, runtimeRoot, 'state-persist.js', {
+  hook(context, runtimeRoot, 'session-state-save.js', {
     hook_event_name: 'PostToolUse',
     tool_name: 'Edit',
     tool_input: { file_path: changed },
@@ -162,7 +162,7 @@ function percentStepCommand(context, stepId) {
 }
 
 function stopMessages(context, runtimeRoot) {
-  const basic = hook(context, runtimeRoot, 'stop-gate.js', { hook_event_name: 'Stop' });
+  const basic = hook(context, runtimeRoot, 'verification-remind.js', { hook_event_name: 'Stop' });
   const workflow = hook(context, runtimeRoot, 'workflow-stop-gate.js', { hook_event_name: 'Stop' });
   return `${basic.stdout}\n${basic.stderr}\n${workflow.stdout}\n${workflow.stderr}`;
 }
@@ -188,8 +188,8 @@ function waitPast(timestamp) {
 function nonStepEscapeControl(context, runtimeRoot, packaged) {
   const sessionId = context.sessionId + '-fable';
   const kernel = packaged
-    ? path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js')
-    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+    ? path.join(runtimeRoot, 'skills/harness-everything/scripts/prompt-route.js')
+    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/prompt-route.js');
   const payload = {
     hook_event_name: 'UserPromptSubmit',
     session_id: sessionId,
@@ -249,7 +249,7 @@ function nonStepEscapeControl(context, runtimeRoot, packaged) {
     context.label + ': non-step workflow operation advances lastEditAt');
   assert.ok(fs.existsSync(path.join(runRoot, 'escapes', 'implement.json')),
     context.label + ': non-step workflow operation writes its run artifact');
-  const basic = hook(fableContext, runtimeRoot, 'stop-gate.js', { hook_event_name: 'Stop' });
+  const basic = hook(fableContext, runtimeRoot, 'verification-remind.js', { hook_event_name: 'Stop' });
   const workflowStop = hook(fableContext, runtimeRoot, 'workflow-stop-gate.js', { hook_event_name: 'Stop' });
   assert.match(basic.stderr, /no observed successful verification after the latest edit/i,
     context.label + ': non-step operation makes the ordinary Stop remind');
@@ -282,7 +282,7 @@ function checkTrace(runtimeRoot, packaged) {
   waitPast(fresh.lastVerifyAt);
   const realEdit = path.join(context.repo, 'real-edit.js');
   fs.writeFileSync(realEdit, 'real edit\n');
-  hook(context, runtimeRoot, 'state-persist.js', {
+  hook(context, runtimeRoot, 'session-state-save.js', {
     hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: realEdit },
   });
   assert.ok(state(context).lastEditAt > fresh.lastVerifyAt,
@@ -358,7 +358,7 @@ function checkTrace(runtimeRoot, packaged) {
 
   fresh = verifyFresh(context, runtimeRoot, 'lookalike-control');
   waitPast(fresh.lastVerifyAt);
-  const lookalike = path.join(tempRoot, 'outside', 'workflow-disposition.js');
+  const lookalike = path.join(tempRoot, 'outside', 'workflow-control.js');
   fs.mkdirSync(path.dirname(lookalike), { recursive: true });
   fs.writeFileSync(lookalike, 'process.exit(0);\n');
   const lookalikeCommand = `node "${lookalike}" step --session-id "${context.sessionId}" ` +

@@ -12,14 +12,14 @@ const repoRoot = path.resolve(__dirname, '..');
 const fixtureRoot = path.join(__dirname, 'fixtures/590-r1');
 const skills = require('../scripts/lib/skills');
 const manifest = require('../scripts/lib/manifest');
-const stageSpec = require('../skills/workflow/harness-everything/scripts/stage-spec');
+const stageSpec = require('../skills/workflow/harness-everything/scripts/stage-validate');
 
 function releaseRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-provider-admission-'));
   for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin', 'evals']) {
     fs.cpSync(path.join(repoRoot, name), path.join(root, name), { recursive: true });
   }
-  for (const name of ['scripts/installer.js', 'scripts/handoff-file.js', 'AGENTS.md', 'package.json']) {
+  for (const name of ['scripts/installer.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.copyFileSync(path.join(repoRoot, name), path.join(root, name));
   }
@@ -109,7 +109,7 @@ function snapshot(root, targetDir) {
 }
 
 function assertPriorArtifactWorks(root, message) {
-  const file = path.join(root, 'plugins/harness-everything/skills/harness-everything/scripts/stage-spec.js');
+  const file = path.join(root, 'plugins/harness-everything/skills/harness-everything/scripts/stage-validate.js');
   const packagedStageSpec = require(file);
   const result = packagedStageSpec.deriveStageDefaults([{ goal: 'goal', task: 'task', agent: 'worker' }], {
     strategy: 'team-staged', parallelism: { allowed: false }, verification: { independent: false }, suggestedSkills: [],
@@ -138,7 +138,7 @@ function rejectWithoutMutation(label, invalidate, { validatorUnavailable = false
     const rejectedSync = sync(root);
     assert.notEqual(rejectedSync.status, 0, `${label}: sync should reject`);
     if (validatorUnavailable) {
-      const diagnostic = /Provider validator unavailable in candidate release: skills\/workflow\/harness-everything\/scripts\/stage-spec\.js/;
+      const diagnostic = /Provider validator unavailable in candidate release: skills\/workflow\/harness-everything\/scripts\/stage-validate\.js/;
       assert.match(rejectedSync.stderr, diagnostic, `${label}: sync reports the candidate-relative validator path`);
       assert.doesNotMatch(rejectedSync.stderr, /(?:Require stack|\n\s+at )/, `${label}: sync omits a Node stack`);
     }
@@ -154,10 +154,10 @@ function rejectWithoutMutation(label, invalidate, { validatorUnavailable = false
     }, `${label}: refresh should reject`);
     if (validatorUnavailable) {
       assert.equal(refreshError.code, 'ERR_PROVIDER_VALIDATOR_UNAVAILABLE');
-      assert.match(refreshError.message, /skills\/workflow\/harness-everything\/scripts\/stage-spec\.js/);
+      assert.match(refreshError.message, /skills\/workflow\/harness-everything\/scripts\/stage-validate\.js/);
       const installer = installCli(root);
       assert.notEqual(installer.status, 0, `${label}: installer CLI should reject`);
-      assert.match(installer.output, /Provider validator unavailable in candidate release: skills\/workflow\/harness-everything\/scripts\/stage-spec\.js/);
+      assert.match(installer.output, /Provider validator unavailable in candidate release: skills\/workflow\/harness-everything\/scripts\/stage-validate\.js/);
       assert.doesNotMatch(installer.output, /(?:Require stack|\n\s+at )/, `${label}: installer CLI omits a Node stack`);
     }
     assert.deepEqual(snapshot(root, host), before, `${label}: refresh preserves prior package/install snapshot`);
@@ -189,13 +189,13 @@ test('release admission reports unavailable candidate validators without stacks 
   const core = 'skills/workflow/harness-everything';
   for (const rootSpelling of ['canonical', ...(process.platform === 'darwin' ? ['alias'] : [])]) {
     rejectWithoutMutation(`${rootSpelling} root: missing candidate validator`, root => {
-      fs.rmSync(path.join(root, core, 'scripts/stage-spec.js'));
+      fs.rmSync(path.join(root, core, 'scripts/stage-validate.js'));
     }, { validatorUnavailable: true, rootSpelling });
     rejectWithoutMutation(`${rootSpelling} root: broken sibling validator helper`, root => {
       fs.writeFileSync(path.join(root, core, 'scripts/lib/skill-root.js'), 'module.exports = ;\n');
     }, { validatorUnavailable: true, rootSpelling });
     rejectWithoutMutation(`${rootSpelling} root: candidate validator without callable export`, root => {
-      fs.writeFileSync(path.join(root, core, 'scripts/stage-spec.js'), 'module.exports = {};\n');
+      fs.writeFileSync(path.join(root, core, 'scripts/stage-validate.js'), 'module.exports = {};\n');
     }, { validatorUnavailable: true, rootSpelling });
   }
 });

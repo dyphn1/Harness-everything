@@ -16,7 +16,7 @@ The packaged action gate therefore keeps the existing fail-closed behavior for a
 
 ```text
 covered local tool
-    -> codex-action-gate-pre.js
+    -> codex-action-gate.js
     -> PreToolUse attribution (only when explicitly enabled)
     -> action-gate.js classifier
     -> Harness destructive rule match
@@ -27,7 +27,7 @@ An internal failure in this pre-action path also remains fail-closed.
 
 ### Live PreToolUse attribution probe
 
-`codex-action-gate-pre.js` is a Codex-specific adapter around the shared action-gate core. Its attribution mode is disabled by default and does not change authorization semantics.
+`codex-action-gate.js` is a Codex-specific adapter around the shared action-gate core. Its attribution mode is disabled by default and does not change authorization semantics.
 
 Enable it only for live verification by setting:
 
@@ -54,7 +54,7 @@ For the #110 live matrix, compare at least `approvals_reviewer = "user"` and `ap
 
 Codex exposes a separate `PermissionRequest` lifecycle event when Codex is already going to request approval. A PermissionRequest hook can refine that request, but the event is not a mechanism for manufacturing an approval prompt for an otherwise permitted command.
 
-Harness therefore registers `codex-permission-request.js` as an observer only:
+Harness therefore registers `codex-permission-audit.js` as an observer only:
 
 - it records that Codex entered its native approval flow;
 - it records the Harness rule match when the current rule table recognizes the tool input;
@@ -68,7 +68,7 @@ The current documented PermissionRequest payload does not provide the same `tool
 
 Codex uses the documented `PostToolUse` lifecycle for completion evidence, including non-zero Bash outcomes. Harness does not declare a Codex `PostToolUseFailure` hook.
 
-`codex-action-gate-post.js` is kept in canonical `hooks/scripts/` and copied into the plugin package by `sync-openai-plugin.js`. This prevents a package sync from deleting the Codex-only adapter.
+`codex-action-audit.js` is kept in canonical `hooks/scripts/` and copied into the plugin package by `sync-openai-plugin.js`. This prevents a package sync from deleting the Codex-only adapter.
 
 ## Approval reviewer boundary
 

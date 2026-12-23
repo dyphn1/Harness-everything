@@ -14,7 +14,7 @@ const stateHome = path.join(tempRoot, 'state-home');
 fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
 process.env.HARNESS_STATE_HOME = stateHome;
 
-const { buildRouterContract } = require(skillPath('harness-everything', 'scripts', 'router-contract.js'));
+const { buildRouterContract } = require(skillPath('harness-everything', 'scripts', 'route-plan-build.js'));
 const { prepareRun } = require(skillPath('team-run', 'scripts', 'workflow-plan-consumer.js'));
 const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'team-contracts.js'));
 
@@ -54,7 +54,7 @@ const isolated = prepareRun({
     inputs: [], expectedOutputs: [], checkCommand: 'node --test isolated.test.js', passCondition: 'exit 0',
   }],
 });
-const hook = path.join(ROOT, 'hooks', 'scripts', 'contract-test.js');
+const hook = path.join(ROOT, 'hooks', 'scripts', 'stage-contract-check.js');
 const result = spawnSync(process.execPath, [hook], {
   cwd: workspace,
   input: JSON.stringify({

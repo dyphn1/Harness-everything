@@ -4,7 +4,7 @@
 
 ## Failure shape
 
-`HARNESS_SYSTEM_ONE_MODE=live` inherited from a developer shell reached three direct `kernel-router.js` children in `ci/router-workflow-plan.test.js`: `kernelUnknown`, `kernelIterative`, and `initialRetainedRoute`. They bypassed `runTier`, so the live classifier reference block could change deterministic routing assertions. E-0018 records the inherited-live failure class.
+`HARNESS_SYSTEM_ONE_MODE=live` inherited from a developer shell reached three direct `prompt-route.js` children in `ci/router-workflow-plan.test.js`: `kernelUnknown`, `kernelIterative`, and `initialRetainedRoute`. They bypassed `runTier`, so the live classifier reference block could change deterministic routing assertions. E-0018 records the inherited-live failure class.
 
 ## Fixture contract
 

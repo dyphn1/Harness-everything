@@ -42,7 +42,7 @@ try {
   addSkill('workflow/references/phantom', 'phantom');
   const router = path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts');
   fs.mkdirSync(router, { recursive: true });
-  fs.writeFileSync(path.join(router, 'tier-router.js'), [
+  fs.writeFileSync(path.join(router, 'tier-classify.js'), [
     "const prompt = process.argv.slice(2).join(' ');",
     "const id = prompt.includes('optional-control') ? 'optional-control' : 'team-run';",
     "console.log('=> RECOMMENDED TIER: Tier 2');",

@@ -104,7 +104,7 @@ assert.strictEqual(sessionOutput.hookSpecificOutput.hookEventName, 'SessionStart
 assert.match(sessionOutput.hookSpecificOutput.additionalContext, /Route before execution/);
 assert.match(sessionOutput.hookSpecificOutput.additionalContext, /Verify before claim/);
 
-const persist = runHook('hooks/scripts/state-persist.js', {
+const persist = runHook('hooks/scripts/session-state-save.js', {
   hook_event_name: 'PostToolUse',
   session_id: 'openai-runtime-test',
   cwd: fixture,
@@ -129,7 +129,7 @@ function findFile(root, filename) {
 }
 
 const handoff = findFile(stateHome, 'handoff-state.json');
-assert.ok(handoff, 'SessionStart/state-persist should create a handoff state file');
+assert.ok(handoff, 'SessionStart/session-state-save should create a handoff state file');
 assert.ok(JSON.parse(fs.readFileSync(handoff, 'utf8')).lastEditAt, 'apply_patch must count as an edit');
 
 const sessionDir = path.dirname(handoff);
@@ -183,7 +183,7 @@ assert.strictEqual(denied.length, 1);
 assert.strictEqual(denied[0].status, 2, 'the independent Codex action gate still blocks a destructive MCP action');
 assert.match(denied[0].stderr, /no Harness-verified ask-style decision path/);
 
-const subagentStart = runHook('hooks/scripts/subagent-start.js', {
+const subagentStart = runHook('hooks/scripts/codex-subagent-start.js', {
   hook_event_name: 'SubagentStart',
   session_id: 'openai-runtime-test',
   cwd: fixture,
@@ -195,7 +195,7 @@ assert.strictEqual(subagentOutput.hookSpecificOutput.hookEventName, 'SubagentSta
 assert.match(subagentOutput.hookSpecificOutput.additionalContext, /scope/i);
 
 fs.writeFileSync(path.join(fixture, 'unplanned-change.txt'), 'scope regression\n', 'utf8');
-const subagentStop = runHook('hooks/scripts/subagent-stop.js', {
+const subagentStop = runHook('hooks/scripts/codex-subagent-stop.js', {
   hook_event_name: 'SubagentStop',
   session_id: 'openai-runtime-test',
   cwd: fixture,

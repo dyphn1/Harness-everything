@@ -376,7 +376,7 @@ test('S1-RS11 the hook entry pre-scores over async IPC: it still scores when wor
   try {
     assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
     const env = probeEnv('deny', { HARNESS_SYSTEM_ONE_MODE: 'shadow', HARNESS_SYSTEM_ONE_CONFIG: f.manifestPath });
-    const kernel = skillPath('harness-everything', 'scripts/kernel-router-core.js');
+    const kernel = skillPath('harness-everything', 'scripts/prompt-route-core.js');
     const diagnostic = out => JSON.parse(out.match(/=> SYSTEM ONE: (.*)/)[1]);
     const argv = spawnSync(process.execPath, [kernel, 'fix a typo in README'], { cwd: root, encoding: 'utf8', env });
     assert.equal(argv.status, 0, argv.stderr);

@@ -26,10 +26,10 @@ Use one sentence per hypothesis:
 ## Evidence Record Example
 
 ```text
-Repro: npm test -- stop-gate (fails 3 of 10 runs)
+Repro: npm test -- verification-remind (fails 3 of 10 runs)
 Root cause: the stop gate reads a shared temp file that a parallel test rewrites.
 Evidence: pinning the temp path per test (probe 2) reduced failures to 0 of 20.
-Verification: stop-gate suite passes 20 of 20 under parallel and serial runs.
+Verification: verification-remind suite passes 20 of 20 under parallel and serial runs.
 Status: confirmed
 ```
 

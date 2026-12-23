@@ -19,9 +19,9 @@ process.env.HARNESS_STATE_HOME = stateHome;
 process.env.HOME = fakeHome;
 process.env.USERPROFILE = fakeHome;
 
-const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
-const tierRouter = path.join(ROOT, 'skills/workflow/harness-everything/scripts/tier-router.js');
-const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
+const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js');
+const tierRouter = path.join(ROOT, 'skills/workflow/harness-everything/scripts/tier-classify.js');
+const controller = path.join(ROOT, 'hooks/scripts/workflow-control.js');
 
 let failed = 0;
 function check(condition, message) {

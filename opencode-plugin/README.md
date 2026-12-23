@@ -32,7 +32,7 @@ them into a private internal enforcement core. Copying this one file into
 `.opencode/plugins/` under a `.js` name is enough for opencode to discover and
 invoke it; `plugin.json` is only a repository inventory and is not an opencode
 runtime manifest. Prompt injection and observation capture resolve the canonical
-`harness-everything/scripts/kernel-router.js` and
+`harness-everything/scripts/prompt-route.js` and
 `hooks/scripts/lib/observations.js` from an ancestor Harness checkout/runtime.
 
 ### 1. Edit tracking (`tool.execute.after`)
@@ -205,7 +205,7 @@ Reasons and what to check:
 | `runtime-invalid-broken-link`, `runtime-invalid-link-cycle`, `runtime-invalid-link-target` | A link inside a runtime tree is broken, cyclic, or not a file or directory | Fix or remove the link, or copy the bundle again |
 | `runtime-resolver-missing`, `runtime-resolver-unloadable`, `runtime-resolver-invalid`, `runtime-invalid-resolver-boundary` | `scripts/lib/skill-root.js` in the bundle is missing, cannot load, or leaves the bundle | Copy the bundle again from the same checkout as the entry |
 | `spawn-failed` | The router process could not start | Check `node --version` in the environment that launches OpenCode |
-| `runtime-failed` | The router started but exited non-zero or its input pipe failed | Run `echo '{"prompt":"test"}' \| node <bundle>/skills/harness-everything/scripts/kernel-router.js` by hand: a healthy router prints `[Tier Routing Pre-check]` and exits 0 |
+| `runtime-failed` | The router started but exited non-zero or its input pipe failed | Run `echo '{"prompt":"test"}' \| node <bundle>/skills/harness-everything/scripts/prompt-route.js` by hand: a healthy router prints `[Tier Routing Pre-check]` and exits 0 |
 
 To restore: rerun the global or project recipe above with the same
 `HARNESS_SOURCE`, then restart OpenCode. A healthy prompt prints no

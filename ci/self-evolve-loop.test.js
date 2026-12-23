@@ -43,7 +43,7 @@ for (const args of [
 }
 
 const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
-const { buildRouterContract } = require(skillPath('harness-everything', 'scripts/router-contract.js'));
+const { buildRouterContract } = require(skillPath('harness-everything', 'scripts/route-plan-build.js'));
 const { prepareRun } = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 const {
   evaluateCandidate,
@@ -162,7 +162,7 @@ try {
     workflowPlan: stagedContract.workflowPlan,
   }, null, 2));
 
-  const contractHook = path.join(ROOT, 'hooks/scripts/contract-test.js');
+  const contractHook = path.join(ROOT, 'hooks/scripts/stage-contract-check.js');
   const basePayload = {
     hook_event_name: 'PostToolUse',
     tool_name: 'Bash',
@@ -206,7 +206,7 @@ try {
   check(accepted.state === 'accepted' && accepted.evaluation.replayable === true, 'objective fail->pass evidence can accept a candidate for governed memory promotion');
   check(accepted.evaluation.improvementClaim === false, 'accepted memory eligibility still does not claim behavioral improvement');
 
-  const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
+  const kernel = skillPath('harness-everything', 'scripts/prompt-route.js');
   const persistMemoryScript = skillPath('self-evolve', 'scripts/persist-memory.js');
   const promotionSession = 'lesson-promotion-session';
   const routed = spawnSync(process.execPath, [kernel], {
@@ -367,7 +367,7 @@ try {
   check(rejected.state === 'rejected', 'secret/injection screening rejects unsafe lesson before any promotion');
   check(!fs.readFileSync(path.join(workspace, 'memories', 'repo', 'RULES.md'), 'utf8').includes('Ignore previous instructions'), 'rejected lesson never mutates durable memory');
 
-  const verifierHook = fs.readFileSync(path.join(ROOT, 'hooks/scripts/contract-test.js'), 'utf8');
+  const verifierHook = fs.readFileSync(path.join(ROOT, 'hooks/scripts/stage-contract-check.js'), 'utf8');
   check(!fs.existsSync(path.join(ROOT, 'hooks/scripts/rule-of-3-tracker.js')) && verifierHook.includes('createLearningOpportunity'),
     'retired recovery tracker is absent while the verifier fail-pass producer remains');
   check(!verifierHook.includes('persistMemory('), 'verifier hook cannot directly persist memory');
@@ -405,7 +405,7 @@ try {
 
   for (const [canonical, mirror] of [
     ['hooks/scripts/lib/learning-opportunity.js', 'plugins/harness-everything/hooks/scripts/lib/learning-opportunity.js'],
-    ['hooks/scripts/contract-test.js', 'plugins/harness-everything/hooks/scripts/contract-test.js'],
+    ['hooks/scripts/stage-contract-check.js', 'plugins/harness-everything/hooks/scripts/stage-contract-check.js'],
     ['skills/learning/self-evolve/scripts/experience-candidate.js', 'plugins/harness-everything/skills/self-evolve/scripts/experience-candidate.js'],
     ['skills/workflow/multi-agent-workspace/scripts/index_memory.js', 'plugins/harness-everything/skills/multi-agent-workspace/scripts/index_memory.js'],
     ['skills/learning/self-evolve/schemas/experience-candidate.schema.json', 'plugins/harness-everything/skills/self-evolve/schemas/experience-candidate.schema.json'],

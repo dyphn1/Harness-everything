@@ -10,7 +10,7 @@ const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
 const HOOKS = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks;
-const ADAPTER = path.join(ROOT, 'hooks/scripts/ledger-lesson.js');
+const ADAPTER = path.join(ROOT, 'hooks/scripts/experience-deliver.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts/errors-sync.js');
 const FIXTURES = path.join(__dirname, 'fixtures/394-claude-ledger-lesson');
 const LEDGER = path.join(ROOT, '.agents/harness-everything/errors');
@@ -29,7 +29,7 @@ function register(event, id) {
   assert.equal(entries[0].matcher, 'Bash|PowerShell', `${id} matches the Bash and PowerShell shell tools only`);
   assert.deepEqual(entries[0].hooks, [{
     type: 'command',
-    command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/ledger-lesson.js"'
+    command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js"'
   }]);
 }
 
@@ -58,7 +58,7 @@ function run(input) {
   const event = payloadValue?.hook_event_name === 'PostToolUseFailure'
     ? 'PostToolUseFailure' : 'PreToolUse';
   const id = event === 'PreToolUse'
-    ? 'harness:pre:ledger-lesson' : 'harness:post-failure:ledger-lesson';
+    ? 'harness:pre:experience-deliver' : 'harness:post-failure:experience-deliver';
   const registration = HOOKS[event].find(entry => entry.id === id);
   assert.ok(registration, `${event} registration exists before invocation`);
   const env = { ...process.env, CLAUDE_PLUGIN_ROOT: ROOT, HARNESS_STATE_HOME: STATE_HOME };
@@ -99,8 +99,8 @@ function assertSilent(result) {
 }
 
 test('registers the Claude Bash and PowerShell action and failure context carrier', () => {
-  register('PreToolUse', 'harness:pre:ledger-lesson');
-  register('PostToolUseFailure', 'harness:post-failure:ledger-lesson');
+  register('PreToolUse', 'harness:pre:experience-deliver');
+  register('PostToolUseFailure', 'harness:post-failure:experience-deliver');
 });
 
 test('emits action then failure context once per phase and session without changing tool flow', () => {

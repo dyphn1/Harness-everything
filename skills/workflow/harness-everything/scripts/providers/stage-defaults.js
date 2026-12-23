@@ -21,7 +21,7 @@ function deriveDefaults(stages, ctx = {}) {
   const parallelism = plan.parallelism ?? ctx.parallelism;
   const independent = verification.independent ?? ctx.verification?.independent;
   const suggestedSkills = ctx.suggestedSkills ?? plan.suggestedSkills;
-  const verifyGate = path.join(__dirname, '..', 'verify-gate.js');
+  const verifyGate = path.join(__dirname, '..', 'project-verify.js');
   const checkCommand = fs.existsSync(verifyGate) ? `node "${verifyGate}" --json` : null;
 
   for (const [field, value, key] of [
@@ -39,9 +39,9 @@ function deriveDefaults(stages, ctx = {}) {
   result.forEach((stage, index) => {
     if (!stage || typeof stage !== 'object' || Array.isArray(stage)) return;
     for (const [field, source, key, value] of [
-      ['stageId', 'stage-spec.js', 'ordinal', `stage-${index + 1}`],
-      ['dependsOn', 'stage-spec.js', 'previous-stage', index === 0 ? [] : [result[index - 1].stageId]],
-      ['checkCommand', 'verify-gate.js', '--json', checkCommand],
+      ['stageId', 'stage-validate.js', 'ordinal', `stage-${index + 1}`],
+      ['dependsOn', 'stage-validate.js', 'previous-stage', index === 0 ? [] : [result[index - 1].stageId]],
+      ['checkCommand', 'project-verify.js', '--json', checkCommand],
       ['optionalBindings', 'workflow-run.json', 'suggestedSkills',
         Array.isArray(suggestedSkills) && suggestedSkills.length ? suggestedSkills.map(skill => typeof skill === 'string' ? skill : skill.id).filter(Boolean) : null],
     ]) {
@@ -60,9 +60,9 @@ function deriveDefaults(stages, ctx = {}) {
     const stageId = `stage-${result.length + 1}`;
     const verifier = { stageId, agent: 'reviewer', checkCommand, writeSet: [], dependsOn: result.map(stage => stage && stage.stageId).filter(Boolean) };
     result.push(verifier);
-    derived.push({ stageId, field: 'stageId', source: 'stage-spec.js', key: 'ordinal' });
+    derived.push({ stageId, field: 'stageId', source: 'stage-validate.js', key: 'ordinal' });
     for (const field of ['agent', 'writeSet', 'dependsOn']) derived.push({ stageId, field, source: 'workflow-run.json', key: 'verification.independent' });
-    if (checkCommand) derived.push({ stageId, field: 'checkCommand', source: 'verify-gate.js', key: '--json' });
+    if (checkCommand) derived.push({ stageId, field: 'checkCommand', source: 'project-verify.js', key: '--json' });
     for (const field of REQUIRED_FIELDS) if (typeof verifier[field] !== 'string' || !verifier[field].trim()) unavailable.push(unavailableItem(stageId, field));
   }
 

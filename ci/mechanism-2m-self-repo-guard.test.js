@@ -8,8 +8,8 @@ const { skillPath } = require('./lib/skill-paths');
 console.log('\n[2m] Self-repo guard identifies the harness repo by identity, not path...');
 
 const root = helper.root;
-const bootstrap = skillPath('harness-everything', 'scripts', 'bootstrap.js');
-const selfHeal = skillPath('harness-everything', 'scripts', 'self-heal.js');
+const bootstrap = skillPath('harness-everything', 'scripts', 'session-bootstrap.js');
+const selfHeal = skillPath('harness-everything', 'scripts', 'install-repair.js');
 const sandbox = helper.tempDir('.mechanism-test-self-repo-guard');
 
 // Two fixture checkouts, both OUTSIDE the scripts' own directory tree. This is
@@ -58,7 +58,7 @@ helper.check(
 
 const healOut = run(selfHeal, selfRepo, ['--check']);
 helper.check(
-  '2m. self-heal reports an unmarked AGENTS.md as present-without-block, not missing',
+  '2m. install-repair reports an unmarked AGENTS.md as present-without-block, not missing',
   healOut.includes('present, no Harness advisory block') && !healOut.includes('AGENTS.md) - not created'),
   healOut
 );

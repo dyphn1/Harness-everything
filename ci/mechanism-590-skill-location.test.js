@@ -71,7 +71,7 @@ function makeLegacyRuntime(name, { layout = 'flat', markerName = 'harness-everyt
       ? path.join(root, 'skills/workflow/harness-everything')
       : path.join(root, 'skills/harness-everything');
     write(path.join(skillDir, 'SKILL.md'), '---\nname: harness-everything\n---\n');
-    write(path.join(skillDir, 'scripts/kernel-router.js'), 'module.exports = {};\n');
+    write(path.join(skillDir, 'scripts/prompt-route.js'), 'module.exports = {};\n');
   }
   if (invalidInventory) write(path.join(root, 'skills/invalid-fixture/SKILL.md'), '---\nname: wrong-name\n---\n');
   return root;
@@ -173,7 +173,7 @@ test('legacy resolver fallback validates marker metadata and Core before admitti
     const root = makeLegacyRuntime(name, options);
     withLegacyResolver(root, resolver => {
       assert.equal(resolver.selectedArtifact().layout, null, `${name} must be rejected`);
-      assert.equal(resolver.resolveCoreScript('kernel-router.js'), null, `${name} cannot provide Core`);
+      assert.equal(resolver.resolveCoreScript('prompt-route.js'), null, `${name} cannot provide Core`);
     });
   }
 
@@ -182,10 +182,10 @@ test('legacy resolver fallback validates marker metadata and Core before admitti
     withLegacyResolver(root, resolver => {
       const artifact = resolver.selectedArtifact();
       const expectedRoot = root;
-      const expectedScript = path.join(root, 'skills', ...(layout === 'source' ? ['workflow'] : []), 'harness-everything', 'scripts/kernel-router.js');
+      const expectedScript = path.join(root, 'skills', ...(layout === 'source' ? ['workflow'] : []), 'harness-everything', 'scripts/prompt-route.js');
       assert.equal(artifact.layout, layout);
       assert.equal(canonical(artifact.root), canonical(expectedRoot), `${layout} resolver selects the expected physical artifact`);
-      assert.equal(canonical(resolver.resolveCoreScript('kernel-router.js')), canonical(expectedScript),
+      assert.equal(canonical(resolver.resolveCoreScript('prompt-route.js')), canonical(expectedScript),
         `${layout} resolver selects the expected physical Core script`);
     });
   }
@@ -361,15 +361,15 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   fs.mkdirSync(path.join(root, 'skills/workflow/team-run/agents'), { recursive: true });
   fs.cpSync(path.join(REPO, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
   const core = path.join(root, 'skills/workflow/harness-everything');
-  copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/stage-spec.js'), path.join(core, 'scripts/stage-spec.js'));
+  copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/stage-validate.js'), path.join(core, 'scripts/stage-validate.js'));
   copy(path.join(REPO, 'scripts/lib/skill-root.js'), path.join(core, 'scripts/lib/skill-root.js'));
   copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/lib/stored-names.js'), path.join(core, 'scripts/lib/stored-names.js'));
   copy(path.join(REPO, 'skills/workflow/harness-everything/providers.json'), path.join(core, 'providers.json'));
   fs.cpSync(path.join(REPO, 'skills/workflow/harness-everything/scripts/providers'), path.join(core, 'scripts/providers'), { recursive: true });
   copy(path.join(REPO, 'scripts/sync-openai-plugin.js'), path.join(root, 'scripts/sync-openai-plugin.js'));
-  copy(path.join(REPO, 'scripts/handoff-file.js'), path.join(root, 'scripts/handoff-file.js'));
+  copy(path.join(REPO, 'scripts/handoff-write.js'), path.join(root, 'scripts/handoff-write.js'));
   copy(path.join(REPO, 'scripts/installer.js'), path.join(root, 'scripts/installer.js'));
-  copy(path.join(REPO, 'hooks/scripts/openai-session-start.js'), path.join(root, 'hooks/scripts/openai-session-start.js'));
+  copy(path.join(REPO, 'hooks/scripts/codex-session-start.js'), path.join(root, 'hooks/scripts/codex-session-start.js'));
   copy(path.join(REPO, 'hooks/scripts/lib/harness-state.js'), path.join(root, 'hooks/scripts/lib/harness-state.js'));
   for (const file of ['observations.js', 'stored-names.js']) {
     copy(path.join(REPO, 'hooks/scripts/lib', file), path.join(root, 'hooks/scripts/lib', file));

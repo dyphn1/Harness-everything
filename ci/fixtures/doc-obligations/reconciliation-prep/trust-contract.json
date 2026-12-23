@@ -124,7 +124,7 @@
       "scope": "Exact bytes of the ordered FINGERPRINT_FILES list in ci/archive/325-prep/doc-reconciliation-red.js (historical T2 evidence, not a GREEN gate).",
       "currentFiles": [
         "hooks/scripts/lib/workflow-obligations.js",
-        "hooks/scripts/workflow-disposition.js",
+        "hooks/scripts/workflow-control.js",
         "hooks/scripts/workflow-stop-gate.js"
       ],
       "algorithm": "For each listed relative path in order, hash the path, a NUL byte, the exact file bytes, and a NUL byte.",

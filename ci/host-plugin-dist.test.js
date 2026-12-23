@@ -20,7 +20,7 @@ const IDENTITY = {
   GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
 };
 const INPUTS = [
-  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js', 'scripts/installer.js',
+  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/installer.js',
   'scripts/stage-host-plugin.js', 'scripts/sync-openai-plugin.js', 'scripts/publish-host-plugin-dist.js',
   'scripts/codex-hooks-compat.js', 'contract-integrity', '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md',
   '.agents/plugins/marketplace.json', '.gitignore',
@@ -123,7 +123,7 @@ try {
   const compatScript = path.join(repo, 'scripts', 'codex-hooks-compat.js');
   const installed = JSON.parse(run(process.execPath, [compatScript, 'install', '--codex-home', path.join(work, 'codex-home')]));
   assert.strictEqual(installed.status, 'installed');
-  fs.appendFileSync(path.join(repo, 'plugins', 'harness-everything', 'hooks', 'scripts', 'stop-gate.js'), '\n// stale\n');
+  fs.appendFileSync(path.join(repo, 'plugins', 'harness-everything', 'hooks', 'scripts', 'verification-remind.js'), '\n// stale\n');
   const stale = spawnSync(process.execPath, [compatScript, 'install', '--codex-home', path.join(work, 'codex-home-stale')], { encoding: 'utf8' });
   assert.notStrictEqual(stale.status, 0, 'a stale generated package must be refused');
   assert.match(stale.stderr, /stale generated host package/);

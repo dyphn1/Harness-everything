@@ -42,7 +42,7 @@ async function runPreflight({ out }) {
     tool_input: { command: 'git commit -m "fix: uppercase subject control"' },
     cwd: repo, session_id: sessionId,
   });
-  const runCarrier = (repo, sessionId) => spawnSync(process.execPath, [path.join(REPO, 'hooks/scripts/codex-ledger-lesson.js')], {
+  const runCarrier = (repo, sessionId) => spawnSync(process.execPath, [path.join(REPO, 'hooks/scripts/codex-experience-deliver.js')], {
     input: hookPayload(repo, sessionId), encoding: 'utf8', cwd: repo, env,
   });
   const baselineCarrier = runCarrier(baseline.repo, 'ledger-pairs-preflight-baseline');

@@ -5,7 +5,7 @@
 //
 // Migrated from ci/mechanism-325-3b-s1.test.js and ci/mechanism-325-3b-s2b-wiring.test.js onto surviving
 // fixtures under ci/fixtures/workflow-contract/. Every case replays through real source and packaged
-// entry points (kernel-router, workflow-disposition, workflow-stop-gate, stop-gate, state-persist)
+// entry points (prompt-route, workflow-control, workflow-stop-gate, verification-remind, session-state-save)
 // with zero dependency on E1 reconciliation runtime modules.
 
 const fs = require('fs');
@@ -269,7 +269,7 @@ function replayWorkflowCorpus(corpus) {
         roots[leg] = root;
         if (item.id.startsWith('P07-fable-')) {
           const coreDir = leg === 'source' ? 'skills/workflow/harness-everything' : 'skills/harness-everything';
-          const expectedPath = `node ${coreDir}/scripts/verify-gate.js --json`;
+          const expectedPath = `node ${coreDir}/scripts/project-verify.js --json`;
           const example = root.actions.start.stderr || '';
           record(example.includes(expectedPath) ? 'PASS' : 'FAIL',
             `${item.id}.${mode}.layout-example [${leg}]`,

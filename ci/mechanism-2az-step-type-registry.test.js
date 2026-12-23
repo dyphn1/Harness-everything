@@ -24,9 +24,9 @@ process.env.USERPROFILE = fakeHome;
 delete process.env.CLAUDE_PLUGIN_ROOT;
 delete process.env.PLUGIN_ROOT;
 
-const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
-const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
-const codexPromptAdapter = path.join(ROOT, 'hooks/scripts/codex-user-prompt.js');
+const kernel = skillPath('harness-everything', 'scripts/prompt-route.js');
+const controller = path.join(ROOT, 'hooks/scripts/workflow-control.js');
+const codexPromptAdapter = path.join(ROOT, 'hooks/scripts/codex-prompt-route.js');
 const sourceRegistryFile = path.join(ROOT, 'hooks/scripts/lib/step-types.json');
 const packageRoot = path.join(ROOT, 'plugins/harness-everything');
 const packageRegistryFile = path.join(packageRoot, 'hooks/scripts/lib/step-types.json');
@@ -74,8 +74,8 @@ function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
 function routeSession(sessionId, prompt = FIX_PROMPT, workspace = ROOT, runtimeRoot = ROOT) {
   const payload = { session_id: sessionId, cwd: workspace, prompt };
   const routerPath = runtimeRoot === ROOT
-    ? skillPath('harness-everything', 'scripts/kernel-router.js')
-    : path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js');
+    ? skillPath('harness-everything', 'scripts/prompt-route.js')
+    : path.join(runtimeRoot, 'skills/harness-everything/scripts/prompt-route.js');
   const routed = run(routerPath, [], workspace, payload);
   const sessionDir = getSessionDir(workspace, sessionId, payload);
   return {
@@ -89,7 +89,7 @@ function routeSession(sessionId, prompt = FIX_PROMPT, workspace = ROOT, runtimeR
 
 function planSession(sessionId, requirements, strategy = 'solo-iterate', workspace = ROOT, prompt = FIX_PROMPT, evidence = 'author-declared plan for the registry integration fixture', runtimeRoot = ROOT) {
   const session = routeSession(sessionId, prompt, workspace, runtimeRoot);
-  const planned = run(path.join(runtimeRoot, 'hooks/scripts/workflow-disposition.js'), [
+  const planned = run(path.join(runtimeRoot, 'hooks/scripts/workflow-control.js'), [
     'plan', '--session-id', sessionId,
     '--requirements-json', JSON.stringify(requirements),
     '--strategy', strategy,
@@ -166,10 +166,10 @@ function createRuntimeFixture(name) {
     root,
     workspace,
     registryFile: path.join(root, 'hooks/scripts/lib/step-types.json'),
-    kernel: path.join(root, 'skills/harness-everything/scripts/kernel-router.js'),
-    controller: path.join(root, 'hooks/scripts/workflow-disposition.js'),
+    kernel: path.join(root, 'skills/harness-everything/scripts/prompt-route.js'),
+    controller: path.join(root, 'hooks/scripts/workflow-control.js'),
     stopGate: path.join(root, 'hooks/scripts/workflow-stop-gate.js'),
-    codexAdapter: path.join(root, 'hooks/scripts/codex-user-prompt.js'),
+    codexAdapter: path.join(root, 'hooks/scripts/codex-prompt-route.js'),
   };
 }
 
@@ -420,7 +420,7 @@ const FABLE_STAGES = [
 
 // Runs one stage check through the contract hook, which records the correlated stage evidence.
 function runContractCheck(fixture, sessionId, workerId, command) {
-  return run(path.join(fixture.root, 'hooks', 'scripts', 'contract-test.js'), [], fixture.workspace, {
+  return run(path.join(fixture.root, 'hooks', 'scripts', 'stage-contract-check.js'), [], fixture.workspace, {
     tool_name: 'Bash', session_id: sessionId, cwd: fixture.workspace, worker_id: workerId,
     tool_input: { command }, tool_response: { stdout: `${command} passed`, exitCode: 0 },
   });
@@ -630,7 +630,7 @@ for (const registryFault of ['missing', 'malformed']) {
   checkCase(`registry ${registryFault} controller --help prints usage with exit 0 without loading the registry`, () => {
     const help = run(fixture.controller, ['--help'], fixture.workspace);
     assert.strictEqual(help.status, 0, help.stderr);
-    assert.match(help.stdout, /Usage: workflow-disposition\.js/);
+    assert.match(help.stdout, /Usage: workflow-control\.js/);
     assert.doesNotMatch(`${help.stdout}\n${help.stderr}`, /step-type registry/);
   });
 
@@ -876,13 +876,13 @@ checkCase('Claude hook copy is byte-identical and a tracked Codex runtime includ
   assert.deepStrictEqual(fs.readFileSync(runtimeRegistry), fs.readFileSync(sourceRegistryFile));
   console.log(`  CODEX_COMPAT_TRACKED_FILE ${tracked}`);
   console.log(`  CODEX_COMPAT_RUNTIME_FILE ${path.relative(installed.runtimeDir, runtimeRegistry).split(path.sep).join('/')}`);
-  const runtimeHelp = spawnSync(process.execPath, [path.join(installed.runtimeDir, 'hooks/scripts/workflow-disposition.js'), '--help'], {
+  const runtimeHelp = spawnSync(process.execPath, [path.join(installed.runtimeDir, 'hooks/scripts/workflow-control.js'), '--help'], {
     cwd: tempRoot,
     encoding: 'utf8',
     env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, HARNESS_STATE_HOME: path.join(tempRoot, 'runtime-state') },
   });
   assert.strictEqual(runtimeHelp.status, 0, runtimeHelp.stderr);
-  assert.match(runtimeHelp.stdout, /^Usage: workflow-disposition\.js/);
+  assert.match(runtimeHelp.stdout, /^Usage: workflow-control\.js/);
   compat.uninstall({ codexHome });
 });
 
@@ -909,7 +909,7 @@ checkCase('registered code-review optional binding activates review steps from s
     const declared = readJson(session.obligationsFile).requirements[0].optionalBindings.find(item => item.id === 'code-review');
     assert.strictEqual(declared.availability, 'available', 'the registered optional binding must resolve from the declared runtime root');
     assert.strictEqual(fs.realpathSync.native(declared.resolvedPath), fs.realpathSync.native(leg.expected), 'the optional binding resolves to the canonical code-review skill file');
-    const legController = path.join(leg.root, 'hooks/scripts/workflow-disposition.js');
+    const legController = path.join(leg.root, 'hooks/scripts/workflow-control.js');
     const started = run(legController, ['start', '--session-id', leg.sessionId], leg.root);
     assert.strictEqual(started.status, 0, started.stderr);
     const load = run(legController, [

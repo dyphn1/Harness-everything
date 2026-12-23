@@ -60,7 +60,7 @@
       },
       "notes": [
         "Runs sandboxed (-s workspace-write): no loopback bind (do not require verify:all), no network/gh, cannot write .agents/**.",
-        "Worker must not write the report file or run npm run report -- write; dispatch captures codex exec -o output and runs report-writer.",
+        "Worker must not write the report file or run npm run report -- write; dispatch captures codex exec -o output and runs report-write.",
         "A worktree under /tmp is not isolated (E-0035); place worktrees under the repo and keep TMPDIR scratch outside Git.",
         "Stdin must be closed (stdio ignore / < /dev/null) so one-shot runs do not hang waiting for stdin (E-0009)."
       ]
@@ -88,7 +88,7 @@
       "reportMode": {
         "mode": "worker-writes",
         "workerWritesReport": true,
-        "summary": "worker writes the report file directly; dispatch validates it with report-writer check"
+        "summary": "worker writes the report file directly; dispatch validates it with report-write check"
       },
       "pathRules": {
         "relativeOnly": false,
@@ -158,7 +158,7 @@
       "reportMode": {
         "mode": "worker-writes",
         "workerWritesReport": true,
-        "summary": "worker writes the report file directly using a cwd-relative path inside --worktree; dispatch validates it with report-writer check"
+        "summary": "worker writes the report file directly using a cwd-relative path inside --worktree; dispatch validates it with report-write check"
       },
       "pathRules": {
         "relativeOnly": true,

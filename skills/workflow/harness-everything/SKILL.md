@@ -18,7 +18,7 @@ metadata:
 
 ## Invariants
 1. **Route (MUST)** — scope/tier plus selected/deferred topology.
-2. **Verify (MUST)** — objective evidence via `verify-gate.js --json` (`UNCHECKED_RUNTIME_MISSING` ⇒ run project tests).
+2. **Verify (MUST)** — objective evidence via `project-verify.js --json` (`UNCHECKED_RUNTIME_MISSING` ⇒ run project tests).
 3. **Loop awareness (MUST)** — reconsider assumptions when evidence shows stagnation; numeric iteration values MAY guide but never hard-stop.
 4. **Bind knowledge by step (MUST)** — ordered steps declare required/optional skills/references; only the active step's bindings load and resolve.
 5. **Surface status (MUST)** — non-trivial work renders `### 🚦 Harness Status` with bold `Current`, `Read / Evidence`, `Next`; `Risk / Blocked` optional.
@@ -26,7 +26,7 @@ metadata:
 7. **Windows PowerShell (MUST)** — `Get-Content -Encoding UTF8 -Raw`; npm `.cmd` shims (`npx.cmd`); never weaken `ExecutionPolicy`.
 
 ## Workflow
-1. Reuse kernel output or run `node "<this-skill-dir>/scripts/kernel-router.js" "<prompt summary>"`.
+1. Reuse kernel output or run `node "<this-skill-dir>/scripts/prompt-route.js" "<prompt summary>"`.
 2. Keep the routing checkpoint internal; knowledge signals feed planning, not document selection.
 3. Decompose ordered requirement steps, with their bindings, before execution.
 4. Required active-step bindings and applicable core contracts MUST resolve before the step passes; unknown/unavailable stays visible.

@@ -326,7 +326,7 @@ function cli(argv) {
   const context = sessionContext(sessionId);
   const payload = Array.isArray(stages) ? stages : stages?.stages;
   const result = validateStageSpec(payload, context);
-  if (!result.ok) result.example = '[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node harness-everything/scripts/verify-gate.js --json","passCondition":"exit 0"}]';
+  if (!result.ok) result.example = '[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node harness-everything/scripts/project-verify.js --json","passCondition":"exit 0"}]';
   return { status: result.ok ? 0 : 2, output: result };
 }
 

@@ -31,7 +31,7 @@ echo -e "\n---> Running 3b: Boundary Guard Oversized Read"
 node -e "require('fs').writeFileSync('.verify-big.tmp','x'.repeat(600*1024))"
 
 set +e
-echo '{"tool_name":"Read","tool_input":{"file_path":".verify-big.tmp"}}' | node hooks/scripts/boundary-guard.js 2>boundary-guard-err.log
+echo '{"tool_name":"Read","tool_input":{"file_path":".verify-big.tmp"}}' | node hooks/scripts/context-read-remind.js 2>boundary-guard-err.log
 EXIT_CODE=$?
 set -e
 
@@ -56,7 +56,7 @@ echo -e "\n---> Running 3c: State persistence (WAL)"
 rm -f "$STATE_DIR/handoff-state.json"
 
 # Record failure
-echo '{"tool_name":"Bash","tool_response":{"stdout":"","stderr":"npm ERR! verify-test failure"}}' | node hooks/scripts/state-persist.js
+echo '{"tool_name":"Bash","tool_response":{"stdout":"","stderr":"npm ERR! verify-test failure"}}' | node hooks/scripts/session-state-save.js
 
 if [ ! -f "$STATE_DIR/handoff-state.json" ]; then
   echo "❌ FAIL: handoff-state.json was not created"
@@ -69,10 +69,10 @@ if [ "$STATUS" != "failed" ]; then
   exit 1
 fi
 
-# Bootstrap output verification (pipe {} explicitly - bootstrap.js reads a
+# Bootstrap output verification (pipe {} explicitly - session-bootstrap.js reads a
 # session_id off stdin same as every other hook, and a bare invocation's
 # stdin isn't guaranteed to close on its own in a non-interactive shell)
-BOOTSTRAP_OUT=$(echo '{}' | node skills/workflow/harness-everything/scripts/bootstrap.js)
+BOOTSTRAP_OUT=$(echo '{}' | node skills/workflow/harness-everything/scripts/session-bootstrap.js)
 if ! echo "$BOOTSTRAP_OUT" | grep -q "Harness OS - Handoff Checkpoint"; then
   echo "❌ FAIL: Bootstrap output did not show handoff checkpoint box"
   echo "$BOOTSTRAP_OUT"
@@ -81,8 +81,8 @@ fi
 echo "✅ PASS: State persistence correctly saved failure status."
 
 # Clean run to clear WAL
-echo '{"tool_name":"Bash","tool_response":{"stdout":"ok","exitCode":0}}' | node hooks/scripts/state-persist.js
-BOOTSTRAP_OUT_CLEAN=$(echo '{}' | node skills/workflow/harness-everything/scripts/bootstrap.js)
+echo '{"tool_name":"Bash","tool_response":{"stdout":"ok","exitCode":0}}' | node hooks/scripts/session-state-save.js
+BOOTSTRAP_OUT_CLEAN=$(echo '{}' | node skills/workflow/harness-everything/scripts/session-bootstrap.js)
 if echo "$BOOTSTRAP_OUT_CLEAN" | grep -q "Harness OS - Handoff Checkpoint"; then
   echo "❌ FAIL: Bootstrap output still showed checkpoint box after clean run"
   exit 1
@@ -92,10 +92,10 @@ echo "✅ PASS: State persistence correctly cleared status on successful executi
 
 # 3d. Fact-audit reminder reaches agent via stdin JSON
 echo -e "\n---> Running 3d: Fact-audit reminder"
-ROUTER_OUT=$(echo '{"prompt":"what exit code does this hook use by default and is it documented"}' | node skills/workflow/harness-everything/scripts/tier-router.js)
+ROUTER_OUT=$(echo '{"prompt":"what exit code does this hook use by default and is it documented"}' | node skills/workflow/harness-everything/scripts/tier-classify.js)
 
 if ! echo "$ROUTER_OUT" | grep -q "FACT-AUDIT REMINDER"; then
-  echo "❌ FAIL: tier-router did not output FACT-AUDIT REMINDER on stdin JSON"
+  echo "❌ FAIL: tier-classify did not output FACT-AUDIT REMINDER on stdin JSON"
   echo "$ROUTER_OUT"
   exit 1
 fi
@@ -105,14 +105,14 @@ echo "✅ PASS: Fact-audit reminder successfully outputted."
 # 3e. Subagent scope guard catches out-of-scope change
 echo -e "\n---> Running 3e: Subagent scope guard"
 # PreToolUse
-echo '{"tool_name":"Task","hook_event_name":"PreToolUse","tool_input":{}}' | node hooks/scripts/subagent-scope-guard.js
+echo '{"tool_name":"Task","hook_event_name":"PreToolUse","tool_input":{}}' | node hooks/scripts/subagent-scope-check.js
 
 # Make unexpected modification
 echo "unexpected change" >> .verify-scope-test.tmp
 
 # PostToolUse expect exit 2
 set +e
-echo '{"tool_name":"Task","hook_event_name":"PostToolUse","tool_input":{}}' | node hooks/scripts/subagent-scope-guard.js 2>scope-guard-err.log
+echo '{"tool_name":"Task","hook_event_name":"PostToolUse","tool_input":{}}' | node hooks/scripts/subagent-scope-check.js 2>scope-guard-err.log
 EXIT_CODE=$?
 set -e
 
@@ -139,7 +139,7 @@ node -e "require('fs').writeFileSync(process.argv[1], JSON.stringify({status:'id
 echo "dirty" > .verify-dirty.tmp
 
 set +e
-echo '{}' | node hooks/scripts/stop-gate.js 2>stop-gate-err.log
+echo '{}' | node hooks/scripts/verification-remind.js 2>stop-gate-err.log
 EXIT_CODE=$?
 set -e
 echo "Exit code: $EXIT_CODE"
@@ -156,7 +156,7 @@ fi
 
 # Same edit batch must not bounce twice
 set +e
-echo '{}' | node hooks/scripts/stop-gate.js
+echo '{}' | node hooks/scripts/verification-remind.js
 EXIT_CODE=$?
 set -e
 if [ "$EXIT_CODE" -ne 0 ]; then
@@ -167,7 +167,7 @@ fi
 # Loop guard: stop_hook_active always passes
 rm -f "$STATE_DIR/stop-gate-state.json"
 set +e
-echo '{"stop_hook_active":true}' | node hooks/scripts/stop-gate.js
+echo '{"stop_hook_active":true}' | node hooks/scripts/verification-remind.js
 EXIT_CODE=$?
 set -e
 if [ "$EXIT_CODE" -ne 0 ]; then

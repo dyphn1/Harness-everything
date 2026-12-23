@@ -12,7 +12,7 @@ const { assertCompleteHostPackage } = require('./lib/host-package');
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = 'plugins/harness-everything';
 const INPUTS = [
-  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js',
+  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js',
   'scripts/installer.js', 'contract-integrity', '.claude-plugin/plugin.json',
   'package.json', 'AGENTS.md',
   ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json',

@@ -11,7 +11,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const SOURCE_HOOK = path.join(ROOT, 'hooks', 'scripts', 'codex-user-prompt.js');
+const SOURCE_HOOK = path.join(ROOT, 'hooks', 'scripts', 'codex-prompt-route.js');
 const SOURCE_SKILLS_LIB = path.join(ROOT, 'scripts', 'lib');
 
 let failed = 0;
@@ -22,7 +22,7 @@ function check(condition, message) {
 
 // Dependency control: source hook must exist. Child Node is run with the
 // executable that is already running this test.
-check(fs.existsSync(SOURCE_HOOK), 'source codex-user-prompt.js exists');
+check(fs.existsSync(SOURCE_HOOK), 'source codex-prompt-route.js exists');
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-codex-prompt-passthrough-'));
 function makeFixture(layout, withRouter = true, name = layout) {
@@ -34,7 +34,7 @@ function makeFixture(layout, withRouter = true, name = layout) {
     ? path.join(fixtureRoot, 'skills', 'harness-everything')
     : path.join(fixtureRoot, 'skills', 'workflow', 'harness-everything');
   const routerDir = path.join(coreDir, 'scripts');
-  const fixtureHook = path.join(hookDir, 'codex-user-prompt.js');
+  const fixtureHook = path.join(hookDir, 'codex-prompt-route.js');
   fs.mkdirSync(path.join(hookDir, 'lib'), { recursive: true });
   fs.mkdirSync(path.join(fixtureRoot, 'scripts', 'lib'), { recursive: true });
   fs.mkdirSync(routerDir, { recursive: true });
@@ -53,7 +53,7 @@ function makeFixture(layout, withRouter = true, name = layout) {
   for (const file of ['skills.js', 'manifest.js', 'packaging-noise.js', 'skill-root.js']) {
     fs.copyFileSync(path.join(SOURCE_SKILLS_LIB, file), path.join(fixtureRoot, 'scripts', 'lib', file));
   }
-  if (withRouter) fs.writeFileSync(path.join(routerDir, 'kernel-router.js'), [
+  if (withRouter) fs.writeFileSync(path.join(routerDir, 'prompt-route.js'), [
     "'use strict';",
     "let input = '';",
     "process.stdin.setEncoding('utf8');",

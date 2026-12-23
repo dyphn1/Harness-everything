@@ -87,7 +87,7 @@ An active required binding exists so the agent can inspect the local contract wi
 
 ### Router Decision
 
-`harness-everything/scripts/kernel-router.js` emits tier, strategy, invariants, normalized knowledge signals, and an execution contract.
+`harness-everything/scripts/prompt-route.js` emits tier, strategy, invariants, normalized knowledge signals, and an execution contract.
 
 - Knowledge signals: planning inputs only; they never choose paths.
 - Active bindings: declare required/optional skill/reference ids and paths on ordered steps; future-step bindings remain hidden.
@@ -101,7 +101,7 @@ For `team-*` strategies, team owns stage lifecycle: `dependsOn`, `writeSet`, val
 
 ### Verification Gate
 
-`change-verify`, `verify-gate.js`, ordinary stop-gates, and team stage evidence provide objective completion signals. Verification is not an optional courtesy when selected/applicable workflow state requires it.
+`change-verify`, `project-verify.js`, ordinary stop-gates, and team stage evidence provide objective completion signals. Verification is not an optional courtesy when selected/applicable workflow state requires it.
 
 ### Recovery Gate
 

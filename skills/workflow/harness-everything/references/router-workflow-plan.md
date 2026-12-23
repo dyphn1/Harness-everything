@@ -38,14 +38,14 @@ flowchart TD
     DU --> F
     D --> F
     F --> G[Orthogonal actionGate / memory / verification modifiers]
-    G --> K[kernel-router consumes structured plan]
+    G --> K[prompt-route consumes structured plan]
 ```
 
 `unclassified` is not a synonym for Tier 1 or `solo-direct`. Missing classification evidence leaves strategy selection deferred, while independent risk signals such as `actionGate` are still evaluated.
 
 ## Structured transport
 
-`tier-router.js` keeps human-readable output for compatibility and writes the machine-readable contract to a per-invocation side-channel path supplied by `kernel-router.js`. The kernel validates and consumes that contract; it does not scrape tier or strategy from text.
+`tier-classify.js` keeps human-readable output for compatibility and writes the machine-readable contract to a per-invocation side-channel path supplied by `prompt-route.js`. The kernel validates and consumes that contract; it does not scrape tier or strategy from text.
 
 If the structured contract is missing or invalid, the kernel emits a degraded/unclassified contract rather than silently choosing Tier 1/direct execution.
 
@@ -140,7 +140,7 @@ Registry revisions: binding defaults and required/forbidden binding policy are m
 
 Each ordered requirement or team stage may declare `requiredBindings` and `optionalBindings` by stable id and concrete repository-relative path. Only the active requirement or dependency-ready stage exposes its paths. Required bindings must resolve before that step/stage passes; unknown required bindings remain visible and unresolved. Future-step paths and keyword-matched documents are never preloaded.
 
-For single-agent steps, `workflow-disposition.js start`, `binding`, and `step` return command templates for resolving the current binding and passing the active step. Retained workflow reminders print the same commands. Record the binding evidence before the step disposition; the next step and its paths are disclosed only after the current step passes.
+For single-agent steps, `workflow-control.js start`, `binding`, and `step` return command templates for resolving the current binding and passing the active step. Retained workflow reminders print the same commands. Record the binding evidence before the step disposition; the next step and its paths are disclosed only after the current step passes.
 
 In typed-step mode, the aggregate `execute` and `verify` obligations resolve from their corresponding passed steps. A verification-only plan records an explicit no-execution disposition for `execute`; it still requires the verification binding, step evidence, and objective check.
 

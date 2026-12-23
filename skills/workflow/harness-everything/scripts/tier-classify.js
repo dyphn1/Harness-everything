@@ -6,7 +6,7 @@ const { currentName, readVariable } = require('./lib/stored-names');
 const {
   buildRouterContract,
   writeRouterContract,
-} = require('./router-contract');
+} = require('./route-plan-build');
 
 function coreRuntimeRoot() {
   const location = resolveSkillRoot(__filename);

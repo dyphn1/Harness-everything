@@ -9,8 +9,8 @@ const path = require('node:path');
 const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
-const CANONICAL_ADAPTER = path.join(ROOT, 'hooks/scripts/ledger-lesson.js');
-const PACKAGED_ADAPTER = path.join(ROOT, 'plugins/harness-everything/hooks/scripts/ledger-lesson.js');
+const CANONICAL_ADAPTER = path.join(ROOT, 'hooks/scripts/experience-deliver.js');
+const PACKAGED_ADAPTER = path.join(ROOT, 'plugins/harness-everything/hooks/scripts/experience-deliver.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts/errors-sync.js');
 const ERRORS_LOCAL = path.join(ROOT, 'scripts/errors-local.js');
 const LEDGER = path.join(ROOT, '.agents/harness-everything/errors');
@@ -357,7 +357,7 @@ test('Row 5b: a failed Claude Code PowerShell tool call is captured like Bash (#
 });
 
 test('Row 7: packaged copy passes End-to-end A and End-to-end B', () => {
-  assert.ok(fs.existsSync(PACKAGED_ADAPTER), 'packaged ledger-lesson.js exists');
+  assert.ok(fs.existsSync(PACKAGED_ADAPTER), 'packaged experience-deliver.js exists');
   runEndToEndA(PACKAGED_ADAPTER, 'packaged');
   runEndToEndB(PACKAGED_ADAPTER, 'packaged');
 });

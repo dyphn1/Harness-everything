@@ -57,7 +57,7 @@ function makeWorkspace(name, withGit = true) {
 }
 
 function postTool(root, sessionId, toolCall, fields = {}) {
-  return run('agy-post-tool.js', {
+  return run('antigravity-tool-record.js', {
     conversationId: sessionId,
     workspacePaths: [root],
     toolCall,
@@ -91,7 +91,7 @@ function runUnknownCommand(root, sessionId, command = 'harness_unrecognized_comm
 }
 
 function stop(root, sessionId, extraEnv = {}) {
-  return run('agy-stop.js', {
+  return run('antigravity-stop-gate.js', {
     conversationId: sessionId,
     workspacePaths: [root],
     terminationReason: 'NO_TOOL_CALL'
@@ -141,7 +141,7 @@ try {
   expectAllow(repo, session, 'the new episode is still bounded to one continuation');
 
   // A real tracked-content edit made by a shell reopens one continuation even
-  // though state-persist also changes lastEditAt for the unrecognized command.
+  // though session-state-save also changes lastEditAt for the unrecognized command.
   fs.writeFileSync(tracked, 'shell changed tracked bytes\n');
   runUnknownCommand(repo, session);
   assert.strictEqual(stop(repo, session).decision, 'continue', 'new tracked bytes rearm one continuation');

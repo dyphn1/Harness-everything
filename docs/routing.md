@@ -26,8 +26,8 @@ The model owns tools, implementation technique, reasoning, and decomposition det
 ## Public routing path
 
 ```text
-kernel-router.js
-  ├─ delegates classification / knowledge-signal detection → tier-router.js
+prompt-route.js
+  ├─ delegates classification / knowledge-signal detection → tier-classify.js
   ├─ preserves tier + rationale + normalized knowledge signals
   ├─ emits required invariants + structured workflow plan
   ├─ treats keyword hits as step-composition signals, not document selectors
@@ -39,7 +39,7 @@ kernel-router.js
 Use:
 
 ```bash
-node harness-everything/scripts/kernel-router.js "<prompt>"
+node harness-everything/scripts/prompt-route.js "<prompt>"
 # or
 npx github:dyphn1/Harness-everything next "<prompt>"
 ```
@@ -166,9 +166,9 @@ Policy lives in `hooks/scripts/action-gate-rules.json`. Matched actions are hand
 
 The [workflow runtime contract](workflow-runtime.md) defines the executable boundary:
 
-- `workflow-gate.js` observes shell/direct mutation, team correlation, and major-workflow Git isolation and emits reminders.
+- `workflow-remind.js` observes shell/direct mutation, team correlation, and major-workflow Git isolation and emits reminders.
 - `workflow-stop-gate.js` reports unresolved stage/verification evidence. The opt-in Codex compact profile can request one host continuation when its correlated objective verification is missing; full workflows retain reminder-only behavior.
-- `workflow-disposition.js` starts/replans the run, resolves active step/stage bindings, records a scoped stage escape, or reports `blocked`.
+- `workflow-control.js` starts/replans the run, resolves active step/stage bindings, records a scoped stage escape, or reports `blocked`.
 
 Follow-up prompts retain useful evidence, but unresolved cognitive workflow state does not lock mutation or completion.
 

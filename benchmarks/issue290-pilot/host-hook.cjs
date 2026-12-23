@@ -27,7 +27,7 @@ process.stdin.on('end', () => {
     process.exitCode = 1;
     return;
   }
-  const router = path.join(core.dir, 'scripts', 'kernel-router.js');
+  const router = path.join(core.dir, 'scripts', 'prompt-route.js');
   if (!fs.existsSync(router)) {
     const detail = `router is absent at ${path.relative(config.source, router)}`;
     fs.appendFileSync(config.routerTrace, `ERROR: ${detail}\n`);

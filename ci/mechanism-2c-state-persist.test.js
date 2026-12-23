@@ -2,7 +2,7 @@ const helper = require('./test-helper');
 
 console.log('\n[2c] State persistence (WAL)...');
 
-helper.runHook('state-persist.js', {
+helper.runHook('session-state-save.js', {
   session_id: helper.SESSION_ID,
   tool_name: 'Bash',
   tool_response: { stdout: '', stderr: 'npm ERR! mech-test failure' },
@@ -14,7 +14,7 @@ helper.check(
   `Got ${JSON.stringify(failedHandoff)}`
 );
 
-helper.runHook('state-persist.js', {
+helper.runHook('session-state-save.js', {
   session_id: helper.SESSION_ID,
   hook_event_name: 'PostToolUse',
   tool_name: 'Bash',
@@ -30,7 +30,7 @@ helper.check(
   `Got ${JSON.stringify(resolvedHandoff)}`
 );
 
-helper.runHook('state-persist.js', {
+helper.runHook('session-state-save.js', {
   session_id: helper.SESSION_ID,
   hook_event_name: 'PostToolUse',
   tool_name: 'Bash',
@@ -43,7 +43,7 @@ helper.check(
   `Got ${JSON.stringify(numericFailure)}`
 );
 
-helper.runHook('state-persist.js', {
+helper.runHook('session-state-save.js', {
   session_id: helper.SESSION_ID,
   hook_event_name: 'PostToolUse',
   tool_name: 'Bash',
@@ -56,7 +56,7 @@ helper.check(
   `Got ${JSON.stringify(numericResolved)}`
 );
 
-helper.runHook('state-persist.js', {
+helper.runHook('session-state-save.js', {
   session_id: helper.SESSION_ID,
   hook_event_name: 'PostToolUseFailure',
   tool_name: 'Bash',

@@ -23,7 +23,7 @@ function syncFixture() {
   for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin']) {
     fs.cpSync(path.join(root, name), path.join(tmp, name), { recursive: true });
   }
-  for (const name of ['scripts/installer.js', 'scripts/handoff-file.js', 'AGENTS.md', 'package.json']) {
+  for (const name of ['scripts/installer.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
     fs.mkdirSync(path.dirname(path.join(tmp, name)), { recursive: true });
     fs.copyFileSync(path.join(root, name), path.join(tmp, name));
   }

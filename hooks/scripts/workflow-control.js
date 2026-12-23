@@ -101,7 +101,7 @@ function dispositionText(command) {
 function commandUsage(command) {
   const help = COMMAND_HELP[command];
   const lines = [
-    `Usage: workflow-disposition.js ${help.usage}`,
+    `Usage: workflow-control.js ${help.usage}`,
     `Required flags: ${help.required}`,
     'Optional flag: --session-id <id> (defaults to the current Harness session)',
   ];
@@ -117,25 +117,25 @@ function commandUsage(command) {
   if (command === 'escape') {
     lines.push(`Allowed --reason-code: ${[...workflowObligations().ALLOWED_ESCAPE_REASONS].join('|')}`);
   }
-  lines.push(`Example: workflow-disposition.js ${help.example}`);
+  lines.push(`Example: workflow-control.js ${help.example}`);
   return lines.join('\n');
 }
 
 function usage() {
   const commands = [...WORKFLOW_CONTROLLER_COMMANDS].map(command => `  ${command}\n    ${COMMAND_HELP[command].usage}`).join('\n');
   return [
-    'Usage: workflow-disposition.js <command> [flags]',
+    'Usage: workflow-control.js <command> [flags]',
     'Commands:',
     commands,
     'Close out completed work:',
     '  step --session-id <session-id> --step-id <step-id> --disposition pass --evidence <completion evidence>',
     '  obligation --session-id <session-id> --obligation-id <obligation-id> --disposition pass --evidence <completion evidence>',
-    'Use "workflow-disposition.js <command> --help" for required flags, allowed values, and a minimal example.',
+    'Use "workflow-control.js <command> --help" for required flags, allowed values, and a minimal example.',
   ].join('\n');
 }
 
 function routerContract() {
-  return require(coreScript('router-contract.js'));
+  return require(coreScript('route-plan-build.js'));
 }
 
 function coreScript(file) {
@@ -189,7 +189,7 @@ function consumer() {
 }
 
 function stageSpec() {
-  return require(coreScript('stage-spec.js'));
+  return require(coreScript('stage-validate.js'));
 }
 
 function stageBindingDisposition(context, args) {
@@ -338,7 +338,7 @@ function main() {
     if (!stageSpecResult.ok) {
       const artifact = selectedArtifact();
       const coreDir = artifact.layout === 'source' ? 'skills/workflow/harness-everything' : 'skills/harness-everything';
-      const example = `[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node ${coreDir}/scripts/verify-gate.js --json","passCondition":"exit 0"}]`;
+      const example = `[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node ${coreDir}/scripts/project-verify.js --json","passCondition":"exit 0"}]`;
       throw new Error(`invalid workflow-stages.json: ${stageSpecResult.errors.map(error => error.message).join('; ')}. Minimal valid stage example: ${example}`);
     }
     const run = consumer().prepareRun({

@@ -8,17 +8,17 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const actionGate = require(path.join(ROOT, 'hooks', 'scripts', 'action-gate.js'));
-const preAdapter = require(path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate-pre.js'));
-const permissionRequest = require(path.join(ROOT, 'hooks', 'scripts', 'codex-permission-request.js'));
+const preAdapter = require(path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate.js'));
+const permissionRequest = require(path.join(ROOT, 'hooks', 'scripts', 'codex-permission-audit.js'));
 
 const pluginRoot = path.join(ROOT, 'plugins', 'harness-everything');
 const pluginHooksPath = path.join(pluginRoot, 'hooks', 'hooks.json');
-const canonicalPre = path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate-pre.js');
-const packagedPre = path.join(pluginRoot, 'hooks', 'scripts', 'codex-action-gate-pre.js');
-const canonicalPost = path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate-post.js');
-const packagedPost = path.join(pluginRoot, 'hooks', 'scripts', 'codex-action-gate-post.js');
-const canonicalPermission = path.join(ROOT, 'hooks', 'scripts', 'codex-permission-request.js');
-const packagedPermission = path.join(pluginRoot, 'hooks', 'scripts', 'codex-permission-request.js');
+const canonicalPre = path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate.js');
+const packagedPre = path.join(pluginRoot, 'hooks', 'scripts', 'codex-action-gate.js');
+const canonicalPost = path.join(ROOT, 'hooks', 'scripts', 'codex-action-audit.js');
+const packagedPost = path.join(pluginRoot, 'hooks', 'scripts', 'codex-action-audit.js');
+const canonicalPermission = path.join(ROOT, 'hooks', 'scripts', 'codex-permission-audit.js');
+const packagedPermission = path.join(pluginRoot, 'hooks', 'scripts', 'codex-permission-audit.js');
 
 function payload(command, options = {}) {
   return {
@@ -72,9 +72,9 @@ try {
   assert.ok(Array.isArray(hookConfig.hooks.PermissionRequest), 'Codex plugin must declare PermissionRequest');
   assert.ok(!Object.prototype.hasOwnProperty.call(hookConfig.hooks, 'PostToolUseFailure'), 'Codex plugin must not invent PostToolUseFailure');
   const preCommands = hookConfig.hooks.PreToolUse.flatMap(group => (group.hooks || []).map(hook => hook.command || ''));
-  assert.ok(preCommands.some(command => command.includes('codex-action-gate-pre.js')), 'Codex PreToolUse must invoke the attribution-aware action-gate adapter');
+  assert.ok(preCommands.some(command => command.includes('codex-action-gate.js')), 'Codex PreToolUse must invoke the attribution-aware action-gate adapter');
   const permissionCommands = hookConfig.hooks.PermissionRequest.flatMap(group => (group.hooks || []).map(hook => hook.command || ''));
-  assert.ok(permissionCommands.some(command => command.includes('codex-permission-request.js')), 'PermissionRequest must invoke the native approval observer');
+  assert.ok(permissionCommands.some(command => command.includes('codex-permission-audit.js')), 'PermissionRequest must invoke the native approval observer');
 
   for (const relativePath of new Set(commandPaths(hookConfig.hooks))) {
     assert.ok(fs.existsSync(path.join(pluginRoot, relativePath)), `hook command target must exist in plugin package: ${relativePath}`);

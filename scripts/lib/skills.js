@@ -357,7 +357,7 @@ function validateReleaseInventory(harnessSourceDir, { requireEvals = fs.existsSy
   }
   const core = source.inventory.find(entry => entry.id === 'harness-everything');
   const coreRoot = path.join(source.sourceRoot, core.dir);
-  const stageSpecPath = path.join(source.sourceRoot, core.dir, 'scripts', 'stage-spec.js');
+  const stageSpecPath = path.join(source.sourceRoot, core.dir, 'scripts', 'stage-validate.js');
   let stageSpec;
   try {
     stageSpec = loadCandidateModule(stageSpecPath, fs.realpathSync.native(coreRoot));

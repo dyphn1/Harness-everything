@@ -11,7 +11,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-memory-disposition-'
 const workspace = path.join(temp, 'workspace');
 const stateHome = path.join(temp, 'state-home');
 fs.mkdirSync(workspace, { recursive: true });
-const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
+const kernel = skillPath('harness-everything', 'scripts/prompt-route.js');
 const writer = skillPath('self-evolve', 'scripts/persist-memory.js');
 const { retrieveMemoryRecords } = require(skillPath('multi-agent-workspace', 'scripts/index_memory.js'));
 const { getWorkspaceKey } = require(path.join(ROOT, 'scripts/lib/workspace.js'));

@@ -35,7 +35,7 @@ check. Neither a failure count nor review history forces a pause.
 
 ## Workflow reminders
 
-A workflow may be marked `blocked`, `failed`, or carry legacy `budget-exhausted` evidence. Those states are useful diagnostics but no longer cause `workflow-gate.js` to reject mutation.
+A workflow may be marked `blocked`, `failed`, or carry legacy `budget-exhausted` evidence. Those states are useful diagnostics but no longer cause `workflow-remind.js` to reject mutation.
 
 Missing verification at Stop similarly produces a reminder rather than a bounce.
 

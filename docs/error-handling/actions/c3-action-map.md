@@ -23,4 +23,4 @@ flowchart TD
 
 The incident is tracked in [E-0018](../../../.agents/harness-everything/errors/E-0018-machine-state-leaks-into-tests.md). A passing test proves the fixture’s mode ownership at the deterministic mechanism layer; it is not live-host behavior evidence.
 
-**Current packet disposition:** independent review found three direct `kernel-router.js` routing fixtures in `ci/router-workflow-plan.test.js` that still inherit `live`. The slice remains blocked until those calls own the mode and the live/unset gates are rerun.
+**Current packet disposition:** independent review found three direct `prompt-route.js` routing fixtures in `ci/router-workflow-plan.test.js` that still inherit `live`. The slice remains blocked until those calls own the mode and the live/unset gates are rerun.

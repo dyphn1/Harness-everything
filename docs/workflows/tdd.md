@@ -23,7 +23,7 @@ graph TD
   
   WriteCode --> RunGreen["Try: Run tests (EXPECT SUCCESS)"]
   RunGreen --> AssertGreen["Assert: Present terminal logs as evidence (Law 4)"]
-  AssertGreen --> VerifyGreen{Gate: verify-gate.js}
+  AssertGreen --> VerifyGreen{Gate: project-verify.js}
   
   VerifyGreen -->|Exit 1| DebugCode["Read evidence; fix or choose to reassess"]
   DebugCode -->|next check is justified| RunGreen
@@ -35,7 +35,7 @@ graph TD
   
   Refactor --> RunVerify["Try: Run tests again"]
   RunVerify --> AssertRefactor["Assert: Present terminal logs as evidence (Law 4)"]
-  AssertRefactor --> VerifyRefactor{Gate: verify-gate.js}
+  AssertRefactor --> VerifyRefactor{Gate: project-verify.js}
   VerifyRefactor -->|Exit 1| Revert["Revert refactor / Fix"]
   Revert --> RunVerify
   

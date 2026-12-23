@@ -7,7 +7,7 @@ let failed=0;
 function check(c,m){if(c)console.log('  PASS '+m);else{console.error('  FAIL '+m);failed++;}}
 function runNode(args){return spawnSync(process.execPath,args,{cwd:ROOT,encoding:'utf8'});}
 console.log('=== Workflow Guidance Contract ===');
-for(const rel of ['skills/workflow/harness-everything/scripts/kernel-router.js','hooks/scripts/workflow-gate.js','hooks/scripts/workflow-stop-gate.js','hooks/scripts/workflow-disposition.js','hooks/scripts/state-persist.js'])check(runNode(['--check',path.join(ROOT,rel)]).status===0,rel+' parses as valid JavaScript');
+for(const rel of ['skills/workflow/harness-everything/scripts/prompt-route.js','hooks/scripts/workflow-remind.js','hooks/scripts/workflow-stop-gate.js','hooks/scripts/workflow-control.js','hooks/scripts/session-state-save.js'])check(runNode(['--check',path.join(ROOT,rel)]).status===0,rel+' parses as valid JavaScript');
 const ctx={workflow:{workflowPlan:{limits:{maxIterations:8,maxRevisionRounds:2,maxReplans:2,maxWorkers:4}}}};
 for(const type of ['iteration','revision','replan','worker-acquire'])check(runtime.recordBudgetEvent(ctx,type,{evidence:'fixture'}).advisory===true,type+' remains a MAY planning hint rather than blocking');
 check(runtime.mutationProbeReservations(ctx)===0,'mutation probes reserve no capacity');
@@ -17,7 +17,7 @@ check(!runtime.WORKFLOW_CONTROLLER_COMMANDS.has('reset-budget'),'reset-budget is
 const rs=fs.readFileSync(path.join(ROOT,'hooks/scripts/lib/workflow-runtime.js'),'utf8');
 check(!rs.includes('.mutation-probes.lock'),'runtime contains no mutation-probe lock');
 check(!rs.includes('budget-exhausted'),'runtime contains no budget-exhausted transition');
-const gs=fs.readFileSync(path.join(ROOT,'hooks/scripts/workflow-gate.js'),'utf8');
+const gs=fs.readFileSync(path.join(ROOT,'hooks/scripts/workflow-remind.js'),'utf8');
 check(!gs.includes('registerMutationProbe')&&!gs.includes('recordBudgetEvent'),'workflow gate has no probe/budget enforcement');
 check(gs.includes('[Workflow Reminder]'),'workflow gate emits reminders');
 const oc=fs.readFileSync(path.join(ROOT,'opencode-plugin/index.mjs'),'utf8');

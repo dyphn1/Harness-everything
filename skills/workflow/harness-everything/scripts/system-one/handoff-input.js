@@ -7,11 +7,11 @@ const { resolveSkillRoot } = require('../lib/skill-root');
 const MAX_PATHS = 3;
 const MAX_FILE_BYTES = 1024 * 1024;
 function handoffReaderPath() {
-  const local = path.resolve(__dirname, '../handoff-file.js');
+  const local = path.resolve(__dirname, '../handoff-write.js');
   if (fs.existsSync(local)) return local;
   const location = resolveSkillRoot(__filename);
   if (location.kind === 'source' || location.kind === 'flat') {
-    const artifact = path.join(location.root, 'scripts/handoff-file.js');
+    const artifact = path.join(location.root, 'scripts/handoff-write.js');
     if (fs.existsSync(artifact)) return artifact;
   }
   return null;

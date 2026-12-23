@@ -18,7 +18,7 @@ const {
   getAgyWorkspacePaths,
   getAgyEffectiveCwd,
   isOutOfBoundsPath
-} = require('./lib/agy-adapter-core');
+} = require('./lib/antigravity-adapter-core');
 const { evaluatePreToolUse } = require('./action-gate');
 
 const FILE_MUTATION_TOOLS = new Set([

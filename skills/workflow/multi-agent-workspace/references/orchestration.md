@@ -31,7 +31,7 @@ When launching bounded specialists after the workspace handoff:
 - **Scope isolation**: the corresponding team stage contract declares `dependsOn` and `writeSet`; `writeSet: []` is read-only.
 - **Model ownership**: role selection never chooses the execution model. Team's `model-selector.js` remains authoritative.
 - **Handoff contract**: require a brief result covering modified files, interfaces, evidence, and downstream notes, correlated with `planId`, `runId`, and `stageId`.
-- **Scope monitoring**: `hooks/scripts/subagent-scope-guard.js` compares post-burst changes with the machine-readable write-set snapshot and attributes the diff to the stage/worker where host metadata permits.
+- **Scope monitoring**: `hooks/scripts/subagent-scope-check.js` compares post-burst changes with the machine-readable write-set snapshot and attributes the diff to the stage/worker where host metadata permits.
 
 ## Workflow-plan correlation
 

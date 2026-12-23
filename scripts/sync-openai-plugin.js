@@ -117,8 +117,8 @@ for (const name of fs.readdirSync(pluginSkillsRoot)) {
 }
 
 // The System One router uses the hand-off reader as a shared runtime module.
-syncTree(path.join(ROOT, 'scripts', 'handoff-file.js'),
-  path.join(pluginRoot, 'scripts', 'handoff-file.js'));
+syncTree(path.join(ROOT, 'scripts', 'handoff-write.js'),
+  path.join(pluginRoot, 'scripts', 'handoff-write.js'));
 
 // The Claude hook definitions are host-specific, but their enforcement
 // scripts are shared. Package the scripts plus the small runtime libraries
@@ -166,7 +166,7 @@ fs.writeFileSync(
 );
 
 const packageSessionStart = path.join(pluginHooksRoot, 'session-start.js');
-syncTree(path.join(sourceHooksScriptsRoot, 'openai-session-start.js'), packageSessionStart);
+syncTree(path.join(sourceHooksScriptsRoot, 'codex-session-start.js'), packageSessionStart);
 const sessionSource = fs.readFileSync(packageSessionStart, 'utf8');
 fs.writeFileSync(
   packageSessionStart,

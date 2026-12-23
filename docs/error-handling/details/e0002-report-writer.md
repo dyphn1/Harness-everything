@@ -1,6 +1,6 @@
-# E-0002 Treat — Level 3 report-writer contract and test cases
+# E-0002 Treat — Level 3 report-write contract and test cases
 
-> **Shipped W1 CLI.** [#462](https://github.com/dyphn1/Harness-everything/pull/462) added `scripts/report-writer.js`, exposed through `npm run report`. This is the Level 3 contract for the report operation in the proposed [Level 2 Action Map](../actions/e0002-action-map.md) and [Level 1 workflow](../README.md). Hook/Skill disclosure and future node/registry expansion remain proposals.
+> **Shipped W1 CLI.** [#462](https://github.com/dyphn1/Harness-everything/pull/462) added `scripts/report-write.js`, exposed through `npm run report`. This is the Level 3 contract for the report operation in the proposed [Level 2 Action Map](../actions/e0002-action-map.md) and [Level 1 workflow](../README.md). Hook/Skill disclosure and future node/registry expansion remain proposals.
 
 ## Problem to prevent
 
@@ -62,7 +62,7 @@ npm run report -- write --from-codex-output work/codex-raw.md --output reports/r
 npm run report -- check --file reports/review.md
 ```
 
-The same subcommands and flags work with `node scripts/report-writer.js`.
+The same subcommands and flags work with `node scripts/report-write.js`.
 
 ### Minimal writer and checker contract
 

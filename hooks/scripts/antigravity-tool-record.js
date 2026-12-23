@@ -15,7 +15,7 @@ const {
   readJsonStdin,
   getAgySessionId,
   getAgyEffectiveCwd
-} = require('./lib/agy-adapter-core');
+} = require('./lib/antigravity-adapter-core');
 
 const FILE_MUTATION_TOOLS = new Set([
   'write_file',
@@ -162,7 +162,7 @@ async function main() {
 
   try {
     const mapped = mapAgyPayloadToStatePersist(payload);
-    const statePersistScript = path.join(__dirname, 'state-persist.js');
+    const statePersistScript = path.join(__dirname, 'session-state-save.js');
     spawnSync(process.execPath, [statePersistScript, '--agy'], {
       input: JSON.stringify(mapped),
       encoding: 'utf8',

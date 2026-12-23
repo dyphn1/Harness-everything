@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot, getSessionDir } = require('./lib/harness-state');
 const { cwdOf, classifyShell, isVerificationShell, directMutationInWorkspace, mutationPaths } = require('./lib/workflow-isolation');
-const { getAgyWorkspacePaths, isOutOfBoundsPath } = require('./lib/agy-adapter-core');
+const { getAgyWorkspacePaths, isOutOfBoundsPath } = require('./lib/antigravity-adapter-core');
 const { observeTool } = require('./lib/telemetry');
 const { readCodexToolOutcome } = require('./lib/codex-tool-outcome');
 const codex = process.argv.includes('--codex');
@@ -54,7 +54,7 @@ function isSuccessfulMetadataStep(command, cwd) {
     ((token[0] === '"' && token[token.length - 1] === '"') || (token[0] === "'" && token[token.length - 1] === "'"))
     ? token.slice(1, -1) : token || '';
   const { script, session, step, disposition, reason, evidence } = match.groups;
-  return path.resolve(cwd, unquote(script)) === path.join(__dirname, 'workflow-disposition.js')
+  return path.resolve(cwd, unquote(script)) === path.join(__dirname, 'workflow-control.js')
     && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(unquote(session))
     && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(unquote(step))
     && Boolean(unquote(evidence).trim())
@@ -139,7 +139,7 @@ function processState(payload) {
       // Retired document-check evidence no longer changes generic handoff verification.
       const verifies = isVerificationShell(command, { cwd: cwdOf(payload, root), root });
       // On AGY hosts that omit shell error/exitCode, an unconfirmed verification-only command must not advance lastEditAt
-      // and defeat agy-stop.js's bounded continuation fingerprint.
+      // and defeat antigravity-stop-gate.js's bounded continuation fingerprint.
       const agyUnknownOutcomeVerify = agy && !verifiedSuccess && !isFailed && verifies;
       if (!metadataStep && !agyUnknownOutcomeVerify && !agyReadOnlyProbe && commandClass !== 'read-only' && commandClass !== 'worktree-setup') {
         state.lastEditAt = Date.now();

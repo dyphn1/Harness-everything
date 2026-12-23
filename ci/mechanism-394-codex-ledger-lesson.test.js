@@ -52,7 +52,7 @@ function stagePlugin() {
   const staged = path.join(TEMP, 'native-plugin');
   fs.cpSync(PLUGIN_ROOT, staged, { recursive: true });
   for (const [source, target] of [
-    ['hooks/scripts/codex-ledger-lesson.js', 'hooks/scripts/codex-ledger-lesson.js'],
+    ['hooks/scripts/codex-experience-deliver.js', 'hooks/scripts/codex-experience-deliver.js'],
     ['hooks/scripts/lib/experience-match.js', 'hooks/scripts/lib/experience-match.js'],
     ['hooks/scripts/lib/codex-tool-outcome.js', 'hooks/scripts/lib/codex-tool-outcome.js'],
     ['hooks/scripts/lib/harness-state.js', 'hooks/scripts/lib/harness-state.js'],
@@ -68,12 +68,12 @@ function stagePlugin() {
 function registeredHook(pluginRoot, event) {
   const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'hooks', 'hooks.json'), 'utf8'));
   const group = manifest.hooks[event].find(entry => entry.matcher === 'Bash' &&
-    entry.hooks.some(hook => hook.command.includes('codex-ledger-lesson.js')));
-  assert.ok(group, `packaged ${event} Bash hook registers codex-ledger-lesson.js`);
+    entry.hooks.some(hook => hook.command.includes('codex-experience-deliver.js')));
+  assert.ok(group, `packaged ${event} Bash hook registers codex-experience-deliver.js`);
   assert.equal(group.hooks.length, 1, `${event} lesson carrier is an isolated hook`);
   const hook = group.hooks[0];
-  assert.equal(hook.command, 'node "${PLUGIN_ROOT}/hooks/scripts/codex-ledger-lesson.js"');
-  assert.equal(hook.commandWindows, 'node "${PLUGIN_ROOT}\\hooks\\scripts\\codex-ledger-lesson.js"');
+  assert.equal(hook.command, 'node "${PLUGIN_ROOT}/hooks/scripts/codex-experience-deliver.js"');
+  assert.equal(hook.commandWindows, 'node "${PLUGIN_ROOT}\\hooks\\scripts\\codex-experience-deliver.js"');
   return hook;
 }
 
@@ -93,12 +93,12 @@ function runScript(script, pluginRoot, input) {
 
 function runNative(pluginRoot, event, input) {
   registeredHook(pluginRoot, event);
-  return runScript(path.join(pluginRoot, 'hooks', 'scripts', 'codex-ledger-lesson.js'), pluginRoot, input);
+  return runScript(path.join(pluginRoot, 'hooks', 'scripts', 'codex-experience-deliver.js'), pluginRoot, input);
 }
 
 function runCompatibility(config, event, input) {
   const group = config.hooks[event].find(entry => entry.matcher === 'Bash' &&
-    entry.hooks.some(hook => hook.command.includes('codex-ledger-lesson.js')));
+    entry.hooks.some(hook => hook.command.includes('codex-experience-deliver.js')));
   assert.ok(group, `codex-hooks compatibility install registers ${event} Bash lesson hook`);
   assert.equal(group.hooks.length, 1, `${event} compatibility lesson carrier is isolated`);
   const hook = group.hooks[0];

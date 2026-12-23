@@ -5,9 +5,9 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const REPORT_WRITER = path.join(__dirname, 'report-writer.js');
+const REPORT_WRITER = path.join(__dirname, 'report-write.js');
 const RUNNER_PROFILES_PATH = path.join(__dirname, 'runner-profiles.json');
-const DISPATCH_LEDGER = path.join(__dirname, 'dispatch-ledger.js');
+const DISPATCH_LEDGER = path.join(__dirname, 'dispatch-experience-load.js');
 const dispatchLedger = require(DISPATCH_LEDGER);
 const USAGE = [
   'Usage: dispatch --runner <codex|opencode|agy> --model <id> --packet <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]',
@@ -843,7 +843,7 @@ async function execute(input, options) {
       readinessLog: path.join(input.scratch, `${runId}.readiness.log`),
       rawOutput: path.join(input.scratch, `${runId}.raw.txt`),
       runLog: path.join(input.scratch, `${runId}.run.log`),
-      writerLog: path.join(input.scratch, `${runId}.report-writer.log`),
+      writerLog: path.join(input.scratch, `${runId}.report-write.log`),
     };
     evidencePaths = {
       readinessOutput: input.runner === 'codex' ? paths.readinessOutput : null,
@@ -978,7 +978,7 @@ function runExplain(args) {
 
 const CLAUSE_NEGATION = /\b(?:do\s+not|don't|never|must\s+not|mustn't|should\s+not|shouldn't|cannot|can't|no|not|without|skip|avoid|forbid(?:den)?|prohibit(?:ed)?|disallow(?:ed)?|exclud(?:e|ing|ed)|omit(?:ted)?|absent)\b/i;
 const COORDINATOR_DELEGATION = /\b(?:coordinator\s+(?:runs?|will\s+run|executes?|handles?)|(?:run|executed|handled)\s+by\s+(?:the\s+)?coordinator|outside\s+the\s+sandbox)\b/i;
-const REPORT_CLI_WRITE_RE = /\b(?:npm\s+run\s+(?:--silent\s+)?report\s+--\s+write|(?:node\s+)?(?:scripts\/)?report-writer\.js\s+write)\b/i;
+const REPORT_CLI_WRITE_RE = /\b(?:npm\s+run\s+(?:--silent\s+)?report\s+--\s+write|(?:node\s+)?(?:scripts\/)?report-write\.js\s+write)\b/i;
 const REPORT_FILE_WRITE_RE = /\b(?:write|save|create|output|emit|put|redirect|append|overwrite|generate)\b[^\n()]*?(?:\.w\/[\w./-]*report[\w.-]*\.md|\breport\.md\b|\breport\s+file\b)/i;
 const REPORT_PATH_RE = /(?:\.w\/[\w./-]*report[\w.-]*\.md|\breport\.md\b)/i;
 const VERIFY_ALL_RE = /\b(?:verify:all|scripts\/verify-all\.js)\b/i;

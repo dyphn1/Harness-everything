@@ -29,7 +29,7 @@ const BASELINE_DATE = '2026-01-01T00:00:00Z';
 const FIXTURE_OPS = new Set(['provideEvidence', 'mutateIdentity', 'timestampHints', 'seedState', 'gitCommit', 'editJournal', 'editDocCheck', 'observeStateTree']);
 const CONTROLLER_OPS = new Set(['plan', 'start', 'binding', 'stageBinding', 'step', 'obligation']);
 // Host-transport ops (F4): hostRun executes a registered command the way the host would; hookDeliver sends one raw
-// host payload through the real hook entry (state-persist.js). Neither writes a journal or accepted record itself.
+// host payload through the real hook entry (session-state-save.js). Neither writes a journal or accepted record itself.
 const HOST_OPS = new Set(['hostRun', 'hookDeliver']);
 const ALL_OPS = new Set(['route', 'stop', 'stopGeneric', ...CONTROLLER_OPS, ...FIXTURE_OPS, ...HOST_OPS]);
 const CAPTURE_JOURNAL_FILE = 'doc-reconciliation-capture.json';
@@ -40,20 +40,20 @@ const SEEDABLE_FILES = new Set(['workflow-stages.json']);
 const DISTRIBUTIONS = Object.freeze({
   source: {
     root: REPO_ROOT,
-    controller: path.join(REPO_ROOT, 'hooks', 'scripts', 'workflow-disposition.js'),
+    controller: path.join(REPO_ROOT, 'hooks', 'scripts', 'workflow-control.js'),
     stopGate: path.join(REPO_ROOT, 'hooks', 'scripts', 'workflow-stop-gate.js'),
-    kernel: skillPath('harness-everything', 'scripts', 'kernel-router.js', { root: REPO_ROOT }),
-    genericStopGate: path.join(REPO_ROOT, 'hooks', 'scripts', 'stop-gate.js'),
-    stateHook: path.join(REPO_ROOT, 'hooks', 'scripts', 'state-persist.js'),
+    kernel: skillPath('harness-everything', 'scripts', 'prompt-route.js', { root: REPO_ROOT }),
+    genericStopGate: path.join(REPO_ROOT, 'hooks', 'scripts', 'verification-remind.js'),
+    stateHook: path.join(REPO_ROOT, 'hooks', 'scripts', 'session-state-save.js'),
     docCheck: skillPath('to-spec', 'scripts', 'doc-check.js', { root: REPO_ROOT })
   },
   packaged: {
     root: path.join(REPO_ROOT, 'plugins', 'harness-everything'),
-    controller: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'workflow-disposition.js'),
+    controller: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'workflow-control.js'),
     stopGate: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'workflow-stop-gate.js'),
-    kernel: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
-    genericStopGate: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'stop-gate.js'),
-    stateHook: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'state-persist.js'),
+    kernel: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'prompt-route.js'),
+    genericStopGate: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'verification-remind.js'),
+    stateHook: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'session-state-save.js'),
     docCheck: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-check.js')
   }
 });
@@ -313,7 +313,7 @@ const DOC_CHECK_TOKEN = '{{DOC_CHECK}}';
 const CAPTURE_HOOK_EVENTS = new Set(['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'SubagentStart', 'SubagentStop']);
 
 // Host-transport ops (F4). hostRun executes the distribution's registered doc-check entry by argv, with no shell, the
-// way the host runs a registered command. hookDeliver sends one raw host payload to the real state-persist hook, with
+// way the host runs a registered command. hookDeliver sends one raw host payload to the real session-state-save hook, with
 // the session and workspace fields the host would send. Payload content is declared by the case and then the entry
 // itself records it; the replay never writes a journal record or accepted event directly.
 function runHostOp(handle, action, pilot) {

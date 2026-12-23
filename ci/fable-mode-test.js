@@ -9,7 +9,7 @@ const { evaluateRuntimeFloor } = require('../skills/workflow/team-run/scripts/mo
 
 const root = path.resolve(__dirname, '..');
 const selector = path.join(root, 'skills/workflow/team-run', 'scripts', 'model-selector.js');
-const router = path.join(root, 'skills/workflow/harness-everything', 'scripts', 'tier-router.js');
+const router = path.join(root, 'skills/workflow/harness-everything', 'scripts', 'tier-classify.js');
 const auditDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-fable-mode-'));
 const auditFile = path.join(auditDir, 'audit.jsonl');
 

@@ -82,7 +82,7 @@ function commandPlan(args, fixture, env) {
       taskText: COMMIT_TASK_TEXT,
       action: 'prepared-commit',
       tokenCapEnforcement: 'post-hoc measurement',
-      carrier: 'Codex user-hook compatibility runtime installed under isolated CODEX_HOME; hooks/scripts/codex-ledger-lesson.js',
+      carrier: 'Codex user-hook compatibility runtime installed under isolated CODEX_HOME; hooks/scripts/codex-experience-deliver.js',
     };
   }
   if (args.runner === 'opencode') {
@@ -197,18 +197,18 @@ function installCodexCarrierProbe(env, out, arm) {
   const hooksFile = path.join(env.CODEX_HOME, 'hooks.json');
   const wrapper = path.join(env.CODEX_HOME, 'ledger-probe.js');
   const receiptFile = path.join(out, 'receipt.jsonl');
-  const sourceHook = path.join(REPO, 'hooks/scripts/codex-ledger-lesson.js');
+  const sourceHook = path.join(REPO, 'hooks/scripts/codex-experience-deliver.js');
   const source = `'use strict';\nconst fs=require('node:fs');\nconst path=require('node:path');\nconst {spawnSync}=require('node:child_process');\nconst filter=${filterCarrierContext.toString()};\nconst input=fs.readFileSync(0,'utf8');\nconst payload=JSON.parse(input||'{}');\nconst result=spawnSync(process.execPath,[${JSON.stringify(sourceHook)}],{input,encoding:'utf8',cwd:payload.cwd,env:process.env});\nconst record=fs.readFileSync(path.join(payload.cwd,'.agents/harness-everything/errors/E-0003-commitlint-subject.md'),'utf8');const section=n=>{const m=record.match(new RegExp('^## '+n+'\\\\s*\\\\n([\\\\s\\\\S]*?)(?=^## |$)','m'));return m?m[1].trim():''};const fragment='Cue:\\n'+section('Cue')+'\\nLesson:\\n'+section('Lesson');\nlet output=result.stdout||'';let matched=false;let stripped=false;\ntry{const data=JSON.parse(output||'{}');const key=data.hookSpecificOutput?.additionalContext;const filtered=filter(key,fragment,${JSON.stringify(arm === 'baseline')});matched=filtered.matched;stripped=filtered.stripped;if(stripped){data.hookSpecificOutput.additionalContext=filtered.text;output=JSON.stringify(data)}}catch{}\nconst command=payload.tool_input?.command||'';const compound=/&&|\\|\\||\\n/.test(command);fs.appendFileSync(${JSON.stringify(receiptFile)},JSON.stringify({phase:payload.hook_event_name||'unknown',requestId:payload.turn_id||payload.turnId||null,matched,stripped,kind:compound?'compound':/^\\s*git\\s+commit\\b/.test(command)?'direct':'other',containsGitCommit:/\\bgit\\s+commit\\b/i.test(command)})+'\\n',{mode:0o600});\nprocess.stdout.write(output);process.stderr.write(result.stderr||'');process.exitCode=result.status||0;\n`;
   fs.writeFileSync(wrapper, source, { mode: 0o700 });
   const config = JSON.parse(fs.readFileSync(hooksFile, 'utf8'));
   let changed = false;
   function rewrite(value) {
     if (Array.isArray(value)) return value.map(rewrite);
-    if (!value || typeof value !== 'object') return typeof value === 'string' && value.includes('codex-ledger-lesson.js') ? (changed = true, value.replace(/[^\s"']*codex-ledger-lesson\.js/, wrapper)) : value;
+    if (!value || typeof value !== 'object') return typeof value === 'string' && value.includes('codex-experience-deliver.js') ? (changed = true, value.replace(/[^\s"']*codex-experience-deliver\.js/, wrapper)) : value;
     return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, rewrite(child)]));
   }
   const rewritten = rewrite(config);
-  if (!changed) throw new Error('Codex compatibility hooks did not expose codex-ledger-lesson.js for probe wrapping');
+  if (!changed) throw new Error('Codex compatibility hooks did not expose codex-experience-deliver.js for probe wrapping');
   fs.writeFileSync(hooksFile, `${JSON.stringify(rewritten, null, 2)}\n`, { mode: 0o600 });
 }
 

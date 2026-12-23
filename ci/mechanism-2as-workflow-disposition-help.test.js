@@ -7,8 +7,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
-const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+const controller = path.join(ROOT, 'hooks/scripts/workflow-control.js');
+const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-workflow-help-'));
 const home = path.join(tempRoot, 'home');
 const xdg = path.join(tempRoot, 'xdg-state');
@@ -175,7 +175,7 @@ try {
       const result = run(controller, [command, flag]);
       assert.strictEqual(result.status, 0, `${command} ${flag} exits successfully: ${result.stderr}`);
       assert.strictEqual(result.stderr, '', `${command} ${flag} writes only to stdout`);
-      assert.match(result.stdout, new RegExp(`Usage: workflow-disposition\\.js ${command}(?:\\s|$)`));
+      assert.match(result.stdout, new RegExp(`Usage: workflow-control\\.js ${command}(?:\\s|$)`));
       assert.ok(result.stdout.includes('Optional flag: --session-id <id>'), `${command} help explains the session-id default`);
       for (const requiredFlag of detail.flags) assert.ok(result.stdout.includes(requiredFlag), `${command} help names ${requiredFlag}`);
       if (detail.dispositions.length) {
@@ -193,7 +193,7 @@ try {
           `${command} help lists the allowed reasons for ${disposition}`,
         );
       }
-      assert.ok(result.stdout.includes(`Example: workflow-disposition.js ${detail.example}`), `${command} help includes its minimal example`);
+      assert.ok(result.stdout.includes(`Example: workflow-control.js ${detail.example}`), `${command} help includes its minimal example`);
       assert.deepStrictEqual(stateSnapshot(), before, `${command} ${flag} does not read or mutate session state`);
     }
   }
@@ -334,7 +334,7 @@ try {
     '<session-id>': sessionId, '<reason>': 'fixture records an explicit blocker',
   }));
   assert.strictEqual(block.status, 0, `block example passes validation: ${block.stderr}`);
-  console.log('PASS workflow-disposition per-command help, usage, examples, and isolated state');
+  console.log('PASS workflow-control per-command help, usage, examples, and isolated state');
 } finally {
   fs.rmSync(tempRoot, { recursive: true, force: true });
 }
