@@ -28,7 +28,7 @@ for (const arm of ['A', 'B']) {
 // An old-layout lookalike and the usable test checkout must not override the
 // explicitly selected source when that source has no canonical Core router.
 const missingSource = path.join(dir, 'missing-source');
-const lookalike = path.join(missingSource, 'harness-everything', 'scripts', 'kernel-router.js');
+const lookalike = path.join(missingSource, 'harness-everything', 'scripts', 'prompt-route.js');
 fs.mkdirSync(path.dirname(lookalike), {recursive: true});
 fs.writeFileSync(lookalike, "console.log('UNRELATED LOOKALIKE ROUTER');\n");
 fs.writeFileSync(path.join(dir, '.pilot.json'), JSON.stringify({source: missingSource, arm: 'B', documents: docs,
@@ -48,7 +48,7 @@ const failingSource = path.join(dir, 'failing-source');
 const coreDir = path.join(failingSource, 'skills', 'workflow', 'harness-everything');
 fs.mkdirSync(path.join(coreDir, 'scripts'), {recursive: true});
 fs.writeFileSync(path.join(coreDir, 'SKILL.md'), '---\nname: harness-everything\ndescription: fixture\n---\n');
-fs.writeFileSync(path.join(coreDir, 'scripts', 'kernel-router.js'), "console.log('PARTIAL ROUTE'); process.exit(7);\n");
+fs.writeFileSync(path.join(coreDir, 'scripts', 'prompt-route.js'), "console.log('PARTIAL ROUTE'); process.exit(7);\n");
 fs.writeFileSync(path.join(dir, '.pilot.json'), JSON.stringify({source: failingSource, arm: 'B', documents: docs,
   trace: path.join(dir, 'failed.jsonl'), routerTrace: path.join(dir, 'failed.router')}));
 const failedRouter = spawnSync(process.execPath, [path.join(__dirname, 'host-hook.cjs')], {
