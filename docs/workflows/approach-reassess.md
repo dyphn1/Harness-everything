@@ -1,4 +1,4 @@
-# Workflow: Zoom Out
+# Workflow: Approach Reassess
 
 > Agent-initiated reassessment when evidence contradicts an assumption or reveals an unknown impact boundary. A first failure may be enough; productive work can continue when attempts add evidence or narrow the cause.
 

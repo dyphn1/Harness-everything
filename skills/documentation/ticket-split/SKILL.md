@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# To Tickets
+# Ticket Split
 
 Cuts a plan or spec into tracer-bullet vertical slices, each declaring its blockers.
 
@@ -18,7 +18,7 @@ Cuts a plan or spec into tracer-bullet vertical slices, each declaring its block
 - Publishing tickets to local files or a tracker
 
 ## DO NOT USE FOR:
-- Writing the feature spec itself — instead use `to-spec`
+- Writing the feature spec (`to-spec`)
 - Trivial single-edit tasks needing no breakdown
 - Closing parent tracker issues
 

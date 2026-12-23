@@ -1,4 +1,4 @@
-# Workflow: Improve Codebase Architecture
+# Workflow: Architecture Improve
 
 > Finds thin or overweight modules and reshapes them into focused, single-responsibility units by dividing large objects and functions, isolating seams, and separating interfaces.
 

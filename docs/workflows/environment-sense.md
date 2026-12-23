@@ -1,4 +1,4 @@
-# Workflow: Environment Detection
+# Workflow: Environment Sense
 
 > Detect OS, shell variant, and available dev tools at session start so commands use the right path, variable, and CLI syntax and avoid repeated execution errors.
 

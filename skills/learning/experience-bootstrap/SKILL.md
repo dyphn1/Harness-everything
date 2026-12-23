@@ -8,7 +8,7 @@ metadata:
   version: 1.20.2
 ---
 
-# Error Ledger Bootstrap
+# Experience Bootstrap
 
 ## Skill Contract
 

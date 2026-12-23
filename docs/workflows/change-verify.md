@@ -1,4 +1,4 @@
-# Workflow: Verification Loop
+# Workflow: Change Verify
 
 > Run the objective gates — build, types, lint, tests, security, diff — and only claim done when the evidence-backed report passes.
 

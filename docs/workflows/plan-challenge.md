@@ -1,4 +1,4 @@
-# Workflow: Grill Me
+# Workflow: Plan Challenge
 
 > A demanding challenger that pressure-tests vague plans and architectures one question at a time, keeps the CONTEXT.md glossary current, and recommends an explicit `/to-spec` handoff after consensus.
 

@@ -1,4 +1,4 @@
-# Workflow: Repo Docs
+# Workflow: Repo Docs Write
 
 > Creates or refreshes reader-focused README.md and AGENTS.md from real repository scans, carefully blending discovered facts with existing custom notes for projects missing docs or needing better agent onboarding.
 

@@ -1,4 +1,4 @@
-# Workflow: Skill Style
+# Workflow: Skill Style Apply
 
 > Applies the Harness writing standard to SKILL.md files — covering new skills, structure reviews, naming and frontmatter conventions, tone, formatting, and progressive disclosure across the catalog.
 

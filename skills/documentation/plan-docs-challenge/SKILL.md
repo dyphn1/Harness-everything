@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Grill With Docs (Domain Modeling & Architectural Alignment)
+# Plan Docs Challenge (Domain Modeling & Architectural Alignment)
 
 Interview the design tree one question at a time with recommended answers; explore the codebase instead of asking.
 

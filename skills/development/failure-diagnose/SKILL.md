@@ -8,7 +8,7 @@ metadata:
   version: 1.11.0
 ---
 
-# Diagnose
+# Failure Diagnose
 
 **ROUTER:** Reproduce before theorising. A cause counts only once a repro command shows it.
 
@@ -29,14 +29,14 @@ metadata:
 4. **Confirm.** A control change removes the symptom and the disproving result is absent.
 5. **Hand off.** A code fix goes to `tdd` (failing test first); proof of the fix goes to `change-verify`.
 
-When probes stop giving new evidence, or the problem's boundary is unknown, invoke `approach-reassess`. The agent chooses; no count forces it.
+When probes stop giving evidence or the boundary is unknown, the agent may invoke `approach-reassess`; no count forces it.
 
 Deep dive: `<this-skill-dir>/references/diagnosis-detail.md`
 
 ## USE FOR:
 - Failing or flaky tests with an unknown cause
-- Non-code failures (CI jobs, scripts) that need a root cause
-- Unexplained behavior that needs reproduction before any change
+- Non-code failures (CI jobs, scripts)
+- Unexplained behavior
 
 ## DO NOT USE FOR:
 - A known fix written test-first (`tdd`)

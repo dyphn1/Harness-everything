@@ -1,4 +1,4 @@
-# Workflow: Using Git Worktrees
+# Workflow: Worktree Isolate
 
 > Start isolated when feature work needs it: prefer native worktree entry before implementation plans, with raw git worktree as fallback.
 

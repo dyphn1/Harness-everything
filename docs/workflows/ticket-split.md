@@ -1,4 +1,4 @@
-# Workflow: To Tickets
+# Workflow: Ticket Split
 
 > Breaks a `to-spec` feature spec, a plan, or the current conversation into tracer-bullet tickets with declared blocking edges, published through the same `projectDocs` entry `to-spec` already established. Reuses `to-spec`'s own project-docs gate — never a second setup interview.
 

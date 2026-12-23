@@ -1,4 +1,4 @@
-# Workflow: Implement Plan
+# Workflow: Plan Implement
 
 > Execute an already-approved plan in working end-to-end slices. Each slice is verified before the next one starts.
 

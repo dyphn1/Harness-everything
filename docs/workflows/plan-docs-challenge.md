@@ -1,4 +1,4 @@
-# Workflow: Grill With Docs
+# Workflow: Plan Docs Challenge
 
 > Tests a plan against recorded domain language and decisions, sharpens terminology, updates CONTEXT.md/ADRs inline, and recommends explicit downstream commands after alignment.
 

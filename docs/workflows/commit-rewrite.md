@@ -1,4 +1,4 @@
-# Workflow: Rewrite Commits
+# Workflow: Commit Rewrite
 
 > Rewrites past Git history into Angular Style messages — cleaning unpushed commits before a PR, squashing fixups, rewording, and reordering safely on a temp branch with abort on conflict.
 

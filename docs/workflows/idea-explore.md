@@ -1,4 +1,4 @@
-# Workflow: Ideate
+# Workflow: Idea Explore
 
 > Explore an open idea, compare viable options against the user's constraints, and preserve the user's choice.
 

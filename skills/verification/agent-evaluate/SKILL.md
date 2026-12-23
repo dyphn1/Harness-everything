@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Eval Harness
+# Agent Evaluate
 
 Evaluate an agent log with a four-dimension scorecard.
 

@@ -8,7 +8,7 @@ metadata:
   version: 1.15.0
 ---
 
-# Ideate
+# Idea Explore
 
 Help turn an unsettled idea into a considered direction without deciding for the user.
 

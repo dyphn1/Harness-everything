@@ -1,4 +1,4 @@
-# Workflow: Skill Creator
+# Workflow: Skill Write
 
 > Authors, audits, and refactors SKILL.md files against the Skill Contract quality bar — for new skills, SKILL.md refactors, overlap checks, and packaging insights as dynamic skills.
 

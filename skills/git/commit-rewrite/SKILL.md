@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Rewrite Commits
+# Commit Rewrite
 
 ## 📋 Skill Contract
 
@@ -25,7 +25,7 @@ metadata:
 - Restructuring unpushed local history before release
 
 ## DO NOT USE FOR:
-- Creating new commits on current work (use the `git-commit` skill)
+- New commits on current work (`git-commit`)
 - Rewriting history already pushed to `main`/`master` without explicit human confirmation
 - Merge conflict resolution beyond aborting a failed rebase
 

@@ -1,4 +1,4 @@
-# Workflow: Eval Harness
+# Workflow: Agent Evaluate
 
 > Score an agent execution log or conversation history on correctness, token efficiency, anti-loop focus, and environment awareness, and save the result as a scorecard when a benchmark is requested.
 

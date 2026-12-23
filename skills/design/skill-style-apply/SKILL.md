@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Skill Style
+# Skill Style Apply
 
 Apply the Harness writing standard when creating or refactoring `SKILL.md` files.
 

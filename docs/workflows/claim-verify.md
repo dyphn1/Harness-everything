@@ -1,4 +1,4 @@
-# Workflow: Verify Before Claim
+# Workflow: Claim Verify
 
 > Check external framework, SDK, CLI, and API claims plus any unmeasured performance or cost numbers against an authoritative source, then deliver a cited claim, a real measurement, or a labeled estimate.
 

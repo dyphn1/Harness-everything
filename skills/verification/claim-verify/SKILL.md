@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Verify Before Claim
+# Claim Verify
 
 Verify external behavior and unmeasured numbers before asserting them.
 

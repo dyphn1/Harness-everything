@@ -1,4 +1,4 @@
-# Workflow: Diagnose
+# Workflow: Failure Diagnose
 
 > Root-cause diagnosis for a failure, flaky result, or unexplained behavior whose cause is not yet known. It produces evidence first and a fix only after the cause is confirmed.
 

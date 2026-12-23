@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Zoom Out
+# Approach Reassess
 
 Choose a fresh diagnosis when evidence changes your understanding, an important boundary is unknown, or the next action is unclear. You may do this after the first failure or later. Continue while attempts yield useful evidence and the next step is justified.
 

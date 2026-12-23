@@ -1,4 +1,4 @@
-# Workflow: Find Skills
+# Workflow: Skill Find
 
 > Discover a third-party skill only after the reviewed local catalog and
 > self-evolved manifest do not cover the requested capability.

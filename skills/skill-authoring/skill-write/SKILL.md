@@ -8,10 +8,10 @@ metadata:
   version: 1.8.0
 ---
 
-# Skill Creator
+# Skill Write
 
 ## USE FOR:
-- Create a skill from scratch
+- Create a skill
 - Audit/refactor a SKILL.md; check overlap between skills
 - Packaging a session insight as a dynamic skill
 

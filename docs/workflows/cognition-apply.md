@@ -1,4 +1,4 @@
-# Workflow: Install Cognitive OS
+# Workflow: Cognition Apply
 
 > Explain or explicitly apply the Harness cognitive policy: Discover, Think, Try, Summarize, Record. This skill is a human-readable/manual entry point, not an installer and not a required peer-skill selection.
 

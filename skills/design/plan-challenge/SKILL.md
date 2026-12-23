@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Grill Me
+# Plan Challenge
 
 Stress-test a plan one question at a time.
 

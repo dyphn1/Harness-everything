@@ -8,7 +8,7 @@ metadata:
   version: 1.15.0
 ---
 
-# Implement Plan
+# Plan Implement
 
 **ROUTER:** Build the smallest working path first. A slice is done only when its verification has run.
 

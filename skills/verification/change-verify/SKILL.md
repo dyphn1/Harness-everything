@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Verification Loop
+# Change Verify
 
 Run objective gates before claiming delivery readiness.
 

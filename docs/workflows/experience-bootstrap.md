@@ -1,4 +1,4 @@
-# Workflow: Error Ledger Bootstrap
+# Workflow: Experience Bootstrap
 
 > Inventory local evidence for an existing repository and write only owner-approved ledger entries.
 

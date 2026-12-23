@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Find Skills
+# Skill Find
 
 ## Skill Contract
 

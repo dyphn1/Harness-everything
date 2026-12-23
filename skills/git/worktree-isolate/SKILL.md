@@ -8,7 +8,7 @@ metadata:
   version: 1.8.0
 ---
 
-# Using Git Worktrees
+# Worktree Isolate
 
 Use native worktree support first; raw Git is fallback.
 
