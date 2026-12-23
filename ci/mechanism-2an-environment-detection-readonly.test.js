@@ -9,7 +9,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const { skillPath } = require('./lib/skill-paths');
-const SELF_HEAL = skillPath('harness-everything', 'scripts', 'self-heal.js');
+const SELF_HEAL = skillPath('harness-everything', 'scripts', 'install-repair.js');
 const SKILL = skillPath('environment-sense', 'SKILL.md');
 const OPENCODE = path.join(ROOT, 'opencode-plugin', 'index.mjs');
 
@@ -62,7 +62,7 @@ try {
   fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
   fs.mkdirSync(home, { recursive: true });
 
-  // Seed all six installer/self-heal adapter surfaces with user-owned content.
+  // Seed all six installer/install-repair adapter surfaces with user-owned content.
   write(workspace, '.claude/settings.json', JSON.stringify({ customSetting: true, hooks: {} }, null, 2));
   write(workspace, '.cursorrules', 'user cursor rule\n');
   write(workspace, '.github/copilot-instructions.md', 'user copilot instruction\n');
@@ -97,16 +97,16 @@ try {
   // The routed skill contract must keep default detection observational and
   // use a portable sibling-skill path rather than a repository/cache root.
   const skill = fs.readFileSync(SKILL, 'utf8');
-  assert.ok(skill.includes('self-heal.js" --check'));
+  assert.ok(skill.includes('install-repair.js" --check'));
   assert.doesNotMatch(skill, /<skills-repo-root>/);
   assert.match(skill, /Only explicit install\/setup\/repair intent may omit/);
   assert.match(skill, /OpenCode has its own plugin runtime/);
   assert.match(skill, /skills-only surfaces may lack repair/);
 
   // OpenCode is a separate runtime surface; its session/plugin startup must
-  // not import or invoke the six-adapter installer/self-heal path implicitly.
+  // not import or invoke the six-adapter installer/install-repair path implicitly.
   const opencode = fs.readFileSync(OPENCODE, 'utf8');
-  assert.doesNotMatch(opencode, /self-heal\.js|scripts[\\/]installer\.js/);
+  assert.doesNotMatch(opencode, /install-repair\.js|scripts[\\/]installer\.js/);
 
   console.log('Issue #213 verified: detection is read-only across six adapters, repair is explicit/idempotent, and OpenCode stays separate.');
 } finally {

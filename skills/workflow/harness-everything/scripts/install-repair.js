@@ -10,9 +10,9 @@
  * must never backfill hooks or advisory files as a side effect.
  *
  * Usage:
- *   node self-heal.js            Audit and repair anything missing.
- *   node self-heal.js --check    Audit only; report, never write.
- *   node self-heal.js --force-self  Allow repairing harness-everything repo
+ *   node install-repair.js            Audit and repair anything missing.
+ *   node install-repair.js --check    Audit only; report, never write.
+ *   node install-repair.js --force-self  Allow repairing harness-everything repo
  *                                   itself (skipped by default to avoid
  *                                   polluting this repo with generated files).
  *
@@ -46,7 +46,7 @@ function resolveLocalRuntime(checkOnly) {
 }
 
 const MARKER = 'Harness OS Guidance (Advisory)';
-const HOOK_ID = 'harness:pre:bootstrap';
+const HOOK_ID = 'harness:pre:session-bootstrap';
 
 function fileContains(filePath, needle) {
   try {
@@ -105,7 +105,7 @@ function auditWorkspace(workspaceRoot) {
   // 1. 環境變數偵測 (Environment Detection)
   //    NOTE: TERM_PROGRAM=vscode / VSCODE_PID are deliberately NOT treated as
   //    Copilot signals - Claude Code's integrated terminal reports vscode too,
-  //    and treating it as Copilot made self-heal backfill .github/ artifacts
+  //    and treating it as Copilot made install-repair backfill .github/ artifacts
   //    (and copy every global skill into the project) for Claude-driven repos.
   //    Only explicit Copilot runtime signals count here.
   const isClaudeEnv = process.env.CLAUDECODE === '1' || process.env.CLAUDE_CODE === 'true' || process.env.CLAUDE === '1' || false;
@@ -130,7 +130,7 @@ function auditWorkspace(workspaceRoot) {
     hermes: hasHermesFiles
   };
 
-  // 如果偵測完，沒有任何活躍平台（全新專案第一次執行 self-heal），只在有明確
+  // 如果偵測完，沒有任何活躍平台（全新專案第一次執行 install-repair），只在有明確
   // 環境訊號時提供預設平台；否則不修復 - 寧可不做也不要猜測並汙染工作區。
   const hasAnyActive = Object.values(activePlatforms).some(v => v);
   if (!hasAnyActive) {
@@ -232,7 +232,7 @@ function main() {
 
   if (checkOnly) {
     console.log(`\n${missing.length} active touchpoint(s) missing. Run without --check to repair:`);
-    console.log(`  node "${path.join(__dirname, 'self-heal.js')}"`);
+    console.log(`  node "${path.join(__dirname, 'install-repair.js')}"`);
     return;
   }
 
@@ -255,7 +255,7 @@ function main() {
   
   // 構造參數只針對當前環境缺少的平台調用安裝器。--no-skills 讓修復只回補
   // 該平台的整合觸點（advisory 檔案 / hooks 設定），絕不把全域 skills 複製進
-  // 專案 - skills 的安裝與否是使用者明確的選擇，不是 self-heal 的職權。
+  // 專案 - skills 的安裝與否是使用者明確的選擇，不是 install-repair 的職權。
   const activeFlags = missing.map(c => `--${c.platform}`).join(' ');
   execSync(`node "${installerPath}" ${activeFlags} --no-skills --yes`, { cwd: workspaceRoot, stdio: 'inherit' });
 

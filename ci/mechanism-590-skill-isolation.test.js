@@ -215,8 +215,8 @@ function scriptsToRun(skillRoot) {
     specs.push({ file: path.join(skillRoot, item.file), args: null, label: `UNCHECKED: ${item.reason}` });
   }
   if (path.basename(skillRoot) === 'harness-everything') {
-    const file = path.join(skillRoot, 'scripts', 'kernel-router.js');
-    if (docs.includes('kernel-router.js')) specs.push({ file, args: ['skill isolation probe'], label: 'documented-read-only-cli' });
+    const file = path.join(skillRoot, 'scripts', 'prompt-route.js');
+    if (docs.includes('prompt-route.js')) specs.push({ file, args: ['skill isolation probe'], label: 'documented-read-only-cli' });
   }
   return specs;
 }

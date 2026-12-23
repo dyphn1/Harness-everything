@@ -7,7 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const VERIFY = require('./lib/skill-paths').skillPath('harness-everything', 'scripts', 'verify-gate.js');
+const VERIFY = require('./lib/skill-paths').skillPath('harness-everything', 'scripts', 'project-verify.js');
 const { isVerificationShell } = require('../hooks/scripts/lib/workflow-isolation');
 const { hasCommitHook, hookIsRunnable } = require('../scripts/lib/verification-contract');
 const { getWorkspaceKey } = require('../scripts/lib/workspace');
@@ -60,7 +60,7 @@ function invokeGate(cwd, options = {}) {
   try {
     report = JSON.parse(result.stdout);
   } catch (error) {
-    throw new Error(`verify-gate did not emit JSON (exit=${result.status})\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+    throw new Error(`project-verify did not emit JSON (exit=${result.status})\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
   }
   return { ...result, report };
 }
@@ -603,8 +603,8 @@ const RETAINED_REQUIREMENTS = [
   { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'A successful generic check is recorded.' },
 ];
 const RETAINED_LEGS = [
-  { id: 'source', hooks: path.join(ROOT, 'hooks', 'scripts'), kernel: require('./lib/skill-paths').skillPath('harness-everything', 'scripts', 'kernel-router.js') },
-  { id: 'packaged', hooks: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts'), kernel: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js') },
+  { id: 'source', hooks: path.join(ROOT, 'hooks', 'scripts'), kernel: require('./lib/skill-paths').skillPath('harness-everything', 'scripts', 'prompt-route.js') },
+  { id: 'packaged', hooks: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts'), kernel: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'prompt-route.js') },
 ];
 let retainedSequence = 0;
 

@@ -13,7 +13,7 @@ Do not infer runtime-state parity from shared skill text. The current platform b
 
 ## Runtime Transaction State & Session Handoff
 
-The Claude Code hook path uses `hooks/scripts/session-state-save.js` and `bootstrap.js` to maintain bounded runtime state and recover useful context across supported sessions.
+The Claude Code hook path uses `hooks/scripts/session-state-save.js` and `session-bootstrap.js` to maintain bounded runtime state and recover useful context across supported sessions.
 
 On a surface that packages those mechanisms:
 

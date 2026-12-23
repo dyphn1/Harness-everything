@@ -8,7 +8,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const controller = path.join(ROOT, 'hooks/scripts/workflow-control.js');
-const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-workflow-help-'));
 const home = path.join(tempRoot, 'home');
 const xdg = path.join(tempRoot, 'xdg-state');

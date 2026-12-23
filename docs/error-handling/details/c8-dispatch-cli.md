@@ -10,11 +10,11 @@ npm run --silent dispatch -- --runner <codex|opencode|agy> --model <id> \
   --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] \
   [--admission-policy <path>] [--dry-run] [--json]
 
-node scripts/dispatch.js explain <codex|opencode|agy> [--json]
-node scripts/dispatch.js lint --runner <codex|opencode|agy> --packet <path> [--json]
+node scripts/worker-dispatch.js explain <codex|opencode|agy> [--json]
+node scripts/worker-dispatch.js lint --runner <codex|opencode|agy> --packet <path> [--json]
 ```
 
-`node scripts/dispatch.js` accepts the same options. `--help` prints this short synopsis. The coordinator supplies every value; packet and report paths may be relative to the worktree or absolute (for `agy`, both must resolve inside `--worktree` so the prompt passes cwd-relative worker paths only). The worktree must be an existing Git root. Scratch must be absolute and outside every Git repository/worktree. A pre-existing report path is rejected as invalid input.
+`node scripts/worker-dispatch.js` accepts the same options. `--help` prints this short synopsis. The coordinator supplies every value; packet and report paths may be relative to the worktree or absolute (for `agy`, both must resolve inside `--worktree` so the prompt passes cwd-relative worker paths only). The worktree must be an existing Git root. Scratch must be absolute and outside every Git repository/worktree. A pre-existing report path is rejected as invalid input.
 
 | Option | Meaning |
 | --- | --- |
@@ -82,7 +82,7 @@ Classification requires a full runner-specific diagnostic line on the failed rea
 
 Each invocation uses one selected runner and one readiness attempt. A `12` or `13` refusal starts no execution, report writer, fallback, or retry; available child evidence remains available to the coordinator.
 
-Codex writes raw output with `codex exec -o`; it must contain an explicit terminal DONE or BLOCKED status. `report-writer --from-codex-output` strips an optional valid terminal host label (blank lines between STATUS and the label are allowed; live codex output has one), writes the final report, and `report-writer check` validates it. OpenCode and `agy` follow the direct-delivery contract: the worker writes the report path directly, the path must remain absent through readiness (pre-existing returns `10 INVALID_INPUT`, populated during readiness returns `16 REPORT_INVALID`), exit 0 without a fresh regular report file fails delivery (`16 REPORT_INVALID`) with logs retained, and the resulting file must pass `report-writer check`. A valid BLOCKED report returns 17. Failed execution returns 15 and preserves its logs/raw output (for `agy`, an execution exit `3` with no report and the validated diagnostic pair above returns `13 RUNNER_QUOTA` with `phase: "execution"` and logs retained); a failed execution may have changed the worktree. The execution-pair fixture is derived from a live Individual stderr shape plus a fixture exit status: the captured managed result was `15 RUN_FAILED` and did not preserve its original exit status, so the `13 RUNNER_QUOTA` execution row is a fixture outcome, not a live reclassification (see `ci/fixtures/468-dispatch/agy-quota-PROVENANCE.md`).
+Codex writes raw output with `codex exec -o`; it must contain an explicit terminal DONE or BLOCKED status. `report-write --from-codex-output` strips an optional valid terminal host label (blank lines between STATUS and the label are allowed; live codex output has one), writes the final report, and `report-write check` validates it. OpenCode and `agy` follow the direct-delivery contract: the worker writes the report path directly, the path must remain absent through readiness (pre-existing returns `10 INVALID_INPUT`, populated during readiness returns `16 REPORT_INVALID`), exit 0 without a fresh regular report file fails delivery (`16 REPORT_INVALID`) with logs retained, and the resulting file must pass `report-write check`. A valid BLOCKED report returns 17. Failed execution returns 15 and preserves its logs/raw output (for `agy`, an execution exit `3` with no report and the validated diagnostic pair above returns `13 RUNNER_QUOTA` with `phase: "execution"` and logs retained); a failed execution may have changed the worktree. The execution-pair fixture is derived from a live Individual stderr shape plus a fixture exit status: the captured managed result was `15 RUN_FAILED` and did not preserve its original exit status, so the `13 RUNNER_QUOTA` execution row is a fixture outcome, not a live reclassification (see `ci/fixtures/468-dispatch/agy-quota-PROVENANCE.md`).
 
 ## `agy` headless runner adapter (#466 D-agy)
 
@@ -139,7 +139,7 @@ This is #466 policy within C8, entered only with `--assignment`. In managed mode
 | Step | Behavior |
 | --- | --- |
 | Root check | Same `UNSAFE_SCRATCH` (`11`) validation as before, on the canonical path: a root inside any repository or linked worktree, including through a symlink or a symlinked ancestor, or crossing a dangling symlink or unresolved symlink chain at the root or any ancestor, is refused before any slot, directory, report, or child exists. |
-| Attempt dir | After validation and admission, C8 creates `<root>/attempt-<random>` with `mkdtemp` (distinct for concurrent attempts, even on one root). It is re-resolved after creation; one that lands inside a repository is removed and refused. It is the child `TMPDIR` and holds readiness/run/report-writer logs and Codex raw output. |
+| Attempt dir | After validation and admission, C8 creates `<root>/attempt-<random>` with `mkdtemp` (distinct for concurrent attempts, even on one root). It is re-resolved after creation; one that lands inside a repository is removed and refused. It is the child `TMPDIR` and holds readiness/run/report-write logs and Codex raw output. |
 | Checked DONE | Report validated and not BLOCKED: the logs and raw output are copied to `<root>/retained/<attempt>/` (outside the run dir), each copy is size-verified, and only then this attempt's own directory is removed. The JSON `evidence` paths point at the retained copies. Other attempt dirs are never touched. The report stays at `--report`. |
 | BLOCKED (`17`), failure (`12`/`13`/`15`/`16`) | The attempt dir and all available evidence are kept. |
 | Retention failure | Returns `20 EVIDENCE_RETENTION_FAILED` (phase `retention`) although the report was valid; the attempt dir and evidence are kept, and `evidence` points at them. |
@@ -187,10 +187,10 @@ Admission bounds concurrency; a provider can still return quota exhaustion at co
 
 ## Runner profiles, `explain`, and `lint` (#610)
 
-`scripts/runner-profiles.json` (`schemaVersion: 1`) is the single data source for per-runner limits and CLI facts (`codex`, `opencode`, `agy`): argv templates and settings, `sandboxed`, `network`, `writableRoots`, `cannotWrite`, `reportMode`, `pathRules`, `quotaShapes`, `concurrency`, and `notes`. `scripts/dispatch.js` reads runner membership, sandbox state, `agy` settings, and quota recognizers from this file.
+`scripts/runner-profiles.json` (`schemaVersion: 1`) is the single data source for per-runner limits and CLI facts (`codex`, `opencode`, `agy`): argv templates and settings, `sandboxed`, `network`, `writableRoots`, `cannotWrite`, `reportMode`, `pathRules`, `quotaShapes`, `concurrency`, and `notes`. `scripts/worker-dispatch.js` reads runner membership, sandbox state, `agy` settings, and quota recognizers from this file.
 
-- **`node scripts/dispatch.js explain <runner> [--json]`:** prints the runner's profile (human text by default, JSON with `--json`; exits `0` on success, `2` on bad input).
-- **`node scripts/dispatch.js lint --runner <r> --packet <path> [--json]`:** checks a packet against the runner profile before dispatch and lists all findings at once (exits `0` clean, `1` findings, `2` bad input).
+- **`node scripts/worker-dispatch.js explain <runner> [--json]`:** prints the runner's profile (human text by default, JSON with `--json`; exits `0` on success, `2` on bad input).
+- **`node scripts/worker-dispatch.js lint --runner <r> --packet <path> [--json]`:** checks a packet against the runner profile before dispatch and lists all findings at once (exits `0` clean, `1` findings, `2` bad input).
 
 | Rule code | Applies when | Checks |
 | --- | --- | --- |

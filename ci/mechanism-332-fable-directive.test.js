@@ -5,8 +5,8 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const { skillPath } = require('./lib/skill-paths');
-const ROUTER = skillPath('harness-everything', 'scripts', 'kernel-router.js');
-const PACKAGED_ROUTER = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js');
+const ROUTER = skillPath('harness-everything', 'scripts', 'prompt-route.js');
+const PACKAGED_ROUTER = path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'prompt-route.js');
 const ROUTERS = [
   ['source', ROUTER],
   ['packaged', PACKAGED_ROUTER],

@@ -36,11 +36,11 @@ function fail(message) {
 function usage() {
   const error = new Error([
     'Usage:',
-    '  handoff-file.js new --kind <implement|test|review|design|question|answer>',
+    '  handoff-write.js new --kind <implement|test|review|design|question|answer>',
     '                     --title "<text>" --summary "<text>" --out <file.md>',
     '                     [--writes a,b] [--gate "<text>"] [--report <path>]',
-    '  handoff-file.js header <file.md>',
-    '  handoff-file.js check <file.md>',
+    '  handoff-write.js header <file.md>',
+    '  handoff-write.js check <file.md>',
     '',
   ].join('\n'));
   error.code = 'HANDOFF_USAGE';
@@ -213,7 +213,7 @@ function main() {
       usage();
     }
   } catch (error) {
-    process.stderr.write(error.code === 'HANDOFF_USAGE' ? error.message : `handoff-file: ${error.message}\n`);
+    process.stderr.write(error.code === 'HANDOFF_USAGE' ? error.message : `handoff-write: ${error.message}\n`);
     process.exitCode = 1;
   }
 }

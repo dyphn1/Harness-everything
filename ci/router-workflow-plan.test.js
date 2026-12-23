@@ -20,15 +20,15 @@ function spawnSync(command, args, options = {}) {
 }
 
 const ROOT = path.resolve(__dirname, '..');
-const tierRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'tier-router.js');
-const kernelRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'kernel-router.js');
+const tierRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'tier-classify.js');
+const kernelRouter = path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'prompt-route.js');
 const {
   ITERATIVE_MAX_ITERATIONS,
   WORKFLOW_MAX_REVISION_ROUNDS,
   FABLE_MAX_REPLANS,
   FABLE_MAX_WORKERS,
   validateRouterContract,
-} = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'router-contract.js'));
+} = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'route-plan-build.js'));
 const { splitProfileLookupClauses } = require(tierRouter);
 let failed = 0;
 

@@ -62,7 +62,7 @@ const routing = [
 assert.ok(skill.includes(routing), 'the existing team routing text is preserved');
 assert.match(workflow, /^1\. Discover the runtime and lock the authorized file scope before edits\.$/m);
 assert.ok(skill.includes('Execution only: stage checklist and audit records.'));
-assert.match(skill, /Execution: `<this-skill-dir>\/scripts\/model-selector\.js`, stage contracts, and `<skills-repo-root>\/harness-everything\/scripts\/verify-gate\.js`\./);
+assert.match(skill, /Execution: `<this-skill-dir>\/scripts\/model-selector\.js`, stage contracts, and `<skills-repo-root>\/harness-everything\/scripts\/project-verify\.js`\./);
 assert.ok(skill.includes('For explanation/profile-only lookup, read only `<this-skill-dir>/references/profile-lookup.md` and answer. No stage state, delegation, or selector source reads. Quoted aliases do not start team. Mixed execution retains its topology; execution follows the workflow below.'));
 assert.match(workflow, /^4\. Delegate by profile: deep coordinates, standard takes bounded judgment, light takes low-ambiguity work; workers never spawn workers\./m);
 assert.match(workflow, /^5\. The host runtime-model floor is advisory; record it, never block on model choice alone\.$/m);

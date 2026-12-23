@@ -214,7 +214,7 @@ format, which Phase 0 validation still checks. Any other failure returns
 `{ok: false, reason}` with a bounded code; no prompt, traceback, path or score is
 echoed in errors. The server never executes actions and is not given a driver.
 
-**Client.** The hook entry pre-scores asynchronously. When `tier-router.js` runs
+**Client.** The hook entry pre-scores asynchronously. When `tier-classify.js` runs
 as a script (the kernel and packaged hooks spawn it) in `shadow` or `prefer`
 mode, it builds the fixed-catalog tier request before routing and makes one
 direct async loopback round trip (`scoreAsync`), with no worker thread. Start,
@@ -424,7 +424,7 @@ In opt-in `live` mode, System One may also read up to three file paths written
 in the prompt: absolute paths, or paths relative to the session working
 directory that stay within it. It considers only existing regular files up to
 1 MiB and reads at most the first 2 KiB with the shared
-[`handoff-file.js`](../scripts/handoff-file.js) parser. A valid
+[`handoff-write.js`](../scripts/handoff-write.js) parser. A valid
 `harness-handoff` header adds one `[handoff] kind=... title=... summary=...`
 line per file to the System One scoring input; file bodies are never read.
 The host prompt, lexical routing input and stored prompt observation remain

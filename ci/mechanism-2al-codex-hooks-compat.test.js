@@ -97,7 +97,7 @@ try {
     !JSON.stringify(harnessEntries).includes('%PLUGIN_ROOT%'),
     'compatibility entries use literal absolute runtime paths without shell-specific plugin expansion');
   check(fs.existsSync(path.join(manifest.runtimeDir, 'hooks', 'scripts', 'codex-action-gate.js')) &&
-    fs.existsSync(path.join(manifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'kernel-router.js')),
+    fs.existsSync(path.join(manifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'prompt-route.js')),
     'compatibility runtime is self-contained for hook and router dependencies');
 
   const countsBefore = Object.fromEntries(Object.entries(config.hooks).map(([event, entries]) => [event, entries.length]));
@@ -246,12 +246,12 @@ try {
   const workflow = workflowPath && read(workflowPath);
   check(workflow?.sessionId === sessionId && workflow?.workflowId && relocatedContext.includes(workflow.workflowId),
     'routing context is correlated with the persisted workflow record', workflowPath || 'workflow-run.json missing');
-  fs.rmSync(path.join(marketplaceManifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'kernel-router.js'));
+  fs.rmSync(path.join(marketplaceManifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'prompt-route.js'));
   const damagedPrompt = runPromptHook();
   check(damagedPrompt.status === 0 && damagedPrompt.stdout.trim() === '',
     'missing router in the selected runtime does not fall back to the readable marketplace source', damagedPrompt.stderr || damagedPrompt.stdout);
-  fs.copyFileSync(path.join(marketplaceSource, 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
-    path.join(marketplaceManifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'kernel-router.js'));
+  fs.copyFileSync(path.join(marketplaceSource, 'skills', 'harness-everything', 'scripts', 'prompt-route.js'),
+    path.join(marketplaceManifest.runtimeDir, 'skills', 'harness-everything', 'scripts', 'prompt-route.js'));
   compat.uninstall({ codexHome: marketplaceHome });
 
   const duplicateHome = path.join(root, 'duplicate-codex');

@@ -8,7 +8,7 @@ const { spawnSync } = require('child_process');
 const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const VERIFY = skillPath('harness-everything', 'scripts', 'verify-gate.js');
+const VERIFY = skillPath('harness-everything', 'scripts', 'project-verify.js');
 const PACKAGED_POST_TOOL = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'antigravity-tool-record.js');
 const PACKAGED_STOP = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'antigravity-stop-gate.js');
 

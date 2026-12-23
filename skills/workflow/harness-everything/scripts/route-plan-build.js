@@ -1,9 +1,9 @@
 'use strict';
 
 // Runtime policy wrapper around the Phase-2 router contract. Keep the original
-// topology selector stable in router-contract-core.js, then add lifecycle
+// topology selector stable in route-plan-build-core.js, then add lifecycle
 // invariants that are orthogonal to strategy selection.
-const core = require('./router-contract-core');
+const core = require('./route-plan-build-core');
 const { isTeamWorkflow } = require('./lib/stored-names');
 
 function isMajorWorkflow(plan) {

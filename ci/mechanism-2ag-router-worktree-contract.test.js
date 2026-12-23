@@ -6,7 +6,7 @@ const path = require('path');
 const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const router = require(skillPath('harness-everything', 'scripts', 'router-contract.js'));
+const router = require(skillPath('harness-everything', 'scripts', 'route-plan-build.js'));
 
 const tier3 = router.buildRouterContract({
   routingStatus: 'ok',

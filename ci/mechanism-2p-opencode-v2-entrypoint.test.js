@@ -14,7 +14,7 @@ console.log('\n[2p] opencode 2.x default-export entrypoint: registration and fir
 helper.check(
   '2p. the plugin entrypoint resolves the canonical router and observations runtime from the source checkout',
   fs.existsSync(path.join(helper.root, 'opencode-plugin', 'index.mjs'))
-    && fs.existsSync(skillPath('harness-everything', 'scripts', 'kernel-router.js'))
+    && fs.existsSync(skillPath('harness-everything', 'scripts', 'prompt-route.js'))
     && fs.existsSync(path.join(helper.root, 'hooks', 'scripts', 'lib', 'observations.js')),
   'plugin entrypoint or shared runtime missing'
 );

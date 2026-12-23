@@ -6,13 +6,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { buildRouterContract } = require(path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'router-contract.js'));
+const { buildRouterContract } = require(path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'route-plan-build.js'));
 const { prepareRun } = require(path.join(__dirname, '..', 'skills', 'workflow', 'team-run', 'scripts', 'workflow-plan-consumer.js'));
 
 const ROOT = path.resolve(__dirname, '..');
-const CLI = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-spec.js');
-const STAGE_SPEC = process.env.STAGE_SPEC_PATH || path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-spec.js');
-const CANONICAL_STAGE_SPEC = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-spec.js');
+const CLI = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-validate.js');
+const STAGE_SPEC = process.env.STAGE_SPEC_PATH || path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-validate.js');
+const CANONICAL_STAGE_SPEC = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-validate.js');
 const stageSpec = require(STAGE_SPEC);
 if (STAGE_SPEC !== CANONICAL_STAGE_SPEC) {
   require.cache[require.resolve(CANONICAL_STAGE_SPEC)] = { exports: stageSpec };
@@ -193,7 +193,7 @@ check('stage ids and sequential dependencies use the documented defaults', () =>
   assert.deepStrictEqual(result.stages[0].dependsOn, []);
   assert.strictEqual(result.stages[1].stageId, 'stage-2');
   assert.deepStrictEqual(result.stages[1].dependsOn, ['stage-1']);
-  assert(result.derived.some(item => item.field === 'checkCommand' && item.source === 'verify-gate.js'));
+  assert(result.derived.some(item => item.field === 'checkCommand' && item.source === 'project-verify.js'));
 });
 
 check('bad JSON is one JSON error without a stack trace', () => {

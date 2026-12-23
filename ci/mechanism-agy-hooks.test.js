@@ -34,7 +34,7 @@ function makeCoreFixture(layout, name, withRouter = true) {
   fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '---\nname: harness-everything\n---\nCore fixture.\n');
   const canonicalRoot = fs.realpathSync.native(root);
   const canonicalSkillDir = path.join(canonicalRoot, path.relative(root, skillDir));
-  const router = path.join(canonicalSkillDir, 'scripts', 'kernel-router.js');
+  const router = path.join(canonicalSkillDir, 'scripts', 'prompt-route.js');
   if (withRouter) {
     fs.mkdirSync(path.dirname(router), { recursive: true });
     fs.writeFileSync(router, 'process.stdout.write("fixture router");\n');

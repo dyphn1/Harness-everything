@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const core = require('./kernel-router-core');
+const core = require('./prompt-route-core');
 const { resolveSkillRoot } = require('./lib/skill-root');
 const { isTeamWorkflow } = require('./lib/stored-names');
 

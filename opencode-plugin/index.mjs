@@ -175,7 +175,7 @@ function resolveRuntimeArtifact() {
     library: layoutDirectories.library,
   }
   const expectedFiles = {
-    router: join(layoutDirectories.skillScripts, "kernel-router.js"),
+    router: join(layoutDirectories.skillScripts, "prompt-route.js"),
     stopGate: join(layoutDirectories.hookScripts, "workflow-stop-gate.js"),
     observations: join(layoutDirectories.hookScripts, "lib", "observations.js"),
     ledgerMatcher: join(layoutDirectories.hookScripts, "lib", "experience-match.js"),

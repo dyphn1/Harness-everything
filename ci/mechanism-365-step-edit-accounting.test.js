@@ -60,8 +60,8 @@ function startContext(runtimeRoot, packaged) {
   mustRun('git', ['commit', '-m', 'seed verification fixture'], repo, env);
 
   const kernel = packaged
-    ? path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js')
-    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+    ? path.join(runtimeRoot, 'skills/harness-everything/scripts/prompt-route.js')
+    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/prompt-route.js');
   const controller = path.join(runtimeRoot, 'hooks/scripts/workflow-control.js');
   const sessionId = `pm2-365-${label}`;
   const routePayload = {
@@ -188,8 +188,8 @@ function waitPast(timestamp) {
 function nonStepEscapeControl(context, runtimeRoot, packaged) {
   const sessionId = context.sessionId + '-fable';
   const kernel = packaged
-    ? path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js')
-    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+    ? path.join(runtimeRoot, 'skills/harness-everything/scripts/prompt-route.js')
+    : path.join(runtimeRoot, 'skills/workflow/harness-everything/scripts/prompt-route.js');
   const payload = {
     hook_event_name: 'UserPromptSubmit',
     session_id: sessionId,

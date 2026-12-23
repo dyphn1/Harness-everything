@@ -15,7 +15,7 @@ Use these entries as scoped operating lessons. Runner flags, report ownership, s
 ### Diagnose managed dispatch report rejection
 
 - **Lesson:** If managed Codex dispatch returns `REPORT_INVALID`, inspect the raw final message for a whole-message code fence or a host label before `STATUS`. The report writer accepts and strips one valid terminal host label after `STATUS`; a label before it or a surrounding fence fails raw-output admission.
-- **Observed scope:** Managed Codex one-shot dispatch; Codex CLI version was not recorded and is not material to the report-writer check. The current source and mechanism tests are at Harness revision `e1002479`.
+- **Observed scope:** Managed Codex one-shot dispatch; Codex CLI version was not recorded and is not material to the report-write check. The current source and mechanism tests are at Harness revision `e1002479`.
 - **Evidence:** [Report-writer mechanism tests](https://github.com/dyphn1/Harness-everything/blob/main/ci/mechanism-report-writer.test.js), [dispatch CLI tests](https://github.com/dyphn1/Harness-everything/blob/main/ci/mechanism-468-dispatch-cli.test.js), [stage-1205 report-shape outcomes](https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7437749800), and [stage-1206 fenced-output outcome](https://github.com/dyphn1/Harness-everything/pull/643#issuecomment-7460227679). Related ledger records: E-0044 and E-0045.
 - **Verification date:** 2026-12-08.
 - **Status:** `current` for managed Codex dispatch at the cited Harness revision; use `dispatch explain codex` for the active report mode.

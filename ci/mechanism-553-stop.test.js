@@ -25,12 +25,12 @@ const LEGS = [
   {
     id: 'source',
     hooks: path.join(ROOT, 'hooks', 'scripts'),
-    kernel: skillPath('harness-everything', 'scripts', 'kernel-router.js'),
+    kernel: skillPath('harness-everything', 'scripts', 'prompt-route.js'),
   },
   {
     id: 'packaged',
     hooks: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts'),
-    kernel: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
+    kernel: path.join(ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'prompt-route.js'),
   },
 ];
 

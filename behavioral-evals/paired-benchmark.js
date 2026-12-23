@@ -80,7 +80,7 @@ function copySkill(ws, skill) {
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.cpSync(source, destination, { recursive: true });
   if (skill === 'harness-everything') {
-    for (const relative of ['scripts/lib/verification-contract.js', 'scripts/handoff-file.js']) {
+    for (const relative of ['scripts/lib/verification-contract.js', 'scripts/handoff-write.js']) {
       if (!fs.existsSync(path.join(destination, relative))) {
         throw new Error(`skills-only copy is missing harness-everything/${relative}`);
       }

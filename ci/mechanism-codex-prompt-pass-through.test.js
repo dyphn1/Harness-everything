@@ -53,7 +53,7 @@ function makeFixture(layout, withRouter = true, name = layout) {
   for (const file of ['skills.js', 'manifest.js', 'packaging-noise.js', 'skill-root.js']) {
     fs.copyFileSync(path.join(SOURCE_SKILLS_LIB, file), path.join(fixtureRoot, 'scripts', 'lib', file));
   }
-  if (withRouter) fs.writeFileSync(path.join(routerDir, 'kernel-router.js'), [
+  if (withRouter) fs.writeFileSync(path.join(routerDir, 'prompt-route.js'), [
     "'use strict';",
     "let input = '';",
     "process.stdin.setEncoding('utf8');",

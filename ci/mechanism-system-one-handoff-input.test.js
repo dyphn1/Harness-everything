@@ -9,7 +9,7 @@ const { performance } = require('node:perf_hooks');
 const test = require('node:test');
 const router = require(skillPath('harness-everything', 'scripts/system-one/router'));
 
-const HANDOFF_WRITER = path.resolve(__dirname, '../scripts/handoff-file.js');
+const HANDOFF_WRITER = path.resolve(__dirname, '../scripts/handoff-write.js');
 const LIVE_ENV = { HARNESS_SYSTEM_ONE_MODE: 'live' };
 const BODY_SENTINEL = 'BODY_SENTINEL_H1B';
 
@@ -81,7 +81,7 @@ test('valid headers enrich only the live scorer input and record the count in th
     process.env.HARNESS_ROUTER_CONTRACT_PATH = path.join(root, 'router-contract.json');
     const lines = [];
     console.log = value => lines.push(String(value));
-    const contract = require(skillPath('harness-everything', 'scripts/tier-router')).run(prompt, { cwd }, { systemOneResult: result });
+    const contract = require(skillPath('harness-everything', 'scripts/tier-classify')).run(prompt, { cwd }, { systemOneResult: result });
     const stored = JSON.parse(fs.readFileSync(process.env.HARNESS_ROUTER_CONTRACT_PATH, 'utf8'));
     assert.ok(contract.workflowPlan.systemOne.inputEnrichment.handoffFiles === 1, 'the workflow plan should record the header count');
     assert.ok(stored.workflowPlan.systemOne.inputEnrichment.handoffFiles === 1, 'the stored plan should record the same count');

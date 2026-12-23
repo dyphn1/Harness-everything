@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const entry = path.join(root, 'scripts', 'dispatch.js');
+const entry = path.join(root, 'scripts', 'worker-dispatch.js');
 const fixtureRunner = path.join(__dirname, 'fixtures', '468-dispatch', 'runner.js');
 const quotaFixtureDir = path.join(__dirname, 'fixtures', '468-dispatch');
 const thirdPartyPair = fs.readFileSync(path.join(quotaFixtureDir, 'agy-quota-direct-third-party.stderr'), 'utf8');
@@ -341,7 +341,7 @@ function cliEnv(testCase, config = {}) {
     DISPATCH_FIXTURE_READINESS: config.readiness || 'ready',
     DISPATCH_FIXTURE_EXECUTION: config.execution || 'done',
     DISPATCH_FIXTURE_BASE_RUNNER: fixtureRunner,
-    DISPATCH_FIXTURE_LEDGER_SCRIPT: path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js'),
+    DISPATCH_FIXTURE_LEDGER_SCRIPT: path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-experience-load.js'),
   };
   const preloads = [];
   preloads.push(`--require "${usagePreload.replace(/\\/g, '/')}"`);
@@ -458,7 +458,7 @@ function assertNoExecutionAfterReadinessFailure(testCase, runner, response, mode
     assert.equal(response.evidence[key], undefined, `${key} must not be created before a successful readiness check`);
   }
   const files = fs.readdirSync(testCase.scratch);
-  assert.equal(files.some(file => /(?:raw\.txt|run\.log|report-writer\.log)$/.test(file)), false);
+  assert.equal(files.some(file => /(?:raw\.txt|run\.log|report-write\.log)$/.test(file)), false);
 }
 
 function assertReadinessRefusal(testCase, runner, response, model = runner === 'codex' ? 'fixture/codex-model' : 'fixture/opencode-model') {
@@ -638,7 +638,7 @@ try {
     const originalExec = fs.readFileSync(fixtureRunner);
     try {
     writeLedgerAwareCodexStub();
-    const ledgerScript = path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js');
+    const ledgerScript = path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-experience-load.js');
     const full = makeCase('codex full ledger delivery');
     const fullResponse = jsonResponse(cli([...argsFor(full), '--json'], full), 0, 'DONE');
     const manifestPath = fullResponse.evidence.ledgerManifest;
@@ -661,7 +661,7 @@ try {
     assert.ok(manifest.pages.length > 3, 'oversized multibyte record is split across several pages');
     assert.ok(manifest.pages.some(page => page.byteLength === manifest.pageBytes), 'an exact-limit page is complete');
     assert.ok(manifest.pages.at(-1).byteLength < manifest.pageBytes, 'the final short page is complete');
-    const ledger = require(path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js'));
+    const ledger = require(path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-experience-load.js'));
     const rebuilt = ledger.reconstruct(snapshot);
     assert.deepEqual(rebuilt.get('README.md'), fs.readFileSync(path.join(ledgerDir, 'README.md')));
     assert.deepEqual(rebuilt.get('E-0001-first.md'), fs.readFileSync(path.join(ledgerDir, 'E-0001-first.md')));
@@ -1443,7 +1443,7 @@ try {
       const retainedManifest = result.evidence.ledgerManifest;
       assert.ok(retainedManifest.includes(`${path.sep}retained${path.sep}`));
       const manifest = JSON.parse(fs.readFileSync(retainedManifest, 'utf8'));
-      const reconstructed = require(path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js'))
+      const reconstructed = require(path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-experience-load.js'))
         .reconstruct(path.dirname(retainedManifest));
       assert.deepEqual(reconstructed.get('E-0001-first.md'), fs.readFileSync(path.join(ledgerDir, 'E-0001-first.md')));
       const prompt = events(testCase)[1].args.at(-1);
@@ -1462,7 +1462,7 @@ try {
     const originalExec = fs.readFileSync(fixtureRunner);
     try {
       writeLedgerAwareCodexStub();
-      const ledgerScript = path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-ledger.js');
+      const ledgerScript = path.join(root, 'skills', 'workflow', 'harness-everything', 'scripts', 'dispatch-experience-load.js');
       const full = makeCase('codex real ledger delivery');
       managedRoot(full);
       const ledgerRun = { testTimeoutMs: 30000, outerTimeoutMs: 60000 };

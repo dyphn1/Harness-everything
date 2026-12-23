@@ -16,7 +16,7 @@ The kernel establishes the smallest sufficient workflow before mutation. Normali
 graph TD
   Start([User Prompt Received]) --> CheckSoftware{Software / Engineering Task?}
   CheckSoftware -->|No: Pure Chat / Translation / Web Search| BypassHarness["Bypass Harness Completely - Reply Directly"]
-  CheckSoftware -->|Yes: Code / Architecture / Project| ExecuteRouter["Run kernel-router.js OR reuse UserPromptSubmit hook output"]
+  CheckSoftware -->|Yes: Code / Architecture / Project| ExecuteRouter["Run prompt-route.js OR reuse UserPromptSubmit hook output"]
   ExecuteRouter --> TriageTier{Triage Tier}
   TriageTier -->|Tier 1: Trivial| Tier1Route["solo-direct: smallest sufficient tactic"]
   TriageTier -->|Tier 2: Standard| Tier2Route["solo-iterate: verify each increment"]
@@ -43,7 +43,7 @@ This diagram shows how the `harness-everything` skill is triggered and how it co
 
 ```mermaid
 graph LR
-  UserPrompt([User Input]) --> Router["harness-everything / kernel-router.js + tier-router.js"]
+  UserPrompt([User Input]) --> Router["harness-everything / prompt-route.js + tier-classify.js"]
 
   Router -->|Behavior change| Ch1["Bind TDD to the behavior-change step"]
   Router -->|Verification| Ch2["Bind change-verify to the verification step"]
@@ -65,20 +65,20 @@ graph LR
 
 ```mermaid
 graph TD
-  Input1["User: 'Add a new settings page'"] --> Router1["kernel-router.js executes"]
+  Input1["User: 'Add a new settings page'"] --> Router1["prompt-route.js executes"]
   Router1 --> Triage2["Triaged as Tier 2: Standard Task"]
   Triage2 --> Checkpoint1["Planning signals help decompose ordered requirements"]
   Checkpoint1 --> Eval1["Bind TDD to behavior change; change-verify to verification"]
   Eval1 --> Exec1["Load current-step binding, execute, and verify before claiming done"]
   Exec1 --> Done1([Feature delivered with objective evidence])
 
-  Input2["User: 'Refactor DB architecture across services'"] --> Router2["kernel-router.js executes"]
+  Input2["User: 'Refactor DB architecture across services'"] --> Router2["prompt-route.js executes"]
   Router2 --> Triage3["Triaged as Tier 3: Macro Task"]
   Triage3 --> Iso["Verify linked Git worktree isolation before source mutation"]
   Iso --> Exec2["team-run stage map + per-stage checks + cold verification"]
   Exec2 --> Done2([Staged delivery with per-stage evidence])
 
-  Input3["User: 'Just fix this typo'"] --> Router3["kernel-router.js executes"]
+  Input3["User: 'Just fix this typo'"] --> Router3["prompt-route.js executes"]
   Router3 --> Triage1["Triaged as Tier 1: Trivial Task"]
   Triage1 --> Exec3["solo-direct: smallest sufficient edit, then verify"]
   Exec3 --> Done3([Typo fixed, no ceremony added])

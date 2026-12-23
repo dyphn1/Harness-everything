@@ -17,9 +17,9 @@ flowchart TD
     ContractResult -- No --> Fix
     ContractResult -- Yes --> CheckScript
     
-    Diff --> CheckScript{8. Is verify-gate.js / Template Available?}
+    Diff --> CheckScript{8. Is project-verify.js / Template Available?}
     
-    CheckScript -- Yes --> RunScript[Run harness-everything/scripts/verify-gate.js / Fill verification-report.template.md]
+    CheckScript -- Yes --> RunScript[Run harness-everything/scripts/project-verify.js / Fill verification-report.template.md]
     CheckScript -- No --> DirectReport[Output Verification Report Inline in Response]
     
     RunScript --> ReportResult{All Verification Gates Passed?}

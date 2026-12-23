@@ -135,7 +135,7 @@ function usage() {
 }
 
 function routerContract() {
-  return require(coreScript('router-contract.js'));
+  return require(coreScript('route-plan-build.js'));
 }
 
 function coreScript(file) {
@@ -189,7 +189,7 @@ function consumer() {
 }
 
 function stageSpec() {
-  return require(coreScript('stage-spec.js'));
+  return require(coreScript('stage-validate.js'));
 }
 
 function stageBindingDisposition(context, args) {
@@ -338,7 +338,7 @@ function main() {
     if (!stageSpecResult.ok) {
       const artifact = selectedArtifact();
       const coreDir = artifact.layout === 'source' ? 'skills/workflow/harness-everything' : 'skills/harness-everything';
-      const example = `[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node ${coreDir}/scripts/verify-gate.js --json","passCondition":"exit 0"}]`;
+      const example = `[{"stageId":"stage-1","goal":"implement the change","task":"make the requested change","agent":"worker","dependsOn":[],"writeSet":[],"checkCommand":"node ${coreDir}/scripts/project-verify.js --json","passCondition":"exit 0"}]`;
       throw new Error(`invalid workflow-stages.json: ${stageSpecResult.errors.map(error => error.message).join('; ')}. Minimal valid stage example: ${example}`);
     }
     const run = consumer().prepareRun({

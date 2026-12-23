@@ -14,7 +14,7 @@ const HOOKS = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks/hooks.json'), 'u
 const ID = 'harness:pre:dispatch-remind';
 const ADAPTER = path.join(ROOT, 'hooks/scripts/dispatch-remind.js');
 const SKILL_DIR = path.join(ROOT, 'skills/workflow/harness-everything');
-const DISPATCH = path.join(SKILL_DIR, 'scripts/dispatch.js');
+const DISPATCH = path.join(SKILL_DIR, 'scripts/worker-dispatch.js');
 const REFERENCE = path.join(SKILL_DIR, 'references/agent-dispatch.md');
 const SECRET_PROMPT = 'SECRET-PROMPT-647';
 const WORKFLOW_ID = 'harness:pre:workflow-remind';
@@ -164,9 +164,9 @@ function assertSilent(result) {
 function assertAdvisesRunner(command, runner) {
   const text = contextOf(run(bash(command)));
   assert.ok(text.includes(`explain ${runner}`), `advice names explain ${runner}: ${text}`);
-  assert.ok(text.includes(DISPATCH), 'advice names the installed dispatch.js path');
+  assert.ok(text.includes(DISPATCH), 'advice names the installed worker-dispatch.js path');
   assert.ok(text.includes(REFERENCE), 'advice names the installed reference');
-  assert.ok(fs.existsSync(DISPATCH), 'the named dispatch.js exists on disk');
+  assert.ok(fs.existsSync(DISPATCH), 'the named worker-dispatch.js exists on disk');
   assert.ok(fs.existsSync(REFERENCE), 'the named reference exists on disk');
   assert.ok(!text.includes(SECRET_PROMPT), 'advice never echoes the launched prompt');
   assert.ok(text.length < 1024, 'advice stays bounded');
@@ -255,8 +255,8 @@ test('quoted executable paths route like the bare command and claude -p / --prin
   assertAdvisesClaude(`claude --print "${SECRET_PROMPT}"`);
 });
 
-test('already using dispatch.js is silent, with a positive control on the same run', () => {
-  assertSilent(run(bash(`node "/installed path/scripts/dispatch.js" --runner codex --packet packet.md`)));
+test('already using worker-dispatch.js is silent, with a positive control on the same run', () => {
+  assertSilent(run(bash(`node "/installed path/scripts/worker-dispatch.js" --runner codex --packet packet.md`)));
   assertSilent(run(bash(`node "${DISPATCH}" explain codex`)));
   assertSilent(run(bash(`node "${DISPATCH}" lint --runner codex --packet packet.md`)));
   assertAdvisesRunner(`codex exec "${SECRET_PROMPT}"`, 'codex');

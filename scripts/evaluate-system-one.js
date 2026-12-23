@@ -9,7 +9,7 @@ const { scoreAsync, provenance, readManifest, decisionPolicy } = require(skillPa
 const { CATALOGS, MULTI } = require(skillPath('harness-everything', 'scripts/system-one/catalogs'));
 const resident = require(skillPath('harness-everything', 'scripts/system-one/resident'));
 const { decide } = require(skillPath('harness-everything', 'scripts/system-one/contract'));
-const { run: route } = require(skillPath('harness-everything', 'scripts/tier-router'));
+const { run: route } = require(skillPath('harness-everything', 'scripts/tier-classify'));
 
 async function run(corpus, manifest) {
   validateCorpus(corpus);

@@ -6,11 +6,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/workflow/harness-everything/scripts/bootstrap.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/workflow/harness-everything/scripts/session-bootstrap.js\""
           }
         ],
         "description": "Bootstrap Harness Skills OS on session start",
-        "id": "harness:pre:bootstrap"
+        "id": "harness:pre:session-bootstrap"
       }
     ],
     "UserPromptSubmit": [
@@ -18,11 +18,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/workflow/harness-everything/scripts/kernel-router.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/workflow/harness-everything/scripts/prompt-route.js\""
           }
         ],
         "description": "Establish Harness routing invariants and an active workflow execution contract before host/domain skill selection",
-        "id": "harness:pre:kernel-router"
+        "id": "harness:pre:prompt-route"
       },
       {
         "hooks": [

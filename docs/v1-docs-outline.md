@@ -316,7 +316,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **`history.md` headings:**
 - From workspace templates to managed one-shot dispatch — [#1](https://github.com/dyphn1/Harness-everything/issues/1), [#26](https://github.com/dyphn1/Harness-everything/issues/26), [#43](https://github.com/dyphn1/Harness-everything/issues/43), [#466](https://github.com/dyphn1/Harness-everything/issues/466), [#468](https://github.com/dyphn1/Harness-everything/issues/468), [#497](https://github.com/dyphn1/Harness-everything/issues/497), [#610](https://github.com/dyphn1/Harness-everything/issues/610), [#647](https://github.com/dyphn1/Harness-everything/issues/647)
-- Write-set checks and report-writer hardening — [#464](https://github.com/dyphn1/Harness-everything/issues/464), [#470](https://github.com/dyphn1/Harness-everything/issues/470), [#542](https://github.com/dyphn1/Harness-everything/issues/542)
+- Write-set checks and report-write hardening — [#464](https://github.com/dyphn1/Harness-everything/issues/464), [#470](https://github.com/dyphn1/Harness-everything/issues/470), [#542](https://github.com/dyphn1/Harness-everything/issues/542)
 
 **Known gaps:**
 - V1 packets cover boundaries, target, references, and error lookup, but lack the whole picture and "why". The work board that supplies them belongs in V1, but its code currently lives under `v2/`.

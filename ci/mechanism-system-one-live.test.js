@@ -259,7 +259,7 @@ test('S1-L03 precedence keeps explicit choices and the structural floor, otherwi
 });
 
 test('S1-L04 workflow plan carries the fixed object and user output labels scores as reference confidence', () => {
-  const { run } = require(skillPath('harness-everything', 'scripts/tier-router'));
+  const { run } = require(skillPath('harness-everything', 'scripts/tier-classify'));
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'system-one-live-router-'));
   const env = process.env;
   const prior = { mode: env.HARNESS_SYSTEM_ONE_MODE, contract: env.HARNESS_ROUTER_CONTRACT_PATH };
@@ -298,7 +298,7 @@ test('S1-L04 workflow plan carries the fixed object and user output labels score
 });
 
 test('S1-L05 explicit off is byte-identical to the historical default and omits System One', () => {
-  const { run } = require(skillPath('harness-everything', 'scripts/tier-router'));
+  const { run } = require(skillPath('harness-everything', 'scripts/tier-classify'));
   const env = process.env;
   const prior = env.HARNESS_SYSTEM_ONE_MODE;
   const capture = mode => {

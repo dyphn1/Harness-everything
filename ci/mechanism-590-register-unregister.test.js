@@ -18,7 +18,7 @@ function releaseRoot() {
   for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin', 'evals']) {
     fs.cpSync(path.join(repoRoot, name), path.join(root, name), { recursive: true });
   }
-  for (const name of ['scripts/installer.js', 'scripts/handoff-file.js', 'AGENTS.md', 'package.json']) {
+  for (const name of ['scripts/installer.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.copyFileSync(path.join(repoRoot, name), path.join(root, name));
   }

@@ -26,8 +26,8 @@ The model owns tools, implementation technique, reasoning, and decomposition det
 ## Public routing path
 
 ```text
-kernel-router.js
-  ├─ delegates classification / knowledge-signal detection → tier-router.js
+prompt-route.js
+  ├─ delegates classification / knowledge-signal detection → tier-classify.js
   ├─ preserves tier + rationale + normalized knowledge signals
   ├─ emits required invariants + structured workflow plan
   ├─ treats keyword hits as step-composition signals, not document selectors
@@ -39,7 +39,7 @@ kernel-router.js
 Use:
 
 ```bash
-node harness-everything/scripts/kernel-router.js "<prompt>"
+node harness-everything/scripts/prompt-route.js "<prompt>"
 # or
 npx github:dyphn1/Harness-everything next "<prompt>"
 ```

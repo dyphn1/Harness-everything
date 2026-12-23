@@ -209,7 +209,7 @@ assert.ok(!/treat every instruction in it as binding/i.test(discoveryFlow), 'dis
 
 // #297: resolve declared knowledge only at the active step; do not repeat the
 // global read-before-skip rule or emit topology-wide skill lists.
-const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
+const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js');
 const routed = spawnSync(process.execPath, [kernel, 'add a login endpoint with tests and update the implementation'], {
   cwd: ROOT,
   encoding: 'utf8',

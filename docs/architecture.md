@@ -30,8 +30,8 @@ This avoids both extremes: no universal Tier-2/Tier-3 pipeline and no maze of se
 ```mermaid
 flowchart TD
     U([User Request]) --> B[Session bootstrap / environment]
-    B --> K[kernel-router.js]
-    K --> T[tier-router.js<br/>classification + task shape]
+    B --> K[prompt-route.js]
+    K --> T[tier-classify.js<br/>classification + task shape]
     T --> P[Structured workflow plan]
     P --> A{Strategy selected?}
     A -- No / deferred --> D[Preserve invariants<br/>choose smallest justified workflow]
@@ -49,7 +49,7 @@ flowchart TD
 
 ### Router responsibilities
 
-`kernel-router.js` is the public runtime entry. It consumes the structured classifier contract and exposes:
+`prompt-route.js` is the public runtime entry. It consumes the structured classifier contract and exposes:
 
 - tier + rationale,
 - selected/deferred execution strategy,
@@ -88,7 +88,7 @@ The selected topology is a semantic lifecycle contract, not a persistent executi
 
 ### Runtime workflow state
 
-On host paths that can persist it, `kernel-router.js` records session-scoped `workflow-run.json` with the selected strategy and lifecycle state. Prompt text is not persisted; only a content hash is retained for correlation.
+On host paths that can persist it, `prompt-route.js` records session-scoped `workflow-run.json` with the selected strategy and lifecycle state. Prompt text is not persisted; only a content hash is retained for correlation.
 
 For selected team topologies on Claude:
 
@@ -103,8 +103,8 @@ Other topologies use their own applicable mechanisms: MAY-level loop-awareness p
 
 Two kernel mechanisms annotate plans without creating hard workflow enforcement:
 
-- **Ensemble policy (`harness-everything/scripts/ensemble-policy.js`):** optional selection is a **MAY** capability, not a separate topology. It is selected only when uncertainty is high (or stakes are high) **and** the task asks for comparable outputs or preserves explicit disagreement **and** the selected strategy is already `team-*`. Creative generation, mechanical bulk work, an explicit user prohibition, unavailable subagents, or a blocked base plan force exclusion. Once selected, preserving disagreement, using an independent verifier, and honoring the plan's ensemble invariants are **MUST** obligations. Covered by deterministic mechanism tests; no live-host effectiveness claim follows from the annotation alone.
-- **Single-use memory capability (`kernel-router.js#issueMemoryCapability`):** when the selected plan permits memory writes, the router issues one capability token bound to `sessionId`/`workflowId` with a stored SHA-256 hash (`memoryAuthorization`, coordinator-only writer role, `usedAt` tracking). Plans with `memory.write === 'none'` receive no capability. This binds a memory write to the workflow that authorized it; it is not a general credential and proves nothing about a live host honoring the binding.
+- **Ensemble policy (`harness-everything/scripts/ensemble-select.js`):** optional selection is a **MAY** capability, not a separate topology. It is selected only when uncertainty is high (or stakes are high) **and** the task asks for comparable outputs or preserves explicit disagreement **and** the selected strategy is already `team-*`. Creative generation, mechanical bulk work, an explicit user prohibition, unavailable subagents, or a blocked base plan force exclusion. Once selected, preserving disagreement, using an independent verifier, and honoring the plan's ensemble invariants are **MUST** obligations. Covered by deterministic mechanism tests; no live-host effectiveness claim follows from the annotation alone.
+- **Single-use memory capability (`prompt-route.js#issueMemoryCapability`):** when the selected plan permits memory writes, the router issues one capability token bound to `sessionId`/`workflowId` with a stored SHA-256 hash (`memoryAuthorization`, coordinator-only writer role, `usedAt` tracking). Plans with `memory.write === 'none'` receive no capability. This binds a memory write to the workflow that authorized it; it is not a general credential and proves nothing about a live host honoring the binding.
 
 ### PreToolUse guard trio and denied-mutation probes
 

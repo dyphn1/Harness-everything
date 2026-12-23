@@ -16,7 +16,7 @@ const EXPORTER = path.join(ROOT, 'scripts/system-one-observations-export.js');
 const REVIEW = path.join(ROOT, 'scripts/system-one-observations-review.js');
 const { getWorkspaceKey } = require(path.join(ROOT, 'scripts/lib/workspace.js'));
 const { skillPath } = require('./lib/skill-paths');
-const ROUTER = skillPath('harness-everything', 'scripts/kernel-router.js');
+const ROUTER = skillPath('harness-everything', 'scripts/prompt-route.js');
 let failures = 0;
 function test(name, fn) {
   try { fn(); console.log(`  PASS ${name}`); } catch (error) { failures++; console.error(`  FAIL ${name}\n    ${error.stack.split('\n').slice(0, 3).join('\n    ')}`); }
@@ -720,7 +720,7 @@ test('Codex router hook returns its contract as JSON additionalContext', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/harness-everything/hooks/hooks.json'), 'utf8')).hooks;
   const commands = manifest.UserPromptSubmit.flatMap(g => g.hooks.map(h => h.command));
   assert(commands.some(c => c.includes('codex-prompt-route.js')), 'the Codex manifest wraps the router');
-  assert(!commands.some(c => c.includes('kernel-router.js')), 'plain router stdout never reaches a Codex model');
+  assert(!commands.some(c => /[\\/]prompt-route\.js/.test(c)), 'plain router stdout never reaches a Codex model');
   for (const script of ['hooks/scripts/codex-prompt-route.js', 'plugins/harness-everything/hooks/scripts/codex-prompt-route.js']) {
     const s = sandbox();
     const r = spawnSync('node', [path.join(ROOT, script)], { input: JSON.stringify({ session_id: 'cx', turn_id: 't1', hook_event_name: 'UserPromptSubmit', prompt: 'git status', cwd: s.repo }), env: s.env, encoding: 'utf8', timeout: 10000 });

@@ -37,7 +37,7 @@ test('S1-R02 explicit precedence, abstention and every failure leave fallback in
   assert.equal(selectTier({ ...input, prompt: '' }, env, scorer()).diagnostic.reason, 'invalid-request');
 });
 test('S1-R03 real CLI/kernel off parity and shadow failure repeated', () => {
-  const script = skillPath('harness-everything', 'scripts/kernel-router-core.js');
+  const script = skillPath('harness-everything', 'scripts/prompt-route-core.js');
   const run = mode => spawnSync(process.execPath, [script, 'deploy to production'], { cwd: root, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_MODE: mode, HARNESS_SYSTEM_ONE_CONFIG: '' } });
   const off = run('off'); assert.equal(off.status, 0);
   const baseline = run(''); assert.equal(off.stdout, baseline.stdout);
@@ -54,7 +54,7 @@ test('S1-R04 integrated accepted route preserves policy and explicit model choic
   try {
     process.env.HARNESS_SYSTEM_ONE_MODE = 'prefer'; console.log = () => {};
     provider.score = scorer('tier1');
-    const { run } = require(skillPath('harness-everything', 'scripts/tier-router'));
+    const { run } = require(skillPath('harness-everything', 'scripts/tier-classify'));
     const risky = run('deploy to production; save lesson to memory');
     assert.equal(risky.workflowPlan.actionGate.required, true);
     assert.notEqual(risky.workflowPlan.memory.write, 'none');
@@ -85,7 +85,7 @@ test('S1-R05 structural floor: a scorer can raise but never lower a deterministi
   const original = provider.score; const log = console.log; const mode = process.env.HARNESS_SYSTEM_ONE_MODE;
   try {
     console.log = () => {};
-    const { run } = require(skillPath('harness-everything', 'scripts/tier-router'));
+    const { run } = require(skillPath('harness-everything', 'scripts/tier-classify'));
     for (const prompt of ['audit every skill in the repository', 'Refactor the parser. Then update the tests and also the docs. Finally rerun CI.']) {
       process.env.HARNESS_SYSTEM_ONE_MODE = 'off';
       const lexical = run(prompt).workflowPlan;

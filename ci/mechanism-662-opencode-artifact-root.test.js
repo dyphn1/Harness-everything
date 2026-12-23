@@ -140,7 +140,7 @@ function writeRuntime(root, { kind, routerText = 'router-ok', routerSource, omit
   fs.copyFileSync(resolverSource, path.join(root, 'scripts', 'lib', 'skill-root.js'));
 
   if (!omitRouter) {
-    writeText(path.join(skillScripts, 'kernel-router.js'), routerSource || `process.stdout.write(${JSON.stringify(routerText)});\n`);
+    writeText(path.join(skillScripts, 'prompt-route.js'), routerSource || `process.stdout.write(${JSON.stringify(routerText)});\n`);
   }
   writeText(path.join(hooks, 'workflow-stop-gate.js'),
     `require('node:fs').writeFileSync(process.env.STOP_GATE_MARKER, 'loaded'); module.exports = { decide() {} };\n`);
@@ -299,7 +299,7 @@ try {
 
   if (process.platform !== 'win32') {
     const linkedRouter = flatFixture('linked-router-direct');
-    const linkedRouterFile = path.join(linkedRouter.artifactRoot, 'skills', 'harness-everything', 'scripts', 'kernel-router.js');
+    const linkedRouterFile = path.join(linkedRouter.artifactRoot, 'skills', 'harness-everything', 'scripts', 'prompt-route.js');
     const outsideDirectRouter = path.join(tempRoot, 'outside-linked-router.js');
     writeText(outsideDirectRouter, `process.stdout.write('router-outside');\n`);
     fs.unlinkSync(linkedRouterFile);
@@ -311,14 +311,14 @@ try {
       'direct router link should retain its specific boundary reason');
 
     const linked = flatFixture('linked-router-dependency', {
-      routerSource: `require('./kernel-router-core.js'); process.stdout.write('router-inline');\n`,
+      routerSource: `require('./prompt-route-core.js'); process.stdout.write('router-inline');\n`,
     });
     const skillScripts = path.join(linked.artifactRoot, 'skills', 'harness-everything', 'scripts');
     const outsideDir = path.join(tempRoot, 'outside-router-dependency');
-    const outsideRouter = path.join(outsideDir, 'kernel-router-core.js');
+    const outsideRouter = path.join(outsideDir, 'prompt-route-core.js');
     const outsideMarker = path.join(tempRoot, 'outside-router-executed');
     writeText(outsideRouter, `require('node:fs').writeFileSync(${JSON.stringify(outsideMarker)}, 'executed');\n`);
-    fs.symlinkSync(outsideRouter, path.join(skillScripts, 'kernel-router-core.js'));
+    fs.symlinkSync(outsideRouter, path.join(skillScripts, 'prompt-route-core.js'));
     const linkedResult = runProbe('linked-router-dependency', linked, { outsideDir });
     assert.doesNotMatch(linkedResult.routerText, /router-inline|router-outside/,
       'external transitive router links must degrade before router execution');
@@ -372,11 +372,11 @@ try {
       'link cycles should expose a specific reason');
 
     const internalLink = flatFixture('in-root-link-control', {
-      routerSource: `require('./kernel-router-core.js');\n`,
+      routerSource: `require('./prompt-route-core.js');\n`,
     });
     const internalScripts = path.join(internalLink.artifactRoot, 'skills', 'harness-everything', 'scripts');
     writeText(path.join(internalScripts, 'kernel-router-core-target.js'), `process.stdout.write('router-in-root-link');\n`);
-    fs.symlinkSync('kernel-router-core-target.js', path.join(internalScripts, 'kernel-router-core.js'));
+    fs.symlinkSync('kernel-router-core-target.js', path.join(internalScripts, 'prompt-route-core.js'));
     const internalLinkResult = runProbe('in-root-link-control', internalLink);
     assert.match(internalLinkResult.routerText, /router-in-root-link/, 'in-root links should remain usable');
   }

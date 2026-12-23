@@ -14,7 +14,7 @@ const ROOT=path.resolve(__dirname,'..');let failed=0;
 function check(c,m){if(c)console.log('  PASS '+m);else{console.error('  FAIL '+m);failed++;}}
 function read(p){return fs.readFileSync(path.join(ROOT,p),'utf8');}
 console.log('=== Semantic Contract-Strength Routing Contract ===');
-const kernel=path.join(ROOT,'skills/workflow/harness-everything/scripts/kernel-router.js');
+const kernel=path.join(ROOT,'skills/workflow/harness-everything/scripts/prompt-route.js');
 function runKernel(prompt, {systemOneMode='off'}={}){
  return spawnSync(process.execPath,[kernel,prompt],{cwd:ROOT,encoding:'utf8',systemOneMode});
 }
@@ -42,7 +42,7 @@ check(plan.requiredInvariants?.includes('objective-verification'),'iterative wor
 check(!tier2.stdout.includes('MUST stop micro-retrying after 3 same-signature failures'),'emitted prompt omits the Rule-of-3 invariant text');
 check(!tier2.stdout.includes('Rule-of-3 zoom-out'),'emitted prompt omits the forced-reflection boundary');
 check(tier2.stdout.includes('explicit user/host permission boundaries'),'emitted prompt retains the permission boundary');
-const kernelSource=read('skills/workflow/harness-everything/scripts/kernel-router.js');
+const kernelSource=read('skills/workflow/harness-everything/scripts/prompt-route.js');
 check(/hardBoundaries:\s*\['user-host-permission'\]/.test(kernelSource),'machine-readable hardBoundaries retain only the permission boundary');
 check(tier2.stdout.includes('loop-awareness:'),'iterative work exposes loop-awareness instead of a hard budget');
 check(tier2.stdout.includes('ACTIVE-STEP KNOWLEDGE BINDINGS (MUST)'),'active-step binding resolution is explicitly mandatory');

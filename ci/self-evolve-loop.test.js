@@ -43,7 +43,7 @@ for (const args of [
 }
 
 const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
-const { buildRouterContract } = require(skillPath('harness-everything', 'scripts/router-contract.js'));
+const { buildRouterContract } = require(skillPath('harness-everything', 'scripts/route-plan-build.js'));
 const { prepareRun } = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 const {
   evaluateCandidate,
@@ -206,7 +206,7 @@ try {
   check(accepted.state === 'accepted' && accepted.evaluation.replayable === true, 'objective fail->pass evidence can accept a candidate for governed memory promotion');
   check(accepted.evaluation.improvementClaim === false, 'accepted memory eligibility still does not claim behavioral improvement');
 
-  const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
+  const kernel = skillPath('harness-everything', 'scripts/prompt-route.js');
   const persistMemoryScript = skillPath('self-evolve', 'scripts/persist-memory.js');
   const promotionSession = 'lesson-promotion-session';
   const routed = spawnSync(process.execPath, [kernel], {

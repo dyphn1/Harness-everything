@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
-const CLI = path.join(ROOT, 'scripts', 'report-writer.js');
+const CLI = path.join(ROOT, 'scripts', 'report-write.js');
 // Existing Codex acceptance example in ci/mechanism-397-host-acceptance.test.js.
 const CODEX_LABEL = { v: 1, validity: 'actionable', tier: 'tier2', intents: ['fix'], workflow: 'solo-iterate', skills: [] };
 const labelLine = value => `<!-- harness-label ${JSON.stringify(value)} -->`;
@@ -34,7 +34,7 @@ function assertOk(result) {
 
 function assertRejected(result, message) {
   assert.notEqual(result.status, 0, result.stdout);
-  assert.match(result.stderr, /report-writer:/);
+  assert.match(result.stderr, /report-write:/);
   if (message) assert.match(result.stderr, message);
 }
 

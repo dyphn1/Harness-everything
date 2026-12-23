@@ -16,7 +16,7 @@ function exists(relative) {
 }
 
 test('package entry points target canonical source skill paths', () => {
-  assert.equal(packageJson.main, `${core}/scripts/bootstrap.js`);
+  assert.equal(packageJson.main, `${core}/scripts/session-bootstrap.js`);
   for (const scriptName of ['test', 'self-regression', 'tdd:quality', 'system-one:install']) {
     const match = packageJson.scripts[scriptName].match(/\bnode\s+([^\s]+)/);
     assert.ok(match, `${scriptName} declares a node entry point`);
@@ -43,7 +43,7 @@ test('registered Claude source hook commands resolve from the source root', () =
   for (const command of commands) {
     assert.ok(exists(command), `hook target exists: ${command}`);
   }
-  assert.ok(commands.includes(`${core}/scripts/kernel-router.js`));
+  assert.ok(commands.includes(`${core}/scripts/prompt-route.js`));
 });
 
 test('source CLI routes through the moved Core router', () => {
@@ -65,7 +65,7 @@ test('CLI reports a missing moved router without consulting stale package copies
     fs.copyFileSync(path.join(root, 'bin/cli.js'), path.join(bin, 'cli.js'));
     const result = spawnSync(process.execPath, [path.join(bin, 'cli.js'), 'next', 'fix a bug'], { encoding: 'utf8' });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /Harness kernel router not found at skills\/workflow\/harness-everything\/scripts\/kernel-router\.js/);
+    assert.match(result.stderr, /Harness kernel router not found at skills\/workflow\/harness-everything\/scripts\/prompt-route\.js/);
   } finally {
     fs.rmSync(fixture, { recursive: true, force: true });
   }

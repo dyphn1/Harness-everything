@@ -24,7 +24,7 @@ process.env.USERPROFILE = fakeHome;
 delete process.env.CLAUDE_PLUGIN_ROOT;
 delete process.env.PLUGIN_ROOT;
 
-const kernel = skillPath('harness-everything', 'scripts/kernel-router.js');
+const kernel = skillPath('harness-everything', 'scripts/prompt-route.js');
 const controller = path.join(ROOT, 'hooks/scripts/workflow-control.js');
 const codexPromptAdapter = path.join(ROOT, 'hooks/scripts/codex-prompt-route.js');
 const sourceRegistryFile = path.join(ROOT, 'hooks/scripts/lib/step-types.json');
@@ -74,8 +74,8 @@ function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
 function routeSession(sessionId, prompt = FIX_PROMPT, workspace = ROOT, runtimeRoot = ROOT) {
   const payload = { session_id: sessionId, cwd: workspace, prompt };
   const routerPath = runtimeRoot === ROOT
-    ? skillPath('harness-everything', 'scripts/kernel-router.js')
-    : path.join(runtimeRoot, 'skills/harness-everything/scripts/kernel-router.js');
+    ? skillPath('harness-everything', 'scripts/prompt-route.js')
+    : path.join(runtimeRoot, 'skills/harness-everything/scripts/prompt-route.js');
   const routed = run(routerPath, [], workspace, payload);
   const sessionDir = getSessionDir(workspace, sessionId, payload);
   return {
@@ -166,7 +166,7 @@ function createRuntimeFixture(name) {
     root,
     workspace,
     registryFile: path.join(root, 'hooks/scripts/lib/step-types.json'),
-    kernel: path.join(root, 'skills/harness-everything/scripts/kernel-router.js'),
+    kernel: path.join(root, 'skills/harness-everything/scripts/prompt-route.js'),
     controller: path.join(root, 'hooks/scripts/workflow-control.js'),
     stopGate: path.join(root, 'hooks/scripts/workflow-stop-gate.js'),
     codexAdapter: path.join(root, 'hooks/scripts/codex-prompt-route.js'),

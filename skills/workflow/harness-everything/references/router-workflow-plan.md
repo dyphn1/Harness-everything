@@ -38,14 +38,14 @@ flowchart TD
     DU --> F
     D --> F
     F --> G[Orthogonal actionGate / memory / verification modifiers]
-    G --> K[kernel-router consumes structured plan]
+    G --> K[prompt-route consumes structured plan]
 ```
 
 `unclassified` is not a synonym for Tier 1 or `solo-direct`. Missing classification evidence leaves strategy selection deferred, while independent risk signals such as `actionGate` are still evaluated.
 
 ## Structured transport
 
-`tier-router.js` keeps human-readable output for compatibility and writes the machine-readable contract to a per-invocation side-channel path supplied by `kernel-router.js`. The kernel validates and consumes that contract; it does not scrape tier or strategy from text.
+`tier-classify.js` keeps human-readable output for compatibility and writes the machine-readable contract to a per-invocation side-channel path supplied by `prompt-route.js`. The kernel validates and consumes that contract; it does not scrape tier or strategy from text.
 
 If the structured contract is missing or invalid, the kernel emits a degraded/unclassified contract rather than silently choosing Tier 1/direct execution.
 

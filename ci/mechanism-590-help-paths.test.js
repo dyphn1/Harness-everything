@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { buildRouterContract } = require('../skills/workflow/harness-everything/scripts/router-contract');
+const { buildRouterContract } = require('../skills/workflow/harness-everything/scripts/route-plan-build');
 
 const ROOT = path.resolve(__dirname, '..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-help-'));

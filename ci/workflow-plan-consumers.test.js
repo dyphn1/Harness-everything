@@ -15,7 +15,7 @@ fs.mkdirSync(workspace, { recursive: true });
 fs.mkdirSync(path.join(workspace, '.git'), { recursive: true });
 process.env.HARNESS_STATE_HOME = stateHome;
 
-const { buildRouterContract } = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'router-contract.js'));
+const { buildRouterContract } = require(path.join(ROOT, 'skills/workflow/harness-everything', 'scripts', 'route-plan-build.js'));
 const {
   derivePlanId,
   getWorkspaceStateRoot,

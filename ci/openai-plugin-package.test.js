@@ -121,7 +121,7 @@ try {
     // Isolated copy of the staging inputs plus the two staging scripts.
     const source = path.join(linkFixture, 'source');
     const STAGE_INPUTS = [
-      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-file.js', 'scripts/installer.js',
+      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/installer.js',
       'scripts/stage-host-plugin.js', 'scripts/sync-openai-plugin.js', 'contract-integrity',
       '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', 'plugins/harness-everything',
     ];
@@ -309,7 +309,7 @@ assert.match(hookText, /workflow-stop-gate\.js/, 'plugin hooks must package work
 assert.doesNotMatch(hookText, /rule-of-3(?:-tracker)?\.js|reset-circuit-breaker\.js/,
   'OpenAI package must not register retired breaker entry points');
 
-const kernel = path.join(PLUGIN, 'skills', 'harness-everything', 'scripts', 'kernel-router.js');
+const kernel = path.join(PLUGIN, 'skills', 'harness-everything', 'scripts', 'prompt-route.js');
 function route(prompt) {
   return spawnSync(process.execPath, [kernel], {
     input: JSON.stringify({ prompt }),

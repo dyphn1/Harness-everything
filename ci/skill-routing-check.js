@@ -16,7 +16,7 @@ const { getSkillInventory } = require('../scripts/lib/skills');
 
 const rootArg = process.argv.indexOf('--root');
 const ROOT = rootArg === -1 ? path.resolve(__dirname, '..') : path.resolve(process.argv[rootArg + 1]);
-const ROUTER = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'tier-router.js');
+const ROUTER = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'tier-classify.js');
 const EVALS = path.join(ROOT, 'evals');
 
 const NESTED_ROUTING = new Map([

@@ -42,7 +42,7 @@ const DISTRIBUTIONS = Object.freeze({
     root: REPO_ROOT,
     controller: path.join(REPO_ROOT, 'hooks', 'scripts', 'workflow-control.js'),
     stopGate: path.join(REPO_ROOT, 'hooks', 'scripts', 'workflow-stop-gate.js'),
-    kernel: skillPath('harness-everything', 'scripts', 'kernel-router.js', { root: REPO_ROOT }),
+    kernel: skillPath('harness-everything', 'scripts', 'prompt-route.js', { root: REPO_ROOT }),
     genericStopGate: path.join(REPO_ROOT, 'hooks', 'scripts', 'verification-remind.js'),
     stateHook: path.join(REPO_ROOT, 'hooks', 'scripts', 'session-state-save.js'),
     docCheck: skillPath('to-spec', 'scripts', 'doc-check.js', { root: REPO_ROOT })
@@ -51,7 +51,7 @@ const DISTRIBUTIONS = Object.freeze({
     root: path.join(REPO_ROOT, 'plugins', 'harness-everything'),
     controller: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'workflow-control.js'),
     stopGate: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'workflow-stop-gate.js'),
-    kernel: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'kernel-router.js'),
+    kernel: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'prompt-route.js'),
     genericStopGate: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'verification-remind.js'),
     stateHook: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'session-state-save.js'),
     docCheck: path.join(REPO_ROOT, 'plugins', 'harness-everything', 'skills', 'to-spec', 'scripts', 'doc-check.js')

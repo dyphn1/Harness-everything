@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const stageSpec = require('../skills/workflow/harness-everything/scripts/stage-spec');
+const stageSpec = require('../skills/workflow/harness-everything/scripts/stage-validate');
 
 const ROOT = path.resolve(__dirname, '..');
 const CORE = path.join(ROOT, 'skills/workflow/harness-everything');
@@ -32,7 +32,7 @@ check('derivation preserves supplied fields and records provider provenance', ()
   assert.equal(result.stages[0].checkCommand, 'manual-check');
   assert.equal(result.stages[1].stageId, 'stage-2');
   assert.deepStrictEqual(result.stages[1].dependsOn, ['given']);
-  assert(result.derived.some(item => item.stageId === 'stage-2' && item.field === 'stageId' && item.source === 'stage-spec.js'));
+  assert(result.derived.some(item => item.stageId === 'stage-2' && item.field === 'stageId' && item.source === 'stage-validate.js'));
 });
 
 check('manifest validation rejects duplicate, unknown, wrong-owner, wrong-version and unsafe entries', () => {
@@ -150,7 +150,7 @@ check('provider discovery does not execute provider code and Core-alone copy loa
   try {
     const copied = path.join(temp, 'harness-everything');
     fs.cpSync(CORE, copied, { recursive: true });
-    const coreSpec = require(path.join(copied, 'scripts/stage-spec.js'));
+    const coreSpec = require(path.join(copied, 'scripts/stage-validate.js'));
     assert.equal(coreSpec.validateProviderManifest().ok, true);
     assert.equal(coreSpec.deriveStageDefaults([{ goal: 'g', task: 't', passCondition: 'p', agent: 'worker' }], {
       strategy: 'team-staged', parallelism: { allowed: false }, verification: { independent: false }, suggestedSkills: ['x'],
@@ -171,13 +171,13 @@ check('provider discovery does not execute provider code and Core-alone copy loa
     const malformedCopy = path.join(temp, 'malformed-core');
     fs.cpSync(CORE, malformedCopy, { recursive: true });
     fs.writeFileSync(path.join(malformedCopy, 'scripts/providers/check-packet-write-set.js'), "module.exports = { compare: () => ({ status: 'match' }) };\n");
-    const malformedSpec = require(path.join(malformedCopy, 'scripts/stage-spec.js'));
+    const malformedSpec = require(path.join(malformedCopy, 'scripts/stage-validate.js'));
     assert.equal(malformedSpec.compareWriteSet({ cwd: malformedCopy, base: 'missing', allow: ['x'] }).status, 'error');
 
     const errorCopy = path.join(temp, 'error-core');
     fs.cpSync(CORE, errorCopy, { recursive: true });
     fs.writeFileSync(path.join(errorCopy, 'scripts/providers/check-packet-write-set.js'), "module.exports = { compare() { throw new Error('provider exploded'); } };\n");
-    const errorSpec = require(path.join(errorCopy, 'scripts/stage-spec.js'));
+    const errorSpec = require(path.join(errorCopy, 'scripts/stage-validate.js'));
     assert.equal(errorSpec.compareWriteSet({ cwd: errorCopy, base: 'missing', allow: ['x'] }).status, 'error');
     assert.match(errorSpec.compareWriteSet({ cwd: errorCopy, base: 'missing', allow: ['x'] }).error, /provider exploded/);
 
@@ -185,7 +185,7 @@ check('provider discovery does not execute provider code and Core-alone copy loa
     fs.cpSync(CORE, sentinelCopy, { recursive: true });
     const sentinel = path.join(temp, 'provider-invoked');
     fs.writeFileSync(path.join(sentinelCopy, 'scripts/providers/stage-defaults.js'), `require('node:fs').writeFileSync(${JSON.stringify(sentinel)}, 'called'); module.exports = { deriveDefaults() { return {}; } };\n`);
-    const sentinelSpec = require(path.join(sentinelCopy, 'scripts/stage-spec.js'));
+    const sentinelSpec = require(path.join(sentinelCopy, 'scripts/stage-validate.js'));
     assert.equal(sentinelSpec.validateProviderManifest().ok, true);
     assert.equal(fs.existsSync(sentinel), false, 'manifest discovery only inspects registered paths');
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }

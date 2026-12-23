@@ -9,9 +9,9 @@ const {
   buildSnapshot,
   reconstruct,
   verifySnapshot
-} = require('../skills/workflow/harness-everything/scripts/dispatch-ledger.js');
+} = require('../skills/workflow/harness-everything/scripts/dispatch-experience-load.js');
 
-const modulePath = path.resolve(__dirname, '../skills/workflow/harness-everything/scripts/dispatch-ledger.js');
+const modulePath = path.resolve(__dirname, '../skills/workflow/harness-everything/scripts/dispatch-experience-load.js');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-ledger-test-'));
 
 function writeLedger(dir, files) {
@@ -173,7 +173,7 @@ try {
     fs.readFileSync = originalReadFileSync;
   }
 
-  process.stdout.write(`dispatch-ledger mechanism: ${manifest.files.length} small files, ${largeManifest.pages.length} large pages verified\n`);
+  process.stdout.write(`dispatch-experience-load mechanism: ${manifest.files.length} small files, ${largeManifest.pages.length} large pages verified\n`);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

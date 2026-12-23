@@ -24,7 +24,7 @@ flowchart TD
 
 | Stage | What the author does (Level 2) | Condition to proceed |
 | --- | --- | --- |
-| Author | Fill every template field verbatim where required: runner/model/effort, worktree + input SHA, scope anchor verbatim with source, write-set, gate (dependsOn), verification commands, error-ledger instruction, report path + report-writer invocation, terminal STATUS rule. | All fields filled or `N/A: <reason>` |
+| Author | Fill every template field verbatim where required: runner/model/effort, worktree + input SHA, scope anchor verbatim with source, write-set, gate (dependsOn), verification commands, error-ledger instruction, report path + report-write invocation, terminal STATUS rule. | All fields filled or `N/A: <reason>` |
 | Issue | Hand over the self-contained packet; no out-of-band values in chat or separate files. | Packet carries its own authoritative values |
 | Execute (worker) | Run the packet's own gate invocation and verification commands in its own worktree at the pinned input SHA. | Exact SHA, report path, gate command in the packet |
 | Accept (gate) | Confirm exact input SHA, exact report path and exact gate command reached the worker; walkthroughs: one stale shared default and one complete packet through the template. | No conflicting shared-gates SHA; no inherited output path from another packet |

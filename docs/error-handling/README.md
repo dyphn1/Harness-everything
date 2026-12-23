@@ -35,7 +35,7 @@ Read only the details required for the current Action/block:
 - [Treat report writer and `-o` script contract](./details/e0002-report-writer.md): runnable commands, validation, return codes, negative cases and host-boundary handling.
 - [Existing E-0002 ledger](../../.agents/harness-everything/errors/E-0002-report-missing-terminal-status.md) and [ROUTE-001](../adr/ROUTE-001-error-lesson-delivery.md): existing evidence and delivery background, not duplicated as another store.
 
-W1 runs locally through `scripts/report-writer.js`. Hook/Skill disclosure ([#394](https://github.com/dyphn1/Harness-everything/issues/394)) and future node/registry expansion remain proposals. A successful CLI check confirms report structure. Use task evidence to assess the underlying result.
+W1 runs locally through `scripts/report-write.js`. Hook/Skill disclosure ([#394](https://github.com/dyphn1/Harness-everything/issues/394)) and future node/registry expansion remain proposals. A successful CLI check confirms report structure. Use task evidence to assess the underlying result.
 
 ## Decision — Error occurrence and recurrence boundary
 

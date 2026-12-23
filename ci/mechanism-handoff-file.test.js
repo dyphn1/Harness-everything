@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const SCRIPT = path.join(__dirname, '..', 'scripts', 'handoff-file.js');
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'handoff-write.js');
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-handoff-'));
 
 function run(args) {

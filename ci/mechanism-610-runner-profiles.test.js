@@ -10,7 +10,7 @@ const { skillPath, skillDirOf } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const SKILL_SCRIPTS = skillPath('harness-everything', 'scripts');
-const DISPATCH = path.join(SKILL_SCRIPTS, 'dispatch.js');
+const DISPATCH = path.join(SKILL_SCRIPTS, 'worker-dispatch.js');
 const PROFILES_PATH = path.join(SKILL_SCRIPTS, 'runner-profiles.json');
 const FIXTURE_DIR = path.join(__dirname, 'fixtures', '610-runner-profiles');
 const P443R5_FIXTURE = path.join(FIXTURE_DIR, 'P443R5.md');
@@ -131,7 +131,7 @@ test('Row 3: lint detects ABSOLUTE_PATH for agy packets (POSIX and Windows) with
     fs.writeFileSync(absPacket, [
       '# Packet agy abs',
       '',
-      'Edit /Users/x/project/scripts/dispatch.js and save output.',
+      'Edit /Users/x/project/scripts/worker-dispatch.js and save output.',
       '',
     ].join('\n'));
     const res = runNode(DISPATCH, ['lint', '--runner', 'agy', '--packet', absPacket, '--json']);
@@ -148,7 +148,7 @@ test('Row 3: lint detects ABSOLUTE_PATH for agy packets (POSIX and Windows) with
     const cleanAgyPacket = path.join(tmp, 'agy-clean.md');
     fs.writeFileSync(cleanAgyPacket, [
       '# Clean agy packet',
-      'See https://example.com/Users/x/doc and edit scripts/dispatch.js.',
+      'See https://example.com/Users/x/doc and edit scripts/worker-dispatch.js.',
       'No git/gh write commands, no network.',
       '',
     ].join('\n'));
@@ -223,7 +223,7 @@ test('Lint covers PROTECTED_WRITE, NETWORK_REQUIRED, multi-finding reporting, an
       '',
       '## Write-set',
       '- `.agents/harness-everything/errors/E-0099.md`',
-      '- `scripts/dispatch.js`',
+      '- `scripts/worker-dispatch.js`',
       '',
       '## Verification',
       '- `npm run verify:all -- --fast`',
@@ -270,7 +270,7 @@ test('Row 6: mutating runner-profiles.json (agy settings) changes --dry-run argv
   try {
     const scriptsCopy = path.join(tmp, 'scripts');
     fs.cpSync(SKILL_SCRIPTS, scriptsCopy, { recursive: true });
-    const dispatchCopy = path.join(scriptsCopy, 'dispatch.js');
+    const dispatchCopy = path.join(scriptsCopy, 'worker-dispatch.js');
     const profilesCopy = path.join(scriptsCopy, 'runner-profiles.json');
     fs.copyFileSync(DISPATCH, dispatchCopy);
     const profiles = JSON.parse(fs.readFileSync(PROFILES_PATH, 'utf8'));
@@ -310,7 +310,7 @@ test('installed skill copy explains, lints, and completes dispatch through its b
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const skill = path.join(dir, 'harness-everything');
   fs.cpSync(skillDirOf('harness-everything'), skill, { recursive: true });
-  const dispatch = path.join(skill, 'scripts', 'dispatch.js');
+  const dispatch = path.join(skill, 'scripts', 'worker-dispatch.js');
 
   for (const runner of ['codex', 'agy', 'opencode']) {
     const explained = runNode(dispatch, ['explain', runner, '--json'], { cwd: dir });
@@ -351,6 +351,6 @@ test('installed skill copy explains, lints, and completes dispatch through its b
   ], { cwd: dir, env });
   assert.equal(dispatched.status, 0, dispatched.stderr || dispatched.stdout);
   assert.match(fs.readFileSync(report, 'utf8'), /STATUS: DONE/);
-  const checked = runNode(path.join(skill, 'scripts', 'report-writer.js'), ['check', '--file', report], { cwd: dir });
+  const checked = runNode(path.join(skill, 'scripts', 'report-write.js'), ['check', '--file', report], { cwd: dir });
   assert.equal(checked.status, 0, checked.stderr || checked.stdout);
 });

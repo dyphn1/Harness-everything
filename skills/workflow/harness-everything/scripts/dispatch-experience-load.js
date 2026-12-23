@@ -266,7 +266,7 @@ async function main(argv) {
     process.stdout.write(`Verified ${result.pageCount} pages across ${result.fileCount} files\n`);
     return;
   }
-  process.stderr.write('Usage: node dispatch-ledger.js page <snapshotDir> <pageId> | verify <snapshotDir>\n');
+  process.stderr.write('Usage: node dispatch-experience-load.js page <snapshotDir> <pageId> | verify <snapshotDir>\n');
   process.exitCode = 2;
 }
 

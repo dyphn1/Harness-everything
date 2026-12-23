@@ -37,7 +37,7 @@ This diagram illustrates how `to-spec` is reached through user requests and how 
 
 ```mermaid
 graph LR
-  Router["harness-everything / tier-router.js"] -->|Keyword: spec / PRD / cli reference / schema doc / dev doc| Suggest["Suggests to-spec/SKILL.md - advisory only, still explicit-invoke"]
+  Router["harness-everything / tier-classify.js"] -->|Keyword: spec / PRD / cli reference / schema doc / dev doc| Suggest["Suggests to-spec/SKILL.md - advisory only, still explicit-invoke"]
   Suggest --> TS["to-spec / SKILL.md"]
   TS -->|Step 0, mandatory| Gate["check-project-docs.js check - scans repo-local manifest.json homes only"]
   Gate -->|Exit 1, first run only| Init["check-project-docs.js init writes projectDocs into manifest.json"]

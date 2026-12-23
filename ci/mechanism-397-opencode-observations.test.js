@@ -255,7 +255,7 @@ function writeSourceRuntimeFixture(f, plugin, { routerSource, routerMarker }) {
   fs.copyFileSync(path.join(ROOT, 'scripts/lib/skill-root.js'), resolver);
   const scripts = path.join(f.dir, 'skills/workflow/harness-everything/scripts');
   fs.mkdirSync(scripts, { recursive: true });
-  fs.writeFileSync(path.join(scripts, 'kernel-router.js'), routerSource(routerMarker));
+  fs.writeFileSync(path.join(scripts, 'prompt-route.js'), routerSource(routerMarker));
   for (const file of [
     'hooks/scripts/workflow-stop-gate.js',
     'hooks/scripts/lib/observations.js',
@@ -292,7 +292,7 @@ test('inject: the documented OpenCode hooks deliver the kernel router output and
     assert.match(injected, /=> WORKFLOW STRATEGY: deferred/);
     assert.match(injected, /Use JSON null for workflow when the strategy is deferred/);
 
-    const expectedRun = spawnSync(process.execPath, [path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js')], {
+    const expectedRun = spawnSync(process.execPath, [path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js')], {
       cwd: f.workspace,
       env: { ...process.env, HARNESS_STATE_HOME: path.join(f.dir, 'expected-state') },
       input: JSON.stringify({ host: 'opencode', session_id: 'expected-session', cwd: f.workspace, prompt: prompt.prompt.text }),
@@ -301,7 +301,7 @@ test('inject: the documented OpenCode hooks deliver the kernel router output and
     assert.equal(expectedRun.status, 0, expectedRun.stderr);
     const exactLabelLine = expectedRun.stdout.split(/\r?\n/).find(line => line.includes('<!-- harness-label '))?.trim();
     assert.ok(exactLabelLine, 'the canonical kernel router prints its label contract');
-    assert.ok(injected.includes(exactLabelLine), 'the model receives the exact kernel-router label template');
+    assert.ok(injected.includes(exactLabelLine), 'the model receives the exact prompt-route label template');
   } finally {
     if (dispose) await dispose();
     f.restore();

@@ -121,14 +121,14 @@ const MUTATIONS = {
     )],
   },
   'verify-contract-precedence': {
-    target: sourceSkillTarget('harness-everything', 'scripts', 'verify-gate.js'),
+    target: sourceSkillTarget('harness-everything', 'scripts', 'project-verify.js'),
     replacements: [replacement(
       '  finalize(contract ? contractPlan(contract) : discoveredPlan());',
       '  finalize(discoveredPlan()); // mutation: ignore the authoritative project contract'
     )],
   },
   'knowledge-signal-matcher': {
-    target: sourceSkillTarget('harness-everything', 'scripts', 'tier-router.js'),
+    target: sourceSkillTarget('harness-everything', 'scripts', 'tier-classify.js'),
     replacements: [replacement(
       "    if (matched && typeof group.id === 'string') {",
       "    if (matched && typeof group.id === 'string' && group.id !== 'tdd-test') { // mutation: remove the tdd-test matcher"

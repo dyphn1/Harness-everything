@@ -39,18 +39,18 @@ try {
   if (!onlyRow || onlyRow === '1') {
     const skill = path.join(temp, 'positive', 'harness-everything');
     copySkill(skill);
-    const router = path.join(skill, 'scripts', 'kernel-router.js');
+    const router = path.join(skill, 'scripts', 'prompt-route.js');
     const result = runNode(router, ['fix a bug'], temp);
     assert.equal(result.status, 0, `row 1: ${result.stdout}\n${result.stderr}`);
     assert.match(result.stdout, /RECOMMENDED TIER|ROUTER WORKFLOW PLAN/);
-    console.log('PASS row 1: standalone kernel-router exits 0');
+    console.log('PASS row 1: standalone prompt-route exits 0');
   }
 
   // Rows 2 and 3: the bundled contract works, and its documented absence degrades cleanly.
   if (!onlyRow || onlyRow === '2' || onlyRow === '3') {
     const skill = path.join(temp, 'verify', 'harness-everything');
     copySkill(skill);
-    const gate = path.join(skill, 'scripts', 'verify-gate.js');
+    const gate = path.join(skill, 'scripts', 'project-verify.js');
     let result;
     let report;
     if (!onlyRow || onlyRow === '2') {
@@ -58,7 +58,7 @@ try {
       report = parseReport(result, 'row 2');
       assert.equal(result.status, 0, `row 2: ${result.stderr}`);
       assert.equal(report.status, 'UNCHECKED_NO_CHECKS', `row 2: ${JSON.stringify(report)}`);
-      console.log('PASS row 2: standalone verify-gate emits valid JSON with bundled contract');
+      console.log('PASS row 2: standalone project-verify emits valid JSON with bundled contract');
     }
 
     if (!onlyRow || onlyRow === '3') {
@@ -123,7 +123,7 @@ try {
       }
       // Exercise the pre-bundle relative fallback in the plugin-layout legs.
       if (flat) fs.rmSync(path.join(skill, 'scripts', 'lib', 'verification-contract.js'), { force: true });
-      const result = runNode(path.join(skill, 'scripts', 'verify-gate.js'), ['--json'], checkout);
+      const result = runNode(path.join(skill, 'scripts', 'project-verify.js'), ['--json'], checkout);
       const report = parseReport(result, `row 4 ${name}`);
       assert.equal(result.status, 0, `row 4 ${name}: ${result.stderr}`);
       assert.equal(report.status, 'PASSED', `row 4 ${name}: ${JSON.stringify(report)}`);
@@ -142,7 +142,7 @@ try {
     const result = prepareHandoffInput('Read task.md', path.dirname(file));
     assert.equal(result.handoffFiles, 1);
     assert.match(result.input, /title=copied summary=works alone/);
-    console.log('PASS row 5: standalone handoff-input uses bundled handoff-file');
+    console.log('PASS row 5: standalone handoff-input uses bundled handoff-write');
   }
 
   // Row 6: a changed generated helper is rejected by the same parity predicate used by consistency.
@@ -158,7 +158,7 @@ try {
     const consistencyScript = path.join(ROOT, 'ci', 'consistency-check.js');
     const guards = [
       { file: path.join(SKILL, 'scripts', 'lib', 'verification-contract.js'), name: 'harness-everything: bundled verification contract matches canonical source' },
-      { file: path.join(SKILL, 'scripts', 'handoff-file.js'), name: 'harness-everything: bundled handoff-file reader matches canonical source' },
+      { file: path.join(SKILL, 'scripts', 'handoff-write.js'), name: 'harness-everything: bundled handoff-write reader matches canonical source' },
     ];
     const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const clean = () => {

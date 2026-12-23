@@ -26,7 +26,7 @@ const TRACKED = [
 const GENERATED_SAMPLES = [
   'skills/tdd/SKILL.md',
   'skills/to-spec/SKILL.md',
-  'skills/to-spec/scripts/stage-spec.js',
+  'skills/to-spec/scripts/stage-validate.js',
   'hooks/session-start.js',
   'hooks/scripts/verification-remind.js',
   'scripts/lib/skills.js',

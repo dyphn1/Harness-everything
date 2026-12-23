@@ -40,7 +40,7 @@ This diagram illustrates how `ticket-split` is reached through user requests and
 
 ```mermaid
 graph LR
-  Router["harness-everything / tier-router.js"] -->|Keyword: break into tickets / vertical slice / tracer bullet / blocking edges| Suggest["Suggests ticket-split/SKILL.md - advisory only, still explicit-invoke"]
+  Router["harness-everything / tier-classify.js"] -->|Keyword: break into tickets / vertical slice / tracer bullet / blocking edges| Suggest["Suggests ticket-split/SKILL.md - advisory only, still explicit-invoke"]
   Suggest --> TT["ticket-split / SKILL.md"]
   TT -->|Step 0, mandatory, SAME script as to-spec| Gate["check-project-docs.js check"]
   Gate -->|Exit 1| RedirectToSpec["Stop - point user to /to-spec's Step 0 interview, not a duplicate here"]

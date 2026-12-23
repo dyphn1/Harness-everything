@@ -39,11 +39,11 @@ try {
   };
 
   const scriptsRoot = path.join(pluginRoot, 'skills', 'harness-everything', 'scripts');
-  const selfHeal = runNode(path.join(scriptsRoot, 'self-heal.js'), ['--check'], {
+  const selfHeal = runNode(path.join(scriptsRoot, 'install-repair.js'), ['--check'], {
     cwd: workspaceRoot,
     env,
   });
-  assert.strictEqual(selfHeal.status, 0, `packaged self-heal --check failed:\n${describe(selfHeal)}`);
+  assert.strictEqual(selfHeal.status, 0, `packaged install-repair --check failed:\n${describe(selfHeal)}`);
 
   // Public OpenAI skills-only submissions intentionally omit the plugin-root
   // installer/runtime. The read-only audit must degrade safely instead of
@@ -55,7 +55,7 @@ try {
   fs.writeFileSync(path.join(skillsOnlyWorkspace, 'AGENTS.md'), '# skills-only workspace\n', 'utf8');
   const skillsOnlyAgentsBefore = fs.readFileSync(path.join(skillsOnlyWorkspace, 'AGENTS.md'), 'utf8');
   const skillsOnlyCheck = runNode(
-    path.join(skillsOnlyRoot, 'skills', 'harness-everything', 'scripts', 'self-heal.js'),
+    path.join(skillsOnlyRoot, 'skills', 'harness-everything', 'scripts', 'install-repair.js'),
     ['--check'],
     {
       cwd: skillsOnlyWorkspace,
@@ -65,7 +65,7 @@ try {
       },
     }
   );
-  assert.strictEqual(skillsOnlyCheck.status, 0, `skills-only self-heal --check failed:\n${describe(skillsOnlyCheck)}`);
+  assert.strictEqual(skillsOnlyCheck.status, 0, `skills-only install-repair --check failed:\n${describe(skillsOnlyCheck)}`);
   assert.match(describe(skillsOnlyCheck), /Local repair runtime unavailable on this distribution surface/);
   assert.strictEqual(
     fs.readFileSync(path.join(skillsOnlyWorkspace, 'AGENTS.md'), 'utf8'),
@@ -84,7 +84,7 @@ try {
     'packaged installer did not write the Codex advisory file'
   );
 
-  const bootstrap = runNode(path.join(scriptsRoot, 'bootstrap.js'), [], {
+  const bootstrap = runNode(path.join(scriptsRoot, 'session-bootstrap.js'), [], {
     cwd: workspaceRoot,
     env,
     input: JSON.stringify({ session_id: 'packaged-runtime-smoke', cwd: workspaceRoot }),
@@ -92,17 +92,17 @@ try {
   assert.strictEqual(bootstrap.status, 0, `packaged bootstrap failed:\n${describe(bootstrap)}`);
   assert.match(describe(bootstrap), /Harness OS initialized/, 'packaged bootstrap did not initialize Harness');
 
-  const tierRouter = runNode(path.join(scriptsRoot, 'tier-router.js'), ['audit the repository and run tests'], {
+  const tierRouter = runNode(path.join(scriptsRoot, 'tier-classify.js'), ['audit the repository and run tests'], {
     cwd: workspaceRoot,
     env,
   });
-  assert.strictEqual(tierRouter.status, 0, `packaged tier-router failed:\n${describe(tierRouter)}`);
+  assert.strictEqual(tierRouter.status, 0, `packaged tier-classify failed:\n${describe(tierRouter)}`);
   assert.doesNotMatch(
     describe(tierRouter),
     /BASE EXECUTION LOOP: Load '(?:todo-driven-workflow|todo-track)'/,
-    'direct packaged tier-router still emits retired mandatory todo guidance'
+    'direct packaged tier-classify still emits retired mandatory todo guidance'
   );
-  assert.match(describe(tierRouter), /WORKFLOW STRATEGY:/, 'packaged tier-router did not emit the workflow contract');
+  assert.match(describe(tierRouter), /WORKFLOW STRATEGY:/, 'packaged tier-classify did not emit the workflow contract');
 
   console.log('OpenAI packaged helper runtime smoke test passed');
 } finally {
