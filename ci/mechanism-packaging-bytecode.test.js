@@ -23,7 +23,7 @@ function syncFixture() {
   for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin']) {
     fs.cpSync(path.join(root, name), path.join(tmp, name), { recursive: true });
   }
-  for (const name of ['scripts/installer.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
+  for (const name of ['scripts/harness-install.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
     fs.mkdirSync(path.dirname(path.join(tmp, name)), { recursive: true });
     fs.copyFileSync(path.join(root, name), path.join(tmp, name));
   }
@@ -57,7 +57,7 @@ test('PK-02 plugin sync does not mirror bytecode from the canonical tree', () =>
   try {
     fs.mkdirSync(path.join(canonical, '__pycache__'), { recursive: true });
     for (const file of planted) fs.writeFileSync(file, 'bytecode');
-    const sync = spawnSync(process.execPath, [path.join(root, 'scripts', 'sync-openai-plugin.js'), '--root', tmp], { cwd: root, encoding: 'utf8' });
+    const sync = spawnSync(process.execPath, [path.join(root, 'scripts', 'host-plugin-generate.js'), '--root', tmp], { cwd: root, encoding: 'utf8' });
     assert.equal(sync.status, 0, sync.stderr);
     const mirror = path.join(tmp, 'plugins', 'harness-everything', 'skills', 'harness-everything', 'scripts', 'predictor');
     assert.deepEqual(noise(filesUnder(mirror)), []);

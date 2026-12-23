@@ -7,7 +7,7 @@ const helper = require('./test-helper');
 console.log('\n[2r] Uninstall CLI flag handling: no silent no-op, combined local+global (issue #48)...');
 
 const repoRoot = path.resolve(__dirname, '..');
-const installerPath = path.join(repoRoot, 'scripts', 'installer.js');
+const installerPath = path.join(repoRoot, 'scripts', 'harness-install.js');
 
 function freshWorkspace(prefix) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), prefix));

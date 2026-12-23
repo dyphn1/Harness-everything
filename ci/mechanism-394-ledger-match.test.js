@@ -17,7 +17,7 @@ try {
 const packagedMatcher = require('../plugins/harness-everything/hooks/scripts/lib/experience-match.js');
 
 const ROOT = path.resolve(__dirname, '..');
-const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const ERRORS_SYNC = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const LEDGER_DIR = path.join(ROOT, '.agents', 'harness-everything', 'errors');
 const E3_FILE = fs.readdirSync(LEDGER_DIR).find(file => /^E-0003-[a-z0-9-]+\.md$/.test(file));
 const E3_TEXT = fs.readFileSync(path.join(LEDGER_DIR, E3_FILE), 'utf8');

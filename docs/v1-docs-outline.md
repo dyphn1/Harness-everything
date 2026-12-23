@@ -55,7 +55,7 @@ flowchart TD
     V -.->|"All needed behaviors handled"| SUM["End-of-workflow summary<br/>(errors, decisions, outcomes)"]
     SUM -.-> OBS["Observations &amp; cost/phase metrics<br/>(hidden turn label + usage data)"]
     V --> OBS
-    X -.->|"Recurring or costly error"| EL["Error ledger / approach-reassess / self-evolve"]
+    X -.->|"Recurring or costly error"| EL["Error ledger / approach-reassess / experience-review"]
     EL -.-> L0
     OBS -.-> EV["Monthly self-comparison<br/>(+ auxiliary paired experiments)"]
     EV -.-> S1["System One training cycle<br/>(next step, skill, cost prediction)"]
@@ -255,14 +255,14 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.7 `error-learning/`
 
-**Intent:** Admit errors to the ledger on a cost basis: either frequent small errors whose total rework exceeds caching cost, or single high-cost failures. Deliver full error cognition at task start (as a cacheable prefix) and short reminders at the point of action. Treat `error-ledger` (handling errors), `self-evolve` (periodic summaries of both successes and failures), and `approach-reassess` (stepping back from trial-and-error loops) as stages of one experience-cognition cycle.
+**Intent:** Admit errors to the ledger on a cost basis: either frequent small errors whose total rework exceeds caching cost, or single high-cost failures. Deliver full error cognition at task start (as a cacheable prefix) and short reminders at the point of action. Treat `error-ledger` (handling errors), `experience-review` (periodic summaries of both successes and failures), and `approach-reassess` (stepping back from trial-and-error loops) as stages of one experience-cognition cycle.
 
 **`README.md` headings:**
-- Cost-based admission and the three-stage learning cycle (`error-ledger`, `self-evolve`, `approach-reassess`)
-- Error ledger format, episodes, rounds, and local occurrence capture — `.agents/harness-everything/errors/README.md`, `scripts/errors-sync.js`, `scripts/experience-draft-manage.js`
+- Cost-based admission and the three-stage learning cycle (`error-ledger`, `experience-review`, `approach-reassess`)
+- Error ledger format, episodes, rounds, and local occurrence capture — `.agents/harness-everything/errors/README.md`, `scripts/experience-index-sync.js`, `scripts/experience-draft-manage.js`
 - Dual delivery: startup cognition (managed Codex dispatch only today) and point-of-action reminders — [adr/ROUTE-001-error-lesson-delivery.md](adr/ROUTE-001-error-lesson-delivery.md), `hooks/scripts/experience-deliver.js`
 - Three-view error-handling map (`ASSESS` / `RESPOND`) — [error-handling/README.md](error-handling/README.md)
-- `self-evolve`, `approach-reassess`, and governed memory boundary — [reflection.md](reflection.md) *(excluding session-state portion moved to `state-loop/`)*
+- `experience-review`, `approach-reassess`, and governed memory boundary — [reflection.md](reflection.md) *(excluding session-state portion moved to `state-loop/`)*
 - Known limits and open work
 
 **`history.md` headings:**
@@ -274,7 +274,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - General sessions have no startup ledger delivery; only managed Codex dispatches receive the full ledger at start.
 - Point-of-action delivery fires only for records with a `match` block (currently 2 of 51 records: `E-0003`, `E-0034`).
 - The `Accept and retire` step exists in [error-handling/README.md](error-handling/README.md), but does not yet state the agreed criterion: a lesson retires on its long-term trend, once a mechanism prevents the error or the environment has changed. A quiet period alone is not enough, because the reminder may be the reason for it.
-- `self-evolve` currently focuses on verified recovery and durable lesson candidates rather than periodic reviews of both successes and failures.
+- `experience-review` currently focuses on verified recovery and durable lesson candidates rather than periodic reviews of both successes and failures.
 - Remaining open work: [#698](https://github.com/dyphn1/Harness-everything/issues/698), [#690](https://github.com/dyphn1/Harness-everything/issues/690), [#486](https://github.com/dyphn1/Harness-everything/issues/486), [#485](https://github.com/dyphn1/Harness-everything/issues/485), [#465](https://github.com/dyphn1/Harness-everything/issues/465), [#441](https://github.com/dyphn1/Harness-everything/issues/441), [#439](https://github.com/dyphn1/Harness-everything/issues/439), [#402](https://github.com/dyphn1/Harness-everything/issues/402), [#359](https://github.com/dyphn1/Harness-everything/issues/359), [#141](https://github.com/dyphn1/Harness-everything/issues/141).
 
 **Open questions:** Exact place of durable workspace memory inside the learning cycle; whether periodic retrospectives include successful decisions alongside errors.
@@ -427,7 +427,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 **Repository facts:**
 - Existing docs: [repository-contract.md](repository-contract.md) (generated by `npm run docs:sync`), [release-evidence.md](release-evidence.md), `docs/path-rules/skills.md`, `docs/path-rules/v2-runtime.md` (path-rules unchanged; V2 file excluded from V1 content), plus root [CONTRIBUTING.md](../CONTRIBUTING.md), [RELEASING.md](../RELEASING.md), [CHANGELOG.md](../CHANGELOG.md).
-- Key tooling: `.github/workflows/ci.yml`, `semantic-release`, `plugin:sync`, `host-rules:sync`, `scripts/installer.js`, `scripts/sbom-generate.js`.
+- Key tooling: `.github/workflows/ci.yml`, `semantic-release`, `plugin:sync`, `host-rules:sync`, `scripts/harness-install.js`, `scripts/sbom-generate.js`.
 - Historical milestones for future `history.md`: [#2](https://github.com/dyphn1/Harness-everything/issues/2), [#6](https://github.com/dyphn1/Harness-everything/issues/6), [#7](https://github.com/dyphn1/Harness-everything/issues/7), [#42](https://github.com/dyphn1/Harness-everything/issues/42), [#80](https://github.com/dyphn1/Harness-everything/issues/80), [#104](https://github.com/dyphn1/Harness-everything/issues/104), [#117](https://github.com/dyphn1/Harness-everything/issues/117), [#221](https://github.com/dyphn1/Harness-everything/issues/221), [#222](https://github.com/dyphn1/Harness-everything/issues/222), [#415](https://github.com/dyphn1/Harness-everything/issues/415), [#548](https://github.com/dyphn1/Harness-everything/issues/548), [#601](https://github.com/dyphn1/Harness-everything/issues/601), [#602](https://github.com/dyphn1/Harness-everything/issues/602), [#621](https://github.com/dyphn1/Harness-everything/issues/621), [#706](https://github.com/dyphn1/Harness-everything/issues/706).
 
 **Open issues:**

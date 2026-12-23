@@ -12,73 +12,73 @@ const ROOT = path.resolve(__dirname, '..');
 const LOADER = path.join(__dirname, 'mutation-loader.js');
 const SHA256 = /^[a-f0-9]{64}$/;
 const PROBE_SUITES = [
-  'ci/mechanism-325-f2-doc-craft.test.js',
-  'ci/mechanism-325-f3-derived-views.test.js',
+  'ci/docs-prose-share-remind-behavior.test.js',
+  'ci/docs-derived-views-behavior.test.js',
 ];
 
 const LEGACY_CASES = {
-  pathBoundary: 'LEGACY.mechanism-2v-verifier-boundaries',
-  executionContract: 'LEGACY.mechanism-2v-verifier-boundaries',
-  evidenceTool: 'LEGACY.mechanism-2t-evidence-triage',
-  scaffold: 'LEGACY.mechanism-2l-multi-agent-workspace',
-  installer: 'LEGACY.mechanism-2q-installer-global-shared-store',
-  transcript: 'LEGACY.mechanism-2t-transcript-parser',
-  behavioralRunner: 'LEGACY.mechanism-2j-behavioral-runner',
-  workspace: 'LEGACY.mechanism-2u-issue-42-regressions',
-  submodule: 'LEGACY.mechanism-34-worktree-submodule-reachability',
-  verifyGate: 'LEGACY.mechanism-35-verification-contract',
+  pathBoundary: 'LEGACY.verify-path-boundary-security',
+  executionContract: 'LEGACY.verify-path-boundary-security',
+  evidenceTool: 'LEGACY.eval-evidence-triage-behavior',
+  scaffold: 'LEGACY.team-workspace-scaffold-behavior',
+  installer: 'LEGACY.hosts-installer-shared-store-behavior',
+  transcript: 'LEGACY.eval-transcript-parser-behavior',
+  behavioralRunner: 'LEGACY.eval-behavioral-runner-behavior',
+  workspace: 'LEGACY.state-workspace-root-security',
+  submodule: 'LEGACY.skills-submodule-reachability-behavior',
+  verifyGate: 'LEGACY.verify-project-verify-behavior',
   skillRouting: 'LEGACY.skill-routing-check',
 };
 
 const LEGACY_CHECKS = [
   {
     label: 'physical path boundaries', target: 'scripts/lib/path-boundary.js', mutantId: 'path-boundary',
-    test: 'ci/mechanism-2v-verifier-boundaries.test.js', caseId: LEGACY_CASES.pathBoundary,
+    test: 'ci/verify-path-boundary-security.test.js', caseId: LEGACY_CASES.pathBoundary,
     assertionId: `${LEGACY_CASES.pathBoundary}.symlink-component-rejected`,
   },
   {
     label: 'exact execution commands', target: 'scripts/lib/execution-contract.js', mutantId: 'execution-contract',
-    test: 'ci/mechanism-2v-verifier-boundaries.test.js', caseId: LEGACY_CASES.executionContract,
+    test: 'ci/verify-path-boundary-security.test.js', caseId: LEGACY_CASES.executionContract,
     assertionId: `${LEGACY_CASES.executionContract}.extra-arguments-rejected`,
   },
   {
     label: 'archive output boundaries', target: 'behavioral-evals/evidence-tool.js', mutantId: 'evidence-tool',
-    test: 'ci/mechanism-2t-evidence-triage.test.js', caseId: LEGACY_CASES.evidenceTool,
+    test: 'ci/eval-evidence-triage-behavior.test.js', caseId: LEGACY_CASES.evidenceTool,
     assertionId: `${LEGACY_CASES.evidenceTool}.archive-link-rejected`,
   },
   {
     label: 'legacy migration boundaries', target: mutationSpec('scaffold-migration').target, mutantId: 'scaffold-migration',
-    test: 'ci/mechanism-2l-multi-agent-workspace.test.js', caseId: LEGACY_CASES.scaffold,
+    test: 'ci/team-workspace-scaffold-behavior.test.js', caseId: LEGACY_CASES.scaffold,
     assertionId: `${LEGACY_CASES.scaffold}.linked-legacy-source-rejected`,
   },
   {
-    label: 'global installer fallback', target: 'scripts/installer.js', mutantId: 'installer-global',
-    test: 'ci/mechanism-2q-installer-global-shared-store.test.js', caseId: LEGACY_CASES.installer,
+    label: 'global installer fallback', target: 'scripts/harness-install.js', mutantId: 'installer-global',
+    test: 'ci/hosts-installer-shared-store-behavior.test.js', caseId: LEGACY_CASES.installer,
     assertionId: `${LEGACY_CASES.installer}.global-install-from-non-git-directory`,
   },
   {
     label: 'transcript command qualifiers', target: 'behavioral-evals/transcript-parser.js', mutantId: 'transcript-command',
-    test: 'ci/mechanism-2t-transcript-parser.test.js', caseId: LEGACY_CASES.transcript,
+    test: 'ci/eval-transcript-parser-behavior.test.js', caseId: LEGACY_CASES.transcript,
     assertionId: `${LEGACY_CASES.transcript}.command-qualifier`,
   },
   {
     label: 'fixture path boundaries', target: 'behavioral-evals/run.js', mutantId: 'runner-fixture',
-    test: 'ci/mechanism-2j-behavioral-runner.test.js', caseId: LEGACY_CASES.behavioralRunner,
+    test: 'ci/eval-behavioral-runner-behavior.test.js', caseId: LEGACY_CASES.behavioralRunner,
     assertionId: `${LEGACY_CASES.behavioralRunner}.fixture-traversal-rejected`,
   },
   {
     label: 'unbound workspace identity', target: 'scripts/lib/workspace.js', mutantId: 'workspace-identity',
-    test: 'ci/mechanism-2u-issue-42-regressions.test.js', caseId: LEGACY_CASES.workspace,
+    test: 'ci/state-workspace-root-security.test.js', caseId: LEGACY_CASES.workspace,
     assertionId: `${LEGACY_CASES.workspace}.stable-unbound-workspace-key`,
   },
   {
     label: 'worktree submodule reachability', target: mutationSpec('submodule-reachability').target, mutantId: 'submodule-reachability',
-    test: 'ci/mechanism-34-worktree-submodule-reachability.test.js', caseId: LEGACY_CASES.submodule,
+    test: 'ci/skills-submodule-reachability-behavior.test.js', caseId: LEGACY_CASES.submodule,
     assertionId: `${LEGACY_CASES.submodule}.unpublished-submodule-commit-rejected`,
   },
   {
     label: 'verification contract precedence', target: mutationSpec('verify-contract-precedence').target, mutantId: 'verify-contract-precedence',
-    test: 'ci/mechanism-35-verification-contract.test.js', caseId: LEGACY_CASES.verifyGate,
+    test: 'ci/verify-project-verify-behavior.test.js', caseId: LEGACY_CASES.verifyGate,
     assertionId: `${LEGACY_CASES.verifyGate}.authoritative-contract-precedence`,
   },
   {
@@ -88,7 +88,7 @@ const LEGACY_CHECKS = [
   },
 ];
 
-const DOC_EVIDENCE_TEST = 'ci/mechanism-341-read-boundary.test.js';
+const DOC_EVIDENCE_TEST = 'ci/docs-evidence-read-boundary-security.test.js';
 const DOC_EVIDENCE_COVERAGE = require('./fixtures/doc-obligations/read-boundary/cases.json').mutantCoverage;
 const DOC_EVIDENCE_CHECKS = Object.entries(DOC_EVIDENCE_COVERAGE).flatMap(([mutantId, mapping]) =>
   Object.entries(distributionTargets(mutantId)).map(([distribution, target]) => ({
@@ -128,8 +128,8 @@ const NEW_SCOPE_COVERAGE = {
   'B02-r3-per-destination-collapse': { caseId: 'RB16', assertionId: 'RB16.R3.shared-destination-reads' },
   'B02-observation': { caseId: 'RB17', assertionId: 'RB17.result.observation-outcome' },
   'B03-r3-cross-obligation': { caseId: 'RB107', assertionId: 'RB107.result.observation-outcome' },
-  'B04-leak': { caseId: 'CAPTURE-B04', assertionId: 'CAPTURE-B04.detachment.no-input-references', test: 'ci/mechanism-341-capture-module.test.js' },
-  'B04-mutable-view': { caseId: 'CAPTURE-B04', assertionId: 'CAPTURE-B04.detachment.views-fresh-copies', test: 'ci/mechanism-341-capture-module.test.js' },
+  'B04-leak': { caseId: 'CAPTURE-B04', assertionId: 'CAPTURE-B04.detachment.no-input-references', test: 'ci/docs-evidence-capture-behavior.test.js' },
+  'B04-mutable-view': { caseId: 'CAPTURE-B04', assertionId: 'CAPTURE-B04.detachment.views-fresh-copies', test: 'ci/docs-evidence-capture-behavior.test.js' },
 };
 const NEW_SCOPE_CHECKS = Object.entries(NEW_SCOPE_COVERAGE).flatMap(([mutantId, mapping]) =>
   Object.entries(distributionTargets(mutantId)).map(([distribution, target]) => ({
@@ -143,7 +143,7 @@ const NEW_SCOPE_CHECKS = Object.entries(NEW_SCOPE_COVERAGE).flatMap(([mutantId, 
 );
 // C3 checker-targeted tuples: the boundary checker is the mutated file, and each distribution's control runs its own
 // selected assertion. The checker is one file, so both distributions share the mutant (plan §3: no packaged claim).
-const BOUNDARY_ENFORCEMENT_TEST = 'ci/mechanism-341-boundary-enforcement.test.js';
+const BOUNDARY_ENFORCEMENT_TEST = 'ci/docs-evidence-boundary-security.test.js';
 const BOUNDARY_CHECKER_TARGET = 'ci/lib/doc-evidence-boundary-check.js';
 const CHECKER_COVERAGE = {
   'C01-alias-rule-off': {
@@ -228,7 +228,7 @@ const LEGACY_ASSERTIONS = {
   },
   [`${LEGACY_CASES.verifyGate}.authoritative-contract-precedence`]: {
     kind: 'assert', method: 'strictEqual',
-    callSite: { file: 'mechanism-35-verification-contract.test.js', line: 198 },
+    callSite: { file: 'verify-project-verify-behavior.test.js', line: 198 },
   },
   [`${LEGACY_CASES.skillRouting}.tdd-positive-relevance`]: {
     kind: 'output',
@@ -252,10 +252,10 @@ function resolveTupleCaseId(check) {
 // The enforcement suite's C1 (isolation) and C2 (ast) assertions are private contracts too: they emit the same event
 // protocol, and their case IDs are scoped by prefix. A checker-target tuple reaches them through this predicate only.
 function isPrivateContract(check) {
-  if (check.test === 'ci/mechanism-341-boundary-enforcement.test.js') {
+  if (check.test === 'ci/docs-evidence-boundary-security.test.js') {
     return /^C[12]-[A-Za-z0-9-]+$/.test(check.caseId) && check.assertionId.startsWith(`${check.caseId}.`);
   }
-  return check.test === 'ci/mechanism-341-capture-module.test.js'
+  return check.test === 'ci/docs-evidence-capture-behavior.test.js'
     && /^CAPTURE-B\d{2}$/.test(check.caseId)
     && /^CAPTURE-B\d{2}\.detachment\.[a-z-]+$/.test(check.assertionId);
 }
@@ -525,7 +525,7 @@ function outputLines(output) {
 }
 
 function checkerDiagnosticCodes(result, check) {
-  if (check.test !== 'ci/mechanism-341-boundary-enforcement.test.js' || !check.caseId.startsWith('C1-')) return [];
+  if (check.test !== 'ci/docs-evidence-boundary-security.test.js' || !check.caseId.startsWith('C1-')) return [];
   const evidencePrefix = `EVIDENCE ${check.caseId} `;
   const evidence = outputLines(result.output).find(line => line.startsWith(evidencePrefix));
   const match = evidence && /\bdiagnostics=([^\s]+)/.exec(evidence);

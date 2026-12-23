@@ -23,7 +23,7 @@ graph TD
   Record --> End([Evidence-grounded work, no fixed domain sequence])
 ```
 
-This skill writes no installer state, deploys no hooks, and copies no skill directories. Workspace installation is owned by the general installer (`node scripts/installer.js`), not by this skill.
+This skill writes no installer state, deploys no hooks, and copies no skill directories. Workspace installation is owned by the general installer (`node scripts/harness-install.js`), not by this skill.
 
 ---
 

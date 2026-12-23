@@ -73,7 +73,7 @@ try {
     'skills-only read-only audit must not rewrite workspace integration files'
   );
 
-  const installer = runNode(path.join(pluginRoot, 'scripts', 'installer.js'), ['--codex', '--no-skills', '--yes'], {
+  const installer = runNode(path.join(pluginRoot, 'scripts', 'harness-install.js'), ['--codex', '--no-skills', '--yes'], {
     cwd: workspaceRoot,
     env,
   });

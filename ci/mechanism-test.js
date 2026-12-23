@@ -2,8 +2,8 @@
 /**
  * Harness Mechanism Test Suite Runner (Claude Code hook contract)
  *
- * Dynamically discovers and executes all isolated mechanism test files (matching `mechanism-*.test.js`
- * under `ci/`). This allows clean tracking of which mechanism tests are implemented,
+ * Dynamically discovers and executes all isolated mechanism test files under `ci/`: names that end with
+ * a purpose (`<topic>-<component>-<purpose>.test.js`), and the older `mechanism-*.test.js` names. This allows clean tracking of which mechanism tests are implemented,
  * keeps the test code highly decoupled, and simplifies debugging and adding new test suites.
  */
 
@@ -18,9 +18,10 @@ console.log('=================================================');
 console.log('=== 🔧 Harness Mechanism Test Suite (VERIFICATION.md §2) ===');
 console.log('=================================================');
 
-// 1. Discover all test files matching mechanism-*.test.js
+// 1. Discover all mechanism test files
+const PURPOSE_NAME = /^(?:state|routing|skills|hooks|verify|experience|predictor|team|docs|hosts|eval|usage|repo)-.+-(?:behavior|security|portability|packaging|consistency)\.test\.js$/;
 const files = fs.readdirSync(evalDir)
-  .filter(file => file.startsWith('mechanism-') && file.endsWith('.test.js'))
+  .filter(file => PURPOSE_NAME.test(file) || (file.startsWith('mechanism-') && file.endsWith('.test.js')))
   .sort(); // Run them in sorting order (2a, 2b, 2c, etc.)
 
 console.log(`\nDiscovered ${files.length} mechanism test suite(s):`);

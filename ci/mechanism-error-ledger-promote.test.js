@@ -7,12 +7,12 @@ const childProcess = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { render } = require('../scripts/errors-sync');
+const { render } = require('../scripts/experience-index-sync');
 const { isWithin } = require('../skills/learning/experience-bootstrap/scripts/promote');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'skills', 'learning', 'experience-bootstrap', 'scripts', 'promote.js');
-const SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const SYNC = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const SCANNER = path.join(ROOT, 'skills', 'learning', 'experience-bootstrap', 'scripts', 'scan.js');
 const ERRORS = path.join('.agents', 'harness-everything', 'errors');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'error ledger promote ')));
@@ -184,7 +184,7 @@ function runSync(targetRoot, check = true) {
 function makeHarness(name, syncSource) {
   const harness = path.join(TMP, name);
   fs.mkdirSync(path.join(harness, 'scripts'), { recursive: true });
-  if (syncSource !== null) write(path.join(harness, 'scripts', 'errors-sync.js'), syncSource);
+  if (syncSource !== null) write(path.join(harness, 'scripts', 'experience-index-sync.js'), syncSource);
   return harness;
 }
 
@@ -460,7 +460,7 @@ try {
   const noSyncBefore = snapshot(noSync.errorsDir);
   const noSyncResult = resultFor(invoke(noSync.root, noSync.report, noSync.approval, unavailableHarness), 2);
   assert.equal(noSyncResult.ok, false,
-    'a Harness checkout without errors-sync.js is refused before writing');
+    'a Harness checkout without experience-index-sync.js is refused before writing');
   assert.match(noSyncResult.error, /pass --harness to a trusted Harness checkout/,
     'missing sync tool explains how to recover locally');
   assert.deepEqual(snapshot(noSync.errorsDir), noSyncBefore, 'unavailable sync tool leaves the ledger untouched');

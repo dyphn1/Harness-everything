@@ -300,8 +300,8 @@ function detectProhibitions(prompt) {
 
 function detectMemoryPersistenceRequest(prompt) {
   const text = String(prompt || '');
-  return /^\s*self-evolve\b/i.test(text) ||
-    /\b(?:run|use|invoke|execute)\s+(?:the\s+)?self-evolve\b/i.test(text) ||
+  return /^\s*experience-review\b/i.test(text) ||
+    /\b(?:run|use|invoke|execute)\s+(?:the\s+)?experience-review\b/i.test(text) ||
     /\b(?:persist|save|record|remember)\b.{0,40}\b(?:lesson|memory|rule|insight)\b/i.test(text) ||
     /(?:執行|使用).{0,8}自我進化|(?:記住|保存|持久化|記錄).{0,20}(?:教訓|記憶|規則|經驗)/i.test(text);
 }
@@ -428,7 +428,7 @@ function run(userPrompt, context, options = {}) {
     addReason(reasonCodes, 'profile-lookup');
   } else if (memoryPersistenceRequested && !hasMacroSignal && !hasTier3Keyword && !hasTier2Keyword) {
     recommendedTier = 'Tier 1 (Trivial)';
-    rationale = 'Explicit bounded self-evolve memory persistence request.';
+    rationale = 'Explicit bounded experience-review memory persistence request.';
     reasonCodes.splice(loadedConfig.reasonCodes.length);
     addReason(reasonCodes, 'memory-persistence-requested');
   } else if (isTrivialDocsEdit) {
@@ -540,7 +540,7 @@ function run(userPrompt, context, options = {}) {
   }
   if (memoryPersistenceRequested && !knowledgeSignals.includes('memory-persistence')) {
     knowledgeSignals.push('memory-persistence');
-    candidateBindings.push('self-evolve');
+    candidateBindings.push('experience-review');
   }
   const generatedSkills = profileLookup ? { registered: 0, matched: [] } : matchGeneratedSkillIds(promptLower, context);
   if (generatedSkills.matched.length > 0) knowledgeSignals.push('self-evolved-skill');

@@ -104,12 +104,12 @@ check('local install refresh succeeds after Core payload retirement', refreshedI
 for (const relative of retiredCorePayloadPaths) {
   check(`refresh removes retired Core ${relative}`, !fs.existsSync(path.join(localCoreSkill, relative)));
 }
-const installedToSpecChecker = path.join(ws, '.agents', 'skills', 'to-spec', 'scripts', 'doc-check.js');
+const installedToSpecChecker = path.join(ws, '.agents', 'skills', 'spec-write', 'scripts', 'doc-check.js');
 const checkerRun = spawnSync(process.execPath, [installedToSpecChecker, 'check', '--workspace', root,
   '--config', path.join(root, '.agents', 'harness-everything', 'project-docs.json'),
   '--changed-path', 'docs/architecture.md', '--changed-path', 'docs/doc-workflow-reconciliation.md'],
 { cwd: os.tmpdir(), encoding: 'utf8' });
-check('refreshed install executes the relocated to-spec checker', checkerRun.status === 0,
+check('refreshed install executes the relocated spec-write checker', checkerRun.status === 0,
   `${checkerRun.stdout}\n${checkerRun.stderr}`);
 
 const targetChecks = [

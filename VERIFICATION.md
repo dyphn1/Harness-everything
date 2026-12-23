@@ -189,7 +189,7 @@ The agent should inspect evidence before asserting design facts, keep implementa
 
 **Prompt**
 
-> Here is my feature spec. Audit it using multi-agent-workspace before we move to tickets.
+> Here is my feature spec. Audit it using agent-workspace-scaffold before we move to tickets.
 
 **Expected Harness behavior**
 

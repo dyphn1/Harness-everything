@@ -12,8 +12,8 @@ const workspace = path.join(temp, 'workspace');
 const stateHome = path.join(temp, 'state-home');
 fs.mkdirSync(workspace, { recursive: true });
 const kernel = skillPath('harness-everything', 'scripts/prompt-route.js');
-const writer = skillPath('self-evolve', 'scripts/persist-memory.js');
-const { retrieveMemoryRecords } = require(skillPath('multi-agent-workspace', 'scripts/index_memory.js'));
+const writer = skillPath('experience-review', 'scripts/persist-memory.js');
+const { retrieveMemoryRecords } = require(skillPath('agent-workspace-scaffold', 'scripts/index_memory.js'));
 const { getWorkspaceKey } = require(path.join(ROOT, 'scripts/lib/workspace.js'));
 const workspaceState = path.join(stateHome, 'workspaces', getWorkspaceKey(workspace));
 const env = { ...process.env, HARNESS_STATE_HOME: stateHome };
@@ -60,7 +60,7 @@ function race(specs) {
 
 console.log('=== #633 governed durable memory disposition ===');
 try {
-  const contract = fs.readFileSync(path.join(ROOT, 'skills/learning/self-evolve/references/memory-resolution.md'), 'utf8');
+  const contract = fs.readFileSync(path.join(ROOT, 'skills/learning/experience-review/references/memory-resolution.md'), 'utf8');
   check(contract.includes('## Durable disposition') &&
     ['Behavioral', 'Lesson', 'Mechanism', 'Unresolved', 'positive', 'neutral', 'negative', 'inconclusive', 'not-applicable',
       'active', 'stale', 'superseded', 'observation never supplies'].every(term => contract.includes(term)),

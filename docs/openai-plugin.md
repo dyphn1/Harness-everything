@@ -73,7 +73,7 @@ flowchart LR
     T --> Y["Antigravity sync from a checkout"]
 ```
 
-The repository tracks only the host-specific manifests and hook registrations of `plugins/harness-everything/` (plus three `to-spec` copies that doc-governance pins; see below). Everything else in the package is generated. After cloning, and after editing canonical sources, run `npm run plugin:sync` to materialize the package in your checkout; Git ignores the generated paths, and default ripgrep searches skip them. Use `rg --no-ignore` to inspect the generated runtime.
+The repository tracks only the host-specific manifests and hook registrations of `plugins/harness-everything/` (plus three `spec-write` copies that doc-governance pins; see below). Everything else in the package is generated. After cloning, and after editing canonical sources, run `npm run plugin:sync` to materialize the package in your checkout; Git ignores the generated paths, and default ripgrep searches skip them. Use `rg --no-ignore` to inspect the generated runtime.
 
 To produce the same hook-capable Codex/Antigravity package without reading its generated files or modifying the checkout, choose a new output directory outside the source tree whose parent already exists.
 
@@ -138,7 +138,7 @@ Not covered: live `codex plugin` and `agy` CLI install and refresh, the managed 
 
 **Phase 4: generated files are not tracked.** `.gitignore` keeps the generated package out of Git; `ci/host-distribution-tracked-boundary.test.js` (run by `npm run test:plugin:openai`) fails if any other path under `plugins/harness-everything/` is tracked, if the tracked files differ from what `plugin:sync` writes, if `.npmignore` drifts from `.gitignore`, or if a release asset could commit a generated path (`.releaserc.json` no longer lists the package `skills`, `hooks` or `rules`, and `*/**/SKILL.md` excludes the package). Every CI job that reads the package runs `npm run plugin:sync` first, and the consistency job still stages and uploads the complete package.
 
-Three files stay tracked although they are generated: `skills/to-spec/scripts/doc-check.js`, `doc-lifecycle.js` and `project-docs-resolver.js` under the package. `scripts/doc-governance-guard.js` lists them as trust surface, so removing them turns the doc-governance check into `REVIEW_REQUIRED` until an external reviewer approves; they can be dropped in a follow-up that does that review.
+Three files stay tracked although they are generated: `skills/spec-write/scripts/doc-check.js`, `doc-lifecycle.js` and `project-docs-resolver.js` under the package. `scripts/docs-policy-check.js` lists them as trust surface, so removing them turns the doc-governance check into `REVIEW_REQUIRED` until an external reviewer approves; they can be dropped in a follow-up that does that review.
 
 | Measure (`ca812ef5`, the first #707 commit, to this PR) | Before | After |
 | --- | ---: | ---: |

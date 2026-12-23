@@ -4,7 +4,7 @@
 
 Source of truth: `harness-everything/SKILL.md`. Deep dive: `harness-everything/references/triage-and-tiers.md`.
 
-For editorial checks on governed documents, use the owning [to-spec doc-check reference](../../skills/documentation/to-spec/references/doc-check.md) and its `skills/documentation/to-spec/scripts/doc-check.js` command. The check requires the `to-spec` skill; Core's triage guide points to that peer.
+For editorial checks on governed documents, use the owning [spec-write doc-check reference](../../skills/documentation/spec-write/references/doc-check.md) and its `skills/documentation/spec-write/scripts/doc-check.js` command. The check requires the `spec-write` skill; Core's triage guide points to that peer.
 
 ---
 

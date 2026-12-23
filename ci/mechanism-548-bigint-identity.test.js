@@ -13,7 +13,7 @@ const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
 const REPORT_WRITER = path.join(ROOT, 'scripts', 'report-write.js');
-const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
+const ERRORS_SYNC = path.join(ROOT, 'scripts', 'experience-index-sync.js');
 const PROMOTE = skillPath('experience-bootstrap', 'scripts', 'promote.js');
 const SCAN = skillPath('experience-bootstrap', 'scripts', 'scan.js');
 const LARGE = 2n ** 60n;

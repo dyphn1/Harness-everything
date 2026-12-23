@@ -23,7 +23,7 @@ const {
   validateStageGraph,
 } = require(path.join(ROOT, 'skills/workflow/team-run', 'scripts', 'workflow-plan-consumer.js'));
 const { activeStageBindings } = require(path.join(ROOT, 'skills/workflow/team-run', 'scripts', 'workflow-plan-consumer.js'));
-const { consumeWorkspacePlan } = require(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'scripts', 'consume-workflow-plan.js'));
+const { consumeWorkspacePlan } = require(path.join(ROOT, 'skills/workflow/agent-workspace-scaffold', 'scripts', 'consume-workflow-plan.js'));
 const { resolveBinding, bindingIdentity } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'));
 const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'team-contracts.js'));
 
@@ -339,7 +339,7 @@ check(outOfScope.status === 0 && /OUT-OF-SCOPE/.test(outOfScope.stderr), 'undecl
 
 const contractDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/team-run', 'CONTRACT-FORMAT.md'), 'utf8');
 const orchestratorDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/team-run', 'agents', 'coordinator.md'), 'utf8');
-const workspaceDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'references', 'orchestration.md'), 'utf8');
+const workspaceDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/agent-workspace-scaffold', 'references', 'orchestration.md'), 'utf8');
 check(contractDoc.includes('dependsOn') && contractDoc.includes('writeSet'), 'Fable contract documentation requires dependency/write-set declarations');
 check(orchestratorDoc.includes('workflow-plan-consumer.js') && orchestratorDoc.includes('planId'), 'Fable orchestrator consumes structured plan and correlation ids');
 check(workspaceDoc.includes('does not decide whether a task deserves multiple agents'), 'workspace no longer independently chooses topology from task size');

@@ -20,9 +20,9 @@ const EXPECTED_SKILLS = [
   'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
   'team-stage-check', 'team-run', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
   'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
-  'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
-  'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
-  'to-spec', 'ticket-split', 'todo-track', 'worktree-isolate',
+  'cognition-apply', 'agent-workspace-scaffold', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'security-review', 'experience-review', 'skill-write', 'skill-style-apply', 'tdd',
+  'spec-write', 'ticket-split', 'todo-track', 'worktree-isolate',
   'change-verify', 'claim-verify', 'approach-reassess',
 ].sort();
 assert.ok(fs.existsSync(AGY_MANIFEST_PATH), '.antigravity-plugin/plugin.json must exist');

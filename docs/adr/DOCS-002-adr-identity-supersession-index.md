@@ -24,8 +24,8 @@ status: accepted
 
 ## Evidence
 
-- Implementation: [doc-lifecycle.js](../../skills/documentation/to-spec/scripts/doc-lifecycle.js) (`ADR_ID` at line 20; `unknown-domain` at line 1078; `supersede-cycle` at line 1220).
-- Test: [mechanism-2ax-doc-lifecycle.test.js](../../ci/mechanism-2ax-doc-lifecycle.test.js).
+- Implementation: [doc-lifecycle.js](../../skills/documentation/spec-write/scripts/doc-lifecycle.js) (`ADR_ID` at line 20; `unknown-domain` at line 1078; `supersede-cycle` at line 1220).
+- Test: [mechanism-2ax-doc-lifecycle.test.js](../../ci/docs-lifecycle-behavior.test.js).
 - Repo-wide gate, not row-specific: [reference-check.js](../../ci/reference-check.js).
 - Generator: [governed-index.md](../governed-index.md), produced by `doc-lifecycle.js index` (see `derived` in [project-docs.json](../../.agents/harness-everything/project-docs.json)).
 

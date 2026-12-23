@@ -55,7 +55,7 @@ function route(session, prompt) {
 test('lists match the rename map and shipped copies match the source', () => {
   for (const [kind, names] of Object.entries(NAMES)) assert.deepStrictEqual(names, map[kind], kind);
   const source = fs.readFileSync(canonical, 'utf8').replace(/\r\n/g, '\n');
-  for (const id of ['harness-everything', 'team-run', 'self-evolve']) {
+  for (const id of ['harness-everything', 'team-run', 'experience-review']) {
     assert.strictEqual(fs.readFileSync(skillPath(id, 'scripts/lib/stored-names.js'), 'utf8').replace(/\r\n/g, '\n'), source, `${id}: run npm run plugin:sync`);
   }
 });
@@ -129,7 +129,7 @@ test('memory saved under the new value keeps its authority', () => {
   const swapped = otherNames(JSON.parse(fs.readFileSync(context.file, 'utf8')));
   assert.strictEqual(swapped.workflowPlan.memory.write, 'persist-via-experience-review');
   fs.writeFileSync(context.file, JSON.stringify(swapped));
-  const saved = node([skillPath('self-evolve', 'scripts/persist-memory.js'),
+  const saved = node([skillPath('experience-review', 'scripts/persist-memory.js'),
     'Checkout totals regress when discounts are applied before tax; apply tax first and rerun the checkout test.',
     '--source', 'memory', '--authorization', capability, '--scope-task', 'checkout regression', '--scope-role', 'coordinator']);
   assert.match(saved.stdout, /\[Success\]/, saved.stdout + saved.stderr);

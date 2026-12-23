@@ -18,7 +18,7 @@ function releaseRoot() {
   for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin', 'evals']) {
     fs.cpSync(path.join(repoRoot, name), path.join(root, name), { recursive: true });
   }
-  for (const name of ['scripts/installer.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
+  for (const name of ['scripts/harness-install.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.copyFileSync(path.join(repoRoot, name), path.join(root, name));
   }
@@ -68,7 +68,7 @@ function writeTrackedIndex(root, includeOptional = true) {
 }
 
 function sync(root) {
-  const result = spawnSync(process.execPath, [path.join(repoRoot, 'scripts/sync-openai-plugin.js'), '--root', root], {
+  const result = spawnSync(process.execPath, [path.join(repoRoot, 'scripts/host-plugin-generate.js'), '--root', root], {
     cwd: repoRoot, encoding: 'utf8',
   });
   return { ...result, output: `${result.stdout || ''}${result.stderr || ''}` };

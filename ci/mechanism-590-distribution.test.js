@@ -12,9 +12,9 @@ const EXPECTED = [
   'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
   'team-stage-check', 'team-run', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
   'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
-  'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
-  'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
-  'to-spec', 'ticket-split', 'todo-track', 'worktree-isolate',
+  'cognition-apply', 'agent-workspace-scaffold', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'security-review', 'experience-review', 'skill-write', 'skill-style-apply', 'tdd',
+  'spec-write', 'ticket-split', 'todo-track', 'worktree-isolate',
   'change-verify', 'claim-verify', 'approach-reassess',
 ].sort();
 
@@ -23,7 +23,7 @@ function fixtureRoot() {
   for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin']) {
     fs.cpSync(path.join(repoRoot, name), path.join(root, name), { recursive: true });
   }
-  for (const name of ['scripts/installer.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
+  for (const name of ['scripts/harness-install.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.copyFileSync(path.join(repoRoot, name), path.join(root, name));
   }
@@ -37,7 +37,7 @@ function fixtureRoot() {
 }
 
 function runSync(root) {
-  const result = spawnSync(process.execPath, [path.join(repoRoot, 'scripts/sync-openai-plugin.js'), '--root', root], {
+  const result = spawnSync(process.execPath, [path.join(repoRoot, 'scripts/host-plugin-generate.js'), '--root', root], {
     cwd: repoRoot, encoding: 'utf8',
   });
   return { ...result, output: `${result.stdout || ''}${result.stderr || ''}` };

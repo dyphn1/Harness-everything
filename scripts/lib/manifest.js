@@ -1,7 +1,7 @@
 // Tracks exactly what this package installed, so uninstall can remove
 // precisely those paths instead of sweeping shared directories that may also
 // hold content from other tools, the user's own manual additions, or
-// self-evolve's locally-generated skills.
+// experience-review's locally-generated skills.
 const fs = require('fs');
 const path = require('path');
 

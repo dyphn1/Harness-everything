@@ -10,7 +10,7 @@
         "activeStep": { "id": "verify-docs", "stepType": "verification" },
         "neededCapabilities": ["outline-confirmation"],
         "availableProviderMetadata": [
-          { "providerId": "fixture-future-outline", "capabilities": ["outline-confirmation"], "stepTypes": ["doc-change"], "requiresHostCapabilities": [], "locator": { "kind": "binding", "id": "to-spec" } }
+          { "providerId": "fixture-future-outline", "capabilities": ["outline-confirmation"], "stepTypes": ["doc-change"], "requiresHostCapabilities": [], "locator": { "kind": "binding", "id": "spec-write" } }
         ],
         "hostCapabilities": []
       },

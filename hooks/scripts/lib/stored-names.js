@@ -29,7 +29,7 @@ const NAMES = {
 };
 
 // Kinds whose values the code already writes under the new name; the others still use the old one.
-const RENAMED = new Set(['workflows', 'profiles', 'agents', 'prohibitions']);
+const RENAMED = new Set(['workflows', 'profiles', 'agents', 'prohibitions', 'memory']);
 
 function currentName(kind, value) {
   if (RENAMED.has(kind)) return Object.hasOwn(NAMES[kind], value) ? NAMES[kind][value] : value;

@@ -13,9 +13,9 @@ const EXPECTED_SKILLS = [
   'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
   'team-stage-check', 'team-run', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
   'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
-  'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
-  'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
-  'to-spec', 'ticket-split', 'todo-track', 'worktree-isolate',
+  'cognition-apply', 'agent-workspace-scaffold', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
+  'security-review', 'experience-review', 'skill-write', 'skill-style-apply', 'tdd',
+  'spec-write', 'ticket-split', 'todo-track', 'worktree-isolate',
   'change-verify', 'claim-verify', 'approach-reassess',
 ].sort();
 // #706: the package is generated, not tracked. Say so plainly instead of
@@ -121,8 +121,8 @@ try {
     // Isolated copy of the staging inputs plus the two staging scripts.
     const source = path.join(linkFixture, 'source');
     const STAGE_INPUTS = [
-      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/installer.js',
-      'scripts/host-plugin-stage.js', 'scripts/sync-openai-plugin.js', 'contract-integrity',
+      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/harness-install.js',
+      'scripts/host-plugin-stage.js', 'scripts/host-plugin-generate.js', 'contract-integrity',
       '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', 'plugins/harness-everything',
     ];
     for (const input of STAGE_INPUTS) {
@@ -141,7 +141,7 @@ try {
       `staging diagnostic must name the symlink path; got: ${staged.stderr}`);
     assert.ok(!fs.existsSync(output), 'failed staging must not leave a partial package');
 
-    const synced = spawnSync(process.execPath, [path.join(source, 'scripts', 'sync-openai-plugin.js'), '--root', source], { encoding: 'utf8' });
+    const synced = spawnSync(process.execPath, [path.join(source, 'scripts', 'host-plugin-generate.js'), '--root', source], { encoding: 'utf8' });
     assert.notStrictEqual(synced.status, 0, 'plugin sync must fail when a synced source contains a symlink');
     assert.match(synced.stderr, /Unsupported symlink in distribution tree: hooks\/scripts\/alias\.js/,
       `plugin sync diagnostic must name the symlink path; got: ${synced.stderr}`);

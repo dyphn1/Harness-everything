@@ -21,7 +21,7 @@ assert.strictEqual(missingSkill.exitCode, 1, 'a released skill missing from curr
 
 const renamedSkill = compareSkillCatalogs(
   ['build-multi-agent-system'],
-  ['multi-agent-workspace']
+  ['agent-workspace-scaffold']
 );
 assert.deepStrictEqual(renamedSkill.missing, [], 'the established rename must satisfy the released entry');
 assert.deepStrictEqual(renamedSkill.additions, [], 'a rename must not be reported as a new addition');

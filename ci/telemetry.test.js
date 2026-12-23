@@ -123,7 +123,7 @@ async function main() {
       lifecycleReport.selfEvolve.funnel.accepted === 1 &&
       lifecycleReport.selfEvolve.funnel.persisted === 1 &&
       lifecycleReport.selfEvolve.funnel.retrieved === 1,
-      'report projects one correlated self-evolve opportunity -> accepted -> persisted -> retrieved funnel');
+      'report projects one correlated experience-review opportunity -> accepted -> persisted -> retrieved funnel');
     const lifecycleSerialized = fs.readFileSync(file, 'utf8');
     check(!lifecycleSerialized.includes(lessonId) && !lifecycleSerialized.includes(session),
       'lesson telemetry hashes candidate/session identities instead of retaining raw IDs');
@@ -210,7 +210,7 @@ async function main() {
       schema.properties?.event?.enum?.includes('tool.observed') &&
       schema.properties?.event?.enum?.includes('learning_opportunity') &&
       schema.properties?.event?.enum?.includes('lesson_retrieved'),
-      'versioned telemetry schema preserves timing plus self-evolve lifecycle vocabulary');
+      'versioned telemetry schema preserves timing plus experience-review lifecycle vocabulary');
 
   } finally {
     if (priorHome === undefined) delete process.env.HARNESS_STATE_HOME;

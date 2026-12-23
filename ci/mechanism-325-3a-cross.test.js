@@ -7,8 +7,8 @@ const path = require('path');
 const helper = require('./test-helper');
 const { skillPath } = require('./lib/skill-paths');
 
-const derivePath = skillPath('to-spec', 'scripts', 'doc-obligations.js');
-const evidencePath = skillPath('to-spec', 'scripts', 'doc-evidence.js');
+const derivePath = skillPath('spec-write', 'scripts', 'doc-obligations.js');
+const evidencePath = skillPath('spec-write', 'scripts', 'doc-evidence.js');
 const fixtureDir = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(fixtureDir, 'config.json'), 'utf8'));
 const GUIDE = 'docs/reference/guide.md';

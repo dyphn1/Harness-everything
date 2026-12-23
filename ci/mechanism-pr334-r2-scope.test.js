@@ -6,7 +6,7 @@ const path = require('path');
 const helper = require('./test-helper');
 const { skillPath } = require('./lib/skill-paths');
 
-const derivePath = skillPath('to-spec', 'scripts', 'doc-obligations.js');
+const derivePath = skillPath('spec-write', 'scripts', 'doc-obligations.js');
 const fixturePath = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive', 'req-revision');
 const derivePathRoot = path.join(__dirname, 'fixtures', 'doc-obligations', 'derive');
 const { deriveDocFacts, deriveDocObligations } = require(derivePath);

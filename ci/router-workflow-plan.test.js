@@ -297,7 +297,7 @@ const implementApprovedOnboarding = runTier('Implement this approved onboarding 
 check(!reviewBindingIds(implementApprovedOnboarding).includes('idea-explore'), 'ideate negative: approved plan execution stays ideate-free');
 check(reviewBindingIds(implementApprovedOnboarding).includes('plan-implement'), 'ideate negative keeps the plan-implement candidate');
 const agreedOnboardingSpec = runTier('Write the spec for this agreed onboarding design');
-check(reviewBindingIds(agreedOnboardingSpec).includes('to-spec'), 'ideate control: agreed design keeps the existing to-spec candidate');
+check(reviewBindingIds(agreedOnboardingSpec).includes('spec-write'), 'ideate control: agreed design keeps the existing spec-write candidate');
 check(!reviewBindingIds(agreedOnboardingSpec).includes('idea-explore'), 'ideate control: writing an agreed spec stays ideate-free');
 
 // #631 slice 3 (review-resolve): review feedback is distinct from conducting a review or committing.
@@ -453,12 +453,12 @@ check(reviewBindingIds(parserTests).includes('tdd') && reviewBindingIds(parserTe
   'browser-qa control preserves the existing TDD and verification candidates');
 
 const memoryPersist = runTier('Persist this lesson as memory after resolving the checkout regression.');
-if (validContract(memoryPersist, 'self-evolve persistence')) {
+if (validContract(memoryPersist, 'experience-review persistence')) {
   const plan = memoryPersist.contract.workflowPlan;
   check(plan.strategy === 'solo-direct', 'bounded explicit persistence request receives a selected workflow');
-  check(plan.memory.write === 'persist-via-self-evolve', 'explicit persistence request authorizes only self-evolve durable write');
+  check(plan.memory.write === 'persist-via-experience-review', 'explicit persistence request authorizes only experience-review durable write');
   check(plan.requiredInvariants.includes('memory-write-authorization'), 'durable memory route carries runtime authorization invariant');
-  check(plan.suggestedSkills.length === 0, 'memory authorization does not add a global self-evolve suggestion');
+  check(plan.suggestedSkills.length === 0, 'memory authorization does not add a global experience-review suggestion');
   check(memoryPersist.contract.taskShape.observedSignals.memoryPersistenceRequested === true, 'persistence intent is recorded in task shape');
 }
 

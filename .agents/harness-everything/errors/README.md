@@ -7,7 +7,7 @@ flowchart LR
   F["Something fails or a review finds a defect"] --> L{"grep index.jsonl<br/>by signature or path"}
   L -->|"match"| R["Read that E-*.md, apply or reject its lesson,<br/>add the occurrence or round"]
   L -->|"no match"| N["Write a new E-xxxx-slug.md"]
-  R --> S["npm run errors:sync"]
+  R --> S["npm run experience:index"]
   N --> S
 ```
 
@@ -18,7 +18,7 @@ flowchart LR
 | A failure or finding costs a fix round | Write or update a record at that moment. No authorization needed. |
 | Before starting a packet | `grep` `index.jsonl` for the write-set paths. |
 | On a failure | `grep` `index.jsonl` for the signature before debugging. |
-| After editing any record | `npm run errors:sync` regenerates `index.jsonl`. Never hand-edit the index. |
+| After editing any record | `npm run experience:index` regenerates `index.jsonl`. Never hand-edit the index. |
 
 ## Record format
 

@@ -156,17 +156,17 @@ Options:
 }
 
 function runInstaller(installArgs) {
-  const installerPath = path.resolve(__dirname, '..', 'scripts', 'installer.js');
+  const installerPath = path.resolve(__dirname, '..', 'scripts', 'harness-install.js');
   if (fs.existsSync(installerPath)) {
     require(installerPath);
   } else {
-    console.error("[Error] Installer script not found at scripts/installer.js");
+    console.error("[Error] Installer script not found at scripts/harness-install.js");
     process.exit(1);
   }
 }
 
 function runSelfRegression() {
-  const regressionPath = path.resolve(__dirname, '..', 'skills', 'learning', 'self-evolve', 'scripts', 'self-regression.js');
+  const regressionPath = path.resolve(__dirname, '..', 'skills', 'learning', 'experience-review', 'scripts', 'self-regression.js');
   if (fs.existsSync(regressionPath)) {
     const result = spawnSync('node', [regressionPath], { stdio: 'inherit' });
     process.exit(result.status);

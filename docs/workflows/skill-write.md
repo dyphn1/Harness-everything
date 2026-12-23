@@ -10,7 +10,7 @@ Source of truth: `skill-write/SKILL.md`.
 
 ```mermaid
 graph TD
-  NewReq["Trigger: new skill, SKILL.md audit, or self-evolve packaging"] --> DupGrep["Grep registry for near-duplicates; when-to-fire sentence becomes description"]
+  NewReq["Trigger: new skill, SKILL.md audit, or experience-review packaging"] --> DupGrep["Grep registry for near-duplicates; when-to-fire sentence becomes description"]
   DupGrep --> DraftContract["Draft Contract table first, then USE FOR and DO NOT USE FOR, then steps or flat reference"]
   DraftContract --> PushRef["Push branch-only detail to references/"]
   PushRef --> ABTest["A/B-test in isolated control/treatment lanes; capture and read both transcripts"]
@@ -40,7 +40,7 @@ graph LR
 graph LR
   CreatorSkill2["skill-write / SKILL.md"] -->|Defines isolated A/B lanes and evidence| EvalLanes["Control: without candidate skill / Treatment: with candidate skill"]
   EvalLanes --> RouterExec["Router/host selects execution topology"]
-  NonSkillDocs["Non-skill project docs"] -->|Use instead| RepoDocs["repo-docs-write or to-spec"]
+  NonSkillDocs["Non-skill project docs"] -->|Use instead| RepoDocs["repo-docs-write or spec-write"]
   ThirdParty["Third-party skill discovery"] -->|Use instead| FindSkills["skill-find"]
   StyleOnly["Code style outside SKILL.md files"] -->|Out of scope| NotCreator["Not skill-write"]
 ```

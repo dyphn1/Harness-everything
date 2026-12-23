@@ -17,10 +17,10 @@ policy, method })`. For this trial `method` is `isolation`, and `sources` is the
 capture source text supplied by the caller. The checker does not read source files itself. The
 mechanism suite loads and checks each pair independently:
 
-- canonical: `skills/documentation/to-spec/scripts/doc-evidence.js` and
-  `skills/documentation/to-spec/scripts/doc-evidence-capture.js`;
-- packaged: `plugins/harness-everything/skills/to-spec/scripts/doc-evidence.js` and
-  `plugins/harness-everything/skills/to-spec/scripts/doc-evidence-capture.js`.
+- canonical: `skills/documentation/spec-write/scripts/doc-evidence.js` and
+  `skills/documentation/spec-write/scripts/doc-evidence-capture.js`;
+- packaged: `plugins/harness-everything/skills/spec-write/scripts/doc-evidence.js` and
+  `plugins/harness-everything/skills/spec-write/scripts/doc-evidence-capture.js`.
 
 In the restricted VM, the evaluator's relative capture import resolves to the exact supplied
 capture text. The capture module may import only the declared `crypto` builtin. The policy at
@@ -49,7 +49,7 @@ declared sites; they do not constrain the complete body or control-flow footprin
 
 ## Trial evidence
 
-`ci/mechanism-341-boundary-enforcement.test.js` applies each transform in
+`ci/docs-evidence-boundary-security.test.js` applies each transform in
 `ci/fixtures/doc-obligations/read-boundary/boundary-controls.json` exactly once to the selected
 in-memory pair, parses both changed texts, and calls the checker with the unchanged frozen policy.
 It checks the fixture-pinned intended rule for each rejection, records complete-coverage survivors,

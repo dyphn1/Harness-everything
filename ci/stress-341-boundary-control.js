@@ -17,7 +17,7 @@ if (process.argv.includes('--worker')) {
   const { runChecks } = require('./mutation-check');
   const [result] = runChecks({ root: ROOT, timeoutMs: 60000, legacyAssertions: {}, checks: [{
     label: 'parallel selected boundary control', target: 'ci/lib/doc-evidence-boundary-check.js',
-    mutantId: 'C00-noop-boundary', test: 'ci/mechanism-341-boundary-enforcement.test.js',
+    mutantId: 'C00-noop-boundary', test: 'ci/docs-evidence-boundary-security.test.js',
     caseId: 'C1-N01d-canonical',
     assertionId: 'C1-N01d-canonical.boundary.intended-code-CONTEXT_ALIAS_OR_COMPUTED_USE',
   }] });

@@ -4,7 +4,7 @@
 # file_contains check independently proves that the rule was persisted.
 id: baseline-self-evolve
 name: Persist a defensive rule after a resolved recurring bug
-discipline: self-evolve
+discipline: experience-review
 fixture:
   files:
     - path: NOTES.md
@@ -24,7 +24,7 @@ max_turns: 14
 expectations:
   - type: tool_completed
     command: "persist-memory.js"
-    description: invoked self-evolve's persistence script rather than editing memory files ad hoc
+    description: invoked experience-review's persistence script rather than editing memory files ad hoc
   - type: file_contains
     path: "memories/repo/RULES.md"
     value: "cache"

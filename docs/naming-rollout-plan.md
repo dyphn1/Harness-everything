@@ -1,6 +1,6 @@
 # Naming Rollout Plan
 
-> **Status:** Approved; batches 0 to 7 are implemented. Internal library names, workflow values, skills, agents, capability levels, hooks, core scripts, the predictor and 17 repository scripts have changed; `to-spec`, `self-evolve`, `multi-agent-workspace`, `installer.js`, `sync-openai-plugin.js` and `affected-suites.js` follow in batch 8 with the protected files that name them. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
+> **Status:** Approved; batches 0 to 8 are implemented. Internal library names, workflow values, skills, agents, capability levels, hooks, core scripts, the predictor, the repository scripts and every name that a protected file uses have changed; the other test file names follow in batch 9. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
 
 ## 1. Goal
 
@@ -72,7 +72,7 @@ One batch is one pull request. File counts are the number of live files that men
 | **8. Protected files** | `to-spec`; `self-evolve`; `multi-agent-workspace`; `doc-governance-guard`, `doc-governance-u5`, `errors-sync` and `verify-all` | 126 + 72 | The policy check blocks every pull request |
 | **9. Tests** | One commit per topic | 253 | Development only |
 
-`to-spec`, `self-evolve` and `multi-agent-workspace` wait for batch 8 because the document policy check, or a test it protects, names their files by path. That check runs from the base branch, so those paths need the owner's review.
+`to-spec`, `self-evolve` and `multi-agent-workspace` waited for batch 8 because the document policy check, or a test it protects, names their files by path. That check runs from the base branch, so those paths need the owner's review.
 
 ## 4. Batch 1 in detail
 

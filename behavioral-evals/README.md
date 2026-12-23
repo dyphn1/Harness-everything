@@ -9,7 +9,7 @@ This is deliberately separate from:
   gates (exit codes, state machines). Hermetic, free, runs in CI.
 - `ci/mechanism-test.js` — runs the hermetic hook/mechanism checks. It does
   not pretend that a tracker simulation proves model behavior.
-- `ci/fable-mode-test.js` — verifies deterministic model selection, visible
+- `ci/team-model-selector-behavior.test.js` — verifies deterministic model selection, visible
   fallback/escalation, and router separation. Still mechanism-level.
 - `evals/` — trigger/routing precision cases for the waza executor.
 
@@ -141,7 +141,7 @@ node behavioral-evals/paired-benchmark.js run \
   --effect plugin-enforcement --engine opencode --model <model> \
   --min-effect-pp <predeclared-threshold>
 
-# accepted self-evolve lesson retrieval/exposure effect
+# accepted experience-review lesson retrieval/exposure effect
 node behavioral-evals/paired-benchmark.js run \
   --effect lesson-retrieval --engine claude --model <model> \
   --min-effect-pp <predeclared-threshold> \
@@ -159,7 +159,7 @@ the treatment context hash matches the predeclared pair contract.
 This measures the incremental effect of **retrieval exposure**, not persistence
 quality. The fixture seeds a previously accepted lesson because persistence is
 tested separately by #141/#134. A live treatment/control result is still
-required before claiming that self-evolve improves behavior, recurrence, cost,
+required before claiming that experience-review improves behavior, recurrence, cost,
 or execution efficiency.
 
 Use `trace_contains` for assistant text or intent only. It is not proof that a

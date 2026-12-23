@@ -154,7 +154,7 @@ function createRuntimeFixture(name) {
     fs.cpSync(path.join(ROOT, directory), path.join(root, directory), { recursive: true });
   }
   fs.mkdirSync(path.join(root, 'skills'), { recursive: true });
-  for (const id of ['harness-everything', 'team-run', 'multi-agent-workspace']) {
+  for (const id of ['harness-everything', 'team-run', 'agent-workspace-scaffold']) {
     fs.cpSync(skillDirOf(id), path.join(root, 'skills', id), { recursive: true });
   }
   for (const skill of ['git-commit', 'security-review', 'tdd', 'change-verify']) {

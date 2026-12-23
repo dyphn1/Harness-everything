@@ -5,7 +5,7 @@ AI models can forget lessons learned in previous coding sessions. When a bug is 
 Harness addresses this with two deliberately separate concepts:
 
 1. **Runtime session state** — checkpoints/WAL-style state on integration surfaces that actually package the corresponding lifecycle/tool hooks.
-2. **Durable workspace learning** — `self-evolve` can persist a verified lesson as a concise rule or reusable generated skill when that persistence is justified.
+2. **Durable workspace learning** — `experience-review` can persist a verified lesson as a concise rule or reusable generated skill when that persistence is justified.
 
 Do not infer runtime-state parity from shared skill text. The current platform boundary is documented in [platform-capabilities.md](platform-capabilities.md).
 
@@ -27,7 +27,7 @@ This is a runtime integration feature, not a property of every Harness skill ins
 
 ## Long-term Memory & Workspace Rules
 
-When a complex issue — such as an environment-specific bug, unique framework quirk, or custom build requirement — is successfully resolved, the agent may use `self-evolve` to decide whether the verified lesson deserves durable persistence:
+When a complex issue — such as an environment-specific bug, unique framework quirk, or custom build requirement — is successfully resolved, the agent may use `experience-review` to decide whether the verified lesson deserves durable persistence:
 
 1. **Deep Reflection:** establish the actual root cause and supporting evidence rather than persisting a guess.
 2. **Rule Generation:** abstract the lesson into a concise rule when a simple local reminder is enough.
@@ -36,13 +36,13 @@ When a complex issue — such as an environment-specific bug, unique framework q
    * **Dynamic Skill (exception path):** create a standalone `SKILL.md` that satisfies `skill-write`'s Dynamic Skill Generation Contract and register it through the supported manifest workflow so routing can surface it later.
 4. **Validation Before Persistence:** persistence is allowed only after the relevant validation/self-regression checks establish that the artifact is structurally valid and does not break the repository contract.
 
-`self-evolve` is not assumed to auto-trigger on every completed task. It is a reusable persistence workflow the agent selects when a lesson is both verified and worth keeping.
+`experience-review` is not assumed to auto-trigger on every completed task. It is a reusable persistence workflow the agent selects when a lesson is both verified and worth keeping.
 
 ---
 
 ## External Skills: A Deliberately Different Loop for Third-Party Content
 
-`self-evolve`-generated skills are workspace-authored content whose lifecycle Harness can validate and manage. `skill-find` solves a different problem: discovering third-party skills that may change independently of this repository.
+`experience-review`-generated skills are workspace-authored content whose lifecycle Harness can validate and manage. `skill-find` solves a different problem: discovering third-party skills that may change independently of this repository.
 
 Treating those two sources as the same trust tier would create silent drift. A fetched external skill can change upstream, be updated/removed outside Harness, or have metadata that no longer matches a cached copy.
 
@@ -50,7 +50,7 @@ For that reason, `skill-find` prefers live/ephemeral discovery rather than silen
 
 This separation keeps two questions distinct:
 
-- **What did this workspace learn and intentionally persist?** → `self-evolve` / generated rules or skills.
+- **What did this workspace learn and intentionally persist?** → `experience-review` / generated rules or skills.
 - **What external expertise can this task borrow right now?** → `skill-find` / third-party discovery.
 
 ---

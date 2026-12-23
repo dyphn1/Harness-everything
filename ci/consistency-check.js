@@ -20,12 +20,12 @@ const { checkDisclosure } = require('./disclosure-check');
 const { generatedCopyMatches } = require('../scripts/lib/generated-copy-parity');
 const { getSkillInventory } = require('../scripts/lib/skills');
 const MATERIALIZED_SKILL_ROOT_IDS = [
-  'harness-everything', 'team-run', 'multi-agent-workspace', 'self-evolve',
+  'harness-everything', 'team-run', 'agent-workspace-scaffold', 'experience-review',
   'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
-  'change-verify', 'to-spec',
+  'change-verify', 'spec-write',
 ];
 const SHARED_GUIDE_IDS = ['maintenance', 'writing-craft'];
-const SHARED_GUIDE_CONSUMERS = ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split'];
+const SHARED_GUIDE_CONSUMERS = ['plan-docs-challenge', 'repo-docs-write', 'spec-write', 'ticket-split'];
 
 const ROOT = path.resolve(__dirname, '..');
 let failures = 0;
