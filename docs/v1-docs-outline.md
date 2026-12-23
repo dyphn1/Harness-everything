@@ -1,8 +1,7 @@
 # Harness V1 Documentation Outline
 
 > **Status:** Draft outline (V1 only; V2 is out of scope and documented separately later).
-> Ten of fourteen topic interviews are complete (`state-loop`, `skills`, `routing-workflow`, `system-one`, `error-learning`, `verification-review`, `hooks-safety`, `multi-agent`, `evaluation`, `observability`).
-> Four topics await owner interviews: `overview`, `hosts`, `doc-governance`, and `engineering`.
+> All fourteen topic interviews are complete. Section 7 lists what is still undecided.
 > No existing documentation files have been moved yet.
 
 ## 1. Purpose and Status
@@ -16,9 +15,33 @@ This outline replaces scattered GitHub issues as the primary map of Harness V1 d
 
 ## 2. The Idea in One Page
 
-Harness improves an agent's cognition across four connected needs: selecting the right knowledge at the right time, maintaining continuity across stateless model turns, recalling past experience instead of repeating costly mistakes, and feeding real outcomes back into future decisions.
+Harness exists to close the cognition gap between a human and an agent. That gap runs both ways: an agent does not know the person, the project, or the machine it works on, while a person's own limits can hold the agent back. Two themes follow: **self-adaptation** (read the environment and choose a fitting path) and **self-evolution** (let real outcomes improve the next attempt).
 
-Stateless model servers re-read the entire conversation on each round trip. To keep the agent oriented without relying on brittle, manually maintained TODO lists, Harness uses nested loops: a task breaks into phases marked by **Status**, each phase runs inner steps, and a slower learning loop turns outcomes and recurring errors into updated routing, skills, and reminders.
+"Cognition" alone is too broad to act on, so the work splits into the fourteen topics below. "Constrain the lifecycle, not the reasoning" stays a design principle—one way to close the gap, not a competing goal.
+
+### How the problem kept moving
+
+This follows the order in which the author ran into these problems, not a history of the technology.
+
+| Problem met | What it led to | Topic |
+|---|---|---|
+| Giving an agent real actions | Wrapping existing programs as tools (MCP, late 2024) | `hosts/` |
+| Knowing the person, the company and the task | Retrievable knowledge | `skills/` |
+| Too much overlapping knowledge for limited attention | Layered, linked, lazily loaded knowledge | `skills/`, `hooks-safety/` |
+| Knowing the next step and keeping state in long contexts | Workflows and **Status** | `routing-workflow/`, `state-loop/` |
+| Usage limits and cost | Splitting, handing over and matching work to models | `multi-agent/`, `system-one/` |
+| The human's own understanding limiting the agent | Suggestions and full context instead of forced methods | `overview/`, `hooks-safety/` |
+| Capable agents causing unintended damage | Widening boundaries carefully; stopping only for irreversible or security-sensitive actions | `hooks-safety/` |
+
+The first five limits belonged to the agent. The sixth belonged to the human, and one experience made it clear. Given a compiled program with no reference material, an agent pointed out likely errors. Checked against the source code, roughly seven in ten were right, reached by a method the author did not understand. The author then shared their own methods and point of view in full. The agent did more than learn them: by comparing two sources of information, it inferred likely problems in a third. (This is a personal observation, not a controlled measurement.)
+
+The lesson is not to stand aside. It is to hand over full context without restricting how the agent uses it. The long-term aim is for each side to stop limiting the other, so together they achieve more than the product of their separate abilities.
+
+### The loops
+
+Harness supports an agent's cognition across four connected needs: picking the right knowledge at the right time, keeping continuity across stateless turns, recalling past experience instead of repeating costly mistakes, and feeding real outcomes back into future decisions.
+
+Stateless model servers re-read the whole conversation on every turn. To stay oriented without brittle, hand-kept TODO lists, Harness uses nested loops: a task moves through phases marked by **Status**, each phase runs inner steps, and a slower learning loop turns outcomes and recurring errors into updated routing, skills, and reminders.
 
 ```mermaid
 flowchart TD
@@ -40,13 +63,13 @@ flowchart TD
     S1 -.-> X
 ```
 
-*Dotted arrows mark paths that are only partially implemented or missing in V1:* general-session startup ledger delivery (currently managed Codex dispatches only), the end-of-workflow summary step, completed-phase counting for monthly evaluation, and System One prediction beyond `validity` / `intent` / `tier` (next step, skill selection, and cost are not yet predicted). The diagram represents the intended conceptual loop, not completed V1 runtime behavior.
+*Dotted arrows mark paths that are partial or missing in V1:* startup ledger delivery for general sessions (currently managed Codex dispatches only), the end-of-workflow summary step, completed-phase counting for monthly evaluation, and System One prediction beyond `validity` / `intent` / `tier` (next step, skill selection, and cost are not predicted yet). The diagram shows the intended conceptual loop, not completed V1 runtime behavior.
 
 ## 3. Topic Map
 
 | Folder | Role in the idea | Alignment with V1 | Main gap |
 |---|---|---|---|
-| `overview/` | Organizing thesis, architecture map, privacy and cost policy | Pending | Owner interview pending; V1 frames lifecycle constraints rather than cognition |
+| `overview/` | Organizing thesis, architecture map, privacy and cost policy | Partial | Current text presents lifecycle constraints without the human-agent cognition gap behind them |
 | `state-loop/` | Outer-loop Status continuity, session state, compaction, handoff | Partial | No dedicated doc; Codex prints Status too often ([#672](https://github.com/dyphn1/Harness-everything/issues/672)) |
 | `routing-workflow/` | Cost/model triage (`tier`) and validated feasible paths (`workflow`) | Partial | `tier` classifies scope/risk, not cost/model; no end-of-workflow summary |
 | `skills/` | Autonomous reusable principles, environment facts, naming, retention | Partial | Low real-run selection; no usage-to-pruning cycle; naming open |
@@ -54,12 +77,12 @@ flowchart TD
 | `verification-review/` | Repeatable acceptance targets, role-scoped checks, cross-model review | Aligned | Role independence documented; cross-model diversity not required |
 | `error-learning/` | Cost-based error ledger, startup + action-time recall, periodic reflection | Partial | No general-session startup delivery; only 2/51 records have `match` rules |
 | `system-one/` | Low-cost local predictor for next best step, skill, and cost | Partial | Runtime outputs `validity` / `intent` / `tier` only; no next-step or cost output |
-| `multi-agent/` | Lower-cost delegation, one-shot workers, five-item dispatch packets | Partial | Missing whole-picture/"why" in V1 packets (work board lives in V2) |
-| `doc-governance/` | Document lifecycle, ADR/PRD contracts, evidence boundaries, U5 review | Pending | Owner interview pending; E1 reconciliation runtime retired |
-| `hosts/` | Per-host adapters, capability matrix, packaging, live-host evidence | Pending | Owner interview pending; active host list and parity boundary unset |
+| `multi-agent/` | Lower-cost delegation, one-shot workers, five-item dispatch packets | Partial | Packets lack the whole picture and the "why"; the work board that supplies them is not part of V1 yet |
+| `doc-governance/` | Keep every wording change necessary and acceptable in scope | Partial | Strict review still covers non-explanatory files such as `package.json` ([#381](https://github.com/dyphn1/Harness-everything/issues/381)) |
+| `hosts/` | Different paths to the same purpose on each host | Partial | Uneven live-host evidence; Codex plugin hooks wait on upstream ([#122](https://github.com/dyphn1/Harness-everything/issues/122)) |
 | `evaluation/` | Monthly real-work self-comparison and auxiliary paired experiments | Partial | No monthly self-comparison runbook; paired benchmarks currently framed as primary |
 | `observability/` | Cost per completed phase task, cross-model balance, skill process data | Partial | No completed-phase metric; `token-monitor` adoption conflicts with shipped `codeburn` |
-| `engineering/` | CI, release, installer, portability, generated artifact ownership | Pending | Owner interview pending; CI/Windows maintenance posture unset |
+| `engineering/` | Cross-platform support and security first; release on every behavior change | Partial | Tests are not grouped by purpose; behavior changes committed as `docs` do not trigger a release |
 
 ## 4. Folder Structure
 
@@ -85,7 +108,7 @@ docs/
 ├── adr/                      Architecture decision records (path unchanged)
 ├── roles/                    Source files for host-rules:sync subagents (path unchanged)
 ├── path-rules/               Source files for host-rules:sync path rules (path unchanged)
-└── archive/                  Retired mechanisms and superseded plans (reference only)
+└── archive/                  Retired mechanisms and superseded plans, only when old and new must both stay meaningful
 ```
 
 Root-level repository convention files remain at the root: [README.md](../README.md), [AGENTS.md](../AGENTS.md), [ROADMAP.md](../ROADMAP.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md), [SUPPORT.md](../SUPPORT.md), [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [RELEASING.md](../RELEASING.md), [CHANGELOG.md](../CHANGELOG.md), and [TERMS.md](../TERMS.md).
@@ -94,12 +117,13 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.1 `overview/`
 
-**Status:** Pending owner interview. No intent section is written yet.
+**Intent:** Explain why Harness exists: to close the cognition gap between human and agent through self-adaptation and self-evolution. It is written first for the owner and the agents working in this repository, then for colleagues, and then for other developers. V1 covers the work board, full context at the start of work, and next-step prediction. V2 keeps improving those pieces and focuses on self-evolution, the hardest part for V1.
 
 **Repository facts:**
 - Existing docs: [architecture.md](architecture.md), [philosophy.md](philosophy.md), [README.md](README.md), plus root [AGENTS.md](../AGENTS.md), [ROADMAP.md](../ROADMAP.md), [PRIVACY.md](../PRIVACY.md), [SECURITY.md](../SECURITY.md), [SUPPORT.md](../SUPPORT.md), [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [TERMS.md](../TERMS.md).
-- Candidate archive doc (unconfirmed): [audit.md](audit.md).
-- Current V1 framing centers on constraining lifecycle rather than reasoning and exposing behavior/workflow routing.
+- Delete-or-archive candidate (unconfirmed): [audit.md](audit.md).
+- Neither the root [README.md](../README.md) introduction nor [philosophy.md](philosophy.md) names the cognition gap; both start from behavior control and lifecycle contracts.
+- `history.md` will carry the full version of "How the problem kept moving" from Section 2.
 - Historical milestones for future `history.md`: [#438](https://github.com/dyphn1/Harness-everything/issues/438) (30-day usage and process audit), [#552](https://github.com/dyphn1/Harness-everything/issues/552) (2026-11 whole-project review), [#629](https://github.com/dyphn1/Harness-everything/issues/629), [#634](https://github.com/dyphn1/Harness-everything/issues/634).
 - Assigned cross-cutting homes once confirmed: cost/model allocation policy (linked from `routing-workflow/`, `multi-agent/`, `system-one/`) and privacy boundary.
 
@@ -108,11 +132,11 @@ Root-level repository convention files remain at the root: [README.md](../README
 - [#455](https://github.com/dyphn1/Harness-everything/issues/455) — prevention by construction and deterministic constraints for agent-generated code.
 - [#403](https://github.com/dyphn1/Harness-everything/issues/403) — long-term Graph Engineering and feedback-loop evolution map.
 
-**Open questions:** Pending owner interview on product scope, audience, public positioning, and how to frame the cognition thesis alongside V1's current philosophy.
+**Open questions:** What marks V1 as complete. Proposed: every gap in this outline is closed or explicitly moved to V2.
 
 ### 5.2 `state-loop/`
 
-**Intent:** Keep an agent oriented across stateless model round trips by placing a compact, repeated **Status** block at the boundaries of decomposed task phases. The model itself re-reads recent context to know where it is and what comes next, reducing compression-driven attention loss without brittle mutable TODO lists. Intra-phase tool calls and edits form inner sub-loops inside the outer **Status** loop.
+**Intent:** Keep an agent oriented across stateless model turns by placing a short, repeated **Status** block at the boundary of each decomposed task phase. By re-reading recent context, the model sees where it is and what comes next, cutting compression-driven attention loss without brittle, mutable TODO lists. Tool calls and edits inside each phase form inner sub-loops within the outer **Status** loop.
 
 **`README.md` headings:**
 - Why stateless sessions need an outer loop (owner observation, not paired experimental evidence)
@@ -135,7 +159,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.3 `routing-workflow/`
 
-**Intent:** Separate model-cost triage (`tier`) from execution guidance (`workflow`). A `tier` aims to avoid wasting strong models on simple work, while a `workflow` supplies a validated, feasible path—not the only valid path—so models stay grounded without excessive defensiveness. A workflow finishes when the needed behaviors have been handled (merged steps are acceptable) and ends with a summary of errors, decisions, and outcomes; Fable represents the highest engineering standard and awaits a cleaner name.
+**Intent:** Separate model-cost triage (`tier`) from execution guidance (`workflow`). A `tier` aims to keep simple work off strong models, while a `workflow` gives a validated, feasible path—not the only valid one—so models stay grounded without becoming overly defensive. A workflow finishes once the needed behaviors are handled (merged steps are fine) and ends with a summary of errors, decisions, and outcomes. Fable sets the highest engineering standard: understand the need, satisfy it, and leave room to prevent errors and absorb later change. It fits a feature as a whole, while simpler blocks inside it should be dispatched at their own cost level. Fable awaits a new name.
 
 **`README.md` headings:**
 - Intent: cost/model triage (`tier`) vs validated feasible paths (`workflow`)
@@ -155,14 +179,14 @@ Root-level repository convention files remain at the root: [README.md](../README
 - V1 has no general end-of-workflow summary/retrospective step.
 - V1 requires a recorded disposition per declared step; equivalence when steps are merged is unspecified.
 - Real-run observations show workflow state and task correctness can diverge ([#665](https://github.com/dyphn1/Harness-everything/issues/665), [#687](https://github.com/dyphn1/Harness-everything/issues/687)).
-- Single Tier 3 keywords route to `fable-staged` ([#673](https://github.com/dyphn1/Harness-everything/issues/673)).
+- Choosing Fable for a whole feature is acceptable; matching each block inside it to a cheaper fitting worker is the main improvement. Small requests that merely mention a Tier 3 keyword still route to `fable-staged` ([#673](https://github.com/dyphn1/Harness-everything/issues/673)).
 - Remaining open work: [#657](https://github.com/dyphn1/Harness-everything/issues/657) (multilingual recall for optional bindings), [#320](https://github.com/dyphn1/Harness-everything/issues/320) (dynamic decision graph).
 
-**Open questions:** Whether single-keyword Tier 3 routing to Fable matches intent; new name for Fable and migration path from [#480](https://github.com/dyphn1/Harness-everything/issues/480).
+**Open questions:** The new name for Fable, decided together with the shared naming table (Section 6).
 
 ### 5.4 `skills/`
 
-**Intent:** Capture mandatory principles and easily missed environment realities as reusable skills so agents spend fewer tokens rediscovering them by trial and error. Agents invoke skills autonomously; the owner reviews them during periodic training cycles using usage data alongside outcomes. High-value workflow skills stay built in (including `todo-driven-workflow` for smaller models), while peripheral capabilities remain external candidates for periodic review.
+**Intent:** Package mandatory principles and easy-to-miss environment realities as reusable skills so agents spend fewer tokens rediscovering them by trial and error. Agents invoke skills on their own, and the owner reviews them in periodic training cycles using usage data alongside outcomes. High-value workflow skills stay built in (including `todo-driven-workflow` for smaller models), while peripheral capabilities remain external candidates for periodic review.
 
 **`README.md` headings:**
 - Why skills exist: encoding principles and environment reality
@@ -186,7 +210,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.5 `hooks-safety/`
 
-**Intent:** Inject short, high-signal context near the end of the prompt window at the moment an action occurs, complementing entry files at the start of context. Numeric retry counters and workflow hard locks were retired because stateless models have no reliable sense of repetition count and counters cannot tell when a problem is resolved. The action gate remains alongside host permissions as a first-layer reflex cue that makes the agent pause and inspect before risky actions.
+**Intent:** Inject short, high-signal reminders near the end of the prompt window right as an action runs, complementing entry files at the start of context. Numeric retry counters and workflow hard locks were retired because stateless models cannot reliably track repeat counts and counters cannot tell when a problem is resolved. People are asked only when an action is irreversible or security-sensitive. Alongside host permissions, the action gate acts as a first-layer reflex cue that makes the agent pause and inspect before risky actions.
 
 **`README.md` headings:**
 - Attention rationale: start-of-context entry files plus action-time hook reminders *(citation pending before publication)*
@@ -205,16 +229,16 @@ Root-level repository convention files remain at the root: [README.md](../README
 - The start/end-of-context attention claim needs a primary citation before publication.
 - There are no open issues assigned directly to `hooks-safety/`.
 
-**Open questions:** Which action classes belong on the permanent red-line list requiring human confirmation vs reassessment cues.
+**Open questions:** None on the principle. The nine current action-gate rules still have to be checked against the "irreversible or security-sensitive" line.
 
 ### 5.6 `verification-review/`
 
-**Intent:** Define completion as repeatable attainment of an objective acceptance target (a file state or observed behavior), never an accidental pass. Verification scope matches each role's cognitive scope: the coordinator runs full suites while workers verify only what they changed. Using a different model for review targets blind-spot diversity rather than formal independence alone.
+**Intent:** Count work as done only when it repeatedly meets an objective acceptance target (a file state or observed behavior), never on an accidental pass. Verification matches each role's cognitive scope: the coordinator runs full suites, while workers verify only what they changed. Using a different model for review aims to catch blind spots through diversity rather than formal independence alone.
 
 **`README.md` headings:**
 - Repeatable acceptance targets and evidence layers — [../VERIFICATION.md](../VERIFICATION.md), [adr/EVID-001.md](adr/EVID-001.md)
 - Role-scoped verification: coordinator full suite vs worker targeted tests
-- Verifier boundaries and contract integrity — [verifier-boundaries.md](verifier-boundaries.md), [contract-integrity.md](contract-integrity.md), [../contract-integrity/ADAPTERS.md](../contract-integrity/ADAPTERS.md), [../references/definition-of-done.md](../references/definition-of-done.md) *(candidate archive doc moved from `hooks-safety/`: [security-audit.md](security-audit.md))*
+- Verifier boundaries and contract integrity — [verifier-boundaries.md](verifier-boundaries.md), [contract-integrity.md](contract-integrity.md), [../contract-integrity/ADAPTERS.md](../contract-integrity/ADAPTERS.md), [../references/definition-of-done.md](../references/definition-of-done.md) *(delete-or-archive candidate moved from `hooks-safety/`: [security-audit.md](security-audit.md))*
 - Independent code review, stop gates, and solo-executor rule (settled in [#439](https://github.com/dyphn1/Harness-everything/issues/439))
 - Known limits and open work
 
@@ -231,7 +255,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.7 `error-learning/`
 
-**Intent:** Admit errors into the ledger on a cost basis: frequent small errors whose cumulative rework exceeds caching cost, or single high-cost failures. Deliver full error cognition at task start (cacheable prefix) and keep short reminders at the point of action. Treat `error-ledger` (handling errors), `self-evolve` (periodic summaries of both successes and failures), and `zoom-out` (stepping back from looping trial and error) as stages of one experience-cognition cycle.
+**Intent:** Admit errors to the ledger on a cost basis: either frequent small errors whose total rework exceeds caching cost, or single high-cost failures. Deliver full error cognition at task start (as a cacheable prefix) and short reminders at the point of action. Treat `error-ledger` (handling errors), `self-evolve` (periodic summaries of both successes and failures), and `zoom-out` (stepping back from trial-and-error loops) as stages of one experience-cognition cycle.
 
 **`README.md` headings:**
 - Cost-based admission and the three-stage learning cycle (`error-ledger`, `self-evolve`, `zoom-out`)
@@ -249,15 +273,15 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Known gaps:**
 - General sessions have no startup ledger delivery; only managed Codex dispatches receive the full ledger at start.
 - Point-of-action delivery fires only for records with a `match` block (currently 2 of 51 records: `E-0003`, `E-0034`).
-- The `Accept and retire` step exists in [error-handling/README.md](error-handling/README.md), but has no criterion for when a lesson is no longer required.
+- The `Accept and retire` step exists in [error-handling/README.md](error-handling/README.md), but does not yet state the agreed criterion: a lesson retires on its long-term trend, once a mechanism prevents the error or the environment has changed. A quiet period alone is not enough, because the reminder may be the reason for it.
 - `self-evolve` currently focuses on verified recovery and durable lesson candidates rather than periodic reviews of both successes and failures.
 - Remaining open work: [#698](https://github.com/dyphn1/Harness-everything/issues/698), [#690](https://github.com/dyphn1/Harness-everything/issues/690), [#486](https://github.com/dyphn1/Harness-everything/issues/486), [#485](https://github.com/dyphn1/Harness-everything/issues/485), [#465](https://github.com/dyphn1/Harness-everything/issues/465), [#441](https://github.com/dyphn1/Harness-everything/issues/441), [#439](https://github.com/dyphn1/Harness-everything/issues/439), [#402](https://github.com/dyphn1/Harness-everything/issues/402), [#359](https://github.com/dyphn1/Harness-everything/issues/359), [#141](https://github.com/dyphn1/Harness-everything/issues/141).
 
-**Open questions:** Criterion for retiring a ledger lesson; exact place of durable workspace memory inside the learning cycle; whether periodic retrospectives include successful decisions alongside errors.
+**Open questions:** Exact place of durable workspace memory inside the learning cycle; whether periodic retrospectives include successful decisions alongside errors.
 
 ### 5.8 `system-one/`
 
-**Intent:** Use an inexpensive local model alongside the keyword router because static regex cannot handle agent-to-agent dispatch text and running large models for routing is too expensive. The target is predicting the best next step—including skill choice and cost—so error rate, elapsed time, and completion cost fall over successive training cycles. Agent self-labels are trusted when final inputs and outputs meet the goal, leaving process improvements to retrospectives.
+**Intent:** Pair a low-cost local model with the keyword router, because static regex cannot handle agent-to-agent dispatch text and running large models for routing costs too much. The target is to predict the best next step—including skill choice and cost—so error rate, elapsed time, and completion cost fall across training cycles. Agent self-labels are trusted whenever final inputs and outputs meet the goal, leaving process improvements to retrospectives.
 
 **`README.md` headings:**
 - Goal: low-cost local prediction of best next step, skill, and cost
@@ -267,7 +291,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Research horizon vs shipped runtime
 
 **`history.md` headings:**
-- Early teacher experiments and H-layer rollout — [system-one-laya-training.md](system-one-laya-training.md) *(archive candidate)*, [#255](https://github.com/dyphn1/Harness-everything/issues/255), [#563](https://github.com/dyphn1/Harness-everything/issues/563), [#567](https://github.com/dyphn1/Harness-everything/issues/567), [#571](https://github.com/dyphn1/Harness-everything/issues/571), [#572](https://github.com/dyphn1/Harness-everything/issues/572)
+- Early teacher experiments and H-layer rollout — [system-one-laya-training.md](system-one-laya-training.md) *(delete-or-archive candidate)*, [#255](https://github.com/dyphn1/Harness-everything/issues/255), [#563](https://github.com/dyphn1/Harness-everything/issues/563), [#567](https://github.com/dyphn1/Harness-everything/issues/567), [#571](https://github.com/dyphn1/Harness-everything/issues/571), [#572](https://github.com/dyphn1/Harness-everything/issues/572)
 - Observation store, cycle history, and cross-platform hardening — [#284](https://github.com/dyphn1/Harness-everything/issues/284), [#304](https://github.com/dyphn1/Harness-everything/issues/304), [#409](https://github.com/dyphn1/Harness-everything/issues/409), [#443](https://github.com/dyphn1/Harness-everything/issues/443), [#446](https://github.com/dyphn1/Harness-everything/issues/446), [#447](https://github.com/dyphn1/Harness-everything/issues/447), [#458](https://github.com/dyphn1/Harness-everything/issues/458), [#459](https://github.com/dyphn1/Harness-everything/issues/459), [#500](https://github.com/dyphn1/Harness-everything/issues/500)
 
 **Known gaps:**
@@ -279,7 +303,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.9 `multi-agent/`
 
-**Intent:** Lower total cost by routing tasks to appropriately sized models and agents. Workers, testers, and reviewers are one-shot while the advisor stays long-lived, avoiding repeated cache reads and compaction waste on persistent worker contexts. Effective dispatch packets supply five elements: boundaries, completion target, references, error lookup, and the whole picture explaining why the slice matters.
+**Intent:** Lower total cost by routing each task to an appropriately sized model and agent. Workers, testers, and reviewers run one-shot while the advisor stays long-lived, avoiding repeated cache reads and compaction waste in persistent worker contexts. Effective dispatch packets provide five things: boundaries, completion target, references, error lookup, and the whole picture explaining why the slice matters.
 
 **`README.md` headings:**
 - Cost rationale and one-shot vs long-lived lifetimes
@@ -287,25 +311,38 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Five-item packet contract, dispatch CLI, runner profiles, and report writer
 - Agent hand-off files (home here; cross-referenced from `routing-workflow/` and `system-one/`)
 - Git and worktree isolation discipline (home here)
-- V1 gap: whole-picture/"why" context (pointer to V2 work board)
+- Matching work to worker traits (see the table below)
+- Whole-picture and "why" context through the work board (planned for V1)
 
 **`history.md` headings:**
 - From workspace templates to managed one-shot dispatch — [#1](https://github.com/dyphn1/Harness-everything/issues/1), [#26](https://github.com/dyphn1/Harness-everything/issues/26), [#43](https://github.com/dyphn1/Harness-everything/issues/43), [#466](https://github.com/dyphn1/Harness-everything/issues/466), [#468](https://github.com/dyphn1/Harness-everything/issues/468), [#497](https://github.com/dyphn1/Harness-everything/issues/497), [#610](https://github.com/dyphn1/Harness-everything/issues/610), [#647](https://github.com/dyphn1/Harness-everything/issues/647)
 - Write-set checks and report-writer hardening — [#464](https://github.com/dyphn1/Harness-everything/issues/464), [#470](https://github.com/dyphn1/Harness-everything/issues/470), [#542](https://github.com/dyphn1/Harness-everything/issues/542)
 
 **Known gaps:**
-- V1 packets cover boundaries, target, references, and error lookup, but lack the whole picture and "why" (the work board that supplies it is V2 code and out of scope here).
+- V1 packets cover boundaries, target, references, and error lookup, but lack the whole picture and "why". The work board that supplies them belongs in V1, but its code currently lives under `v2/`.
 - Remaining open work: [#661](https://github.com/dyphn1/Harness-everything/issues/661) (durable worker WIP and branch cleanup), [#660](https://github.com/dyphn1/Harness-everything/issues/660) (escalation ladder), [#659](https://github.com/dyphn1/Harness-everything/issues/659) (role contracts and test-scope boundaries), [#544](https://github.com/dyphn1/Harness-everything/issues/544) (quota-exhaustion shape).
 
-**Open questions:** None beyond the cross-cutting cost/model allocation policy and V2 work-board boundary.
+**Worker traits** (owner observation; model names change quickly, so this table describes traits):
+
+| Trait | Suitable work | What the packet must supply |
+|---|---|---|
+| Low-cost, reasons well, but overthinks and runs slowly | Implementation that needs reasoning | The whole picture and clear boundaries |
+| Fast, with shallower reasoning | Single fixes, documents, scripts | A small scope with a clear answer |
+
+**Open questions:** How the work board moves from `v2/` into V1.
 
 ### 5.10 `doc-governance/`
 
-**Status:** Pending owner interview. No intent section is written yet.
+**Intent:** Govern wording, because a small change in phrasing can shift how different agents behave. Every edit must be necessary and stay within an acceptable scope. Governance applies to explanatory documents. Agents handle the maintenance, while the owner reads only the explanation of what changed. Work moves from design, to project documents, to implementation, so agents see what is changing and why before they build it.
+
+**Working rules:**
+- Prefer diagrams paired with short lists over plain prose; in the owner's practice, this has helped every model used.
+- Delete outdated documents, because Git keeps them. Archive a document only when both old and new versions must stay meaningful.
+- Decided, not implemented yet: `package.json` leaves the strict review tier. Proposed: the guard code and policy JSON leave it too and rely on ordinary tests.
 
 **Repository facts:**
 - Existing docs: [document-lifecycle.md](document-lifecycle.md), [governed-index.md](governed-index.md), [doc-evidence-boundary.md](doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-evidence-baseline-binding.md), and eight ADRs under `docs/adr/` (`DOCS-001` through `DOCS-008`, paths unchanged).
-- Archive candidates: [doc-workflow-reconciliation.md](doc-workflow-reconciliation.md) (E1 runtime retired in [#553](https://github.com/dyphn1/Harness-everything/issues/553)), [own-repo-governance-e1-plan-2026-10-25-2139.md](own-repo-governance-e1-plan-2026-10-25-2139.md).
+- Delete-or-archive candidates: [doc-workflow-reconciliation.md](doc-workflow-reconciliation.md) (E1 runtime retired in [#553](https://github.com/dyphn1/Harness-everything/issues/553)), [own-repo-governance-e1-plan-2026-10-25-2139.md](own-repo-governance-e1-plan-2026-10-25-2139.md).
 - Historical milestones for future `history.md`: [#9](https://github.com/dyphn1/Harness-everything/issues/9), [#331](https://github.com/dyphn1/Harness-everything/issues/331), [#335](https://github.com/dyphn1/Harness-everything/issues/335), [#341](https://github.com/dyphn1/Harness-everything/issues/341), [#383](https://github.com/dyphn1/Harness-everything/issues/383), [#401](https://github.com/dyphn1/Harness-everything/issues/401), [#437](https://github.com/dyphn1/Harness-everything/issues/437), [#553](https://github.com/dyphn1/Harness-everything/issues/553), [#618](https://github.com/dyphn1/Harness-everything/issues/618).
 
 **Open issues:**
@@ -313,11 +350,11 @@ Root-level repository convention files remain at the root: [README.md](../README
 - [#350](https://github.com/dyphn1/Harness-everything/issues/350) — document pilot limitations: code→doc dependency edge and derivation hygiene.
 - [#325](https://github.com/dyphn1/Harness-everything/issues/325) — documentation family, PRD/ADR governance, and `doc-change` workflow.
 
-**Open questions:** Pending owner interview on which documents warrant formal governance, acceptable maintenance cost, and who holds authority for ordinary doc edits.
+**Open questions:** What mechanism keeps documents from scattering again; whether the guard code and policy JSON also leave the strict tier.
 
 ### 5.11 `hosts/`
 
-**Status:** Pending owner interview. No intent section is written yet.
+**Intent:** Give every host a path to the same purpose without forcing identical features. Models and hosts have different strengths, so equal treatment for its own sake wastes effort; when one does something best, the others learn from it. One shared set of rules applies on every machine. Cursor, Copilot, Continue, and the ChatGPT Plugin Directory path stay supported because colleagues may use any of them, and each is labeled with the actual evidence behind it.
 
 **Repository facts:**
 - Existing docs: [hosts/README.md](hosts/README.md), [hosts/claude-code.md](hosts/claude-code.md), [hosts/codex.md](hosts/codex.md), [hosts/opencode.md](hosts/opencode.md), [hosts/antigravity.md](hosts/antigravity.md), [openai-plugin.md](openai-plugin.md), [codex-action-gate.md](codex-action-gate.md), [platform-capabilities.md](platform-capabilities.md), [platform-compatibility.json](platform-compatibility.json), [troubleshooting.md](troubleshooting.md), [../references/platform-advisory-template.md](../references/platform-advisory-template.md).
@@ -325,19 +362,19 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Historical milestones for future `history.md`: [#37](https://github.com/dyphn1/Harness-everything/issues/37), [#72](https://github.com/dyphn1/Harness-everything/issues/72), [#78](https://github.com/dyphn1/Harness-everything/issues/78), [#86](https://github.com/dyphn1/Harness-everything/issues/86), [#102](https://github.com/dyphn1/Harness-everything/issues/102), [#109](https://github.com/dyphn1/Harness-everything/issues/109), [#127](https://github.com/dyphn1/Harness-everything/issues/127), [#210](https://github.com/dyphn1/Harness-everything/issues/210), [#323](https://github.com/dyphn1/Harness-everything/issues/323), [#362](https://github.com/dyphn1/Harness-everything/issues/362), [#450](https://github.com/dyphn1/Harness-everything/issues/450), [#453](https://github.com/dyphn1/Harness-everything/issues/453) (OpenCode V2-only), [#509](https://github.com/dyphn1/Harness-everything/issues/509), [#516](https://github.com/dyphn1/Harness-everything/issues/516), [#642](https://github.com/dyphn1/Harness-everything/issues/642), [#662](https://github.com/dyphn1/Harness-everything/issues/662), [#668](https://github.com/dyphn1/Harness-everything/issues/668), [#704](https://github.com/dyphn1/Harness-everything/issues/704).
 
 **Open issues:**
-- [#674](https://github.com/dyphn1/Harness-everything/issues/674) — Codex Stop hook output may not match the hook contract.
+- [#674](https://github.com/dyphn1/Harness-everything/issues/674) — Codex Stop hook output may not match the hook contract. Next step: check it on a live Codex host.
 - [#577](https://github.com/dyphn1/Harness-everything/issues/577) — upstream Codex SessionEnd 3s clamp convergence.
 - [#514](https://github.com/dyphn1/Harness-everything/issues/514) — retain real-host Antigravity lifecycle evidence.
-- [#122](https://github.com/dyphn1/Harness-everything/issues/122) — Codex plugin-bundled hooks not mounted/discovered by live host.
+- [#122](https://github.com/dyphn1/Harness-everything/issues/122) — Codex plugin-bundled hooks not mounted/discovered by live host. Waiting on upstream.
 - [#110](https://github.com/dyphn1/Harness-everything/issues/110) — align Codex action-gate with PermissionRequest and execpolicy semantics.
 - [#82](https://github.com/dyphn1/Harness-everything/issues/82) — evaluate standalone skills vs plugin support across platforms.
 - [#75](https://github.com/dyphn1/Harness-everything/issues/75) — publish Harness-everything to the ChatGPT Plugin Directory.
 
-**Open questions:** Pending owner interview on daily hosts and roles, core-vs-adaptive feature parity, and whether to keep, downgrade, or remove Cursor/Copilot/Continue paths and ChatGPT plugin publishing ([#75](https://github.com/dyphn1/Harness-everything/issues/75)).
+**Open questions:** None.
 
 ### 5.12 `evaluation/`
 
-**Intent:** Judge whether Harness helps primarily through daily observation and month-over-month self-comparison on real work. Public benchmarks and other authors' skills serve as reference material because synthetic tasks diverge from everyday engineering. Unsuccessful experiments still matter when they expose behavior trade-offs across cycles; paired experiments remain necessary whenever a causal claim is made.
+**Intent:** Judge whether Harness helps primarily through daily observation and month-over-month self-comparison on real work. Public benchmarks and other authors' skills serve as reference material, because synthetic tasks differ from everyday engineering. Unsuccessful experiments still matter when they expose behavior trade-offs across cycles, and paired experiments remain required whenever a causal claim is made.
 
 **`README.md` headings:**
 - Primary evaluation: monthly self-comparison on real work
@@ -359,7 +396,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.13 `observability/`
 
-**Intent:** Track direct cost (input tokens, output tokens, spend) and completed phase tasks first; treat skill usage strictly as process data. Decisions to keep, replace, or remove a skill consider overall balance across multiple models rather than one model's behavior. When a model's native approach outperforms a skill, that skill becomes a candidate for replacement or removal.
+**Intent:** Measure direct cost (input tokens, output tokens, spend) and completed phase tasks first, and treat skill usage strictly as process data. Decisions to keep, replace, or remove a skill weigh overall balance across multiple models rather than one model's behavior. When a model's native approach outperforms a skill, that skill becomes a candidate for replacement or removal.
 
 **`README.md` headings:**
 - Measurement priorities: cost and completed phase tasks first, skill usage as process data
@@ -380,7 +417,13 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 ### 5.14 `engineering/`
 
-**Status:** Pending owner interview. No intent section is written yet.
+**Intent:** Put cross-platform support and security first. Windows is the main platform for intended users, so its coverage cannot shrink; save time by choosing tests that match the change. Any behavior change should trigger an automatic release.
+
+**Planned direction:**
+- Group tests in multiple levels: topic, protected component, and purpose (behavior, security boundary, portability, packaging, document consistency). The exact levels are not final.
+- Select test groups from the change scope. Security and portability groups always run on Windows, and an unclear scope runs everything.
+- Name tests for what they protect. Today, 181 of the 253 top-level test files in `ci/` are named after an issue or slice code.
+- Release whenever content delivered to agents changes, regardless of commit type. Skill text edited in a `docs` commit does not trigger a release today.
 
 **Repository facts:**
 - Existing docs: [repository-contract.md](repository-contract.md) (generated by `npm run docs:sync`), [release-evidence.md](release-evidence.md), `docs/path-rules/skills.md`, `docs/path-rules/v2-runtime.md` (path-rules unchanged; V2 file excluded from V1 content), plus root [CONTRIBUTING.md](../CONTRIBUTING.md), [RELEASING.md](../RELEASING.md), [CHANGELOG.md](../CHANGELOG.md).
@@ -391,7 +434,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - [#392](https://github.com/dyphn1/Harness-everything/issues/392) — watch list for resource-contention test flakes (observe only).
 - [#349](https://github.com/dyphn1/Harness-everything/issues/349) — long-term CI/test reliability and duration (Windows first).
 
-**Open questions:** Pending owner interview on engineering quality priorities, acceptable CI/Windows maintenance burden, and release-readiness expectations.
+**Open questions:** The final test classification levels; how to detect that a change affects behavior.
 
 ## 6. Boundaries and Cross-Cutting Themes
 
@@ -406,6 +449,10 @@ Root-level repository convention files remain at the root: [README.md](../README
 | `state-loop/` vs `error-learning/` | The session-state portion of [reflection.md](reflection.md) belongs to `state-loop/`; the rest stays in `error-learning/`. |
 | Hand-off files | Home is `multi-agent/`; cross-referenced from `routing-workflow/` and `system-one/`. |
 | Verifier security audit | [security-audit.md](security-audit.md) belongs to `verification-review/` (not `hooks-safety/`). |
+
+### Shared naming table
+
+V1 and V2 will share one naming table across skills, documents, tests, scripts, and concepts. Extending the domain-first direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480), it maps each old name to its replacement and notes the conflict it removes. No file is renamed until the owner approves the table.
 
 ### Cross-cutting themes and their homes
 
@@ -422,26 +469,25 @@ Root-level repository convention files remain at the root: [README.md](../README
 
 Deduplicated from all inputs, excluding items already settled (the solo-review boundary was decided in [#439](https://github.com/dyphn1/Harness-everything/issues/439), and the domain-first naming direction was approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480)):
 
-1. **`hosts/` interview:** Which hosts are used daily and for what roles; should capabilities stay uniform across hosts or share core cognition with adaptive extras; keep, downgrade, or remove Cursor/Copilot/Continue paths and ChatGPT plugin publishing ([#75](https://github.com/dyphn1/Harness-everything/issues/75))?
-2. **`doc-governance/` interview:** Which documents merit formal governance, what maintenance cost is acceptable, and who holds authority for ordinary doc changes?
-3. **`engineering/` interview:** What are the engineering quality priorities, acceptable CI/Windows maintenance burden, and release-readiness expectations?
-4. **`overview/` interview:** Who is the primary audience for V1, how should the cognition thesis be positioned publicly, and what belongs in long-term direction vs V1 scope?
-5. **`routing-workflow/` — Fable trigger and rename:** Should a single Tier 3 keyword continue routing to `fable-staged` ([#673](https://github.com/dyphn1/Harness-everything/issues/673))? What is the replacement name for Fable, and where should the [#480](https://github.com/dyphn1/Harness-everything/issues/480) vocabulary and migration live?
-6. **`routing-workflow/` — merged steps:** What evidence shows that one combined action satisfied multiple declared workflow obligations?
-7. **`system-one/` — prediction target:** Should best-next-action prediction unify skill selection, model selection, workflow advancement, and stopping decisions in one contract?
-8. **`error-learning/` — retirement and memory:** What criterion marks a ledger lesson as no longer required (under the existing `Accept and retire` step)? Where does durable workspace memory sit in the cycle? Should periodic retrospectives keep successful decisions alongside error lessons?
-9. **`hooks-safety/` — red-line actions:** Which action classes require human authorization vs an agent reassessment cue?
-10. **`observability/` — usage tooling:** Should `token-monitor` replace `codeburn` as the authoritative token/cost source, what provides skill statistics, and should AgentsView integration ([#678](https://github.com/dyphn1/Harness-everything/issues/678)–[#681](https://github.com/dyphn1/Harness-everything/issues/681)) continue?
-11. **`observability/` & `evaluation/` — phase counting:** What counts as one completed phase task for monthly productivity measurement (especially after replans or partial completion), and what signal should count it now that [#672](https://github.com/dyphn1/Harness-everything/issues/672) blocks counting from **Status**?
-12. **Archive confirmations:** Confirm whether [audit.md](audit.md), [security-audit.md](security-audit.md), [system-one-laya-training.md](system-one-laya-training.md), [doc-workflow-reconciliation.md](doc-workflow-reconciliation.md), and [own-repo-governance-e1-plan-2026-10-25-2139.md](own-repo-governance-e1-plan-2026-10-25-2139.md) move to `archive/`.
-13. **Citation check:** Locate a primary citation for the design rationale that model attention peaks at the start and end of context before publishing that claim.
+1. **Naming table:** What are the shared V1/V2 names, including the replacement for Fable, and how do existing names migrate ([#480](https://github.com/dyphn1/Harness-everything/issues/480))?
+2. **`routing-workflow/` — merged steps:** What evidence shows that one combined action satisfied multiple declared workflow obligations?
+3. **`system-one/` — prediction target:** Should best-next-action prediction unify skill selection, model selection, workflow advancement, and stopping decisions in one contract?
+4. **`error-learning/` — memory:** Where does durable workspace memory sit in the cycle? Should periodic retrospectives keep successful decisions alongside error lessons?
+5. **`observability/` — usage tooling:** Should `token-monitor` replace `codeburn` as the authoritative token/cost source, what provides skill statistics, and should AgentsView integration ([#678](https://github.com/dyphn1/Harness-everything/issues/678)–[#681](https://github.com/dyphn1/Harness-everything/issues/681)) continue?
+6. **`observability/` & `evaluation/` — phase counting:** What counts as one completed phase task for monthly productivity measurement (especially after replans or partial completion), and what signal should count it now that [#672](https://github.com/dyphn1/Harness-everything/issues/672) blocks counting from **Status**?
+7. **`doc-governance/` — upkeep:** What mechanism keeps documents from scattering again, and do the guard code and policy JSON leave the strict tier?
+8. **`engineering/` — tests and releases:** What are the final test classification levels, and how is a behavior change detected?
+9. **V1 completion:** Is V1 complete when every gap here is closed or explicitly moved to V2?
+10. **`multi-agent/` — work board:** How does the work board move from `v2/` into V1?
+11. **Delete or archive:** Confirm whether [audit.md](audit.md), [security-audit.md](security-audit.md), [system-one-laya-training.md](system-one-laya-training.md), [doc-workflow-reconciliation.md](doc-workflow-reconciliation.md), and [own-repo-governance-e1-plan-2026-10-25-2139.md](own-repo-governance-e1-plan-2026-10-25-2139.md) are deleted or archived under the rule in Section 5.10.
+12. **Citation check:** Locate a primary citation for the design rationale that model attention peaks at the start and end of context before publishing that claim.
 
 ## 8. Migration Order
 
 Moving files too early breaks code and tests that pin current paths (for example, `scripts/repository-contract.js` generates [repository-contract.md](repository-contract.md), and `scripts/error-handling-map.js` reads [error-handling/nodes.yaml](error-handling/nodes.yaml)).
 
-1. **Complete the four pending interviews:** `hosts`, `doc-governance`, `engineering`, and `overview`.
-2. **Resolve open decisions** that change outline structure (archive candidates, usage tool status, Fable naming).
+1. **Agree on the naming table** so new pages start with their final terms.
+2. **Resolve open decisions** that change the outline structure (delete-or-archive candidates, usage tool status).
 3. **Write topic content in place first:** draft each topic's `README.md` and `history.md` under its planned folder while leaving existing referenced files at their current paths.
 4. **Update cross-references and entry point:** rewrite [README.md](README.md) (inside `docs/`) as the single topic map once topic pages exist.
 5. **Move existing files last:** relocate docs only alongside the code, generator, and test updates for every path with non-zero code references, verified by the repository consistency checks.
