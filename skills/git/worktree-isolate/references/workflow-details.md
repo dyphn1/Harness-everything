@@ -2,7 +2,7 @@
 
 ## Decide whether isolation is mandatory
 
-Tier 3 / Fable-class engineering requires Git isolation before the first source
+Tier 3 / team-class engineering requires Git isolation before the first source
 or artifact mutation. Read-only discovery may remain in the bound repository.
 Durable multi-agent workspace state is separate: a staged run may need no
 multi-agent workspace and still require Git isolation.
@@ -54,7 +54,7 @@ relevant baseline tests/build before implementation. Surface existing failures
 with exact output and distinguish them from regressions introduced by the task.
 Continue fixing task-relevant failures within the user's authorized scope.
 
-For active Fable workflows, enter the correlated run through the router's
+For active team workflows, enter the correlated run through the router's
 displayed controller before dependency installation or artifact mutation. The
 session's `workflow-stages.json` bootstrap file is runtime state; it is not an
 exception for source changes.

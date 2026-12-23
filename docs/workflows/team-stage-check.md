@@ -8,7 +8,7 @@ Source of truth: `team-stage-check/SKILL.md`.
 
 ```mermaid
 graph TD
-  Active[fable-mode active] --> Compact[Compact milestone state]
+  Active[team-run active] --> Compact[Compact milestone state]
   Compact --> Handoff[Verify handoff manifest]
   Handoff --> Diverge{Build errors diverging?}
   Diverge -->|no| Continue[Continue guarded work]

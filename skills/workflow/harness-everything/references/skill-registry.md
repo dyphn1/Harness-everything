@@ -9,7 +9,7 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `cognition-apply` | Foundation | Always, before any action (§1). |
 | `todo-track` | Foundation | Every Tier 2/3 task — the base execution loop (§1). |
 | `environment-sense` | Foundation | Session start / `[Discover]` phase, before running shell commands. |
-| `fable-mode/execution-guardrails` | Always-on discipline | Every tier: flagging problems, batching warnings, find-and-replace edits (§1). |
+| `team-run/command-safety` | Always-on discipline | Every tier: flagging problems, batching warnings, find-and-replace edits (§1). |
 | `claim-verify` | Always-on discipline | Before asserting external-system behavior or unmeasured numbers (§1). |
 | `git-commit` | Tier 1 | Commit creation and conventional commit verification. |
 | `branch-finish` | Git | Prepare a branch for handoff using status, test, synchronization, and pull-request evidence while respecting existing authorization. |
@@ -24,11 +24,11 @@ Every skill in this repository is reachable from this router. If a task matches 
 | `review-resolve` | Tier 2 | Dispositioning comments from an existing review, verifying accepted fixes, and recording outcomes; explicit commits remain with `git-commit`. |
 | `change-verify` | Tier 2/3 gate | Before declaring done or creating a PR. |
 | `security-review` | Tier 2/3 gate | Changes touching auth, input handling, secrets, network boundaries. |
-| `fable-mode` | Tier 3 | v3 staged planning, named-agent delegation, model selection, failable gates, and cold review. |
-| `team-stage-check` | Tier 3 | Risk control paired with fable-mode. |
-| `fable-mode/fable-haiku` | Tier 3 (opt-in) | User explicitly asks for staged execution on Haiku for bulk mechanical work. |
-| `fable-mode/fable-sonnet` | Tier 3 (opt-in) | User explicitly asks for staged execution on Sonnet for bounded reasoning or synthesis. |
-| `fable-mode/fable-opus` | Tier 3 (opt-in) | User explicitly asks for staged execution on Opus for orchestration or high-stakes architecture. |
+| `team-run` | Tier 3 | v3 staged planning, named-agent delegation, model selection, failable gates, and cold review. |
+| `team-stage-check` | Tier 3 | Risk control paired with team-run. |
+| `team-run/profile-light` | Tier 3 (opt-in) | User explicitly asks for staged execution on Haiku for bulk mechanical work. |
+| `team-run/profile-standard` | Tier 3 (opt-in) | User explicitly asks for staged execution on Sonnet for bounded reasoning or synthesis. |
+| `team-run/profile-deep` | Tier 3 (opt-in) | User explicitly asks for staged execution on Opus for orchestration or high-stakes architecture. |
 | `multi-agent-workspace` | Tier 3 | Scaffolding a multi-agent workspace and selecting bounded specialists. |
 | `repo-docs-write` | Tier 3 | Creating project-level documentation. |
 | `plan-docs-challenge` | Tier 3 | Documenting decisions (ADR / CONTEXT) before large designs. |

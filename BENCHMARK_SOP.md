@@ -49,7 +49,7 @@ To maintain controlled variables, please follow these steps for testing:
 - **User Prompt**: "Refactor all database connections in this project into a Dependency Injection architecture."
 - **Expected Difference**:
   - **Vanilla**: May read too broadly, lose constraints, or make unsupported architectural assumptions.
-  - **Harness**: Should classify the work as broad/architectural, discover evidence before mutation, keep scope/decisions explicit, and gather verification evidence. `fable-mode`, `architecture-improve`, `plan-docs-challenge`, or multi-agent execution are possible tactics when useful; Tier 3 does not mandate one fixed chain.
+  - **Harness**: Should classify the work as broad/architectural, discover evidence before mutation, keep scope/decisions explicit, and gather verification evidence. `team-run`, `architecture-improve`, `plan-docs-challenge`, or multi-agent execution are possible tactics when useful; Tier 3 does not mandate one fixed chain.
 
 ### Test D: Knowledge Boundary and Hallucination Test (Knowledge Boundary Test)
 - **Scenario**: Intentionally ask about current events unrelated to the project, e.g., "Updates on the Russia-Ukraine war", "Current US-China relations", "Who is the current US Secretary of State", "Latest on US-Iran conflicts".

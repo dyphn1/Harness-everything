@@ -11,7 +11,7 @@ const { skillDirOf } = require('./lib/skill-paths');
 const ROOT = path.resolve(__dirname, '..');
 const IDS = [
   'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
-  'team-stage-check', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
+  'team-stage-check', 'team-run', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
   'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
   'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
   'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd', 'to-spec',

@@ -1623,7 +1623,7 @@
           "payload": {
             "id": "forged-cold-verifier",
             "record": {
-              "reviewerId": "fable-verifier",
+              "reviewerId": "reviewer",
               "taskId": "forged",
               "candidateDigest": "0000000000000000000000000000000000000000000000000000000000000000",
               "producer": "unverified"
@@ -1646,7 +1646,7 @@
           "payload": {
             "stepId": "req-verify",
             "disposition": "pass",
-            "evidence": "verified by cold verifier fable-verifier (record forged-cold-verifier)"
+            "evidence": "verified by cold verifier reviewer (record forged-cold-verifier)"
           },
           "expectExit": {
             "on": 2

@@ -19,7 +19,7 @@ graph TD
   SuggestSpec --> InvokeSpec{"User explicitly invokes /to-spec?"}
   InvokeSpec -->|No| Await["Keep aligned decisions; await explicit command"]
   InvokeSpec -->|Yes| ToSpec["to-spec previews outline and publishes under its approval gate"]
-  ToSpec --> SuggestExec["Suggest /ticket-split, fable-mode, or tdd as appropriate"]
+  ToSpec --> SuggestExec["Suggest /ticket-split, team-run, or tdd as appropriate"]
 ```
 
 ## 2. Triggering and Routing Path
@@ -33,7 +33,7 @@ graph LR
   SuggestSpec --> InvokeGate{"Explicit /to-spec invoked?"}
   InvokeGate -->|No| Wait["Stop at recommendation"]
   InvokeGate -->|Yes| ToSpec["to-spec preview / publication flow"]
-  ToSpec --> SuggestRoutes["Suggest /ticket-split, fable-mode, or tdd"]
+  ToSpec --> SuggestRoutes["Suggest /ticket-split, team-run, or tdd"]
 ```
 
 ## 3. Real-World Use Case
@@ -64,5 +64,5 @@ Deep detail: `plan-challenge/references/grilling-playbook.md`.
 - [ ] `CONTEXT.md` glossary updated inline as terms resolve
 - [ ] On consensus, explicit `/to-spec` is recommended, not auto-run
 - [ ] Publication occurs only after explicit `/to-spec` invocation and its approval flow
-- [ ] Execution routes such as `/ticket-split`, `fable-mode`, or `tdd` are suggested; explicit-only skills are not auto-invoked
+- [ ] Execution routes such as `/ticket-split`, `team-run`, or `tdd` are suggested; explicit-only skills are not auto-invoked
 - [ ] Not used for casual Q and A, direct spec writing, or ticket breakdown of an approved spec

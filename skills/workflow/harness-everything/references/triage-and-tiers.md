@@ -1,6 +1,6 @@
 # Task Triage & Tier Details
 
-Harness uses tiers to estimate scope and select the smallest sufficient execution topology. A tier is **not** a fixed TODO/TDD/Fable pipeline. Once the router selects an applicable topology, however, that topology becomes the run's execution contract.
+Harness uses tiers to estimate scope and select the smallest sufficient execution topology. A tier is **not** a fixed TODO/TDD/team pipeline. Once the router selects an applicable topology, however, that topology becomes the run's execution contract.
 
 > Architecture rule: **Contract-first lifecycle; flexible reasoning/implementation; semantic MUSTs may be reminder-observed, while explicit permission boundaries may hard-block.**
 
@@ -56,7 +56,7 @@ The model remains free to choose tools, implementation technique, decomposition 
 - Every keyword-matched skill/reference regardless of whether an active requirement needs it.
 - Every optional deep-dive/reference linked from a skill.
 
-Keyword/domain matches are normalized planning signals, not document selectors. Each ordered step declares its required and optional skill/reference bindings; only the active step or dependency-ready Fable stage exposes those paths. Read a required skill's complete entry and follow its applicable core contract before the step passes. Required bindings without a known path remain visible and unresolved. Optional bindings resolve as loaded or not-needed. Hooks may remind, but missing bindings do not hard-block ordinary tools or Stop.
+Keyword/domain matches are normalized planning signals, not document selectors. Each ordered step declares its required and optional skill/reference bindings; only the active step or dependency-ready team stage exposes those paths. Read a required skill's complete entry and follow its applicable core contract before the step passes. Required bindings without a known path remain visible and unresolved. Optional bindings resolve as loaded or not-needed. Hooks may remind, but missing bindings do not hard-block ordinary tools or Stop.
 
 ### Governed-doc check
 
@@ -90,7 +90,7 @@ If `UserPromptSubmit` already ran the kernel this turn, reuse that output. Do no
 - Put a required skill/reference only on steps whose acceptance criteria need it; put optional knowledge on its actual consumer step.
 - Load/resolve only bindings for the active step. Do not print or preload future-step bindings.
 - A required binding MUST resolve as loaded before the step passes; optional bindings resolve as loaded or not-needed. Unknown/unavailable required bindings stay visible and unresolved.
-- Fable uses its existing dependency/write-set graph as the step graph. Only dependency-ready stage bindings are disclosed; unresolved bindings keep a successful check at `binding-unresolved` until they are resolved and that exact check is rerun.
+- Team uses its existing dependency/write-set graph as the step graph. Only dependency-ready stage bindings are disclosed; unresolved bindings keep a successful check at `binding-unresolved` until they are resolved and that exact check is rerun.
 
 The binding disposition is an execution contract, not proof that a real host loaded a file. Preserve a host/session trace before making live-host claims. Missing evidence stays a reminder and does not create a persistent Harness lock.
 
@@ -123,7 +123,7 @@ When an evaluated skill is applicable, follow its workflow rather than reading i
 
 Typical shape: repository-wide/architectural work, large ambiguous requirements, cross-source synthesis, or bounded delegation.
 
-The router may select `team-staged`, `team-parallel`, or `team-workspace`. A selected Fable topology is a semantic execution contract: its required stages, dependencies/write sets, checks, synthesis barrier, and verifier **MUST** resolve. Missing lifecycle evidence may produce reminders rather than a persistent workflow lock; fail-open mechanics do not make the contract optional.
+The router may select `team-staged`, `team-parallel`, or `team-workspace`. A selected team topology is a semantic execution contract: its required stages, dependencies/write sets, checks, synthesis barrier, and verifier **MUST** resolve. Missing lifecycle evidence may produce reminders rather than a persistent workflow lock; fail-open mechanics do not make the contract optional.
 
 Tier 3 does **not** automatically mean multi-agent; the router still chooses the smallest sufficient topology.
 
@@ -156,7 +156,7 @@ Never turn mechanism/package evidence into a cross-host live-enforcement claim. 
 
 ## 6. User-visible status contract
 
-For non-trivial software/project work, user-facing progress **MUST** use one stable Markdown shape across direct, iterative, Fable, and multi-agent execution:
+For non-trivial software/project work, user-facing progress **MUST** use one stable Markdown shape across direct, iterative, team, and multi-agent execution:
 
 ```md
 ### 🚦 Harness Status

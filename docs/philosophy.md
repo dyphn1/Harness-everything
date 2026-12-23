@@ -46,9 +46,9 @@ The repository-wide classification for #217 is:
 | Emit the unified Harness Status for non-trivial work | **MUST** |
 | Discover relevant environment/host facts before relying on environment-sensitive behavior | **MUST** |
 | Establish current target state before destructive overwrite/rewrite | **MUST** |
-| Resolve Tier-3/Fable isolation before broad mutation: linked worktree or explicit degraded fallback | **MUST** |
+| Resolve Tier-3/team isolation before broad mutation: linked worktree or explicit degraded fallback | **MUST** |
 | Use isolation for ordinary work when it materially reduces collision/risk | **SHOULD** |
-| Honor Fable stage contracts, checks, synthesis barrier, and cold verifier when selected | **MUST** |
+| Honor team stage contracts, checks, synthesis barrier, and cold verifier when selected | **MUST** |
 | Keep delegated agents inside declared scope and reconcile unexpected writes | **MUST** |
 | Inspect the staged diff/commit scope before committing | **MUST**; split unrelated concerns **SHOULD** |
 | Avoid huge/noisy reads/searches when a narrower query is sufficient | **SHOULD** |
@@ -58,7 +58,7 @@ The repository-wide classification for #217 is:
 
 ## Why This Is Not a Rigid Global Pipeline
 
-Harness still rejects a universal `TODO → TDD → Fable → verification` sequence.
+Harness still rejects a universal `TODO → TDD → team → verification` sequence.
 
 The router chooses the **smallest sufficient topology**:
 

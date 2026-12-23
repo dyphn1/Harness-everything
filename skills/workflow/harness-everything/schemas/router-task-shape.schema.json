@@ -56,17 +56,17 @@
     },
     "explicitRequest": {
       "type": "object",
-      "required": ["fableProfile", "fableAlias", "strategy", "prohibitions"],
+      "required": ["profile", "profileAlias", "strategy", "prohibitions"],
       "additionalProperties": false,
       "properties": {
-        "fableProfile": { "enum": ["mechanical", "reasoning", "orchestrator", null] },
-        "fableAlias": { "enum": ["mechanical", "reasoning", "orchestrator", "haiku", "sonnet", "sonnect", "opus", null] },
+        "profile": { "enum": ["light", "standard", "deep", null] },
+        "profileAlias": { "enum": ["light", "standard", "deep", "haiku", "sonnet", "sonnect", "opus", null] },
         "strategy": {
           "enum": ["solo-direct", "solo-iterate", "team-staged", "team-parallel", "team-workspace", null]
         },
         "prohibitions": {
           "type": "array",
-          "items": { "enum": ["fable", "subagents", "parallel", "workspace", "memory", "ensemble"] },
+          "items": { "enum": ["team", "subagents", "parallel", "workspace", "memory", "ensemble"] },
           "uniqueItems": true
         }
       }

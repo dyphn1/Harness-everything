@@ -50,5 +50,5 @@ authored document conflicts fail before migration.
 The launcher and `handoff.json` require `status`, `changes`, `verification`,
 `risks`, and `nextAction`. The global manifest carries resolved paths, selected
 roles, and execution metadata; the installed skill and indexer remain
-immutable. Fable remains responsible for macro planning; TDD remains
+immutable. Team remains responsible for macro planning; TDD remains
 responsible for ordinary feature implementation.

@@ -14,7 +14,7 @@ Use native worktree support first; raw Git is fallback.
 
 ## Contract
 
-- **Tier 3 / Fable (MUST resolve)** — isolate before broad mutation. If unavailable or explicitly declined, MUST report an explicit degraded fallback/risk.
+- **Tier 3 / team (MUST resolve)** — isolate before broad mutation. If unavailable or explicitly declined, MUST report an explicit degraded fallback/risk.
 - **Ordinary mode SHOULD** isolate when it materially reduces collision/risk.
 - **MUST NOT** nest a worktree inside an isolated worktree.
 
@@ -39,7 +39,7 @@ Different git/common dirs and no superproject => already isolated. If submodules
 Deep dive: <this-skill-dir>/references/workflow-details.md
 
 ## USE FOR:
-- Tier 3 / Fable mutable engineering
+- Tier 3 / team mutable engineering
 - feature work needing isolation
 - pre-implementation-plan setup
 

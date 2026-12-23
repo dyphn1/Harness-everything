@@ -68,8 +68,8 @@ test('an upgrade replaces renamed hooks and leaves foreign entries alone', () =>
 test('an upgrade sets aside only agents the installer recorded', () => {
   const source = path.join(temp, 'package');
   write(path.join(source, '.claude-plugin/plugin.json'), { name: 'harness-everything' });
-  write(path.join(source, 'skills/workflow/fable-mode/SKILL.md'), '---\nname: fable-mode\ndescription: x\n---\n');
-  write(path.join(source, 'skills/workflow/fable-mode/agents/reviewer.md'), '---\nname: reviewer\n---\nnew\n');
+  write(path.join(source, 'skills/workflow/team-run/SKILL.md'), '---\nname: team-run\ndescription: x\n---\n');
+  write(path.join(source, 'skills/workflow/team-run/agents/reviewer.md'), '---\nname: reviewer\n---\nnew\n');
   const install = (name, tracked) => {
     const target = { path: path.join(temp, name, 'agents'), manifestPath: path.join(temp, name, 'manifest.json'), label: '' };
     const old = write(path.join(target.path, 'fable-verifier.md'), 'old, edited by the user\n');
@@ -84,11 +84,21 @@ test('an upgrade sets aside only agents the installer recorded', () => {
   assert.deepStrictEqual(install('foreign', false).files, ['fable-verifier.md', 'reviewer.md']);
 });
 
+test('only agents the installer recorded are added to .gitignore', () => {
+  const workspace = path.join(temp, 'ignore');
+  const recorded = write(path.join(workspace, '.claude/agents/reviewer.md'), 'ours\n');
+  write(path.join(workspace, '.claude/agents/coordinator.md'), '---\nname: coordinator\n---\nwritten by the user\n');
+  const claude = require('../hooks/scripts/lib/platforms/claude');
+  assert.deepStrictEqual(claude.getIgnorePatterns(workspace), ['.claude/harness-everything/']);
+  manifest.recordAgentInstall(manifest.getManifestPath(path.join(workspace, '.claude')), '1.0.0', 'reviewer', recorded);
+  assert.deepStrictEqual(claude.getIgnorePatterns(workspace), ['.claude/harness-everything/', '.claude/agents/reviewer.md']);
+});
+
 test('a skill requested by its old name installs under the new one', () => {
   const source = path.join(temp, 'package');
   write(path.join(source, 'skills/learning/approach-reassess/SKILL.md'), '---\nname: approach-reassess\ndescription: x\nmetadata:\n  alias: zoom-out\n---\n');
   assert.strictEqual(skills.currentSkillId(source, 'zoom-out'), 'approach-reassess');
-  assert.strictEqual(skills.currentSkillId(source, 'fable-mode'), 'fable-mode');
+  assert.strictEqual(skills.currentSkillId(source, 'team-run'), 'team-run');
   assert.strictEqual(skills.currentSkillId(source, 'nothing'), null);
 });
 

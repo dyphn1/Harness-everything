@@ -48,7 +48,7 @@ check(tier2.stdout.includes('loop-awareness:'),'iterative work exposes loop-awar
 check(tier2.stdout.includes('ACTIVE-STEP KNOWLEDGE BINDINGS (MUST)'),'active-step binding resolution is explicitly mandatory');
 check(tier2.stdout.includes('ORCHESTRATION POLICY: Selected-topology required obligations and applicable skill core contracts are semantic MUSTs'),'orchestration policy preserves semantic MUST obligations');
 check(tier2.stdout.includes('WORKFLOW SEMANTIC CONTRACT (NON-BLOCKING OBSERVATION)'),'kernel separates semantic contract from non-blocking observation');
-check(tier2.stdout.includes('Tier 3 / Fable broad mutation MUST resolve isolation'),'worktree isolation disposition is a semantic MUST');
+check(tier2.stdout.includes('Tier 3 / team broad mutation MUST resolve isolation'),'worktree isolation disposition is a semantic MUST');
 check(!tier2.stdout.includes('SELECTED WORKFLOW IS GUIDANCE'),'old planning-guidance label is absent');
 check(!tier2.stdout.includes('unavailable isolation means BLOCKED'),'old worktree hard-block wording is absent');
 check(tier2.stdout.includes('future-step bindings remain undisclosed'),'future step knowledge stays undisclosed');
@@ -69,7 +69,7 @@ check(tier3.status===0,'Tier 3 routing exits successfully');
 check(/RECOMMENDED TIER:\s*Tier 3/i.test(tier3.stdout),'macro task remains Tier 3');
 check(tier3.stdout.includes('isolated-worktree-before-mutation'),'Tier 3 keeps the worktree isolation invariant');
 check(!tier3.stdout.includes('worktree-isolate/SKILL.md'),'Tier 3 does not push a global worktree skill path');
-check(tier3.stdout.includes('Tier 3 / Fable broad mutation MUST resolve isolation'),'Tier 3 requires an isolation disposition without a hard lock');
+check(tier3.stdout.includes('Tier 3 / team broad mutation MUST resolve isolation'),'Tier 3 requires an isolation disposition without a hard lock');
 
 const hs=read('skills/workflow/harness-everything/SKILL.md');
 check(/required obligations are MUST; tactics MAY adapt/i.test(hs),'Harness skill separates required obligations from adaptable tactics');
@@ -78,7 +78,7 @@ check(/Surface status \(MUST\).*Harness Status/i.test(hs)&&/Read \/ Evidence/i.t
 check(read('plugins/harness-everything/skills/harness-everything/SKILL.md')===hs,'Harness skill mirror matches');
 
 const wt=read('skills/git/worktree-isolate/SKILL.md');
-check(/Tier 3 \/ Fable \(MUST resolve\)/i.test(wt)&&/explicit degraded fallback/i.test(wt),'worktree skill requires isolation disposition but permits degraded fallback');
+check(/Tier 3 \/ team \(MUST resolve\)/i.test(wt)&&/explicit degraded fallback/i.test(wt),'worktree skill requires isolation disposition but permits degraded fallback');
 check(!/Creation\/entry failure => `BLOCKED`/i.test(wt),'worktree creation failure is not a cognitive blocked state');
 check(read('plugins/harness-everything/skills/worktree-isolate/SKILL.md')===wt,'worktree skill mirror matches');
 
@@ -100,7 +100,7 @@ for(const phrase of [
   'Resolve active required skill/reference bindings before their step',
   'Resolve selected-topology invariants/stages/checks/synthesis/verification',
   'Discover relevant environment/host facts',
-  'Resolve Tier-3/Fable isolation before broad mutation',
+  'Resolve Tier-3/team isolation before broad mutation',
   'Numeric iteration/revision/replan/worker values',
   'Durable memory writes'
 ]){
@@ -117,7 +117,7 @@ check(read('plugins/harness-everything/scripts/lib/advisory-text.js')===advisory
 const agents=read('AGENTS.md');
 check(/Selected workflow is a semantic contract/i.test(agents),'repository agent contract is contract-first');
 check(/User-visible Harness Status is mandatory/i.test(agents)&&/### 🚦 Harness Status/i.test(agents)&&/nested evidence bullets/i.test(agents),'repository agent contract requires readable unified user-visible status');
-check(/Tier-3\/Fable isolation disposition is mandatory/i.test(agents)&&/degraded fallback/i.test(agents),'repository worktree rule requires disposition without hard lock');
+check(/Tier-3\/team isolation disposition is mandatory/i.test(agents)&&/degraded fallback/i.test(agents),'repository worktree rule requires disposition without hard lock');
 
 const architectureSkill=read('skills/design/architecture-improve/SKILL.md');
 check(/first meaningful signal/i.test(architectureSkill)&&/productive iteration may continue/i.test(architectureSkill),'architecture skill allows voluntary reassessment and productive iteration');

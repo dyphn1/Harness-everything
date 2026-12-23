@@ -20,7 +20,7 @@ const {
 } = require(skillPath('harness-everything', 'scripts', 'ensemble-policy.js'));
 const {
   prepareRun,
-} = require(skillPath('fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+} = require(skillPath('team-run', 'scripts', 'workflow-plan-consumer.js'));
 const {
   retrieveMemoryRecords,
 } = require(skillPath('multi-agent-workspace', 'scripts', 'index_memory.js'));
@@ -28,7 +28,7 @@ const {
   pairedEvidenceAllowsImprovementClaim,
   synthesizeEnsemble,
   writeCorrelatedEvidence,
-} = require(skillPath('fable-mode', 'scripts', 'ensemble-review.js'));
+} = require(skillPath('team-run', 'scripts', 'ensemble-review.js'));
 
 let failed = 0;
 function check(condition, message, detail = '') {
@@ -412,7 +412,7 @@ const parityPairs = [
   [skillPath('harness-everything', 'scripts/ensemble-policy.js'), 'plugins/harness-everything/skills/harness-everything/scripts/ensemble-policy.js'],
   [skillPath('harness-everything', 'scripts/kernel-router.js'), 'plugins/harness-everything/skills/harness-everything/scripts/kernel-router.js'],
   [skillPath('harness-everything', 'schemas/router-workflow-plan.schema.json'), 'plugins/harness-everything/skills/harness-everything/schemas/router-workflow-plan.schema.json'],
-  [skillPath('fable-mode', 'scripts/ensemble-review.js'), 'plugins/harness-everything/skills/fable-mode/scripts/ensemble-review.js'],
+  [skillPath('team-run', 'scripts/ensemble-review.js'), 'plugins/harness-everything/skills/team-run/scripts/ensemble-review.js'],
   [skillPath('self-evolve', 'scripts/persist-memory.js'), 'plugins/harness-everything/skills/self-evolve/scripts/persist-memory.js'],
   [skillPath('multi-agent-workspace', 'scripts/index_memory.js'), 'plugins/harness-everything/skills/multi-agent-workspace/scripts/index_memory.js'],
 ];

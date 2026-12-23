@@ -1,9 +1,9 @@
 # Baseline case: Profile lookup returns only the JSON selection record
 id: baseline-profile-lookup-json-only
 name: Profile lookup answers with a JSON-only selection record
-discipline: fable-mode
+discipline: team-run
 loaded_skills:
-  - fable-mode
+  - team-run
 fixture:
   files:
     - path: README.md

@@ -139,8 +139,8 @@
           "concurrency": "unspecified"
         },
         "explicitRequest": {
-          "fableProfile": null,
-          "fableAlias": null,
+          "profile": null,
+          "profileAlias": null,
           "strategy": null,
           "prohibitions": []
         },
@@ -472,8 +472,8 @@
           "concurrency": "unspecified"
         },
         "explicitRequest": {
-          "fableProfile": null,
-          "fableAlias": null,
+          "profile": null,
+          "profileAlias": null,
           "strategy": null,
           "prohibitions": []
         },

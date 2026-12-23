@@ -29,7 +29,7 @@ graph TD
   Evidence[First meaningful signal or explicit request] --> Skill
   Productive[Productive iteration] --> Continue[Continue with justified next check]
   SingleFail[Routine Single Failure] --> DirectFix[Fix Directly]
-  Greenfield[Greenfield Planning No Failures] --> Fable[fable-mode SKILL]
+  Greenfield[Greenfield Planning No Failures] --> team[team-run SKILL]
   Skill --> EvidenceReview[Review evidence and choose a justified next check]
 ```
 

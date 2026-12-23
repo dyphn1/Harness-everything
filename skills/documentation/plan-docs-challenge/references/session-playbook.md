@@ -28,7 +28,7 @@ flowchart TD
     CheckMore -- Unresolved Branches Remain --> Frontier
     CheckMore -- All Branches Resolved --> ToSpec[6. Recommend explicit /to-spec handoff]
 
-    ToSpec --> Execution[7. Suggest /ticket-split / fable-mode / tdd via harness-everything]
+    ToSpec --> Execution[7. Suggest /ticket-split / team-run / tdd via harness-everything]
 ```
 
 ## Core interview prompt
@@ -100,4 +100,4 @@ If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](
 1. **Pre-flight**: If the core proposal is highly vague or its technical robustness (SRE, security, locks, concurrency, fail-safes) is unverified, recommend the user run `plan-challenge` first. Do not attempt to align a glossary for a broken or unstable design.
 2. **Transition**: Once technical issues are hardened in `plan-challenge`, transition here to solidify domain terms and record architectural choices.
 3. **Downstream Specification Suggestion**: Once alignment is complete, recommend explicit `/to-spec`. Do not auto-run `to-spec` or `ticket-split`; their approval gates remain authoritative.
-4. **Execution Suggestion**: Suggest `/ticket-split`, `fable-mode`, or `tdd` through `harness-everything` as appropriate.
+4. **Execution Suggestion**: Suggest `/ticket-split`, `team-run`, or `tdd` through `harness-everything` as appropriate.

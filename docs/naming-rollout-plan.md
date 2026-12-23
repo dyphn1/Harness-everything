@@ -1,6 +1,6 @@
 # Naming Rollout Plan
 
-> **Status:** Approved; batches 0 to 3 are implemented. Internal library names and the five workflow values have changed. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
+> **Status:** Approved; batches 0 to 4 are implemented. Internal library names, workflow values, skills, agents and capability levels have changed; `to-spec`, `self-evolve` and `multi-agent-workspace` follow in batch 8. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
 
 ## 1. Goal
 

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "policy": "advisory-floor",
+  "belowFloorDisposition": "continue-with-visible-status",
+  "hosts": {
+    "claude": {
+      "deep": {
+        "family": "opus",
+        "minVersion": "5.5",
+        "minEffort": "medium",
+        "display": "Opus 5.5+ / medium+"
+      },
+      "standard": {
+        "family": "sonnet",
+        "minVersion": "5.5",
+        "minEffort": "medium",
+        "display": "Sonnet 5.5+ / medium+"
+      },
+      "light": {
+        "family": "haiku",
+        "minVersion": "5.5",
+        "minEffort": null,
+        "display": "Haiku 5.5+"
+      }
+    },
+    "codex": {
+      "deep": {
+        "family": "sol",
+        "minGeneration": 6,
+        "minEffort": "xhigh",
+        "display": "GPT-6 Sol+ / xhigh+"
+      },
+      "standard": {
+        "family": "sol",
+        "minGeneration": 6,
+        "minEffort": "medium",
+        "display": "GPT-6 Sol+ / medium+"
+      },
+      "light": {
+        "family": "luna",
+        "minGeneration": 6,
+        "minEffort": "xhigh",
+        "display": "GPT-6 Luna 6+ / xhigh+"
+      }
+    }
+  }
+}

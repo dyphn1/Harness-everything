@@ -44,7 +44,7 @@ for (const args of [
 
 const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
 const { buildRouterContract } = require(skillPath('harness-everything', 'scripts/router-contract.js'));
-const { prepareRun } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
+const { prepareRun } = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 const {
   evaluateCandidate,
   listCandidates,
@@ -139,7 +139,7 @@ try {
     stages: [{
       stageId: 'verify-recovery',
       goal: 'verify recovery',
-      agent: 'fable-verifier',
+      agent: 'reviewer',
       task: 'verify recovery',
       dependsOn: [],
       writeSet: [],

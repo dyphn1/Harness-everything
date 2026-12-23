@@ -21,8 +21,8 @@ const {
   getWorkspaceStateRoot,
   prepareRun,
   validateStageGraph,
-} = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
-const { activeStageBindings } = require(path.join(ROOT, 'skills/workflow/fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+} = require(path.join(ROOT, 'skills/workflow/team-run', 'scripts', 'workflow-plan-consumer.js'));
+const { activeStageBindings } = require(path.join(ROOT, 'skills/workflow/team-run', 'scripts', 'workflow-plan-consumer.js'));
 const { consumeWorkspacePlan } = require(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'scripts', 'consume-workflow-plan.js'));
 const { resolveBinding, bindingIdentity } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'));
 const { pathWithinScope } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'team-contracts.js'));
@@ -70,19 +70,19 @@ check(planIdA === planIdB && /^plan-[0-9a-f]{16}$/.test(planIdA), 'planId is det
 
 const parallelStages = [
   {
-    stageId: 'security', goal: 'read security state', agent: 'fable-worker-sonnet', task: 'audit security',
+    stageId: 'security', goal: 'read security state', agent: 'worker-standard', task: 'audit security',
     inputs: [], expectedOutputs: ['security notes'], outputPath: null, dependsOn: [], writeSet: [],
     requiredBindings: [{ id: 'tdd', path: 'tdd/SKILL.md' }],
     checkCommand: 'node --test security.test.js', passCondition: 'exit 0',
   },
   {
-    stageId: 'architecture', goal: 'read architecture state', agent: 'fable-worker-sonnet', task: 'audit architecture',
+    stageId: 'architecture', goal: 'read architecture state', agent: 'worker-standard', task: 'audit architecture',
     inputs: [], expectedOutputs: ['architecture notes'], outputPath: null, dependsOn: [], writeSet: [],
     optionalBindings: [{ id: 'architecture-reference', path: 'docs/architecture.md' }],
     checkCommand: 'node --test architecture.test.js', passCondition: 'exit 0',
   },
   {
-    stageId: 'synthesis', goal: 'synthesize results', agent: 'fable-worker-sonnet', task: 'write synthesis',
+    stageId: 'synthesis', goal: 'synthesize results', agent: 'worker-standard', task: 'write synthesis',
     inputs: [], expectedOutputs: ['summary'], outputPath: 'reports/summary.md', dependsOn: ['security', 'architecture'],
     writeSet: ['reports/summary.md'], requiredBindings: [{ id: 'change-verify', path: 'change-verify/SKILL.md' }],
     checkCommand: 'node --test synthesis.test.js', passCondition: 'exit 0',
@@ -101,7 +101,7 @@ check(runA.execution.limits.maxWorkers === 4, 'run manifest retains maxWorkers a
 check(fs.existsSync(path.join(runA.runRoot, 'contracts', 'security.json')), 'run-scoped stage contract is written');
 check(fs.existsSync(path.join(runA.runRoot, 'contracts', 'synthesis.json')), 'downstream stage has its own contract');
 const initialActiveStages = activeStageBindings(runA.runRoot);
-check(initialActiveStages.map(stage => stage.stageId).join(',') === 'security,architecture', 'only dependency-ready Fable stages expose bindings');
+check(initialActiveStages.map(stage => stage.stageId).join(',') === 'security,architecture', 'only dependency-ready team stages expose bindings');
 check(initialActiveStages[0].requiredBindings[0].path === 'tdd/SKILL.md' &&
   initialActiveStages[0].requiredBindings[0].status === 'pending', 'active required binding remains visible and unresolved');
 check(initialActiveStages[1].optionalBindings[0].path === 'docs/architecture.md' &&
@@ -151,7 +151,7 @@ check(runA.planId === runB.planId, 'same router plan shares deterministic planId
 check(runA.runRoot !== runB.runRoot, 'same stageIds in concurrent runs never share mutable contract paths');
 
 const wideParallelStages = Array.from({ length: 6 }, (_, index) => ({
-  stageId: `wide-${index + 1}`, goal: 'wide audit', agent: 'fable-worker-sonnet', task: 'audit',
+  stageId: `wide-${index + 1}`, goal: 'wide audit', agent: 'worker-standard', task: 'audit',
   inputs: [], expectedOutputs: [], outputPath: null, dependsOn: [], writeSet: [],
   checkCommand: `node --test wide-${index + 1}.test.js`, passCondition: 'exit 0',
 }));
@@ -169,8 +169,8 @@ check(wideRun.execution.batches.flat().length === 6, 'advisory worker guidance p
 const stagedRun = prepareRun({
   routerContract: stagedContract,
   stages: [
-    { stageId: 'one', goal: 'one', agent: 'fable-worker-sonnet', task: 'one', dependsOn: [], writeSet: ['src/one'], inputs: [], expectedOutputs: [] },
-    { stageId: 'two', goal: 'two', agent: 'fable-worker-sonnet', task: 'two', dependsOn: [], writeSet: ['src/two'], inputs: [], expectedOutputs: [] },
+    { stageId: 'one', goal: 'one', agent: 'worker-standard', task: 'one', dependsOn: [], writeSet: ['src/one'], inputs: [], expectedOutputs: [] },
+    { stageId: 'two', goal: 'two', agent: 'worker-standard', task: 'two', dependsOn: [], writeSet: ['src/two'], inputs: [], expectedOutputs: [] },
   ],
   workspaceRoot: workspace,
   runId: 'phase3-staged',
@@ -242,7 +242,7 @@ const checkRun = prepareRun({
   runId: 'phase3-check',
   sessionId: 'check-session',
   stages: [{
-    stageId: 'verify', goal: 'verify', agent: 'fable-verifier', task: 'verify output', dependsOn: [], writeSet: [],
+    stageId: 'verify', goal: 'verify', agent: 'reviewer', task: 'verify output', dependsOn: [], writeSet: [],
     inputs: [], expectedOutputs: ['evidence'], checkCommand: 'node --test phase3.test.js', passCondition: 'exit 0',
   }],
 });
@@ -276,7 +276,7 @@ for (const runId of ['ambiguous-a', 'ambiguous-b']) {
     runId,
     sessionId: 'ambiguous-session',
     stages: [{
-      stageId: 'same-check', goal: 'verify', agent: 'fable-verifier', task: 'verify', dependsOn: [], writeSet: [],
+      stageId: 'same-check', goal: 'verify', agent: 'reviewer', task: 'verify', dependsOn: [], writeSet: [],
       inputs: [], expectedOutputs: [], checkCommand: 'npm test', passCondition: 'exit 0',
     }],
   });
@@ -337,8 +337,8 @@ fs.writeFileSync(path.join(gitWorkspace, 'docs', 'oops.txt'), 'unexpected\n');
 const outOfScope = runScope('PostToolUse');
 check(outOfScope.status === 0 && /OUT-OF-SCOPE/.test(outOfScope.stderr), 'undeclared worker edit is reported without blocking');
 
-const contractDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/fable-mode', 'CONTRACT-FORMAT.md'), 'utf8');
-const orchestratorDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/fable-mode', 'agents', 'fable-orchestrator.md'), 'utf8');
+const contractDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/team-run', 'CONTRACT-FORMAT.md'), 'utf8');
+const orchestratorDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/team-run', 'agents', 'coordinator.md'), 'utf8');
 const workspaceDoc = fs.readFileSync(path.join(ROOT, 'skills/workflow/multi-agent-workspace', 'references', 'orchestration.md'), 'utf8');
 check(contractDoc.includes('dependsOn') && contractDoc.includes('writeSet'), 'Fable contract documentation requires dependency/write-set declarations');
 check(orchestratorDoc.includes('workflow-plan-consumer.js') && orchestratorDoc.includes('planId'), 'Fable orchestrator consumes structured plan and correlation ids');

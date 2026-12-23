@@ -31,7 +31,7 @@ kernel-router.js
   ├─ preserves tier + rationale + normalized knowledge signals
   ├─ emits required invariants + structured workflow plan
   ├─ treats keyword hits as step-composition signals, not document selectors
-  ├─ discloses bindings only for the active step / dependency-ready Fable stage
+  ├─ discloses bindings only for the active step / dependency-ready team stage
   ├─ records the selected workflow contract
   └─ exposes warnings/degraded/escape evidence instead of silently hiding limitations
 ```
@@ -97,10 +97,10 @@ section.
 Router keywords and domain matches are normalized planning inputs. They do not select, load, or print skill/reference paths. Requirement composition assigns needed knowledge to ordered steps:
 
 - Each step declares `requiredBindings` and `optionalBindings` by stable id, with a concrete path when known.
-- Only the active single-agent step or dependency-ready Fable stage exposes its bindings. Retained prompts and notifications keep this active-step view compact; future paths stay hidden.
+- Only the active single-agent step or dependency-ready team stage exposes its bindings. Retained prompts and notifications keep this active-step view compact; future paths stay hidden.
 - A required binding MUST be loaded and its applicable skill core contract followed before the step can pass. Optional bindings resolve as loaded or not-needed.
 - An unknown/unavailable required binding remains visible and unresolved; it cannot be marked loaded without a declared path and evidence.
-- On Fable plans, the existing stage dependency graph controls readiness. A successful objective check records `binding-unresolved` until bindings resolve; rerun the exact check before the stage passes.
+- On team plans, the existing stage dependency graph controls readiness. A successful objective check records `binding-unresolved` until bindings resolve; rerun the exact check before the stage passes.
 
 For every active required skill binding, read its complete `SKILL.md` entry and follow its applicable core contract. If an active requirement does not need a discovered knowledge signal, do not bind or load an unrelated document. This replaces the former global read-every-suggestion rule while preserving per-step obligations.
 
@@ -146,13 +146,13 @@ No universal `TODO → TDD → change-verify` order is implied. But when a skill
 
 Typical triggers: repository-wide refactors, architecture/migration work, broad synthesis, or bounded delegation. The router may select `team-staged`, `team-parallel`, or `team-workspace`.
 
-A selected Fable topology is a semantic execution contract for that run: required stage contracts, dependency/write-set validation, objective checks, synthesis, and cold verification **MUST** resolve. Host hooks may only remind when evidence is missing; that fail-open mechanism does not make the obligations optional.
+A selected team topology is a semantic execution contract for that run: required stage contracts, dependency/write-set validation, objective checks, synthesis, and cold verification **MUST** resolve. Host hooks may only remind when evidence is missing; that fail-open mechanism does not make the obligations optional.
 
 Tier 3 does **not** automatically mean multi-agent. The smallest sufficient topology still wins.
 
 ### Codex CLI compact profile
 
-Opt in for bounded implementation work with `HARNESS_CODEX_PROFILE=compact`. The Codex prompt adapter still runs the router. An explicit implementation request (for example `Fix …` or `修改…`) with a healthy Tier 2 `solo-iterate` recommendation, objective verification and no extra topology obligations uses the compact instruction and defers full workflow composition. Explicit strategies, read-only work, degraded routing, existing open workflows, independent verification, action approval, memory, ensemble and Fable requirements use the full path. Test-only and ambiguous instructions remain on the full path. The compact turn keeps its own correlated verification baseline and a bounded Git workspace fingerprint where available. Action-gate and permission hooks still run.
+Opt in for bounded implementation work with `HARNESS_CODEX_PROFILE=compact`. The Codex prompt adapter still runs the router. An explicit implementation request (for example `Fix …` or `修改…`) with a healthy Tier 2 `solo-iterate` recommendation, objective verification and no extra topology obligations uses the compact instruction and defers full workflow composition. Explicit strategies, read-only work, degraded routing, existing open workflows, independent verification, action approval, memory, ensemble and team requirements use the full path. Test-only and ambiguous instructions remain on the full path. The compact turn keeps its own correlated verification baseline and a bounded Git workspace fingerprint where available. Action-gate and permission hooks still run.
 
 The model executes the requested work directly, loads relevant knowledge on demand, and runs a standalone objective check after edits. The full workflow contract stays available through the default profile. See the [Codex profile and continuation evidence](platform-capabilities.md#codex-cli-compact-profile-and-stop-continuation).
 
@@ -166,7 +166,7 @@ Policy lives in `hooks/scripts/action-gate-rules.json`. Matched actions are hand
 
 The [workflow runtime contract](workflow-runtime.md) defines the executable boundary:
 
-- `workflow-gate.js` observes shell/direct mutation, Fable correlation, and major-workflow Git isolation and emits reminders.
+- `workflow-gate.js` observes shell/direct mutation, team correlation, and major-workflow Git isolation and emits reminders.
 - `workflow-stop-gate.js` reports unresolved stage/verification evidence. The opt-in Codex compact profile can request one host continuation when its correlated objective verification is missing; full workflows retain reminder-only behavior.
 - `workflow-disposition.js` starts/replans the run, resolves active step/stage bindings, records a scoped stage escape, or reports `blocked`.
 

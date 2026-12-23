@@ -287,11 +287,12 @@
         "fable",
         "fable mode",
         "fable-mode",
+        "team-run",
         "fable-discipline",
         "team-stage-check",
-        "fable-haiku",
-        "fable-sonnet",
-        "fable-opus",
+        "profile-light",
+        "profile-standard",
+        "profile-deep",
         "macro",
         "orchestrator",
         "harness-everything",
@@ -312,7 +313,7 @@
         "角色"
       ],
       "bindings": [
-        "fable-mode",
+        "team-run",
         "team-stage-check",
         "multi-agent-workspace",
         "plan-docs-challenge"
@@ -322,7 +323,7 @@
       "id": "fable-model-mode",
       "regex": "\\bfable(?:[- ]mode)?\\s+(?:on|with)\\s+(?:haiku|sonnet|sonnect|opus)\\b|\\bfable-(?:haiku|sonnet|opus)\\b",
       "bindings": [
-        "fable-mode"
+        "team-run"
       ]
     },
     {
@@ -387,7 +388,7 @@
         "architecture-improve",
         "plan-docs-challenge",
         "plan-challenge",
-        "fable-mode"
+        "team-run"
       ]
     },
     {

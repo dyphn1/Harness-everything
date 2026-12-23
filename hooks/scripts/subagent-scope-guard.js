@@ -3,7 +3,7 @@
  * Subagent Scope Guard (PreToolUse + PostToolUse: Task/Agent and
  * SubagentStart/SubagentStop)
  *
- * Phase 3 snapshots both `git status --porcelain` and any active Fable stage
+ * Phase 3 snapshots both `git status --porcelain` and any active team stage
  * write sets at the beginning of a subagent burst. At the end it classifies
  * newly changed paths as declared, ambiguous, or out-of-scope. Machine-
  * readable write sets may therefore clear expected changes without weakening

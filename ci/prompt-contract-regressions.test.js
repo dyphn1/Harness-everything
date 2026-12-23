@@ -12,26 +12,26 @@ function read(rel) {
 
 // #273: Fable replan counts are advisory, never execution hard-stops.
 for (const [canonical, packaged] of [
-  ['skills/workflow/fable-mode/SKILL.md', 'plugins/harness-everything/skills/fable-mode/SKILL.md'],
-  ['skills/workflow/fable-mode/fable-opus/SKILL.md', 'plugins/harness-everything/skills/fable-mode/fable-opus/SKILL.md'],
+  ['skills/workflow/team-run/SKILL.md', 'plugins/harness-everything/skills/team-run/SKILL.md'],
+  ['skills/workflow/team-run/profile-deep/SKILL.md', 'plugins/harness-everything/skills/team-run/profile-deep/SKILL.md'],
 ]) {
   const body = read(canonical);
   assert.strictEqual(read(packaged), body, canonical + ' packaged contract matches');
-  // #476: fable-mode moved the planning rules into the execution-phases reference its Workflow points to.
-  const phases = canonical === 'skills/workflow/fable-mode/SKILL.md' && body.includes('references/execution-phases.md')
-    ? read('skills/workflow/fable-mode/references/execution-phases.md') : '';
+  // #476: team-run moved the planning rules into the execution-phases reference its Workflow points to.
+  const phases = canonical === 'skills/workflow/team-run/SKILL.md' && body.includes('references/execution-phases.md')
+    ? read('skills/workflow/team-run/references/execution-phases.md') : '';
   const contract = body + '\n' + phases;
   assert.ok(/advisory replan|replans are advisory/i.test(contract), canonical + ' must describe replans as advisory');
   assert.ok(!/at most two (?:full )?replans/i.test(body), canonical + ' must not imply a two-replan hard cap');
 }
 for (const rel of [
-  'skills/workflow/fable-mode/references/execution-phases.md',
-  'plugins/harness-everything/skills/fable-mode/references/execution-phases.md',
-  'docs/workflows/fable-mode.md',
+  'skills/workflow/team-run/references/execution-phases.md',
+  'plugins/harness-everything/skills/team-run/references/execution-phases.md',
+  'docs/workflows/team-run.md',
 ]) {
   assert.ok(!/(?:at most|no more than) two (?:full )?replans/i.test(read(rel)), rel + ' must not imply a two-replan hard cap');
 }
-const orchestratorContract = read('skills/workflow/fable-mode/agents/fable-orchestrator.md');
+const orchestratorContract = read('skills/workflow/team-run/agents/coordinator.md');
 assert.ok(/maxReplans[\s\S]{0,60}is advisory/i.test(orchestratorContract), 'orchestrator keeps advisory replan guidance');
 assert.ok(/do not block execution/i.test(orchestratorContract), 'orchestrator does not block on replan count');
 
@@ -116,8 +116,8 @@ assert.ok(/Commit authorization existed before mutation/i.test(gitWorkflow), 'gi
 // #268: model aliases evolve, so worker prompts must encode behavior rather
 // than generation-specific personality/failure claims.
 const workerPairs = [
-  ['skills/workflow/fable-mode/agents/fable-worker-haiku.md', 'plugins/harness-everything/skills/fable-mode/agents/fable-worker-haiku.md'],
-  ['skills/workflow/fable-mode/agents/fable-worker-sonnet.md', 'plugins/harness-everything/skills/fable-mode/agents/fable-worker-sonnet.md'],
+  ['skills/workflow/team-run/agents/worker-light.md', 'plugins/harness-everything/skills/team-run/agents/worker-light.md'],
+  ['skills/workflow/team-run/agents/worker-standard.md', 'plugins/harness-everything/skills/team-run/agents/worker-standard.md'],
 ];
 for (const [canonical, packaged] of workerPairs) {
   const body = read(canonical);

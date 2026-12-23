@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { buildRouterContract } = require(path.join(__dirname, '..', 'skills', 'workflow', 'harness-everything', 'scripts', 'router-contract.js'));
-const { prepareRun } = require(path.join(__dirname, '..', 'skills', 'workflow', 'fable-mode', 'scripts', 'workflow-plan-consumer.js'));
+const { prepareRun } = require(path.join(__dirname, '..', 'skills', 'workflow', 'team-run', 'scripts', 'workflow-plan-consumer.js'));
 
 const ROOT = path.resolve(__dirname, '..');
 const CLI = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'stage-spec.js');
@@ -164,7 +164,7 @@ check('independent verification derives one read-only verifier from the session'
     { goal: 'implement', task: 'work', agent: 'worker', writeSet: [] },
   ], { verification: { independent: true } });
   assert.strictEqual(result.stages.length, 2);
-  assert.strictEqual(result.stages[1].agent, 'fable-verifier');
+  assert.strictEqual(result.stages[1].agent, 'reviewer');
   assert.deepStrictEqual(result.stages[1].writeSet, []);
   assert.deepStrictEqual(result.stages[1].dependsOn, [result.stages[0].stageId]);
   assert(['goal', 'task', 'passCondition'].every(field => result.unavailable.some(item => item.stageId === result.stages[1].stageId && item.field === field)));
@@ -300,7 +300,7 @@ checkParallelCase('row 5: mixed invalid and valid entries report both problems',
 ], { ok: false, fields: ['writeSet[0]'], overlap: true });
 
 const invalidVerifier = stage('verifier', [], 5);
-invalidVerifier.agent = 'fable-verifier';
+invalidVerifier.agent = 'reviewer';
 checkParallelCase('row 6: non-array verifier dependsOn is a structured error', [
   stage('a', []), invalidVerifier,
 ], { ok: false, fields: ['dependsOn'] }, { independent: true });
@@ -310,7 +310,7 @@ checkParallelCase('row 7 control: valid paths still overlap', [
 ], { ok: false, overlap: true });
 
 const validVerifier = stage('verifier', [], ['a']);
-validVerifier.agent = 'fable-verifier';
+validVerifier.agent = 'reviewer';
 checkParallelCase('row 7 control: verifier with array dependency passes', [
   stage('a', []), validVerifier,
 ], { ok: true }, { independent: true });

@@ -142,12 +142,12 @@ check(run(controller, [
   '--disposition', 'loaded', '--evidence', 'claimed to read the architecture doc',
 ], emptyWorkspace).status !== 0, 'step flow cannot load the Harness copy as the workspace reference');
 
-const { prepareRun } = require(path.join(ROOT, 'skills/workflow/fable-mode/scripts/workflow-plan-consumer.js'));
+const { prepareRun } = require(path.join(ROOT, 'skills/workflow/team-run/scripts/workflow-plan-consumer.js'));
 const stageRun = prepareRun({
   routerContract: { workflowPlan: { strategySelection: 'selected', strategy: 'team-staged', tier: 'tier3' } },
   workspaceRoot: emptyWorkspace, runId: 'pr303-collision-stage', sessionId: 'pr303-collision-stage',
   stages: [{
-    stageId: 'design', goal: 'design', agent: 'fable-worker-sonnet', task: 'use the architecture doc',
+    stageId: 'design', goal: 'design', agent: 'worker-standard', task: 'use the architecture doc',
     dependsOn: [], writeSet: [], inputs: [], expectedOutputs: ['notes'],
     requiredBindings: [{ id: 'architecture-reference', path: 'docs/architecture.md' }],
     checkCommand: 'node check.js', passCondition: 'exit 0',

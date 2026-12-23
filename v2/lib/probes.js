@@ -85,7 +85,7 @@ function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.en
   const parents = [skillsRoot];
   try { for (const name of fs.readdirSync(skillsRoot)) parents.push(path.join(skillsRoot, name)); } catch { /* no skills here */ }
   const skillShips = id => parents.some(dir => fs.existsSync(path.join(dir, id, 'SKILL.md')));
-  const agentShips = id => parents.some(dir => ['fable-mode', 'team-run'].some(skill => fs.existsSync(path.join(dir, skill, 'agents', `${id}.md`))));
+  const agentShips = id => parents.some(dir => ['team-run', 'team-run'].some(skill => fs.existsSync(path.join(dir, skill, 'agents', `${id}.md`))));
 
   const files = [...new Set([home, cwd].flatMap(dir => ['settings.json', 'settings.local.json'].map(name => path.join(dir, '.claude', name))))];
   const settings = files.map(file => ({ file, value: readJson(file) })).filter(s => s.value && typeof s.value === 'object');

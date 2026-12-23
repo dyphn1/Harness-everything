@@ -345,7 +345,7 @@ test('self-regression rejects a damaged checkout instead of downgrading to stand
 test('plugin sync materializes byte-identical helpers into canonical and packaged skills', () => {
   const root = path.join(TEMP, 'sync-fixture');
   const families = {
-    'harness-everything': 'workflow', 'fable-mode': 'workflow', 'multi-agent-workspace': 'workflow',
+    'harness-everything': 'workflow', 'team-run': 'workflow', 'multi-agent-workspace': 'workflow',
     'self-evolve': 'learning', 'experience-bootstrap': 'learning', 'skill-find': 'skill-authoring',
     'agent-evaluate': 'verification', 'security-review': 'verification', 'plan-docs-challenge': 'documentation',
     'repo-docs-write': 'documentation', 'ticket-split': 'documentation',
@@ -358,7 +358,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   for (const guide of ['maintenance', 'writing-craft']) {
     copy(path.join(REPO, 'skills/documentation/references', `${guide}.md`), path.join(root, 'skills/documentation/references', `${guide}.md`));
   }
-  fs.mkdirSync(path.join(root, 'skills/workflow/fable-mode/agents'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'skills/workflow/team-run/agents'), { recursive: true });
   fs.cpSync(path.join(REPO, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true });
   const core = path.join(root, 'skills/workflow/harness-everything');
   copy(path.join(REPO, 'skills/workflow/harness-everything/scripts/stage-spec.js'), path.join(core, 'scripts/stage-spec.js'));
@@ -382,7 +382,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   ], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   const expected = fs.readFileSync(HELPER);
-  for (const id of ['harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve', 'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review', 'change-verify', 'to-spec']) {
+  for (const id of ['harness-everything', 'team-run', 'multi-agent-workspace', 'self-evolve', 'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review', 'change-verify', 'to-spec']) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'skills', families[id], id, 'scripts/lib/skill-root.js')), expected, `${id} canonical copy`);
     assert.deepEqual(fs.readFileSync(path.join(root, 'plugins/harness-everything/skills', id, 'scripts/lib/skill-root.js')), expected, `${id} plugin copy`);
   }

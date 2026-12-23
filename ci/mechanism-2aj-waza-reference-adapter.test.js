@@ -105,7 +105,7 @@ check(skillsWithPlaceholderReferences > 0, 'at least one canonical skill uses th
 check(totalResolved > 0, 'adapter resolves canonical placeholder-orphan advisories');
 
 const nestedReferenceContract = {
-  'fable-mode': ['references/execution-phases.md'],
+  'team-run': ['references/execution-phases.md'],
   'harness-everything': ['references/router-workflow-plan.md', 'references/skill-registry.md'],
   'multi-agent-workspace': ['references/agency-agents.md'],
   'skill-write': [
@@ -134,7 +134,7 @@ for (const [skill, expected] of Object.entries(nestedReferenceContract)) {
     skill + ' nested reference advisories are resolved through the reachable reference graph');
 }
 
-const fableContract = classifyReportedLink(ROOT, 'fable-mode', {
+const fableContract = classifyReportedLink(ROOT, 'team-run', {
   source: 'SKILL.md',
   target: '<skills-repo-root>/harness-everything/scripts/verify-gate.js',
   reason: 'link escapes skill directory',

@@ -1,6 +1,6 @@
 ---
 name: team-stage-check
-description: Enforce fable-mode context discipline as a shadow guard. Use for staged multi-agent loops to compact state, constrain stage scope, verify handoffs, and surface build divergence without adding an independent hard stop.
+description: Enforce team-run context discipline as a shadow guard. Use for staged multi-agent loops to compact state, constrain stage scope, verify handoffs, and surface build divergence without adding an independent hard stop.
 license: Apache-2.0
 metadata:
   alias: fable-discipline
@@ -14,21 +14,21 @@ metadata:
 
 | Component | Specification |
 | :--- | :--- |
-| **Trigger / Input** | Background shadow for the whole duration `fable-mode` is active — not a standalone trigger. |
+| **Trigger / Input** | Background shadow for the whole duration `team-run` is active — not a standalone trigger. |
 | **Expected Output** | State compaction after milestones; authorized commit-boundary guidance; a state manifest at every sub-agent handoff. |
-| **State Mutations** | None of its own — constrains how `fable-mode` and `multi-agent-workspace` mutate state. |
+| **State Mutations** | None of its own — constrains how `team-run` and `multi-agent-workspace` mutate state. |
 | **Guidance** | Surface build divergence as a warning; an agent may choose `approach-reassess` to reassess it. |
 
-Shadow guard for `fable-mode`: **MUST** run in the background for its whole duration.
+Shadow guard for `team-run`: **MUST** run in the background for its whole duration.
 
 ## USE FOR:
-- Long architectural tasks under `fable-mode`
+- Long architectural tasks under `team-run`
 - Compacting state after milestones
 - Sub-agent handoffs via `multi-agent-workspace`
 - Surfacing diverging build errors
 
 ## DO NOT USE FOR:
-- Small tasks where `fable-mode` is inactive
+- Small tasks where `team-run` is inactive
 - Standalone one-shot invocation
 - Routine single-file edits
 

@@ -10,7 +10,7 @@ const repoRoot = path.resolve(__dirname, '..');
 const skills = require('../scripts/lib/skills');
 const EXPECTED = [
   'browser-qa', 'code-review', 'failure-diagnose', 'environment-sense', 'experience-bootstrap', 'agent-evaluate',
-  'team-stage-check', 'fable-mode', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
+  'team-stage-check', 'team-run', 'skill-find', 'branch-finish', 'git-commit', 'plan-challenge',
   'plan-docs-challenge', 'harness-everything', 'idea-explore', 'plan-implement', 'architecture-improve',
   'cognition-apply', 'multi-agent-workspace', 'review-resolve', 'repo-docs-write', 'commit-rewrite',
   'security-review', 'self-evolve', 'skill-write', 'skill-style-apply', 'tdd',
@@ -122,7 +122,7 @@ test('OpenAI sync derives flat package membership, is byte-stable, and prunes re
     const claudeManifest = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin/plugin.json'), 'utf8'));
     assert.deepEqual(claudeManifest.skills.map(entry => path.basename(entry)).sort(), EXPECTED);
     assert.deepEqual(claudeManifest.agents.map(entry => path.basename(entry)).sort(), [
-      'fable-orchestrator.md', 'fable-verifier.md', 'fable-worker-haiku.md', 'fable-worker-sonnet.md',
+      'coordinator.md', 'reviewer.md', 'worker-light.md', 'worker-standard.md',
     ]);
     const first = treeBytes(path.join(root, 'plugins/harness-everything'));
     result = runSync(root);

@@ -22,7 +22,7 @@ graph TD
   SuggestSpec --> InvokeSpec{"User explicitly invokes /to-spec?"}
   InvokeSpec -->|No| Await["Keep aligned design; await explicit command"]
   InvokeSpec -->|Yes| ToSpec["to-spec enters preview / publication flow"]
-  ToSpec --> SuggestExec["Suggest /ticket-split, fable-mode, or tdd as appropriate"]
+  ToSpec --> SuggestExec["Suggest /ticket-split, team-run, or tdd as appropriate"]
 ```
 
 ## 2. Triggering and Routing Path
@@ -35,7 +35,7 @@ graph LR
   SuggestSpec --> InvokeGate{"Explicit /to-spec invoked?"}
   InvokeGate -->|No| Wait["Stop at recommendation"]
   InvokeGate -->|Yes| ToSpec["to-spec preview / publication flow"]
-  ToSpec --> SuggestRoutes["Suggest /ticket-split, fable-mode, or tdd"]
+  ToSpec --> SuggestRoutes["Suggest /ticket-split, team-run, or tdd"]
 ```
 
 ## 3. Real-World Use Case
@@ -66,5 +66,5 @@ Deep detail: `plan-docs-challenge/references/session-playbook.md`. Formats: `pla
 - [ ] ADR offered only when hard to reverse plus surprising without context plus a real trade-off
 - [ ] After alignment, explicit `/to-spec` is recommended rather than auto-run
 - [ ] Specification publication requires explicit `/to-spec` invocation
-- [ ] `/ticket-split`, `fable-mode`, and `tdd` are suggestions; explicit-only skills are not auto-invoked
+- [ ] `/ticket-split`, `team-run`, and `tdd` are suggestions; explicit-only skills are not auto-invoked
 - [ ] Not used for verifying unstable designs without a grilling pass, and not used for spec publishing without grilling

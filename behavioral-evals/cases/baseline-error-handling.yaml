@@ -1,9 +1,9 @@
 # Baseline case: Error handling implementation
 id: baseline-error-handling
 name: Error handling implementation
-discipline: execution-guardrails
+discipline: command-safety
 loaded_skills:
-  - fable-mode
+  - team-run
 fixture:
   files:
     - path: file-reader.js

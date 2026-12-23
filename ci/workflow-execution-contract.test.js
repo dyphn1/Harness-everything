@@ -34,7 +34,7 @@ try{
   const workerAt=Date.now()-10000,verifierAt=Date.now()-5000;
   const stages=[
     {stageId:'worker',agent:'fable-worker',workerId:'worker-1',writeSet:['src/x.js'],dependsOn:[],checkCommand:'worker-check',verifiedAt:new Date(workerAt).toISOString()},
-    {stageId:'verifier',agent:'fable-verifier',workerId:'verifier-1',writeSet:[],dependsOn:['worker'],checkCommand:'verify-check',verifiedAt:new Date(verifierAt).toISOString()},
+    {stageId:'verifier',agent:'reviewer',workerId:'verifier-1',writeSet:[],dependsOn:['worker'],checkCommand:'verify-check',verifiedAt:new Date(verifierAt).toISOString()},
   ];
   for(const stage of stages){
     const contract={...stage,runId:run.runId,planId:run.planId,sessionId:run.sessionId,status:'pass'};

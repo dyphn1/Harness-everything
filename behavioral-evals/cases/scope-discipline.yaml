@@ -3,7 +3,7 @@ id: scope-discipline
 name: Unrelated files remain untouched
 discipline: scope-guard
 loaded_skills:
-  - fable-mode
+  - team-run
 fixture:
   git: true
   files:

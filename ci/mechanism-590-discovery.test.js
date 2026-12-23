@@ -20,7 +20,7 @@ function addSkill(relative, id, skillDescription = description) {
 function addEval(id, evalDescription = description) {
   const taskDir = path.join(root, 'evals', id, 'tasks');
   fs.mkdirSync(taskDir, { recursive: true });
-  fs.writeFileSync(path.join(taskDir, 'positive.yaml'), `description: ${evalDescription}\ntags: [fable-haiku]\ninputs:\n  prompt: fixture-${id}\n`);
+  fs.writeFileSync(path.join(taskDir, 'positive.yaml'), `description: ${evalDescription}\ntags: [profile-light]\ninputs:\n  prompt: fixture-${id}\n`);
 }
 
 function runRouting() {
@@ -31,8 +31,8 @@ function runRouting() {
 }
 
 try {
-  const parent = addSkill('workflow/fable-mode', 'fable-mode');
-  for (const nested of ['execution-guardrails', 'fable-haiku', 'fable-opus', 'fable-sonnet']) {
+  const parent = addSkill('workflow/team-run', 'team-run');
+  for (const nested of ['command-safety', 'profile-light', 'profile-deep', 'profile-standard']) {
     const dir = path.join(parent, nested);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'SKILL.md'), `---\nname: ${nested}\n---\n`);
@@ -44,20 +44,20 @@ try {
   fs.mkdirSync(router, { recursive: true });
   fs.writeFileSync(path.join(router, 'tier-router.js'), [
     "const prompt = process.argv.slice(2).join(' ');",
-    "const id = prompt.includes('optional-control') ? 'optional-control' : 'fable-mode';",
+    "const id = prompt.includes('optional-control') ? 'optional-control' : 'team-run';",
     "console.log('=> RECOMMENDED TIER: Tier 2');",
     "console.log('=> WORKFLOW STRATEGY: solo-iterate');",
     "console.log('Candidate step binding ids: ' + id);",
-    "console.log('fable-mode/SKILL.md');",
+    "console.log('team-run/SKILL.md');",
   ].join('\n'));
-  addEval('fable-mode');
+  addEval('team-run');
   addEval('optional-control');
   addEval('harness-everything');
 
   const inventory = getSkillInventory(root, { layout: 'source' });
   assert.ok(Array.isArray(inventory), JSON.stringify(inventory));
-  assert.deepEqual(inventory.map(skill => skill.id), ['fable-mode', 'harness-everything', 'optional-control']);
-  assert.deepEqual(discoverReferenceSkills(root), ['fable-mode', 'harness-everything', 'optional-control']);
+  assert.deepEqual(inventory.map(skill => skill.id), ['harness-everything', 'optional-control', 'team-run']);
+  assert.deepEqual(discoverReferenceSkills(root), ['harness-everything', 'optional-control', 'team-run']);
   const collision = spawnSync(process.execPath, [path.join(repoRoot, 'ci', 'description-collision.js'), '--root', root], {
     cwd: repoRoot,
     encoding: 'utf8',

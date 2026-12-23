@@ -72,7 +72,7 @@ function matchesExplicitCommit(prompt, pattern) {
   });
 }
 
-const FABLE_PROFILE_INVOCATION = /\bfable(?:[- ]mode)?\s+(?:on|with)\s+(haiku|sonnet|sonnect|opus)\b|\bfable-(haiku|sonnet|opus)\b/i;
+const FABLE_PROFILE_INVOCATION = /\b(?:team-run|fable(?:[- ]mode)?)\s+(?:on|with)\s+(haiku|sonnet|sonnect|opus|deep|standard|light)\b|\b(?:fable|profile)-(haiku|sonnet|opus|deep|standard|light)\b/i;
 const PROFILE_LOOKUP_FIELDS = /\b(?:requestedProfile|effectiveProfile|profileAlias|assignedRole|runtimeModel|runtimeEffort)\b/gi;
 
 function detectFableModel(prompt) {
@@ -81,7 +81,7 @@ function detectFableModel(prompt) {
   return (match[1] || match[2]).toLowerCase();
 }
 
-// A profile mention is data in a lookup, not an instruction to start Fable.
+// A profile mention is data in a lookup, not an instruction to start team.
 // Validate the whole clause, not just its prefix. Unknown prose conservatively
 // retains execution routing; format field lists are recognized separately.
 function containsOnlyLookupTerms(text, operation) {
@@ -129,7 +129,7 @@ function isBoundedNegation(clause, continuation) {
 
 function isFableProfileLookup(prompt, hasMacroSignal) {
   if (!detectFableModel(prompt) || hasMacroSignal) return false;
-  if (/\b(?:direct[- ]single|iterative[- ]single|fable[- ](?:staged|parallel|multi[- ]agent[- ]workspace))\b/i.test(prompt)) return false;
+  if (/\b(?:solo-(?:direct|iterate)|team-(?:staged|parallel|workspace)|direct[- ]single|iterative[- ]single|fable[- ](?:staged|parallel|multi[- ]agent[- ]workspace))\b/i.test(prompt)) return false;
 
   const clauses = splitProfileLookupClauses(prompt)
     .map(part => part.trim())
@@ -177,13 +177,13 @@ const FABLE_DIRECTIVE_VERBS = {
   chinese: '(?:使用|用|啟用|進入|執行|改用)',
 };
 const FABLE_PROHIBITION = new RegExp(
-  `\\b(?:no|without|do\\s+not|don't|never|cannot|can't|not)\\s+(?:(?:${FABLE_DIRECTIVE_VERBS.english})\\s+)?fable(?:[- ]mode)?\\b|(?:不要|不需要|無需|無須|不必|毋須|不用|別|勿|請勿|避免|停止|不)\\s*(?:(?:${FABLE_DIRECTIVE_VERBS.chinese})\\s*)?fable(?:[- ]mode)?`,
+  `\\b(?:no|without|do\\s+not|don't|never|cannot|can't|not)\\s+(?:(?:${FABLE_DIRECTIVE_VERBS.english})\\s+)?(?:team-run|fable(?:[- ]mode)?)\\b|(?:不要|不需要|無需|無須|不必|毋須|不用|別|勿|請勿|避免|停止|不)\\s*(?:(?:${FABLE_DIRECTIVE_VERBS.chinese})\\s*)?(?:team-run|fable(?:[- ]mode)?)`,
   'i',
 );
 const FABLE_REQUEST_PREFIX = /^(?:(?:please|let's|now|could\s+you(?:\s+please)?|would\s+you(?:\s+please)?)\s+|(?:請|幫我|麻煩)\s*)*/i;
-const FABLE_REQUEST_VERB = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english})\\s+fable(?:[- ]mode)?\\b|^(?:${FABLE_DIRECTIVE_VERBS.chinese})\\s*fable(?:[- ]mode)?`, 'i');
+const FABLE_REQUEST_VERB = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english})\\s+(?:team-run|fable(?:[- ]mode)?)\\b|^(?:${FABLE_DIRECTIVE_VERBS.chinese})\\s*(?:team-run|fable(?:[- ]mode)?)`, 'i');
 const FABLE_NAMED_REQUEST = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english}|改用)\\s+(team-(?:workspace|parallel|staged)|fable[- ](?:multi[- ]agent[- ]workspace|parallel|staged))\\b`, 'i');
-const FABLE_PROFILE_REQUEST = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english}|改用)\\s+fable(?:[- ]mode)?\\s+(?:on|with)\\s+(haiku|sonnet|sonnect|opus)\\b`, 'i');
+const FABLE_PROFILE_REQUEST = new RegExp(`^(?:${FABLE_DIRECTIVE_VERBS.english}|改用)\\s+(?:team-run|fable(?:[- ]mode)?)\\s+(?:on|with)\\s+(haiku|sonnet|sonnect|opus|deep|standard|light)\\b`, 'i');
 const FABLE_QUOTE_PAIRS = new Map([
   ['"', '"'], ['`', '`'], ["'", "'"], ['“', '”'], ['‘', '’'],
   ['「', '」'], ['『', '』'], ['《', '》'],
@@ -295,7 +295,7 @@ function detectProhibitions(prompt) {
     ['memory', /\b(?:no|without|do not|don't)\s+(?:use\s+)?memory\b/i],
     ['ensemble', /\b(?:no|without|do not|don't)\s+(?:use\s+)?ensemble\b/i],
   ];
-  return [...(fableDirective.prohibited ? ['fable'] : []), ...rules.filter(([, regex]) => regex.test(prompt)).map(([name]) => name)];
+  return [...(fableDirective.prohibited ? ['team'] : []), ...rules.filter(([, regex]) => regex.test(prompt)).map(([name]) => name)];
 }
 
 function detectMemoryPersistenceRequest(prompt) {
@@ -425,7 +425,7 @@ function run(userPrompt, context, options = {}) {
     recommendedTier = 'Tier 1 (Trivial)';
     rationale = 'Bounded behavior-profile lookup; select compact reference before execution.';
     reasonCodes.splice(loadedConfig.reasonCodes.length);
-    addReason(reasonCodes, 'fable-profile-lookup');
+    addReason(reasonCodes, 'profile-lookup');
   } else if (memoryPersistenceRequested && !hasMacroSignal && !hasTier3Keyword && !hasTier2Keyword) {
     recommendedTier = 'Tier 1 (Trivial)';
     rationale = 'Explicit bounded self-evolve memory persistence request.';
@@ -507,13 +507,13 @@ function run(userPrompt, context, options = {}) {
 
   const requestedFableModel = profileLookup ? detectFableModel(promptLower) : detectFableDirective(userPrompt).profile;
   if (requestedFableModel) {
-    console.log(`\n=> REQUESTED FABLE PROFILE: ${requestedFableModel}`);
-    console.log(`=> ROUTE: fable-mode/SKILL.md`);
+    console.log(`\n=> REQUESTED TEAM PROFILE: ${requestedFableModel}`);
+    console.log(`=> ROUTE: team-run/SKILL.md`);
     if (profileLookup) {
-      console.log('=> FABLE OPERATION: profile-lookup');
-      console.log('=> REFERENCES: fable-mode/references/profile-lookup.md only; no stage state or delegation.');
+      console.log('=> TEAM OPERATION: profile-lookup');
+      console.log('=> REFERENCES: team-run/references/profile-lookup.md only; no stage state or delegation.');
     } else {
-      console.log(`   Profile alias: ${requestedFableModel}; resolve behavior role plus advisory host runtime floor with fable-mode/scripts/model-selector.js.`);
+      console.log(`   Profile alias: ${requestedFableModel}; resolve behavior role plus advisory host runtime floor with team-run/scripts/model-selector.js.`);
     }
   }
 

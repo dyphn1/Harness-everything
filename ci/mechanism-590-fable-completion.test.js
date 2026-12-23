@@ -10,7 +10,7 @@ const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
 const { skillPath } = require('./lib/skill-paths');
-const { prepareRun, activeStageBindings } = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
+const { prepareRun, activeStageBindings } = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 const { getSessionDir } = require('../hooks/scripts/lib/harness-state');
 const stopGate = path.join(ROOT, 'hooks/scripts/workflow-stop-gate.js');
 
@@ -42,7 +42,7 @@ function createRun(workspace, sessionId, runId, optional = false) {
       optionalBindings: optional ? [{ id: 'guidance', path: 'guidance/SKILL.md' }] : [],
       checkCommand: 'node check.js', passCondition: 'exit 0',
     }, {
-      stageId: 'verify', goal: 'verify', agent: 'fable-verifier', task: 'verify independently', dependsOn: ['implement'],
+      stageId: 'verify', goal: 'verify', agent: 'reviewer', task: 'verify independently', dependsOn: ['implement'],
       writeSet: [], requiredBindings: [], optionalBindings: [],
       checkCommand: 'node verify.js', passCondition: 'exit 0',
     }],

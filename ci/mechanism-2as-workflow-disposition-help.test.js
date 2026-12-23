@@ -297,7 +297,7 @@ try {
   const fableStateHome = stateHome;
   fs.mkdirSync(path.join(fableWorkspace, 'tdd'), { recursive: true });
   fs.writeFileSync(path.join(fableWorkspace, 'tdd', 'SKILL.md'), '# TDD\n');
-  const { prepareRun } = require(path.join(ROOT, 'skills/workflow/fable-mode/scripts/workflow-plan-consumer.js'));
+  const { prepareRun } = require(path.join(ROOT, 'skills/workflow/team-run/scripts/workflow-plan-consumer.js'));
   const fableSession = 'workflow-help-fable';
   const workflowId = 'workflow-help-fable-id';
   const runInfo = prepareRun({

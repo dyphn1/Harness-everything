@@ -146,10 +146,10 @@ check(
 );
 if (fs.existsSync(legacyCache)) fs.unlinkSync(legacyCache);
 
-const fable = path.join(root, 'skills', 'workflow', 'fable-mode', 'scripts', 'model-selector.js');
+const fable = path.join(root, 'skills', 'workflow', 'team-run', 'scripts', 'model-selector.js');
 const fableArgs = [
   fable, '--requested', 'haiku', '--available', 'haiku',
-  '--available-agents', 'fable-worker-haiku', '--stage-brief', 'identity',
+  '--available-agents', 'worker-light', '--stage-brief', 'identity',
   '--pass-condition', 'audit', '--verification-command', 'node test',
   '--verifier-result', 'pass'
 ];

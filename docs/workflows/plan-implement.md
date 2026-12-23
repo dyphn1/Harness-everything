@@ -30,7 +30,7 @@ graph TD
   Track[Refactor tracked as todos] --> Todo[todo-track]
   Spec[Approved spec to tickets] --> ToTickets[ticket-split]
   Plan -->|milestones| Todo
-  Plan -->|staged multi-agent run| Fable[fable-mode]
+  Plan -->|staged multi-agent run| Team[team-run]
 ```
 
 ## 3. Verification Check

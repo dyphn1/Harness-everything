@@ -85,19 +85,19 @@ assert.ok(Array.isArray(manifest.skills) && manifest.skills.length > 0, 'Claude 
 const sourceSkills = getSkillInventory(projectRoot, { layout: 'source' });
 assert.ok(Array.isArray(sourceSkills), `canonical source inventory must validate: ${JSON.stringify(sourceSkills)}`);
 assert.deepStrictEqual(manifest.skills, sourceSkills.map(skill => `./${skill.dir}`), 'Claude plugin skills must derive from the canonical inventory');
-const fableSkill = sourceSkills.find(skill => skill.id === 'fable-mode');
-assert.ok(fableSkill, 'canonical source inventory must contain fable-mode');
+const fableSkill = sourceSkills.find(skill => skill.id === 'team-run');
+assert.ok(fableSkill, 'canonical source inventory must contain team-run');
 const fableAgents = fs.readdirSync(path.join(projectRoot, fableSkill.dir, 'agents'), { withFileTypes: true })
   .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
   .map(entry => `./${fableSkill.dir}/agents/${entry.name}`).sort();
 assert.deepStrictEqual(manifest.agents, fableAgents, 'Claude agent paths must derive from the Fable inventory entry');
-const fablePath = './skills/workflow/fable-mode';
-assert.ok(manifest.skills.includes(fablePath), 'Claude plugin must expose fable-mode as the public Fable entrypoint');
+const fablePath = './skills/workflow/team-run';
+assert.ok(manifest.skills.includes(fablePath), 'Claude plugin must expose team-run as the public Fable entrypoint');
 for (const nestedRef of [
-  `${fablePath}/fable-opus`,
-  `${fablePath}/fable-sonnet`,
-  `${fablePath}/fable-haiku`,
-  `${fablePath}/execution-guardrails`,
+  `${fablePath}/profile-deep`,
+  `${fablePath}/profile-standard`,
+  `${fablePath}/profile-light`,
+  `${fablePath}/command-safety`,
 ]) {
   assert.ok(
     !manifest.skills.includes(nestedRef),

@@ -11,7 +11,7 @@ const { resolveBinding, bindingIdentity, isBindingCurrent } = require('../hooks/
 const obligations = require('../hooks/scripts/lib/workflow-obligations');
 const { unresolvedStages } = require('../hooks/scripts/lib/workflow-runtime');
 const { skillPath } = require('./lib/skill-paths');
-const consumer = require(skillPath('fable-mode', 'scripts/workflow-plan-consumer.js'));
+const consumer = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 
 function withRoot(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-bundled-'));
@@ -240,7 +240,7 @@ test('Fable ready-stage binding keeps bundled identity and loses readiness after
       stages: [
         { stageId: 'edit', goal: 'edit', agent: 'fable-worker', task: 'use bundled binding', dependsOn: [], writeSet: ['src/edit.js'],
           requiredBindings: [{ id: 'optional-fixture', source: 'bundled' }], checkCommand: 'node check.js', passCondition: 'exit 0' },
-        { stageId: 'verify', goal: 'verify', agent: 'fable-verifier', task: 'verify', dependsOn: ['edit'], writeSet: [],
+        { stageId: 'verify', goal: 'verify', agent: 'reviewer', task: 'verify', dependsOn: ['edit'], writeSet: [],
           requiredBindings: [], checkCommand: 'node verify.js', passCondition: 'exit 0' },
       ],
     }));
@@ -286,9 +286,9 @@ test('Fable ready-stage binding keeps bundled identity and loses readiness after
 test('Skills-only Fable consumer leaves bundled availability unverified when no resolver ships', () => withRoot(root => {
   const standalone = path.join(root, 'skills');
   fs.mkdirSync(path.join(standalone, 'workflow'), { recursive: true });
-  fs.cpSync(path.resolve(__dirname, '../skills/workflow/fable-mode'), path.join(standalone, 'workflow/fable-mode'), { recursive: true });
+  fs.cpSync(path.resolve(__dirname, '../skills/workflow/team-run'), path.join(standalone, 'workflow/team-run'), { recursive: true });
   fs.cpSync(path.resolve(__dirname, '../skills/workflow/harness-everything'), path.join(standalone, 'workflow/harness-everything'), { recursive: true });
-  const isolated = require(path.join(standalone, 'workflow/fable-mode/scripts/workflow-plan-consumer.js'));
+  const isolated = require(path.join(standalone, 'workflow/team-run/scripts/workflow-plan-consumer.js'));
   addSkill(root, 'workflow', 'optional-fixture');
   const oldStateHome = process.env.HARNESS_STATE_HOME;
   process.env.HARNESS_STATE_HOME = path.join(root, 'state');

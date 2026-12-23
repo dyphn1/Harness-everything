@@ -27,6 +27,6 @@ This is agent-chosen guidance: no failure count or threshold requires a stop, re
 
 ## DO NOT USE FOR:
 - Routine debugging when the next check is clear.
-- Greenfield planning (`fable-mode`).
+- Greenfield planning (`team-run`).
 
 Deep dive: `<this-skill-dir>/references/circuit-breaker.md`

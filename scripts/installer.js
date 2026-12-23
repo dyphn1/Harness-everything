@@ -297,9 +297,9 @@ async function main() {
     skills.installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode, workspaceRoot, userHome });
 
     // Claude Code discovers named agents from .claude/agents/, not from a
-    // nested skill directory. Keep the source copies in fable-mode for plugin
+    // nested skill directory. Keep the source copies in team-run for plugin
     // distribution, and also install them into Claude's native agent folder.
-    if (chosenSkills.includes('fable-mode') && targets.claude) {
+    if (chosenSkills.includes('team-run') && targets.claude) {
       const claudePlatform = platformModules.find(platform => platform.name === 'claude');
       if (claudePlatform && typeof claudePlatform.getAgentsTarget === 'function') {
         const agentTarget = claudePlatform.getAgentsTarget({ workspaceRoot, userHome, isGlobal, manifest });

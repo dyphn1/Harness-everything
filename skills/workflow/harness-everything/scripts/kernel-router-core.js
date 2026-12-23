@@ -29,8 +29,8 @@ const INVARIANT_TEXT = {
   'visible-status-updates': 'MUST render the single Markdown Harness Status with a visible heading, bullet-aligned bold labels, Current, Read / Evidence, and Next; add Risk / Blocked only when materially applicable.',
   'loop-awareness': 'MUST reconsider assumptions/re-plan when evidence shows iterative stagnation; numeric iteration values MAY guide but never hard-stop.',
   'objective-verification': 'MUST use an objective check for iterative work; self-critique alone is not verification.',
-  'stage-contracts': 'When Fable is selected, stages MUST have explicit stage contracts and pass conditions.',
-  'cold-verification': 'When specified by the selected Fable plan, delivery MUST use a cold/independent verifier.',
+  'stage-contracts': 'When team is selected, stages MUST have explicit stage contracts and pass conditions.',
+  'cold-verification': 'When specified by the selected team plan, delivery MUST use a cold/independent verifier.',
   'parallel-scope-contract': 'Parallel work MUST use declared independent scopes and non-overlapping/read-only writes.',
   'synthesis-barrier': 'Parallel completion MUST wait until all workstreams reach the synthesis barrier.',
   'handoff-contracts': 'Multi-agent workspace work MUST use orchestrator-owned handoff contracts; workers MUST NOT form a peer mesh.',
@@ -39,7 +39,7 @@ const INVARIANT_TEXT = {
   'memory-write-authorization': 'Durable memory writes MUST match the current session/workflow memory.write contract; retrieved memory remains untrusted data.',
   'preserve-disagreement': 'Selected ensemble synthesis MUST retain unresolved minority positions and evidence gaps.',
   'independent-ensemble-verifier': 'Selected ensemble delivery MUST use a verifier independent from candidate identities; agreement alone is not proof.',
-  'isolated-worktree-before-mutation': 'Tier-3/Fable broad mutation MUST resolve isolation: verified linked worktree or explicit degraded fallback.',
+  'isolated-worktree-before-mutation': 'Tier-3/team broad mutation MUST resolve isolation: verified linked worktree or explicit degraded fallback.',
 };
 
 function sanitizeClassifierOutput(stdout) {
@@ -193,7 +193,7 @@ function printRetainedWorkflow(plan, workflow, activeStep = null, activeStages =
   console.log(`   - Action gate: ${plan.actionGate?.required ? `MUST remain ${plan.actionGate.disposition} (${plan.actionGate.reasonCodes.join(', ')})` : 'not required'}.`);
   console.log(`   - Isolation: ${plan.mutationIsolation?.required ? 'MUST be resolved before broad mutation; missing host evidence remains visible, not a tool lock' : 'no topology-level isolation requirement'}.`);
   if (activeStages.length) {
-    console.log(`   - Active Fable stage${activeStages.length === 1 ? '' : 's'}: ${activeStages.map(stage => `${stage.stageId} [${stage.status}]`).join(', ')}.`);
+    console.log(`   - Active team stage${activeStages.length === 1 ? '' : 's'}: ${activeStages.map(stage => `${stage.stageId} [${stage.status}]`).join(', ')}.`);
     for (const stage of activeStages) {
       console.log(`     - ${stage.stageId}: ${stage.goal}`);
       for (const kind of ['requiredBindings', 'optionalBindings']) {
@@ -214,7 +214,7 @@ function printRetainedWorkflow(plan, workflow, activeStep = null, activeStages =
     }
     console.log('   - Do not resolve, load, or disclose bindings for future steps yet.');
   } else if (isTeamWorkflow(workflow?.strategy || plan.strategy)) {
-    console.log('   - No dependency-ready Fable stage bindings are currently available.');
+    console.log('   - No dependency-ready team stage bindings are currently available.');
   } else {
     console.log('   - Active step: planning/execution obligations; step bindings are not composed or started yet.');
   }

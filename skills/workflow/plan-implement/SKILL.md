@@ -28,7 +28,7 @@ metadata:
 3. **Slice.** Implement one slice at a time in dependency order; start a slice only after its dependencies pass.
 4. **Prove.** Use `tdd` for behavior changes and `change-verify` for proof before advancing.
 5. **Recover.** If progress stalls with no new evidence, invoke `approach-reassess`.
-6. **Track.** Use `todo-track` for milestones; `fable-mode` when staged orchestration applies.
+6. **Track.** Use `todo-track` for milestones; `team-run` when staged orchestration applies.
 
 Deep dive: `<this-skill-dir>/references/slice-detail.md`
 

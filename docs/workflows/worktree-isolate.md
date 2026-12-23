@@ -4,7 +4,7 @@
 
 Source of truth: `worktree-isolate/SKILL.md`.
 
-Contract summary from SKILL.md — USE FOR: Tier 3 / Fable-class mutable engineering, feature work needing isolation, pre-implementation-plan setup. DO NOT USE FOR: nesting inside an existing worktree, read-only analysis with no mutation, branch/merge workflows unrelated to workspace isolation.
+Contract summary from SKILL.md — USE FOR: Tier 3 / team-class mutable engineering, feature work needing isolation, pre-implementation-plan setup. DO NOT USE FOR: nesting inside an existing worktree, read-only analysis with no mutation, branch/merge workflows unrelated to workspace isolation.
 
 ## 1. Skill Behavior Workflow
 
@@ -26,7 +26,7 @@ graph TD
 
 ```mermaid
 graph TD
-  Tier3[Tier3 Fable Mutable Engineering] --> Skill[worktree-isolate SKILL]
+  Tier3[Tier3 team Mutable Engineering] --> Skill[worktree-isolate SKILL]
   Feature[Feature Work Needing Isolation] --> Skill
   PrePlan[Pre-Implementation Plan Setup] --> Skill
   Skill --> SkillDetect[Detect Adapted Per environment-sense]
@@ -55,7 +55,7 @@ Deep dive: `worktree-isolate/references/workflow-details.md`.
 
 ## 4. Verification Check
 
-- [ ] Tier 3 / Fable-class source or artifact mutation occurs only in a verified isolated worktree; otherwise state is `BLOCKED`
+- [ ] Tier 3 / team-class source or artifact mutation occurs only in a verified isolated worktree; otherwise state is `BLOCKED`
 - [ ] No worktree is nested inside an already isolated worktree
 - [ ] Isolation detection used `git rev-parse --git-dir`, `git rev-parse --git-common-dir`, `git branch --show-current`, and `git rev-parse --show-superproject-working-tree`; a submodule counted as a normal repo
 - [ ] Entry preferred native `EnterWorktree`, `/worktree`, or `--worktree` before `git worktree add "$path" -b "$BRANCH_NAME"`; major mode chose an already-ignored or external/sibling path

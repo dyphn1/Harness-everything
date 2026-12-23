@@ -569,16 +569,16 @@ if (validContract(fableTypo, 'fable keyword trivial edit')) {
 const explicitFable = runTier('fable on opus audit the entire repository architecture');
 if (validContract(explicitFable, 'explicit Fable profile')) {
   check(explicitFable.contract.workflowPlan.strategy === 'team-staged', 'explicit Fable request selects Fable topology');
-  check(explicitFable.contract.workflowPlan.profileSelection.requested === 'orchestrator', 'legacy opus alias normalizes to orchestrator profile');
+  check(explicitFable.contract.workflowPlan.profileSelection.requested === 'deep', 'legacy opus alias normalizes to orchestrator profile');
   check(explicitFable.contract.workflowPlan.profileSelection.alias === 'opus', 'legacy alias remains auditable');
-  check(explicitFable.result.stdout.includes('REQUESTED FABLE PROFILE: opus'), 'explicit Fable profile remains visible');
+  check(explicitFable.result.stdout.includes('REQUESTED TEAM PROFILE: opus'), 'explicit Fable profile remains visible');
 }
 
 const explicitSonnect = runTier('fable on sonnect for architecture synthesis');
 if (validContract(explicitSonnect, 'explicit Fable sonnect alias')) {
-  check(explicitSonnect.contract.workflowPlan.profileSelection.requested === 'reasoning', 'sonnect normalizes to reasoning profile');
+  check(explicitSonnect.contract.workflowPlan.profileSelection.requested === 'standard', 'sonnect normalizes to reasoning profile');
   check(explicitSonnect.contract.workflowPlan.profileSelection.alias === 'sonnect', 'raw sonnect alias remains auditable end-to-end');
-  check(explicitSonnect.result.stdout.includes('REQUESTED FABLE PROFILE: sonnect'), 'router output preserves raw sonnect alias');
+  check(explicitSonnect.result.stdout.includes('REQUESTED TEAM PROFILE: sonnect'), 'router output preserves raw sonnect alias');
 }
 
 // #290: mentioning a profile in a bounded lookup must not launch orchestration.
@@ -619,7 +619,7 @@ for (const prompt of [
     check(lookup.contract.workflowPlan.parallelism.allowed === false, 'lookup does not delegate');
     check(lookup.result.stdout.includes('references/profile-lookup.md'), `${prompt}: lookup selects only compact reference`);
     check(!lookup.result.stdout.includes('RECOMMENDED KNOWLEDGE GUIDES'), `${prompt}: lookup omits unrelated keyword guides`);
-    check(!lookup.result.stdout.includes('with fable-mode/scripts/model-selector.js'), `${prompt}: lookup does not send agent to selector implementation`);
+    check(!lookup.result.stdout.includes('with team-run/scripts/model-selector.js'), `${prompt}: lookup does not send agent to selector implementation`);
     check(JSON.stringify(lookup.contract) === JSON.stringify(repeat.contract), `${prompt}: lookup contract is deterministic`);
   }
 }
@@ -645,7 +645,7 @@ for (const [prompt, taskOnly] of [
       validContract(withoutMention, 'task without profile mention')) {
     const actual = withMention.contract.workflowPlan;
     const control = withoutMention.contract.workflowPlan;
-    check(!actual.reasonCodes.includes('fable-profile-lookup'), `${prompt}: mixed task is not a bounded lookup`);
+    check(!actual.reasonCodes.includes('profile-lookup'), `${prompt}: mixed task is not a bounded lookup`);
     check(actual.tier === control.tier, `${prompt}: tier matches the task-only real-entry control`);
     check(actual.strategy === control.strategy, `${prompt}: strategy matches the task-only real-entry control`);
     check(actual.requiredInvariants.includes('isolated-worktree-before-mutation') ===
@@ -674,7 +674,7 @@ for (const prompt of [
 ]) {
   const execution = runTier(prompt);
   if (validContract(execution, 'mixed Fable lookup/action boundary')) {
-    check(!execution.contract.workflowPlan.reasonCodes.includes('fable-profile-lookup'),
+    check(!execution.contract.workflowPlan.reasonCodes.includes('profile-lookup'),
       `${prompt}: mixed action is not a bounded lookup`);
   }
 }
@@ -688,11 +688,11 @@ for (const prompt of [
   const execution = runTier(prompt);
   if (validContract(execution, 'true Fable execution boundary')) {
     check(execution.contract.workflowPlan.strategy === 'team-staged', `${prompt}: staged topology remains`);
-    check(!execution.contract.workflowPlan.reasonCodes.includes('fable-profile-lookup'), `${prompt}: execution is not a lookup`);
+    check(!execution.contract.workflowPlan.reasonCodes.includes('profile-lookup'), `${prompt}: execution is not a lookup`);
     check(execution.contract.workflowPlan.requiredInvariants.includes('isolated-worktree-before-mutation'),
       `${prompt}: execution retains isolation obligation`);
     if (prompt === 'Explain fable on sonnet then run it to analyze security.') {
-      check(execution.result.stdout.includes('REQUESTED FABLE PROFILE: sonnet'),
+      check(execution.result.stdout.includes('REQUESTED TEAM PROFILE: sonnet'),
         'profile-linked continuation preserves the selected sonnet profile');
     }
   }
@@ -701,7 +701,7 @@ const ambiguousLinkedProfile = runTier('Explain fable on opus or sonnet then run
 if (validContract(ambiguousLinkedProfile, 'ambiguous profile continuation')) {
   check(ambiguousLinkedProfile.contract.workflowPlan.strategy !== 'team-staged',
     'ambiguous profile continuation follows normal routing');
-  check(!ambiguousLinkedProfile.result.stdout.includes('REQUESTED FABLE PROFILE'),
+  check(!ambiguousLinkedProfile.result.stdout.includes('REQUESTED TEAM PROFILE'),
     'ambiguous profile continuation does not choose a profile');
 }
 
@@ -748,7 +748,7 @@ const unavailableModel = runTier('fable on opus audit the entire repository arch
   context: { hostCapabilities: { modelAvailability: 'unavailable', subagents: 'available' } },
 });
 if (validContract(unavailableModel, 'runtime model capability advisory')) {
-  check(unavailableModel.contract.workflowPlan.profileSelection.requested === 'orchestrator', 'opus remains a behavior-profile alias');
+  check(unavailableModel.contract.workflowPlan.profileSelection.requested === 'deep', 'opus remains a behavior-profile alias');
   check(unavailableModel.contract.workflowPlan.fallback.disposition !== 'blocked', 'runtime model availability does not block Fable profile selection');
   check(!unavailableModel.contract.workflowPlan.fallback.reasonCodes.includes('requested-model-capability-unavailable'), 'router no longer treats a branded model as a Fable requirement');
 }

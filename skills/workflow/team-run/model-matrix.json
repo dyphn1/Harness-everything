@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 2,
+  "deprecated": true,
+  "replacedBy": [
+    "behavior-profile-matrix.json",
+    "runtime-model-floor-matrix.json"
+  ],
+  "note": "Team profiles define behavior and role assignment. Runtime model floors are host-specific recommendations and do not define the profile."
+}

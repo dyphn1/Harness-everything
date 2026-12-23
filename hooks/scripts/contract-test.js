@@ -2,7 +2,7 @@
 /**
  * Contract Test (PostToolUse: Bash|PowerShell)
  *
- * Phase 3 resolves Fable stage checks against run-scoped contracts under the
+ * Phase 3 resolves team stage checks against run-scoped contracts under the
  * workspace-keyed global state root:
  *   state/fable-runs/<runId>/contracts/<stageId>.json
  *
@@ -10,7 +10,7 @@
  * run/stage (session/worker metadata narrows the match when the host exposes
  * it). Ambiguous matches are surfaced instead of mutating multiple runs.
  * Verification evidence is written beside the run so planId/runId/stageId
- * remain auditable without moving Fable's audit/model-selection ownership.
+ * remain auditable without moving the team workflow's audit/model-selection ownership.
  */
 const fs = require('fs');
 const path = require('path');
@@ -92,8 +92,8 @@ function updateRunContract(entry, payload, command, sessionId, result) {
 }
 
 function activeFableStages(runRoot) {
-  const file = path.resolve(__dirname, '../../skills/workflow/fable-mode/scripts/workflow-plan-consumer.js');
-  if (!fs.existsSync(file)) throw new Error(`Fable workflow consumer unavailable: ${file}`);
+  const file = path.resolve(__dirname, '../../skills/workflow/team-run/scripts/workflow-plan-consumer.js');
+  if (!fs.existsSync(file)) throw new Error(`Team workflow consumer unavailable: ${file}`);
   return require(file).activeStageBindings(runRoot);
 }
 
@@ -145,7 +145,7 @@ process.stdin.on('end', () => {
     if (runMatches.length > 0) {
       const resolution = chooseCorrelatedContract(runMatches, payload, sessionId);
       if (resolution.ambiguous || !resolution.match) {
-        console.error(`[Contract Test] Ambiguous Fable check command matched ${runMatches.length} active run contract(s): ${command}`);
+        console.error(`[Contract Test] Ambiguous team check command matched ${runMatches.length} active run contract(s): ${command}`);
         console.error('No contract was mutated. Correlate the worker/session to one run before accepting this check.');
         process.exit(0);
       }

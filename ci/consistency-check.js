@@ -20,7 +20,7 @@ const { checkDisclosure } = require('./disclosure-check');
 const { generatedCopyMatches } = require('../scripts/lib/generated-copy-parity');
 const { getSkillInventory } = require('../scripts/lib/skills');
 const MATERIALIZED_SKILL_ROOT_IDS = [
-  'harness-everything', 'fable-mode', 'multi-agent-workspace', 'self-evolve',
+  'harness-everything', 'team-run', 'multi-agent-workspace', 'self-evolve',
   'experience-bootstrap', 'skill-find', 'agent-evaluate', 'security-review',
   'change-verify', 'to-spec',
 ];
@@ -223,8 +223,8 @@ const retiredClaims = [
   [skillFile('approach-reassess', 'SKILL.md'), /reset only after the second cycle/i],
   [skillFile('approach-reassess', 'SKILL.md'), /Clear a repeated breaker cycle with/i],
   [path.join(ROOT, 'opencode-plugin/README.md'), /hard-locks the breaker/i],
-  [skillFile('fable-mode', 'agents/fable-orchestrator.md'), /machine-blocked as/i],
-  [skillFile('fable-mode', 'agents/fable-orchestrator.md'), /replan-budget-exhausted/i],
+  [skillFile('team-run', 'agents/coordinator.md'), /machine-blocked as/i],
+  [skillFile('team-run', 'agents/coordinator.md'), /replan-budget-exhausted/i],
   [skillFile('harness-everything', 'references/router-workflow-plan.md'), /explicit iteration budget/i],
   [skillFile('harness-everything', 'references/router-workflow-plan.md'), /policy bound chosen for control/i],
   [path.join(ROOT, 'behavioral-evals/PAIRED-BENCHMARK.md'), /retained hard-lock preflight/i],

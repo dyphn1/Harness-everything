@@ -165,7 +165,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 - Intent: cost/model triage (`tier`) vs validated feasible paths (`workflow`)
 - Current V1 tier and topology model (scope/complexity classification, not model allocation) — [routing.md](routing.md)
 - Step-scoped knowledge bindings and workflow lifecycle — [workflow-runtime.md](workflow-runtime.md), `hooks/scripts/lib/binding-resolver.js`, `hooks/scripts/workflow-mutation-denied.js`
-- Fable staged engineering standard (pending rename) — [architecture.md](architecture.md), [workflows/fable-mode.md](workflows/fable-mode.md)
+- Fable staged engineering standard (pending rename) — [architecture.md](architecture.md), [workflows/team-run.md](workflows/team-run.md)
 - Known limits and open work
 
 **`history.md` headings:**

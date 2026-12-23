@@ -6,19 +6,19 @@ Details moved from SKILL.md. Read when you need the full decision matrix or orch
 
 `multi-agent-workspace` does not decide whether a task deserves multiple agents. The Harness router owns execution topology. Enter this workflow only when the structured plan selects `team-workspace` and `workspace.required` is true.
 
-The workspace consumes only persistent collaboration concerns: selected roles and provenance, handoff metadata, workspace memory/index scope, and multi-session state. It returns its existing `.ai/handoff.json` contract to Fable. Fable remains the execution hub and owns stage dispatch, model selection, verification, and delivery.
+The workspace consumes only persistent collaboration concerns: selected roles and provenance, handoff metadata, workspace memory/index scope, and multi-session state. It returns its existing `.ai/handoff.json` contract to team. Team remains the execution hub and owns stage dispatch, model selection, verification, and delivery.
 
 ```mermaid
 flowchart TD
     Start[Structured WorkflowPlan] --> Strategy{strategy = team-workspace?}
-    Strategy -- No --> Return[Return to selected direct / iterative / Fable topology]
+    Strategy -- No --> Return[Return to selected direct / iterative / team topology]
     Strategy -- Yes --> Capability{Required workspace state / subagents available?}
     Capability -- No --> Block[Honor visible reduced / blocked fallback]
     Capability -- Yes --> Scaffold[Scaffold workspace + select bounded specialists]
     Scaffold --> Correlate[consume-workflow-plan.js\nplanId + runId]
     Correlate --> Handoff[Existing .ai/handoff.json\nroles + provenance + memory index]
-    Handoff --> Fable[Fable orchestrator\nhub-and-spoke stage execution]
-    Fable --> Verify[Run-scoped stage + verification evidence]
+    Handoff --> team[Team orchestrator\nhub-and-spoke stage execution]
+    team --> Verify[Run-scoped stage + verification evidence]
 ```
 
 File count, line count, and the presence of a domain label are not sufficient reasons to create a workspace. A one-session large edit can remain `team-staged`; a workspace is for durable roles/handoffs/memory that outlive one execution burst.
@@ -26,10 +26,10 @@ File count, line count, and the presence of a domain label are not sufficient re
 ## Dynamic sub-agent orchestration
 
 When launching bounded specialists after the workspace handoff:
-- **Hub-and-spoke ownership**: all work is dispatched and reconciled through the Fable orchestrator. No peer-to-peer agent mesh.
+- **Hub-and-spoke ownership**: all work is dispatched and reconciled through the team orchestrator. No peer-to-peer agent mesh.
 - **Persona alignment**: give each sub-agent one focused role drawn from the selected workspace catalog.
-- **Scope isolation**: the corresponding Fable stage contract declares `dependsOn` and `writeSet`; `writeSet: []` is read-only.
-- **Model ownership**: role selection never chooses the execution model. Fable's `model-selector.js` remains authoritative.
+- **Scope isolation**: the corresponding team stage contract declares `dependsOn` and `writeSet`; `writeSet: []` is read-only.
+- **Model ownership**: role selection never chooses the execution model. Team's `model-selector.js` remains authoritative.
 - **Handoff contract**: require a brief result covering modified files, interfaces, evidence, and downstream notes, correlated with `planId`, `runId`, and `stageId`.
 - **Scope monitoring**: `hooks/scripts/subagent-scope-guard.js` compares post-burst changes with the machine-readable write-set snapshot and attributes the diff to the stage/worker where host metadata permits.
 

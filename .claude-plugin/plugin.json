@@ -16,10 +16,10 @@
     "verification"
   ],
   "agents": [
-    "./skills/workflow/fable-mode/agents/fable-orchestrator.md",
-    "./skills/workflow/fable-mode/agents/fable-verifier.md",
-    "./skills/workflow/fable-mode/agents/fable-worker-haiku.md",
-    "./skills/workflow/fable-mode/agents/fable-worker-sonnet.md"
+    "./skills/workflow/team-run/agents/coordinator.md",
+    "./skills/workflow/team-run/agents/reviewer.md",
+    "./skills/workflow/team-run/agents/worker-light.md",
+    "./skills/workflow/team-run/agents/worker-standard.md"
   ],
   "skills": [
     "./skills/verification/agent-evaluate",
@@ -34,7 +34,6 @@
     "./skills/git/commit-rewrite",
     "./skills/workflow/environment-sense",
     "./skills/learning/experience-bootstrap",
-    "./skills/workflow/fable-mode",
     "./skills/development/failure-diagnose",
     "./skills/git/git-commit",
     "./skills/workflow/harness-everything",
@@ -51,6 +50,7 @@
     "./skills/design/skill-style-apply",
     "./skills/skill-authoring/skill-write",
     "./skills/development/tdd",
+    "./skills/workflow/team-run",
     "./skills/workflow/team-stage-check",
     "./skills/documentation/ticket-split",
     "./skills/documentation/to-spec",

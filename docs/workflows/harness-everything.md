@@ -47,7 +47,7 @@ graph LR
 
   Router -->|Behavior change| Ch1["Bind TDD to the behavior-change step"]
   Router -->|Verification| Ch2["Bind change-verify to the verification step"]
-  Router -->|Large / Multi-source / Multi-session| Ch3["Fable stages expose bindings only when dependencies pass"]
+  Router -->|Large / Multi-source / Multi-session| Ch3["Team stages expose bindings only when dependencies pass"]
   Router -->|Architecture / Plan review| Ch4["Bind domain skills/references only to their consuming step"]
 
   Ch1 --> Invariants["Invariants: route-before-execution, verify-before-claim, loop-awareness, resolve-active-required-bindings, resolve-selected-workflow"]
@@ -75,7 +75,7 @@ graph TD
   Input2["User: 'Refactor DB architecture across services'"] --> Router2["kernel-router.js executes"]
   Router2 --> Triage3["Triaged as Tier 3: Macro Task"]
   Triage3 --> Iso["Verify linked Git worktree isolation before source mutation"]
-  Iso --> Exec2["fable-mode stage map + per-stage checks + cold verification"]
+  Iso --> Exec2["team-run stage map + per-stage checks + cold verification"]
   Exec2 --> Done2([Staged delivery with per-stage evidence])
 
   Input3["User: 'Just fix this typo'"] --> Router3["kernel-router.js executes"]

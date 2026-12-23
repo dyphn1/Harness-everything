@@ -131,7 +131,7 @@ test('skillDir distinguishes absent from present but invalid entry', () => {
 
 test('real source inventory matches the approved skill family map', () => {
   const expected = {
-    workflow: ['environment-sense', 'team-stage-check', 'fable-mode', 'harness-everything', 'plan-implement', 'cognition-apply', 'multi-agent-workspace', 'todo-track'],
+    workflow: ['environment-sense', 'team-stage-check', 'team-run', 'harness-everything', 'plan-implement', 'cognition-apply', 'multi-agent-workspace', 'todo-track'],
     documentation: ['plan-docs-challenge', 'repo-docs-write', 'to-spec', 'ticket-split'],
     development: ['failure-diagnose', 'idea-explore', 'tdd'],
     design: ['plan-challenge', 'architecture-improve', 'skill-style-apply'],

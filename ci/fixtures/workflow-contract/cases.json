@@ -2786,7 +2786,7 @@
               {
                 "stageId": "implement",
                 "goal": "implement a bounded change",
-                "agent": "fable-worker-sonnet",
+                "agent": "worker-standard",
                 "task": "use declared guidance and verify",
                 "dependsOn": [],
                 "writeSet": [
@@ -2809,7 +2809,7 @@
               {
                 "stageId": "verify",
                 "goal": "verify the implementation",
-                "agent": "fable-verifier",
+                "agent": "reviewer",
                 "task": "independently check the implementation",
                 "dependsOn": [
                   "implement"

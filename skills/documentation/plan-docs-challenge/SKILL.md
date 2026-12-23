@@ -28,7 +28,7 @@ Interview the design tree one question at a time with recommended answers; explo
 3. Stress-test relationships with concrete scenarios; cross-check claims against code.
 4. Update the context glossary inline, never batch; zero implementation details.
 5. Offer an ADR only if hard to reverse + surprising without context + a real trade-off.
-6. Hand off unverified design to `plan-challenge`; for aligned design suggest explicit `/to-spec`; for execution suggest `/ticket-split`, `fable-mode`, or `tdd` as appropriate without auto-invoking explicit-only skills.
+6. Hand off unverified design to `plan-challenge`; for aligned design suggest explicit `/to-spec`; for execution suggest `/ticket-split`, `team-run`, or `tdd` as appropriate without auto-invoking explicit-only skills.
 
 Deep dive: <this-skill-dir>/references/session-playbook.md
 

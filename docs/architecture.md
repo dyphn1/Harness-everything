@@ -55,7 +55,7 @@ flowchart TD
 - selected/deferred execution strategy,
 - required invariants,
 - normalized knowledge signals for planning, not document selection,
-- bindings only for the active step or dependency-ready Fable stage,
+- bindings only for the active step or dependency-ready team stage,
 - the internal routing checkpoint,
 - the semantic workflow contract.
 
@@ -90,10 +90,10 @@ The selected topology is a semantic lifecycle contract, not a persistent executi
 
 On host paths that can persist it, `kernel-router.js` records session-scoped `workflow-run.json` with the selected strategy and lifecycle state. Prompt text is not persisted; only a content hash is retained for correlation.
 
-For selected Fable topologies on Claude:
+For selected team topologies on Claude:
 
-- `workflow-gate.js` observes supported mutation/worktree/Fable state and emits reminders;
-- Fable owns stage contracts, `dependsOn`/`writeSet`, validated execution batches, objective per-stage checks, synthesis, cold verification, and bounded re-plans;
+- `workflow-gate.js` observes supported mutation/worktree/team state and emits reminders;
+- Team owns stage contracts, `dependsOn`/`writeSet`, validated execution batches, objective per-stage checks, synthesis, cold verification, and bounded re-plans;
 - `workflow-stop-gate.js` reports unresolved stage/verification evidence without rejecting Stop;
 - `workflow-disposition.js` records explicit lifecycle/audit decisions and active step/stage binding dispositions; numeric budgets are no longer authoritative control state.
 
@@ -103,7 +103,7 @@ Other topologies use their own applicable mechanisms: MAY-level loop-awareness p
 
 Two kernel mechanisms annotate plans without creating hard workflow enforcement:
 
-- **Ensemble policy (`harness-everything/scripts/ensemble-policy.js`):** optional selection is a **MAY** capability, not a separate topology. It is selected only when uncertainty is high (or stakes are high) **and** the task asks for comparable outputs or preserves explicit disagreement **and** the selected strategy is already `fable-*`. Creative generation, mechanical bulk work, an explicit user prohibition, unavailable subagents, or a blocked base plan force exclusion. Once selected, preserving disagreement, using an independent verifier, and honoring the plan's ensemble invariants are **MUST** obligations. Covered by deterministic mechanism tests; no live-host effectiveness claim follows from the annotation alone.
+- **Ensemble policy (`harness-everything/scripts/ensemble-policy.js`):** optional selection is a **MAY** capability, not a separate topology. It is selected only when uncertainty is high (or stakes are high) **and** the task asks for comparable outputs or preserves explicit disagreement **and** the selected strategy is already `team-*`. Creative generation, mechanical bulk work, an explicit user prohibition, unavailable subagents, or a blocked base plan force exclusion. Once selected, preserving disagreement, using an independent verifier, and honoring the plan's ensemble invariants are **MUST** obligations. Covered by deterministic mechanism tests; no live-host effectiveness claim follows from the annotation alone.
 - **Single-use memory capability (`kernel-router.js#issueMemoryCapability`):** when the selected plan permits memory writes, the router issues one capability token bound to `sessionId`/`workflowId` with a stored SHA-256 hash (`memoryAuthorization`, coordinator-only writer role, `usedAt` tracking). Plans with `memory.write === 'none'` receive no capability. This binds a memory write to the workflow that authorized it; it is not a general credential and proves nothing about a live host honoring the binding.
 
 ### PreToolUse guard trio and denied-mutation probes
@@ -170,13 +170,13 @@ Continue uses native rule files; standalone skill discovery remains separately b
 
 Hermes uses trusted project/global skill surfaces plus advisory context. Trust/loading and lifecycle enforcement remain host-specific.
 
-## Fable Execution Architecture
+## Team Execution Architecture
 
-Fable is the execution owner for selected `fable-*` topologies.
+Team is the execution owner for selected `team-*` topologies.
 
 ```mermaid
 flowchart TD
-    P[Selected Fable plan] --> M[Stage map<br/>dependsOn + writeSet]
+    P[Selected team plan] --> M[Stage map<br/>dependsOn + writeSet]
     M --> B{Validated batch?}
     B -- No --> Block[Blocked / re-plan]
     B -- Yes --> W[Named workers]
