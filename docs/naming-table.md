@@ -20,18 +20,28 @@ V1 and V2 use the same names. This table lists each current name, its replacemen
 |---|---|---|
 | Recognizing the environment at the start | `sense` | environment detection, bootstrap checks |
 | A lesson with the place where it applies | `experience` | error ledger, lesson |
-| A lesson not approved yet | `draft` | local error candidate |
-| Where a lesson applies | `address` | ledger `match` |
-| Result recorded by a tool | `witness` | evidence, verification claim |
+| A lesson not approved yet | `experience-draft` | local error candidate |
+| Where a lesson applies (machine, host or repository) | `address` | ledger `match` |
+| Proof recorded by a tool; a review finding needs one too | `witness` | evidence, verification claim |
 | The whole picture of a task | `board` | workflow plan, packet directory |
 | One piece of work on the board | `card` | packet |
-| Work done by one agent | `solo` | `direct-single`, `iterative-single` |
-| Staged work done by several agents | `board` topology | Fable, `fable-staged`, `fable-parallel` |
+| Work done by one agent | `solo` | single-agent workflows |
+| Work done in stages by several agents | `team` | Fable |
 | Roles | `coordinator`, `advisor`, `tester`, `worker`, `reviewer` | Fable orchestrator, workers and verifier |
 | Capability levels | `deep`, `standard`, `light` | opus, sonnet and haiku profiles |
 | Local model that suggests the next step | `predictor` | System One |
 
-**Status**, tier and workflow keep their names.
+**Status**, tier and workflow keep their names. `board` means only the work board; the way of working is `solo` or `team`.
+
+### Workflow values
+
+| Now | New |
+|---|---|
+| `direct-single` | `solo-direct` |
+| `iterative-single` | `solo-iterate` |
+| `fable-staged` | `team-staged` |
+| `fable-parallel` | `team-parallel` |
+| `fable-multi-agent-workspace` | `team-workspace` |
 
 ## 3. Skills
 
@@ -43,14 +53,14 @@ V1 and V2 use the same names. This table lists each current name, its replacemen
 | `security-review` | *(keep)* | Widely known |
 | `git-commit` | *(keep)* | Already noun-action |
 | `browser-qa` | *(keep)* | Widely known |
-| `fable-mode` | `board-run` | Shares its name with a model |
-| `fable-discipline` | `board-context-check` | Shares its name with a model; never blocks |
+| `fable-mode` | `team-run` | Shares its name with a model |
+| `fable-discipline` | `team-stage-check` | Shares its name with a model; checks each stage and never blocks |
 | `environment-detection` | `environment-sense` | Shared V2 term |
 | `error-ledger-bootstrap` | `experience-bootstrap` | Shared V2 term |
 | `self-evolve` | `experience-review` | Reads like the whole project's theme; the skill is the periodic review |
 | `zoom-out` | `approach-reassess` | Metaphor; does not say what it does |
 | `grill-me` | `plan-challenge` | Metaphor; does not say what it does |
-| `grill-with-docs` | `domain-challenge` | Metaphor; differs from the previous one by checking the domain model |
+| `grill-with-docs` | `plan-docs-challenge` | Metaphor; differs from the previous one by checking and updating the project documents |
 | `ideate` | `idea-explore` | No object |
 | `diagnose` | `failure-diagnose` | No object |
 | `to-spec` | `spec-write` | Starts with a preposition |
@@ -70,15 +80,15 @@ V1 and V2 use the same names. This table lists each current name, its replacemen
 | `skill-creator` | `skill-write` | Too close to `skill-style`; it also audits and refactors |
 | `skill-style` | `skill-style-apply` | No action |
 | `install-cognitive-os` | `cognition-apply` | Installs nothing by default; it applies the policy |
-| `multi-agent-workspace` | `workspace-scaffold` | No action |
+| `multi-agent-workspace` | `agent-workspace-scaffold` | No action |
 
 ### Capability levels and nested references
 
 | Now | New | Reason |
 |---|---|---|
-| `fable-mode/fable-opus` | `deep` | Shares its name with a model |
-| `fable-mode/fable-sonnet` | `standard` | Shares its name with a model |
-| `fable-mode/fable-haiku` | `light` | Shares its name with a model |
+| `fable-mode/fable-opus` | `profile-deep` | Shares its name with a model |
+| `fable-mode/fable-sonnet` | `profile-standard` | Shares its name with a model |
+| `fable-mode/fable-haiku` | `profile-light` | Shares its name with a model |
 | `fable-mode/execution-guardrails` | `command-safety` | Reference text, so a noun |
 
 ### Agents
@@ -98,21 +108,21 @@ Files in `hooks/scripts/`, without `.js`.
 |---|---|---|
 | `action-gate` | *(keep)* | Stops irreversible or sensitive actions |
 | `subagent-scope-guard` | `subagent-scope-check` | Compares a subagent's changes with its scope; advisory |
-| `context-compact` | *(keep)* | Handles context compaction |
-| `boundary-guard` | `context-read-guard` | Blocks oversized reads; "boundary" also means worktree and scope |
+| `context-compact` | `change-size-remind` | Reminds when uncommitted changes grow large; it never compacts anything |
+| `boundary-guard` | `context-read-remind` | Reminds about oversized reads and noisy searches; never blocks |
 | `depth-guard` | `file-overwrite-remind` | Reminds before overwriting a file that was not read |
-| `atomic-commit-check` | `commit-atomic-check` | Counts edits since the last commit |
+| `atomic-commit-check` | `commit-atomic-remind` | Reminds after many edits without a commit |
 | `contract-test` | `stage-contract-check` | Runtime hook, not a test |
-| `ledger-lesson` | `experience-deliver` | Delivers a matching lesson before an action |
+| `ledger-lesson` | `experience-deliver` | Delivers a matching lesson before an action or after a failure |
 | `dispatch-reminder` | `dispatch-remind` | Points a launch at the dispatch command |
 | `observation-hook` | `observation-record` | Records one observation per turn |
 | `state-persist` | `session-state-save` | Saves session state |
 | `stop-gate` | `verification-remind` | Reminds; it is not a hard gate |
 | `workflow-gate` | `workflow-remind` | Reminds; it is not a gate |
-| `workflow-stop-gate` | `workflow-stop-remind` | Reminds at Stop |
+| `workflow-stop-gate` | *(keep)* | Reminds at Stop; on Codex it can hold the turn open once |
 | `workflow-disposition` | `workflow-control` | Command for plan, start, step and escape |
 | `workflow-mutation-denied` | *(remove)* | Does nothing since #190; confirm no host still registers it |
-| `telemetry-adapter` | `telemetry-record` | Records local telemetry |
+| `telemetry-adapter` | `skill-telemetry-record` | Records which skills and hooks ran |
 | `subagent-start` | `codex-subagent-start` | Host adapter without its host in the name |
 | `subagent-stop` | `codex-subagent-stop` | Host adapter without its host in the name |
 | `openai-session-start` | `codex-session-start` | One name per host |
@@ -125,7 +135,7 @@ Files in `hooks/scripts/`, without `.js`.
 | `agy-pre-invocation` | `antigravity-prompt-route` | One name per host |
 | `agy-pre-tool` | `antigravity-tool-guard` | One name per host |
 | `agy-post-tool` | `antigravity-tool-record` | One name per host |
-| `agy-stop` | `antigravity-stop-check` | One name per host |
+| `agy-stop` | `antigravity-stop-gate` | One name per host; it can hold the turn open once |
 
 ## 5. Core scripts
 
@@ -146,7 +156,7 @@ Files in the entry skill's `scripts/` folder, without `.js`.
 | `handoff-file` | `handoff-write` | Writes hand-off files |
 | `report-writer` | `report-write` | Writes worker reports |
 | `verify-gate` | `project-verify` | Runs the project's own checks |
-| `self-heal` | `install-audit` | Audits the installation |
+| `self-heal` | `install-repair` | Audits the installation and repairs it, unless run with `--check` |
 | `runtime-paths` | *(keep)* | Shared module, not a command |
 
 ## 6. Repository scripts
@@ -194,9 +204,9 @@ Files in `scripts/`. All `system-one-*` files follow the `predictor` name; `dens
 | `system-one-cycle.js` | `predictor-cycle-run.js` |  |
 | `system-one-label.js` | `predictor-prompts-label.js` |  |
 | `evaluate-system-one.js` | `predictor-evaluate.js` |  |
-| `system-one-skill-path.js` | `predictor-path-resolve.js` |  |
+| `system-one-skill-path.js` | `skill-path-resolve.js` | Resolves a path inside any skill |
 | `system-one-observations-export.js` | `observation-export.js` |  |
-| `system-one-observations-import-codex-sessions.js` | `observation-codex-import.js` |  |
+| `system-one-observations-import-codex-sessions.js` | `codex-observation-import.js` |  |
 | `system-one-observations-import-store.js` | `observation-store-import.js` |  |
 | `system-one-observations-review.js` | `observation-review.js` |  |
 | `system-one-train.py` | `predictor-train.py` |  |
@@ -209,7 +219,40 @@ Files in `scripts/`. All `system-one-*` files follow the `predictor` name; `dens
 | `system-one-label-laya.py` | `predictor-dense-label.py` | Named after a model |
 | `system-one-perintent-laya.py` | `predictor-dense-intent-score.py` | Named after a model |
 
-## 7. Tests
+## 7. Names inside the code
+
+| Kind | Now | New |
+|---|---|---|
+| Library | `lib/fable-contracts.js` | `lib/team-contracts.js` |
+| Library | `lib/ledger-match.js` | `lib/experience-match.js` |
+| Library | `lib/local-errors.js` | `lib/experience-store.js` |
+| Library | `lib/local-error-source.js` | `lib/experience-draft-source.js` |
+| Library | `lib/agy-adapter-core.js` | `lib/antigravity-adapter-core.js` |
+| Self-evolve script and schema | `lesson-candidate` | `experience-candidate` |
+| Provider script | `providers/check-packet-write-set.js` | `providers/card-write-set-check.js` |
+| Folder | `scripts/system-one/` | `scripts/predictor/` |
+| Folder | `scripts/system-one-cycle/` | `scripts/predictor-cycle/` |
+| Model adapter | `laya_adapter.py`, `cua_adapter.py` | `dense_adapter.py`, `option_adapter.py` |
+| Hook id | `harness:<phase>:<old hook name>` | `harness:<phase>:<new hook name>` |
+| Variable | `HARNESS_SYSTEM_ONE_*` | `HARNESS_PREDICTOR_*` |
+| Command flag | `--packet` | `--card`; the old flag still works |
+| npm command | `system-one:install` | `predictor:install` |
+| npm command | `errors:sync`, `errors:local` | `experience:index`, `experience:draft` |
+| JSON field | `fableProfile`, `fableAlias` | `profile`, `profileAlias` |
+| Profile value | `orchestrator`, `reasoning`, `mechanical` | `deep`, `standard`, `light` |
+| Prohibition value | `fable` | `team` |
+| Reason code | `user-prohibited-fable`, `fable-profile-lookup`, `active-fable-worker-candidate-only` | `user-prohibited-team`, `profile-lookup`, `active-team-worker-candidate-only` |
+| Memory value | `persist-via-self-evolve` | `persist-via-experience-review` |
+| Variable | `FABLE_HOST_ID`, `FABLE_WORKSPACE_ROOT`, `FABLE_AUDIT_FILE` | The matching `HARNESS_*` variable where one exists; otherwise `HARNESS_TEAM_AUDIT_FILE` |
+| Command flag | `--hide-ledger` | `--hide-experiences`; the old flag still works |
+| Workflow plan field | `systemOne` | `predictor` |
+| Text shown to the model | `SYSTEM ONE`, `FABLE …` headings | `PREDICTOR`, `TEAM …` headings |
+
+**Same word, different thing:** `verify-before-claim` is both a skill and a required rule in every workflow plan. Only the skill is renamed. The rule keeps its name, so a plain search and replace would be wrong here.
+
+Folders and state files on a user's machine keep their names. The [rollout plan](naming-rollout-plan.md) explains why.
+
+## 8. Tests
 
 Test files use `<topic>-<component>-<purpose>.test.js`.
 
@@ -223,12 +266,44 @@ Example: `mechanism-2f-stop-gate.test.js` becomes `hooks-verification-remind-beh
 
 The per-file list follows once these rules are approved, because each of the 253 files has to be read to find its purpose.
 
-## 8. Aliases and rollout
+## 9. Aliases and rollout
 
-- Each renamed skill lists its old name in an `alias` field in its metadata. **This field does not exist yet.** The router and the consistency checks must learn to read it before any skill is renamed.
+The design below is a plan. Only the parts marked "exists" are available today.
+
+```mermaid
+flowchart LR
+  M["One rename map<br/>old name → new name"] --> R["Router<br/>finds a skill by alias"]
+  M --> D["harness doctor<br/>reports old names, changes nothing"]
+  M --> S["harness plugin-sync<br/>previews, then updates"]
+  M --> T["Consistency test<br/>rejects names that break the rules"]
+  D -->|"names the fix"| S
+  S -->|"check again"| D
+```
+
+**One map, four readers.** The rename map is a data file. Nothing else repeats the list, so the router, the two commands and the test cannot disagree.
+
+| What depends on an old name | How it stays working | `doctor` reports | `plugin-sync` does |
+|---|---|---|---|
+| Skill names | An `alias` field in the skill's metadata (does not exist yet) | Settings and rules that still use the old name | Nothing; the alias covers it |
+| Hook paths in Claude Code | The plugin ships its own hook list, so an update replaces both together | A path to a file that no longer exists | Updates the plugin (exists) |
+| Hook paths in Codex | Hooks run from a copied runtime for one version, so the old copy keeps working until it is refreshed | A runtime older than the installed plugin | Refreshes the copy (exists); Codex may ask for hook approval again |
+| `HARNESS_SYSTEM_ONE_*` variables | The code reads the new name first, then the old one | Old variables still set, and where | Shows the replacement; edits a settings file only after confirmation and with a backup |
+| Local observations, training data and models | The folder on disk keeps its current name | Data that cannot be found | Nothing; no data is moved |
+
+- `doctor` exists only in the V2 command today and has three checks. V1 needs the same command, using the same checks rather than a second copy.
+- `plugin-sync` already has `--dry-run` and handles Claude Code, Codex and Antigravity. OpenCode and copied installs still need a decision.
 - An alias helps Harness find a skill. It does not make a host accept the old name as a typed command.
-- Installed hook settings contain file paths. An upgrade must rewrite them in the same step, or hooks on existing machines will stop working.
 - Historical records keep the old names: the changelog, benchmark results and closed issues.
-- A consistency test rejects new names that break the rules, so the rules do not depend on memory.
 
-Order: alias support, then skills and agents, then hooks and scripts together with the installer upgrade, then tests.
+**Risks to handle:**
+
+| Risk | Handling |
+|---|---|
+| Hooks, scripts, the installer and tests name skills such as `fable-mode` and `to-spec` directly | One commit renames a thing and everything that refers to it, so no commit leaves a broken reference |
+| The document policy check runs from the base branch and lists its files by path | Rename those files in their own pull request, with owner review |
+| Installed hooks are matched by id, so a changed id leaves the old hook beside the new one; old agent files also stay behind | Remove entries by their old name during the upgrade. Skills that no longer exist are already removed |
+| Saved sessions and observations store values such as `fable-staged` | Write new values, keep reading the old ones |
+| `package.json` exposes `bootstrap.js` as the package entry point | Keep a small file at the old path for one major version |
+| `evals/<skill>/` folders must match skill names, and an alias adds to the 500-token limit | Move both in the same commit and check the token count |
+
+The order, the size of each batch and the checks are in the [rollout plan](naming-rollout-plan.md).
