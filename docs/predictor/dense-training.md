@@ -1,4 +1,4 @@
-# System One Laya weak-intent training contract
+# Predictor dense-scorer training contract
 
 This document defines the training-data semantics used by the #255 weak-intent experiment.
 

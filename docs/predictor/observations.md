@@ -1,4 +1,4 @@
-# System One observations: collecting routing data from real sessions
+# Predictor observations: collecting routing data from real sessions
 
 Status: **accepted**, 2026-09-27. Owner decisions are recorded below.
 Implementation: `hooks/scripts/observation-record.js`,

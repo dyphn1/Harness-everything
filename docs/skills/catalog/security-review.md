@@ -21,7 +21,7 @@ graph TD
   ScanCmd["Run node security-review/scripts/audit-secrets.js"] --> ScanGate["Gate: secret scan via script or grep before concluding"]
   ScanGate --> AlwaysDo["Always Do: parameterize SQL, Zod-validate inputs, httpOnly cookies, secrets to process.env"]
   AlwaysDo --> NeverDo["Never Do: no hardcoded secrets, no password logging, no eval or unescaped innerHTML"]
-  NeverDo --> ReportPath["Report to docs/verification-review/security-audit.md or .github/harness-everything/security-audit.md"]
+  NeverDo --> ReportPath["Report to docs/security-audit.md or .github/harness-everything/security-audit.md"]
 ```
 
 ## 2. Triggering and Routing Path

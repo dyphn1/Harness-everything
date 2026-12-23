@@ -1,4 +1,4 @@
-# System One routing migration
+# Predictor routing migration
 
 Status: experimental engineering; issue [#233](https://github.com/dyphn1/Harness-everything/issues/233).
 The default mode stays `off`. `live` is opt-in for machines with an activated private checkpoint; recorded gate values are baselines and do not block that opt-in.

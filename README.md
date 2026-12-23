@@ -132,7 +132,7 @@ Paired behavioral A/B benchmark results are tracked in **[benchmarks/README.md](
 
 ## Documentation & Contributing
 
-- **Documentation Portal:** [docs/README.md](docs/README.md) — Role- and task-oriented index of architecture, routing, governance, and audit docs.
+- **Documentation Portal:** [docs/README.md](docs/README.md) — Topic map of architecture, routing, governance and host docs.
 - **Public Roadmap:** [ROADMAP.md](ROADMAP.md) — Maturity levels and tracked GitHub issues.
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) | **Releasing:** [RELEASING.md](RELEASING.md)
 - **Security & Privacy:** [SECURITY.md](SECURITY.md) | [PRIVACY.md](PRIVACY.md)

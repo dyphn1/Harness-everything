@@ -1,4 +1,4 @@
-# System One monthly training cycle
+# Predictor monthly training cycle
 
 The owner starts one cycle when ready. The public repository supplies the scripts; prompts, labels, checkpoints, and version packages stay in a private data directory. This runbook has no manual label or spot-check step.
 

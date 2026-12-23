@@ -1,4 +1,4 @@
-# System One training data and weights
+# Predictor training data and weights
 
 This document defines how the `harness-routing-v1` tier checkpoint for
 [System One](routing.md) is trained, calibrated and released

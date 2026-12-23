@@ -48,7 +48,7 @@ flowchart LR
 | `docs/hosts/platform-capabilities.md` | Canonical platform/install/enforcement/evidence matrix. |
 | `docs/engineering/repository-contract.md` | Generated Node/workflow/action/gate contract. Regenerate with `npm run docs:sync`; never hand-edit. |
 | `.nvmrc` | Primary dev/CI Node runtime. `package.json#engines.node` stays the supported minimum. |
-| `docs/`, `references/` | Philosophy, architecture, workflow docs, shared checklists. |
+| `docs/<topic>/`, `references/` | Documents by topic; [docs/README.md](docs/README.md) is the map. Put a new document in its topic folder, never at the `docs/` root. |
 
 ## OpenCode evidence boundary
 

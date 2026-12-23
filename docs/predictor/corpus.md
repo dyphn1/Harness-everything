@@ -1,4 +1,4 @@
-# System One holdout corpus: labeling and review
+# Predictor holdout corpus: labeling and review
 
 This document defines how the reviewed tier holdout for
 [System One](routing.md) is written, labeled, reviewed and

@@ -1,4 +1,4 @@
-# System One suggestion gates
+# Predictor suggestion gates
 
 Status: **proposed, pending owner review**. Once the owner approves it, this
 document is frozen for the next candidate of each stage. Decided in the

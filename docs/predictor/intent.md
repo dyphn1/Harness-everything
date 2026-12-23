@@ -1,4 +1,4 @@
-# System One intent stage: catalog and labeling
+# Predictor intent stage: catalog and labeling
 
 This document defines the second stage of [System One](routing.md#staged-classification):
 the **intent** of a prompt, meaning the kind of work it asks for (issue

@@ -1,4 +1,4 @@
-# System One intent promotion gates (relevance-native)
+# Predictor intent promotion gates (relevance-native)
 
 Status: **superseded** by [suggestion-gates.md](suggestion-gates.md).
 This table remains the contract for the runs made under it (for example

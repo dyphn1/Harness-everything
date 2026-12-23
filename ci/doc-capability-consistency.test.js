@@ -238,11 +238,6 @@ if (/package names, not local file paths/i.test(read('opencode-plugin/README.md'
   fail('opencode-plugin/README.md: incorrect local plugin path exclusion');
 }
 
-requireText('docs/audit.md', [
-  { name: 'historical snapshot boundary', re: /Historical snapshot boundary/i },
-  { name: 'current platform matrix link', re: /platform-capabilities\.md/ },
-]);
-
 requireText('CHANGELOG.md', [
   { name: 'OpenAI/Codex plugin packaging release note', re: /OpenAI\/Codex plugin packaging/i },
   { name: 'platform capability documentation drift gate release note', re: /platform capability documentation consistency|documentation capability drift/i },

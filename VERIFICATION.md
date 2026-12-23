@@ -276,7 +276,7 @@ For a comprehensive audit:
 1. Create a standalone Markdown report under an appropriate `docs/` report/evidence location used by the current repository.
 2. Include the exact revision, platform surface, host/model, commands run, and evidence artifacts.
 3. Separate package, mechanism, live-host, and behavior conclusions.
-4. Treat dated audit scorecards such as [docs/audit.md](docs/audit.md) as historical snapshots; current platform capability claims come from [docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md).
+4. Treat dated audit scorecards as historical snapshots; current platform capability claims come from [docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md).
 
 ## Recommended repository verification set
 
