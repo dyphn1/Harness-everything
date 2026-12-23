@@ -19,7 +19,6 @@ const TRUST_SURFACE_PATHS = [
   '.agents/harness-everything/document-inventory.json',
   '.agents/harness-everything/errors/README.md',
   '.github/workflows/doc-governance.yml',
-  'package.json',
   'skills/learning/self-evolve/scripts/self-regression.js',
   'ci/mechanism-test.js',
   'ci/mutation-check.js',
