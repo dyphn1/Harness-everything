@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { currentName } = require('./stored-names');
 
 const INTENTS = ['explain', 'discuss', 'git', 'fix', 'edit', 'feature', 'refactor', 'review', 'test', 'docs', 'plan', 'investigate'];
 const TIERS = ['tier1', 'tier2', 'tier3'];
@@ -63,7 +64,7 @@ function validLabel(raw) {
   if (!Array.isArray(raw.intents) || raw.intents.length > 6 || !raw.intents.every(i => typeof i === 'string')) return false;
   const known = raw.intents.filter(i => INTENTS.includes(i));
   if (known.length > 3 || new Set(known).size !== known.length) return false;
-  if (!(raw.workflow === null || STRATEGIES.includes(raw.workflow))) return false;
+  if (!(raw.workflow === null || STRATEGIES.includes(currentName('workflows', raw.workflow)))) return false;
   if (!Array.isArray(raw.skills) || raw.skills.length > 12
       || !raw.skills.every(s => typeof s === 'string' && /^[A-Za-z0-9:_.-]{1,80}$/.test(s))) return false;
   return true;
@@ -80,7 +81,7 @@ function parseLabelLine(text) {
   // Unknown intent ids are dropped, not fatal: the rest of the label is still the agent's judgement.
   const unknownIntents = raw.intents.filter(i => !INTENTS.includes(i));
   const label = { v: 1, validity: raw.validity, tier: raw.tier,
-    intents: raw.intents.filter(i => INTENTS.includes(i)), workflow: raw.workflow, skills: raw.skills.map(skillName) };
+    intents: raw.intents.filter(i => INTENTS.includes(i)), workflow: currentName('workflows', raw.workflow), skills: raw.skills.map(skillName) };
   if (unknownIntents.length) label.unknownIntents = unknownIntents;
   return { label, reason: null };
 }
@@ -400,7 +401,7 @@ function routerState(payload) {
     const run = readJson(file, null);
     if (!run) return null;
     const plan = run.workflowPlan && typeof run.workflowPlan === 'object' ? run.workflowPlan : run;
-    return { tier: plan.tier || run.tier || null, strategy: plan.strategy || run.strategy || null,
+    return { tier: plan.tier || run.tier || null, strategy: currentName('workflows', plan.strategy || run.strategy) || null,
       strategySelection: plan.strategySelection || run.strategySelection || null,
       suggestedSkills: Array.isArray(plan.suggestedSkills) ? plan.suggestedSkills.slice(0, 12) : [],
       systemOne: normalizeSystemOne(plan.systemOne) };

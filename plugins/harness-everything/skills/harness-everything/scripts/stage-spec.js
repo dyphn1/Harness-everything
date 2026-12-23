@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { resolveSkillRoot } = require('./lib/skill-root');
+const { currentName } = require('./lib/stored-names');
 
 const REQUIRED_FIELDS = ['goal', 'task', 'passCondition', 'agent', 'checkCommand'];
 const ID_PATTERN = /^[A-Za-z0-9._-]+$/;
@@ -258,7 +259,7 @@ function validateStageSpec(stages, ctx = {}) {
   for (const stageId of ids.keys()) visit(stageId);
   for (const stageId of cycleStages) errors.push({ stageId, field: 'dependsOn', message: `${stageId}: cyclic stage dependency detected` });
 
-  if (plan.strategy === 'fable-parallel' && plan.parallelism?.allowed !== false) {
+  if (currentName('workflows', plan.strategy) === 'fable-parallel' && plan.parallelism?.allowed !== false) {
     const level = new Map();
     function batchLevel(stageId) {
       if (level.has(stageId)) return level.get(stageId);

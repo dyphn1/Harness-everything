@@ -1103,7 +1103,7 @@ function collectLocalStore(options, root) {
     }
     const expectedEntry = path.join(location.root, 'skills', 'learning', 'error-ledger-bootstrap', 'scripts', 'scan.js');
     if (canonical(__filename) !== canonical(expectedEntry)) throw new Error('local error reader unavailable');
-    store = require(path.join(location.root, 'hooks/scripts/lib/local-errors.js'));
+    store = require(path.join(location.root, 'hooks/scripts/lib/experience-store.js'));
   }
   catch (_) {
     const ledger = { status: 'unverified', reason: 'ledger-not-checked' };

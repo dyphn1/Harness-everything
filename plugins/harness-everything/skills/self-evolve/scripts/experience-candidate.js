@@ -326,7 +326,7 @@ function main() {
     else if (args.command === 'evaluate') result = evaluateCandidate(args);
     else if (args.command === 'promote') result = promoteCandidate(args);
     else if (args.command === 'observe') result = observeCandidate(args);
-    else throw new Error('Usage: lesson-candidate.js <list|show|evaluate|promote|observe> --workspace <root> --session-id <id> [--candidate-id <id>] ...');
+    else throw new Error('Usage: experience-candidate.js <list|show|evaluate|promote|observe> --workspace <root> --session-id <id> [--candidate-id <id>] ...');
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     if (result && result.ok === false) process.exitCode = result.exitCode || 1;
   } catch (error) {

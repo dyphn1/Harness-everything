@@ -29,13 +29,14 @@ const {
   getActiveRunContracts,
   getWorkerId,
   stagesForChangedPath,
-} = require('./lib/fable-contracts');
+} = require('./lib/team-contracts');
 const { loadWorkflow, recordBudgetEvent } = require('./lib/workflow-runtime');
+const { isTeamWorkflow } = require('./lib/stored-names');
 
 function accountWorker(payload, event) {
   const context = loadWorkflow(payload);
   const workflow = context.workflow;
-  if (!workflow || workflow.state !== 'running' || !String(workflow.strategy || '').startsWith('fable-')) return;
+  if (!workflow || workflow.state !== 'running' || !isTeamWorkflow(workflow.strategy)) return;
   const workerId = getWorkerId(payload);
   if (!workerId) return;
   const type = event === 'PreToolUse' || event === 'SubagentStart' ? 'worker-acquire' : 'worker-release';

@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { resolveSkillRoot } = require('./lib/skill-root');
+const { readVariable } = require('./lib/stored-names');
 const {
   buildRouterContract,
   writeRouterContract,
@@ -484,7 +485,7 @@ function run(userPrompt, context, options = {}) {
     : !isTrivialDocsEdit && hasMultipleTasks && hasMultipleSentences ? 'tier2' : null;
   const routeInput = { prompt: userPrompt, tier: recommendedTier, floor: structuralFloor,
     explicit: profileLookup || Boolean(detectExplicitStrategy(userPrompt)) };
-  const liveMode = process.env.HARNESS_SYSTEM_ONE_MODE === 'live';
+  const liveMode = readVariable('HARNESS_PREDICTOR_MODE') === 'live';
   const semantic = liveMode ? routeLive(routeInput, options.systemOneResult)
     : selectTier(routeInput, process.env, options.systemOneScorer || undefined);
   if (semantic.diagnostic) console.log(`\n=> SYSTEM ONE: ${JSON.stringify(semantic.diagnostic)}`);
@@ -658,11 +659,11 @@ function run(userPrompt, context, options = {}) {
 // Entry point: pre-score System One asynchronously so routing never needs the sync worker bridge.
 async function main(prompt, context) {
   let systemOneScorer = null;
-  if (['shadow', 'prefer'].includes(process.env.HARNESS_SYSTEM_ONE_MODE)) {
+  if (['shadow', 'prefer'].includes(readVariable('HARNESS_PREDICTOR_MODE'))) {
     try { systemOneScorer = await require('./system-one/router').prescoreTier(prompt); } catch (_) { /* the sync path still scores */ }
   }
   let systemOneResult = null;
-  if (process.env.HARNESS_SYSTEM_ONE_MODE === 'live') {
+  if (readVariable('HARNESS_PREDICTOR_MODE') === 'live') {
     try { systemOneResult = await require('./system-one/router').prescoreLive(prompt); } catch (_) { /* lexical route remains available */ }
   }
   run(prompt, context, { systemOneScorer, systemOneResult });

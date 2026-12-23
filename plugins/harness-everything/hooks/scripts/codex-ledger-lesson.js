@@ -4,17 +4,17 @@
 const path = require('node:path');
 const { getWorkspaceRoot, getSessionDir, getSessionId, resolveWorkspaceIdentity } = require('./lib/harness-state');
 const { readCodexToolOutcome } = require('./lib/codex-tool-outcome');
-const { matchLedgerLessons, peekRepoMatches, releaseLedgerMatch } = require('./lib/ledger-match');
+const { matchLedgerLessons, peekRepoMatches, releaseLedgerMatch } = require('./lib/experience-match');
 
 let localErrorSource;
 try {
-  localErrorSource = require('./lib/local-error-source');
+  localErrorSource = require('./lib/experience-draft-source');
 } catch (_) {
   // Missing provisional source leaves the host hook fail-open.
 }
 let localErrors;
 try {
-  localErrors = require('./lib/local-errors');
+  localErrors = require('./lib/experience-store');
 } catch (_) {
   // Missing local error store leaves capture fail-open and silent.
 }

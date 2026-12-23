@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { fileURLToPath } = require('url');
-const { atomicWriteJson, readJson } = require('./fable-contracts');
+const { atomicWriteJson, readJson } = require('./team-contracts');
 const { loadWorkflow, OPEN_STATES } = require('./workflow-runtime');
 const { classifyShell, isVerificationShell, workspaceFingerprint } = require('./workflow-isolation');
 

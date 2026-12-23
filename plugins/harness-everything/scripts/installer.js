@@ -180,8 +180,10 @@ async function main() {
       if (requestedSkills.length > 0) {
         const availableSkills = skills.getAvailableSkills(harnessSourceDir);
         for (const skillName of requestedSkills) {
-          if (availableSkills.includes(skillName)) {
-            chosenSkills.push(skillName);
+          const id = skills.currentSkillId(harnessSourceDir, skillName);
+          if (id && availableSkills.includes(id)) {
+            if (id !== skillName) console.log(`Skill "${skillName}" is now "${id}".`);
+            if (!chosenSkills.includes(id)) chosenSkills.push(id);
           } else {
             console.error(`⚠️ Skill "${skillName}" not found. Skipping.`);
           }

@@ -138,7 +138,7 @@ def infer(request, manifest):
 
 
 def validate_shared_manifest(manifest):
-    node = os.environ.get('HARNESS_SYSTEM_ONE_NODE') or shutil.which('node')
+    node = os.environ.get('HARNESS_PREDICTOR_NODE') or os.environ.get('HARNESS_SYSTEM_ONE_NODE') or shutil.which('node')
     if not node:
         raise ValueError('active-manifest')
     validator = Path(__file__).with_name('manifest.js')

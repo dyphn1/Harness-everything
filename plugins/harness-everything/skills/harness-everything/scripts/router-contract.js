@@ -4,9 +4,10 @@
 // topology selector stable in router-contract-core.js, then add lifecycle
 // invariants that are orthogonal to strategy selection.
 const core = require('./router-contract-core');
+const { isTeamWorkflow } = require('./lib/stored-names');
 
 function isMajorWorkflow(plan) {
-  return Boolean(plan && (plan.tier === 'tier3' || String(plan.strategy || '').startsWith('fable-')));
+  return Boolean(plan && (plan.tier === 'tier3' || isTeamWorkflow(plan.strategy)));
 }
 
 function augmentWorkflowPlan(plan) {
