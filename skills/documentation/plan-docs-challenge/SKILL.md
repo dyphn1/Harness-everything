@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: grill-with-docs
   author: Miya Daniel
-  version: 1.8.0
+  version: 1.21.2
 ---
 
 # Plan Docs Challenge (Domain Modeling & Architectural Alignment)
