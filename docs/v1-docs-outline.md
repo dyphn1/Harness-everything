@@ -78,7 +78,7 @@ flowchart TD
 | `error-learning/` | Cost-based error ledger, startup + action-time recall, periodic reflection | Partial | No general-session startup delivery; only 2/51 records have `match` rules |
 | `system-one/` | Low-cost local predictor for next best step, skill, and cost | Partial | Runtime outputs `validity` / `intent` / `tier` only; no next-step or cost output |
 | `multi-agent/` | Lower-cost delegation, one-shot workers, five-item dispatch packets | Partial | Packets lack the whole picture and the "why"; the work board that supplies them is not part of V1 yet |
-| `doc-governance/` | Keep every wording change necessary and acceptable in scope | Partial | Strict review still covers non-explanatory files such as `package.json` ([#381](https://github.com/dyphn1/Harness-everything/issues/381)) |
+| `doc-governance/` | Keep every wording change necessary and acceptable in scope | Partial | Strict review still covers non-explanatory files such as test runners (`package.json` left it in rename batch 0) ([#381](https://github.com/dyphn1/Harness-everything/issues/381)) |
 | `hosts/` | Different paths to the same purpose on each host | Partial | Uneven live-host evidence; Codex plugin hooks wait on upstream ([#122](https://github.com/dyphn1/Harness-everything/issues/122)) |
 | `evaluation/` | Monthly real-work self-comparison and auxiliary paired experiments | Partial | No monthly self-comparison runbook; paired benchmarks currently framed as primary |
 | `observability/` | Cost per completed phase task, cross-model balance, skill process data | Partial | No completed-phase metric; `token-monitor` adoption conflicts with shipped `codeburn` |
@@ -338,7 +338,7 @@ Root-level repository convention files remain at the root: [README.md](../README
 **Working rules:**
 - Prefer diagrams paired with short lists over plain prose; in the owner's practice, this has helped every model used.
 - Delete outdated documents, because Git keeps them. Archive a document only when both old and new versions must stay meaningful.
-- Decided, not implemented yet: `package.json` leaves the strict review tier. The guard code and policy JSON stay in it, because no other check would notice a mistake in the rules themselves.
+- `package.json` is outside the strict review tier. The guard code and policy JSON stay in it, because no other check would notice a mistake in the rules themselves.
 
 **Repository facts:**
 - Existing docs: [document-lifecycle.md](document-lifecycle.md), [governed-index.md](governed-index.md), [doc-evidence-boundary.md](doc-evidence-boundary.md), [doc-evidence-baseline-binding.md](doc-evidence-baseline-binding.md), and eight ADRs under `docs/adr/` (`DOCS-001` through `DOCS-008`, paths unchanged).

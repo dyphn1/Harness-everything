@@ -1668,7 +1668,6 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
     '.agents/harness-everything/document-inventory.json',
     '.agents/harness-everything/errors/README.md',
     '.github/workflows/doc-governance.yml',
-    'package.json',
     'skills/learning/self-evolve/scripts/self-regression.js',
     'ci/mechanism-test.js',
     'ci/mutation-check.js',
@@ -1682,6 +1681,7 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
   const membershipPrefixPaths = ['docs/policy/existing.md', 'docs/prd/future.md'];
   const fixtureSupportPaths = [
     '.github/workflows/ci.yml',
+    'package.json',
     'benchmarks/issue290-pilot/README.md',
     '.agents/harness-everything/errors/E-0001-fixture.md',
     ...membershipPrefixPaths
@@ -1865,6 +1865,13 @@ checkCase('2ax. frozen Git-object guard with bootstrap and tamper controls', () 
   const governanceWorkflowChange = runFrozenGuard(fixture, fixture.base, governanceWorkflowCandidate);
   assert.strictEqual(governanceWorkflowChange.status, 2, 'the standalone guard workflow remains review-required');
   assert.strictEqual(governanceWorkflowChange.report.verdict, 'REVIEW_REQUIRED');
+
+  resetFixture(fixture);
+  fs.appendFileSync(path.join(fixture.root, 'package.json'), '\npackage update\n');
+  const packageCandidate = commitFixture(fixture.root, 'change package.json only');
+  const packageOnly = runFrozenGuard(fixture, fixture.base, packageCandidate);
+  assert.strictEqual(packageOnly.status, 0, 'package.json changes do not require U5');
+  assert.strictEqual(packageOnly.report.verdict, 'PASS');
 
   resetFixture(fixture);
   for (const relativePath of ['benchmarks/issue290-pilot/README.md', '.agents/harness-everything/errors/E-0001-fixture.md']) {
