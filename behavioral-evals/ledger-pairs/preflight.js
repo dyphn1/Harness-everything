@@ -47,7 +47,7 @@ async function runPreflight({ out }) {
   });
   const baselineCarrier = runCarrier(baseline.repo, 'ledger-pairs-preflight-baseline');
   const treatmentCarrier = runCarrier(fixture.repo, 'ledger-pairs-preflight-treatment');
-  const matcher = require(path.join(REPO, 'hooks/scripts/lib/ledger-match.js'));
+  const matcher = require(path.join(REPO, 'hooks/scripts/lib/experience-match.js'));
   const trigger = {
     phase: 'action', tool: 'shell', command: 'git commit -m "fix: uppercase subject control"', outcome: { failed: 'unknown' },
   };

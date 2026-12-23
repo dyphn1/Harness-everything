@@ -17,7 +17,7 @@ const E3_FILE = fs.readdirSync(LEDGER_DIR).find(file => /^E-0003-[a-z0-9-]+\.md$
 const E3_TEXT = fs.readFileSync(path.join(LEDGER_DIR, E3_FILE), 'utf8');
 
 const localErrors = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'local-errors.js'));
-const { matchLedgerLessons } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'ledger-match.js'));
+const { matchLedgerLessons } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'experience-match.js'));
 
 let failures = 0;
 const sandboxes = [];

@@ -146,7 +146,7 @@ function writeRuntime(root, { kind, routerText = 'router-ok', routerSource, omit
     `require('node:fs').writeFileSync(process.env.STOP_GATE_MARKER, 'loaded'); module.exports = { decide() {} };\n`);
   writeText(path.join(hooks, 'lib', 'observations.js'),
     `module.exports = { enabled: () => false, handle() {} };\n`);
-  writeText(path.join(hooks, 'lib', 'ledger-match.js'),
+  writeText(path.join(hooks, 'lib', 'experience-match.js'),
     `module.exports = { matchLedgerLessons() { return null; }, releaseLedgerMatch() { return false; } };\n`);
   writeText(path.join(hooks, 'lib', 'harness-state.js'),
     `module.exports = { resolveWorkspaceIdentity() { return null; }, getSessionDir() { return ''; } };\n`);

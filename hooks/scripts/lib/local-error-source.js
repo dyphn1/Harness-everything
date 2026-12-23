@@ -1,5 +1,5 @@
 'use strict';
-// Provisional local lesson source reader (#496 C2) for hooks/scripts/lib/ledger-match.js.
+// Provisional local lesson source reader (#496 C2) for hooks/scripts/lib/experience-match.js.
 // Reads workspace-scoped provisional lessons from local-errors.js on each lookup,
 // projecting only the bounded matcher fields and failing open on any store error.
 
@@ -50,7 +50,7 @@ function projectProvisionalRecord(record, maxTextChars) {
   return candidate;
 }
 
-// Mirror ledger-match.js validProvisionalCandidate shape when checking byte budget
+// Mirror experience-match.js validProvisionalCandidate shape when checking byte budget
 // so readProvisional's serialized byte check cannot fail on accepted candidates.
 function matcherSerializedBytes(candidates) {
   const transformed = candidates.map(candidate => ({

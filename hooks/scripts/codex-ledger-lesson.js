@@ -4,7 +4,7 @@
 const path = require('node:path');
 const { getWorkspaceRoot, getSessionDir, getSessionId, resolveWorkspaceIdentity } = require('./lib/harness-state');
 const { readCodexToolOutcome } = require('./lib/codex-tool-outcome');
-const { matchLedgerLessons, peekRepoMatches, releaseLedgerMatch } = require('./lib/ledger-match');
+const { matchLedgerLessons, peekRepoMatches, releaseLedgerMatch } = require('./lib/experience-match');
 
 let localErrorSource;
 try {

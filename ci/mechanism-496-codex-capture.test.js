@@ -394,7 +394,7 @@ test('Matrix 4b: missing local-error-source and local-errors modules leave injec
   const minimalDir = path.join(ctx.caseDir, 'minimal-plugin');
   for (const [src, dest] of [
     ['hooks/scripts/codex-ledger-lesson.js', 'hooks/scripts/codex-ledger-lesson.js'],
-    ['hooks/scripts/lib/ledger-match.js', 'hooks/scripts/lib/ledger-match.js'],
+    ['hooks/scripts/lib/experience-match.js', 'hooks/scripts/lib/experience-match.js'],
     ['hooks/scripts/lib/codex-tool-outcome.js', 'hooks/scripts/lib/codex-tool-outcome.js'],
     ['hooks/scripts/lib/harness-state.js', 'hooks/scripts/lib/harness-state.js'],
     ['scripts/lib/workspace.js', 'hooks/scripts/lib/workspace.js']

@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const observations = require('./observations');
 const { resolveWorkspaceIdentity } = require('./harness-state');
-const { validateMatch } = require('./ledger-match');
+const { validateMatch } = require('./experience-match');
 
 const SCHEMA_VERSION = 1;
 const INDEX_FILE = 'errors-index.json';

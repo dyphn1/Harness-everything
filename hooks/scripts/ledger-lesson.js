@@ -9,7 +9,7 @@ let state;
 let matcher;
 try {
   state = require('./lib/harness-state');
-  matcher = require('./lib/ledger-match');
+  matcher = require('./lib/experience-match');
 } catch (_) {
   // Missing runtime pieces leave the host hook fail-open and silent.
 }
