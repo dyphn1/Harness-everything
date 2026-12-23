@@ -28,7 +28,7 @@ const GENERATED_SAMPLES = [
   'skills/to-spec/SKILL.md',
   'skills/to-spec/scripts/stage-spec.js',
   'hooks/session-start.js',
-  'hooks/scripts/stop-gate.js',
+  'hooks/scripts/verification-remind.js',
   'scripts/lib/skills.js',
   'contract-integrity/scripts/audit.js',
   'rules/AGENTS.md',

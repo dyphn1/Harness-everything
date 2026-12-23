@@ -54,7 +54,7 @@ const isolated = prepareRun({
     inputs: [], expectedOutputs: [], checkCommand: 'node --test isolated.test.js', passCondition: 'exit 0',
   }],
 });
-const hook = path.join(ROOT, 'hooks', 'scripts', 'contract-test.js');
+const hook = path.join(ROOT, 'hooks', 'scripts', 'stage-contract-check.js');
 const result = spawnSync(process.execPath, [hook], {
   cwd: workspace,
   input: JSON.stringify({

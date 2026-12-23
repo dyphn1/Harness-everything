@@ -141,7 +141,7 @@ try {
   expectAllow(repo, session, 'the new episode is still bounded to one continuation');
 
   // A real tracked-content edit made by a shell reopens one continuation even
-  // though state-persist also changes lastEditAt for the unrecognized command.
+  // though session-state-save also changes lastEditAt for the unrecognized command.
   fs.writeFileSync(tracked, 'shell changed tracked bytes\n');
   runUnknownCommand(repo, session);
   assert.strictEqual(stop(repo, session).decision, 'continue', 'new tracked bytes rearm one continuation');

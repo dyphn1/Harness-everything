@@ -69,7 +69,7 @@ function setVersion(packageRoot, version) {
 function previousRelease(destination) {
   copyTree(TRACKED, destination);
   setVersion(destination, '0.0.1-previous');
-  fs.appendFileSync(path.join(destination, 'hooks', 'scripts', 'stop-gate.js'), '\n// previous release\n');
+  fs.appendFileSync(path.join(destination, 'hooks', 'scripts', 'verification-remind.js'), '\n// previous release\n');
   fs.writeFileSync(path.join(destination, 'hooks', 'scripts', 'retired-previous.js'), 'module.exports = 0;\n');
   return destination;
 }
@@ -256,8 +256,8 @@ try {
 
   check('incomplete packages are refused by every installing consumer', () => {
     const broken = copyTree(staged, path.join(work, 'broken'));
-    fs.rmSync(path.join(broken, 'hooks', 'scripts', 'stop-gate.js'));
-    const missing = /Incomplete host package.*missing hook script hooks\/scripts\/stop-gate\.js/;
+    fs.rmSync(path.join(broken, 'hooks', 'scripts', 'verification-remind.js'));
+    const missing = /Incomplete host package.*missing hook script hooks\/scripts\/verification-remind\.js/;
 
     assert.throws(() => assertCompleteHostPackage(broken), missing);
 

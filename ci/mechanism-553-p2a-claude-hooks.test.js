@@ -32,24 +32,24 @@ const check = (condition, id, detail) => helper.check(id, condition, detail);
 
 // ---- Positive controls (must pass on the unchanged base) -------------------
 
-check(groups('PostToolUse').some(group => group.id === 'harness:post:state-persist'),
+check(groups('PostToolUse').some(group => group.id === 'harness:post:session-state-save'),
   'p2a.claude.control.posttooluse-general-reachable',
-  'general PostToolUse state-persist is absent from hooks/hooks.json');
+  'general PostToolUse session-state-save is absent from hooks/hooks.json');
 check(groups('PostToolUseFailure').length > 0,
   'p2a.claude.control.posttoolusefailure-reachable',
   'PostToolUseFailure has no registrations');
-check(groups('Stop').some(group => group.id === 'harness:stop:stop-gate') &&
+check(groups('Stop').some(group => group.id === 'harness:stop:verification-remind') &&
       groups('Stop').some(group => group.id === 'harness:stop:workflow-completion-gate'),
   'p2a.claude.control.stop-reachable',
-  'Stop lost the stop-gate or workflow-completion-gate registration');
+  'Stop lost the verification-remind or workflow-completion-gate registration');
 check(groups('PostToolUse').some(group => group.matcher === 'Task' &&
-      commands(group).some(command => /subagent-scope-guard\.js/.test(command))),
+      commands(group).some(command => /subagent-scope-check\.js/.test(command))),
   'p2a.claude.control.task-post-general-preserved',
-  'general Task post subagent-scope-guard was removed with the pilot capture');
+  'general Task post subagent-scope-check was removed with the pilot capture');
 
 // Positive control that reaches the real hook CLI: a general PostToolUse Bash
 // still persists handoff state. Path-specific sentinel lives in the failure set.
-helper.runHook('state-persist.js', {
+helper.runHook('session-state-save.js', {
   session_id: helper.SESSION_ID,
   hook_event_name: 'PostToolUse',
   tool_name: 'Bash',
@@ -57,7 +57,7 @@ helper.runHook('state-persist.js', {
 }, { HARNESS_DOC_RECONCILIATION_PILOT: '0' });
 check(helper.stateExists('handoff-state.json'),
   'p2a.claude.control.state-persist-reaches-code',
-  'the general state-persist hook did not write handoff-state.json');
+  'the general session-state-save hook did not write handoff-state.json');
 
 // Codex native subagent adapters live in the packaged manifest. P2a must not
 // edit that file (coordinator owns the mirror), so they must remain reachable.
@@ -82,14 +82,14 @@ check(!Object.prototype.hasOwnProperty.call(hooks, 'SubagentStart') &&
   'p2a.claude.subagent-events.absent',
   'Claude manifest still declares SubagentStart/SubagentStop capture events');
 check(!groups('PreToolUse').some(group =>
-      commands(group).some(command => /state-persist\.js/.test(command))),
-  'p2a.claude.pre.state-persist.absent',
-  'PreToolUse still routes to state-persist.js (pilot launch capture)');
+      commands(group).some(command => /session-state-save\.js/.test(command))),
+  'p2a.claude.pre.session-state-save.absent',
+  'PreToolUse still routes to session-state-save.js (pilot launch capture)');
 check(!groups('PostToolUse').some(group =>
-      commands(group).some(command => /state-persist\.js/.test(command)) &&
+      commands(group).some(command => /session-state-save\.js/.test(command)) &&
       /(?:^|\|)(Task|Agent)(?:\||$)/.test(group.matcher || '')),
-  'p2a.claude.post-task.state-persist.absent',
-  'PostToolUse still routes Task/Agent to state-persist.js (pilot result capture)');
+  'p2a.claude.post-task.session-state-save.absent',
+  'PostToolUse still routes Task/Agent to session-state-save.js (pilot result capture)');
 check(!Object.values(hooks).flat().some(group =>
       /Pilot-only doc-reconciliation/.test((group && group.description) || '')),
   'p2a.claude.pilot-descriptions.absent',

@@ -269,7 +269,7 @@ test('Fable stage-binding disposition persists selected artifact identity', () =
   process.env.HARNESS_STATE_HOME = stateHome;
   const sessionId = 'fable-590-identity';
   const workflowId = 'workflow-fable-590';
-  const controller = path.resolve(__dirname, '../hooks/scripts/workflow-disposition.js');
+  const controller = path.resolve(__dirname, '../hooks/scripts/workflow-control.js');
   try {
     select(root, 'source', () => {
       const run = prepareRun({

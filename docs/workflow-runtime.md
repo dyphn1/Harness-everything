@@ -82,7 +82,7 @@ Direct edits can still update `lastMutationAt`. Shell outcomes can update handof
 
 ## Completion
 
-`workflow-stop-gate.js` and `stop-gate.js` are reminder surfaces. When verification or team stage evidence is incomplete they report the missing evidence and return success to the host.
+`workflow-stop-gate.js` and `verification-remind.js` are reminder surfaces. When verification or team stage evidence is incomplete they report the missing evidence and return success to the host.
 
 A workflow may retain `blocked` as a descriptive status recorded by the controller or legacy state, but workflow hooks do not use that value as a persistent execution lock.
 

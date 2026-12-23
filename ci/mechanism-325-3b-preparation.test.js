@@ -27,7 +27,7 @@ const ALLOWED_OPERATORS = new Set(['equals', 'notEquals', 'includes', 'absent'])
 const REQUIRED_CASE_FIELDS = ['id', 'family', 'description', 'topology', 'requirements', 'input', 'actions', 'expectations'];
 const SHARED_FILES = [
   ['hooks/scripts/lib/workflow-obligations.js', 'plugins/harness-everything/hooks/scripts/lib/workflow-obligations.js'],
-  ['hooks/scripts/workflow-disposition.js', 'plugins/harness-everything/hooks/scripts/workflow-disposition.js'],
+  ['hooks/scripts/workflow-control.js', 'plugins/harness-everything/hooks/scripts/workflow-control.js'],
   ['hooks/scripts/workflow-stop-gate.js', 'plugins/harness-everything/hooks/scripts/workflow-stop-gate.js'],
 ];
 

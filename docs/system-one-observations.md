@@ -1,7 +1,7 @@
 # System One observations: collecting routing data from real sessions
 
 Status: **accepted**, 2026-09-27. Owner decisions are recorded below.
-Implementation: `hooks/scripts/observation-hook.js`,
+Implementation: `hooks/scripts/observation-record.js`,
 `hooks/scripts/lib/observations.js`, `scripts/system-one-observations-export.js`, `scripts/system-one-observations-import-codex-sessions.js`,
 `scripts/system-one-observations-import-store.js` and
 `scripts/system-one-observations-review.js`; tests in
@@ -46,7 +46,7 @@ A turn runs from `UserPromptSubmit` to `Stop`. Its record:
 | `router` | kernel-router output | lexical tier, strategy, normalized knowledge signals, active step/stage bindings; System One shadow scores when present |
 | `router.systemOne` | `workflow-run.json` → `workflowPlan.systemOne` | bounded version, hash, mode, scores and decision; unknown keys are dropped, scores are clamped to 0..1, and malformed or missing input is stored as `null`. Scores remain in the private store only. |
 | `behavior` | `PostToolUse`, `PostToolUseFailure` | counts and categories, never arguments: files written, distinct repositories written, files created, commands by class (git, gh, test, build, package, shell), skills loaded or read, subagents started. Failed attempts are counted separately (`toolFailures`, `failedWrites`, `failedSkillLoads`) and never count as a write or a load. `null` means the capture source did not observe tool events; it is not a zero count. |
-| `workflow` | `workflow-run.json` / `workflow-disposition` | selected and confirmed strategy |
+| `workflow` | `workflow-run.json` / `workflow-control` | selected and confirmed strategy |
 | `selfReport` | label line in the final message | see below; `null` if missing or invalid |
 | `derived` | exporter | labels computed from the fields above |
 

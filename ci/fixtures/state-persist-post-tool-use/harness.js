@@ -1,6 +1,6 @@
 'use strict';
 
-// Test-only harness for the general state-persist PostToolUse compatibility
+// Test-only harness for the general session-state-save PostToolUse compatibility
 // controls. Copies the capture fixture's two-leg loader/driver contract so the
 // moved controls keep the same input, same assertion and both real hook legs
 // (canonical hooks/scripts + packaged plugins/harness-everything copy).
@@ -147,16 +147,16 @@ function driveStatePersist(leg, baseName, overrides = {}, options = {}) {
   };
   let result;
   try {
-    result = spawnSync('node', [path.join(leg.hooksScripts, 'state-persist.js')], {
+    result = spawnSync('node', [path.join(leg.hooksScripts, 'session-state-save.js')], {
       input: JSON.stringify(driven),
       encoding: 'utf8',
       env,
       timeout: 30000,
     });
   } catch (error) {
-    throw new InfraError(`state-persist subprocess could not be started: ${error.message}`);
+    throw new InfraError(`session-state-save subprocess could not be started: ${error.message}`);
   }
-  if (result.error) throw new InfraError(`state-persist subprocess error: ${String(result.error.message || result.error)}`);
+  if (result.error) throw new InfraError(`session-state-save subprocess error: ${String(result.error.message || result.error)}`);
   const out = {
     code: result.status,
     stdout: result.stdout || '',

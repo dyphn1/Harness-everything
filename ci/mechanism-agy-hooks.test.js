@@ -1057,10 +1057,10 @@ try {
       assert.ok(!stateAfterLoop.lastEditAt, 'PostToolUse on symlink loop in B must fail closed and NOT advance lastEditAt');
     }
 
-    // Empty path in state-persist.js --agy must fail closed and NOT advance lastEditAt
+    // Empty path in session-state-save.js --agy must fail closed and NOT advance lastEditAt
     const emptyStateEnv = { ...process.env, HARNESS_STATE_HOME: tempStateHome };
     delete emptyStateEnv.HARNESS_REQUIRE_VERIFICATION;
-    const emptyStateRun = spawnSync(process.execPath, [path.join(SCRIPTS_DIR, 'state-persist.js'), '--agy'], {
+    const emptyStateRun = spawnSync(process.execPath, [path.join(SCRIPTS_DIR, 'session-state-save.js'), '--agy'], {
       input: JSON.stringify({
         hook_event_name: 'PostToolUse',
         session_id: convIsolated,
@@ -1074,9 +1074,9 @@ try {
       env: emptyStateEnv,
       timeout: 20000
     });
-    assert.strictEqual(emptyStateRun.status, 0, 'state-persist.js --agy must exit 0 on empty path');
+    assert.strictEqual(emptyStateRun.status, 0, 'session-state-save.js --agy must exit 0 on empty path');
     const stateAfterEmpty = JSON.parse(fs.readFileSync(handoffIsolated, 'utf8'));
-    assert.ok(!stateAfterEmpty.lastEditAt, 'state-persist.js --agy must fail closed on empty path and NOT advance lastEditAt');
+    assert.ok(!stateAfterEmpty.lastEditAt, 'session-state-save.js --agy must fail closed on empty path and NOT advance lastEditAt');
 
     // Relative path resolved against cwd (A -> ../multi-ws-b/rel.js) -> PreToolUse allows & PostToolUse advances lastEditAt
     const relTarget = path.join('..', 'multi-ws-b', 'rel.js');

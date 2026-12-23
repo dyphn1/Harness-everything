@@ -45,7 +45,7 @@ Adapt these questions to the task; they are not a required step order or a fixed
 
 ## Example: one narrow behavior change (illustrative)
 
-For issue #664, the acceptance was that each workflow-disposition subcommand's `--help`/`-h` exits successfully, prints its required flags and a valid example, and does not change session state; invalid invocations remain nonzero. The required `tdd` binding stays in place. A full scored report is **N/A** because the bounded CLI contract is covered by the same-case RED → GREEN check, the complete required-flag matrix, and named regression suites. The N/A does not waive any of those checks or change acceptance.
+For issue #664, the acceptance was that each workflow-control subcommand's `--help`/`-h` exits successfully, prints its required flags and a valid example, and does not change session state; invalid invocations remain nonzero. The required `tdd` binding stays in place. A full scored report is **N/A** because the bounded CLI contract is covered by the same-case RED → GREEN check, the complete required-flag matrix, and named regression suites. The N/A does not waive any of those checks or change acceptance.
 
 The coordinator-verified packet records the RED at base `7a9004dd`: `node ci/mechanism-2as-workflow-disposition-help.test.js` failed with `AssertionError: plan --help exits successfully: [Workflow Disposition] unknown or incomplete argument: --help`. The same test passed at fix `79ef649d`; `ci/router-workflow-plan.test.js` and `ci/mechanism-2an-workflow-obligations.test.js` passed as regressions. This is a focused signal for the initial missing-help behavior, not proof of every possible help contract.
 

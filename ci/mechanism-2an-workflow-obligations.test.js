@@ -13,10 +13,10 @@ process.env.HARNESS_WORKSPACE_ROOT = ROOT;
 
 const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
 const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
-const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
+const controller = path.join(ROOT, 'hooks/scripts/workflow-control.js');
 const stopGate = path.join(ROOT, 'hooks/scripts/workflow-stop-gate.js');
-const workflowGate = path.join(ROOT, 'hooks/scripts/workflow-gate.js');
-const statePersist = path.join(ROOT, 'hooks/scripts/state-persist.js');
+const workflowGate = path.join(ROOT, 'hooks/scripts/workflow-remind.js');
+const statePersist = path.join(ROOT, 'hooks/scripts/session-state-save.js');
 
 let failed = 0;
 function check(condition, message) {

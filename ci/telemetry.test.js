@@ -51,19 +51,19 @@ async function main() {
       tool_input: { name: 'tdd', hidden: secret },
     };
 
-    const pre = run('hooks/scripts/telemetry-adapter.js', { ...base, hook_event_name: 'PreToolUse' }, workspace, {
+    const pre = run('hooks/scripts/skill-telemetry-record.js', { ...base, hook_event_name: 'PreToolUse' }, workspace, {
       HARNESS_STATE_HOME: stateHome,
     });
     check(pre.status === 0, 'Claude-compatible skill pre hook is fail-open', pre.stderr);
 
-    const post = run('hooks/scripts/telemetry-adapter.js', {
+    const post = run('hooks/scripts/skill-telemetry-record.js', {
       ...base,
       hook_event_name: 'PostToolUse',
       tool_response: { exitCode: 0, stdout: secret },
     }, workspace, { HARNESS_STATE_HOME: stateHome });
     check(post.status === 0, 'Claude-compatible skill post hook is fail-open', post.stderr);
 
-    const tool = run('hooks/scripts/state-persist.js', {
+    const tool = run('hooks/scripts/session-state-save.js', {
       session_id: session,
       cwd: workspace,
       hook_event_name: 'PostToolUse',
@@ -72,9 +72,9 @@ async function main() {
       tool_input: { command: `echo ${secret}` },
       tool_response: { exitCode: 0, duration_ms: 12.5, stdout: secret },
     }, workspace, { HARNESS_STATE_HOME: stateHome });
-    check(tool.status === 0, 'existing state-persist hook remains successful with telemetry observer', tool.stderr);
+    check(tool.status === 0, 'existing session-state-save hook remains successful with telemetry observer', tool.stderr);
 
-    const stop = run('hooks/scripts/telemetry-adapter.js', {
+    const stop = run('hooks/scripts/skill-telemetry-record.js', {
       session_id: session,
       cwd: workspace,
       hook_event_name: 'Stop',
@@ -194,13 +194,13 @@ async function main() {
     const pluginHooks = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/harness-everything/hooks/hooks.json'), 'utf8'));
     check(sourceHooks.hooks.PreToolUse.some(group => group.matcher === 'Skill' && group.id === 'harness:pre:skill-telemetry'), 'Claude manifest wires narrow Skill pre telemetry hook');
     check(sourceHooks.hooks.Stop.some(group => group.id === 'harness:stop:skill-telemetry'), 'Claude manifest closes active windows at Stop');
-    check(pluginHooks.hooks.PreToolUse.some(group => group.matcher === 'Skill' && group.hooks.some(h => /telemetry-adapter/.test(h.command))), 'OpenAI package contains mechanism-level Skill telemetry adapter');
+    check(pluginHooks.hooks.PreToolUse.some(group => group.matcher === 'Skill' && group.hooks.some(h => /skill-telemetry-record/.test(h.command))), 'OpenAI package contains mechanism-level Skill telemetry adapter');
     check(!pluginHooks.hooks.PostToolUseFailure, 'Codex package does not invent unsupported PostToolUseFailure telemetry');
 
     for (const [canonical, mirror] of [
       ['hooks/scripts/lib/telemetry.js', 'plugins/harness-everything/hooks/scripts/lib/telemetry.js'],
-      ['hooks/scripts/telemetry-adapter.js', 'plugins/harness-everything/hooks/scripts/telemetry-adapter.js'],
-      ['hooks/scripts/state-persist.js', 'plugins/harness-everything/hooks/scripts/state-persist.js'],
+      ['hooks/scripts/skill-telemetry-record.js', 'plugins/harness-everything/hooks/scripts/skill-telemetry-record.js'],
+      ['hooks/scripts/session-state-save.js', 'plugins/harness-everything/hooks/scripts/session-state-save.js'],
     ]) {
       check(fs.readFileSync(path.join(ROOT, canonical), 'utf8') === fs.readFileSync(path.join(ROOT, mirror), 'utf8'), `plugin mirror matches canonical: ${canonical}`);
     }

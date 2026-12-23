@@ -20,9 +20,9 @@ assert.strictEqual(packagedGuide, guide, 'OpenAI package includes the canonical 
 assert.ok(activeStart >= 0 && recoveryStart > activeStart, 'active workflow and blocked recovery are explicit sections');
 assert.ok(legacyStart > recoveryStart, 'legacy instructions are isolated after current recovery guidance');
 assert.match(active, /workflow-stages\.json/);
-assert.match(active, /workflow-disposition\.js.*start/s);
+assert.match(active, /workflow-control\.js.*start/s);
 assert.match(active, /stage-binding.*--session-id.*--stage-id.*--binding-id.*--disposition.*--evidence/s);
-assert.match(active, /contract-test\.js/);
+assert.match(active, /stage-contract-check\.js/);
 assert.match(active, /worker identity/i);
 assert.match(active, /exit code/i);
 assert.match(active, /semantic MUSTs/i);
@@ -34,9 +34,9 @@ assert.match(contract, /stage results need observed worker identities and numeri
 
 const recovery = guide.slice(recoveryStart, legacyStart);
 assert.match(recovery, /workflow already running; record a blocker before replanning/);
-assert.match(recovery, /workflow-disposition\.js.*block/s);
+assert.match(recovery, /workflow-control\.js.*block/s);
 assert.match(recovery, /workflow-stages\.json/);
-assert.match(recovery, /workflow-disposition\.js.*start/s);
+assert.match(recovery, /workflow-control\.js.*start/s);
 assert.match(recovery, /retaining|preserving/i);
 assert.match(recovery, /plan.*blocked|blocked.*plan/s);
 

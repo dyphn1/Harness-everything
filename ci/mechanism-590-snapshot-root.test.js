@@ -21,7 +21,7 @@ const designFile = path.join(workspace, 'design.md');
 fs.writeFileSync(designFile, '# Fixture design\n');
 
 const kernel = path.join(ROOT, 'skills/workflow/harness-everything/scripts/kernel-router.js');
-const controller = path.join(ROOT, 'hooks/scripts/workflow-disposition.js');
+const controller = path.join(ROOT, 'hooks/scripts/workflow-control.js');
 const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
 const env = { ...process.env, HARNESS_STATE_HOME: stateHome };
 let failed = 0;

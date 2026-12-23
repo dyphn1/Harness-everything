@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-const { run } = require('./subagent-scope-guard');
+const { run } = require('./subagent-scope-check');
 
 // Codex accepts warnings through systemMessage on SubagentStop. Keep the
 // audit advisory and leave stdout empty when there is nothing to reconcile.

@@ -104,7 +104,7 @@ assert.strictEqual(sessionOutput.hookSpecificOutput.hookEventName, 'SessionStart
 assert.match(sessionOutput.hookSpecificOutput.additionalContext, /Route before execution/);
 assert.match(sessionOutput.hookSpecificOutput.additionalContext, /Verify before claim/);
 
-const persist = runHook('hooks/scripts/state-persist.js', {
+const persist = runHook('hooks/scripts/session-state-save.js', {
   hook_event_name: 'PostToolUse',
   session_id: 'openai-runtime-test',
   cwd: fixture,
@@ -129,7 +129,7 @@ function findFile(root, filename) {
 }
 
 const handoff = findFile(stateHome, 'handoff-state.json');
-assert.ok(handoff, 'SessionStart/state-persist should create a handoff state file');
+assert.ok(handoff, 'SessionStart/session-state-save should create a handoff state file');
 assert.ok(JSON.parse(fs.readFileSync(handoff, 'utf8')).lastEditAt, 'apply_patch must count as an edit');
 
 const sessionDir = path.dirname(handoff);

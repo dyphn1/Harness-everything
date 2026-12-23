@@ -246,7 +246,7 @@ const checkRun = prepareRun({
     inputs: [], expectedOutputs: ['evidence'], checkCommand: 'node --test phase3.test.js', passCondition: 'exit 0',
   }],
 });
-const contractHook = path.join(ROOT, 'hooks', 'scripts', 'contract-test.js');
+const contractHook = path.join(ROOT, 'hooks', 'scripts', 'stage-contract-check.js');
 const checkPayload = {
   hook_event_name: 'PostToolUse',
   tool_name: 'Bash',
@@ -263,7 +263,7 @@ const checkResult = spawnSync(process.execPath, [contractHook], {
 });
 check(checkResult.status === 0, `exact correlated stage check passes (${checkResult.stderr.trim() || 'no stderr'})`);
 const resolvedContract = JSON.parse(fs.readFileSync(path.join(checkRun.runRoot, 'contracts', 'verify.json'), 'utf8'));
-check(resolvedContract.status === 'pass', 'contract-test resolves exactly one run-scoped stage contract');
+check(resolvedContract.status === 'pass', 'stage-contract-check resolves exactly one run-scoped stage contract');
 check(resolvedContract.verificationEvidence === 'evidence/verify.json', 'stage contract links run-scoped verification evidence');
 const evidence = JSON.parse(fs.readFileSync(path.join(checkRun.runRoot, 'evidence', 'verify.json'), 'utf8'));
 check(evidence.planId === checkRun.planId && evidence.runId === checkRun.runId && evidence.stageId === 'verify', 'verification evidence correlates plan/run/stage');
@@ -319,7 +319,7 @@ prepareRun({
   sessionId: 'scope-session',
   stages: [{ stageId: 'edit-auth', goal: 'edit auth', agent: 'worker', task: 'edit auth', dependsOn: [], writeSet: ['src/auth'], inputs: [], expectedOutputs: [] }],
 });
-const scopeHook = path.join(ROOT, 'hooks', 'scripts', 'subagent-scope-guard.js');
+const scopeHook = path.join(ROOT, 'hooks', 'scripts', 'subagent-scope-check.js');
 function runScope(event) {
   return spawnSync(process.execPath, [scopeHook], {
     cwd: gitWorkspace,

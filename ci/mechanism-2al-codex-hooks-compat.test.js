@@ -333,7 +333,7 @@ try {
   assert.deepStrictEqual(migrated.hooks.Stop[0], otherEvent);
   const promptCommands = migrated.hooks.UserPromptSubmit.slice(1).flatMap(group => group.hooks);
   assert.deepStrictEqual(promptCommands.map(hook => path.posix.basename(hook.command).replace(/"$/, '')),
-    ['codex-user-prompt.js', 'observation-hook.js']);
+    ['codex-user-prompt.js', 'observation-record.js']);
   assert.strictEqual(fs.readFileSync(legacyConfigFile, 'utf8'), configBefore);
   const migratedStatus = compat.status({ codexHome: legacyHome });
   assert.strictEqual(migratedStatus.healthy, true);

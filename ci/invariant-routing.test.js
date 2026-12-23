@@ -145,7 +145,7 @@ check(/MUST.*git diff --cached/i.test(commitSkill)&&/SHOULD.*split/i.test(commit
 check(read('plugins/harness-everything/skills/git-commit/SKILL.md')===commitSkill,'git-commit skill mirror matches');
 
 const hooks=JSON.parse(read('hooks/hooks.json'));
-check((hooks.hooks.PreToolUse||[]).some(e=>e.id==='harness:pre:workflow-gate'),'Claude packages workflow reminder hook');
+check((hooks.hooks.PreToolUse||[]).some(e=>e.id==='harness:pre:workflow-remind'),'Claude packages workflow reminder hook');
 check((hooks.hooks.PreToolUse||[]).some(e=>e.id==='harness:pre:action-gate'),'Claude preserves action permission gate');
 
 console.log('\n'+(failed===0?'PASS':'FAIL')+': semantic contract-strength routing contract ('+failed+' failures)');

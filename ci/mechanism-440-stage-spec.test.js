@@ -263,7 +263,7 @@ check('workflow start proceeds with unavailable goal and reports it', () => {
     writeJson(path.join(sessionDir, 'workflow-stages.json'), [{
       stageId: 'stage-1', task: 'make the change', agent: 'worker', dependsOn: [], writeSet: [], passCondition: 'done',
     }]);
-    const controller = path.join(ROOT, 'hooks', 'scripts', 'workflow-disposition.js');
+    const controller = path.join(ROOT, 'hooks', 'scripts', 'workflow-control.js');
     const result = spawnSync(process.execPath, [controller, 'start', '--session-id', sessionId], {
       cwd: workspace, encoding: 'utf8', timeout: 20000,
       env: { ...process.env, HARNESS_STATE_HOME: stateHome, HARNESS_WORKSPACE_ROOT: workspace },

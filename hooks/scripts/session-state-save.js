@@ -54,7 +54,7 @@ function isSuccessfulMetadataStep(command, cwd) {
     ((token[0] === '"' && token[token.length - 1] === '"') || (token[0] === "'" && token[token.length - 1] === "'"))
     ? token.slice(1, -1) : token || '';
   const { script, session, step, disposition, reason, evidence } = match.groups;
-  return path.resolve(cwd, unquote(script)) === path.join(__dirname, 'workflow-disposition.js')
+  return path.resolve(cwd, unquote(script)) === path.join(__dirname, 'workflow-control.js')
     && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(unquote(session))
     && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(unquote(step))
     && Boolean(unquote(evidence).trim())

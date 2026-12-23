@@ -64,7 +64,7 @@ try {
     }));
     function read(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
     function post(response) {
-      for (const script of ['state-persist.js', 'contract-test.js']) {
+      for (const script of ['session-state-save.js', 'stage-contract-check.js']) {
         hook('PostToolUse', script, { ...shell, tool_response: response });
       }
     }
@@ -99,7 +99,7 @@ try {
     assert.equal(read(contract).status, 'pass');
 
     const priorEdit = read(handoff).lastEditAt;
-    const edits = hook('PostToolUse', 'state-persist.js', {
+    const edits = hook('PostToolUse', 'session-state-save.js', {
       tool_name: 'Bash', tool_input: { command: 'echo changed > generated.txt' },
       tool_response: 'opaque',
     });

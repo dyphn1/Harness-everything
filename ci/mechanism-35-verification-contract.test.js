@@ -364,8 +364,8 @@ try {
   const stateHome = path.join(temp, 'state-home');
   const session = 'verify-contract-hook';
   const stateEnv = { HARNESS_STATE_HOME: stateHome, CLAUDE: '1' };
-  const statePersist = path.join(ROOT, 'hooks', 'scripts', 'state-persist.js');
-  const stopGate = path.join(ROOT, 'hooks', 'scripts', 'stop-gate.js');
+  const statePersist = path.join(ROOT, 'hooks', 'scripts', 'session-state-save.js');
+  const stopGate = path.join(ROOT, 'hooks', 'scripts', 'verification-remind.js');
   const invokeHook = (script, payload) => spawnSync(process.execPath, [script], {
     cwd: classifyRepo,
     input: JSON.stringify(payload),
@@ -543,7 +543,7 @@ try {
   const wrappedCommand = `cd "${physicalRepo}" && npm test`;
   for (const scripts of [
     { label: 'canonical', persist: statePersist, stop: stopGate },
-    { label: 'packaged', persist: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'state-persist.js'), stop: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'stop-gate.js') },
+    { label: 'packaged', persist: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'session-state-save.js'), stop: path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'verification-remind.js') },
   ]) {
     for (let round = 0; round < 2; round++) {
       const wrapSession = `verify-wrapper-${scripts.label}-${round}`;
@@ -655,8 +655,8 @@ function retainedHandoffFile(testCase) { return path.join(retainedSessionDir(tes
 function retainedReadJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
 
 function retainedController(testCase, args) {
-  const result = retainedRun(testCase, path.join(testCase.leg.hooks, 'workflow-disposition.js'), args);
-  retainedExpectZero(result, `workflow-disposition ${args[0]}`);
+  const result = retainedRun(testCase, path.join(testCase.leg.hooks, 'workflow-control.js'), args);
+  retainedExpectZero(result, `workflow-control ${args[0]}`);
   return result;
 }
 
@@ -707,7 +707,7 @@ function retainedVerifyPayload(testCase, failed = false) {
 function retainedMarkWorkspaceEdit(testCase) {
   const file = path.join(testCase.workspace, 'README.md');
   fs.appendFileSync(file, 'edited after baseline\n', 'utf8');
-  retainedExpectZero(retainedHook(testCase, 'state-persist.js', {
+  retainedExpectZero(retainedHook(testCase, 'session-state-save.js', {
     session_id: testCase.sessionId, cwd: testCase.workspace,
     hook_event_name: 'PostToolUse', tool_name: 'Edit',
     tool_input: { file_path: file }, tool_response: { stdout: '' },
@@ -718,7 +718,7 @@ function retainedExternalRuntimeEdit(testCase) {
   const runtimeFile = path.join(temp, `runtime-${testCase.sessionId}.js`);
   fs.writeFileSync(runtimeFile, 'module.exports = 1;\n', 'utf8');
   fs.writeFileSync(runtimeFile, 'module.exports = 2;\n', 'utf8');
-  retainedExpectZero(retainedHook(testCase, 'state-persist.js', {
+  retainedExpectZero(retainedHook(testCase, 'session-state-save.js', {
     session_id: testCase.sessionId, cwd: testCase.workspace,
     hook_event_name: 'PostToolUse', tool_name: 'Edit',
     tool_input: { file_path: runtimeFile }, tool_response: { stdout: '' },
@@ -756,7 +756,7 @@ function retainedDigestControl() {
 function runRetainedCaptureOnlyControl(leg) {
   const testCase = retainedCase(leg, 'capture-only');
   retainedRouteAndPlan(testCase);
-  retainedExpectZero(retainedHook(testCase, 'state-persist.js', retainedVerifyPayload(testCase)), 'seed existing handoff state');
+  retainedExpectZero(retainedHook(testCase, 'session-state-save.js', retainedVerifyPayload(testCase)), 'seed existing handoff state');
   const before = retainedSnapshot(retainedSessionDir(testCase));
   const events = [
     { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' } },
@@ -768,7 +768,7 @@ function runRetainedCaptureOnlyControl(leg) {
     { hook_event_name: 'SubagentStop', tool_name: 'Agent' },
   ];
   for (const [index, event] of events.entries()) {
-    retainedExpectZero(retainedHook(testCase, 'state-persist.js', {
+    retainedExpectZero(retainedHook(testCase, 'session-state-save.js', {
       ...event, session_id: testCase.sessionId, cwd: testCase.workspace, tool_use_id: `capture-${index + 1}`,
     }), `capture-only event ${index + 1}`);
   }
@@ -782,9 +782,9 @@ function runRetainedGenericVerificationControl(leg) {
   retainedRouteAndPlan(testCase);
   retainedStart(testCase);
   retainedMarkWorkspaceEdit(testCase);
-  retainedExpectZero(retainedHook(testCase, 'state-persist.js', retainedVerifyPayload(testCase, true)), 'failed generic verification event');
+  retainedExpectZero(retainedHook(testCase, 'session-state-save.js', retainedVerifyPayload(testCase, true)), 'failed generic verification event');
   assert.ok(!retainedReadJson(retainedHandoffFile(testCase)).lastVerifyAt, 'failed check must not set lastVerifyAt');
-  retainedExpectZero(retainedHook(testCase, 'state-persist.js', retainedVerifyPayload(testCase)), 'successful generic verification event');
+  retainedExpectZero(retainedHook(testCase, 'session-state-save.js', retainedVerifyPayload(testCase)), 'successful generic verification event');
   const verified = retainedReadJson(retainedHandoffFile(testCase));
   assert.ok(Number.isFinite(verified.lastVerifyAt), JSON.stringify(verified));
   assert.strictEqual(verified.lastVerifyExitCode, null);
@@ -797,7 +797,7 @@ function runRetainedGenericVerificationControl(leg) {
   assert.strictEqual(afterRuntimeChange.lastVerifyAt, verified.lastVerifyAt);
   assert.strictEqual(afterRuntimeChange.lastVerifyExitCode, verified.lastVerifyExitCode);
   console.log(`PASS S7-I1@${leg.id}: runtime-file edit preserves generic verification state`);
-  const genericStop = retainedHook(testCase, 'stop-gate.js', {
+  const genericStop = retainedHook(testCase, 'verification-remind.js', {
     session_id: testCase.sessionId, cwd: testCase.workspace, hook_event_name: 'Stop',
   });
   assert.strictEqual(genericStop.status, 0);
@@ -811,7 +811,7 @@ function runRetainedWorkflowPendingControl(leg) {
   retainedRouteAndPlan(testCase);
   retainedStart(testCase);
   retainedMarkWorkspaceEdit(testCase);
-  retainedExpectZero(retainedHook(testCase, 'state-persist.js', retainedVerifyPayload(testCase)), 'successful generic verification event');
+  retainedExpectZero(retainedHook(testCase, 'session-state-save.js', retainedVerifyPayload(testCase)), 'successful generic verification event');
   retainedExternalRuntimeEdit(testCase);
   const beforeHandoff = fs.readFileSync(retainedHandoffFile(testCase), 'utf8');
   const workflowStop = retainedHook(testCase, 'workflow-stop-gate.js', {
@@ -821,7 +821,7 @@ function runRetainedWorkflowPendingControl(leg) {
   const workflow = retainedReadJson(retainedWorkflowFile(testCase));
   assert.ok(workflow.state === 'running' && (workflow.unresolved || []).includes('step:req-verify:pending'), JSON.stringify(workflow));
   assert.match(String(workflowStop.stderr || ''), /step:req-verify:pending/i, String(workflowStop.stderr));
-  const genericStop = retainedHook(testCase, 'stop-gate.js', {
+  const genericStop = retainedHook(testCase, 'verification-remind.js', {
     session_id: testCase.sessionId, cwd: testCase.workspace, hook_event_name: 'Stop',
   });
   assert.strictEqual(genericStop.status, 0);

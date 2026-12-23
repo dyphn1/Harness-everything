@@ -29,12 +29,12 @@ function fixture(layout, session) {
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, stop_hook_active: true }, ['--codex']), {});
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, turn_id: 'different-turn' }, ['--codex']), {});
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, stop_hook_active: undefined }, ['--codex']), {});
-  hook(layout, 'state-persist.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
+  hook(layout, 'session-state-save.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
   assert.equal(hook(layout, 'workflow-stop-gate.js', stop, ['--codex']).decision, 'block', 'passing a check alone cannot establish a requested edit');
   fs.writeFileSync(path.join(repo, session + '-edit.js'), 'module.exports = 1;\n');
-  hook(layout, 'state-persist.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
+  hook(layout, 'session-state-save.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', stop, ['--codex']), {}, 'observed edit and verification permit completion');
-  hook(layout, 'state-persist.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 1 } }, ['--codex']);
+  hook(layout, 'session-state-save.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 1 } }, ['--codex']);
   assert.equal(hook(layout, 'workflow-stop-gate.js', stop, ['--codex']).decision, 'block', 'failed verification must not complete');
   // The CLI may expose structured completion only in its host transcript.
   const traceId = { ...id, session_id: session + '-transcript' };

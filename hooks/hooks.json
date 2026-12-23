@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-hook.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
           }
         ],
         "description": "Record a local, content-private System One turn observation (docs/system-one-observations.md); fail-open and silent",
@@ -41,11 +41,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/workflow-gate.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/workflow-remind.js\""
           }
         ],
         "description": "Emit advisory workflow/worktree reminders before mutation",
-        "id": "harness:pre:workflow-gate"
+        "id": "harness:pre:workflow-remind"
       },
       {
         "matcher": "Bash|PowerShell|mcp__.*",
@@ -63,51 +63,51 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/boundary-guard.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/context-read-remind.js\""
           }
         ],
         "description": "Warn about expensive broad searches and large file reads",
-        "id": "harness:pre:boundary-guard"
+        "id": "harness:pre:context-read-remind"
       },
       {
         "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/depth-guard.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/file-overwrite-remind.js\""
           }
         ],
         "description": "Remind to inspect existing files before editing",
-        "id": "harness:pre:depth-guard"
+        "id": "harness:pre:file-overwrite-remind"
       },
       {
         "matcher": "Edit|Write|Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/context-compact.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/change-size-remind.js\""
           }
         ],
         "description": "Strategic context compaction enforcement",
-        "id": "harness:pre:context-compact"
+        "id": "harness:pre:change-size-remind"
       },
       {
         "matcher": "Task",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-guard.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-check.js\""
           }
         ],
         "description": "Snapshot repo state before a subagent burst starts",
-        "id": "harness:pre:subagent-scope-guard"
+        "id": "harness:pre:subagent-scope-check"
       },
       {
         "matcher": "Skill",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/telemetry-adapter.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/skill-telemetry-record.js\""
           }
         ],
         "description": "Record privacy-safe Harness skill load start telemetry",
@@ -118,22 +118,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/ledger-lesson.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js\""
           }
         ],
         "description": "Inject a matched workspace ledger lesson as fail-open Bash or PowerShell context",
-        "id": "harness:pre:ledger-lesson"
+        "id": "harness:pre:experience-deliver"
       },
       {
         "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch-reminder.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch-remind.js\""
           }
         ],
         "description": "Advise the dispatch CLI and reference before a raw one-shot runner launch; advisory context only, fail-open",
-        "id": "harness:pre:dispatch-reminder"
+        "id": "harness:pre:dispatch-remind"
       }
     ],
     "Stop": [
@@ -161,17 +161,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/stop-gate.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/verification-remind.js\""
           }
         ],
         "description": "Remind when edits have no observed successful verification",
-        "id": "harness:stop:stop-gate"
+        "id": "harness:stop:verification-remind"
       },
       {
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/telemetry-adapter.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/skill-telemetry-record.js\""
           }
         ],
         "description": "Close Harness skill active-window telemetry at the turn boundary",
@@ -181,7 +181,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-hook.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
           }
         ],
         "description": "Record a local, content-private System One turn observation (docs/system-one-observations.md); fail-open and silent",
@@ -205,51 +205,51 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/state-persist.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/session-state-save.js\""
           }
         ],
         "description": "Persist tool outcome, observed workspace mutation, and verification milestones",
-        "id": "harness:post:state-persist"
+        "id": "harness:post:session-state-save"
       },
       {
         "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/atomic-commit-check.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/commit-atomic-remind.js\""
           }
         ],
         "description": "Atomic commit enforcement",
-        "id": "harness:post:atomic-commit-check"
+        "id": "harness:post:commit-atomic-remind"
       },
       {
         "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/contract-test.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/stage-contract-check.js\""
           }
         ],
         "description": "Contract testing between sub-agents",
-        "id": "harness:post:contract-test"
+        "id": "harness:post:stage-contract-check"
       },
       {
         "matcher": "Task",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-guard.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-check.js\""
           }
         ],
         "description": "Diff the whole repo after a subagent burst finishes - catches scope creep past what the task briefed",
-        "id": "harness:post:subagent-scope-guard"
+        "id": "harness:post:subagent-scope-check"
       },
       {
         "matcher": "Skill",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/telemetry-adapter.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/skill-telemetry-record.js\""
           }
         ],
         "description": "Record privacy-safe Harness skill load completion telemetry",
@@ -259,7 +259,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-hook.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
           }
         ],
         "description": "Record a local, content-private System One turn observation (docs/system-one-observations.md); fail-open and silent",
@@ -283,18 +283,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/state-persist.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/session-state-save.js\""
           }
         ],
         "description": "Persist failed shell outcome and any workspace mutation that occurred before failure",
-        "id": "harness:post-failure:state-persist"
+        "id": "harness:post-failure:session-state-save"
       },
       {
         "matcher": "Skill",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/telemetry-adapter.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/skill-telemetry-record.js\""
           }
         ],
         "description": "Record failed Harness skill loading without prompt/tool arguments",
@@ -304,7 +304,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-hook.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
           }
         ],
         "description": "Record a local, content-private System One turn observation (docs/system-one-observations.md); fail-open and silent",
@@ -315,11 +315,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/ledger-lesson.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js\""
           }
         ],
         "description": "Inject a matched workspace ledger lesson after a failed Bash or PowerShell tool",
-        "id": "harness:post-failure:ledger-lesson"
+        "id": "harness:post-failure:experience-deliver"
       }
     ]
   }

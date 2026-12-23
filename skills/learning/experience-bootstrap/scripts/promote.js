@@ -731,7 +731,7 @@ function promote(context) {
     id: path.basename(destination.file).slice(0, 6),
     file: path.posix.join(ERRORS.split(path.sep).join('/'), destination.file),
     indexUpdated,
-    // Promoted records carry no `match`, so ledger-lesson cannot inject them until one is added (#690).
+    // Promoted records carry no `match`, so experience-deliver cannot inject them until one is added (#690).
     match: null
   };
 }

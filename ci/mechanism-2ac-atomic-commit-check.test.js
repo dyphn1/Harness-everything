@@ -8,8 +8,8 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const canonical = path.join(ROOT, 'hooks', 'scripts', 'atomic-commit-check.js');
-const plugin = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'atomic-commit-check.js');
+const canonical = path.join(ROOT, 'hooks', 'scripts', 'commit-atomic-remind.js');
+const plugin = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'commit-atomic-remind.js');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-atomic-commit-'));
 const repo = path.join(temp, 'repo');
 const outside = path.join(temp, 'outside');

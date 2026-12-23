@@ -196,7 +196,7 @@ try {
       toolCall: { name: 'run_command', args: { CommandLine: 'npm test', Cwd: ws } },
       toolResponse: 'Command exited with code 0.'
     });
-    assert.ok(mappedStr, 'string toolResponse must map to a state-persist payload');
+    assert.ok(mappedStr, 'string toolResponse must map to a session-state-save payload');
     assert.strictEqual(mappedStr.tool_response.stdout, 'Command exited with code 0.', 'string toolResponse must be preserved as stdout');
     assert.strictEqual(mappedStr.exitCode, undefined, 'string toolResponse must not be trusted as exitCode');
   }
@@ -334,7 +334,7 @@ try {
         ...extra
       };
       const mapped = mapAgyPayloadToStatePersist(checkPayload);
-      assert.ok(mapped !== null, `row 2.${idx}: generic queued/background metadata must not bypass state-persist`);
+      assert.ok(mapped !== null, `row 2.${idx}: generic queued/background metadata must not bypass session-state-save`);
 
       runPackagedPostTool(checkPayload);
       const afterVerify = readHandoff(ws, conv);
@@ -365,7 +365,7 @@ try {
         ...extra
       };
       const mapped = mapAgyPayloadToStatePersist(writePayload);
-      assert.ok(mapped !== null, `row 3.${idx}: write_file with generic metadata must not bypass state-persist`);
+      assert.ok(mapped !== null, `row 3.${idx}: write_file with generic metadata must not bypass session-state-save`);
 
       runPackagedPostTool(writePayload);
       const afterWrite = readHandoff(ws, conv);
@@ -404,7 +404,7 @@ try {
         ...caseDef.extra
       };
       const mapped = mapAgyPayloadToStatePersist(textPayload);
-      assert.ok(mapped !== null, `row 4.${idx}: text-only lookalike must not bypass state-persist`);
+      assert.ok(mapped !== null, `row 4.${idx}: text-only lookalike must not bypass session-state-save`);
       assert.strictEqual(mapped.exitCode, undefined, `row 4.${idx}: text-only lookalike must not synthesize exitCode`);
 
       runPackagedPostTool(textPayload);

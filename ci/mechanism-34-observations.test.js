@@ -11,7 +11,7 @@ const { spawnSync, execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const lib = require(path.join(ROOT, 'hooks/scripts/lib/observations.js'));
-const HOOK = path.join(ROOT, 'hooks/scripts/observation-hook.js');
+const HOOK = path.join(ROOT, 'hooks/scripts/observation-record.js');
 const EXPORTER = path.join(ROOT, 'scripts/system-one-observations-export.js');
 const REVIEW = path.join(ROOT, 'scripts/system-one-observations-review.js');
 const { getWorkspaceKey } = require(path.join(ROOT, 'scripts/lib/workspace.js'));
@@ -739,7 +739,7 @@ test('hooks are registered for both hosts and the contract asks for the label li
     const hooks = JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8')).hooks;
     for (const event of events) {
       const commands = (hooks[event] || []).flatMap(entry => entry.hooks.map(h => h.command));
-      assert(commands.some(c => c.includes('observation-hook.js')), `${file} ${event}`);
+      assert(commands.some(c => c.includes('observation-record.js')), `${file} ${event}`);
     }
   }
   const router = spawnSync('node', [ROUTER, 'refactor the logger module across the repo'], { encoding: 'utf8' });

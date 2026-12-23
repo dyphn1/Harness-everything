@@ -48,7 +48,7 @@ expected output, `dependsOn`, and `writeSet` per
 Declare stage-specific `requiredBindings` and `optionalBindings` in the same
 contract. The consumer/start/check output exposes paths only for dependency-ready
 stages; never preload bindings from future stages. Resolve active bindings with
-`workflow-disposition.js stage-binding` and evidence before passing the stage.
+`workflow-control.js stage-binding` and evidence before passing the stage.
 If its objective check passes while bindings remain unresolved, the contract
 records `binding-unresolved`; resolve the bindings and rerun that exact check.
 
@@ -62,7 +62,7 @@ The stage map remains a living orchestration document only inside those
 constraints. When new information invalidates it, re-plan and create revised
 stage contracts before dispatching new work. `workflowPlan.limits.maxReplans`
 is advisory orchestration guidance, not a machine-enforced counter. Re-enter
-through `workflow-disposition.js start`; after repeated replans, consider a
+through `workflow-control.js start`; after repeated replans, consider a
 approach-reassess/reflection and keep the reason explicit, but do not block execution
 solely because an advisory count was reached. Scope rule: deliver the task as
 specified; new scope discovered mid-run is surfaced as a recommendation at
@@ -101,7 +101,7 @@ on its output. If a fix at stage N invalidates a prior stage's output, re-run
 that stage's check before continuing.
 
 The run-scoped contract already exists before execution. When its exact
-`checkCommand` runs, `contract-test.js` correlates it to one
+`checkCommand` runs, `stage-contract-check.js` correlates it to one
 `planId/runId/stageId`, updates that contract, and writes
 `evidence/<stageId>.json`. A `pass` requires both an objective check and
 resolved declared bindings. If the command is ambiguous across runs, none of

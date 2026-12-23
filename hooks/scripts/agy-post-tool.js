@@ -162,7 +162,7 @@ async function main() {
 
   try {
     const mapped = mapAgyPayloadToStatePersist(payload);
-    const statePersistScript = path.join(__dirname, 'state-persist.js');
+    const statePersistScript = path.join(__dirname, 'session-state-save.js');
     spawnSync(process.execPath, [statePersistScript, '--agy'], {
       input: JSON.stringify(mapped),
       encoding: 'utf8',

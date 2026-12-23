@@ -101,7 +101,7 @@ function dispositionText(command) {
 function commandUsage(command) {
   const help = COMMAND_HELP[command];
   const lines = [
-    `Usage: workflow-disposition.js ${help.usage}`,
+    `Usage: workflow-control.js ${help.usage}`,
     `Required flags: ${help.required}`,
     'Optional flag: --session-id <id> (defaults to the current Harness session)',
   ];
@@ -117,20 +117,20 @@ function commandUsage(command) {
   if (command === 'escape') {
     lines.push(`Allowed --reason-code: ${[...workflowObligations().ALLOWED_ESCAPE_REASONS].join('|')}`);
   }
-  lines.push(`Example: workflow-disposition.js ${help.example}`);
+  lines.push(`Example: workflow-control.js ${help.example}`);
   return lines.join('\n');
 }
 
 function usage() {
   const commands = [...WORKFLOW_CONTROLLER_COMMANDS].map(command => `  ${command}\n    ${COMMAND_HELP[command].usage}`).join('\n');
   return [
-    'Usage: workflow-disposition.js <command> [flags]',
+    'Usage: workflow-control.js <command> [flags]',
     'Commands:',
     commands,
     'Close out completed work:',
     '  step --session-id <session-id> --step-id <step-id> --disposition pass --evidence <completion evidence>',
     '  obligation --session-id <session-id> --obligation-id <obligation-id> --disposition pass --evidence <completion evidence>',
-    'Use "workflow-disposition.js <command> --help" for required flags, allowed values, and a minimal example.',
+    'Use "workflow-control.js <command> --help" for required flags, allowed values, and a minimal example.',
   ].join('\n');
 }
 

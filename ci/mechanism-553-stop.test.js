@@ -121,8 +121,8 @@ function expectZero(result, label) {
 }
 
 function controller(testCase, args) {
-  const result = run(testCase, path.join(testCase.leg.hooks, 'workflow-disposition.js'), args);
-  expectZero(result, `workflow-disposition ${args[0]}`);
+  const result = run(testCase, path.join(testCase.leg.hooks, 'workflow-control.js'), args);
+  expectZero(result, `workflow-control ${args[0]}`);
   return result;
 }
 
@@ -155,7 +155,7 @@ function start(testCase) {
 }
 
 function genericVerify(testCase, options = {}) {
-  const hook = path.join(testCase.leg.hooks, 'state-persist.js');
+  const hook = path.join(testCase.leg.hooks, 'session-state-save.js');
   return run(testCase, hook, [], {
     input: {
       session_id: testCase.sessionId,
@@ -179,7 +179,7 @@ function stop(testCase, options = {}) {
 }
 
 function genericStop(testCase) {
-  return run(testCase, path.join(testCase.leg.hooks, 'stop-gate.js'), [], {
+  return run(testCase, path.join(testCase.leg.hooks, 'verification-remind.js'), [], {
     input: { session_id: testCase.sessionId, cwd: testCase.workspace, hook_event_name: 'Stop' },
   });
 }
@@ -288,7 +288,7 @@ function seedSatisfied(testCase) {
 
 function runClosedWorkflowControl(leg) {
   const testCase = seedSatisfied(makeCase(leg, 'closed-workflow'));
-  const result = run(testCase, path.join(leg.hooks, 'workflow-disposition.js'), [
+  const result = run(testCase, path.join(leg.hooks, 'workflow-control.js'), [
     'step', '--session-id', testCase.sessionId, '--step-id', 'req-verify',
     '--disposition', 'pass', '--evidence', 'attempt to mutate the closed workflow',
   ]);
@@ -368,7 +368,7 @@ function runRepeatedOffNegativeControl(leg) {
 function markWorkspaceEdited(testCase) {
   const file = path.join(testCase.workspace, 'README.md');
   fs.appendFileSync(file, 'edited after baseline\n', 'utf8');
-  const result = run(testCase, path.join(testCase.leg.hooks, 'state-persist.js'), [], {
+  const result = run(testCase, path.join(testCase.leg.hooks, 'session-state-save.js'), [], {
     input: {
       session_id: testCase.sessionId,
       cwd: testCase.workspace,

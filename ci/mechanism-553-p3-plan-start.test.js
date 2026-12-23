@@ -133,7 +133,7 @@ function resolveActiveBindings(scenario, activeStep, label) {
 
 function exerciseRealCli(leg, flag, label) {
   const scenario = createScenario(leg, flag, label);
-  scenario.controller = path.join(leg.hooks, 'workflow-disposition.js');
+  scenario.controller = path.join(leg.hooks, 'workflow-control.js');
   const stopGate = path.join(leg.hooks, 'workflow-stop-gate.js');
   const requirementsJson = JSON.stringify(REQUIREMENTS);
 
@@ -185,9 +185,9 @@ function exerciseRealCli(leg, flag, label) {
 console.log('=== P3-553 plan/start E1 unhook ===');
 try {
   for (const leg of LEGS) {
-    if (!fs.existsSync(path.join(leg.hooks, 'workflow-disposition.js')) ||
+    if (!fs.existsSync(path.join(leg.hooks, 'workflow-control.js')) ||
         !fs.existsSync(path.join(leg.hooks, 'workflow-stop-gate.js'))) {
-      check(false, `layout.${leg.id}.cli-present`, 'workflow-disposition.js or workflow-stop-gate.js is missing');
+      check(false, `layout.${leg.id}.cli-present`, 'workflow-control.js or workflow-stop-gate.js is missing');
       continue;
     }
     exerciseRealCli(leg, null, 'unset');

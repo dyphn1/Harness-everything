@@ -165,14 +165,14 @@ function renderDirectory(dir) {
   return lines.length ? `${lines.join('\n')}\n` : '';
 }
 
-// Records without a `match` block are never injected by ledger-lesson (#690).
+// Records without a `match` block are never injected by experience-deliver (#690).
 function triggerlessSummary(rendered) {
   const records = rendered ? rendered.trimEnd().split('\n').map(line => JSON.parse(line)) : [];
   const missing = records.filter(record => !record.match).length;
   if (!missing) return null;
   const noun = records.length === 1 ? 'ledger record' : 'ledger records';
   const verb = missing === 1 ? 'has' : 'have';
-  return `${missing} of ${records.length} ${noun} ${verb} no match block, so ledger-lesson will never inject ${missing === 1 ? 'it' : 'them'}.`;
+  return `${missing} of ${records.length} ${noun} ${verb} no match block, so experience-deliver will never inject ${missing === 1 ? 'it' : 'them'}.`;
 }
 
 function render(root = ROOT) {

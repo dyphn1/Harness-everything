@@ -5,7 +5,7 @@
 //
 // Migrated from ci/mechanism-325-3b-s1.test.js and ci/mechanism-325-3b-s2b-wiring.test.js onto surviving
 // fixtures under ci/fixtures/workflow-contract/. Every case replays through real source and packaged
-// entry points (kernel-router, workflow-disposition, workflow-stop-gate, stop-gate, state-persist)
+// entry points (kernel-router, workflow-control, workflow-stop-gate, verification-remind, session-state-save)
 // with zero dependency on E1 reconciliation runtime modules.
 
 const fs = require('fs');

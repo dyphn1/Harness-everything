@@ -21,10 +21,10 @@ process.env.HARNESS_STATE_HOME = stateHome;
 
 const { prepareRun } = require(skillPath('team-run', 'scripts/workflow-plan-consumer.js'));
 const { getSessionDir } = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'harness-state.js'));
-const controller = path.join(ROOT, 'hooks', 'scripts', 'workflow-disposition.js');
-const contractTest = path.join(ROOT, 'hooks', 'scripts', 'contract-test.js');
+const controller = path.join(ROOT, 'hooks', 'scripts', 'workflow-control.js');
+const contractTest = path.join(ROOT, 'hooks', 'scripts', 'stage-contract-check.js');
 const stopGate = path.join(ROOT, 'hooks', 'scripts', 'workflow-stop-gate.js');
-const workflowGate = path.join(ROOT, 'hooks', 'scripts', 'workflow-gate.js');
+const workflowGate = path.join(ROOT, 'hooks', 'scripts', 'workflow-remind.js');
 const kernelRouter = skillPath('harness-everything', 'scripts', 'kernel-router.js');
 const sessionId = 'issue297-fable-bindings';
 const workflowId = 'workflow-issue297-fable';
