@@ -31,7 +31,7 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
           }
         ],
-        "description": "Record a local, content-private predictor turn observation (docs/system-one-observations.md); fail-open and silent",
+        "description": "Record a local, content-private predictor turn observation (docs/predictor/observations.md); fail-open and silent",
         "id": "harness:obs:observation-userpromptsubmit"
       }
     ],
@@ -184,7 +184,7 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
           }
         ],
-        "description": "Record a local, content-private predictor turn observation (docs/system-one-observations.md); fail-open and silent",
+        "description": "Record a local, content-private predictor turn observation (docs/predictor/observations.md); fail-open and silent",
         "id": "harness:obs:observation-stop"
       }
     ],
@@ -262,7 +262,7 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
           }
         ],
-        "description": "Record a local, content-private predictor turn observation (docs/system-one-observations.md); fail-open and silent",
+        "description": "Record a local, content-private predictor turn observation (docs/predictor/observations.md); fail-open and silent",
         "id": "harness:obs:observation-posttooluse"
       }
     ],
@@ -307,7 +307,7 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
           }
         ],
-        "description": "Record a local, content-private predictor turn observation (docs/system-one-observations.md); fail-open and silent",
+        "description": "Record a local, content-private predictor turn observation (docs/predictor/observations.md); fail-open and silent",
         "id": "harness:obs:observation-posttoolusefailure"
       },
       {

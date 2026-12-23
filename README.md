@@ -22,7 +22,7 @@ Harness follows a **minimal rails, maximum freedom** design: semantic workflow o
 
 ## Quick Start
 
-**Requirements:** Node.js `>=22` (Node.js 24 is the primary dev/CI runtime; see [docs/repository-contract.md](docs/repository-contract.md) for Windows subprocess runtime notes).
+**Requirements:** Node.js `>=22` (Node.js 24 is the primary dev/CI runtime; see [docs/engineering/repository-contract.md](docs/engineering/repository-contract.md) for Windows subprocess runtime notes).
 
 ### Install from npm (Recommended)
 
@@ -59,7 +59,7 @@ npx.cmd github:dyphn1/Harness-everything install
 npx.cmd github:dyphn1/Harness-everything plugin-sync
 ```
 
-For Claude Code marketplace installation, run `/plugin marketplace add dyphn1/Harness-everything` and `/plugin install harness-everything`. See [docs/platform-capabilities.md](docs/platform-capabilities.md) for per-host installer targets and [VERIFICATION.md](VERIFICATION.md) for verification checks.
+For Claude Code marketplace installation, run `/plugin marketplace add dyphn1/Harness-everything` and `/plugin install harness-everything`. See [docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md) for per-host installer targets and [VERIFICATION.md](VERIFICATION.md) for verification checks.
 
 ### After install: what next
 
@@ -90,22 +90,22 @@ npx.cmd github:dyphn1/Harness-everything uninstall --global
 
 Harness separates **what** obligations must hold from **how** the agent implements them:
 
-- **Kernel & Tier Routing ([docs/routing.md](docs/routing.md)):** Classifies task scope into Tiers 1–3, injects baseline `MUST` invariants, and composes ordered requirement steps. Active-step skill/reference bindings are disclosed only when needed and must resolve before the step passes.
-- **Workflow Runtime & Status Contract ([docs/workflow-runtime.md](docs/workflow-runtime.md)):** Enforces objective evidence before completion claims, worktree isolation disposition before Tier-3/team broad mutations, and a scannable `### 🚦 Harness Status` block (`Current`, `Read / Evidence`, `Next`, optional `Risk / Blocked`).
-- **Hooks, Action Gate & Scope Guard ([docs/architecture.md](docs/architecture.md)):** On hook-capable hosts, pre/post-tool and stop handlers observe state, guard dangerous actions via [docs/enforcement-locks.md](docs/enforcement-locks.md), and diff `git status` across subagent bursts.
-- **Session Memory & Self-Evolve ([docs/reflection.md](docs/reflection.md)):** Stateful integrations log WAL session state and promote validated root-cause lessons into workspace rules or dynamic skills.
-- **Experimental predictor Routing ([docs/system-one-routing.md](docs/system-one-routing.md)):** Off by default (`HARNESS_SYSTEM_ONE_MODE=off`); kept experimental until a Harness-trained checkpoint passes Phase 4 gates.
+- **Kernel & Tier Routing ([docs/routing-workflow/routing.md](docs/routing-workflow/routing.md)):** Classifies task scope into Tiers 1–3, injects baseline `MUST` invariants, and composes ordered requirement steps. Active-step skill/reference bindings are disclosed only when needed and must resolve before the step passes.
+- **Workflow Runtime & Status Contract ([docs/routing-workflow/workflow-runtime.md](docs/routing-workflow/workflow-runtime.md)):** Enforces objective evidence before completion claims, worktree isolation disposition before Tier-3/team broad mutations, and a scannable `### 🚦 Harness Status` block (`Current`, `Read / Evidence`, `Next`, optional `Risk / Blocked`).
+- **Hooks, Action Gate & Scope Guard ([docs/architecture.md](docs/architecture.md)):** On hook-capable hosts, pre/post-tool and stop handlers observe state, guard dangerous actions via [docs/hooks-safety/enforcement-locks.md](docs/hooks-safety/enforcement-locks.md), and diff `git status` across subagent bursts.
+- **Session Memory & Self-Evolve ([docs/error-learning/reflection.md](docs/error-learning/reflection.md)):** Stateful integrations log WAL session state and promote validated root-cause lessons into workspace rules or dynamic skills.
+- **Experimental predictor Routing ([docs/routing-workflow/routing.md](docs/predictor/routing.md)):** Off by default (`HARNESS_SYSTEM_ONE_MODE=off`); kept experimental until a Harness-trained checkpoint passes Phase 4 gates.
 
 ---
 
 ## Supported Platforms
 
-One host can expose multiple Harness surfaces (advisory rules/skills vs. native plugins/hooks). The single canonical source of truth for all capability claims and evidence boundaries is **[docs/platform-capabilities.md](docs/platform-capabilities.md)** and **[docs/platform-compatibility.json](docs/platform-compatibility.json)**.
+One host can expose multiple Harness surfaces (advisory rules/skills vs. native plugins/hooks). The single canonical source of truth for all capability claims and evidence boundaries is **[docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md)** and **[docs/hosts/platform-compatibility.json](docs/hosts/platform-compatibility.json)**.
 
 | Platform / Surface | Integration | Status | Target Paths & Evidence Boundary |
 |---|---|---|---|
 | **Claude Code** | Native Hooks & Plugin | Verified within documented scope | `.claude/skills/`, `~/.claude/skills/`, `.claude/settings.json` — package & deterministic mechanism verified; native lifecycle hooks (`PreToolUse`, `PostToolUse`, `SessionStart`, `UserPromptSubmit`, `Stop`). |
-| **Codex** | Plugin / Skills / Compat Hooks | Partial | General installer: `AGENTS.md` + `.agents/skills/` (`~/.agents/skills/`). **Codex / local OpenAI plugin**: `.agents/plugins/marketplace.json` → `plugins/harness-everything/` ([docs/openai-plugin.md](docs/openai-plugin.md)). User-hook compatibility (`UserPromptSubmit`, `Stop`) is live-evidenced on Windows CLI; native plugin mounting remains unverified. **Public OpenAI Skills-only** artifact excludes local `.codex-plugin` lifecycle hooks. |
+| **Codex** | Plugin / Skills / Compat Hooks | Partial | General installer: `AGENTS.md` + `.agents/skills/` (`~/.agents/skills/`). **Codex / local OpenAI plugin**: `.agents/plugins/marketplace.json` → `plugins/harness-everything/` ([docs/hosts/openai-plugin.md](docs/hosts/openai-plugin.md)). User-hook compatibility (`UserPromptSubmit`, `Stop`) is live-evidenced on Windows CLI; native plugin mounting remains unverified. **Public OpenAI Skills-only** artifact excludes local `.codex-plugin` lifecycle hooks. |
 | **Antigravity (AGY)** | Plugin / Hooks | Partial | `.agents/plugins/harness-everything/`, `~/.gemini/config/plugins/harness-everything/` — partial macOS/Windows live-host evidence, plus Linux CLI `1.5.21` loader-only evidence (project-only probe stopped at authentication, no lifecycle events); `PostToolUse` shell outcomes remain host-limited. |
 | **OpenCode V2** | Native Plugin | Partial | `.opencode/plugins/harness-enforcement.js` (`.mjs` ignored, #127) — **V2 plugin API only** (1.x / V1 unsupported, #453). Partial `2.1.4` / `2.4.1` macOS long-lived server evidence. |
 | **Cursor** | Advisory / Skills | Unverified | `.cursorrules`, `.cursor/skills/`, `~/.agents/skills/` — installer/package checked; live Cursor session unverified. |

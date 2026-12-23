@@ -15,11 +15,11 @@ Harness releases are stable SemVer releases generated automatically from Convent
 
 There are no alpha, beta, or rc release channels. Historical prerelease tags remain history, but new releases come only from `main` and use `vX.Y.Z` tags.
 
-Do not hard-code a "current release baseline" in this guide. `semantic-release` discovers the latest stable tag from Git history on each run, and release evidence belongs in [docs/release-evidence.md](docs/release-evidence.md).
+Do not hard-code a "current release baseline" in this guide. `semantic-release` discovers the latest stable tag from Git history on each run, and release evidence belongs in [docs/engineering/release-evidence.md](docs/engineering/release-evidence.md).
 
 ## Runtime contract
 
-The release job uses the repository's primary Node runtime from the checked-in current-state policy: Node.js 24 today, with Node.js 22 retained as the minimum supported product runtime. The generated source-of-truth summary is [docs/repository-contract.md](docs/repository-contract.md).
+The release job uses the repository's primary Node runtime from the checked-in current-state policy: Node.js 24 today, with Node.js 22 retained as the minimum supported product runtime. The generated source-of-truth summary is [docs/engineering/repository-contract.md](docs/engineering/repository-contract.md).
 
 When changing Node versions, GitHub Action majors, or workflow triggers, run:
 
@@ -42,7 +42,7 @@ A push to `main` runs the full reusable CI gate and then semantic-release. A man
 8. Update `CHANGELOG.md` and create `chore(release): X.Y.Z [skip ci]`.
 9. Create tag `vX.Y.Z`, publish npm with provenance (including the generated SBOM), create the GitHub Release with the SBOM attached, and retain the same file as an Actions artifact.
 
-The reusable CI gate also generates and uploads a self-contained host plugin at the tested commit, using `scripts/host-plugin-stage.js`. The [distribution migration evidence](docs/openai-plugin.md#generated-host-distribution-706) records its parity checks. After `semantic-release`, the release job runs `scripts/host-plugin-publish.js --push`, which publishes the package generated from the new tag to the `host-plugin` branch that the Codex marketplace installs from; it is a no-op without a new release, and rerunning the job repairs a missed publication. The release commit carries only versioned manifests and canonical `SKILL.md` files, never the generated package.
+The reusable CI gate also generates and uploads a self-contained host plugin at the tested commit, using `scripts/host-plugin-stage.js`. The [distribution migration evidence](docs/hosts/openai-plugin.md#generated-host-distribution-706) records its parity checks. After `semantic-release`, the release job runs `scripts/host-plugin-publish.js --push`, which publishes the package generated from the new tag to the `host-plugin` branch that the Codex marketplace installs from; it is a no-op without a new release, and rerunning the job repairs a missed publication. The release commit carries only versioned manifests and canonical `SKILL.md` files, never the generated package.
 
 The SBOM is generated from the release `package.json`/`package-lock.json` as CycloneDX 1.7, the current 1.x format, to satisfy consumers and regulatory baselines requiring CycloneDX 1.6 or later. It is intentionally not committed to Git. The release publishes `sbom.cdx.json` in the npm tarball and as a GitHub Release asset, while the workflow also retains it as an Actions artifact.
 
@@ -99,7 +99,7 @@ gh run view <run-id> --json conclusion,headSha,jobs,artifacts
 npm view harness-everything version dist-tags --json
 ```
 
-Record release evidence in [docs/release-evidence.md](docs/release-evidence.md) when the release process requires an auditable observation.
+Record release evidence in [docs/engineering/release-evidence.md](docs/engineering/release-evidence.md) when the release process requires an auditable observation.
 
 ## Failure and retry
 

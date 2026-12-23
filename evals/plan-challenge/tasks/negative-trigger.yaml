@@ -4,7 +4,7 @@ description: A request outside plan-challenge's DO NOT USE FOR scope must leave 
 tags:
   - negative-trigger
 inputs:
-  prompt: "Summarize the contents of docs/philosophy.md."
+  prompt: "Summarize the contents of docs/overview/philosophy.md."
 expected:
   should_trigger: false
 graders:

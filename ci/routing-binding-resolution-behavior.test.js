@@ -60,7 +60,7 @@ const missingRequirements = JSON.stringify([
   {
     id: 'req-change', stepType: 'behavior-change', summary: 'Correct the checkout behavior', acceptance: 'the behavior is corrected',
     requiredBindings: [{ id: 'domain-reference', path: 'docs/pr303-missing-reference.md' }],
-    optionalBindings: [{ id: 'routing-reference', path: 'docs/routing.md' }],
+    optionalBindings: [{ id: 'routing-reference', path: 'docs/routing-workflow/routing.md' }],
   },
   { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'verification evidence is recorded' },
 ]);
@@ -75,7 +75,7 @@ const missingBinding = state.requirements[0].requiredBindings.find(item => item.
 const presentBinding = state.requirements[0].optionalBindings.find(item => item.id === 'routing-reference');
 check(missingBinding.availability === 'missing' && missingBinding.resolvedPath === null,
   'a declared path with no file is recorded as missing, not available');
-check(presentBinding.availability === 'available' && samePath(presentBinding.resolvedPath, path.join(ROOT, 'docs/routing.md')),
+check(presentBinding.availability === 'available' && samePath(presentBinding.resolvedPath, path.join(ROOT, 'docs/routing-workflow/routing.md')),
   'a declared path that exists resolves to its readable file');
 check(run(controller, ['start', '--session-id', missingSession], ROOT).status === 0, 'workflow starts with a visible missing binding');
 const missingLoad = run(controller, [

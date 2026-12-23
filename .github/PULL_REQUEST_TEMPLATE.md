@@ -4,7 +4,7 @@
 
 ## Evidence Layer
 
-Report the highest verification layer established for this change (see [AGENTS.md](AGENTS.md) and [docs/platform-capabilities.md](docs/platform-capabilities.md)):
+Report the highest verification layer established for this change (see [AGENTS.md](AGENTS.md) and [docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md)):
 
 - [ ] Package / build / manifest consistency
 - [ ] Deterministic mechanism tests (`npm test`, `npm run test:mechanism`, etc.)

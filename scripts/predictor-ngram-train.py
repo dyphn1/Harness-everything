@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train the predictor ngram tier scorer (docs/system-one-training.md, docs/system-one-routing.md "N-gram provider").
+"""Train the predictor ngram tier scorer (docs/predictor/training.md, docs/predictor/routing.md "N-gram provider").
 
 Featurization is stdlib-only and must match skills/workflow/harness-everything/scripts/predictor/ngram.js exactly
 (ci/predictor-ngram-behavior.test.js compares them). torch is imported only inside train() for the optimizer.
@@ -131,7 +131,7 @@ def train(args):
         loss.backward()
         optimizer.step()
     with torch.no_grad():
-        # The provider returns the softmax over the logits for either loss (docs/system-one-training.md).
+        # The provider returns the softmax over the logits for either loss (docs/predictor/training.md).
         probs = torch.softmax(torch.sparse.mm(x_val, W) + bias, 1)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

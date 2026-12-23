@@ -1,6 +1,6 @@
 # Host Notes
 
-One file per host: what it reads from this repo, and known issues found by live runs. Shared rules live in [AGENTS.md](../../AGENTS.md) and [multi-agent-roles.md](../multi-agent-roles.md); a problem that only one host has goes in that host's file, with date, version and evidence label (`executed` / `source-traced` / `inconclusive`).
+One file per host: what it reads from this repo, and known issues found by live runs. Shared rules live in [AGENTS.md](../../AGENTS.md) and [multi-agent-roles.md](../multi-agent/multi-agent-roles.md); a problem that only one host has goes in that host's file, with date, version and evidence label (`executed` / `source-traced` / `inconclusive`).
 
 | Host | File | Tested version |
 |---|---|---|

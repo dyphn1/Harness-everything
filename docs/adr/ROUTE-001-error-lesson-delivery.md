@@ -52,7 +52,7 @@ by this document; the follow-up implementation it defines does not exist yet.~~ 
   `hooks/scripts/codex-user-prompt.js` pipes the whole hook payload to the router and wraps its stdout as
   JSON `hookSpecificOutput.additionalContext` (`plugins/harness-everything/hooks/hooks.json`), because
   Codex adds prompt-time context to the model only from that JSON field
-  ([system-one-observations.md](../system-one-observations.md#hosts)). The lesson rides in the context the
+  ([observations.md](../predictor/observations.md#hosts)). The lesson rides in the context the
   seam already sends;~~ the hook stays a **context carrier, not a decision maker** (A2).
 
 ### Mermaid flow (superseded, historical)
@@ -128,11 +128,11 @@ flowchart LR
     no mutation lock, no automatic escalation or reset ritual (A2).
   - ~~Host evidence boundary: only the host seam chosen here (`UserPromptSubmit` context on Claude Code and
     Codex) is covered by future checks. Other hosts and other lifecycle events are unverified; a file
-    existing in a package proves no host loaded it ([platform-capabilities.md](../platform-capabilities.md)).~~
+    existing in a package proves no host loaded it ([platform-capabilities.md](../hosts/platform-capabilities.md)).~~
 - ~~**Rule-of-3 boundary (owner ruling A7.5), stated exactly:** this cycle's lesson delivery adds, extends,
   calls or depends on **no counter, lock or forced reflection**; the existing Rule-of-3 breaker
   (`hooks/scripts/rule-of-3.js` `isTripped`/`blockForReflection`, `hooks/scripts/rule-of-3-tracker.js`,
-  `hooks/scripts/reset-circuit-breaker.js`, [docs/enforcement-locks.md](../enforcement-locks.md)) is not
+  `hooks/scripts/reset-circuit-breaker.js`, [docs/enforcement-locks.md](../hooks-safety/enforcement-locks.md)) is not
   modified in this cycle. Owner direction: no counting (that was tried and failed before); a hook hint is
   enough. This ADR does **not** claim the existing breaker conforms to A2; whether A2 requires a separate
   change to it is a separate item outside this ADR, unresolved for its owner. Host boundary, stated here
@@ -198,8 +198,8 @@ flowchart LR
   `hookSpecificOutput.additionalContext`); `harness-everything/scripts/kernel-router.js` `route`,
   `persistWorkflow`, `activeExecutionFor` (reads `payload.prompt`). Live-host receipt evidence exists for
   the Codex user-hook `additionalContext` path on one retained Windows host
-  ([system-one-observations.md](../system-one-observations.md#hosts),
-  [platform-capabilities.md](../platform-capabilities.md)); the Claude Code `UserPromptSubmit` wiring is
+  ([observations.md](../predictor/observations.md#hosts),
+  [platform-capabilities.md](../hosts/platform-capabilities.md)); the Claude Code `UserPromptSubmit` wiring is
   mechanism-verified, with no live receipt for a lesson injection.
 - **The rule conflict witness:** episode `412-review13-label-after-status` (a column-zero
   `STATUS: DONE` followed by a hidden harness-label line) as the concrete observation that motivates the
@@ -291,7 +291,7 @@ Decision rests on. One line each.
   states the A7.4 decision and its report-turn exception, ~~but the wording change in `AGENTS.md` and
   `docs/routing.md` is a follow-up; until it lands, the conflict stands as written.~~
 - ~~**Existing generic Rule-of-3 lock vs A2:** `hooks/scripts/rule-of-3.js` and
-  [docs/enforcement-locks.md](../enforcement-locks.md) describe a generic three-failure mutation lock with
+  [docs/enforcement-locks.md](../hooks-safety/enforcement-locks.md) describe a generic three-failure mutation lock with
   a required reflection report; #402 prohibits exactly such mechanisms for ledger lesson handling. This
   ADR adds, extends, calls or depends on none of them and does not modify the breaker; whether A2 requires
   a separate change to the existing breaker stays unresolved for its owner. The OpenCode plugin's separate

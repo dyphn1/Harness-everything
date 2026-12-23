@@ -1,5 +1,5 @@
 'use strict';
-// Intent-stage comparisons (docs/system-one-intent.md#scoring). A label is { gold, secondary }.
+// Intent-stage comparisons (docs/predictor/intent.md#scoring). A label is { gold, secondary }.
 const full = l => new Set([l.gold, ...(l.secondary || [])]);
 // The owner's grades: same primary 1.0; swapped order 0.6; one-sided, or swapped with a
 // secondary-count gap of 3 or more, 0.3; otherwise 0.

@@ -1,7 +1,7 @@
 'use strict';
 
 // Rename batch 1: the shipped rename map is the only machine-readable list of old and new names.
-// It must agree with docs/naming-table.md, and every new name must follow the naming rules.
+// It must agree with docs/skills/naming-table.md, and every new name must follow the naming rules.
 
 const assert = require('assert');
 const fs = require('fs');
@@ -11,7 +11,7 @@ const test = require('node:test');
 const root = path.resolve(__dirname, '..');
 const entry = 'skills/workflow/harness-everything/rename-map.json';
 const map = JSON.parse(fs.readFileSync(path.join(root, entry), 'utf8'));
-const doc = fs.readFileSync(path.join(root, 'docs/naming-table.md'), 'utf8').replace(/\r\n/g, '\n');
+const doc = fs.readFileSync(path.join(root, 'docs/skills/naming-table.md'), 'utf8').replace(/\r\n/g, '\n');
 
 function table(heading, column = 1) {
   const start = doc.indexOf(`\n${heading}\n`);

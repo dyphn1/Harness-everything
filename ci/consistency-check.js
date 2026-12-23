@@ -238,7 +238,7 @@ for (const [file, pattern] of retiredClaims) {
 }
 
 // The per-file entries above only freeze the files a past fix touched, so the
-// same retired wording survived elsewhere (#204: docs/workflows/approach-reassess.md,
+// same retired wording survived elsewhere (#204: docs/skills/catalog/approach-reassess.md,
 // docker-verify.sh). Scan the whole agent-facing surface instead: docs, routed
 // skills, shared references, the OpenCode README, root shell/container entry
 // points, and the packaged plugin copies that ship to other hosts.

@@ -34,7 +34,7 @@ async function labelData({ dataDir, batchSize = 20, concurrency = 4, maxBatches 
   for (const task of ['tier', 'intent']) {
     const outFile = path.join(privateDir, 'training', 'relabel-luna', task === 'tier' ? 'labels.jsonl' : 'labels-intent.jsonl');
     const done = new Set(readJsonl(outFile, true).map(row => row.id));
-    const markdown = fs.readFileSync(path.join(REPO, 'docs', task === 'tier' ? 'system-one-corpus.md' : 'system-one-intent.md'), 'utf8');
+    const markdown = fs.readFileSync(path.join(REPO, 'docs', 'predictor', task === 'tier' ? 'corpus.md' : 'intent.md'), 'utf8');
     const rules = rulesFromDoc(markdown, task);
     const schema = schemaFor(task);
     const labelRun = async (_legacyPrompt, batch) => {

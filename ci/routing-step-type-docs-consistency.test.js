@@ -8,10 +8,10 @@ const registryFile = path.join(ROOT, 'hooks', 'scripts', 'lib', 'step-types.json
 const routerFile = path.join(ROOT, 'skills', 'workflow', 'harness-everything', 'scripts', 'prompt-route.js');
 const AUTHORITATIVE_DOC = 'skills/workflow/harness-everything/references/router-workflow-plan.md';
 const ALLOWED_LIST_DOCS = [
-  'docs/routing.md',
+  'docs/routing-workflow/routing.md',
   'skills/workflow/harness-everything/references/router-workflow-plan.md',
   'skills/workflow/harness-everything/references/triage-and-tiers.md',
-  'docs/workflows/harness-everything.md',
+  'docs/skills/catalog/harness-everything.md',
 ];
 const START = '<!-- step-types:start -->';
 const END = '<!-- step-types:end -->';

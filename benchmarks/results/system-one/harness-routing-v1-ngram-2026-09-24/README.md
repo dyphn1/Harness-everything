@@ -3,7 +3,7 @@
 This is local real-model evidence for the `ngram` transport, evaluated once on the reviewed
 holdout. It is not live-host evidence. Issue
 [#233](https://github.com/dyphn1/Harness-everything/issues/233); the provider is defined in
-[system-one-routing.md](../../../../docs/system-one-routing.md#n-gram-provider-phase-4).
+[system-one-routing.md](../../../../docs/predictor/routing.md#n-gram-provider-phase-4).
 **Result: this is better than the transformer and the lexical baseline, but the 85% gate is not met, so the model is not released.**
 
 ## Model

@@ -39,14 +39,14 @@ const CURRENT_SURFACES = [
   'BENCHMARK_SOP.md',
   'VERIFICATION.md',
   'docs/architecture.md',
-  'docs/mechanism-first-skill-mesh.md',
-  'docs/philosophy.md',
-  'docs/platform-capabilities.md',
-  'docs/reflection.md',
-  'docs/routing.md',
-  'docs/workflow-runtime.md',
-  'docs/troubleshooting.md',
-  'docs/openai-plugin.md',
+  'docs/skills/skill-mesh.md',
+  'docs/overview/philosophy.md',
+  'docs/hosts/platform-capabilities.md',
+  'docs/error-learning/reflection.md',
+  'docs/routing-workflow/routing.md',
+  'docs/routing-workflow/workflow-runtime.md',
+  'docs/hosts/troubleshooting.md',
+  'docs/hosts/openai-plugin.md',
   'submission/openai/README.md',
   'opencode-plugin/README.md',
 ];
@@ -72,7 +72,7 @@ for (const rel of CURRENT_SURFACES) {
   }
 }
 
-requireText('docs/platform-capabilities.md', [
+requireText('docs/hosts/platform-capabilities.md', [
   { name: 'local Codex plugin boundary', re: /Codex \/ local OpenAI plugin/i },
   { name: 'public Skills-only boundary', re: /Public OpenAI Skills-only plugin/i },
   { name: 'general Codex installer boundary', re: /general `--codex` installer|Legacy\/general installer target/i },
@@ -84,7 +84,7 @@ requireText('docs/platform-capabilities.md', [
   { name: 'three-OS round-trip boundary', re: /Linux, Windows, and macOS/i },
 ]);
 
-requireText('docs/platform-compatibility.json', [
+requireText('docs/hosts/platform-compatibility.json', [
   { name: 'machine-readable matrix format', re: /harness-platform-compatibility-v1/ },
   { name: 'ten-dimension coverage', re: /standaloneSkills[\s\S]*liveHostVerification/ },
   { name: 'official OpenAI source', re: /https:\/\/developers\.openai\.com\/plugins\/deploy\/submission/ },
@@ -126,30 +126,30 @@ requireText('VERIFICATION.md', [
   { name: 'Hermes native global skills path', re: /`~\/\.hermes\/skills\/`/i },
 ]);
 
-requireText('docs/philosophy.md', [
+requireText('docs/overview/philosophy.md', [
   { name: 'platform-specific mechanism boundary', re: /platform-specific|installation surface/i },
   { name: 'canonical capability link', re: /platform-capabilities\.md/ },
   { name: 'automatic mechanism qualifier', re: /On surfaces that package|On integration surfaces that expose/i },
 ]);
 
-requireText('docs/reflection.md', [
+requireText('docs/error-learning/reflection.md', [
   { name: 'runtime state vs durable learning distinction', re: /Runtime session state[\s\S]{0,500}Durable workspace learning/i },
   { name: 'Codex local plugin WAL boundary', re: /Codex \/ local OpenAI plugin/i },
   { name: 'public Skills-only hook exclusion', re: /public OpenAI \*\*Skills-only\*\* artifact has no local `\.codex-plugin` lifecycle hooks/i },
 ]);
 
-requireText('docs/routing.md', [
+requireText('docs/routing-workflow/routing.md', [
   { name: 'host-specific enforcement boundary', re: /Enforcement strength/i },
   { name: 'no cross-host parity inference', re: /do not infer cross-host parity/i },
 ]);
 
-requireText('docs/troubleshooting.md', [
+requireText('docs/hosts/troubleshooting.md', [
   { name: 'Codex advisory installer troubleshooting', re: /Codex advisory installer/i },
   { name: 'Codex local plugin troubleshooting', re: /Codex \/ local OpenAI plugin not appearing/i },
   { name: 'public Skills-only troubleshooting boundary', re: /Public OpenAI Skills-only plugin behaves differently/i },
 ]);
 
-requireText('docs/openai-plugin.md', [
+requireText('docs/hosts/openai-plugin.md', [
   { name: 'public submission excludes local hooks', re: /does \*\*not\*\* include the local `\.codex-plugin` lifecycle hooks/i },
 ]);
 
@@ -165,8 +165,8 @@ const OPENCODE_SURFACES = [
   'BENCHMARK_SOP.md',
   'VERIFICATION.md',
   'docs/architecture.md',
-  'docs/platform-capabilities.md',
-  'docs/platform-compatibility.json',
+  'docs/hosts/platform-capabilities.md',
+  'docs/hosts/platform-compatibility.json',
   'opencode-plugin/README.md',
 ];
 
@@ -190,7 +190,7 @@ for (const rel of OPENCODE_SURFACES) {
   }
 }
 
-const matrix = JSON.parse(read('docs/platform-compatibility.json'));
+const matrix = JSON.parse(read('docs/hosts/platform-compatibility.json'));
 const opencode = matrix.platforms.find(platform => platform.id === 'opencode');
 const codex = matrix.platforms.find(platform => platform.id === 'codex');
 const agy = matrix.platforms.find(platform => platform.id === 'agy');
@@ -226,8 +226,8 @@ for (const platform of matrix.platforms.filter(platform => !['opencode', 'codex'
   }
 }
 
-const capabilitySummaryCount = read('docs/platform-capabilities.md').match(/^## Current capability summary$/gm)?.length;
-if (capabilitySummaryCount !== 1) fail('docs/platform-capabilities.md: expected one current capability summary');
+const capabilitySummaryCount = read('docs/hosts/platform-capabilities.md').match(/^## Current capability summary$/gm)?.length;
+if (capabilitySummaryCount !== 1) fail('docs/hosts/platform-capabilities.md: expected one current capability summary');
 
 requireText('opencode-plugin/README.md', [
   { name: 'project install directory creation', re: /mkdir -p \.opencode\/plugins\s+cp opencode-plugin\/index\.mjs \.opencode\/plugins\/harness-enforcement\.js/ },

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// System One turn observations (docs/system-one-observations.md): label line,
+// System One turn observations (docs/predictor/observations.md): label line,
 // collector hook for Claude Code and Codex, local store, exporter, review page.
 
 const assert = require('assert');

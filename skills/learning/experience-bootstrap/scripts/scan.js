@@ -107,7 +107,7 @@ function isLedgerPath(relative) {
   const rel = relative.replace(/\\/g, '/').replace(/^\.\//, '');
   return rel === '.agents/harness-everything/errors' ||
     rel.startsWith('.agents/harness-everything/errors/') ||
-    rel === 'docs/error-handling' || rel.startsWith('docs/error-handling/');
+    rel === 'docs/error-learning/handling' || rel.startsWith('docs/error-learning/handling/');
 }
 
 function isDocumentationPath(relative) {

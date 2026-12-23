@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 const { skillPath } = require('./skill-path-resolve');
-// Labels predictor training prompts with an LLM against the owner's rules (docs/system-one-corpus.md).
-// See docs/system-one-training.md. Labels stay local; only the holdout agreement report may be committed.
+// Labels predictor training prompts with an LLM against the owner's rules (docs/predictor/corpus.md).
+// See docs/predictor/training.md. Labels stay local; only the holdout agreement report may be committed.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -15,13 +15,13 @@ const { gradedAgreement } = require(skillPath('harness-everything', 'scripts/pre
 const REPO = path.resolve(__dirname, '..');
 // Per stage: the owner's rule document and the section that holds the label table and rules.
 const TASKS = {
-  tier: { doc: 'system-one-corpus.md', start: '## Gold labels', end: '## Cases', purpose: 'the Harness tier router' },
-  intent: { doc: 'system-one-intent.md', start: '## Intent labels', end: '## Holdout', purpose: 'the Harness intent classifier' },
+  tier: { doc: 'corpus.md', start: '## Gold labels', end: '## Cases', purpose: 'the Harness tier router' },
+  intent: { doc: 'intent.md', start: '## Intent labels', end: '## Holdout', purpose: 'the Harness intent classifier' },
 };
 const task = name => { if (!Object.hasOwn(TASKS, name)) throw new Error('--task must be tier or intent'); return TASKS[name]; };
 const GOLD = name => { task(name); return goldLabels(name).map(g => (g === null ? 'null' : g)); };
 const multi = name => MULTI.includes(name);
-// Relevance levels of a scored intent label (docs/system-one-intent.md#relevance-scores).
+// Relevance levels of a scored intent label (docs/predictor/intent.md#relevance-scores).
 const LEVELS = Object.freeze(Array.from({ length: 21 }, (_, k) => Number((k / 20).toFixed(2))));
 const INTENTS = name => GOLD(name).filter(g => g !== 'null');
 const scoresFor = (name, scores) => { if (scores && !multi(name)) throw new Error('--scores needs --task intent'); return !!scores; };
@@ -143,7 +143,7 @@ function lagging(r, { margin, below = 0.8 } = {}) {
   return v[0] < below;
 }
 // Lagging scored labels are labeled again by `run` (a second model).
-// The second label replaces the first; a failed second label keeps the first (docs/system-one-training.md).
+// The second label replaces the first; a failed second label keeps the first (docs/predictor/training.md).
 async function escalate(rows, items, { run, rules, below = 0.8, margin, onBatch = () => {}, ...rest }) {
   const low = new Set(rows.filter(r => r.scores && lagging(r, { margin, below })).map(r => r.id));
   if (!low.size) return { rows, escalated: [], failed: [] };
@@ -240,7 +240,7 @@ async function main(argv) {
   const model = opt('--model', engine === 'codex' ? 'gpt-5.6-luna' : 'sonnet');
   const name = opt('--task', 'tier');
   const scores = scoresFor(name, rest.includes('--scores'));
-  const rules = rulesFromDoc(fs.readFileSync(path.join(REPO, 'docs', task(name).doc), 'utf8'), name);
+  const rules = rulesFromDoc(fs.readFileSync(path.join(REPO, 'docs', 'predictor', task(name).doc), 'utf8'), name);
   // Tier rows keep their original shape; other stages record their task.
   const labeler = { model, rulesSha256: sha(rules).slice(0, 16), ...(engine === 'codex' ? { engine } : {}), ...(name === 'tier' ? {} : { task: name }), ...(scores ? { target: 'scores' } : {}) };
   const run = engine === 'codex' ? codexRunner(model, name, { scores }) : commandRunner(model, name, { scores });

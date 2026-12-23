@@ -272,8 +272,8 @@ function setStatus(mapPath, identifier, status) {
 
 function main() {
   const { verb, options } = parseArgs(process.argv.slice(2));
-  const mapPath = path.resolve(options.map || 'docs/error-handling/nodes.yaml');
-  const diagramPath = path.resolve(options.diagram || 'docs/error-handling/README.md');
+  const mapPath = path.resolve(options.map || 'docs/error-learning/handling/nodes.yaml');
+  const diagramPath = path.resolve(options.diagram || 'docs/error-learning/handling/README.md');
   if (verb === 'check') check(mapPath, diagramPath);
   else if (verb === 'new') create(mapPath, options.alias, options.name, options.date);
   else setStatus(mapPath, options.id, options.status);

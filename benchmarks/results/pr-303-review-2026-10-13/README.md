@@ -15,7 +15,7 @@ The final tested source commit is [`788ea75b7ab69af678734c87ef3cba920b0b892f`](h
 | Untyped Fable declarations | Both fields rejected with exit 2 and unchanged session state | [Fable probe](regression/untyped-fable-probe.json) |
 | TDD quality gate | PASS, 100% for the binding declaration requirement | [Evidence input](regression/quality-evidence.json), [quality report](regression/quality-report.json) |
 
-The regression suite covers `requiredBindings` and `optionalBindings`, five malformed value classes (`null`, object, string, boolean, number), and typed/untyped fragments: 20 input combinations. Explicit empty arrays and omitted declarations remain supported. The authoritative requirement is [workflow-runtime.md, “Fable and worktrees”](../../../docs/workflow-runtime.md#fable-and-worktrees).
+The regression suite covers `requiredBindings` and `optionalBindings`, five malformed value classes (`null`, object, string, boolean, number), and typed/untyped fragments: 20 input combinations. Explicit empty arrays and omitted declarations remain supported. The authoritative requirement is [workflow-runtime.md, “Fable and worktrees”](../../../docs/routing-workflow/workflow-runtime.md#fable-and-worktrees).
 
 ## Repository gates
 

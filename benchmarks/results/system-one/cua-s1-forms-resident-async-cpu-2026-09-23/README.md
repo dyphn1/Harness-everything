@@ -11,7 +11,7 @@ run: [cua-s1-forms-resident-cpu-2026-09-23](../cua-s1-forms-resident-cpu-2026-09
 The hook entry (`tier-router.js` run as a script) now pre-scores over a direct
 async loopback call (`scoreAsync`) and routes with that result. The synchronous
 client starts a worker thread for every call. Decisions, reason mapping and the
-router contract are unchanged; see [docs/system-one-routing.md](../../../../docs/system-one-routing.md).
+router contract are unchanged; see [docs/system-one-routing.md](../../../../docs/predictor/routing.md).
 
 ## Setup
 

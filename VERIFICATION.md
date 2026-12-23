@@ -11,7 +11,7 @@ Harness verification separates four kinds of evidence that must not be conflated
 
 A mechanism test can pass while a live host never loads the plugin. A behavior test can pass on an advisory-only surface without proving any hard enforcement. Keep those claims separate.
 
-The authoritative current platform boundary is [docs/platform-capabilities.md](docs/platform-capabilities.md). The generated current runtime/workflow boundary is [docs/repository-contract.md](docs/repository-contract.md).
+The authoritative current platform boundary is [docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md). The generated current runtime/workflow boundary is [docs/engineering/repository-contract.md](docs/engineering/repository-contract.md).
 
 ---
 
@@ -140,7 +140,7 @@ npm run test:consistency
 
 The capability test checks the current-state documentation surfaces for stale platform paths and pre-plugin claims, requires the Codex local-plugin vs public Skills-only distinction, requires the OpenCode retained artifact path, host/version/OS and project `.js` scope, and explicit partial-evidence limitations, and records the Hermes native user skill target plus the Continue installer candidate boundary.
 
-When changing platform integration behavior, update [docs/platform-capabilities.md](docs/platform-capabilities.md) and all affected current-state docs in the same PR.
+When changing platform integration behavior, update [docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md) and all affected current-state docs in the same PR.
 
 ### 3a. Repository runtime/workflow contract
 
@@ -149,7 +149,7 @@ Runtime and workflow claims are extracted from `package.json`, `.nvmrc`, `Docker
 ```bash
 npm run repo:contract          # human-readable current state
 npm run repo:contract -- --json
-npm run docs:sync              # regenerate docs/repository-contract.md
+npm run docs:sync              # regenerate docs/engineering/repository-contract.md
 npm run test:repo-contract     # fail on drift
 ```
 
@@ -276,7 +276,7 @@ For a comprehensive audit:
 1. Create a standalone Markdown report under an appropriate `docs/` report/evidence location used by the current repository.
 2. Include the exact revision, platform surface, host/model, commands run, and evidence artifacts.
 3. Separate package, mechanism, live-host, and behavior conclusions.
-4. Treat dated audit scorecards such as [docs/audit.md](docs/audit.md) as historical snapshots; current platform capability claims come from [docs/platform-capabilities.md](docs/platform-capabilities.md).
+4. Treat dated audit scorecards such as [docs/audit.md](docs/audit.md) as historical snapshots; current platform capability claims come from [docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md).
 
 ## Recommended repository verification set
 

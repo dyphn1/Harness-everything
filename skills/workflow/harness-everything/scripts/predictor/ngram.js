@@ -1,5 +1,5 @@
 'use strict';
-// In-process predictor scorer: hashed character n-grams + a linear layer (docs/system-one-routing.md, "N-gram provider").
+// In-process predictor scorer: hashed character n-grams + a linear layer (docs/predictor/routing.md, "N-gram provider").
 // Featurization must match scripts/predictor-ngram-train.py exactly; ci/predictor-ngram-behavior.test.js proves it.
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');

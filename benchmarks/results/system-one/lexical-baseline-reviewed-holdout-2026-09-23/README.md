@@ -15,7 +15,7 @@ node scripts/evaluate-system-one.js benchmarks/fixtures/system-one-holdout.json 
 
 [`report.json`](report.json) is the unmodified output. The holdout contains 215
 owner-reviewed cases and is described in
-[system-one-corpus.md](../../../../docs/system-one-corpus.md).
+[system-one-corpus.md](../../../../docs/predictor/corpus.md).
 
 ## Lexical baseline
 

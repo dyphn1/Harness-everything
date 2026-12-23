@@ -11,7 +11,7 @@ const items = n => Array.from({ length: n }, (_, i) => ({ id: `id${i}`, text: `p
 const reply = (batch, gold = () => 'tier1') => ({ labels: batch.map((_, i) => ({ i, gold: gold(i) })) });
 
 test('S1-L01 the instructions carry the owner rules from the corpus document and every item', () => {
-  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/system-one-corpus.md'), 'utf8'));
+  const rules = label.rulesFromDoc(fs.readFileSync(path.join(root, 'docs/predictor/corpus.md'), 'utf8'));
   assert.match(rules, /\| `tier1` \|/);
   assert.match(rules, /Label the work the prompt would start/);
   assert.doesNotMatch(rules, /## Cases/);

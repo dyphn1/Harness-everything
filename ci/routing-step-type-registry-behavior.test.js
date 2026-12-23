@@ -784,7 +784,7 @@ function legacyRequirements2an() {
 
 function legacyRequirements2ar() {
   return [
-    { id: 'req-change', stepType: 'behavior-change', summary: 'Correct the checkout behavior', acceptance: 'the behavior is corrected', requiredBindings: [{ id: 'domain-reference', path: 'docs/pr303-missing-reference.md' }], optionalBindings: [{ id: 'routing-reference', path: 'docs/routing.md' }] },
+    { id: 'req-change', stepType: 'behavior-change', summary: 'Correct the checkout behavior', acceptance: 'the behavior is corrected', requiredBindings: [{ id: 'domain-reference', path: 'docs/pr303-missing-reference.md' }], optionalBindings: [{ id: 'routing-reference', path: 'docs/routing-workflow/routing.md' }] },
     { id: 'req-verify', stepType: 'verification', summary: 'Verify the change', acceptance: 'verification evidence is recorded' },
   ];
 }
