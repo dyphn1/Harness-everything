@@ -439,7 +439,9 @@ function cmdVerify() {
 
 // I2 / H1: every mechanism probe, passing or not. Exit 1 when one fails.
 function cmdDoctor() {
-  const results = require('../lib/probes').probes({ home: env.HOME || env.USERPROFILE || undefined });
+  const { probes, nameProbes, codexRuntimeProbe } = require('../lib/probes');
+  const home = env.HOME || env.USERPROFILE || undefined;
+  const results = [...probes({ home }), ...nameProbes({ home, env }), codexRuntimeProbe({ home, env })];
   for (const r of results) process.stdout.write(`${r.ok ? 'ok  ' : 'WARN'} ${r.id}${r.ok ? '' : `: ${r.message}`}\n`);
   process.exit(results.every(r => r.ok) ? 0 : 1);
 }

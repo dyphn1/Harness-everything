@@ -39,6 +39,9 @@ switch (command) {
   case 'verify':
     runVerify();
     break;
+  case 'doctor':
+    runDoctor();
+    break;
   case 'verify-install':
     runInstallVerification(args.slice(1));
     break;
@@ -126,6 +129,8 @@ Commands:
                      tier/rationale + mandatory invariants + normalized knowledge signals.
                      Hookless platforms can call this explicitly at the start of software
                      work; hosts with UserPromptSubmit hooks receive it automatically.
+  doctor             Check this machine for old names, missing hook files and
+                     version gaps. Reports only; names the command that fixes each.
   verify-install     Compare installed Harness manifests and skill trees with
                      this package source; stale versions or missing files fail.
   codex-hooks        Explicit Codex user-hook compatibility fallback for hosts
@@ -193,6 +198,13 @@ function runVerify() {
     process.exit(1);
   }
   const result = spawnSync('node', [gatePath], { stdio: 'inherit' });
+  process.exit(result.status === null ? 1 : result.status);
+}
+
+// Same checks as the V2 command, not a second copy.
+function runDoctor() {
+  const script = path.resolve(__dirname, '..', 'v2', 'bin', 'harness.js');
+  const result = spawnSync(process.execPath, [script, 'doctor'], { stdio: 'inherit' });
   process.exit(result.status === null ? 1 : result.status);
 }
 

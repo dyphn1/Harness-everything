@@ -5,6 +5,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const manifest = require('./manifest');
 const { isPackagingNoise } = require('./packaging-noise');
+const { loadRenameMap } = require('./rename-map');
 
 const FAMILIES = Object.freeze([
   'workflow', 'documentation', 'development', 'design',
@@ -515,7 +516,14 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
   }
 }
 
-function installAgentsToTarget({ target, harnessSourceDir, packageVersion }) {
+// The current id for a name a user typed; an old name resolves through its alias.
+function currentSkillId(harnessSourceDir, name) {
+  const source = skillSource(harnessSourceDir);
+  const result = skillDir(source.sourceRoot, name, { layout: source.layout });
+  return result.status === 'present' ? path.basename(result.dir) : null;
+}
+
+function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renameMap = loadRenameMap() }) {
   const sourceDir = path.join(getSkillSourceDir(harnessSourceDir, 'fable-mode'), 'agents');
   if (!fs.existsSync(sourceDir) || !target || !target.path || !target.manifestPath) return;
 
@@ -543,6 +551,18 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion }) {
     const agentInfo = parseFrontmatter(sourcePath);
     const agentName = (agentInfo && agentInfo.name) || entry.name.replace(/\.md$/i, '');
     manifest.recordAgentInstall(target.manifestPath, packageVersion, agentName, destPath);
+  }
+
+  // Only agents this installer recorded are touched. The old file may hold user edits, so it is
+  // set aside under a name no host loads instead of being deleted.
+  for (const filePath of trackedPaths) {
+    const next = renameMap.agents[path.basename(filePath, '.md')];
+    if (!next || path.dirname(filePath) !== path.resolve(target.path) || !fs.existsSync(path.join(sourceDir, `${next}.md`))) continue;
+    if (fs.existsSync(filePath)) {
+      fs.renameSync(filePath, `${filePath}.replaced`);
+      console.log(`  ✅ Replaced agent ${path.basename(filePath)} with ${next}.md (old copy: ${filePath}.replaced)`);
+    }
+    manifest.removeAgentFromManifest(target.manifestPath, filePath);
   }
 }
 
@@ -681,6 +701,7 @@ module.exports = {
   getCanonicalSkillsDir,
   installSkillsToTargets,
   installAgentsToTarget,
+  currentSkillId,
   getInstalledSkills,
   getInstalledAgents,
   removeSkill,

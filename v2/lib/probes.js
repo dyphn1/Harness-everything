@@ -8,6 +8,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { loadRenameMap, renamedHookId } = require('../../scripts/lib/rename-map');
 
 const PACKAGE_JSON = path.resolve(__dirname, '..', '..', 'package.json');
 
@@ -70,8 +71,82 @@ function probes({ home = os.homedir(), packageVersion = (readJson(PACKAGE_JSON) 
   return results;
 }
 
+function newVariableName(name, map) {
+  if (map.variables[name]) return map.variables[name];
+  const prefix = Object.keys(map.variablePrefixes).find(p => name.startsWith(p));
+  return prefix ? map.variablePrefixes[prefix] + name.slice(prefix.length) : null;
+}
+
+// Old names left on this machine. Only `harness doctor` runs these: old names keep working, so a
+// session start should not repeat them. A name is reported once this package ships the new one.
+function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.env, packageRoot = path.dirname(PACKAGE_JSON), map = loadRenameMap(packageRoot) } = {}) {
+  const exists = (...parts) => fs.existsSync(path.join(packageRoot, ...parts));
+  const skillsRoot = path.join(packageRoot, 'skills');
+  const parents = [skillsRoot];
+  try { for (const name of fs.readdirSync(skillsRoot)) parents.push(path.join(skillsRoot, name)); } catch { /* no skills here */ }
+  const skillShips = id => parents.some(dir => fs.existsSync(path.join(dir, id, 'SKILL.md')));
+  const agentShips = id => parents.some(dir => ['fable-mode', 'team-run'].some(skill => fs.existsSync(path.join(dir, skill, 'agents', `${id}.md`))));
+
+  const files = [...new Set([home, cwd].flatMap(dir => ['settings.json', 'settings.local.json'].map(name => path.join(dir, '.claude', name))))];
+  const settings = files.map(file => ({ file, value: readJson(file) })).filter(s => s.value && typeof s.value === 'object');
+  const found = { variables: [], skills: [], hooks: [], missing: [], agents: [] };
+
+  const sources = [{ file: 'the environment', vars: env }, ...settings.map(s => ({ file: s.file, vars: s.value.env || {} }))];
+  for (const { file, vars } of sources) {
+    for (const name of Object.keys(vars)) {
+      const next = newVariableName(name, map);
+      if (next) found.variables.push(`${name} -> ${next} (${file})`);
+    }
+  }
+  for (const { file, value } of settings) {
+    for (const rule of Object.values(value.permissions || {}).flat()) {
+      const match = /^Skill\((?:harness-everything:)?([a-z0-9-]+)/.exec(String(rule));
+      const next = match && Object.hasOwn(map.skills, match[1]) && map.skills[match[1]];
+      if (next && skillShips(next)) found.skills.push(`${match[1]} -> ${next} (${file})`);
+    }
+    for (const hook of Object.values(value.hooks || {}).flat()) {
+      const next = renamedHookId(hook && hook.id, map);
+      if (next && (exists('hooks', 'scripts', `${next.split(':')[2]}.js`))) found.hooks.push(`${hook.id} -> ${next} (${file})`);
+    }
+  }
+  for (const { file, value } of [...settings, { file: path.join(home, '.codex', 'hooks.json'), value: readJson(path.join(home, '.codex', 'hooks.json')) }]) {
+    for (const command of hookCommands(value)) {
+      const script = (/"([^"]+\.js)"/.exec(command) || /'([^']+\.js)'/.exec(command) || /(\S+\.js)\b/.exec(command) || [])[1];
+      if (script && /harness/i.test(script) && path.isAbsolute(script) && !fs.existsSync(script)) found.missing.push(`${script} (${file})`);
+    }
+  }
+  for (const dir of new Set([home, cwd])) {
+    for (const [old, next] of Object.entries(map.agents)) {
+      const file = path.join(dir, '.claude', 'agents', `${old}.md`);
+      if (agentShips(next) && fs.existsSync(file)) found.agents.push(`${file} -> ${next}`);
+    }
+  }
+
+  const probe = (id, items, fix) => ({ id, ok: !items.length, message: `${items.join('; ')}. ${fix}` });
+  return [
+    probe('old-variable-names', found.variables, 'Update Harness on every host first, because an older version reads only the old names. Then rename them where they are set.'),
+    probe('old-skill-names', found.skills, 'Rename them in that file; a host does not apply a rule written for the old name.'),
+    probe('old-hook-ids', found.hooks, 'Run harness install --claude again (add -g for the home folder) to replace them.'),
+    probe('missing-hook-files', found.missing, 'Run harness plugin-sync, or harness install for hooks the installer wrote.'),
+    probe('old-agent-files', found.agents, 'Run harness install --claude again (add -g for the home folder) to replace them.'),
+  ];
+}
+
+// Codex runs hooks from a copied runtime, which stays at its version until it is refreshed.
+function codexRuntimeProbe({ home = os.homedir(), env = process.env, packageVersion = (readJson(PACKAGE_JSON) || {}).version } = {}) {
+  let state;
+  try { state = require('../../scripts/codex-hooks-compat').status({ codexHome: env.CODEX_HOME || path.join(home, '.codex') }); } catch (error) {
+    return { id: 'codex-hook-runtime', ok: false, message: `could not be read: ${error.message}. Run harness codex-hooks status.` };
+  }
+  return {
+    id: 'codex-hook-runtime',
+    ok: !(state.installed && semverLess(state.packageVersion, packageVersion)),
+    message: `the copied Codex hooks are ${state.packageVersion}, this package is ${packageVersion}. Run harness plugin-sync --host codex; Codex may ask to trust the hooks again.`,
+  };
+}
+
 function problemLines(opts) {
   try { return probes(opts).filter(p => !p.ok).map(p => `Harness check: ${p.message}`); } catch { return []; }
 }
 
-module.exports = { probes, problemLines, semverLess, installedV1Versions };
+module.exports = { probes, nameProbes, codexRuntimeProbe, problemLines, semverLess, installedV1Versions };

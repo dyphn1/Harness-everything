@@ -1,6 +1,6 @@
 # Naming Rollout Plan
 
-> **Status:** Proposal for owner review. No rename has started. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
+> **Status:** Approved; batches 0 and 1 are implemented. No name has changed yet. The names come from [naming-table.md](naming-table.md); this plan says what changes, in which order, and how each step is checked.
 
 ## 1. Goal
 
@@ -83,7 +83,7 @@ One batch is one pull request. File counts are the number of live files that men
 | 3. Old values | One shared function answers "is this a team workflow?" and replaces every check for a name starting with `fable-`; readers of workflow, profile and memory values accept both forms | No such prefix check is left; a saved state with an old value loads and finishes |
 | 4. Variables | The new name is read first, then the old one | Tests cover new only, old only, both, and neither |
 | 5. `harness doctor` | V1 gets the command, using the V2 checks; it also reports old names in settings | It changes no file, and it names the command that fixes each problem |
-| 6. `plugin-sync` and installer | Remove hooks and agents listed in the map under an old name | An upgrade from the previous release leaves no duplicate and touches no foreign entry |
+| 6. `plugin-sync` and installer | The installer removes hooks listed in the map under an old name and sets old agent files aside as `.md.replaced`. `plugin-sync` needs no change: it replaces a plugin as a whole, and Codex hooks by their recorded entries | An upgrade from the previous release leaves no duplicate and touches no foreign entry |
 
 ## 5. Rules for every commit
 

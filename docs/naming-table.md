@@ -1,6 +1,6 @@
 # Shared Naming Table
 
-> **Status:** Proposal for owner review. Nothing has been renamed. Old names stay valid until the table is approved and the rename ships.
+> **Status:** Approved. Nothing has been renamed yet; old names stay valid until the [rollout](naming-rollout-plan.md) reaches them.
 
 V1 and V2 use the same names. This table lists each current name, its replacement and the reason. It extends the direction approved in [#480](https://github.com/dyphn1/Harness-everything/issues/480).
 
@@ -284,13 +284,13 @@ flowchart LR
 
 | What depends on an old name | How it stays working | `doctor` reports | `plugin-sync` does |
 |---|---|---|---|
-| Skill names | An `alias` field in the skill's metadata (does not exist yet) | Settings and rules that still use the old name | Nothing; the alias covers it |
+| Skill names | An `alias` field in the skill's metadata (exists) | Settings and rules that still use the old name | Nothing; the alias covers it |
 | Hook paths in Claude Code | The plugin ships its own hook list, so an update replaces both together | A path to a file that no longer exists | Updates the plugin (exists) |
 | Hook paths in Codex | Hooks run from a copied runtime for one version, so the old copy keeps working until it is refreshed | A runtime older than the installed plugin | Refreshes the copy (exists); Codex may ask for hook approval again |
 | `HARNESS_SYSTEM_ONE_*` variables | The code reads the new name first, then the old one | Old variables still set, and where | Shows the replacement; edits a settings file only after confirmation and with a backup |
 | Local observations, training data and models | The folder on disk keeps its current name | Data that cannot be found | Nothing; no data is moved |
 
-- `doctor` exists only in the V2 command today and has three checks. V1 needs the same command, using the same checks rather than a second copy.
+- `harness doctor` runs the same checks from the V1 and the V2 command.
 - `plugin-sync` already has `--dry-run` and handles Claude Code, Codex and Antigravity. OpenCode and copied installs still need a decision.
 - An alias helps Harness find a skill. It does not make a host accept the old name as a typed command.
 - Historical records keep the old names: the changelog, benchmark results and closed issues.
