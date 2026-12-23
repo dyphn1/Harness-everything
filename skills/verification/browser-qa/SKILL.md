@@ -4,7 +4,7 @@ description: "Run browser-based quality checks on a working web page or app, and
 license: Apache-2.0
 metadata:
   author: Miya Daniel
-  version: 1.15.0
+  version: 1.21.2
 ---
 
 # Browser QA

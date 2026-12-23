@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: fable-discipline
   author: Miya Daniel
-  version: 1.8.0
+  version: 1.21.2
 ---
 
 # Team Stage Check (Macro Task Discipline & Safety Net)
