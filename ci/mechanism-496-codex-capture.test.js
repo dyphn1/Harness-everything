@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const CANONICAL_ADAPTER = path.join(ROOT, 'hooks/scripts/codex-experience-deliver.js');
 const PACKAGED_ADAPTER = path.join(ROOT, 'plugins/harness-everything/hooks/scripts/codex-experience-deliver.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts/errors-sync.js');
-const ERRORS_LOCAL = path.join(ROOT, 'scripts/errors-local.js');
+const ERRORS_LOCAL = path.join(ROOT, 'scripts/experience-draft-manage.js');
 const LEDGER = path.join(ROOT, '.agents/harness-everything/errors');
 const E3_FILE = fs.readdirSync(LEDGER).find(file => /^E-0003-[a-z0-9-]+\.md$/.test(file));
 const COMMITLINT_OUTPUT = fs.readFileSync(
@@ -85,7 +85,7 @@ function runCli(args, cwd, env) {
 
 function listRecords(workspaceRoot, env, extraArgs = []) {
   const res = runCli(['list', '--json', ...extraArgs], workspaceRoot, env);
-  assert.equal(res.status, 0, res.stderr || 'errors-local list should exit 0');
+  assert.equal(res.status, 0, res.stderr || 'experience-draft-manage list should exit 0');
   return JSON.parse(res.stdout);
 }
 
@@ -178,7 +178,7 @@ function runEndToEndB(adapterPath, label) {
     ctx.workspaceRoot,
     ctx.env
   );
-  assert.equal(addAction.status, 0, addAction.stderr || 'errors-local add action exits 0');
+  assert.equal(addAction.status, 0, addAction.stderr || 'experience-draft-manage add action exits 0');
 
   const preRes = runHook(
     adapterPath,
@@ -210,7 +210,7 @@ function runEndToEndB(adapterPath, label) {
     ctx.workspaceRoot,
     ctx.env
   );
-  assert.equal(addFailure.status, 0, addFailure.stderr || 'errors-local add failure exits 0');
+  assert.equal(addFailure.status, 0, addFailure.stderr || 'experience-draft-manage add failure exits 0');
 
   const postRes = runHook(
     adapterPath,

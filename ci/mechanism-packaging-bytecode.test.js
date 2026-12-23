@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { copyDir } = require('../scripts/lib/skills');
-const { filesUnder } = require('../scripts/build-openai-submission');
+const { filesUnder } = require('../scripts/openai-submission-build');
 const root = path.resolve(__dirname, '..');
 const noise = files => files.filter(f => /(^|[\\/])__pycache__([\\/]|$)|\.py[co]$/.test(f));
 

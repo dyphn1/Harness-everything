@@ -135,7 +135,7 @@ function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.en
 // Codex runs hooks from a copied runtime, which stays at its version until it is refreshed.
 function codexRuntimeProbe({ home = os.homedir(), env = process.env, packageVersion = (readJson(PACKAGE_JSON) || {}).version } = {}) {
   let state;
-  try { state = require('../../scripts/codex-hooks-compat').status({ codexHome: env.CODEX_HOME || path.join(home, '.codex') }); } catch (error) {
+  try { state = require('../../scripts/codex-hooks-manage').status({ codexHome: env.CODEX_HOME || path.join(home, '.codex') }); } catch (error) {
     return { id: 'codex-hook-runtime', ok: false, message: `could not be read: ${error.message}. Run harness codex-hooks status.` };
   }
   return {

@@ -4,7 +4,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { collectContract, renderContractMarkdown, validateContract } = require('../scripts/repository-contract');
+const { collectContract, renderContractMarkdown, validateContract } = require('../scripts/repo-contract-sync');
 
 const contract = collectContract();
 const failures = validateContract(contract);

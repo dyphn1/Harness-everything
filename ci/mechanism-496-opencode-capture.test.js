@@ -12,7 +12,7 @@ const { createV2Driver } = require('./lib/opencode-v2-driver');
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'opencode-plugin', 'index.mjs');
 const ERRORS_SYNC = path.join(ROOT, 'scripts', 'errors-sync.js');
-const ERRORS_LOCAL = path.join(ROOT, 'scripts', 'errors-local.js');
+const ERRORS_LOCAL = path.join(ROOT, 'scripts', 'experience-draft-manage.js');
 const LEDGER = path.join(ROOT, '.agents', 'harness-everything', 'errors');
 const E3_FILE = fs.readdirSync(LEDGER).find(file => /^E-0003-[a-z0-9-]+\.md$/.test(file));
 const COMMITLINT_OUTPUT = fs.readFileSync(
@@ -104,7 +104,7 @@ function runCli(args, cwd, env) {
 
 function listRecords(workspaceRoot, env, extraArgs = []) {
   const res = runCli(['list', '--json', ...extraArgs], workspaceRoot, env);
-  assert.equal(res.status, 0, res.stderr || 'errors-local list should exit 0');
+  assert.equal(res.status, 0, res.stderr || 'experience-draft-manage list should exit 0');
   return JSON.parse(res.stdout);
 }
 
@@ -230,7 +230,7 @@ test('Row 2: CLI-added provisional lesson is injected on next action event (labe
     ctx.workspaceRoot,
     ctx.env
   );
-  assert.equal(addRes.status, 0, addRes.stderr || 'errors-local add exits 0');
+  assert.equal(addRes.status, 0, addRes.stderr || 'experience-draft-manage add exits 0');
 
   await runWithDriver(ctx, async driver => {
     const before = {

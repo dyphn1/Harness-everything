@@ -10,7 +10,7 @@ const STATUSES = new Set(['proposed', 'accepted', 'retired']);
 const ALIAS = /^[A-Z]$/;
 const MERMAID_ID = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const IDENTIFIER = /^ERR-\d{8}-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const USAGE = 'Usage: node scripts/error-handling-map.js <new|set-status|check> [--map <nodes.yaml>] [--diagram <README.md>] [--alias <X> --name <text> [--date YYYYMMDD] | --id <identifier> --status <proposed|accepted|retired>]';
+const USAGE = 'Usage: node scripts/error-map-update.js <new|set-status|check> [--map <nodes.yaml>] [--diagram <README.md>] [--alias <X> --name <text> [--date YYYYMMDD] | --id <identifier> --status <proposed|accepted|retired>]';
 
 function parseArgs(argv) {
   const verb = argv[0];
@@ -282,7 +282,7 @@ function main() {
 try {
   main();
 } catch (error) {
-  console.error('[error-handling-map] ' + error.message);
+  console.error('[error-map-update] ' + error.message);
   process.exitCode = 1;
 }
 

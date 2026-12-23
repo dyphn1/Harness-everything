@@ -263,7 +263,7 @@ function createContext(options = {}) {
       return result && result.status === 0 && !result.error;
     })
   };
-  context.codexHooksInstall = options.codexHooksInstall || (installOptions => require('./codex-hooks-compat').install({
+  context.codexHooksInstall = options.codexHooksInstall || (installOptions => require('./codex-hooks-manage').install({
     ...installOptions,
     codexHome: options.codexHome,
     env: options.env
@@ -733,7 +733,7 @@ function syncAgy(context) {
     if (!context.agySourcePackage && (inCheckout || !isCompleteHostPackage(sourcePackage, context.plugin))) {
       generated = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-agy-package-'));
       sourcePackage = path.join(generated, context.plugin);
-      const staged = spawnSync(process.execPath, [path.join(__dirname, 'stage-host-plugin.js'), sourcePackage], { encoding: 'utf8' });
+      const staged = spawnSync(process.execPath, [path.join(__dirname, 'host-plugin-stage.js'), sourcePackage], { encoding: 'utf8' });
       if (staged.status !== 0) throw new Error(`could not generate the host package: ${(staged.stderr || staged.stdout || '').trim()}`);
     }
     assertCompleteHostPackage(sourcePackage, { name: context.plugin });

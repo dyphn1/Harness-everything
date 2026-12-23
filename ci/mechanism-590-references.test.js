@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { classifyReference, checkSkillReferences } = require('./reference-check');
-const { classifyReportedLink, harnessReachableReferenceFiles, runCanonicalWazaChecks, normalizeReport } = require('../scripts/waza-harness-check');
+const { classifyReportedLink, harnessReachableReferenceFiles, runCanonicalWazaChecks, normalizeReport } = require('../scripts/skill-waza-check');
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-references-'));
 const write = (file, content = '') => {

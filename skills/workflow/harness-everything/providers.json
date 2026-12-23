@@ -10,7 +10,7 @@
     {
       "slot": "stage.writeSet.compare",
       "ownerSkill": "harness-everything",
-      "entry": "scripts/providers/check-packet-write-set.js",
+      "entry": "scripts/providers/card-write-set-check.js",
       "contractVersion": 1
     }
   ]

@@ -9,7 +9,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
-const CHECKER_SOURCE = path.join(ROOT, 'scripts', 'check-packet-write-set.js');
+const CHECKER_SOURCE = path.join(ROOT, 'scripts', 'card-write-set-check.js');
 const FIXED_DATE = '2000-01-01T00:00:00Z';
 
 function isOutside(root, target, pathApi = path) {

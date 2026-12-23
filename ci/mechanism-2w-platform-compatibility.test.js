@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 const matrix = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', 'platform-compatibility.json'), 'utf8'));
 const platforms = require('../hooks/scripts/lib/platforms');
 const manifest = require('../scripts/lib/manifest');
-const { build } = require('../scripts/build-openai-submission');
+const { build } = require('../scripts/openai-submission-build');
 
 const DIMENSIONS = [
   'standaloneSkills',

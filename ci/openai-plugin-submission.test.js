@@ -72,7 +72,7 @@ try {
   const first = path.join(tmp, 'first.zip');
   const second = path.join(tmp, 'second.zip');
   for (const output of [first, second]) {
-    const run = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build-openai-submission.js'), '--output', output], {
+    const run = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'openai-submission-build.js'), '--output', output], {
       cwd: ROOT,
       encoding: 'utf8'
     });

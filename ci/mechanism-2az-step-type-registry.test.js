@@ -32,7 +32,7 @@ const packageRoot = path.join(ROOT, 'plugins/harness-everything');
 const packageRegistryFile = path.join(packageRoot, 'hooks/scripts/lib/step-types.json');
 const workflowObligations = require(path.join(ROOT, 'hooks/scripts/lib/workflow-obligations.js'));
 const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
-const compat = require(path.join(ROOT, 'scripts/codex-hooks-compat.js'));
+const compat = require(path.join(ROOT, 'scripts/codex-hooks-manage.js'));
 
 const EXPECTED_IDS = ['behavior-change', 'commit', 'doc-change', 'review', 'verification'];
 const { NAMES } = require('../hooks/scripts/lib/stored-names');

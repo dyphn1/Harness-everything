@@ -1228,7 +1228,7 @@ try {
   check('entry usage mentions every option used by the CLI contract', () => {
     const testCase = makeCase('usage options');
     const response = jsonResponse(cli(['--help', '--json'], testCase), 0, 'HELP');
-    for (const option of ['--runner', '--model', '--packet', '--worktree', '--scratch', '--report', '--effort', '--assignment', '--admission-policy', '--dry-run', '--json', '--help']) {
+    for (const option of ['--runner', '--model', '--card', '--worktree', '--scratch', '--report', '--effort', '--assignment', '--admission-policy', '--dry-run', '--json', '--help']) {
       assert.ok(response.message.includes(option), `usage is missing ${option}`);
     }
   });

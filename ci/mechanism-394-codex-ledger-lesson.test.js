@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
-const compat = require('../scripts/codex-hooks-compat');
+const compat = require('../scripts/codex-hooks-manage');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN_ROOT = path.join(ROOT, 'plugins', 'harness-everything');

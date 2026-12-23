@@ -11,7 +11,7 @@ const {
   CYCLONEDX_VERSION,
   validateBom,
   writeBom
-} = require('../scripts/generate-sbom');
+} = require('../scripts/sbom-generate');
 
 const ROOT = path.resolve(__dirname, '..');
 const packageJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -21,8 +21,8 @@ const npmCommand = 'npm';
 
 const execPlugin = releaseConfig.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === '@semantic-release/exec');
 assert.ok(execPlugin, 'semantic-release exec plugin is required for SBOM generation');
-assert.match(execPlugin[1].prepareCmd, /generate-sbom\.js --output sbom\.cdx\.json --version \$\{nextRelease\.version\}/);
-assert.match(execPlugin[1].prepareCmd, /generate-sbom\.js --validate sbom\.cdx\.json --version \$\{nextRelease\.version\}/);
+assert.match(execPlugin[1].prepareCmd, /sbom-generate\.js --output sbom\.cdx\.json --version \$\{nextRelease\.version\}/);
+assert.match(execPlugin[1].prepareCmd, /sbom-generate\.js --validate sbom\.cdx\.json --version \$\{nextRelease\.version\}/);
 
 const githubPlugin = releaseConfig.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === '@semantic-release/github');
 assert.ok(githubPlugin, 'semantic-release github plugin is required for release publication');

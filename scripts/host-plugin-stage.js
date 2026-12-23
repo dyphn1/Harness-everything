@@ -20,7 +20,7 @@ const INPUTS = [
 ];
 
 function stage(output) {
-  if (!output) throw new Error('Usage: node scripts/stage-host-plugin.js <new output directory>');
+  if (!output) throw new Error('Usage: node scripts/host-plugin-stage.js <new output directory>');
   const destination = path.resolve(output);
   const parent = fs.realpathSync.native(path.dirname(destination));
   const relative = path.relative(fs.realpathSync.native(ROOT), path.join(parent, path.basename(destination)));
@@ -65,7 +65,7 @@ function stage(output) {
 }
 
 try {
-  if (process.argv.length !== 3) throw new Error('Usage: node scripts/stage-host-plugin.js <new output directory>');
+  if (process.argv.length !== 3) throw new Error('Usage: node scripts/host-plugin-stage.js <new output directory>');
   stage(process.argv[2]);
 } catch (error) {
   console.error(error.message);

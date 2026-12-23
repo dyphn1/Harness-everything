@@ -2,7 +2,7 @@
 
 // #706 Phase 2: fresh-install and upgrade parity between the tracked host
 // package (plugins/harness-everything) and the standalone generated package
-// (scripts/stage-host-plugin.js), through each consumer's own install path.
+// (scripts/host-plugin-stage.js), through each consumer's own install path.
 // Consumers: Codex local/managed marketplace identity, Codex compatibility
 // hooks, Antigravity plugin sync, the npm tarball, and the public Skills
 // submission. Claude Code installs from the repository root and does not read
@@ -17,9 +17,9 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const TRACKED = path.join(ROOT, 'plugins', 'harness-everything');
-const compat = require('../scripts/codex-hooks-compat');
+const compat = require('../scripts/codex-hooks-manage');
 const pluginSync = require('../scripts/plugin-sync');
-const submission = require('../scripts/build-openai-submission');
+const submission = require('../scripts/openai-submission-build');
 const { assertCompleteHostPackage } = require('../scripts/lib/host-package');
 
 const MANIFESTS = ['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json'];
@@ -133,7 +133,7 @@ function check(name, run) {
 
 try {
   const staged = path.join(work, 'staged');
-  const stage = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'stage-host-plugin.js'), staged], { encoding: 'utf8' });
+  const stage = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'host-plugin-stage.js'), staged], { encoding: 'utf8' });
   assert.strictEqual(stage.status, 0, stage.stderr);
 
   check('package completeness contract', () => {

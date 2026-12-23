@@ -11,7 +11,7 @@ const localErrors = require('../hooks/scripts/lib/experience-store');
 const { skillPath } = require('./lib/skill-paths');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCRIPT = path.join(ROOT, 'scripts', 'error-ledger-oracle.js');
+const SCRIPT = path.join(ROOT, 'scripts', 'experience-scan-check.js');
 const TMP = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-error-ledger-oracle-')));
 process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
 

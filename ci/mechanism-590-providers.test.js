@@ -38,7 +38,7 @@ check('derivation preserves supplied fields and records provider provenance', ()
 check('manifest validation rejects duplicate, unknown, wrong-owner, wrong-version and unsafe entries', () => {
   const base = { schemaVersion: 1, providers: [
     { slot: 'stage.deriveDefaults', ownerSkill: 'harness-everything', entry: 'scripts/providers/stage-defaults.js', contractVersion: 1 },
-    { slot: 'stage.writeSet.compare', ownerSkill: 'harness-everything', entry: 'scripts/providers/check-packet-write-set.js', contractVersion: 1 },
+    { slot: 'stage.writeSet.compare', ownerSkill: 'harness-everything', entry: 'scripts/providers/card-write-set-check.js', contractVersion: 1 },
   ] };
   const cases = [
     ['duplicate slot', m => { m.providers[1].slot = m.providers[0].slot; }],
@@ -113,7 +113,7 @@ check('write-set comparison distinguishes match, mismatch, and unavailable input
     assert.equal(unavailable.status, 'unavailable');
     assert.notEqual(unavailable.status, 'checked', 'missing Git checkout never earns comparison credit');
 
-    const cli = path.join(ROOT, 'scripts/check-packet-write-set.js');
+    const cli = path.join(ROOT, 'scripts/card-write-set-check.js');
     const runCli = (args, cwd = repo) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
     const matching = runCli(['--base', base, '--allow', 'allowed.txt']);
     assert.equal(matching.status, 0);
@@ -130,7 +130,7 @@ check('write-set comparison distinguishes match, mismatch, and unavailable input
     assert.equal(malformed.stdout, '');
     assert.equal(malformed.stderr, [
       'error: unknown option "--unknown"',
-      'Usage: node scripts/check-packet-write-set.js --base <sha> [--head <rev>] --allow <path-or-glob>... [--allow-file <file>]',
+      'Usage: node scripts/card-write-set-check.js --base <sha> [--head <rev>] --allow <path-or-glob>... [--allow-file <file>]',
       '',
     ].join('\n'));
 
@@ -139,7 +139,7 @@ check('write-set comparison distinguishes match, mismatch, and unavailable input
     assert.equal(outsideRepo.stdout, '');
     assert.equal(outsideRepo.stderr, [
       'error: current working directory is not inside a Git repository',
-      'Usage: node scripts/check-packet-write-set.js --base <sha> [--head <rev>] --allow <path-or-glob>... [--allow-file <file>]',
+      'Usage: node scripts/card-write-set-check.js --base <sha> [--head <rev>] --allow <path-or-glob>... [--allow-file <file>]',
       '',
     ].join('\n'));
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
@@ -170,13 +170,13 @@ check('provider discovery does not execute provider code and Core-alone copy loa
 
     const malformedCopy = path.join(temp, 'malformed-core');
     fs.cpSync(CORE, malformedCopy, { recursive: true });
-    fs.writeFileSync(path.join(malformedCopy, 'scripts/providers/check-packet-write-set.js'), "module.exports = { compare: () => ({ status: 'match' }) };\n");
+    fs.writeFileSync(path.join(malformedCopy, 'scripts/providers/card-write-set-check.js'), "module.exports = { compare: () => ({ status: 'match' }) };\n");
     const malformedSpec = require(path.join(malformedCopy, 'scripts/stage-validate.js'));
     assert.equal(malformedSpec.compareWriteSet({ cwd: malformedCopy, base: 'missing', allow: ['x'] }).status, 'error');
 
     const errorCopy = path.join(temp, 'error-core');
     fs.cpSync(CORE, errorCopy, { recursive: true });
-    fs.writeFileSync(path.join(errorCopy, 'scripts/providers/check-packet-write-set.js'), "module.exports = { compare() { throw new Error('provider exploded'); } };\n");
+    fs.writeFileSync(path.join(errorCopy, 'scripts/providers/card-write-set-check.js'), "module.exports = { compare() { throw new Error('provider exploded'); } };\n");
     const errorSpec = require(path.join(errorCopy, 'scripts/stage-validate.js'));
     assert.equal(errorSpec.compareWriteSet({ cwd: errorCopy, base: 'missing', allow: ['x'] }).status, 'error');
     assert.match(errorSpec.compareWriteSet({ cwd: errorCopy, base: 'missing', allow: ['x'] }).error, /provider exploded/);

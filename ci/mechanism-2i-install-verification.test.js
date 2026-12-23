@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const helper = require('./test-helper');
 const manifest = require('../scripts/lib/manifest');
-const { verifyManifest } = require('../scripts/verify-install');
+const { verifyManifest } = require('../scripts/install-verify');
 
 console.log('\n[2i] Installed version and skill-tree verification...');
 const root = helper.tempDir('.mechanism-test-install-verification');

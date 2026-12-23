@@ -96,7 +96,7 @@ jobs:
       - name: Publish generated host plugin branch
         run: |
           git fetch --quiet --tags origin main
-          node scripts/publish-host-plugin-dist.js --ref origin/main --push
+          node scripts/host-plugin-publish.js --ref origin/main --push
 
       - name: Upload release SBOM artifact
         if: ${{ hashFiles('sbom.cdx.json') != '' }}

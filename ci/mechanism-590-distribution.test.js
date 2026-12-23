@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
-const { build } = require('../scripts/build-openai-submission');
+const { build } = require('../scripts/openai-submission-build');
 
 const repoRoot = path.resolve(__dirname, '..');
 const skills = require('../scripts/lib/skills');

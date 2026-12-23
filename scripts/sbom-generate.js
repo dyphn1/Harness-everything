@@ -142,7 +142,7 @@ function buildBom(root = ROOT, options = {}) {
     version: 1,
     metadata: {
       timestamp: options.timestamp || new Date().toISOString(),
-      tools: [{ vendor: 'Harness Everything', name: 'generate-sbom.js', version }],
+      tools: [{ vendor: 'Harness Everything', name: 'sbom-generate.js', version }],
       component: {
         type: 'application',
         'bom-ref': rootPurl,
@@ -201,8 +201,8 @@ function parseArgs(argv) {
 function main(argv = process.argv.slice(2)) {
   const options = parseArgs(argv);
   if (options.help) {
-    console.log('Usage: node scripts/generate-sbom.js [--output <file>] [--version <x.y.z>]');
-    console.log('       node scripts/generate-sbom.js --validate <file> [--version <x.y.z>]');
+    console.log('Usage: node scripts/sbom-generate.js [--output <file>] [--version <x.y.z>]');
+    console.log('       node scripts/sbom-generate.js --validate <file> [--version <x.y.z>]');
     return 0;
   }
   if (options.validate) {

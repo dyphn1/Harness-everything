@@ -11,7 +11,7 @@ Bug/regression/flake labels or `fix`/`bug` title prefixes qualify; reports keep 
 - `--instructions <path>` explicitly selects local instruction files; repeat as needed.
 - `--tracker <file.json>` selects an offline issue export; repeat it for additional files.
 - `--no-memory` disables memory and instruction sources; docs and tracker sources remain enabled.
-- `--hide-ledger` excludes existing error-ledger files from the scan.
+- `--hide-experiences` excludes existing error-ledger files from the scan.
 - `--home <dir>` changes the local home used to resolve automatic memory.
 
 - **Redaction scope:** the opaque-ref/no-excerpt rules below apply only to fields derived from local-store rows. Git, doc and tracker fields in the same report keep their own sanitization (repo-existing sites, issue reference only); local-store redaction does not rewrite them. The whole combined report still follows the privacy rules below and stays local.

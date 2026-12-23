@@ -7,10 +7,10 @@ const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const yaml = require('js-yaml');
 const { test } = require('node:test');
-const { classifyPaths, classifyChangeSet } = require('../scripts/ci-change-scope');
+const { classifyPaths, classifyChangeSet } = require('../scripts/change-scope-classify');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCRIPT = path.join(ROOT, 'scripts', 'ci-change-scope.js');
+const SCRIPT = path.join(ROOT, 'scripts', 'change-scope-classify.js');
 const CHANGE_SCOPE_JOB = 'ci-change-scope';
 const SELF_REGRESSION_GATE = 'self-regression-gate';
 const SELF_REGRESSION_IF = "${{ !cancelled() && (needs.ci-change-scope.result != 'success' || needs.ci-change-scope.outputs.scope != 'docs-only') }}";
@@ -111,7 +111,7 @@ function assertScopeGating({ ci, release, governance }) {
   assert.equal(scope.env.GITHUB_EVENT_NAME, undefined, 'the runner-provided GITHUB_EVENT_NAME is not overwritten');
   assert.equal(scope.env.PR_BASE_SHA, '${{ github.event.pull_request.base.sha }}');
   assert.equal(scope.env.PR_HEAD_SHA, '${{ github.event.pull_request.head.sha }}');
-  assert.match(scope.run, /node scripts\/ci-change-scope\.js "\$GITHUB_EVENT_NAME" "\$PR_BASE_SHA" "\$PR_HEAD_SHA"/);
+  assert.match(scope.run, /node scripts\/change-scope-classify\.js "\$GITHUB_EVENT_NAME" "\$PR_BASE_SHA" "\$PR_HEAD_SHA"/);
   assert.match(scope.run, /printf 'scope=%s\\n' "\$scope" >> "\$GITHUB_OUTPUT"/);
 
   // Self-regression depends on the classifier and keeps the exact predicate.
@@ -185,7 +185,7 @@ test('empty, mixed, look-alike, malformed, and non-allowlisted paths run full re
     ['CHANGELOG.md.js'],
     ['docs\\guide.md'],
     ['.github/workflows/ci.yml'],
-    ['scripts/ci-change-scope.js'],
+    ['scripts/change-scope-classify.js'],
     ['docs//guide.md'],
     ['/docs/guide.md'],
     ['docs/./guide.md'],
