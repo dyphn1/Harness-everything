@@ -10,6 +10,7 @@ A monthly comparison cannot say **why** something changed, because models and ta
 | --- | --- | --- |
 | Does a mechanism keep its contract? | Mechanism test | [VERIFICATION.md](../../VERIFICATION.md) |
 | Did a real host load and run it? | Preserved host session | [platform-capabilities.md](../hosts/platform-capabilities.md) |
+| Does real work get cheaper from month to month? | Monthly comparison | [monthly-comparison.md](monthly-comparison.md) |
 | Did it cause better behavior? | Paired runs, with and without it | [BENCHMARK_SOP.md](../../BENCHMARK_SOP.md) |
 | What was measured so far? | Recorded results | [benchmarks/README.md](../../benchmarks/README.md) |
 | Does a behavior still hold? | Behavior cases run on demand | `behavioral-evals/` |
@@ -18,9 +19,9 @@ A failed or unclear experiment is kept. It often shows a trade-off that a succes
 
 ## Known limits
 
-- **Fix in V1:** No runbook exists for the monthly comparison, and no data feeds it.
+- **Fix in V1:** The [monthly comparison](monthly-comparison.md) has a runbook but has not been made yet. The first one is planned for early February 2027.
 - **Fix in V1:** [AGENTS.md](../../AGENTS.md) and [BENCHMARK_SOP.md](../../BENCHMARK_SOP.md) present paired benchmarks as the main evidence, not as a support.
-- **Fix in V1:** The cost of [one completed phase](../state-loop/README.md#what-counts-as-one-completed-phase) is unknown. The work board counts the phases, but nothing joins that count with tokens and money.
+- **Fix in V1:** The cost of [one completed phase](../state-loop/README.md#what-counts-as-one-completed-phase) is still unknown, because work had no cards before 2026-12-24.
 
 What was tried before is in [history.md](history.md).
 
