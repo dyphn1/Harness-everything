@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.22.0](https://github.com/dyphn1/Harness-everything/compare/v1.21.6...v1.22.0) (2026-12-24)
+
+### Features
+
+* **cli:** give v1 the board, sense, exp and recorded verify commands ([1d5e0e6](https://github.com/dyphn1/Harness-everything/commit/1d5e0e6edbf6e1cce5095a1dcb72ee0842214fb1))
+
+### Bug Fixes
+
+* **cli:** leave arguments after the verify delimiter to the command ([6f81f5d](https://github.com/dyphn1/Harness-everything/commit/6f81f5d5a5a4aad139f6e454f294f4bed1a63a4d))
+
 ## [1.21.6](https://github.com/dyphn1/Harness-everything/compare/v1.21.5...v1.21.6) (2026-12-23)
 
 ### Bug Fixes
