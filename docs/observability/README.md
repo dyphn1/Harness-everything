@@ -18,9 +18,8 @@ Telemetry stays on the machine and stores no prompts, code or paths.
 
 ## Known limits
 
-- [Completed phases](../state-loop/README.md#what-counts-as-one-completed-phase) are not counted, so cost per result is unknown.
-- The author now reads tokens and cost in an external tool, [token-monitor](https://github.com/Javis603/token-monitor), while the repository ships an integration with `codeburn`. Token-monitor has no skill statistics.
-- Whether the AgentsView integration grows further or is dropped is undecided.
+- **Fix in V1:** Cost per [completed phase](../state-loop/README.md#what-counts-as-one-completed-phase) is unknown; see [evaluation](../evaluation/README.md#known-limits).
+- **Accepted:** Tokens and cost are read in an external tool, [token-monitor](https://github.com/Javis603/token-monitor). It has no skill statistics, so those come from the local records of Harness. The integration with `codeburn` stays as it is, and the AgentsView plan ([#678](https://github.com/dyphn1/Harness-everything/issues/678) to [#681](https://github.com/dyphn1/Harness-everything/issues/681)) stops.
 
 What was tried before is in [history.md](history.md).
 

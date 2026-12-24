@@ -2,6 +2,8 @@
 
 Entry files speak at the start of a session. A hook speaks later, next to the action it concerns, in a few words. The two complement each other.
 
+Published measurements support this split: models use information at the start and the end of a context better than information in the middle. As a context fills up, the advantage of the start weakens and the end holds. A long session therefore needs the reminder at the action, not only the text at the start. See [sources](../overview/sources.md#attention-at-the-start-and-the-end) for what was measured and on which models.
+
 People are asked only when an action is **irreversible or security-sensitive**. Everything else is a reminder, with one exception: on Codex and Antigravity, the Stop step can keep a turn open to ask for missing evidence. That continuation is bounded. A stateless model cannot track how often something has happened, and a counter cannot tell whether a problem is solved, so counting is not used to stop work.
 
 ## How it works today
@@ -24,7 +26,6 @@ flowchart LR
 
 ## Known limits
 
-- The gate rules have not been checked one by one against the "irreversible or security-sensitive" line.
-- The claim that attention is strongest at the start and the end of a context needs a published source. Until then it is a design assumption.
+- **Fix in V1:** The gate rules have not been checked one by one against the "irreversible or security-sensitive" line.
 
 What was tried before is in [history.md](history.md).

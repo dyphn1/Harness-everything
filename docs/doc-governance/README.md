@@ -24,9 +24,9 @@ A change to the policy files or to the list of governed documents needs a review
 
 ## Known limits
 
-- The strict review tier still covers files that explain nothing, such as test runners.
-- A change in code does not point to the document that describes it.
-- Nothing automatic stops documents from scattering again. The placement rule is only written down.
+- **Accepted:** The strict review tier still covers files that explain nothing, such as test runners.
+- **Moved to V2:** A change in code does not point to the document that describes it.
+- **Fix in V1:** Nothing automatic stops documents from scattering again. A CI check will require that a new document can be reached from the page of its topic.
 
 What was tried before is in [history.md](history.md).
 

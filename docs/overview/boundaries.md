@@ -1,4 +1,4 @@
-# Topic Boundaries and Open Questions
+# Topic Boundaries and Answered Questions
 
 ## Which topic owns what
 
@@ -23,15 +23,19 @@
 
 ## Open questions
 
-1. **Merged steps:** what evidence shows that one action met several obligations?
-2. **Prediction target:** should one prediction cover the skill, the model, moving the workflow forward and when to stop?
-3. **Memory:** where does lasting workspace memory belong in the learning cycle? Should a periodic review also keep decisions that went well?
-4. **Usage tools:** does token-monitor replace `codeburn`? What supplies skill statistics? Does the AgentsView plan ([#678](https://github.com/dyphn1/Harness-everything/issues/678) to [#681](https://github.com/dyphn1/Harness-everything/issues/681)) continue?
-5. **Counting phases:** what counts as [one completed phase](../state-loop/README.md#what-counts-as-one-completed-phase) is settled. The [work board](../state-loop/README.md#the-work-board) records them: a check that is a command is recorded by the tool, and any other check is written down with what was confirmed, where the evidence is and who confirmed it. The two are counted apart. Status blocks cannot be counted, because of [#672](https://github.com/dyphn1/Harness-everything/issues/672).
-6. **Documents:** what stops them from scattering again?
-7. **Tests and releases:** what are the final test groups, and how is a change in behavior detected?
-8. **V1 completion:** the [four paths](README.md#when-v1-is-complete) are settled. Which label does each other known limit get: fix in V1, accept, or move to V2?
-9. **Work board:** the move is settled. V1 connects the board together with the code it depends on, behind the [shared commands](../adr/DIST-008-one-command-surface.md). The hooks deliver the current card and the machine's lessons ([error-learning](../error-learning/README.md#how-it-works-today)). Completed phases are counted. Still to do: the separate V2 hooks go away.
-10. **Attention:** which published source supports the claim about the start and end of a context?
+The owner answered all ten questions on 2026-12-24. The numbers stay, because other pages and notes refer to them.
+
+| # | Question | Answer | Details |
+|---|---|---|---|
+| 1 | What evidence shows that one action met several obligations? | Evidence is needed only where a result goes to another agent or a person. One piece may support several obligations. | [routing-workflow](../routing-workflow/README.md) |
+| 2 | What should V1 predict? | The next step and a fitting skill, with a record of whether it was taken. Model, cost and when to stop belong to V2. | [predictor](../predictor/README.md#known-limits) |
+| 3 | Where does lasting memory belong? | In `experience-review`, for good decisions as well as failures. V1 has the rule; V2 automates it. | [error-learning](../error-learning/README.md) |
+| 4 | Which usage tools stay? | Token-monitor for tokens and cost, the local records of Harness for skills. The AgentsView plan stops. | [observability](../observability/README.md#known-limits) |
+| 5 | What counts as one completed phase? | A target confirmed by a check that can be repeated. The work board records it. | [state-loop](../state-loop/README.md#what-counts-as-one-completed-phase) |
+| 6 | What stops documents from scattering? | A CI check, not built yet: a new document must be reachable from the page of its topic. | [doc-governance](../doc-governance/README.md#known-limits) |
+| 7 | How are tests grouped, and how is a change in behavior detected? | The groups stay. A check, not built yet, rejects a commit type that does not release when behavior changed. | [engineering](../engineering/README.md#known-limits) |
+| 8 | When is V1 complete? | When four paths have run on real work. Every other limit has a label. | [overview](README.md#when-v1-is-complete) |
+| 9 | How does the work board move into V1? | V1 uses the board code behind the [shared commands](../adr/DIST-008-one-command-surface.md). The move is finished. | [state-loop](../state-loop/README.md#the-work-board) |
+| 10 | Which source supports the claim about attention? | Several papers, with limits on what they measured. | [sources](sources.md#attention-at-the-start-and-the-end) |
 
 No issue is closed because a page here covers it. The owner approves each one from a list.
