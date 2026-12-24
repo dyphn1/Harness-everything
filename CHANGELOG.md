@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.24.0](https://github.com/dyphn1/Harness-everything/compare/v1.23.0...v1.24.0) (2026-12-24)
+
+### Features
+
+* **board:** count completed phases and record checks no command can test ([29549a2](https://github.com/dyphn1/Harness-everything/commit/29549a2ccf652b566acfc30a6e591670381ab453))
+
+### Bug Fixes
+
+* **board:** name no test suite for a card closed by confirmation ([214266e](https://github.com/dyphn1/Harness-everything/commit/214266edc832c7fef498d157ad66e8df562f326c))
+
 ## [1.23.0](https://github.com/dyphn1/Harness-everything/compare/v1.22.0...v1.23.0) (2026-12-24)
 
 ### Features
