@@ -41,6 +41,14 @@ assert.equal(result.status, 0, result.stderr);
 result = run({ 'docs/a/README.md': '[sub](sub/)', 'docs/a/sub/one.md': '', 'docs/a/sub/deep/two.md': '' });
 assert.deepEqual(unreached(result), ['docs/a/sub/deep/two.md']);
 
+// A link back to its own or a parent folder does not cover the files there.
+result = run({ 'docs/a/README.md': '[top](./#top) [sub](sub/one.md)', 'docs/a/sub/one.md': '[back](../)', 'docs/a/new.md': '' });
+assert.deepEqual(unreached(result), ['docs/a/new.md']);
+
+// docs/ itself holds only README.md, also when a page links the file.
+result = run({ 'docs/README.md': '[new](new.md)', 'docs/new.md': '' });
+assert.deepEqual(unreached(result), ['docs/new.md']);
+
 // A topic without a README starts at docs/README.md; a topic with one does not.
 result = run({
   'docs/README.md': '[b](b/one.md) [a](a/one.md)',
@@ -50,14 +58,15 @@ result = run({
 });
 assert.deepEqual(unreached(result), ['docs/a/one.md']);
 
-// A link inside a code block or code span is text, not a link; case must match.
+// A link inside a comment, a code block or a code span is text, not a link; case must match.
 result = run({
-  'docs/a/README.md': '```\n[x](x.md)\n```\n`[y](y.md)` [z](Z.md)',
+  'docs/a/README.md': '```\n[x](x.md)\n```\n`[y](y.md)` [z](Z.md) <!-- [c](c.md) -->',
+  'docs/a/c.md': '',
   'docs/a/x.md': '',
   'docs/a/y.md': '',
   'docs/a/z.md': '',
 });
-assert.deepEqual(unreached(result), ['docs/a/x.md', 'docs/a/y.md', 'docs/a/z.md']);
+assert.deepEqual(unreached(result), ['docs/a/c.md', 'docs/a/x.md', 'docs/a/y.md', 'docs/a/z.md']);
 
 // Code spans used as link text keep their links, also twice on one line.
 result = run({ 'docs/a/README.md': '[`one`](one.md) and [`two`](two.md)', 'docs/a/one.md': '', 'docs/a/two.md': '' });

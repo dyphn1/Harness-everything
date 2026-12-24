@@ -9,7 +9,7 @@ Work moves from **design**, to **project documents**, to **implementation**, so 
 - Prefer a diagram with a short list to plain prose.
 - Delete an outdated document. Git keeps it. Archive only when the old and the new text must both stay meaningful.
 - Put a new document in its topic folder, never at the `docs/` root.
-- Link each document from the page of its topic. CI checks this (`npm run test:docs:reachable`). A link to a folder covers the files directly in it, so a new file there passes without a page edit.
+- Link each document from the page of its topic. CI checks this (`npm run test:docs:reachable`). Only `README.md` may lie in `docs/` itself. A link to a folder covers the files directly in it, so a new file there passes without a page edit.
 - Each topic has a `README.md` for today and a `history.md` for what was tried.
 
 ## Documents

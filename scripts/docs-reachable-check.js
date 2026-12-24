@@ -3,6 +3,7 @@
 
 // Every .md under docs/<topic>/ must be reachable by links from
 // docs/<topic>/README.md, or from docs/README.md when the topic has none.
+// docs/ itself holds only README.md.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,15 +19,18 @@ const documents = new Set(fs.readdirSync(path.join(root, 'docs'), { recursive: t
 function linked(document) {
   if (!documents.has(document)) return [];
   const text = fs.readFileSync(path.join(root, document), 'utf8')
+    .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^ *(```|~~~)[\s\S]*?^ *\1.*$/gm, '')
     .replace(/`[^`\n]*`/g, 'code');
   const targets = [];
+  const folder = path.posix.dirname(document);
   // shortcut: inline links only; add reference-style links when a page uses them.
   for (const [, link] of text.matchAll(/\]\(<?([^)\s>#]+)/g)) {
     if (/^[a-z][a-z0-9+.-]*:/i.test(link)) continue;
-    const target = path.posix.join(path.posix.dirname(document), link).replace(/\/$/, '');
+    const target = path.posix.join(folder, link).replace(/\/$/, '');
     if (documents.has(target)) targets.push(target);
-    else targets.push(...[...documents].filter(file => path.posix.dirname(file) === target));
+    // A link back to its own or a parent folder names no document.
+    else if (!`${folder}/`.startsWith(`${target}/`)) targets.push(...[...documents].filter(file => path.posix.dirname(file) === target));
   }
   return targets;
 }
@@ -41,7 +45,7 @@ function reachableFrom(start) {
 const starts = new Map();
 const missed = [...documents].sort().filter(document => {
   const [, topic, rest] = document.split('/');
-  if (!rest) return false;
+  if (!rest) return document !== 'docs/README.md';
   const own = `docs/${topic}/README.md`;
   const start = documents.has(own) ? own : 'docs/README.md';
   if (!starts.has(start)) starts.set(start, reachableFrom(start));
