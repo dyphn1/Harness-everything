@@ -6,7 +6,7 @@
       "createdAt": "<volatile>",
       "createdAtMs": "<volatile>",
       "sessionId": "w-off-legacy-session",
-      "promptHash": "5a42f0158e73dbc406b9c4db",
+      "promptHash": "1b91442285553551e73262db",
       "tier": "tier3",
       "strategy": "solo-iterate",
       "strategySelection": "selected",
@@ -51,6 +51,7 @@
         ],
         "suggestedSkills": [],
         "knowledgeSignals": [
+          "arch-refactor",
           "spec",
           "verify"
         ],
@@ -339,7 +340,7 @@
       "createdAt": "<volatile>",
       "createdAtMs": "<volatile>",
       "sessionId": "w-off-legacy-session",
-      "promptHash": "5a42f0158e73dbc406b9c4db",
+      "promptHash": "1b91442285553551e73262db",
       "tier": "tier3",
       "strategy": "solo-iterate",
       "strategySelection": "selected",
@@ -384,6 +385,7 @@
         ],
         "suggestedSkills": [],
         "knowledgeSignals": [
+          "arch-refactor",
           "spec",
           "verify"
         ],
