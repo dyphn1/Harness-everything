@@ -18,7 +18,7 @@ This principle can be summarized as:
 
 > **contract-first lifecycle; flexible reasoning/implementation inside it; evidence-backed escape only where the workflow does not cover the task.**
 
-The goal is not to make the model less capable. It is to prevent capability/confidence from silently deleting engineering obligations such as verification, bounded re-planning, stage checks, documentation checks, or safety gates when those obligations are applicable.
+The principle serves the goal above and does not make the model less capable. It keeps the picture complete when the model feels sure: confidence must not silently delete engineering obligations such as verification, bounded re-planning, stage checks, documentation checks, or safety gates when those obligations are applicable.
 
 ## Contract Strength: MUST / SHOULD / MAY
 

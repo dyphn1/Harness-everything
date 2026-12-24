@@ -12,11 +12,18 @@
 
 ## What is Harness?
 
-A model fails when its picture differs from reality, and its own checks share that picture. It does not know you, your project or the machine it works on, and your own limits can hold it back too. Harness exists to close that [cognition gap](docs/overview/README.md) ([terms and sources](docs/overview/sources.md#the-gap-between-a-person-and-an-agent)).
+A model fails when its picture differs from reality, and its own checks share that picture. For example, it assumes a wrong date format and then writes a test that expects the same wrong format. You can widen the gap too, by leaving out a rule of the project that seems obvious to you. Harness exists to close this [cognition gap](docs/overview/README.md) ([terms and sources](docs/overview/sources.md#the-gap-between-a-person-and-an-agent)).
 
-**Harness Everything** is an **AI Agent Harness** — a lightweight, local **Behavior and Orchestration Runtime** (npm package: `harness-everything`, CLI: `harness`) that wraps around AI coding agent sessions. It provides lifecycle hooks, invariant-first routing, scope boundaries, and objective verification contracts to keep agents out of blind retry loops and context bloat without forcing a rigid workflow.
+**Harness Everything** (npm package `harness-everything`, command `harness`) runs on your machine next to your AI coding agent. In a session it:
 
-To serve that goal, Harness follows a **minimal rails, maximum freedom** design: semantic workflow obligations (`MUST` / `SHOULD` / `MAY`) are explicit, while runtime observation stays lightweight and mostly fail-open. The former Rule-of-3 counter, forced reflection, and OpenCode hard-lock path were retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394) in favor of agent-initiated approach-reassess and explicit permission boundaries.
+- **shows the agent where it is:** the system, the repository, the current task and lessons from earlier mistakes that fit;
+- **suggests a way of working** that fits the size of the request, from a direct answer to a team of agents;
+- **asks for proof:** a task is done when its check has run and passed, not when the agent says so;
+- **asks you first** before a few actions that cannot be undone or that touch security.
+
+Not every host supports every part; see [what works where](docs/hosts/platform-capabilities.md).
+
+The design is **minimal rails, maximum freedom**: what must be done is explicit (`MUST` / `SHOULD` / `MAY`), how to do it is up to the agent, and almost all hooks let work continue if they fail. Counters that locked the agent after repeated errors were removed ([#394](https://github.com/dyphn1/Harness-everything/issues/394)).
 
 > **Product identity vs. "Skills-only":** Harness Everything is a full behavior and orchestration runtime combining skills, hooks, plugins, and routing. The term **"Skills-only"** refers strictly to the public OpenAI submission artifact built from `plugins/harness-everything/skills/`, which excludes local `.codex-plugin` lifecycle hooks.
 
