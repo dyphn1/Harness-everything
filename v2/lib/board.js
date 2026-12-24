@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const { repoRoot, harnessHome } = require('./paths');
 const { treeHash, canonicalExisting } = require('./witness');
 const witness = require('./witness');
+const { loadRenameMap } = require('../../scripts/lib/rename-map');
 
 function commonRoot(cwd) {
   const root = repoRoot(cwd);
@@ -138,12 +139,23 @@ function readyCards(boardDir, cwd = process.cwd(), hash = undefined) {
     .sort((a, b) => waiting(b.id) - waiting(a.id) || (a.id < b.id ? -1 : 1));
 }
 
+// A card may outlive a rename. Without our prefix the name may belong to someone else's skill.
+function currentSkill(id) {
+  const [, prefix, name] = /^(harness-everything:)(.+)$/.exec(id) || [];
+  if (!name) return id;
+  const { skills } = loadRenameMap();
+  return Object.hasOwn(skills, name) ? prefix + skills[name] : id;
+}
+
 // What to do for one card in a given state: the text, and the skill if the text names one.
 function stepFor(boardDir, card, status) {
   if (status === 'failing') return { text: 'Fix what its check reports, then run it again.', skill: null };
   if (status === 'stale') return { text: 'Files changed since it passed. Run its check again first.', skill: null };
   if (status === 'blocked') return { text: `Do not start yet. It waits for ${card.depends_on.filter((dep) => !lastPassed(boardDir, dep)).join(', ')}.`, skill: null };
-  if (card.skill) return { text: `Load the \`${card.skill.id}\` skill, then ${card.skill.first}.`, skill: card.skill.id };
+  if (card.skill) {
+    const skill = currentSkill(card.skill.id);
+    return { text: `Load the \`${skill}\` skill, then ${card.skill.first}.`, skill };
+  }
   return { text: `Work on "${card.title}".`, skill: null };
 }
 

@@ -175,6 +175,15 @@ test('the next line follows the state of the current card', (t) => {
   assert.match(next(), /^Next: Card two\./, 'a stale card neither returns nor blocks the next one');
 });
 
+test('a renamed skill is shown by its current name', (t) => {
+  const f = nextFixture(t);
+  const line = (id, skill) => { f.add({ id, skill: { id: skill, first: 'look' } }); return f.run(['board', 'next'], { item: id }).text; };
+  assert.match(line('old', 'harness-everything:diagnose'), /Load the `harness-everything:failure-diagnose` skill/);
+  assert.match(line('now', 'harness-everything:tdd'), /`harness-everything:tdd`/);
+  assert.match(line('other', 'diagnose'), /`diagnose`/, 'without the prefix it may be a skill of someone else');
+  assert.match(line('odd', 'harness-everything:constructor'), /`harness-everything:constructor`/);
+});
+
 test('ready cards: most awaited first, then by id, without those of another worktree', (t) => {
   const f = nextFixture(t);
   const other = path.join(f.root, 'other');

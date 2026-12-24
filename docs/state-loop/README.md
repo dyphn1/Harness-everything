@@ -47,7 +47,7 @@ A card may name one skill together with the first concrete action:
 "skill": { "id": "tdd", "first": "write a failing test for the date parser" }
 ```
 
-The agent that writes the card picks the skill, because it sees the whole task. The one that does the work may use another skill or none. A card without a fitting skill leaves the field out.
+The agent that writes the card picks the skill, because it sees the whole task. The one that does the work may use another skill or none. A card without a fitting skill leaves the field out. If a Harness skill was renamed since, the line shows its current name.
 
 From the board follows one line that starts with `Next:`. It is computed by fixed rules, not by a model:
 
