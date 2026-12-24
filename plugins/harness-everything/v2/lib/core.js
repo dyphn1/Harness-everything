@@ -1,0 +1,189 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { sense, summary } = require('./sense');
+const { load, match, render, markRuntimeStale, commandForMatch } = require('./experience');
+const { stateDir, repoRoot, harnessHome } = require('./paths');
+const witness = require('./witness');
+const board = require('./board');
+const failure = require('./failure');
+const { detectCounterExample } = require('./experience');
+const { affected } = require('./affected');
+
+// Experience `path` regexes are repo-relative with '/'; hosts give absolute (possibly aliased) paths.
+function repoRel(cwd, file) {
+  const root = repoRoot(cwd);
+  if (!root || !file) return file;
+  const abs = path.resolve(cwd, file);
+  const canonRoot = witness.canonicalExisting(root);
+  const canonFile = witness.canonicalExisting(abs);
+  const rel = path.relative(canonRoot, canonFile);
+  return rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)
+    ? abs
+    : rel.split(path.sep).join('/');
+}
+
+function handle(event) {
+  const { host = 'unknown', hook, session, cwd, env = process.env } = event;
+  if (!cwd || !session || !hook) return { context: null, stopReason: null };
+  const exps = load({ cwd, env, quiet: event.quiet });
+  const boardDir = board.findBoard(cwd, env);
+  const item = boardDir && board.resolveItem(boardDir, cwd, env);
+  const card = item && board.loadCard(boardDir, item);
+  // The shipped v1 hooks stay silent without a usable lesson or card, and leave the tree witness to v2.
+  if (event.quiet && !exps.length && !card) return { context: null, stopReason: null };
+  const fp = sense({ cwd, host });
+  const dir = stateDir(cwd);
+  const sensedFile = path.join(harnessHome(env), 'sessions', `${session}.json`);
+  const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')); } catch { return null; } };
+  const environmentKey = `${fp.repo_root || ''}\0${fp.worktree || ''}`;
+  const saveSensed = (hint = null) => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ environmentKey, hint })); };
+  const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
+  // A lesson is shown once per phase until the session starts again (which includes compaction).
+  // A subagent has its own context, so it is counted apart.
+  const firstTime = (phase, entries) => {
+    const first = [];
+    for (const entry of entries) {
+      if (first.length >= (event.limit ?? 3)) break;
+      if (witness.claimLesson(cwd, { session, host, agent: event.agent, phase, id: entry.id })) first.push(entry);
+    }
+    return first;
+  };
+  const streakFile = path.join(dir, 'sessions', `${session}.failures.json`);
+  const readStreak = () => { try { return JSON.parse(fs.readFileSync(streakFile, 'utf8')); } catch { return { lastFailureClass: null, consecutiveClassCount: 0, hintedClasses: [] }; } };
+  const saveStreak = state => { fs.mkdirSync(path.dirname(streakFile), { recursive: true }); fs.writeFileSync(streakFile, JSON.stringify(state)); };
+
+  if (hook === 'session-start') {
+    witness.resetLessonClaims(cwd, { session, host });
+    if (!event.quiet) witness.record(cwd, { session, kind: 'session-start' });
+    const entries = match(exps, { phase: hook, fp });
+    deliver(hook, entries.map(e => e.id), 'additionalContext');
+    saveSensed();
+    const itemView = card ? board.view(boardDir, item, { cwd }) : null;
+    const found = card ? null : affected(cwd, fp);
+    const checks = fp.host === 'claude-code'
+      ? require('./probes').problemLines({ home: env.HOME || env.USERPROFILE || undefined })
+      : [];
+    return { context: [summary(fp, exps, { accept: card && card.accept, found }), ...checks, render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
+  }
+  if (hook === 'pre-action') {
+    const sensed = readSensed();
+    const changed = !sensed || sensed.environmentKey !== environmentKey;
+    const entries = firstTime(hook, match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp }, { limit: Infinity }));
+    const attemptedPath = event.path && repoRel(cwd, event.path);
+    const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
+    const outOfSet = card ? [...new Set([...(attemptedOut ? [attemptedPath] : []), ...board.writeSetDiff(cwd, card)])] : [];
+    const hint = outOfSet.length
+      ? `Harness board: edit is outside item ${item}'s write_set (${outOfSet.join(', ')}).`
+      : null;
+    const found = changed && !card ? affected(cwd, fp) : null;
+    const context = [changed ? summary(fp, exps, { accept: card && card.accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === hint ? null : hint].filter(Boolean).join('\n') || null;
+    if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
+    saveSensed(hint);
+    return { context, stopReason: null, lessons: entries.length };
+  }
+  if (hook === 'prompt') {
+    const candidates = exps.map(entry => {
+      const a = entry.address;
+      if (!a.phase?.includes('pre-action') || typeof a.command !== 'string') return null;
+      const constraints = { ...a, phase: ['prompt'] };
+      delete constraints.action; delete constraints.path; delete constraints.content;
+      delete constraints.content_not;
+      const promptEntry = { ...entry, address: constraints };
+      const clauses = String(event.command || '').split(/\.(?=\s|$)|[;,\n]+/);
+      const hit = clauses.some(clause => {
+        const re = new RegExp(a.command, 'i');
+        const found = re.exec(clause);
+        return found && found[0].length <= 60 && match([promptEntry], { phase: 'prompt', command: found[0], fp }).length > 0;
+      });
+      return hit ? promptEntry : null;
+    }).filter(Boolean);
+    // rank the prompt-addressed copies (phase 'prompt'); command_not is checked against the whole prompt
+    const entries = firstTime('prompt', match(candidates, { phase: 'prompt', command: event.command || '', fp }, { limit: Infinity }));
+    const context = render(entries) || null;
+    if (context) deliver('prompt', entries.map(e => e.id), 'additionalContext');
+    return { context, stopReason: null };
+  }
+  if (hook === 'post-action') {
+    if (event.interrupted) return { context: null, stopReason: null };
+    const compoundDiagnostic = !event.failed && ['Bash', 'PowerShell'].includes(event.action)
+      && /;|\|\||\|\s/.test(event.command || '')
+      && /\[[a-z0-9-]+\]/i.test(`${event.error || ''}\n${event.stdout || ''}\n${event.stderr || ''}`);
+    if (event.failed || compoundDiagnostic) {
+      const failedEvent = { action: event.action, cmd: event.command || '', path: event.path, error: event.error || `${event.stderr || ''}\n${event.stdout || ''}`, exitCode: compoundDiagnostic ? 0 : event.exitCode };
+      if (event.action === 'Bash' || event.action === 'PowerShell') {
+        witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 1 });
+        if (card && witness.matchesAccept(event.command || '', card.accept)) {
+          witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: event.exitCode ?? 1, treeHash: witness.treeHash(cwd) });
+        }
+      }
+      const deliveryFile = path.join(dir, 'deliveries.jsonl');
+      let deliveries = [];
+      try { deliveries = fs.readFileSync(deliveryFile, 'utf8').trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)); } catch {}
+      const deliveredIds = [...new Set(deliveries.filter(row => row.session === session).flatMap(row => row.exp_ids || []))];
+      const captured = failure.captureFailure(cwd, { ...failedEvent, session, delivered_exp_ids: deliveredIds }, { env, fp });
+      const deliveredEntries = exps.filter(entry => deliveredIds.includes(entry.id));
+      for (const hit of detectCounterExample(deliveredEntries, failedEvent.error)) markRuntimeStale(cwd, hit.id, hit.reason, hit.evidence, env);
+      const state = readStreak();
+      const errorClass = captured?.error_class;
+      if (errorClass && state.lastFailureClass === errorClass) state.consecutiveClassCount++;
+      else if (errorClass) { state.lastFailureClass = errorClass; state.consecutiveClassCount = 1; }
+      let context = null;
+      if (errorClass && state.consecutiveClassCount >= 2 && !state.hintedClasses.includes(errorClass)) {
+        state.hintedClasses.push(errorClass);
+        context = `Harness: 2 consecutive ${errorClass} failures — step back (check premise, approach, or environment) instead of retrying the same path.`;
+        witness.deliver(cwd, { session, phase: 'post-action', exp_ids: [], channel: 'additionalContext', hint_class: errorClass });
+      }
+      saveStreak(state);
+      return { context, stopReason: null };
+    }
+    const state = readStreak(); state.lastFailureClass = null; state.consecutiveClassCount = 0; saveStreak(state);
+    if (event.action === 'Bash' || event.action === 'PowerShell') {
+      // A host that gives no exit code (Codex string responses) passes null: recorded as unknown,
+      // never credited as a passing test. Only an absent field means the host's own success.
+      const exitCode = event.exitCode === undefined ? 0 : event.exitCode;
+      witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode });
+      if ((exitCode === 0 || exitCode === null) && witness.isSyncCommand(event.command || '')) {
+        witness.rebaselineIfHeadMoved(cwd, session);
+      }
+      if (card && witness.matchesAccept(event.command || '', card.accept)) {
+        witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode, treeHash: witness.treeHash(cwd) });
+      }
+    }
+    else witness.record(cwd, { session, kind: 'edit', path: event.path });
+    return { context: null, stopReason: null };
+  }
+  if (hook === 'stop') {
+    const reason = card ? (() => {
+      const status = board.deriveStatus(boardDir, item, cwd);
+      return status.status === 'done' ? null : `Harness: item ${item} is not done (${status.status}). Run its accept command on the current tree.`;
+    })() : witness.gap(cwd, session, fp);
+    witness.observe(cwd, { session, host, fp, item: item || undefined, witness_pass: reason === null });
+    if (reason && !event.stopActive) {
+      // a gap is reminded once per tree state; the card reminder repeats until the item is done
+      const gapFile = path.join(dir, 'sessions', `${session}.stop-gap.json`);
+      const hash = card ? null : witness.treeHash(cwd);
+      let previous;
+      try { previous = JSON.parse(fs.readFileSync(gapFile, 'utf8')); } catch {}
+      if (!card && previous && previous.treeHash === hash) return { context: null, stopReason: null };
+      if (!card) { fs.mkdirSync(path.dirname(gapFile), { recursive: true }); fs.writeFileSync(gapFile, JSON.stringify({ treeHash: hash })); }
+      deliver(hook, [], 'stop-reason');
+      return { context: null, stopReason: reason };
+    }
+    return { context: null, stopReason: null };
+  }
+  return { context: null, stopReason: null };
+}
+
+// One host action can hold several events (a patch over many files): they share one lesson limit.
+function handleAll(events) {
+  let limit = 3;
+  return events.map(event => {
+    const result = handle({ ...event, limit });
+    limit -= result.lessons || 0;
+    return result;
+  });
+}
+
+module.exports = { handle, handleAll, repoRel };
