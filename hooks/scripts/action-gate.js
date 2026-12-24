@@ -9,6 +9,7 @@ const {
   getWorkspaceRoot,
   getSessionDir,
 } = require('./lib/harness-state');
+const { readCommand, reveal } = require('./lib/command-read');
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
 const VALID_SCOPES = new Set(['always', 'outside-scratch']);
@@ -18,19 +19,58 @@ const ALWAYS_ASK_POLICY = 'always-ask';
 const STRUCTURED_GATED_ACTIONS = new Set(['delete', 'publish', 'deploy', 'send', 'mutate']);
 const STRUCTURED_SAFE_ACTIONS = new Set(['read']);
 
-// Fail-safe defaults are used only when the configured table is missing or
-// invalid. A valid-but-empty table stays empty so CI can catch policy erasure.
+// Rules read the prepared text of lib/command-read.js: quoted text is one word there, and `env`, `sudo`,
+// `bash -c` and the like are gone. Parts used by several rules:
+const START = '(?:^|[;&|(\\n])\\s*';
+const REST = '[^\\r\\n;&|]*'; // up to the end of this command
+const PIPE = '(?:(?!&&|\\|\\|)[^\\r\\n;])*'; // up to the end of this pipeline
+const END = '(?=$|[\\s;&|)])';
+const GAP = '[\\s\\ue000-\\ue07f]+'; // a space, also inside quotes
+const GIT = `${START}git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*`;
+const REAL = `(?!${REST}\\s--dry-run(?!=(?:none|false)))`;
+const SHELL = '(?:ba|z|da|k)?sh';
+const FETCH = '(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)';
+const SECRETS_FILE = '(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-])';
+// Not sent: a file named by an option such as --key, and a file that is read from the other side (host:.env).
+const NOT_SENT = '(?<!\\s(?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s=]\\S*)(?<!\\s[^\\s:]{2,}:\\S*)';
+const SENDS = [
+  `curl\\b${PIPE}\\s(?:-[A-Za-z]*[dFT]|--data|--form|--upload-file|--json)`,
+  `wget\\b${PIPE}\\s--(?:post|body)-file`,
+  `(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b${PIPE}\\s-InFile`,
+  `(?:scp|rsync)\\b${PIPE}\\s[^\\s:]{2,}:`,
+  '(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b', 'rclone\\s+copy', 'gh\\s+gist\\s+create\\b',
+].join('|');
+
+// The JSON table is what runs; this copy is used when that file is missing or invalid. After a change
+// here, write the JSON again from BUILTIN_RULES. A test compares the two.
+// A valid-but-empty table stays empty so CI can catch policy erasure.
+const SHELLS = ['Bash', 'PowerShell'];
 const BUILTIN_RULES = [
-  ['git-force-push', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?=[^\\r\\n;&|]*(?:--force(?:-with-lease)?\\b|-[A-Za-z]*f[A-Za-z]*\\b|\\s\\+[^\\s;&|]+))', 'i', 'Force-pushing can rewrite remote history.', 'always'],
-  ['git-reset-hard', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*reset\\b[^\\r\\n;&|]*--hard\\b', 'i', 'git reset --hard can discard local work.', 'always'],
-  ['git-clean-force-delete', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*clean\\b(?=[^\\r\\n;&|]*\\s-(?:[^\\s]*f|f\\b))(?=[^\\r\\n;&|]*\\s-(?:[^\\s]*d|d\\b))', 'i', 'git clean with force and directory deletion can remove untracked work.', 'always'],
-  ['recursive-delete', ['Bash'], '(?:^|[;&|\\n]\\s*)(?:(?:bash|sh)\\s+(?:-\\S+\\s+)*-c\\s+[\\"\']\\s*)?(?:sudo(?:\\s+-\\S+)*\\s+)?rm\\s+(?=[^\\r\\n;&|]*-(?:[^\\s]*r|r\\b))(?=[^\\r\\n;&|]*-(?:[^\\s]*f|f\\b))', 'i', 'Recursive forced deletion outside approved scratch space is destructive.', 'outside-scratch'],
-  ['powershell-recursive-force-delete', ['PowerShell'], '(?:^|[;&|\\n]\\s*)(?:Remove-Item|ri|rm)\\b(?=[^\\r\\n;|]*-(?:Recurse|r)\\b)(?=[^\\r\\n;|]*-(?:Force|fo)\\b)', 'i', 'PowerShell recursive forced deletion outside approved scratch space is destructive.', 'outside-scratch'],
-  ['sql-destructive-ddl', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP\\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE(?:\\s+TABLE)?)\\b', 'i', 'Destructive SQL DDL can irreversibly remove production data or schema state.', 'always'],
-  ['package-publish', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)(?:sudo\\s+)?(?:npm|pnpm|yarn|cargo|twine)\\s+publish\\b', 'i', 'Publishing creates an external package/release side effect.', 'always'],
-  ['github-release-create', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)gh\\s+release\\s+create\\b', 'i', 'Creating a GitHub release is an external irreversible publication action.', 'always'],
-  ['production-deploy', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)(?:kubectl\\s+apply|helm\\s+(?:upgrade|install)|terraform\\s+apply|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))\\b', 'i', 'Deployment changes an external environment and requires explicit approval.', 'always'],
-].map(([id, tools, pattern, flags, reason, scope]) => ({ id, tools, pattern, flags, reason, scope }));
+  // First, because these also tell the user.
+  ['secrets-file-send', SHELLS, `${START}(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
+  ['remote-script-run', SHELLS, [
+    `${START}${FETCH}\\b${PIPE}\\|\\s*(?:${SHELL}(?:\\s+-(?![A-Za-z]*c\\b)${REST})?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)`,
+    `${START}(?:eval\\s+)?(?:\\$\\(|\`)\\s*(?:curl|wget)\\b`,
+    `${START}(?:source|\\.|${SHELL})\\s+<\\(\\s*(?:curl|wget)\\b`,
+    `${START}(?:iex|Invoke-Expression)\\b${REST}\\b(?:${FETCH}|DownloadString)\\b`,
+    `${START}(?:curl|wget)\\b${REST}(?:\\s-[A-Za-z]*o|\\s--output|>)[\\s=]*([^\\s;&|]+)[\\s\\S]*?${START}(?:(?:${SHELL}|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\1${END}`,
+    `${START}(?:curl\\b${REST}\\s-[A-Za-z]*O\\b|wget\\b)${REST}/([^\\s/;&|]+)[\\s\\S]*?${START}(?:(?:${SHELL}|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2${END}`,
+  ].join('|'), '', 'A downloaded script would run without anyone having read it.', 'always', true],
+  ['github-make-public', SHELLS, `${START}gh\\s+repo\\s+edit\\b${REST}\\s--visibility[\\s=]+public\\b`, '', 'Making a repository public exposes its whole history.', 'always', true],
+  ['git-force-push', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--force(?:-with-lease|-if-includes)?\\b|-[A-Za-z]*f[A-Za-z]*(?=[\\s;&|)]|$)|\\+\\S))`, 'i', 'Force-pushing can rewrite remote history.', 'always'],
+  ['git-remote-delete', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))`, 'i', 'Deleting or mirroring remote refs can lose remote work.', 'always'],
+  ['git-reset-hard', SHELLS, `${GIT}reset\\b${REST}\\s--hard\\b`, 'i', 'git reset --hard can discard local work.', 'always'],
+  ['git-discard-changes', SHELLS, `${GIT}(?:checkout\\s+(?:--\\s+)?\\.${END}|restore\\b(?!${REST}\\s--staged)${REST}\\s\\.${END}|stash\\s+clear\\b)`, 'i', 'This discards all uncommitted or stashed work.', 'always'],
+  ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always'],
+  ['recursive-delete', ['Bash'], `${START}rm\\b(?=${REST}\\s(?:-[A-Za-z]*r|--recursive\\b))`, 'i', 'Recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
+  ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside approved scratch space.', 'outside-scratch'],
+  ['powershell-recursive-force-delete', ['PowerShell'], `${START}(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?!${REST}\\s-WhatIf\\b)(?=${REST}\\s-r[a-z]*\\b)`, 'i', 'PowerShell recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
+  ['sql-destructive-ddl', SHELLS, `${START}(?:(?:psql|mysql|sqlcmd|sqlite3)\\b${REST})?\\b(?:DROP${GAP}(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE${GAP}(?!-)\\w|DELETE${GAP}FROM\\b(?![^\\r\\n]*\\bWHERE\\b))`, 'i', 'Destructive SQL can irreversibly remove data or schema state.', 'always'],
+  ['package-publish', SHELLS, `${START}(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)${REAL}`, 'i', 'Publishing creates an external package/release side effect.', 'always'],
+  ['github-release-create', SHELLS, `${START}gh\\s+release\\s+create\\b(?!${REST}\\s(?:--draft|-d)(?=\\s|$))`, 'i', 'Creating a GitHub release is an external irreversible publication action.', 'always'],
+  ['github-delete', SHELLS, `${START}gh\\s+(?:repo|release)\\s+delete\\b`, 'i', 'Deleting a repository or a release cannot be undone here.', 'always'],
+  ['production-deploy', SHELLS, `${START}(?:kubectl\\s+(?:-\\S+\\s+)*(?:apply|delete)|helm\\s+(?:upgrade|install|uninstall)|terraform\\s+(?:-\\S+\\s+)*(?:apply|destroy)|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])${REAL}`, 'i', 'This changes or removes an external environment and requires explicit approval.', 'always'],
+].map(([id, tools, pattern, flags, reason, scope, tellUser]) => ({ id, tools, pattern, flags, reason, scope, ...(tellUser ? { tellUser } : {}) }));
 
 function hashExact(value) {
   return crypto.createHash('sha256').update(String(value || ''), 'utf8').digest('hex');
@@ -428,42 +468,32 @@ function warningOutput(message) {
   return { systemMessage: message };
 }
 
-function shellWords(text) {
-  const matches = String(text || '').match(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+/g) || [];
-  return matches.map(token => {
-    if ((token.startsWith('"') && token.endsWith('"')) || (token.startsWith("'") && token.endsWith("'"))) return token.slice(1, -1);
-    return token;
-  });
-}
+const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
-function filterDeleteTargets(tail) {
-  return shellWords(tail)
-    .filter(token => token && !token.startsWith('-') && !/^(?:--|&&|\|\||[;&|])$/.test(token));
-}
-
-function deleteTargets(command, ruleId) {
-  const text = String(command || '');
-  const tails = [];
-  let regex = null;
-  if (ruleId === 'recursive-delete') {
-    regex = /(?:^|[;&|\n]\s*)(?:sudo(?:\s+-\S+)*\s+)?rm\s+([^;&|\n]+)/ig;
-    const wrapper = /(?:^|[;&|\n]\s*)(?:bash|sh)\s+(?:-\S+\s+)*-c\s+(["'])([\s\S]*?)\1/ig;
-    let wrapped;
-    while ((wrapped = wrapper.exec(text)) !== null) {
-      tails.push(...deleteTargets(wrapped[2], ruleId));
-      if (wrapped[0].length === 0) wrapper.lastIndex++;
+// The targets of every delete in the prepared text, each with the folder it is relative to.
+// A null folder means a `cd` the gate could not follow.
+function deleteTargets(text, ruleId, cwd) {
+  const name = { 'recursive-delete': /^rm$/, 'find-delete': /^find$/, 'powershell-recursive-force-delete': /^(?:Remove-Item|ri|rm|rmdir|rd|del|erase)$/i }[ruleId];
+  if (!name) return [];
+  const targets = [];
+  for (const command of text.split(/[;&|()\n]+/)) {
+    const [verb, ...rest] = words(command);
+    if (/^(?:cd|pushd|Set-Location)$/.test(verb)) {
+      const to = expandTemp(rest.find(word => word !== '--') || '~', text);
+      cwd = isStaticDeleteTarget(to) && to !== '-' && (cwd || pathApiFor(to).isAbsolute(to)) ? absoluteTarget(to, cwd) : null;
+    } else if (name.test(verb || '')) {
+      const option = rest.findIndex(word => /^[-!]/.test(word));
+      const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-') && !/^\d?>/.test(word));
+      for (const target of named) targets.push({ target: expandTemp(target, text), cwd });
     }
-  } else if (ruleId === 'powershell-recursive-force-delete') {
-    regex = /(?:^|[;|\n]\s*)(?:Remove-Item|ri|rm)\b([^;|\n]+)/ig;
   }
-  if (!regex) return [];
+  return targets;
+}
 
-  let match;
-  while ((match = regex.exec(text)) !== null) {
-    tails.push(match[1]);
-    if (match[0].length === 0) regex.lastIndex++;
-  }
-  return tails.flatMap(filterDeleteTargets);
+// $TMPDIR is known when the command does not set it.
+function expandTemp(target, text) {
+  if (!process.env.TMPDIR || /\bTMPDIR=/.test(text)) return target;
+  return target.replace(/^\$(?:TMPDIR(?=\/|$)|\{TMPDIR\})/, process.env.TMPDIR);
 }
 
 function pathApiFor(value) {
@@ -509,13 +539,17 @@ function isStaticDeleteTarget(target) {
   return !raw.startsWith('~') && !['$', '%', '`', '*', '?', '[', ']', '{', '}'].some(marker => raw.includes(marker));
 }
 
-function outsideScratchMatchApplies(rule, command, payload, sessionDir) {
-  const targets = deleteTargets(command, rule.id);
+// Installed or generated folders: a package manager or the interpreter makes them again.
+const REBUILT = /(?:^|[\\/])(?:node_modules|__pycache__)[\\/]?$/;
+
+function outsideScratchMatchApplies(rule, text, payload, sessionDir) {
+  const targets = deleteTargets(text, rule.id, (payload && payload.cwd) || process.cwd());
   if (targets.length === 0) return true; // uncertain target => gate conservatively
-  if (targets.some(target => !isStaticDeleteTarget(target))) return true;
-  const cwd = (payload && payload.cwd) || process.cwd();
   const roots = scratchRoots(payload, sessionDir);
-  return !targets.every(target => {
+  return !targets.every(({ target, cwd }) => {
+    if (!isStaticDeleteTarget(target)) return false;
+    if (REBUILT.test(target)) return true;
+    if (!cwd && !pathApiFor(target).isAbsolute(target)) return false;
     const absolute = absoluteTarget(target, cwd);
     return roots.some(root => isWithin(absolute, root));
   });
@@ -525,14 +559,23 @@ function classify(payload, rules, sessionDir) {
   const tool = toolNameOf(payload);
   const exact = exactPayloadText(payload);
   if (!exact) return null;
+  // Read past an assignment of TMPDIR before the prefixes are removed.
+  const text = SHELLS.includes(tool) ? readCommand(exact, tool) + (/\bTMPDIR=/.test(exact) ? '\n#TMPDIR=' : '') : exact;
   for (const rule of rules) {
     if (!rule.tools.includes(tool)) continue;
-    const regex = new RegExp(rule.pattern, rule.flags || '');
-    if (!regex.test(exact)) continue;
-    if (rule.scope === 'outside-scratch' && !outsideScratchMatchApplies(rule, exact, payload, sessionDir)) continue;
+    if (!new RegExp(rule.pattern, rule.flags || '').test(text)) continue;
+    if (rule.scope === 'outside-scratch' && !outsideScratchMatchApplies(rule, text, payload, sessionDir)) continue;
     return rule;
   }
   return null;
+}
+
+// On a host that decides by itself, the user hears about security-sensitive actions and secrets files only.
+function userNotice(payload, rule) {
+  if (!SHELLS.includes(toolNameOf(payload))) return null;
+  const file = new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), toolNameOf(payload))));
+  if (!rule.tellUser && !file) return null;
+  return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${file[0]}.` : ''} Your permission mode decides.`;
 }
 
 function routerActionGateHint(payload) {
@@ -671,9 +714,10 @@ function evaluatePreToolUse(payload, options = {}) {
   }
   if (hostSupportsAsk(host)) {
     const record = recordDecision(payload, rule, table, host, 'deferred-to-host', { ...options, sessionDir: context.sessionDir });
-    // No permissionDecision: the host's mode, rules and classifier decide. A
-    // degraded rule table still surfaces to the user as a systemMessage.
-    return { kind: 'defer', exitCode: 0, stdout: table.degraded ? warningOutput(reason) : null, stderr: null, rule, table, record };
+    // No permissionDecision: the host's mode, rules and classifier decide. A degraded rule
+    // table and a security-sensitive action still surface to the user as a systemMessage.
+    const message = [table.degraded && reason, userNotice(payload, rule)].filter(Boolean).join('\n');
+    return { kind: 'defer', exitCode: 0, stdout: message ? warningOutput(message) : null, stderr: null, rule, table, record };
   }
 
   const record = recordDecision(payload, rule, table, host, 'rejected', { ...options, sessionDir: context.sessionDir }, {

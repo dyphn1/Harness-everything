@@ -260,7 +260,7 @@ function writeSetDiff(cwd, card, startTreeHash) {
 }
 
 function approxTokens(text) { return [...text].reduce((sum, ch) => sum + (ch.codePointAt(0) <= 0x7f ? 0.25 : 0.7), 0); }
-function view(boardDir, id, { cwd = process.cwd(), env = process.env } = {}) {
+function view(boardDir, id, { cwd = process.cwd(), env = process.env, host } = {}) {
   const card = loadCard(boardDir, id);
   if (!card) return null;
   const hash = treeHash(cwd, { keepObjects: false }); // one hash for the card and its neighbours
@@ -271,7 +271,10 @@ function view(boardDir, id, { cwd = process.cwd(), env = process.env } = {}) {
   const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd, hash).status}] ${c.owner}: ${c.title}`);
   const closing = card.check !== undefined
     ? `Done when the check above is confirmed. Then run: harness board confirm ${id} --what "<what>" --evidence "<where>" --by "<who>"`
-    : `Done when: \`${card.accept}\` exits 0 on the final tree. Run it yourself; stop once it is green.`;
+    : `Done when: \`${card.accept}\` exits 0 on the final tree. ${host === 'codex'
+      // Codex hides the exit code from hooks, so the session's own run cannot close the card (#674).
+      ? `Run it as \`npx -y harness-everything@latest verify --item ${id}\`; only that closes the card on Codex.`
+      : 'Run it yourself; stop once it is green.'}`;
   const footer = `${closing}\n${nextStep(boardDir, id, { cwd, env, hash }).line}`;
   const shorten = (value, max) => max <= 0 ? '' : [...value].slice(0, max).join('') + '…';
   const render = () => `## Overview\n${overview.join('\n')}\n## Card: ${id} [${status}]\nTitle: ${card.title}\nOwner: ${card.owner}\nWrite set: ${(card.write_set || []).join(', ')}\n${card.check !== undefined ? `Check: ${card.check}` : `Accept: ${card.accept}`}\nDepends on: ${(card.depends_on || []).join(', ') || 'none'}\n${slots.map((s) => `- [${s.level === 'L3' ? 'L3-HYPOTHESIS' : s.level}] ${s.name}: ${s.value}`).join('\n')}\n${notes.map((n) => `- ${n}`).join('\n')}\n## Neighbours\n${neighbors.join('\n')}${neighbors.length < listCards(boardDir).length - 1 ? '\n(+more)' : ''}\n${footer}`.trim();

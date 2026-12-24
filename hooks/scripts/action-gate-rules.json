@@ -2,75 +2,179 @@
   "schemaVersion": 1,
   "rules": [
     {
+      "id": "secrets-file-send",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*(?=(?:(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*)?(?:curl\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s(?:-[A-Za-z]*[dFT]|--data|--form|--upload-file|--json)|wget\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s--(?:post|body)-file|(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s-InFile|(?:scp|rsync)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s[^\\s:]{2,}:|(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b|rclone\\s+copy|gh\\s+gist\\s+create\\b)|(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s(?:(?!&&|\\|\\|)[^\\r\\n;])*<)(?=(?:(?!&&|\\|\\|)[^\\r\\n;])*(?<!\\s(?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s=]\\S*)(?<!\\s[^\\s:]{2,}:\\S*)(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-]))",
+      "flags": "",
+      "reason": "A file that usually holds secrets would leave this machine.",
+      "scope": "always",
+      "tellUser": true
+    },
+    {
+      "id": "remote-script-run",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*(?:(?:ba|z|da|k)?sh(?:\\s+-(?![A-Za-z]*c\\b)[^\\r\\n;&|]*)?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)|(?:^|[;&|(\\n])\\s*(?:eval\\s+)?(?:\\$\\(|`)\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:source|\\.|(?:ba|z|da|k)?sh)\\s+<\\(\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:iex|Invoke-Expression)\\b[^\\r\\n;&|]*\\b(?:(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)|DownloadString)\\b|(?:^|[;&|(\\n])\\s*(?:curl|wget)\\b[^\\r\\n;&|]*(?:\\s-[A-Za-z]*o|\\s--output|>)[\\s=]*([^\\s;&|]+)[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\1(?=$|[\\s;&|)])|(?:^|[;&|(\\n])\\s*(?:curl\\b[^\\r\\n;&|]*\\s-[A-Za-z]*O\\b|wget\\b)[^\\r\\n;&|]*/([^\\s/;&|]+)[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2(?=$|[\\s;&|)])",
+      "flags": "",
+      "reason": "A downloaded script would run without anyone having read it.",
+      "scope": "always",
+      "tellUser": true
+    },
+    {
+      "id": "github-make-public",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*gh\\s+repo\\s+edit\\b[^\\r\\n;&|]*\\s--visibility[\\s=]+public\\b",
+      "flags": "",
+      "reason": "Making a repository public exposes its whole history.",
+      "scope": "always",
+      "tellUser": true
+    },
+    {
       "id": "git-force-push",
-      "tools": ["Bash", "PowerShell"],
-      "pattern": "(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?=[^\\r\\n;&|]*(?:--force(?:-with-lease)?\\b|-[A-Za-z]*f[A-Za-z]*\\b|\\s\\+[^\\s;&|]+))",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))(?=[^\\r\\n;&|]*\\s(?:--force(?:-with-lease|-if-includes)?\\b|-[A-Za-z]*f[A-Za-z]*(?=[\\s;&|)]|$)|\\+\\S))",
       "flags": "i",
       "reason": "Force-pushing can rewrite remote history.",
       "scope": "always"
     },
     {
+      "id": "git-remote-delete",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))(?=[^\\r\\n;&|]*\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))",
+      "flags": "i",
+      "reason": "Deleting or mirroring remote refs can lose remote work.",
+      "scope": "always"
+    },
+    {
       "id": "git-reset-hard",
-      "tools": ["Bash", "PowerShell"],
-      "pattern": "(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*reset\\b[^\\r\\n;&|]*--hard\\b",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*reset\\b[^\\r\\n;&|]*\\s--hard\\b",
       "flags": "i",
       "reason": "git reset --hard can discard local work.",
       "scope": "always"
     },
     {
-      "id": "git-clean-force-delete",
-      "tools": ["Bash", "PowerShell"],
-      "pattern": "(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*clean\\b(?=[^\\r\\n;&|]*\\s-(?:[^\\s]*f|f\\b))(?=[^\\r\\n;&|]*\\s-(?:[^\\s]*d|d\\b))",
+      "id": "git-discard-changes",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*(?:checkout\\s+(?:--\\s+)?\\.(?=$|[\\s;&|)])|restore\\b(?![^\\r\\n;&|]*\\s--staged)[^\\r\\n;&|]*\\s\\.(?=$|[\\s;&|)])|stash\\s+clear\\b)",
       "flags": "i",
-      "reason": "git clean with force and directory deletion can remove untracked work.",
+      "reason": "This discards all uncommitted or stashed work.",
+      "scope": "always"
+    },
+    {
+      "id": "git-clean-force-delete",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*clean\\b(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))(?![^\\r\\n;&|]*\\s-[A-Za-z]*n)(?=[^\\r\\n;&|]*\\s(?:-[A-Za-z]*f|--force\\b))",
+      "flags": "i",
+      "reason": "git clean with force can remove untracked work.",
       "scope": "always"
     },
     {
       "id": "recursive-delete",
-      "tools": ["Bash"],
-      "pattern": "(?:^|[;&|\\n]\\s*)(?:(?:bash|sh)\\s+(?:-\\S+\\s+)*-c\\s+[\\\"']\\s*)?(?:sudo(?:\\s+-\\S+)*\\s+)?rm\\s+(?=[^\\r\\n;&|]*-(?:[^\\s]*r|r\\b))(?=[^\\r\\n;&|]*-(?:[^\\s]*f|f\\b))",
+      "tools": [
+        "Bash"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*rm\\b(?=[^\\r\\n;&|]*\\s(?:-[A-Za-z]*r|--recursive\\b))",
       "flags": "i",
-      "reason": "Recursive forced deletion outside approved scratch space is destructive.",
+      "reason": "Recursive deletion outside approved scratch space is destructive.",
+      "scope": "outside-scratch"
+    },
+    {
+      "id": "find-delete",
+      "tools": [
+        "Bash"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*find\\b[^\\r\\n;&|]*\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)",
+      "flags": "",
+      "reason": "find can delete many files outside approved scratch space.",
       "scope": "outside-scratch"
     },
     {
       "id": "powershell-recursive-force-delete",
-      "tools": ["PowerShell"],
-      "pattern": "(?:^|[;&|\\n]\\s*)(?:Remove-Item|ri|rm)\\b(?=[^\\r\\n;|]*-(?:Recurse|r)\\b)(?=[^\\r\\n;|]*-(?:Force|fo)\\b)",
+      "tools": [
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?![^\\r\\n;&|]*\\s-WhatIf\\b)(?=[^\\r\\n;&|]*\\s-r[a-z]*\\b)",
       "flags": "i",
-      "reason": "PowerShell recursive forced deletion outside approved scratch space is destructive.",
+      "reason": "PowerShell recursive deletion outside approved scratch space is destructive.",
       "scope": "outside-scratch"
     },
     {
       "id": "sql-destructive-ddl",
-      "tools": ["Bash", "PowerShell"],
-      "pattern": "(?:^|[;&|\\n]\\s*)(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP\\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE(?:\\s+TABLE)?)\\b",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP[\\s\\ue000-\\ue07f]+(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE[\\s\\ue000-\\ue07f]+(?!-)\\w|DELETE[\\s\\ue000-\\ue07f]+FROM\\b(?![^\\r\\n]*\\bWHERE\\b))",
       "flags": "i",
-      "reason": "Destructive SQL DDL can irreversibly remove production data or schema state.",
+      "reason": "Destructive SQL can irreversibly remove data or schema state.",
       "scope": "always"
     },
     {
       "id": "package-publish",
-      "tools": ["Bash", "PowerShell"],
-      "pattern": "(?:^|[;&|\\n]\\s*)(?:sudo\\s+)?(?:npm|pnpm|yarn|cargo|twine)\\s+publish\\b",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))",
       "flags": "i",
       "reason": "Publishing creates an external package/release side effect.",
       "scope": "always"
     },
     {
       "id": "github-release-create",
-      "tools": ["Bash", "PowerShell"],
-      "pattern": "(?:^|[;&|\\n]\\s*)gh\\s+release\\s+create\\b",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*gh\\s+release\\s+create\\b(?![^\\r\\n;&|]*\\s(?:--draft|-d)(?=\\s|$))",
       "flags": "i",
       "reason": "Creating a GitHub release is an external irreversible publication action.",
       "scope": "always"
     },
     {
-      "id": "production-deploy",
-      "tools": ["Bash", "PowerShell"],
-      "pattern": "(?:^|[;&|\\n]\\s*)(?:kubectl\\s+apply|helm\\s+(?:upgrade|install)|terraform\\s+apply|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))\\b",
+      "id": "github-delete",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*gh\\s+(?:repo|release)\\s+delete\\b",
       "flags": "i",
-      "reason": "Deployment changes an external environment and requires explicit approval.",
+      "reason": "Deleting a repository or a release cannot be undone here.",
+      "scope": "always"
+    },
+    {
+      "id": "production-deploy",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:kubectl\\s+(?:-\\S+\\s+)*(?:apply|delete)|helm\\s+(?:upgrade|install|uninstall)|terraform\\s+(?:-\\S+\\s+)*(?:apply|destroy)|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))",
+      "flags": "i",
+      "reason": "This changes or removes an external environment and requires explicit approval.",
       "scope": "always"
     }
   ]

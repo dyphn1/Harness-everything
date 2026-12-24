@@ -9,8 +9,9 @@ status: accepted
 
 ## Decision
 
-- The gate recognises risky actions, such as a forced push, a recursive delete, a publish or a deploy, in shell commands and in structured tools.
+- The gate recognises risky actions, such as a forced push, a recursive delete, a publish, a deploy or sending a secrets file, in shell commands and in structured tools.
 - On Claude Code it records the match and returns no decision. The permission mode chosen by the user then applies. `HARNESS_ACTION_GATE_POLICY=always-ask` restores a forced prompt.
+- Since 2026-12-25 the user gets a message on Claude Code when a security-sensitive rule matches or a matched command names a secrets file. The message carries no permission decision. The owner asked for it in [#745](https://github.com/dyphn1/Harness-everything/issues/745).
 - On a host where Harness has no verified way to ask, a matched action is blocked.
 - Some routine structured GitHub actions are left to the host: creating a pull request on any host and, on Codex, exact forms of creating, commenting on and completing an issue or editing the title and body of a pull request. If the workflow explicitly requires a gate, these exceptions do not apply.
 - An action that matches no rule gets no extra restriction from Harness. The permission flow of the host still applies.
@@ -38,10 +39,10 @@ The first gate forced a prompt in every mode, so a person who had chosen auto mo
 
 ## Limits
 
-- Checked one by one on 2026-12-25, the rules miss some irreversible actions and stop some harmless ones. See [gate-rules.md](../hooks-safety/gate-rules.md).
+- The rules catch the common forms of an action, not every spelling. See [gate-rules.md](../hooks-safety/gate-rules.md#known-limits).
 - Packaging a hook does not prove that Codex runs it; [#122](https://github.com/dyphn1/Harness-everything/issues/122) is open.
 
 ## Evidence
 
 - Implementation: [action-gate.js](../../hooks/scripts/action-gate.js), [action-gate-rules.json](../../hooks/scripts/action-gate-rules.json).
-- Tests: [action-gate.test.js](../../ci/action-gate.test.js), [hooks-action-gate-classifier-security.test.js](../../ci/hooks-action-gate-classifier-security.test.js), [hooks-codex-permission-policy-security.test.js](../../ci/hooks-codex-permission-policy-security.test.js).
+- Tests: [action-gate.test.js](../../ci/action-gate.test.js), [action-gate-commands.test.js](../../ci/action-gate-commands.test.js), [hooks-action-gate-classifier-security.test.js](../../ci/hooks-action-gate-classifier-security.test.js), [hooks-codex-permission-policy-security.test.js](../../ci/hooks-codex-permission-policy-security.test.js).

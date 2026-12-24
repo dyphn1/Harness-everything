@@ -95,6 +95,7 @@ for (const [name, hook] of [['Claude Code', CLAUDE], ['Codex', CODEX]]) {
     assert.match(start, /LESSON at-start/);
     assert.match(start, /Card: alpha/);
     assert.match(start, /Done when: `node check\.js`/);
+    assert.equal(/verify --item alpha/.test(start), hook === CODEX, 'Codex hides exit codes, so there the card names the command that closes it');
     assert.match(f.run(hook, { hook_event_name: 'UserPromptSubmit', prompt: 'please run codex exec on it' }), /LESSON named/);
     assert.equal(f.run(hook, { hook_event_name: 'Stop' }), '', 'v1 keeps its own Stop reminder');
   });
