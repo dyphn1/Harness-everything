@@ -33,8 +33,8 @@ function validate(obj) {
     if (typeof obj.text !== 'string' || !obj.text.trim() || obj.text.trim().startsWith('TODO:')) errors.push('active entry requires non-placeholder text');
     if (typeof obj.witness !== 'string' || !obj.witness.trim()) errors.push('active entry requires non-empty witness');
   }
-  // A cloned repository can carry experiences, and this name is executed: a bare command name only.
-  if (obj.expires?.tool !== undefined && (typeof obj.expires.tool !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(obj.expires.tool))) errors.push('expires.tool must be a bare command name');
+  // expires.tool is executed, and a cloned repository can carry experiences.
+  if (obj.scope === 'repo' && obj.expires?.tool !== undefined) errors.push('expires.tool is only allowed for scope machine');
   if (typeof obj.source !== 'string' || !obj.source) errors.push('source is required');
   return errors;
 }

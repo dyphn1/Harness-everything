@@ -25,12 +25,11 @@ function workContext(host, payload, env = process.env) {
     const v2 = path.join(__dirname, '..', '..', '..', 'v2');
     if (!hasSources(payload.cwd, env, require(path.join(v2, 'lib', 'paths')).harnessHome)) return null;
     // Someone who registered the v2 hooks already gets this from them.
-    if (require(path.join(v2, 'lib', 'probes')).v2HooksRegistered(host, { cwd: payload.cwd, env })) return null;
+    if (require(path.join(v2, 'lib', 'probes')).v2HooksRegistered(host, { event: payload.hook_event_name, tool: payload.tool_name, cwd: payload.cwd, env })) return null;
     const core = require(path.join(v2, 'lib', 'core'));
-    return require(path.join(v2, 'hooks', ADAPTERS[host])).events(payload)
-      .filter(event => HOOKS.has(event.hook))
-      .map(event => core.handle({ ...event, env, quiet: true }).context)
-      .filter(Boolean).join('\n') || null;
+    const events = require(path.join(v2, 'hooks', ADAPTERS[host])).events(payload)
+      .filter(event => HOOKS.has(event.hook)).map(event => ({ ...event, env, quiet: true }));
+    return core.handleAll(events).map(result => result.context).filter(Boolean).join('\n') || null;
   } catch (_) {
     return null;
   }

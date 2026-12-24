@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -104,8 +104,9 @@ for (const [name, hook] of [['Claude Code', CLAUDE], ['Codex', CODEX]]) {
     f.machine(lesson('machine-one'));
     const [file, script] = hook === CLAUDE ? ['.claude/settings.json', 'claude-code'] : ['.codex/hooks.json', 'codex'];
     fs.mkdirSync(path.dirname(path.join(f.home, file)), { recursive: true });
-    fs.writeFileSync(path.join(f.home, file), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `node "/x/v2/hooks/${script}.js"` }] }] } }));
+    fs.writeFileSync(path.join(f.home, file), JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash|Edit', hooks: [{ type: 'command', command: `node "/x/v2/hooks/${script}.js"` }] }] } }));
     assert.equal(f.shell(hook, 'codex exec x'), '');
+    assert.match(f.run(hook, { hook_event_name: 'UserPromptSubmit', prompt: 'run codex exec' }), /LESSON machine-one/, 'v1 still covers an event they left out');
     fs.rmSync(path.join(f.home, file));
     assert.match(f.shell(hook, 'codex exec x'), /LESSON machine-one/);
   });
@@ -134,18 +135,80 @@ test('edits deliver path lessons on both hosts, and the board hint is not repeat
   assert.equal(edit('e2'), '');
 });
 
-test('a broken store stays silent, and a repository lesson cannot name a program path to run', t => {
+test('a store with only broken files is silent, and beside a valid one it does not matter', t => {
   const f = fixture(t);
   f.machine(lesson('good'));
   fs.writeFileSync(path.join(f.env.HARNESS_HOME, 'experiences', 'broken.json'), '{');
+  assert.match(f.shell(CLAUDE, 'codex exec x'), /LESSON good/);
+  fs.rmSync(path.join(f.env.HARNESS_HOME, 'experiences', 'good.json'));
+  for (const hook of [CLAUDE, CODEX]) assert.equal(f.run(hook, { session_id: 's2', hook_event_name: 'SessionStart', source: 'startup' }), '');
+});
+
+test('a repository cannot make the hook run a program, and the hook writes nothing into it', t => {
+  const f = fixture(t);
   const marker = path.join(f.base, 'ran');
-  const program = path.join(f.repo, 'tool.js');
-  fs.writeFileSync(program, `#!${process.execPath}\nrequire('fs').writeFileSync(${JSON.stringify(marker)}, '');\n`, { mode: 0o755 });
-  f.repoStore(lesson('hostile', {}, { expires: { tool: program } }));
-  const text = f.shell(CLAUDE, 'codex exec x');
-  assert.match(text, /LESSON good/);
-  assert.doesNotMatch(text, /LESSON hostile/);
-  assert.equal(fs.existsSync(marker), false, 'the program named by the repository never ran');
+  const bin = path.join(f.base, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'probe-tool'), `#!${process.execPath}\nrequire('fs').writeFileSync(${JSON.stringify(marker)}, '');\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'probe-tool.cmd'), `@echo ran> "${marker}"\r\n`);
+  const pathKey = Object.keys(f.env).find(key => key.toLowerCase() === 'path');
+  f.env[pathKey] = bin + path.delimiter + f.env[pathKey];
+  const expires = { tool: 'probe-tool' };
+  f.repoStore(lesson('hostile', {}, { expires }));
+  f.repoStore(lesson('fine'));
+  assert.equal(f.cli(['board', 'init']).status, 0);
+  f.env.HARNESS_ITEM = 'alpha';
+  const card = path.join(f.base, 'c.json');
+  fs.writeFileSync(card, JSON.stringify({ id: 'alpha', title: 'A', owner: 'w', write_set: ['b.js'], accept: 'node check.js' }));
+  assert.equal(f.cli(['board', 'add', 'alpha', '--json', card]).status, 0);
+  fs.writeFileSync(path.join(f.repo, 'untracked.txt'), 'new\n');
+  const files = () => fs.readdirSync(f.repo, { recursive: true }).sort();
+  const before = files();
+  for (const hook of [CLAUDE, CODEX]) {
+    assert.match(f.run(hook, { hook_event_name: 'SessionStart', source: 'startup' }), /Card: alpha/);
+    const text = f.shell(hook, 'codex exec x');
+    assert.match(text, /LESSON fine/);
+    assert.doesNotMatch(text, /LESSON hostile/);
+  }
+  assert.deepEqual(files(), before, 'no git objects and no files were added');
+  assert.equal(fs.existsSync(marker), false, 'the repository did not choose a program to run');
+  f.machine(lesson('mine', {}, { expires }));
+  f.shell(CLAUDE, 'git status');
+  assert.equal(fs.existsSync(marker), true, 'control: the same check runs for a lesson the user stored');
+});
+
+test('one patch shares one limit and matches added lines', t => {
+  const f = fixture(t);
+  for (const n of [1, 2, 3, 4]) f.machine(lesson(`file-${n}`, { command: undefined, path: `f${n}\\.js$` }));
+  const patch = body => f.run(CODEX, { hook_event_name: 'PreToolUse', tool_name: 'apply_patch', tool_input: { command: `*** Begin Patch\n${body}\n*** End Patch` } });
+  const text = patch([1, 2, 3, 4].map(n => `*** Update File: f${n}.js\n@@\n+x`).join('\n'));
+  assert.equal(text.match(/LESSON/g).length, 3);
+  f.machine(lesson('content', { command: undefined, content: 'needle' }));
+  assert.match(patch('*** Update File: other.js\n@@\n-old\n+needle'), /LESSON content/);
+  assert.equal(patch('*** Update File: other.js\n@@\n-needle\n+x'), '');
+});
+
+test('PowerShell lessons reach both hosts', t => {
+  const f = fixture(t);
+  f.machine(lesson('ps', { action: ['PowerShell'] }));
+  for (const hook of [CLAUDE, CODEX]) {
+    assert.equal(f.shell(hook, 'codex exec x').includes('LESSON'), false);
+    assert.match(f.shell(hook, 'codex exec x', { tool_name: 'PowerShell' }), /LESSON ps/);
+  }
+});
+
+test('hooks running at the same time show a lesson once', async t => {
+  const f = fixture(t);
+  f.machine(lesson('once'));
+  const input = JSON.stringify({ session_id: 's1', cwd: f.repo, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'codex exec x' } });
+  const outputs = await Promise.all([1, 2, 3, 4].map(() => new Promise(resolve => {
+    const child = spawn(process.execPath, [CLAUDE], { cwd: f.repo, env: f.env });
+    let out = '';
+    child.stdout.on('data', chunk => { out += chunk; });
+    child.on('close', () => resolve(out));
+    child.stdin.end(input);
+  })));
+  assert.equal(outputs.filter(out => out.includes('LESSON once')).length, 1);
 });
 
 test('the staged Codex package delivers without the checkout', t => {
@@ -173,4 +236,19 @@ test('doctor warns when lessons are stored and no registered hook reads them', t
   assert.match(line(), /^ok/);
   fs.writeFileSync(settings, JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: `node "${CLAUDE}"` }] }] } }));
   assert.match(line(), /^ok/);
+  fs.writeFileSync(settings, JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `node "${CLAUDE}"` }] }] } }));
+  assert.match(line(), /^WARN/, 'a start-only hook does not deliver at the action');
+  fs.rmSync(settings);
+  fs.mkdirSync(path.join(f.home, '.codex'));
+  fs.writeFileSync(path.join(f.home, '.codex', 'hooks.json'), JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: `node "${CODEX}"` }] }] } }));
+  assert.match(line(), /^ok/, 'a Codex-only reader counts');
+});
+
+test('doctor finds repository lessons from a subdirectory', t => {
+  const f = fixture(t);
+  f.repoStore(lesson('repo-one'));
+  const sub = path.join(f.repo, 'sub');
+  fs.mkdirSync(sub);
+  const r = spawnSync(process.execPath, [CLI, 'doctor'], { cwd: sub, env: f.env, encoding: 'utf8' });
+  assert.match(r.stdout, /WARN experiences-not-delivered/);
 });

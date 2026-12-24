@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -69,7 +70,8 @@ function readJsonl(filePath) {
   return rows;
 }
 
-function treeHash(cwd) {
+// keepObjects: false hashes into a throwaway object folder, for callers that only compare the hash.
+function treeHash(cwd, { keepObjects = true } = {}) {
   const root = repoRoot(cwd);
   if (!root) return null;
 
@@ -98,6 +100,13 @@ function treeHash(cwd) {
       fs.utimesSync(tmpIndex, st.atime, st.mtime);
     }
     const gitEnv = { ...baseEnv, GIT_INDEX_FILE: tmpIndex };
+    if (!keepObjects) {
+      const objects = spawnSync('git', ['rev-parse', '--git-path', 'objects'], { cwd: root, env: baseEnv, encoding: 'utf8', windowsHide: true });
+      if (objects.error || objects.status !== 0) return null;
+      gitEnv.GIT_OBJECT_DIRECTORY = path.join(tmpDir, 'objects');
+      gitEnv.GIT_ALTERNATE_OBJECT_DIRECTORIES = [path.resolve(root, objects.stdout.trim()), baseEnv.GIT_ALTERNATE_OBJECT_DIRECTORIES].filter(Boolean).join(path.delimiter);
+      fs.mkdirSync(gitEnv.GIT_OBJECT_DIRECTORY);
+    }
     const addRes = spawnSync('git', ['add', '-A'], {
       cwd: root,
       env: gitEnv,
@@ -405,8 +414,6 @@ function deliver(cwd, rec) {
     exp_ids: Array.isArray(rec.exp_ids) ? rec.exp_ids : [],
     channel: rec.channel,
   };
-  if (rec.host) entry.host = rec.host;
-  if (rec.agent) entry.agent = rec.agent;
   if (rec && rec.item !== undefined && rec.item !== null && rec.item !== '') {
     entry.item = rec.item;
   }
@@ -414,15 +421,21 @@ function deliver(cwd, rec) {
   return entry;
 }
 
-// Lessons shown to this agent in this phase since the session last started.
-function deliveredIds(cwd, { session, host, agent, phase }) {
-  const ids = new Set();
-  for (const row of readJsonl(path.join(stateDir(cwd), 'deliveries.jsonl'))) {
-    if (row.session !== session || row.host !== host) continue;
-    if (row.phase === 'session-start') ids.clear();
-    else if (row.phase === phase && (row.agent || null) === (agent || null)) for (const id of row.exp_ids || []) ids.add(id);
+const sha = (...parts) => crypto.createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16);
+const claimDir = (cwd, { session, host }) => path.join(stateDir(cwd), 'shown', sha(session, host));
+
+// True for the first caller only: hooks of one session can run at the same time.
+function claimLesson(cwd, { session, host, agent, phase, id }) {
+  const dir = claimDir(cwd, { session, host });
+  fs.mkdirSync(dir, { recursive: true });
+  try { fs.writeFileSync(path.join(dir, sha(agent || '', phase, id)), '', { flag: 'wx' }); return true; } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    throw error;
   }
-  return ids;
+}
+
+function resetLessonClaims(cwd, who) {
+  fs.rmSync(claimDir(cwd, who), { recursive: true, force: true });
 }
 
 function observe(cwd, obs) {
@@ -478,5 +491,6 @@ module.exports = {
   gap,
   observe,
   deliver,
-  deliveredIds,
+  claimLesson,
+  resetLessonClaims,
 };

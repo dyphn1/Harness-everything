@@ -133,7 +133,7 @@
         ]
       },
       {
-        "matcher": "Bash|apply_patch",
+        "matcher": "Bash|PowerShell|apply_patch",
         "hooks": [
           {
             "type": "command",

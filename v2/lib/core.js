@@ -34,12 +34,16 @@ function handle(event) {
   const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')); } catch { return null; } };
   const environmentKey = `${fp.repo_root || ''}\0${fp.worktree || ''}`;
   const saveSensed = (hint = null) => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ environmentKey, hint })); };
-  const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, host, agent: event.agent, phase, exp_ids: ids, channel });
+  const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
   // A lesson is shown once per phase until the session starts again (which includes compaction).
   // A subagent has its own context, so it is counted apart.
   const firstTime = (phase, entries) => {
-    const shown = witness.deliveredIds(cwd, { session, host, agent: event.agent, phase });
-    return entries.filter(e => !shown.has(e.id)).slice(0, 3);
+    const first = [];
+    for (const entry of entries) {
+      if (first.length >= (event.limit ?? 3)) break;
+      if (witness.claimLesson(cwd, { session, host, agent: event.agent, phase, id: entry.id })) first.push(entry);
+    }
+    return first;
   };
   const boardDir = board.findBoard(cwd, env);
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
@@ -48,8 +52,12 @@ function handle(event) {
   const readStreak = () => { try { return JSON.parse(fs.readFileSync(streakFile, 'utf8')); } catch { return { lastFailureClass: null, consecutiveClassCount: 0, hintedClasses: [] }; } };
   const saveStreak = state => { fs.mkdirSync(path.dirname(streakFile), { recursive: true }); fs.writeFileSync(streakFile, JSON.stringify(state)); };
 
+  // The shipped v1 hooks stay silent without a usable lesson or card, and leave the tree witness to v2.
+  if (event.quiet && !exps.length && !card) return { context: null, stopReason: null };
+
   if (hook === 'session-start') {
-    witness.record(cwd, { session, kind: 'session-start' });
+    witness.resetLessonClaims(cwd, { session, host });
+    if (!event.quiet) witness.record(cwd, { session, kind: 'session-start' });
     const entries = match(exps, { phase: hook, fp });
     deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
@@ -74,7 +82,7 @@ function handle(event) {
     const context = [changed ? summary(fp, exps, { accept: card && card.accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === hint ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed(hint);
-    return { context, stopReason: null };
+    return { context, stopReason: null, lessons: entries.length };
   }
   if (hook === 'prompt') {
     const candidates = exps.map(entry => {
@@ -169,4 +177,14 @@ function handle(event) {
   return { context: null, stopReason: null };
 }
 
-module.exports = { handle, repoRel };
+// One host action can hold several events (a patch over many files): they share one lesson limit.
+function handleAll(events) {
+  let limit = 3;
+  return events.map(event => {
+    const result = handle({ ...event, limit });
+    limit -= result.lessons || 0;
+    return result;
+  });
+}
+
+module.exports = { handle, handleAll, repoRel };

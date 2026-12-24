@@ -28,9 +28,9 @@ An agent may record a failure at once, without asking. Lessons gathered from loc
 | Before a shell command or an edit | Lessons addressed to that command, path or content, and a ledger lesson if one matches |
 
 - A lesson is shown once per moment until the session starts again, which includes compaction. A subagent counts separately.
-- With no stored lessons and no board, the hook says nothing and writes nothing.
+- With no stored lessons and no board, the hook says nothing and writes nothing. It never writes into the repository, and a lesson that comes with a repository cannot name a program to run.
 - Whoever registered the V2 hooks by hand keeps getting everything from those. The V1 hook then leaves this part to them, so nothing arrives twice.
-- `harness doctor` warns when lessons are stored and no Claude Code hook can read them.
+- `harness doctor` warns when lessons are stored and no Claude Code or Codex hook reads them.
 
 | Document | Read it for |
 | --- | --- |

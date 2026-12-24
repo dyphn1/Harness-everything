@@ -67,7 +67,7 @@ function stagePlugin() {
 }
 
 // The action hook also covers edits (#732); the outcome hook stays with shell commands.
-const MATCHER = { PreToolUse: 'Bash|apply_patch', PostToolUse: 'Bash' };
+const MATCHER = { PreToolUse: 'Bash|PowerShell|apply_patch', PostToolUse: 'Bash' };
 
 function registeredHook(pluginRoot, event) {
   const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'hooks', 'hooks.json'), 'utf8'));

@@ -117,17 +117,15 @@ function listCards(boardDir) {
   return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
 }
 
-function deriveStatus(boardDir, id, cwd = process.cwd(), seen = new Set()) {
+function deriveStatus(boardDir, id, cwd = process.cwd(), hash = treeHash(cwd, { keepObjects: false })) {
   const card = loadCard(boardDir, id);
-  if (!card) return { status: 'open', lastAccept: null, treeHash: treeHash(cwd) };
+  if (!card) return { status: 'open', lastAccept: null, treeHash: hash };
   const lastAccept = witness.readItemWitness(boardDir, id).filter((r) => r.kind === 'accept').at(-1) || null;
-  const hash = treeHash(cwd);
   let status;
   if (lastAccept && lastAccept.exitCode === 0) status = hash !== null && lastAccept.treeHash === hash ? 'done' : 'stale';
   else if (lastAccept) status = 'failing';
   else {
     const blocked = (card.depends_on || []).some((dep) => {
-      if (seen.has(dep)) return true;
       const depLast = witness.readItemWitness(boardDir, dep).filter((r) => r.kind === 'accept').at(-1);
       return !depLast || depLast.exitCode !== 0;
     });
@@ -148,11 +146,12 @@ function approxTokens(text) { return [...text].reduce((sum, ch) => sum + (ch.cod
 function view(boardDir, id, { cwd = process.cwd() } = {}) {
   const card = loadCard(boardDir, id);
   if (!card) return null;
-  const status = deriveStatus(boardDir, id, cwd).status;
+  const hash = treeHash(cwd, { keepObjects: false }); // one hash for the card and its neighbours
+  const status = deriveStatus(boardDir, id, cwd, hash).status;
   const overview = (fs.existsSync(path.join(boardDir, 'overview.md')) ? fs.readFileSync(path.join(boardDir, 'overview.md'), 'utf8') : '').split(/\r?\n/).filter((line) => line.trim()).slice(0, 5);
   const slots = (card.slots || []).map((s) => ({ ...s }));
   const notes = [...(card.notes || [])];
-  const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd).status}] ${c.owner}: ${c.title}`);
+  const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd, hash).status}] ${c.owner}: ${c.title}`);
   const footer = `Done when: \`${card.accept}\` exits 0 on the final tree. Run it yourself; stop once it is green.`;
   const shorten = (value, max) => max <= 0 ? '' : [...value].slice(0, max).join('') + '…';
   const render = () => `## Overview\n${overview.join('\n')}\n## Card: ${id} [${status}]\nTitle: ${card.title}\nOwner: ${card.owner}\nWrite set: ${(card.write_set || []).join(', ')}\nAccept: ${card.accept}\nDepends on: ${(card.depends_on || []).join(', ') || 'none'}\n${slots.map((s) => `- [${s.level === 'L3' ? 'L3-HYPOTHESIS' : s.level}] ${s.name}: ${s.value}`).join('\n')}\n${notes.map((n) => `- ${n}`).join('\n')}\n## Neighbours\n${neighbors.join('\n')}${neighbors.length < listCards(boardDir).length - 1 ? '\n(+more)' : ''}\n${footer}`.trim();

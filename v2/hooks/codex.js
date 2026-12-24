@@ -38,9 +38,14 @@ function commandOf(toolInput) {
   return Array.isArray(raw) ? raw.join(' ') : String(raw || '');
 }
 
-function patchPaths(toolInput) {
+// One entry per file in the patch, with the lines the patch adds to it.
+function patchEdits(toolInput) {
   const text = typeof toolInput === 'string' ? toolInput : String(toolInput.input || toolInput.patch || toolInput.command || '');
-  return [...text.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map(m => m[1].trim());
+  return text.split(/^(?=\*\*\* (?:Add|Update|Delete) File: )/m)
+    .filter(part => /^\*\*\* (?:Add|Update|Delete) File: /.test(part)).map(part => ({
+    file: /^\*\*\* \w+ File: (.+)$/m.exec(part)[1].trim(),
+    content: [...part.matchAll(/^\+(.*)$/gm)].map(m => m[1]).join('\n'),
+  }));
 }
 
 // One host payload -> the events core.handle takes. The shipped v1 hooks use this too.
@@ -56,9 +61,9 @@ function events(input) {
   const hook = name === 'PreToolUse' ? 'pre-action' : 'post-action';
   if (SHELL.has(tool)) {
     const out = hook === 'post-action' ? outcome(input) : {};
-    return [{ ...base, hook, action: 'Bash', command: commandOf(toolInput), failed: out.failed, exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr, error: out.failed ? `${out.stderr}\n${out.stdout}` : '' }];
+    return [{ ...base, hook, action: tool === 'PowerShell' ? tool : 'Bash', command: commandOf(toolInput), failed: out.failed, exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr, error: out.failed ? `${out.stderr}\n${out.stdout}` : '' }];
   }
-  if (tool === 'apply_patch') return patchPaths(toolInput).map(file => ({ ...base, hook, action: 'Edit', path: path.resolve(input.cwd || '.', file) }));
+  if (tool === 'apply_patch') return patchEdits(toolInput).map(({ file, content }) => ({ ...base, hook, action: 'Edit', path: path.resolve(input.cwd || '.', file), content }));
   return [];
 }
 
@@ -66,7 +71,7 @@ function main() {
   try {
     const input = JSON.parse(fs.readFileSync(0, 'utf8'));
     const name = input.hook_event_name;
-    const results = events(input).map(event => core.handle(event));
+    const results = core.handleAll(events(input));
     const context = results.map(r => r && r.context).filter(Boolean).join('\n');
     const stopReason = results.map(r => r && r.stopReason).find(Boolean);
     if (stopReason) process.stdout.write(JSON.stringify({ decision: 'block', reason: stopReason }));
