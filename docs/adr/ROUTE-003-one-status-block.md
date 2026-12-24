@@ -21,7 +21,7 @@ Progress reporting was only advice, so agents left it out, and each workflow loo
 ## Rejected alternatives
 
 - **A template per skill.** The reader would have to learn each one.
-- **A TODO list as the main record.** It must be kept up to date and goes stale. A Status block stays true for its moment.
+- **A TODO list as the main record.** This reason was written down later, as an observation by the author: a list must be kept up to date and goes stale, while a Status block stays true for its moment ([state-loop](../state-loop/README.md)).
 
 ## Limits
 

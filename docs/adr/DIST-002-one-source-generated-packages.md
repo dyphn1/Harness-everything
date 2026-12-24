@@ -9,7 +9,7 @@ status: proposed
 
 ## Decision
 
-- Skills and hooks are edited in one place. The package for each host is generated from it.
+- Skills and hooks are edited in one place. Codex, Antigravity, npm and the public submission use a package generated from it. Claude Code installs the repository itself and does not read that package.
 - Git tracks only the manifests, the hook registrations and three protected scripts of the host package. The rest is built with `npm run plugin:sync`.
 - The finished package is published to the `host-plugin` branch at release. The Codex marketplace installs from there.
 - A package must work without the rest of the repository.
@@ -20,7 +20,7 @@ Hosts need a complete package, so copies of the source were committed. An invent
 
 ## Rejected alternatives
 
-- **Keep the copies and check them for drift.** The check worked, but the noise stayed.
+- **Keep the copies and check them for drift.** This was the earlier state. It caught drift, but the noise stayed.
 - **Point hosts at the source tree.** Some imports are rewritten for the package, so the source does not run in its place.
 
 ## Consequences
@@ -32,4 +32,4 @@ Hosts need a complete package, so copies of the source were committed. An invent
 ## Evidence
 
 - Process: [openai-plugin.md](../hosts/openai-plugin.md), [RELEASING.md](../../RELEASING.md).
-- Tests: [host-distribution-tracked-boundary.test.js](../../ci/host-distribution-tracked-boundary.test.js), [host-distribution-parity.test.js](../../ci/host-distribution-parity.test.js), [hosts-plugin-sync-behavior.test.js](../../ci/hosts-plugin-sync-behavior.test.js).
+- Tests: [host-plugin-dist.test.js](../../ci/host-plugin-dist.test.js), [host-distribution-tracked-boundary.test.js](../../ci/host-distribution-tracked-boundary.test.js), [host-distribution-parity.test.js](../../ci/host-distribution-parity.test.js), [hosts-plugin-sync-behavior.test.js](../../ci/hosts-plugin-sync-behavior.test.js).

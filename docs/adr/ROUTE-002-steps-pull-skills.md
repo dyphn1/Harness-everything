@@ -26,7 +26,7 @@ Before this, a matched keyword or a chosen workflow pushed skills and guides int
 ## Consequences
 
 - Safety rules belong to the workflow and do not depend on a skill being loaded.
-- The result depends on good steps. Real sessions often leave the plan empty ([#665](https://github.com/dyphn1/Harness-everything/issues/665)) and rarely pick the skill that fits ([#687](https://github.com/dyphn1/Harness-everything/issues/687)).
+- The result depends on good steps. In the sessions examined, plans were left empty ([#665](https://github.com/dyphn1/Harness-everything/issues/665)) and the skill that fits was rarely picked ([#687](https://github.com/dyphn1/Harness-everything/issues/687)).
 - A saving in tokens is not claimed here; that needs paired evidence ([EVID-002](EVID-002-evidence-layers.md)).
 
 ## Evidence

@@ -12,18 +12,18 @@ status: proposed
 - The gate recognises risky actions, such as a forced push, a recursive delete, a publish or a deploy, in shell commands and in structured tools.
 - On Claude Code it records the match and returns no decision. The permission mode chosen by the user then applies. `HARNESS_ACTION_GATE_POLICY=always-ask` restores a forced prompt.
 - On a host where Harness has no verified way to ask, a matched action is blocked.
-- Exceptions to that block are exact: one operation, one argument shape. Routine GitHub issue and pull request edits on Codex are the current ones.
+- Some routine structured GitHub actions are left to the host: creating a pull request on any host and, on Codex, exact forms of creating, commenting on and completing an issue or editing the title and body of a pull request. If the workflow explicitly requires a gate, these exceptions do not apply.
+- An action that matches no rule gets no extra restriction from Harness. The permission flow of the host still applies.
 - The audit record keeps a hash of the action, not its raw arguments.
 
 ```mermaid
 flowchart LR
   A["Action"] --> M{"Rule matches?"}
-  M -->|no| R["Runs"]
-  M -->|yes| H{"Can the host ask?"}
-  H -->|"Claude Code"| D["Recorded; host permission flow decides"]
-  H -->|"no verified way"| E{"Exact routine exception?"}
-  E -->|yes| D
-  E -->|no| B["Blocked"]
+  M -->|no| D
+  M -->|"yes, routine exception<br/>and no required gate"| D
+  M -->|"yes, otherwise"| H{"Can the host ask?"}
+  H -->|"Claude Code"| D["Host permission flow decides"]
+  H -->|"no verified way"| B["Blocked"]
 ```
 
 ## Why
@@ -34,7 +34,7 @@ The first gate forced a prompt in every mode, so a person who had chosen auto mo
 
 - **Always ask.** It overrides a choice the user already made.
 - **Exempt all edits on Codex.** [#508](https://github.com/dyphn1/Harness-everything/issues/508) allowed only the exact operations that had been seen to fail.
-- **Treat an unknown tool as safe.** When the workflow requires a gate, an unknown action is stopped ([#135](https://github.com/dyphn1/Harness-everything/issues/135)).
+- **Treat an unknown tool as safe.** When the workflow explicitly requires a gate, an unknown structured action is gated too, and the host rules above decide what follows ([#135](https://github.com/dyphn1/Harness-everything/issues/135)).
 
 ## Limits
 

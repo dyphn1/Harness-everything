@@ -5,11 +5,12 @@ status: proposed
 
 # ROUTE-004 — Lessons arrive at the action, and drafts stay local until approved
 
-> Retrospective record of a decision that already shipped (2026-11-21).
+> Retrospective record of a decision that already shipped (2026-11-21, extended by the local store up to 2026-12-01).
 
 ## Decision
 
-- A lesson from the error ledger is shown when an agent is about to do, or has just failed at, the thing it describes. Claude Code, Codex and OpenCode share one matcher.
+- A lesson from the error ledger is selected when an agent runs, or fails at, a supported command that matches its rule. Claude Code, Codex and OpenCode share one matcher.
+- It reaches the model at the first point the host allows. That can be after the action, and on OpenCode it always is.
 - Failures and draft lessons are first kept in a private store on the machine. A draft lesson works there at once.
 - Moving a local draft into the ledger of the repository needs approval by the owner, item by item.
 - Only the text of a lesson is shown. Counts of past failures are never put into the context and trigger nothing.
@@ -40,5 +41,5 @@ This records the design that replaced [ROUTE-001](ROUTE-001-error-lesson-deliver
 
 ## Evidence
 
-- Live delivery was observed on Claude Code, Codex and OpenCode; the runs are listed in [#394](https://github.com/dyphn1/Harness-everything/issues/394).
+- Live runs: Claude Code and OpenCode delivered lessons. [#394](https://github.com/dyphn1/Harness-everything/issues/394) also reports a delivery at the action on Codex; delivery there after a failure is unverified. Current claims per host are in [platform-capabilities.md](../hosts/platform-capabilities.md).
 - Tests: [experience-match-behavior.test.js](../../ci/experience-match-behavior.test.js), [experience-store-behavior.test.js](../../ci/experience-store-behavior.test.js), [experience-store-redaction-security.test.js](../../ci/experience-store-redaction-security.test.js).

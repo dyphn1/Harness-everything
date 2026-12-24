@@ -13,7 +13,7 @@ status: proposed
 - Limits on iterations, revisions, replans and workers are planning hints. No counter blocks a tool call or needs a reset command.
 - No count of failures forces a reflection. The agent decides when to reassess, from the first failure on.
 - Permission and safety boundaries are separate and stay; see [GATE-003](GATE-003-host-decides-permission.md).
-- One bounded exception: on Codex and Antigravity the Stop step may keep a turn open to ask for missing evidence.
+- One bounded exception exists at the Stop step. Antigravity, and Codex in its opt-in compact profile, may keep a turn open once to ask for missing evidence. A turn that is already a continuation is not held again.
 
 ## Why
 

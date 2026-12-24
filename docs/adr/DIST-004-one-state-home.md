@@ -9,8 +9,9 @@ status: proposed
 
 ## Decision
 
-- All runtime state is stored under `~/.agents/harness-everything/`. `HARNESS_STATE_HOME` can move it.
-- State is kept per workspace, by the real path of the workspace and not by the current directory.
+- Workspace and session state is stored under `~/.agents/harness-everything/`. `HARNESS_STATE_HOME` can move it.
+- It is kept per workspace, by the real path of the workspace and not by the current directory.
+- The predictor keeps its observations and models under the same folder by default, shared by all workspaces, with location settings of their own.
 - Files that people should review and commit, such as decision records and project rules, stay in the repository.
 
 ## Why

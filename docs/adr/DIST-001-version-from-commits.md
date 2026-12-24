@@ -10,8 +10,8 @@ status: proposed
 ## Decision
 
 - semantic-release calculates each version from the Conventional Commits since the last release tag. Only `main` releases.
-- A normal pull request never changes a version. One script writes the new number into every manifest.
-- There are no beta versions.
+- A normal pull request never changes a version. At release, one script writes the new number into every manifest and into the skills that changed. An unchanged skill keeps its number.
+- No new beta versions are made. Old beta tags stay as history.
 - A breaking change is a major release and `feat` is a minor one. `fix`, `perf`, `refactor`, `build` and `revert` are patches. Other types do not release alone.
 
 ## Why
@@ -26,7 +26,7 @@ Versions were kept by hand in several manifests. Plugin code changed while the n
 ## Consequences
 
 - A commit type is release input, so a wrong type has an effect on users.
-- A `docs` commit does not release by itself, even when it changes what a skill says. The owner wants every change in behavior released; that gap is open.
+- A `docs` commit does not release by itself, even when it changes what a skill says. [Engineering](../engineering/README.md) says that such a change should be released, so this is a known gap.
 
 ## Evidence
 

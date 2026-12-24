@@ -33,4 +33,4 @@ Keyword rules kept growing and still misread text, above all text that one agent
 ## Evidence
 
 - Contract: [routing.md](../predictor/routing.md). Runbook: [cycle.md](../predictor/cycle.md).
-- Tests: [predictor-contract-behavior.test.js](../../ci/predictor-contract-behavior.test.js), [predictor-live-routing-behavior.test.js](../../ci/predictor-live-routing-behavior.test.js), [predictor-router-behavior.test.js](../../ci/predictor-router-behavior.test.js).
+- Tests: [predictor-contract-behavior.test.js](../../ci/predictor-contract-behavior.test.js), [predictor-live-routing-behavior.test.js](../../ci/predictor-live-routing-behavior.test.js), [predictor-router-behavior.test.js](../../ci/predictor-router-behavior.test.js), [predictor-install-behavior.test.js](../../ci/predictor-install-behavior.test.js) (activation and rollback).

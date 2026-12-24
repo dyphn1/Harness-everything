@@ -9,6 +9,8 @@
 - `DIST-003` — `docs/adr/DIST-003-opencode-v2-only.md` (role: adr; status: proposed)
 - `DIST-004` — `docs/adr/DIST-004-one-state-home.md` (role: adr; status: proposed)
 - `DIST-005` — `docs/adr/DIST-005-renames-keep-old-names.md` (role: adr; status: proposed)
+- `DIST-006` — `docs/adr/DIST-006-skill-tree-is-the-registry.md` (role: adr; status: proposed)
+- `DIST-007` — `docs/adr/DIST-007-two-openai-packages.md` (role: adr; status: proposed)
 - `DOCS-001` — `docs/adr/DOCS-001-project-docs-config.md` (role: adr; status: accepted)
 - `DOCS-002` — `docs/adr/DOCS-002-adr-identity-supersession-index.md` (role: adr; status: accepted)
 - `DOCS-003` — `docs/adr/DOCS-003-prd-revision-contract.md` (role: adr; status: accepted)
@@ -30,6 +32,7 @@
 - `ROUTE-005` — `docs/adr/ROUTE-005-one-shot-workers.md` (role: adr; status: proposed)
 - `SONE-001` — `docs/adr/SONE-001-predictor-advises.md` (role: adr; status: proposed)
 - `SONE-002` — `docs/adr/SONE-002-training-data-private.md` (role: adr; status: proposed)
+- `SONE-003` — `docs/adr/SONE-003-frozen-weights-with-layer.md` (role: adr; status: proposed)
 
 ## PRD revision chains
 
