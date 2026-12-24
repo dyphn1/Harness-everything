@@ -212,6 +212,15 @@ function recordItemAccept(boardDir, itemId, rec = {}) {
   return entry;
 }
 
+function recordItemConfirm(boardDir, itemId, { session, what, evidence, by }) {
+  if (!isValidItemId(itemId)) throw new Error('recordItemConfirm requires a valid itemId');
+  const file = itemWitnessPath(boardDir, itemId);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const entry = { ts: new Date().toISOString(), item: itemId, session, kind: 'confirm', what, evidence, by };
+  appendJsonl(file, entry);
+  return entry;
+}
+
 function readItemWitness(boardDir, itemId) {
   if (typeof boardDir !== 'string' || !boardDir || !isValidItemId(itemId)) return [];
   const file = itemWitnessPath(boardDir, itemId);
@@ -487,6 +496,7 @@ module.exports = {
   rebaselineIfHeadMoved,
   record,
   recordItemAccept,
+  recordItemConfirm,
   readItemWitness,
   gap,
   observe,

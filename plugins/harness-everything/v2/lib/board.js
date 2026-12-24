@@ -61,7 +61,10 @@ function validateCard(card) {
   if (typeof card.title !== 'string' || !card.title.trim() || card.title.length > 100) errors.push('title must be 1–100 characters');
   if (typeof card.owner !== 'string' || !card.owner.trim()) errors.push('owner must be a non-empty string');
   if (!Array.isArray(card.write_set) || card.write_set.length === 0 || card.write_set.some((p) => typeof p !== 'string' || !p || path.posix.isAbsolute(p) || p.includes('\\') || p.split('/').includes('..'))) errors.push('write_set must contain repo-relative POSIX paths');
-  if (typeof card.accept !== 'string' || !card.accept.trim()) errors.push('accept must be a non-empty command');
+  const text = (value) => typeof value === 'string' && value.trim() !== '';
+  if (card.accept !== undefined && card.check !== undefined) errors.push('a card has accept or check, not both');
+  else if (card.check !== undefined) { if (!text(card.check) || card.check.length > 300) errors.push('check must be 1–300 characters'); }
+  else if (!text(card.accept)) errors.push('accept must be a non-empty command, or use check for something no command can test');
   if (Object.hasOwn(card, 'status')) errors.push('status is derived and must not be stored');
   if (card.capability !== undefined && !['deep', 'standard', 'light'].includes(card.capability)) errors.push('capability must be deep, standard, or light');
   if (card.worktree !== undefined && card.worktree !== null && typeof card.worktree !== 'string') errors.push('worktree must be a string or null');
@@ -117,17 +120,44 @@ function listCards(boardDir) {
   return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
 }
 
+function passed(row) { return row.kind === 'confirm' || (row.kind === 'accept' && row.exitCode === 0); }
+
+// A person or an agent states that a check no command can test was confirmed.
+function confirm(boardDir, id, { what, evidence, by, session = 'cli' }) {
+  const card = loadCard(boardDir, id);
+  if (!card) throw new Error(`unknown item ${id}`);
+  if (card.check === undefined) throw new Error(`item ${id} closes with its accept command; run harness verify --item ${id}`);
+  for (const [name, value] of Object.entries({ what, evidence, by })) if (typeof value !== 'string' || !value.trim()) throw new Error(`confirm needs --${name}`);
+  return witness.recordItemConfirm(boardDir, id, { session, what, evidence, by });
+}
+
+// Completed phases by local month of the first pass: a card that breaks and is redone stays one phase.
+function countCompleted(boardDir) {
+  const months = {};
+  for (const card of listCards(boardDir)) {
+    const first = witness.readItemWitness(boardDir, card.id).find((row) => passed(row) && !Number.isNaN(Date.parse(row.ts)));
+    if (!first) continue;
+    const at = new Date(first.ts);
+    const month = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;
+    months[month] ??= { command: 0, confirmed: 0 };
+    months[month][first.kind === 'confirm' ? 'confirmed' : 'command'] += 1;
+  }
+  return Object.keys(months).sort().map((month) => ({ month, ...months[month] }));
+}
+
 function deriveStatus(boardDir, id, cwd = process.cwd(), hash = treeHash(cwd, { keepObjects: false })) {
   const card = loadCard(boardDir, id);
   if (!card) return { status: 'open', lastAccept: null, treeHash: hash };
-  const lastAccept = witness.readItemWitness(boardDir, id).filter((r) => r.kind === 'accept').at(-1) || null;
+  const rows = witness.readItemWitness(boardDir, id);
+  const lastAccept = rows.filter((r) => r.kind === 'accept').at(-1) || null;
   let status;
-  if (lastAccept && lastAccept.exitCode === 0) status = hash !== null && lastAccept.treeHash === hash ? 'done' : 'stale';
+  if (card.check !== undefined && rows.some(passed)) status = 'confirmed';
+  else if (lastAccept && lastAccept.exitCode === 0) status = hash !== null && lastAccept.treeHash === hash ? 'done' : 'stale';
   else if (lastAccept) status = 'failing';
   else {
     const blocked = (card.depends_on || []).some((dep) => {
-      const depLast = witness.readItemWitness(boardDir, dep).filter((r) => r.kind === 'accept').at(-1);
-      return !depLast || depLast.exitCode !== 0;
+      const depLast = witness.readItemWitness(boardDir, dep).filter((r) => r.kind === 'accept' || r.kind === 'confirm').at(-1);
+      return !depLast || !passed(depLast);
     });
     status = blocked ? 'blocked' : 'open';
   }
@@ -152,9 +182,11 @@ function view(boardDir, id, { cwd = process.cwd() } = {}) {
   const slots = (card.slots || []).map((s) => ({ ...s }));
   const notes = [...(card.notes || [])];
   const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd, hash).status}] ${c.owner}: ${c.title}`);
-  const footer = `Done when: \`${card.accept}\` exits 0 on the final tree. Run it yourself; stop once it is green.`;
+  const footer = card.check !== undefined
+    ? `Done when this is confirmed: ${card.check}\nThen run: harness board confirm ${id} --what "<what>" --evidence "<where>" --by "<who>"`
+    : `Done when: \`${card.accept}\` exits 0 on the final tree. Run it yourself; stop once it is green.`;
   const shorten = (value, max) => max <= 0 ? '' : [...value].slice(0, max).join('') + '…';
-  const render = () => `## Overview\n${overview.join('\n')}\n## Card: ${id} [${status}]\nTitle: ${card.title}\nOwner: ${card.owner}\nWrite set: ${(card.write_set || []).join(', ')}\nAccept: ${card.accept}\nDepends on: ${(card.depends_on || []).join(', ') || 'none'}\n${slots.map((s) => `- [${s.level === 'L3' ? 'L3-HYPOTHESIS' : s.level}] ${s.name}: ${s.value}`).join('\n')}\n${notes.map((n) => `- ${n}`).join('\n')}\n## Neighbours\n${neighbors.join('\n')}${neighbors.length < listCards(boardDir).length - 1 ? '\n(+more)' : ''}\n${footer}`.trim();
+  const render = () => `## Overview\n${overview.join('\n')}\n## Card: ${id} [${status}]\nTitle: ${card.title}\nOwner: ${card.owner}\nWrite set: ${(card.write_set || []).join(', ')}\n${card.check !== undefined ? `Check: ${card.check}` : `Accept: ${card.accept}`}\nDepends on: ${(card.depends_on || []).join(', ') || 'none'}\n${slots.map((s) => `- [${s.level === 'L3' ? 'L3-HYPOTHESIS' : s.level}] ${s.name}: ${s.value}`).join('\n')}\n${notes.map((n) => `- ${n}`).join('\n')}\n## Neighbours\n${neighbors.join('\n')}${neighbors.length < listCards(boardDir).length - 1 ? '\n(+more)' : ''}\n${footer}`.trim();
   let output = render();
   while ((output.length > 1600 || approxTokens(output) > 500) && neighbors.length) { neighbors.pop(); output = render(); }
   for (const note of notes) {
@@ -175,4 +207,4 @@ function show(boardDir, { cwd = process.cwd() } = {}) {
   return `${overview}${overview ? '\n\n' : ''}| id | status | owner | capability | depends_on | exitCode |\n|---|---|---|---|---|---|\n${rows.join('\n')}`;
 }
 
-module.exports = { boardHome, findBoard, resolveItem, init, validateCard, addCard, loadCard, listCards, deriveStatus, writeSetDiff, view, show };
+module.exports = { boardHome, findBoard, resolveItem, init, validateCard, addCard, loadCard, listCards, deriveStatus, confirm, countCompleted, writeSetDiff, view, show };
