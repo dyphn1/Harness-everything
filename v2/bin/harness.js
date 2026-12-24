@@ -17,7 +17,7 @@ const cwd = process.cwd();
 const env = process.env;
 
 function usage() {
-  process.stderr.write('usage: harness sense [--json] | doctor | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|done ...\n');
+  process.stderr.write('usage: harness sense [--json] | doctor | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|confirm|done|count ...\n');
 }
 
 function dieUsage() {
@@ -372,7 +372,31 @@ function cmdBoard() {
     }
     const derived = board.deriveStatus(boardDir, id, cwd);
     process.stdout.write(`${id}: ${derived.status}\n`);
-    process.exit(derived.status === 'done' ? 0 : 1);
+    process.exit(['done', 'confirmed'].includes(derived.status) ? 0 : 1);
+  }
+
+  if (sub === 'confirm' || sub === 'count') {
+    const boardDir = board.findBoard(cwd, env);
+    if (!boardDir) {
+      process.stderr.write('Harness: no board found\n');
+      process.exit(1);
+    }
+    if (sub === 'count') {
+      const rows = board.countCompleted(boardDir);
+      process.stdout.write(argv.includes('--json') ? JSON.stringify(rows, null, 2) + '\n'
+        : `| month | passed a command | confirmed |\n|---|---|---|\n${rows.map((r) => `| ${r.month} | ${r.command} | ${r.confirmed} |\n`).join('')}`);
+      return;
+    }
+    const id = argv[2];
+    if (!id || id.startsWith('-')) dieUsage();
+    try {
+      board.confirm(boardDir, id, { what: argValue('--what'), evidence: argValue('--evidence'), by: argValue('--by'), session: env.HARNESS_SESSION_ID || 'cli' });
+    } catch (error) {
+      process.stderr.write(`Harness: ${error.message}\n`);
+      process.exit(1);
+    }
+    process.stdout.write(`${id}: confirmed\n`);
+    return;
   }
 
   dieUsage();
@@ -390,6 +414,10 @@ function cmdVerify() {
     const card = board.loadCard(boardDir, itemId);
     if (!card) {
       process.stderr.write(`Harness: unknown item ${itemId}\n`);
+      process.exit(1);
+    }
+    if (card.check !== undefined) {
+      process.stderr.write(`Harness: item ${itemId} has no accept command; use harness board confirm ${itemId}\n`);
       process.exit(1);
     }
     const started = Date.now();

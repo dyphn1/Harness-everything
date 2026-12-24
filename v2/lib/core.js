@@ -157,7 +157,8 @@ function handle(event) {
   if (hook === 'stop') {
     const reason = card ? (() => {
       const status = board.deriveStatus(boardDir, item, cwd);
-      return status.status === 'done' ? null : `Harness: item ${item} is not done (${status.status}). Run its accept command on the current tree.`;
+      if (status.status === 'done' || status.status === 'confirmed') return null;
+      return `Harness: item ${item} is not done (${status.status}). ${card.check === undefined ? 'Run its accept command on the current tree.' : 'Confirm its check with harness board confirm.'}`;
     })() : witness.gap(cwd, session, fp);
     witness.observe(cwd, { session, host, fp, item: item || undefined, witness_pass: reason === null });
     if (reason && !event.stopActive) {
