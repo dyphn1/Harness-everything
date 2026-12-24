@@ -38,6 +38,7 @@ function isolatedEnv(caseDir, overrides = {}) {
     HOME: homeDir,
     USERPROFILE: homeDir,
     HARNESS_STATE_HOME: stateHome,
+    HARNESS_HOME: path.join(stateHome, 'harness-home'),
     HARNESS_OBSERVATIONS_DIR: obsDir,
     ...overrides
   };

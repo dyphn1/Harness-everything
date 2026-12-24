@@ -405,11 +405,24 @@ function deliver(cwd, rec) {
     exp_ids: Array.isArray(rec.exp_ids) ? rec.exp_ids : [],
     channel: rec.channel,
   };
+  if (rec.host) entry.host = rec.host;
+  if (rec.agent) entry.agent = rec.agent;
   if (rec && rec.item !== undefined && rec.item !== null && rec.item !== '') {
     entry.item = rec.item;
   }
   appendJsonl(path.join(stateDir(cwd), 'deliveries.jsonl'), entry);
   return entry;
+}
+
+// Lessons shown to this agent in this phase since the session last started.
+function deliveredIds(cwd, { session, host, agent, phase }) {
+  const ids = new Set();
+  for (const row of readJsonl(path.join(stateDir(cwd), 'deliveries.jsonl'))) {
+    if (row.session !== session || row.host !== host) continue;
+    if (row.phase === 'session-start') ids.clear();
+    else if (row.phase === phase && (row.agent || null) === (agent || null)) for (const id of row.exp_ids || []) ids.add(id);
+  }
+  return ids;
 }
 
 function observe(cwd, obs) {
@@ -465,4 +478,5 @@ module.exports = {
   gap,
   observe,
   deliver,
+  deliveredIds,
 };

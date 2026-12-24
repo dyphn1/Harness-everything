@@ -121,7 +121,7 @@ try {
     // Isolated copy of the staging inputs plus the two staging scripts.
     const source = path.join(linkFixture, 'source');
     const STAGE_INPUTS = [
-      'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/harness-install.js',
+      'skills', 'evals', 'hooks/scripts', 'v2/lib', 'v2/hooks', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/harness-install.js',
       'scripts/host-plugin-stage.js', 'scripts/host-plugin-generate.js', 'contract-integrity',
       '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md', 'plugins/harness-everything',
     ];

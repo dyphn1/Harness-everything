@@ -24,10 +24,10 @@ let serial = 0;
 
 test.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
-function register(event, id) {
+function register(event, id, matcher = 'Bash|PowerShell') {
   const entries = HOOKS[event].filter(entry => entry.id === id);
   assert.equal(entries.length, 1, `${event} registers exactly one ${id} hook`);
-  assert.equal(entries[0].matcher, 'Bash|PowerShell', `${id} matches the Bash and PowerShell shell tools only`);
+  assert.equal(entries[0].matcher ?? null, matcher, `${id} matches ${matcher}`);
   assert.deepEqual(entries[0].hooks, [{
     type: 'command',
     command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js"'
@@ -62,7 +62,8 @@ function run(input) {
     ? 'harness:pre:experience-deliver' : 'harness:post-failure:experience-deliver';
   const registration = HOOKS[event].find(entry => entry.id === id);
   assert.ok(registration, `${event} registration exists before invocation`);
-  const env = { ...process.env, CLAUDE_PLUGIN_ROOT: ROOT, HARNESS_STATE_HOME: STATE_HOME };
+  const env = { ...process.env, CLAUDE_PLUGIN_ROOT: ROOT, HARNESS_STATE_HOME: STATE_HOME,
+    HARNESS_HOME: path.join(TMP, 'harness-home'), HOME: TMP, USERPROFILE: TMP };
   delete env.HARNESS_SYSTEM_ONE_MODE;
   delete env.CLAUDE_PROJECT_DIR;
   delete env.CODEX_PROJECT_DIR;
@@ -100,7 +101,9 @@ function assertSilent(result) {
 }
 
 test('registers the Claude Bash and PowerShell action and failure context carrier', () => {
-  register('PreToolUse', 'harness:pre:experience-deliver');
+  register('PreToolUse', 'harness:pre:experience-deliver', 'Bash|PowerShell|Edit|Write');
+  register('SessionStart', 'harness:pre:experience-deliver-start', null);
+  register('UserPromptSubmit', 'harness:pre:experience-deliver-prompt', null);
   register('PostToolUseFailure', 'harness:post-failure:experience-deliver');
 });
 

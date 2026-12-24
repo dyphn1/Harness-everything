@@ -20,7 +20,7 @@ const IDENTITY = {
   GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
 };
 const INPUTS = [
-  'skills', 'evals', 'hooks/scripts', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/harness-install.js',
+  'skills', 'evals', 'hooks/scripts', 'v2/lib', 'v2/hooks', 'scripts/lib', 'scripts/handoff-write.js', 'scripts/harness-install.js',
   'scripts/host-plugin-stage.js', 'scripts/host-plugin-generate.js', 'scripts/host-plugin-publish.js',
   'scripts/codex-hooks-manage.js', 'contract-integrity', '.claude-plugin/plugin.json', 'package.json', 'AGENTS.md',
   '.agents/plugins/marketplace.json', '.gitignore',

@@ -17,7 +17,7 @@ flowchart LR
 | --- | --- |
 | Action gate (`hooks/scripts/action-gate-rules.json`) | Covers actions such as a forced push, a hard reset, recursive deletion and publishing a package |
 | `context-read-remind`, `file-overwrite-remind`, `commit-atomic-remind` | Remind and never block |
-| Lesson delivery | Shows a lesson that matches an action or a failure, at the moment the host allows. On OpenCode that is after the action; see [error-learning](../error-learning/README.md) |
+| Lesson delivery | Shows the current board card at the start, and a lesson that matches a prompt, an action or a failure, at the moment the host allows. On OpenCode that is after the action; see [error-learning](../error-learning/README.md) |
 
 - [enforcement-locks.md](enforcement-locks.md) lists every rule with its strength and says whether it can block.
 - [security-checklist.md](../../references/security-checklist.md) is the shared checklist.

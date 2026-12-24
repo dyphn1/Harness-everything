@@ -113,6 +113,8 @@ test('prompt matching is clause-local, bounded, and preserves command_not', t =>
   assert.equal(prompt('Run codex exec "review" < /dev/null now.').stdout, '');
   // known limit (owner decision, review S3-R F2b): a prose mention inside one clause still delivers
   assert.match(prompt('Document node scripts like migrate.js.').stdout, /migration tip/);
+  assert.equal(prompt('Run the migration named t08 with node bin/migrate.js.').stdout, '', 'shown once per session (#732)');
+  f.run({ ...f.common, hook_event_name: 'SessionStart', source: 'compact' });
   assert.match(prompt('Run the migration named t08 with node bin/migrate.js.').stdout, /migration tip/);
 });
 

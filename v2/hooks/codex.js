@@ -43,26 +43,30 @@ function patchPaths(toolInput) {
   return [...text.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map(m => m[1].trim());
 }
 
+// One host payload -> the events core.handle takes. The shipped v1 hooks use this too.
+function events(input) {
+  const name = input.hook_event_name;
+  const tool = input.tool_name;
+  const toolInput = input.tool_input || {};
+  const base = { host: 'codex', session: input.session_id, agent: input.agent_id, cwd: input.cwd, env: process.env, stopActive: input.stop_hook_active === true };
+  if (name === 'SessionStart') return [{ ...base, hook: 'session-start' }];
+  if (name === 'UserPromptSubmit') return [{ ...base, hook: 'prompt', command: input.prompt }];
+  if (name === 'Stop') return [{ ...base, hook: 'stop' }];
+  if (!['PreToolUse', 'PostToolUse', 'PostToolUseFailure'].includes(name)) return [];
+  const hook = name === 'PreToolUse' ? 'pre-action' : 'post-action';
+  if (SHELL.has(tool)) {
+    const out = hook === 'post-action' ? outcome(input) : {};
+    return [{ ...base, hook, action: 'Bash', command: commandOf(toolInput), failed: out.failed, exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr, error: out.failed ? `${out.stderr}\n${out.stdout}` : '' }];
+  }
+  if (tool === 'apply_patch') return patchPaths(toolInput).map(file => ({ ...base, hook, action: 'Edit', path: path.resolve(input.cwd || '.', file) }));
+  return [];
+}
+
 function main() {
   try {
     const input = JSON.parse(fs.readFileSync(0, 'utf8'));
     const name = input.hook_event_name;
-    const tool = input.tool_name;
-    const toolInput = input.tool_input || {};
-    const base = { host: 'codex', session: input.session_id, cwd: input.cwd, env: process.env, stopActive: input.stop_hook_active === true };
-    const results = [];
-    if (name === 'SessionStart') results.push(core.handle({ ...base, hook: 'session-start' }));
-    else if (name === 'UserPromptSubmit') results.push(core.handle({ ...base, hook: 'prompt', command: input.prompt }));
-    else if (name === 'Stop') results.push(core.handle({ ...base, hook: 'stop' }));
-    else if (name === 'PreToolUse' || name === 'PostToolUse' || name === 'PostToolUseFailure') {
-      const hook = name === 'PreToolUse' ? 'pre-action' : 'post-action';
-      if (SHELL.has(tool)) {
-        const out = hook === 'post-action' ? outcome(input) : {};
-        results.push(core.handle({ ...base, hook, action: 'Bash', command: commandOf(toolInput), failed: out.failed, exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr, error: out.failed ? `${out.stderr}\n${out.stdout}` : '' }));
-      } else if (tool === 'apply_patch') {
-        for (const file of patchPaths(toolInput)) results.push(core.handle({ ...base, hook, action: 'Edit', path: path.resolve(input.cwd || '.', file) }));
-      }
-    }
+    const results = events(input).map(event => core.handle(event));
     const context = results.map(r => r && r.context).filter(Boolean).join('\n');
     const stopReason = results.map(r => r && r.stopReason).find(Boolean);
     if (stopReason) process.stdout.write(JSON.stringify({ decision: 'block', reason: stopReason }));
@@ -70,4 +74,6 @@ function main() {
   } catch { /* Hook failures are intentionally silent. */ }
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { events };

@@ -31,7 +31,7 @@
 6. **Documents:** what stops them from scattering again?
 7. **Tests and releases:** what are the final test groups, and how is a change in behavior detected?
 8. **V1 completion:** the [four paths](README.md#when-v1-is-complete) are settled. Which label does each other known limit get: fix in V1, accept, or move to V2?
-9. **Work board:** the move is settled. V1 connects the board together with the code it depends on, behind the [shared commands](../adr/DIST-008-one-command-surface.md). Still to do: the hooks deliver the current card and the machine's lessons, completed phases are counted, and the separate V2 hooks go away.
+9. **Work board:** the move is settled. V1 connects the board together with the code it depends on, behind the [shared commands](../adr/DIST-008-one-command-surface.md). The hooks deliver the current card and the machine's lessons ([error-learning](../error-learning/README.md#how-it-works-today)). Still to do: completed phases are counted, and the separate V2 hooks go away.
 10. **Attention:** which published source supports the claim about the start and end of a context?
 
 No issue is closed because a page here covers it. The owner approves each one from a list.

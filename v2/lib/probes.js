@@ -30,6 +30,17 @@ function hookCommands(settings) {
   return out;
 }
 
+// True when this person registered the v2 hooks for a host themselves.
+function v2HooksRegistered(host, { cwd = process.cwd(), env = process.env } = {}) {
+  const home = env.HOME || env.USERPROFILE || os.homedir();
+  const files = host === 'codex'
+    ? [path.join(env.CODEX_HOME || path.join(home, '.codex'), 'hooks.json'), path.join(cwd, '.codex', 'hooks.json')]
+    : [env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), path.join(cwd, '.claude')]
+      .flatMap(dir => ['settings.json', 'settings.local.json'].map(name => path.join(dir, name)));
+  const script = host === 'codex' ? /v2[\\/]hooks[\\/]codex\.js/ : /v2[\\/]hooks[\\/]claude-code\.js/;
+  return files.some(file => hookCommands(readJson(file)).some(command => script.test(command)));
+}
+
 function installedV1Versions(claudeDir) {
   const cache = path.join(claudeDir, 'plugins', 'cache');
   const versions = [];
@@ -145,8 +156,30 @@ function codexRuntimeProbe({ home = os.homedir(), env = process.env, packageVers
   };
 }
 
+// #732: lessons can be stored while no registered hook of this host reads them. Only `harness doctor` runs this.
+function deliveryProbe({ home = os.homedir(), cwd = process.cwd(), env = process.env } = {}) {
+  const active = dir => {
+    try { return fs.readdirSync(dir).some(name => name.endsWith('.json') && readJson(path.join(dir, name))?.status === 'active'); } catch { return false; }
+  };
+  const stored = [path.join(env.HARNESS_HOME || path.join(home, '.harness'), 'experiences'), path.join(cwd, '.harness', 'experiences')].some(active);
+  const claudeDir = env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+  const settings = [claudeDir, path.join(cwd, '.claude')].flatMap(dir => ['settings.json', 'settings.local.json'].map(name => readJson(path.join(dir, name))));
+  const reads = script => fs.existsSync(path.join(path.dirname(script), 'lib', 'work-context.js'));
+  const installed = settings.flatMap(hookCommands).some(c => { const m = /"([^"]+[\\/]experience-deliver\.js)"/.exec(c); return m && reads(m[1]); });
+  const enabled = settings.some(s => Object.entries(s?.enabledPlugins || {}).some(([key, on]) => on === true && /^harness-everything@/.test(key)));
+  const newest = installedV1Versions(claudeDir).at(-1);
+  const markets = path.join(claudeDir, 'plugins', 'cache');
+  let plugin = false;
+  if (enabled && newest) plugin = fs.readdirSync(markets).some(m => reads(path.join(markets, m, 'harness-everything', newest, 'hooks', 'scripts', 'experience-deliver.js')));
+  return {
+    id: 'experiences-not-delivered',
+    ok: !stored || installed || plugin || v2HooksRegistered('claude-code', { cwd, env: { ...env, HOME: home } }),
+    message: 'active experiences are stored, but no Claude Code hook on this machine reads them. Update the plugin, or run harness install --claude again.',
+  };
+}
+
 function problemLines(opts) {
   try { return probes(opts).filter(p => !p.ok).map(p => `Harness check: ${p.message}`); } catch { return []; }
 }
 
-module.exports = { probes, nameProbes, codexRuntimeProbe, problemLines, semverLess, installedV1Versions };
+module.exports = { probes, nameProbes, codexRuntimeProbe, deliveryProbe, v2HooksRegistered, problemLines, semverLess, installedV1Versions };

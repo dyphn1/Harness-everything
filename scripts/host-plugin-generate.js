@@ -129,6 +129,9 @@ syncTree(sourceHooksScriptsRoot, packageHookScriptsRoot);
 const packageWorkspace = path.join(packageHookScriptsRoot, 'lib', 'workspace.js');
 syncTree(path.join(ROOT, 'scripts', 'lib', 'workspace.js'), packageWorkspace);
 
+// The lesson carrier reads the board and the stored experiences through the shared v2 runtime.
+for (const dir of ['lib', 'hooks']) syncTree(path.join(ROOT, 'v2', dir), path.join(pluginRoot, 'v2', dir));
+
 // Self-heal delegates to the installer. Package the installer and all of its
 // small local libraries under the plugin root so a published plugin does not
 // reach back into the source checkout.

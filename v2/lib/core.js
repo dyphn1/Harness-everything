@@ -28,13 +28,19 @@ function handle(event) {
   const { host = 'unknown', hook, session, cwd, env = process.env } = event;
   if (!cwd || !session || !hook) return { context: null, stopReason: null };
   const fp = sense({ cwd, host });
-  const exps = load({ cwd });
+  const exps = load({ cwd, env, quiet: event.quiet });
   const dir = stateDir(cwd);
   const sensedFile = path.join(harnessHome(env), 'sessions', `${session}.json`);
   const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')); } catch { return null; } };
   const environmentKey = `${fp.repo_root || ''}\0${fp.worktree || ''}`;
-  const saveSensed = () => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ environmentKey })); };
-  const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
+  const saveSensed = (hint = null) => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ environmentKey, hint })); };
+  const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, host, agent: event.agent, phase, exp_ids: ids, channel });
+  // A lesson is shown once per phase until the session starts again (which includes compaction).
+  // A subagent has its own context, so it is counted apart.
+  const firstTime = (phase, entries) => {
+    const shown = witness.deliveredIds(cwd, { session, host, agent: event.agent, phase });
+    return entries.filter(e => !shown.has(e.id)).slice(0, 3);
+  };
   const boardDir = board.findBoard(cwd, env);
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
   const card = item && board.loadCard(boardDir, item);
@@ -57,7 +63,7 @@ function handle(event) {
   if (hook === 'pre-action') {
     const sensed = readSensed();
     const changed = !sensed || sensed.environmentKey !== environmentKey;
-    const entries = match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp });
+    const entries = firstTime(hook, match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp }, { limit: Infinity }));
     const attemptedPath = event.path && repoRel(cwd, event.path);
     const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
     const outOfSet = card ? [...new Set([...(attemptedOut ? [attemptedPath] : []), ...board.writeSetDiff(cwd, card)])] : [];
@@ -65,9 +71,9 @@ function handle(event) {
       ? `Harness board: edit is outside item ${item}'s write_set (${outOfSet.join(', ')}).`
       : null;
     const found = changed && !card ? affected(cwd, fp) : null;
-    const context = [changed ? summary(fp, exps, { accept: card && card.accept, found }) : null, entries.length ? render(entries) : null, hint].filter(Boolean).join('\n') || null;
+    const context = [changed ? summary(fp, exps, { accept: card && card.accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === hint ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
-    saveSensed();
+    saveSensed(hint);
     return { context, stopReason: null };
   }
   if (hook === 'prompt') {
@@ -87,7 +93,7 @@ function handle(event) {
       return hit ? promptEntry : null;
     }).filter(Boolean);
     // rank the prompt-addressed copies (phase 'prompt'); command_not is checked against the whole prompt
-    const entries = match(candidates, { phase: 'prompt', command: event.command || '', fp });
+    const entries = firstTime('prompt', match(candidates, { phase: 'prompt', command: event.command || '', fp }, { limit: Infinity }));
     const context = render(entries) || null;
     if (context) deliver('prompt', entries.map(e => e.id), 'additionalContext');
     return { context, stopReason: null };

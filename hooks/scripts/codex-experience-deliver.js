@@ -19,6 +19,13 @@ try {
   // Missing local error store leaves capture fail-open and silent.
 }
 
+let workContext = () => null;
+try {
+  ({ workContext } = require('./lib/work-context'));
+} catch (_) {
+  // Missing shared runtime leaves ledger delivery working.
+}
+
 const MAX_INPUT_BYTES = 128 * 1024;
 
 function buildInvocation(payload) {
@@ -76,7 +83,19 @@ function captureFailure(payload, workspaceRoot, sessionIdentity, event, toolOutc
   }
 }
 
+function emit(payload, text, done) {
+  process.stdout.write(JSON.stringify({
+    hookSpecificOutput: { hookEventName: payload.hook_event_name, additionalContext: text },
+  }), done);
+}
+
 function deliver(payload) {
+  const work = workContext('codex', payload);
+  if (!deliverLedger(payload, work) && work) emit(payload, work);
+}
+
+// Returns true when the ledger lesson was written, together with the work context.
+function deliverLedger(payload, work) {
   if (typeof payload?.cwd !== 'string' || !payload.cwd.trim()) return;
   const invocation = buildInvocation(payload);
   const sessionIdentity = getSessionId(payload);
@@ -116,13 +135,7 @@ function deliver(payload) {
 
   if (result) {
     try {
-      const output = JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: payload.hook_event_name,
-          additionalContext: result.text,
-        },
-      });
-      process.stdout.write(output, error => {
+      emit(payload, [result.text, work].filter(Boolean).join('\n\n'), error => {
         if (error) releaseLedgerMatch(result);
       });
     } catch (_) {
@@ -133,6 +146,7 @@ function deliver(payload) {
   if (payload.hook_event_name === 'PostToolUse' && toolOutcome?.outcome === 'failure') {
     captureFailure(payload, workspaceRoot, sessionIdentity, event, toolOutcome);
   }
+  return Boolean(result);
 }
 
 function run() {

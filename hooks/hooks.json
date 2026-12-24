@@ -11,6 +11,16 @@
         ],
         "description": "Bootstrap Harness Skills OS on session start",
         "id": "harness:pre:session-bootstrap"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js\""
+          }
+        ],
+        "description": "Deliver the current board card and the lessons stored for this machine and repository; fail-open",
+        "id": "harness:pre:experience-deliver-start"
       }
     ],
     "UserPromptSubmit": [
@@ -33,6 +43,16 @@
         ],
         "description": "Record a local, content-private predictor turn observation (docs/predictor/observations.md); fail-open and silent",
         "id": "harness:obs:observation-userpromptsubmit"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js\""
+          }
+        ],
+        "description": "Deliver stored lessons whose command the prompt names; fail-open",
+        "id": "harness:pre:experience-deliver-prompt"
       }
     ],
     "PreToolUse": [
@@ -114,14 +134,14 @@
         "id": "harness:pre:skill-telemetry"
       },
       {
-        "matcher": "Bash|PowerShell",
+        "matcher": "Bash|PowerShell|Edit|Write",
         "hooks": [
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js\""
           }
         ],
-        "description": "Inject a matched workspace ledger lesson as fail-open Bash or PowerShell context",
+        "description": "Inject matched ledger lessons, stored lessons and board hints as fail-open context",
         "id": "harness:pre:experience-deliver"
       },
       {

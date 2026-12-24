@@ -66,9 +66,12 @@ function stagePlugin() {
   return staged;
 }
 
+// The action hook also covers edits (#732); the outcome hook stays with shell commands.
+const MATCHER = { PreToolUse: 'Bash|apply_patch', PostToolUse: 'Bash' };
+
 function registeredHook(pluginRoot, event) {
   const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'hooks', 'hooks.json'), 'utf8'));
-  const group = manifest.hooks[event].find(entry => entry.matcher === 'Bash' &&
+  const group = manifest.hooks[event].find(entry => entry.matcher === MATCHER[event] &&
     entry.hooks.some(hook => hook.command.includes('codex-experience-deliver.js')));
   assert.ok(group, `packaged ${event} Bash hook registers codex-experience-deliver.js`);
   assert.equal(group.hooks.length, 1, `${event} lesson carrier is an isolated hook`);
@@ -84,7 +87,7 @@ function runScript(script, pluginRoot, input) {
     input: JSON.stringify(input),
     encoding: 'utf8',
     timeout: 10000,
-    env: { ...process.env, PLUGIN_ROOT: pluginRoot, HARNESS_STATE_HOME: STATE_HOME },
+    env: { ...process.env, PLUGIN_ROOT: pluginRoot, HARNESS_STATE_HOME: STATE_HOME, HARNESS_HOME: path.join(TEMP, 'harness-home') },
   });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
@@ -98,7 +101,7 @@ function runNative(pluginRoot, event, input) {
 }
 
 function runCompatibility(config, event, input) {
-  const group = config.hooks[event].find(entry => entry.matcher === 'Bash' &&
+  const group = config.hooks[event].find(entry => entry.matcher === MATCHER[event] &&
     entry.hooks.some(hook => hook.command.includes('codex-experience-deliver.js')));
   assert.ok(group, `codex-hooks compatibility install registers ${event} Bash lesson hook`);
   assert.equal(group.hooks.length, 1, `${event} compatibility lesson carrier is isolated`);

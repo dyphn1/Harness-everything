@@ -57,7 +57,7 @@ function fixtureWorkspace(name) {
   fs.mkdirSync(ledger, { recursive: true });
   fs.copyFileSync(path.join(ROOT, '.agents/harness-everything/errors', E3_FILE), path.join(ledger, E3_FILE));
   const synced = spawnSync(process.execPath, [path.join(ROOT, 'scripts/experience-index-sync.js'), '--root', workspace], {
-    cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: FIXTURE_STATE_HOME }
+    cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: FIXTURE_STATE_HOME, HARNESS_HOME: path.join(FIXTURE_STATE_HOME, 'harness-home') }
   });
   assert.equal(synced.status, 0, synced.stderr || synced.stdout);
 
@@ -95,7 +95,7 @@ function runManifest(manifest, fixture, command) {
       input: JSON.stringify(input),
       encoding: 'utf8',
       timeout: 10000,
-      env: { ...process.env, CLAUDE_PLUGIN_ROOT: ROOT, HARNESS_STATE_HOME: fixture.stateHome }
+      env: { ...process.env, CLAUDE_PLUGIN_ROOT: ROOT, HARNESS_STATE_HOME: fixture.stateHome, HARNESS_HOME: path.join(fixture.stateHome, 'harness-home') }
     });
     assert.ifError(result.error);
     return { id: entry.id, status: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -191,8 +191,8 @@ test('registers one Bash-only PreToolUse advisory hook and keeps the existing Ba
   }]);
   assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:workflow-remind'),
     'the existing workflow gate registration is unchanged');
-  assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:experience-deliver' && item.matcher === 'Bash|PowerShell'),
-    'the existing experience-deliver Bash and PowerShell carrier is unchanged');
+  assert.ok(HOOKS.PreToolUse.some(item => item.id === 'harness:pre:experience-deliver' && item.matcher === 'Bash|PowerShell|Edit|Write'),
+    'the existing experience-deliver Bash and PowerShell carrier is registered');
 });
 
 test('an absent Bash manifest entry contributes no advice and preserves both existing hooks on fixture dispatch', () => {
@@ -240,7 +240,7 @@ test('an absent Bash manifest entry contributes no advice and preserves both exi
   assert.deepEqual(withoutReminder.map(item => item.id), baselineIds,
     'removing the reminder entry leaves every other hook unchanged');
   assert.ok(withoutReminder.some(item => item.id === 'harness:pre:workflow-remind'));
-  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:experience-deliver' && item.matcher === 'Bash|PowerShell'));
+  assert.ok(withoutReminder.some(item => item.id === 'harness:pre:experience-deliver' && item.matcher === 'Bash|PowerShell|Edit|Write'));
 });
 
 test('raw one-shot launches of codex, opencode and agy advise once with the supported explain path', () => {

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+* **hooks:** the Claude Code and Codex hooks deliver the current board card and the lessons stored for the machine and the repository; `harness doctor` warns when stored lessons have no reader ([#732](https://github.com/dyphn1/Harness-everything/issues/732))
+
 ## [1.21.6](https://github.com/dyphn1/Harness-everything/compare/v1.21.5...v1.21.6) (2026-12-23)
 
 ### Bug Fixes
