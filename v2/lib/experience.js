@@ -121,7 +121,9 @@ function evaluateExpires(entry, { cwd = process.cwd(), env = process.env } = {})
     const now = Date.now();
     let cached = cache[exp.tool];
     if (!cached || typeof cached !== 'object' || typeof cached.ts !== 'number' || now - cached.ts < 0 || now - cached.ts >= TOOL_CACHE_TTL_MS) {
-      const res = spawnSync(exp.tool, ['--version'], {
+      // Windows needs a shell to run .cmd tools; one string, because Node warns on stderr about args with a shell.
+      const [file, args] = process.platform === 'win32' ? [`${exp.tool} --version`, []] : [exp.tool, ['--version']];
+      const res = spawnSync(file, args, {
         cwd: os.homedir(), // cmd.exe looks in the current folder first, and that is the repository
         env: buildToolSpawnEnv(env),
         encoding: 'utf8',
