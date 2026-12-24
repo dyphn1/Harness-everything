@@ -21,11 +21,12 @@ flowchart LR
 | `context-read-remind`, `file-overwrite-remind`, `commit-atomic-remind` | Remind and never block |
 | Lesson delivery | Shows the current board card at the start, and a lesson that matches a prompt, an action or a failure, at the moment the host allows. On OpenCode that is after the action; see [error-learning](../error-learning/README.md) |
 
+- [gate-rules.md](gate-rules.md) checks each action gate rule with examples that were run.
 - [enforcement-locks.md](enforcement-locks.md) lists every rule with its strength and says whether it can block.
 - [security-checklist.md](../../references/security-checklist.md) is the shared checklist.
 
 ## Known limits
 
-- **Fix in V1:** The gate rules have not been checked one by one against the "irreversible or security-sensitive" line.
+- **Fix in V1:** The gate misses some irreversible or security-sensitive actions and stops some harmless ones. [gate-rules.md](gate-rules.md) checks every rule and lists what should change ([#745](https://github.com/dyphn1/Harness-everything/issues/745)).
 
 What was tried before is in [history.md](history.md).
