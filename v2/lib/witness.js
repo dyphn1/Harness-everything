@@ -161,12 +161,10 @@ function matchesCommand(cmd, targetCmd) {
 }
 
 function matchesAccept(cmd, accept) {
-  if (typeof cmd !== 'string' || typeof accept !== 'string') return false;
-  if (/[\r\n]/.test(cmd.trim())) return false;
-  const tokens = cmd.trim().split(/\s+/);
-  // Plain settings only: `A=1;echo node test.js` and `A=\\ node test.js` run no test.
-  while (tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=[\w./:=,@%+-]*$/.test(tokens[0])) tokens.shift();
-  return tokens.join(' ') === accept.trim();
+  if (typeof cmd !== 'string' || typeof accept !== 'string' || !accept.trim()) return false;
+  // Plain settings only: `A=1;echo node test.js` and `A=\ node test.js` run no test. The rest must be
+  // the same text, because spaces inside an argument have a meaning.
+  return cmd.trim().replace(/^(?:[A-Za-z_]\w*=[\w./:=,@%+-]*[ \t]+)+/, '') === accept.trim();
 }
 
 function isTestCommand(cmd, fp) {
