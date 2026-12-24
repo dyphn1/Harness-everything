@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.25.1](https://github.com/dyphn1/Harness-everything/compare/v1.25.0...v1.25.1) (2026-12-24)
+
+### Bug Fixes
+
+* **docs:** count no link back to a parent folder, and check docs/ itself ([ae557d5](https://github.com/dyphn1/Harness-everything/commit/ae557d573f89882e05ce5214c4e2b4dc889a7fab))
+
 ## [1.25.0](https://github.com/dyphn1/Harness-everything/compare/v1.24.0...v1.25.0) (2026-12-24)
 
 ### Features
