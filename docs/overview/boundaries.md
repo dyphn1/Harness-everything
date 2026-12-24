@@ -32,7 +32,7 @@ The last open questions were answered on 2026-12-24. The numbers stay, because o
 | 3 | Where does lasting memory belong? | In `experience-review`, for good decisions as well as failures. V1 has the rule; V2 automates it. | [error-learning](../error-learning/README.md) |
 | 4 | Which usage tools stay? | Token-monitor for tokens and cost, the local records of Harness for skills. The AgentsView plan stops. | [observability](../observability/README.md#known-limits) |
 | 5 | What counts as one completed phase? | A target confirmed by a check that can be repeated. The work board records it. | [state-loop](../state-loop/README.md#what-counts-as-one-completed-phase) |
-| 6 | What stops documents from scattering? | A CI check, not built yet: a new document must be reachable from the page of its topic. | [doc-governance](../doc-governance/README.md#known-limits) |
+| 6 | What stops documents from scattering? | A CI check: every document must be reachable by links from the page of its topic. | [doc-governance](../doc-governance/README.md#working-rules) |
 | 7 | How are tests grouped, and how is a change in behavior detected? | The current test groups stay. A planned check will reject a commit type that triggers no release, such as `docs` or `chore`, when the commit changes behavior. | [engineering](../engineering/README.md#known-limits) |
 | 8 | When is V1 complete? | When four paths have run on real work. Every other limit has a label. | [overview](README.md#when-v1-is-complete) |
 | 9 | How does the work board move into V1? | V1 uses the board code behind the [shared commands](../adr/DIST-008-one-command-surface.md). The shipped hooks need no separate V2 hooks. | [state-loop](../state-loop/README.md#the-work-board) |

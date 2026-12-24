@@ -51,4 +51,4 @@ Each topic has a `README.md` for how it works today, its limits and its open wor
 
 Decision records are in [adr/](adr/), with their status in the [governed index](doc-governance/governed-index.md). [Topic boundaries](overview/boundaries.md) says which topic owns what and lists the open questions.
 
-`roles/` and `path-rules/` are source files for `npm run host-rules:sync`, not reader documents.
+[`roles/`](roles/) and [`path-rules/`](path-rules/) are source files for `npm run host-rules:sync`, not reader documents.

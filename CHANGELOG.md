@@ -802,6 +802,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 ## [Unreleased]
 
 * **board:** a card closes when the session itself runs its accept command: the Claude Code and Codex hooks record an exact run with a reported exit code and answer with the `Next:` line
+* **docs:** CI fails when a document under `docs/<topic>/` cannot be reached by links from the page of its topic (`npm run test:docs:reachable`, also run by `test:references`)
 * **board:** a card can name one skill with a first action, and one `Next:` line from fixed rules shows it at a session start, when a card closes and in `harness board next`
 * **hooks:** the Claude Code and Codex hooks deliver the current board card and the lessons stored for the machine and the repository; `harness doctor` warns when stored lessons have no reader ([#732](https://github.com/dyphn1/Harness-everything/issues/732))
 * **board:** a card can close with a written confirmation when no command can test it (`harness board confirm`), and `harness board count` counts completed phases by month with the two kinds apart
