@@ -40,7 +40,7 @@ V1 takes no new features beyond the four paths below. The rest of the work is fi
 | Work board | It is available in V1 and records [completed phases](../state-loop/README.md#what-counts-as-one-completed-phase) |
 | Startup knowledge | A general session receives the lessons that apply to it when it starts, including those stored for the machine ([#732](https://github.com/dyphn1/Harness-everything/issues/732)) |
 | Monthly comparison | One comparison has been made from real data, with the cost of a completed phase |
-| Next step | The smallest useful version suggests a next step and records whether it was taken |
+| Next step | The smallest useful version suggests a next step and a fitting skill, and records whether the suggestion was taken |
 
 Every other known limit has one label, written in front of it on the page of its topic: **Fix in V1**, **Accepted** or **Moved to V2**. The label is required; closing the limit is not.
 

@@ -23,8 +23,8 @@ Tests are named after the topic, the part they protect and the purpose, for exam
 
 ## Known limits
 
-- **Fix in V1:** A `docs` commit without a breaking change does not trigger a release by itself, even when it changes skill text. A check will reject a commit type that does not release when the commit changes the behavior of a skill or a hook. The test groups stay as they are.
-- **Moved to V2:** Test groups are visible in the names, but CI does not yet choose groups by change.
+- **Fix in V1:** A `docs` commit without a breaking change does not trigger a release by itself, even when it changes skill text. A planned check will reject commit types that trigger no release, such as `docs` or `chore`, when a commit changes how a skill or a hook behaves.
+- **Moved to V2:** The test groups stay as they are. They are visible in the names, but CI does not yet choose groups by change.
 - **Accepted:** Tests that compete for resources can fail without a real defect; they are watched, not hidden.
 
 What was tried before is in [history.md](history.md).

@@ -21,9 +21,9 @@
 | Hand-off files | [multi-agent](../multi-agent/README.md); the format is described in [workflow-runtime.md](../routing-workflow/workflow-runtime.md#agent-hand-off-files) | `routing-workflow`, `predictor` |
 | Knowledge delivered compared with knowledge used | [skills](../skills/README.md) | `error-learning`, `observability` |
 
-## Open questions
+## Answered questions
 
-The owner answered all ten questions on 2026-12-24. The numbers stay, because other pages and notes refer to them.
+The last open questions were answered on 2026-12-24. The numbers stay, because other pages and notes refer to them.
 
 | # | Question | Answer | Details |
 |---|---|---|---|
@@ -33,9 +33,9 @@ The owner answered all ten questions on 2026-12-24. The numbers stay, because ot
 | 4 | Which usage tools stay? | Token-monitor for tokens and cost, the local records of Harness for skills. The AgentsView plan stops. | [observability](../observability/README.md#known-limits) |
 | 5 | What counts as one completed phase? | A target confirmed by a check that can be repeated. The work board records it. | [state-loop](../state-loop/README.md#what-counts-as-one-completed-phase) |
 | 6 | What stops documents from scattering? | A CI check, not built yet: a new document must be reachable from the page of its topic. | [doc-governance](../doc-governance/README.md#known-limits) |
-| 7 | How are tests grouped, and how is a change in behavior detected? | The groups stay. A check, not built yet, rejects a commit type that does not release when behavior changed. | [engineering](../engineering/README.md#known-limits) |
+| 7 | How are tests grouped, and how is a change in behavior detected? | The current test groups stay. A planned check will reject a commit type that triggers no release, such as `docs` or `chore`, when the commit changes behavior. | [engineering](../engineering/README.md#known-limits) |
 | 8 | When is V1 complete? | When four paths have run on real work. Every other limit has a label. | [overview](README.md#when-v1-is-complete) |
-| 9 | How does the work board move into V1? | V1 uses the board code behind the [shared commands](../adr/DIST-008-one-command-surface.md). The move is finished. | [state-loop](../state-loop/README.md#the-work-board) |
+| 9 | How does the work board move into V1? | V1 uses the board code behind the [shared commands](../adr/DIST-008-one-command-surface.md). The shipped hooks need no separate V2 hooks. | [state-loop](../state-loop/README.md#the-work-board) |
 | 10 | Which source supports the claim about attention? | Several papers, with limits on what they measured. | [sources](sources.md#attention-at-the-start-and-the-end) |
 
 No issue is closed because a page here covers it. The owner approves each one from a list.

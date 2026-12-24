@@ -46,9 +46,9 @@ An agent may record a failure at once, without asking. Lessons gathered from loc
 ## Known limits
 
 - **Accepted:** Only managed Codex dispatches receive the full ledger at the start, and only in a repository that has one. Other sessions get short lessons instead.
-- **Accepted:** Lessons stored for the machine do not reach OpenCode or Antigravity. On Claude Code the delivery was seen in one live session; on Codex it is tested with synthetic events only.
+- **Accepted:** Lessons stored for the machine do not reach OpenCode or Antigravity. On Claude Code the delivery was seen in one [live session](../../benchmarks/results/live-host/claude-2026-12-24-board-and-lessons/README.md); on Codex it is tested with synthetic events only.
 - **Moved to V2:** Only 2 of 51 records can fire at an action (`E-0003`, `E-0034`); the others have no `match` block.
-- **Moved to V2:** `experience-review` does not yet review decisions that went well, although the rule below asks for it.
+- **Moved to V2:** `experience-review` does not yet include decisions that went well by itself. Until then the rule above is up to the reviewer.
 
 What was tried before is in [history.md](history.md).
 
