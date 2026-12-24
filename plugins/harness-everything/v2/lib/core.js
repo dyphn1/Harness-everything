@@ -179,6 +179,16 @@ function handle(event) {
   return { context: null, stopReason: null };
 }
 
+// The v1 plugin hooks do one thing after a command: record the card's own accept run and say what is next.
+function ownAcceptRun({ cwd, env, session, command, exitCode }) {
+  const boardDir = board.findBoard(cwd, env);
+  const item = boardDir && board.resolveItem(boardDir, cwd, env);
+  const card = item && board.loadCard(boardDir, item);
+  if (!card || !witness.matchesAccept(command, card.accept) || !board.atCardRoot(card, cwd)) return null;
+  witness.recordItemAccept(boardDir, item, { session, cmd: command, exitCode, treeHash: witness.treeHash(cwd, { keepObjects: false }) });
+  return board.nextStep(boardDir, item, { cwd, env }).line;
+}
+
 // One host action can hold several events (a patch over many files): they share one lesson limit.
 function handleAll(events) {
   let limit = 3;
@@ -189,4 +199,4 @@ function handleAll(events) {
   });
 }
 
-module.exports = { handle, handleAll, repoRel };
+module.exports = { handle, handleAll, ownAcceptRun, repoRel };
