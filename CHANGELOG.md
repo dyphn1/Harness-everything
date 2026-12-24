@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.25.0](https://github.com/dyphn1/Harness-everything/compare/v1.24.0...v1.25.0) (2026-12-24)
+
+### Features
+
+* **board:** name a fitting skill on a card and show the next step ([5b4e9a3](https://github.com/dyphn1/Harness-everything/commit/5b4e9a309cd8e1aef6e529ca2fb9ed9ee9641ffe))
+
+### Bug Fixes
+
+* **board:** decide the next step once, for the line and for its record ([119262b](https://github.com/dyphn1/Harness-everything/commit/119262b5ff16e3940c5efe50cfc7a30226465a9a))
+* **codex:** survive a lock that a peer install removes during the path check ([37fb66f](https://github.com/dyphn1/Harness-everything/commit/37fb66fcc97bb17ba58e2cc1c136765e23086376)), closes [#722](https://github.com/dyphn1/Harness-everything/issues/722)
+* **hooks:** see dangerous options through quotes and backslashes ([2068395](https://github.com/dyphn1/Harness-everything/commit/2068395b699b5cc98e716ce67776c9f94b37a5c3)), closes [#731](https://github.com/dyphn1/Harness-everything/issues/731) [#725](https://github.com/dyphn1/Harness-everything/issues/725)
+* **hooks:** treat find and diff as read-only commands ([7654e9f](https://github.com/dyphn1/Harness-everything/commit/7654e9fc2bcc7a92207082058ad3ec12497a510f)), closes [#731](https://github.com/dyphn1/Harness-everything/issues/731)
+
 ## [1.24.0](https://github.com/dyphn1/Harness-everything/compare/v1.23.0...v1.24.0) (2026-12-24)
 
 ### Features
