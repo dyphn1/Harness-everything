@@ -24,13 +24,16 @@ function hasSources(cwd, env, harnessHome) {
 function isFinal(host, payload, event) {
   const response = payload.tool_response ?? payload.toolResponse;
   if (payload.tool_input?.run_in_background || response?.backgroundTaskId || response?.interrupted || payload.is_interrupt || event.interrupted) return false;
-  if (event.failed && event.exitCode === 0) return false; // the host contradicts itself
   const elsewhere = payload.tool_input?.workdir ?? payload.tool_input?.cwd; // Codex can run a command in another folder
-  if (elsewhere && path.resolve(payload.cwd, elsewhere) !== path.resolve(payload.cwd)) return false;
+  const { canonicalExisting } = require('../../../v2/lib/witness');
+  if (elsewhere && canonicalExisting(path.resolve(payload.cwd, elsewhere)) !== canonicalExisting(payload.cwd)) return false;
   // Claude Code reports exit 1 of grep, diff or test as a success and explains it here.
   if (response?.returnCodeInterpretation) return false;
   // The v2 adapter fills in 1 for a failure without a code, so ask what the host really sent.
-  if (host !== 'claude-code') return Number.isInteger(require('./codex-tool-outcome').readCodexToolOutcome(payload).exitCode);
+  if (host !== 'claude-code') {
+    const { exitCode, outcome } = require('./codex-tool-outcome').readCodexToolOutcome(payload);
+    return Number.isInteger(exitCode) && !(exitCode === 0 && outcome === 'failure'); // the host contradicts itself
+  }
   return payload.hook_event_name !== 'PostToolUseFailure' || /^Exit code \d+/.test(event.error);
 }
 

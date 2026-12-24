@@ -259,10 +259,12 @@ test('only a run that equals harness verify closes a card', (t) => {
   const codex = (payload) => post('codex-experience-deliver.js', payload);
   assert.equal(claude({ cwd: path.join(f.repo, 'sub') }), 0, 'a subdirectory');
   assert.equal(claude({ cwd: other }), 0, 'another worktree than the one on the card');
-  for (const command of ['A=1;echo node pass.js', 'A=1&&echo node pass.js', 'A=$(false) node pass.js', 'node\npass.js']) assert.equal(claude({ tool_input: { command } }), 0, command);
+  for (const command of ['A=1;echo node pass.js', 'A=1&&echo node pass.js', 'A=$(false) node pass.js', 'A=\\ node pass.js', 'A="x node pass.js', 'node\npass.js']) assert.equal(claude({ tool_input: { command } }), 0, command);
   assert.equal(claude({ hook_event_name: 'PostToolUseFailure', error: 'Command timed out\nchild log: Exit code 1' }), 0, 'a timeout');
   assert.equal(codex({ tool_input: { command: 'node pass.js', workdir: f.root }, tool_response: { exit_code: 0 } }), 0, 'another folder on Codex');
-  for (const extra of [{ is_error: true }, { interrupted: true }, { backgroundTaskId: 'b' }]) assert.equal(codex({ tool_response: { exit_code: 0, ...extra } }), 0, JSON.stringify(extra));
-  assert.equal(codex({ tool_input: { command: 'node pass.js', workdir: '.' }, tool_response: { exit_code: 0 } }), 1, 'the control passes');
+  for (const extra of [{ is_error: true }, { success: false }, { ok: false }, { interrupted: true }, { backgroundTaskId: 'b' }]) assert.equal(codex({ tool_response: { exit_code: 0, ...extra } }), 0, JSON.stringify(extra));
+  const link = path.join(f.root, 'link');
+  fs.symlinkSync(f.repo, link, 'junction');
+  assert.equal(codex({ tool_input: { command: 'node pass.js', workdir: link }, tool_response: { exit_code: 0 } }), 1, 'the same folder by another path');
   assert.equal(claude({ tool_input: { command: 'CI=1 node pass.js' } }), 2, 'a plain setting is fine');
 });

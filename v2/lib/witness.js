@@ -164,8 +164,8 @@ function matchesAccept(cmd, accept) {
   if (typeof cmd !== 'string' || typeof accept !== 'string') return false;
   if (/[\r\n]/.test(cmd.trim())) return false;
   const tokens = cmd.trim().split(/\s+/);
-  // A setting with a shell operator is a command of its own: A=1;echo node test.js runs no test.
-  while (tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=[^;&|<>()$`]*$/.test(tokens[0])) tokens.shift();
+  // Plain settings only: `A=1;echo node test.js` and `A=\\ node test.js` run no test.
+  while (tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=[\w./:=,@%+-]*$/.test(tokens[0])) tokens.shift();
   return tokens.join(' ') === accept.trim();
 }
 
