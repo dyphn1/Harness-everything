@@ -11,7 +11,7 @@ status: proposed
 
 - The trained weights of a version stay frozen. For each stage, a small layer may correct their scores. When fitting finds no better layer, that stage keeps its original scores.
 - The layer has three parts: a temperature, a bias for each option, and a comparison with similar known prompts.
-- The layer is fitted on validation data that the training did not use. To set the thresholds, that data is split: each example is scored by a layer fitted without it. The layer that ships is then fitted on all of the validation data.
+- The layer is fitted on validation data that the training did not use. When a stage uses a layer, its thresholds are set on scores from recipes that were chosen without the scored examples. The recipe that ships is fitted on all of the validation data.
 - The layer is a file of the version and is checked by its hash. A version without a layer works as before.
 - The earlier version is kept so that the owner can return to it.
 
