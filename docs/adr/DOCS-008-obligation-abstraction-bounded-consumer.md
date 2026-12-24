@@ -20,11 +20,11 @@ status: accepted
 
 ## Why
 
-A general decision graph would change every workflow. The owner first wanted proof from one small, real use, and chose documents for it ([#320](https://github.com/dyphn1/Harness-everything/issues/320)).
+The owner chose a small experiment with documents, to test the reusable parts before approving a wider migration ([#320](https://github.com/dyphn1/Harness-everything/issues/320)).
 
 ## Rejected alternatives
 
-- **Build the general registry and graph first.** It would commit the whole project to an unproven design.
+- **Build the general registry and graph first.** The owner deferred it until the small experiment has evidence that was reviewed independently.
 - **Build a second router for documents.** Documents use the existing workflow ([#325](https://github.com/dyphn1/Harness-everything/issues/325)).
 - **Treat green tests as enough to promote it.** Tests show that the mechanism works, not that real tasks improve.
 

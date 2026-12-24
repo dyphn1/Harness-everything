@@ -25,11 +25,11 @@ Four document skills had no shared writing rules ([#325](https://github.com/dyph
 
 - **Let the check run the generator.** Reading a configuration must never execute a command from it. The agent runs the generator in an authorized step, and the check compares the bytes ([#357](https://github.com/dyphn1/Harness-everything/pull/357)).
 - **Compare a hash of the source only.** It does not show that the derived text is correct.
-- **Make the writing rules a gate.** The reminder about too much prose never changes the result ([#356](https://github.com/dyphn1/Harness-everything/pull/356)).
+- **Make the limit on prose a gate.** More than 50% prose gives a reminder and never changes the result ([#356](https://github.com/dyphn1/Harness-everything/pull/356)).
 
 ## Limits
 
-- One paired task per change showed that the rules were delivered and followed. It did not show better writing.
+- Each change had one paired task with one run per arm. The first showed that the writing rules were delivered and used, not that the writing improved. The second showed better evidence with the same outcome.
 
 ## Evidence
 

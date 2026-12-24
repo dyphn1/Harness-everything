@@ -20,12 +20,12 @@ status: accepted
 
 ## Why
 
-A check that passes when its evidence is missing is worse than no check, because people trust it. Reviews of [#334](https://github.com/dyphn1/Harness-everything/pull/334) found such cases, for example an incomplete run record and a waiver that named no valid requirement.
+Missing or inadequate evidence must not be enough to pass a `MUST`. Reviews of [#334](https://github.com/dyphn1/Harness-everything/pull/334) found cases where it was, for example an incomplete run record and a waiver that named no valid requirement.
 
 ## Rejected alternatives
 
-- **Leave deleted and renamed files out of scope.** They had no current file to check, so they could never pass. They are now bound to the recorded earlier version and still need evidence ([#335](https://github.com/dyphn1/Harness-everything/issues/335)).
-- **Read an identity again whenever it is needed.** It could change between two reads, so it is read once and reused ([#342](https://github.com/dyphn1/Harness-everything/pull/342)).
+- **Ask for a current file for every path.** A deleted file, or the old name of a renamed one, has none, so a correct deletion or rename could never pass. The old path is now bound to the recorded earlier version, and a rename also binds the new file ([#335](https://github.com/dyphn1/Harness-everything/issues/335)).
+- **Read the baseline digest, or the digest of a renamed file, again during one validation.** It could change between two reads, so each is captured once and reused ([#342](https://github.com/dyphn1/Harness-everything/pull/342)).
 
 ## Limits
 

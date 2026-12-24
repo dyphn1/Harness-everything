@@ -21,7 +21,7 @@ status: accepted
 
 ## Why
 
-Each host kept its own copy of the document settings, the first one found won, and two skills read them with two different resolvers. The same repository could therefore be judged by different rules, depending on the host ([#325](https://github.com/dyphn1/Harness-everything/issues/325)).
+Each host kept its own copy of the document settings, the first one found won, and two skills read them with two different resolvers. This created a risk that the same repository is read with different settings ([#325](https://github.com/dyphn1/Harness-everything/issues/325)).
 
 ## Rejected alternatives
 

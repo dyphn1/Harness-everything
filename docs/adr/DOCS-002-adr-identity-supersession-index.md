@@ -28,7 +28,7 @@ An earlier audit of a large document set found a decision number used twice, sta
 
 ## Rejected alternatives
 
-- **One global number series.** Numbers grow long and say nothing about the subject.
+- **One global number series for requirements.** Numbers grow long and say nothing about the subject.
 - **Numbers per requirements document.** They change when a document is split or merged.
 - **A `superseded_by` field.** It is derived from `supersedes` in the index, so it does not need to be kept by hand.
 - **A fixed order of authority between owner, ADR, PRD and ticket.** It contradicted the separate role of each document. Only `supersedes` or a recorded owner decision settles a conflict.

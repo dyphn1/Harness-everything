@@ -25,7 +25,7 @@ The owner decided on 2026-10-17 that an effective PRD is a contract ([#325](http
 
 ## Rejected alternatives
 
-- **A living PRD, edited in place.** This was the earlier rule (D6.1). It stays valid for the other document roles.
+- **A living PRD, edited in place.** This was the earlier rule for PRDs (D6.1). The rules for other document roles did not change.
 
 ## Evidence
 
