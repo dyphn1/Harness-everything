@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.23.0](https://github.com/dyphn1/Harness-everything/compare/v1.22.0...v1.23.0) (2026-12-24)
+
+### Features
+
+* **hooks:** deliver the board card and stored lessons on claude code and codex ([95e79e4](https://github.com/dyphn1/Harness-everything/commit/95e79e44b7779a0360e732073a2976719a2d781a)), closes [#732](https://github.com/dyphn1/Harness-everything/issues/732)
+
+### Bug Fixes
+
+* **experience:** keep the windows version check silent ([fa8f206](https://github.com/dyphn1/Harness-everything/commit/fa8f2063f51bff8209ba1aa097c529cddf95730a)), closes [#732](https://github.com/dyphn1/Harness-everything/issues/732)
+* **hooks:** keep delivery out of the repository and count each lesson once ([3b4e7ec](https://github.com/dyphn1/Harness-everything/commit/3b4e7ec188370bdfc6ae68e4d8d958d85c01f17d)), closes [#732](https://github.com/dyphn1/Harness-everything/issues/732)
+* **hooks:** write no state when a store has nothing usable ([193b7df](https://github.com/dyphn1/Harness-everything/commit/193b7dfb27b500b75346006cd9ba1d52319b0122)), closes [#732](https://github.com/dyphn1/Harness-everything/issues/732)
+
 ## [1.22.0](https://github.com/dyphn1/Harness-everything/compare/v1.21.6...v1.22.0) (2026-12-24)
 
 ### Features
