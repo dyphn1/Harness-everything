@@ -18,6 +18,20 @@ status: accepted
 | [#335](https://github.com/dyphn1/Harness-everything/issues/335) | Bind deleted and renamed paths to baseline evidence |
 | [#342](https://github.com/dyphn1/Harness-everything/issues/342) | Read baseline and destination identities exactly once (fix for #335) |
 
+## Why
+
+Missing or inadequate evidence must not be enough to pass a `MUST`. Reviews of [#334](https://github.com/dyphn1/Harness-everything/pull/334) found cases where it was, for example an incomplete run record and a waiver that named no valid requirement.
+
+## Rejected alternatives
+
+- **Ask for a current file for every path.** A deleted file, or the old name of a renamed one, has none, so a correct deletion or rename could never pass. The old path is now bound to the recorded earlier version, and a rename also binds the new file ([#335](https://github.com/dyphn1/Harness-everything/issues/335)).
+- **Read a digest again for every comparison.** It could change between two reads. The [read rules](../doc-governance/doc-evidence-baseline-binding.md) say which digests are captured and reused, and when ([#342](https://github.com/dyphn1/Harness-everything/pull/342)).
+
+## Limits
+
+- Some identities are stated by the caller and are not proven.
+- Finding a changed test assertion is a heuristic, not a full parser ([#334](https://github.com/dyphn1/Harness-everything/pull/334)).
+
 ## Evidence
 
 - Implementation: [doc-obligations.js](../../skills/documentation/spec-write/scripts/doc-obligations.js), [doc-evidence.js](../../skills/documentation/spec-write/scripts/doc-evidence.js) (digest refusal), [doc-evidence-capture.js](../../skills/documentation/spec-write/scripts/doc-evidence-capture.js). These current source paths are owned by the `spec-write` skill.
