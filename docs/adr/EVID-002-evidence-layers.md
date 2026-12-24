@@ -33,7 +33,7 @@ The first A/B results could not support any claim. Harness was installed in the 
 ## Limits
 
 - Few paired results exist, and [#71](https://github.com/dyphn1/Harness-everything/issues/71) is still open.
-- The owner now wants a monthly comparison of real work as the main signal. It has no runbook yet; see [evaluation](../evaluation/README.md).
+- The owner now wants a monthly comparison of real work as the main signal. The [runbook](../evaluation/monthly-comparison.md) exists, and the first comparison has not been made yet.
 
 ## Evidence
 

@@ -31,7 +31,7 @@ sqlite3 -readonly -header -column \
 
 Check the `days` column first. A month with fewer days than the calendar is incomplete, or there was no work on some days. Do not open the other files in that folder: one of them holds credentials.
 
-**2. Completed phases per month**, over the boards of all projects:
+**2. Completed phases per month**, over the boards of all projects. Without an installed `harness`, use `npx -y harness-everything@latest` in its place:
 
 ```bash
 for board in ~/.harness/boards/*/; do
@@ -46,13 +46,16 @@ Add up the rows for the month. Keep the two columns apart: `passed a command` co
 | Month | Days | Cost (USD) | Tokens (millions) | Phases: command | Phases: confirmed | Cost per phase |
 | --- | --- | --- | --- | --- | --- | --- |
 
+**Cost per phase** is the cost divided by both kinds of phases together. Leave it empty when there are none. When the share of `confirmed` phases grows, say so: a lower cost that comes from weaker checks is not a saving.
+
 Then answer three questions in a sentence each: what changed, what else changed in that month (a new model, other projects, holidays), and what will be tried next.
 
 ## What the numbers cannot show
 
 - **Why something changed.** New models, different tasks and Harness itself change at the same time. A claim about a cause needs [paired runs](../../BENCHMARK_SOP.md).
 - **What was paid.** The cost is an estimate at list prices. A subscription costs something else.
-- **Quality.** A phase counts when its check passed. The size of phases differs, so read the cost per phase together with the total.
+- **Quality and size.** A passed check does not say how good or how large the work was. Read the cost per phase together with the total cost of the month.
+- **Work across the end of a month.** Cost counts on the day it was spent, and a phase counts once, in the month it first passed. A phase that starts in January and passes in February puts its cost and its result in different months.
 
 ## The first comparison
 
