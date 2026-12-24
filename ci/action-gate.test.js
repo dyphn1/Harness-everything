@@ -190,6 +190,12 @@ try {
   }
   check(actionGate.normalizeActionDescriptor({ tool_name: 'mcp__x__run_query', tool_input: { action_descriptor: { action: 'delete' } } }).classification === 'gated',
     'a tool input may still declare a stricter action');
+  const claimed = (name, action, extra = {}) => actionGate.structuredRule({ tool_name: name, tool_input: { action_descriptor: { action } }, ...extra }, { host: 'codex' });
+  check(claimed('mcp__x__delete_record', 'mutate').rule.id === 'structured-delete', 'a claim does not relabel what the tool name says');
+  check(claimed('mcp__x__run_query', 'mutate', { harness: { action_descriptor: { action: 'delete', toolFamily: 'mcp' } } }).rule.id === 'structured-delete', 'a claim does not relabel what the host says');
+  check(claimed('mcp__x__run_query', 'delete', { harness: { action_descriptor: { action: 'read' } } }).rule.id === 'structured-delete', 'a stricter claim still counts');
+  check(claimed('mcp__gh__create_pull_request', 'delete').rule?.id === 'structured-delete', 'the pull request exception covers only its own action');
+  check(!claimed('mcp__gh__create_pull_request', 'read').rule, 'an ordinary pull request still passes');
 
   const localDelete = {
     ...mcpDelete,

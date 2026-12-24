@@ -67,22 +67,23 @@ function exactPayloadText(payload) {
   return JSON.stringify(stableValue(input));
 }
 
-// The model writes the tool input. What it says about its own action may tighten the gate, never loosen it.
-function declaredByModel(input) {
-  const claim = input && (input.action_descriptor || input.actionDescriptor);
-  if (!claim || typeof claim !== 'object' || Array.isArray(claim)) return null;
-  const { toolFamily, action, ...rest } = claim;
-  return STRUCTURED_GATED_ACTIONS.has(String(action || '').toLowerCase()) ? { ...rest, action } : null;
-}
+const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isGatedClaim = claim => STRUCTURED_GATED_ACTIONS.has(String(claim?.action || '').toLowerCase());
 
+// The model writes the tool input. What it says about its own action counts only where nothing else
+// already says the action is gated: it may tighten the gate, never loosen or relabel it.
 function explicitActionDescriptor(payload) {
   const input = toolInputOf(payload);
-  const candidates = [
+  const declared = [
     payload && (payload.action_descriptor || payload.actionDescriptor),
-    declaredByModel(input),
     payload && payload.harness && (payload.harness.action_descriptor || payload.harness.actionDescriptor),
-  ];
-  return candidates.find(value => value && typeof value === 'object' && !Array.isArray(value)) || null;
+  ].find(isObject) || null;
+  const claim = input && (input.action_descriptor || input.actionDescriptor);
+  if (!isObject(claim) || !isGatedClaim(claim) || isGatedClaim(declared)) return declared;
+  const { toolFamily, action, ...rest } = claim;
+  const byName = inferStructuredAction(toolNameOf(payload), null);
+  // `mutate` is the general case, so a more exact claim may replace it.
+  return { ...rest, action: STRUCTURED_GATED_ACTIONS.has(byName) && byName !== 'mutate' ? byName : action };
 }
 
 function inferToolFamily(tool, explicit) {
@@ -289,7 +290,7 @@ function structuredRule(payload, options = {}) {
   // descriptor stays a mutation (not read/safe). An explicit required
   // actionGate hint still gates it.
   const hint = routerActionGateHint(payload);
-  if (isRoutinePullRequestCreation(descriptor.toolName) && !(hint && hint.required)) {
+  if (isRoutinePullRequestCreation(descriptor.toolName) && descriptor.action === 'mutate' && !(hint && hint.required)) {
     return { descriptor, rule: null };
   }
   if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
