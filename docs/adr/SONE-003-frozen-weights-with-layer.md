@@ -9,9 +9,9 @@ status: proposed
 
 ## Decision
 
-- The trained weights of a version stay frozen. A small layer for each stage corrects their scores.
+- The trained weights of a version stay frozen. For each stage, a small layer may correct their scores. When fitting finds no better layer, that stage keeps its original scores.
 - The layer has three parts: a temperature, a bias for each option, and a comparison with similar known prompts.
-- It is fitted on data that the training did not use. Thresholds are set on scores for examples that the fitted layer had not seen.
+- The layer is fitted on validation data that the training did not use. To set the thresholds, that data is split: each example is scored by a layer fitted without it. The layer that ships is then fitted on all of the validation data.
 - The layer is a file of the version and is checked by its hash. A version without a layer works as before.
 - The earlier version is kept so that the owner can return to it.
 

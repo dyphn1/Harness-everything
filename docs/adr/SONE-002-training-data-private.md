@@ -12,7 +12,7 @@ status: proposed
 - Each turn can become one training record: the prompt, the end of the message before it, the label the agent writes at the end of its message, and counts of what it did.
 - Recording is on by default on Claude Code, Codex and OpenCode. `HARNESS_OBSERVATIONS=off` turns it off.
 - Records are stored under the user's home directory by default, outside every project. Email addresses and home paths are removed; other secrets are not.
-- The text is deleted after 180 days. Labels, counts and search terms taken from the prompt are kept.
+- The text expires after 180 days and is no longer read. It is deleted once no active record uses it. Labels, counts and search terms taken from the prompt are kept.
 - Prompts from real use, their labels and the weights trained on them never enter this public repository. It holds the method, and test sets written or reviewed for publication.
 - The label records a judgement after the work. It never changes routing in that turn and never blocks it.
 

@@ -10,9 +10,9 @@ status: proposed
 ## Decision
 
 - Skills live in `skills/<family>/<id>/`, in eight families. A skill that is in this reviewed tree is registered; no second list exists.
-- Adding a skill means adding its folder and its routing evaluation. Removing one means removing both. Removing something the core requires is rejected.
+- A skill is added or removed as one change: its folder, its routing evaluation and any rows it owns in `providers.json`. The tree is validated before packages are generated. Removing something the core requires is rejected.
 - The core skill, `harness-everything`, lists shared scripts in `providers.json`. The core defines which slots exist and who may fill them.
-- A skill loaded for a step is recorded with its place, release and content hash. If the file is replaced or removed, the credit is void. A file with the same name elsewhere does not count.
+- A packaged skill or reference loaded for a step is recorded with its place, release and content hash. If that file is replaced or removed, the credit is void, and a file with the same name elsewhere does not count. A binding that names a file in the workspace is checked by its path only.
 - Installed skills stay flat on every host. Each published skill must work when it is copied alone.
 
 ## Why

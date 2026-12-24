@@ -25,7 +25,7 @@ Missing or inadequate evidence must not be enough to pass a `MUST`. Reviews of [
 ## Rejected alternatives
 
 - **Ask for a current file for every path.** A deleted file, or the old name of a renamed one, has none, so a correct deletion or rename could never pass. The old path is now bound to the recorded earlier version, and a rename also binds the new file ([#335](https://github.com/dyphn1/Harness-everything/issues/335)).
-- **Read the baseline digest, or the digest of a renamed file, again during one validation.** It could change between two reads, so each is captured once and reused ([#342](https://github.com/dyphn1/Harness-everything/pull/342)).
+- **Read a digest again for every comparison.** It could change between two reads. The digest of the whole baseline is captured once per run, and the digest of a renamed file once for each entry that declares the rename ([#342](https://github.com/dyphn1/Harness-everything/pull/342)).
 
 ## Limits
 

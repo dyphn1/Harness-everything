@@ -41,5 +41,5 @@ This records the design that replaced [ROUTE-001](ROUTE-001-error-lesson-deliver
 
 ## Evidence
 
-- Live runs: Claude Code and OpenCode delivered lessons. [#394](https://github.com/dyphn1/Harness-everything/issues/394) also reports a delivery at the action on Codex; delivery there after a failure is unverified. Current claims per host are in [platform-capabilities.md](../hosts/platform-capabilities.md).
+- Live runs: Claude Code and OpenCode delivered lessons. [#394](https://github.com/dyphn1/Harness-everything/issues/394) also reports a delivery at the action on Codex in November 2026. On Codex, delivery after a failure and a preserved run with a real commit are unverified. Current claims per host are in [platform-capabilities.md](../hosts/platform-capabilities.md).
 - Tests: [experience-match-behavior.test.js](../../ci/experience-match-behavior.test.js), [experience-store-behavior.test.js](../../ci/experience-store-behavior.test.js), [experience-store-redaction-security.test.js](../../ci/experience-store-redaction-security.test.js).

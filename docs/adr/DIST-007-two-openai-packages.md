@@ -11,7 +11,7 @@ status: proposed
 
 - Two packages exist for OpenAI products. The local plugin carries skills and lifecycle hooks. The public package carries skills only.
 - Both come from the same source ([DIST-002](DIST-002-one-source-generated-packages.md)).
-- A claim about one never supports a claim about the other. The public package has no hooks, so nothing in it reminds, records or blocks.
+- A claim about one never supports a claim about the other. The public package still gives the agent the instructions of the skills, but it installs no hooks: no automatic reminders, no recording and no permission gate.
 
 ## Why
 
