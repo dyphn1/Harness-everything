@@ -397,7 +397,8 @@ function run(userPrompt, context, options = {}) {
   const loadedConfig = loadRoutingConfig();
   const routingConfig = loadedConfig.config;
   const TIER3_KEYWORDS = routingConfig.tiers.tier3 || [];
-  const TIER2_KEYWORDS = routingConfig.tiers.tier2 || [];
+  // A topic word says what the request is about, not how large it is (#673).
+  const TIER2_KEYWORDS = [...(routingConfig.tiers.tier2 || []), ...(routingConfig.tiers.tier3Topic || [])];
 
   const macroSignals = [
     /\b(?:every|each|all|entire|whole|full|complete)\s+(?:skill|skills|repo|repository|codebase|project|file|files|module|modules)/i,

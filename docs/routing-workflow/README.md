@@ -31,7 +31,7 @@ A team workflow suits a whole feature. The simpler parts inside it should still 
 ## Known limits
 
 - **Accepted:** Tier describes scope and risk. It does not choose a model or a budget.
-- **Fix in V1:** One Tier 3 keyword is enough to select `team-staged`, even for a small request.
+- **Accepted:** One action word, such as `refactor` or `new feature`, still selects `team-staged` for a small request. A large request that names only subjects, such as architecture and ADR, stays at Tier 2 unless it also has a repository-wide signal.
 - **Moved to V2:** Workflow records and correct results can disagree: real sessions finish the task and leave the plan empty.
 - **Moved to V2:** There is no closing step that summarises errors, decisions and outcomes.
 

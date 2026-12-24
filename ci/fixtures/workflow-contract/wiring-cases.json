@@ -5,6 +5,7 @@
   "cases": [
     {
       "id": "W-off-legacy",
+      "promptNote": "Says refactor so the route stays Tier 3 (#673); the frozen golden covers the staged-to-solo reselection.",
       "family": "WCTRL",
       "description": "OFF early-return and legacy byte-equivalence pin: the S1 trio replays to its legacy completion, no pilot runtime report is written and no baseline is captured or persisted.",
       "topology": "iterative-single-typed",
@@ -42,7 +43,7 @@
           "id": "route",
           "op": "route",
           "payload": {
-            "prompt": "Update the PRD REQ text, review it, and verify it."
+            "prompt": "Refactor the PRD REQ text, review it, and verify it."
           }
         },
         {
@@ -365,7 +366,7 @@
           "id": "route",
           "op": "route",
           "payload": {
-            "prompt": "Update the PRD REQ text, review it, and verify it."
+            "prompt": "Refactor the PRD REQ text, review it, and verify it."
           }
         },
         {
@@ -490,7 +491,7 @@
           "id": "route",
           "op": "route",
           "payload": {
-            "prompt": "Update the PRD REQ text and verify it."
+            "prompt": "Refactor the PRD REQ text and verify it."
           }
         },
         {
