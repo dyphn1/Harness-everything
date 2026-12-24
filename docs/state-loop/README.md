@@ -91,7 +91,7 @@ Phases differ in size, and splitting work finer raises the count. Read the count
 ## Known limits
 
 - **Accepted:** Status is also written on a change of direction and during long runs, so counting Status blocks does not count phases.
-- **Fix in V1:** On Codex the block appears on almost every reply.
+- **Fix in V1:** On Codex the block appeared on almost every reply ([#672](https://github.com/dyphn1/Harness-everything/issues/672)). The prompt hook now says when to leave it out and prints the full template only for a new tier 2 or tier 3 request. A live Codex session has not confirmed the effect yet.
 - **Accepted:** Only work that has a card is counted, and `harness board count` covers the board of one repository.
 
 What was tried before is in [history.md](history.md).
