@@ -29,7 +29,7 @@ flowchart TD
     P -.-> R
 ```
 
-Dotted arrows are partial or missing in V1: a session receives lessons that match it but not the full ledger, the monthly comparison has not been made, and the predictor does not suggest a next step, a skill or a cost.
+Dotted arrows are partial or missing in V1: a session receives lessons that match it but not the full ledger, the monthly comparison has not been made, and the predictor does not suggest a next step, a skill or a cost. The next step comes from the [work board](../state-loop/README.md#a-fitting-skill-and-the-next-step).
 
 ## When V1 is complete
 
@@ -40,7 +40,7 @@ V1 takes no new features beyond the four paths below. The rest of the work is fi
 | Work board | It is available in V1 and records [completed phases](../state-loop/README.md#what-counts-as-one-completed-phase) |
 | Startup knowledge | A general session receives the lessons that apply to it when it starts, including those stored for the machine ([#732](https://github.com/dyphn1/Harness-everything/issues/732)) |
 | Monthly comparison | One comparison has been made from real data, with the cost of a completed phase |
-| Next step | The smallest useful version suggests a next step and a fitting skill, and records whether the suggestion was taken |
+| Next step | The smallest useful version suggests a next step and a fitting skill, and records what followed |
 
 Every other known limit has one label, written in front of it on the page of its topic: **Fix in V1**, **Accepted** or **Moved to V2**. The label is required; closing the limit is not.
 
