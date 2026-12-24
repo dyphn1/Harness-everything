@@ -2,7 +2,7 @@
 
 Work is done when it meets a target that can be checked again: a file in a known state, or a behavior someone can observe. One lucky pass is not enough.
 
-Each role checks what it can see. A worker runs the tests for its own change; the coordinator runs the full suites. A reviewer on a different model may catch what the author's model overlooks.
+Each role checks what it can see. A worker runs the tests for its own change; the coordinator runs the full suites. A reviewer on a different model may catch what the author's model overlooks; see the [sources on self-review](../overview/sources.md#evidence-and-review).
 
 ## How it works today
 
@@ -20,8 +20,8 @@ Each role checks what it can see. A worker runs the tests for its own change; th
 
 ## Known limits
 
-- Where a rule asks for an independent reviewer, it does not ask for a different model.
-- Hosts record evidence in different ways, so a check passed on one host does not carry over to another.
+- **Accepted:** Where a rule asks for an independent reviewer, it does not ask for a different model.
+- **Accepted:** Hosts record evidence in different ways, so a check passed on one host does not carry over to another.
 
 What was tried before is in [history.md](history.md).
 

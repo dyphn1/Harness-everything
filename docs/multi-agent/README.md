@@ -23,9 +23,9 @@ A good card gives five things: **limits, the finish line, references, where to l
 
 ## Known limits
 
-- Cards often lack the whole picture. The work board that would supply it can be used through `harness board`, but the shipped hooks do not deliver the current card yet.
-- Unfinished work of a stopped worker is not backed up.
-- Nothing decides when to move a failing task to a stronger worker.
+- **Fix in V1:** Cards often lack the whole picture. The [work board](../state-loop/README.md#the-work-board) can supply it and the hooks deliver the current card on Claude Code and Codex, but it has not been used on real work yet.
+- **Moved to V2:** Unfinished work of a stopped worker is not backed up.
+- **Moved to V2:** Nothing decides when to move a failing task to a stronger worker.
 
 What was tried before is in [history.md](history.md).
 

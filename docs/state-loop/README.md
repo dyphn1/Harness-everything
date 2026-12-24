@@ -26,7 +26,7 @@ A skills-only installation has no session-start hook, so it shows no hand-off. A
 
 ## The work board
 
-The board keeps the tasks of one repository outside the repository, in `~/.harness/boards/`. Each card names one task, the files it may change and how it is proven done. `harness board` manages the cards.
+The board follows an old idea from AI, the [blackboard](../overview/sources.md#shared-work): workers share one place to read from and write to. It keeps the tasks of one repository outside the repository, in `~/.harness/boards/`. Each card names one task, the files it may change and how it is proven done. `harness board` manages the cards.
 
 On Claude Code and Codex, a new session shows the card that belongs to the current worktree, or the one named in `HARNESS_ITEM`. An edit outside the files on that card brings a short hint. The hint never blocks.
 
@@ -64,9 +64,9 @@ Phases differ in size, and splitting work finer raises the count. Read the count
 
 ## Known limits
 
-- Status is also written on a change of direction and during long runs, so counting Status blocks does not count phases.
-- On Codex the block appears on almost every reply.
-- Only work that has a card is counted, and `harness board count` covers the board of one repository.
+- **Accepted:** Status is also written on a change of direction and during long runs, so counting Status blocks does not count phases.
+- **Fix in V1:** On Codex the block appears on almost every reply.
+- **Accepted:** Only work that has a card is counted, and `harness board count` covers the board of one repository.
 
 What was tried before is in [history.md](history.md).
 

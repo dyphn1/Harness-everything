@@ -1,6 +1,6 @@
 # Error Learning
 
-An error is worth recording when it costs more to repeat than to remember. Two kinds qualify: small errors that return often, and single failures that were expensive.
+An error is worth recording when it costs more to repeat than to remember. Two kinds qualify: small errors that return often, and single failures that were expensive. Research on [learning from experience](../overview/sources.md#learning-from-experience) describes the same cycle for agents.
 
 Three skills belong to one cycle: `experience-bootstrap` collects past lessons, `experience-review` decides what to keep, and `approach-reassess` steps back when attempts stop teaching anything.
 
@@ -39,14 +39,16 @@ An agent may record a failure at once, without asking. Lessons gathered from loc
 | [reflection.md](reflection.md) | Session state, durable lessons and borrowed skills |
 | [ROUTE-001](../adr/ROUTE-001-error-lesson-delivery.md) | The first delivery design and why it was replaced |
 
+**Where lasting memory belongs:** `experience-review` owns it. A review covers a period, which can be one task or one month, and keeps decisions that went well as well as failures. In V1 this is a rule for whoever runs the review; doing it automatically is V2 work.
+
 **When a lesson retires:** a mechanism now prevents the error, or the environment has changed, and the long-term trend agrees. A quiet period alone is not enough, because the reminder may be the reason for it.
 
 ## Known limits
 
-- Only managed Codex dispatches receive the full ledger at the start, and only in a repository that has one. General sessions and other runners do not.
-- Lessons stored for the machine do not reach OpenCode or Antigravity. On Claude Code and Codex the delivery is tested with synthetic events, not yet observed in a live session.
-- Only 2 of 51 records can fire at an action (`E-0003`, `E-0034`); the others have no `match` block.
-- `experience-review` keeps lessons from recovered failures. It does not yet review decisions that went well.
+- **Accepted:** Only managed Codex dispatches receive the full ledger at the start, and only in a repository that has one. Other sessions get short lessons instead.
+- **Accepted:** Lessons stored for the machine do not reach OpenCode or Antigravity. On Claude Code the delivery was seen in one [live session](../../benchmarks/results/live-host/claude-2026-12-24-board-and-lessons/README.md); on Codex it is tested with synthetic events only.
+- **Moved to V2:** Only 2 of 51 records can fire at an action (`E-0003`, `E-0034`); the others have no `match` block.
+- **Moved to V2:** `experience-review` does not yet include decisions that went well by itself. Until then the rule above is up to the reviewer.
 
 What was tried before is in [history.md](history.md).
 

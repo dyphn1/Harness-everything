@@ -20,9 +20,9 @@ Agents choose the skills that fit, but a skill that the active workflow step req
 
 ## Known limits
 
-- Real sessions rarely pick the skill that fits.
-- Usage is counted, but no regular review removes or merges skills on that basis.
-- `skill-find` has seen little use outside one host and is due for review.
+- **Moved to V2:** Real sessions rarely pick the skill that fits.
+- **Moved to V2:** Usage is counted, but no regular review removes or merges skills on that basis.
+- **Moved to V2:** `skill-find` has seen little use outside one host and is due for review.
 
 What was tried before is in [history.md](history.md).
 

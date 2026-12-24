@@ -7,6 +7,8 @@ Before work starts, Harness makes two separate decisions:
 
 A workflow is finished when the needed behavior is handled. Steps may be merged; the obligations behind them may not be skipped.
 
+**Evidence is needed at a hand-over.** A result that goes to another agent or to a person carries evidence for what it claims. Steps inside your own work do not need separate proof. When one piece of evidence supports several obligations, share it and say which part supports which. Safety engineering calls this an [assurance case](../overview/sources.md#evidence-and-review).
+
 ## How it works today
 
 ```mermaid
@@ -28,11 +30,10 @@ A team workflow suits a whole feature. The simpler parts inside it should still 
 
 ## Known limits
 
-- Tier describes scope and risk. It does not choose a model or a budget.
-- One Tier 3 keyword is enough to select `team-staged`, even for a small request.
-- Workflow records and correct results can disagree: real sessions finish the task and leave the plan empty.
-- There is no closing step that summarises errors, decisions and outcomes.
-- When one action covers two steps, nothing says what evidence proves both.
+- **Accepted:** Tier describes scope and risk. It does not choose a model or a budget.
+- **Fix in V1:** One Tier 3 keyword is enough to select `team-staged`, even for a small request.
+- **Moved to V2:** Workflow records and correct results can disagree: real sessions finish the task and leave the plan empty.
+- **Moved to V2:** There is no closing step that summarises errors, decisions and outcomes.
 
 What was tried before is in [history.md](history.md).
 

@@ -1,6 +1,6 @@
 # Overview
 
-Harness exists to close the cognition gap between a human and an agent. The gap runs both ways. An agent does not know the person, the project or the machine it works on. A person's own limits can also hold the agent back.
+Harness exists to close the cognition gap between a human and an agent. Research calls the shared part [common ground and mental models](sources.md#the-gap-between-a-person-and-an-agent). The gap runs both ways. An agent does not know the person, the project or the machine it works on. A person's own limits can also hold the agent back.
 
 Two themes follow:
 
@@ -29,7 +29,7 @@ flowchart TD
     P -.-> R
 ```
 
-Dotted arrows are partial or missing in V1: general sessions do not receive the ledger at the start, nothing counts completed phases, and the predictor does not suggest a next step, a skill or a cost.
+Dotted arrows are partial or missing in V1: a session receives lessons that match it but not the full ledger, the monthly comparison has not been made, and the predictor does not suggest a next step, a skill or a cost.
 
 ## When V1 is complete
 
@@ -40,9 +40,9 @@ V1 takes no new features beyond the four paths below. The rest of the work is fi
 | Work board | It is available in V1 and records [completed phases](../state-loop/README.md#what-counts-as-one-completed-phase) |
 | Startup knowledge | A general session receives the lessons that apply to it when it starts, including those stored for the machine ([#732](https://github.com/dyphn1/Harness-everything/issues/732)) |
 | Monthly comparison | One comparison has been made from real data, with the cost of a completed phase |
-| Next step | The smallest useful version suggests a next step and records whether it was taken |
+| Next step | The smallest useful version suggests a next step and a fitting skill, and records whether the suggestion was taken |
 
-Every other known limit gets one label: fix in V1, accept, or move to V2. The label is required; closing the limit is not.
+Every other known limit has one label, written in front of it on the page of its topic: **Fix in V1**, **Accepted** or **Moved to V2**. The label is required; closing the limit is not.
 
 V2 improves on V1 by rebuilding it: it keeps what V1 proved and removes the problems V1 collected.
 
@@ -52,14 +52,15 @@ V2 improves on V1 by rebuilding it: it keeps what V1 proved and removes the prob
 | --- | --- |
 | [philosophy.md](philosophy.md) | Principles and the meaning of `MUST`, `SHOULD` and `MAY` |
 | [architecture.md](architecture.md) | Runtime components and host integration |
-| [boundaries.md](boundaries.md) | Which topic owns what, and the questions still open |
+| [boundaries.md](boundaries.md) | Which topic owns what, and how the open questions were answered |
+| [sources.md](sources.md) | The professional terms and papers behind the main ideas |
 | [history.md](history.md) | How the problem kept moving |
 | [PRIVACY.md](../../PRIVACY.md), [SECURITY.md](../../SECURITY.md), [ROADMAP.md](../../ROADMAP.md) | Data handling, vulnerability reports, direction |
 
 ## Known limits
 
-- The root [README.md](../../README.md) and [philosophy.md](philosophy.md) still start from behavior control. They do not name the cognition gap.
-- None of the four paths that [complete V1](#when-v1-is-complete) has run on real work yet, and the other known limits have no label.
+- **Fix in V1:** The root [README.md](../../README.md) and [philosophy.md](philosophy.md) still start from behavior control. They do not name the cognition gap.
+- **Fix in V1:** Of the four paths that [complete V1](#when-v1-is-complete), startup knowledge was seen in one live test session. The other three have not run on real work.
 
 ## Open work
 

@@ -29,9 +29,9 @@ The gates inform the owner; they do not switch a model on or off. A monthly cycl
 
 ## Known limits
 
-- No prediction of the next step, a skill or a cost.
-- Training curves follow classifier scores, not errors, time and cost of real tasks.
-- The list of options for each stage is kept in several places.
+- **Fix in V1:** No prediction of the next step. V1 will predict the next step and a fitting skill, and record whether the suggestion was taken. Choosing a model, a cost and when to stop is V2 work.
+- **Moved to V2:** Training curves follow classifier scores, not errors, time and cost of real tasks.
+- **Moved to V2:** The list of options for each stage is kept in several places.
 
 What was tried before is in [history.md](history.md).
 

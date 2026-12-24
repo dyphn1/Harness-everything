@@ -1,0 +1,28 @@
+[
+  {
+    "event": "SessionStart",
+    "hook": "SessionStart",
+    "additionalContext": [
+      "OS darwin; host claude-code; repo repo\ncwd .; worktree main; test node check.js\n29 experiences available\n- Create the 30-minute session monitor cron at session start (e.g. 13,43 * * * *) to check dispatched agents (etime, log mtime, STATUS) and open PR CI checks; recreate after /clear or restart. (witness: session cron scheduled for active agents and open PRs)\n## Overview\nlive receipt\n## Card: live [open]\nTitle: Live receipt card\nOwner: probe\nWrite set: a.txt\nAccept: node check.js\nDepends on: none\n\n\n## Neighbours\n\nDone when: `node check.js` exits 0 on the final tree. Run it yourself; stop once it is green."
+    ]
+  },
+  {
+    "event": "UserPromptSubmit",
+    "hook": "UserPromptSubmit",
+    "additionalContext": [
+      "- git stash is shared repo-wide across all worktrees. Never run git stash/pop inside an active worker worktree to test a base; create a separate clone or detached worktree (git worktree add --detach <path> <sha>) instead. (witness: E-0034 (#518 P518, 2026-11-25): git stash/pop inside an active Codex worktree risked losing concurrent edits)"
+    ]
+  },
+  {
+    "event": "tool_use",
+    "tool": "Bash",
+    "command": "git stash list"
+  },
+  {
+    "event": "PreToolUse",
+    "hook": "PreToolUse:Bash",
+    "additionalContext": [
+      "- git stash is shared repo-wide across all worktrees. Never run git stash/pop inside an active worker worktree to test a base; create a separate clone or detached worktree (git worktree add --detach <path> <sha>) instead. (witness: E-0034 (#518 P518, 2026-11-25): git stash/pop inside an active Codex worktree risked losing concurrent edits)"
+    ]
+  }
+]
