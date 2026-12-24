@@ -18,7 +18,7 @@ Telemetry stays on the machine and stores no prompts, code or paths.
 
 ## Known limits
 
-- Completed phases are not counted, so cost per result is unknown.
+- [Completed phases](../state-loop/README.md#what-counts-as-one-completed-phase) are not counted, so cost per result is unknown.
 - The author now reads tokens and cost in an external tool, [token-monitor](https://github.com/Javis603/token-monitor), while the repository ships an integration with `codeburn`. Token-monitor has no skill statistics.
 - Whether the AgentsView integration grows further or is dropped is undecided.
 

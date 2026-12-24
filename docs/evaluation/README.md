@@ -20,7 +20,7 @@ A failed or unclear experiment is kept. It often shows a trade-off that a succes
 
 - No runbook exists for the monthly comparison, and no data feeds it.
 - [AGENTS.md](../../AGENTS.md) and [BENCHMARK_SOP.md](../../BENCHMARK_SOP.md) present paired benchmarks as the main evidence, not as a support.
-- "One completed phase", the unit both comparisons need, is not defined; see the [open questions](../overview/boundaries.md#open-questions).
+- [One completed phase](../state-loop/README.md#what-counts-as-one-completed-phase), the unit both comparisons need, is defined but not recorded.
 
 What was tried before is in [history.md](history.md).
 
