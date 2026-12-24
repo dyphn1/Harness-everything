@@ -27,8 +27,13 @@ function repoRel(cwd, file) {
 function handle(event) {
   const { host = 'unknown', hook, session, cwd, env = process.env } = event;
   if (!cwd || !session || !hook) return { context: null, stopReason: null };
-  const fp = sense({ cwd, host });
   const exps = load({ cwd, env, quiet: event.quiet });
+  const boardDir = board.findBoard(cwd, env);
+  const item = boardDir && board.resolveItem(boardDir, cwd, env);
+  const card = item && board.loadCard(boardDir, item);
+  // The shipped v1 hooks stay silent without a usable lesson or card, and leave the tree witness to v2.
+  if (event.quiet && !exps.length && !card) return { context: null, stopReason: null };
+  const fp = sense({ cwd, host });
   const dir = stateDir(cwd);
   const sensedFile = path.join(harnessHome(env), 'sessions', `${session}.json`);
   const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')); } catch { return null; } };
@@ -45,15 +50,9 @@ function handle(event) {
     }
     return first;
   };
-  const boardDir = board.findBoard(cwd, env);
-  const item = boardDir && board.resolveItem(boardDir, cwd, env);
-  const card = item && board.loadCard(boardDir, item);
   const streakFile = path.join(dir, 'sessions', `${session}.failures.json`);
   const readStreak = () => { try { return JSON.parse(fs.readFileSync(streakFile, 'utf8')); } catch { return { lastFailureClass: null, consecutiveClassCount: 0, hintedClasses: [] }; } };
   const saveStreak = state => { fs.mkdirSync(path.dirname(streakFile), { recursive: true }); fs.writeFileSync(streakFile, JSON.stringify(state)); };
-
-  // The shipped v1 hooks stay silent without a usable lesson or card, and leave the tree witness to v2.
-  if (event.quiet && !exps.length && !card) return { context: null, stopReason: null };
 
   if (hook === 'session-start') {
     witness.resetLessonClaims(cwd, { session, host });

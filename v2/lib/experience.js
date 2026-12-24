@@ -203,7 +203,7 @@ function loadRaw({ cwd = process.cwd(), env = process.env, quiet = false } = {})
 
 function load({ cwd = process.cwd(), env = process.env, includeStale = false, quiet = false } = {}) {
   const { entries, mtimes } = loadRaw({ cwd, env, quiet });
-  if (includeStale) return entries;
+  if (includeStale || !entries.length) return entries;
 
   const overlay = readStaleOverlay(cwd, env);
   const active = [];

@@ -15,7 +15,7 @@ function hasSources(cwd, env, harnessHome) {
   if (env.HARNESS_BOARD || ['experiences', 'boards'].some(name => fs.existsSync(path.join(home, name)))) return true;
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, '.harness', 'experiences'))) return true;
-    if (dir === path.dirname(dir)) return false;
+    if (fs.existsSync(path.join(dir, '.git')) || dir === path.dirname(dir)) return false; // never above the repository
   }
 }
 

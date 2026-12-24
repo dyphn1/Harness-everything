@@ -142,6 +142,19 @@ test('a store with only broken files is silent, and beside a valid one it does n
   assert.match(f.shell(CLAUDE, 'codex exec x'), /LESSON good/);
   fs.rmSync(path.join(f.env.HARNESS_HOME, 'experiences', 'good.json'));
   for (const hook of [CLAUDE, CODEX]) assert.equal(f.run(hook, { session_id: 's2', hook_event_name: 'SessionStart', source: 'startup' }), '');
+
+  const g = fixture(t);
+  fs.mkdirSync(path.join(g.env.HARNESS_HOME, 'experiences'), { recursive: true });
+  fs.writeFileSync(path.join(g.env.HARNESS_HOME, 'experiences', 'broken.json'), '{');
+  for (const hook of [CLAUDE, CODEX]) assert.equal(g.shell(hook, 'codex exec x'), '');
+  assert.deepEqual(fs.readdirSync(g.env.HARNESS_HOME), ['experiences'], 'no state for a store without usable lessons');
+});
+
+test('a store above the repository is not the store of that repository', t => {
+  const f = fixture(t);
+  fs.mkdirSync(path.join(f.base, '.harness', 'experiences'), { recursive: true });
+  for (const hook of [CLAUDE, CODEX]) assert.equal(f.run(hook, { hook_event_name: 'SessionStart', source: 'startup' }), '');
+  assert.deepEqual(fs.readdirSync(f.home), []);
 });
 
 test('a repository cannot make the hook run a program, and the hook writes nothing into it', t => {
