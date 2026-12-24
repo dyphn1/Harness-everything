@@ -184,7 +184,7 @@ function ownAcceptRun({ cwd, env, session, command, exitCode }) {
   const boardDir = board.findBoard(cwd, env);
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
   const card = item && board.loadCard(boardDir, item);
-  if (!card || !witness.matchesAccept(command, card.accept)) return null;
+  if (!card || !witness.matchesAccept(command, card.accept) || !board.atCardRoot(card, cwd)) return null;
   witness.recordItemAccept(boardDir, item, { session, cmd: command, exitCode, treeHash: witness.treeHash(cwd, { keepObjects: false }) });
   return board.nextStep(boardDir, item, { cwd, env }).line;
 }

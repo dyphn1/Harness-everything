@@ -37,7 +37,7 @@ A card is closed in one of two ways, and never both:
 | `accept`: a command | It exits 0, run by `harness verify --item <id>` or by the session itself | The tool |
 | `check`: a sentence, for a document or a behavior that no command can test | `harness board confirm <id> --what "<what was confirmed>" --evidence "<where to see it>" --by "<who>"` | A person or an agent |
 
-On Claude Code and Codex the session's own run counts when the command is exactly the card's `accept`, apart from leading `NAME=value` settings. A command that is piped, chained or quoted does not count. Nothing is recorded for a background or interrupted run, or when the host reports no exit code; then use `harness verify --item <id>`. The hook records the run and answers with the `Next:` line.
+On Claude Code and Codex the session's own run counts when the command is exactly the card's `accept`, apart from leading `NAME=value` settings. A command that is piped, chained or quoted does not count. It must run at the top of the working tree the card belongs to. Nothing is recorded for a background or interrupted run, when the host reports no exit code, or when the output is too long for the hook (1 MB on Claude Code, 128 KB on Codex); then use `harness verify --item <id>`. The hook records the run and answers with the `Next:` line.
 
 `harness board count` counts completed phases by month. A card counts once, in the month it first passed, even if it breaks and is redone later. The two kinds are shown apart, because the second is a statement and not a tool result.
 

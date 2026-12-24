@@ -241,3 +241,28 @@ test('a long card keeps the next line, and a bad skill is refused', (t) => {
     assert.match(f.run(['board', 'add', 'bad', '--json', '-'], { input: JSON.stringify({ id: 'bad', title: 't', owner: 'w', write_set: ['a.js'], accept: 'true', skill }) }).text, /skill needs an id/);
   }
 });
+
+test('only a run that equals harness verify closes a card', (t) => {
+  const f = nextFixture(t);
+  const other = path.join(f.root, 'other');
+  assert.equal(spawnSync('git', ['worktree', 'add', '-q', other], { cwd: f.repo }).status, 0);
+  fs.mkdirSync(path.join(f.repo, 'sub'));
+  f.add({ id: 'one', worktree: '.' });
+  const env = { ...process.env, HOME: f.root, USERPROFILE: f.root, HARNESS_HOME: path.join(f.root, 'next-home'), HARNESS_BOARD: path.join(f.root, 'next-board'), HARNESS_ITEM: 'one' };
+  const file = path.join(env.HARNESS_BOARD, 'witness', 'one.jsonl');
+  const post = (script, payload) => {
+    const r = spawnSync(process.execPath, [path.resolve(__dirname, '../../hooks/scripts', script)], { cwd: f.repo, env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PostToolUse', session_id: 's', cwd: f.repo, tool_name: 'Bash', tool_input: { command: 'node pass.js' }, tool_response: { stdout: '', stderr: '', interrupted: false }, ...payload }) });
+    assert.equal(r.status, 0, r.stderr);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').length : 0;
+  };
+  const claude = (payload) => post('experience-deliver.js', payload);
+  const codex = (payload) => post('codex-experience-deliver.js', payload);
+  assert.equal(claude({ cwd: path.join(f.repo, 'sub') }), 0, 'a subdirectory');
+  assert.equal(claude({ cwd: other }), 0, 'another worktree than the one on the card');
+  for (const command of ['A=1;echo node pass.js', 'A=1&&echo node pass.js', 'A=$(false) node pass.js', 'node\npass.js']) assert.equal(claude({ tool_input: { command } }), 0, command);
+  assert.equal(claude({ hook_event_name: 'PostToolUseFailure', error: 'Command timed out\nchild log: Exit code 1' }), 0, 'a timeout');
+  assert.equal(codex({ tool_input: { command: 'node pass.js', workdir: f.root }, tool_response: { exit_code: 0 } }), 0, 'another folder on Codex');
+  for (const extra of [{ is_error: true }, { interrupted: true }, { backgroundTaskId: 'b' }]) assert.equal(codex({ tool_response: { exit_code: 0, ...extra } }), 0, JSON.stringify(extra));
+  assert.equal(codex({ tool_input: { command: 'node pass.js', workdir: '.' }, tool_response: { exit_code: 0 } }), 1, 'the control passes');
+  assert.equal(claude({ tool_input: { command: 'CI=1 node pass.js' } }), 2, 'a plain setting is fine');
+});
