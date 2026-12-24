@@ -19,6 +19,16 @@ status: accepted
 
 - Contract: [document-lifecycle.md § Configuration (D5)](../doc-governance/document-lifecycle.md#configuration-d5).
 
+## Why
+
+Each host kept its own copy of the document settings, the first one found won, and two skills read them with two different resolvers. The same repository could therefore be judged by different rules, depending on the host ([#325](https://github.com/dyphn1/Harness-everything/issues/325)).
+
+## Rejected alternatives
+
+- **Read the settings from `AGENTS.md`.** It is prose, it cannot be parsed reliably, and it drifts.
+- **Merge the project file with the host settings field by field.** The project file replaces them as a whole, and a difference is reported.
+- **Borrow the settings of another host when the active one has none.** The answer is "none", with a suggestion to create the project file.
+
 ## Evidence
 
 - Implementation: [project-docs-resolver.js](../../skills/documentation/spec-write/scripts/project-docs-resolver.js) (`project-overrides-host`), [doc-check.js](../../skills/documentation/spec-write/scripts/doc-check.js).

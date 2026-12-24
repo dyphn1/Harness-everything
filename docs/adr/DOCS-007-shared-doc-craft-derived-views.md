@@ -17,6 +17,20 @@ status: accepted
 | [#356](https://github.com/dyphn1/Harness-everything/issues/356) | Share documentation craft across doc skills (#325) |
 | [#357](https://github.com/dyphn1/Harness-everything/issues/357) | Check derived views with regenerate-equals (#325) |
 
+## Why
+
+Four document skills had no shared writing rules ([#325](https://github.com/dyphn1/Harness-everything/issues/325)). An earlier audit had also found that indexes kept by hand drift from their sources.
+
+## Rejected alternatives
+
+- **Let the check run the generator.** Reading a configuration must never execute a command from it. The agent runs the generator in an authorized step, and the check compares the bytes ([#357](https://github.com/dyphn1/Harness-everything/pull/357)).
+- **Compare a hash of the source only.** It does not show that the derived text is correct.
+- **Make the writing rules a gate.** The reminder about too much prose never changes the result ([#356](https://github.com/dyphn1/Harness-everything/pull/356)).
+
+## Limits
+
+- One paired task per change showed that the rules were delivered and followed. It did not show better writing.
+
 ## Evidence
 
 - Implementation: [doc-obligations.js](../../skills/documentation/spec-write/scripts/doc-obligations.js) (`derived-regenerate` capability), canonical [writing-craft.md](../../skills/documentation/references/writing-craft.md) and [maintenance.md](../../skills/documentation/references/maintenance.md). The four skill-local copies are generated consumers, not independent sources.

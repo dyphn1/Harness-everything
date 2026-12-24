@@ -18,6 +18,16 @@ status: accepted
 
 - Phase 3c is planned, not shipped: [document-lifecycle.md § Phase 3c](../doc-governance/document-lifecycle.md#phase-3c--architecture-promotion-gate-for-320-planned-not-shipped).
 
+## Why
+
+A general decision graph would change every workflow. The owner first wanted proof from one small, real use, and chose documents for it ([#320](https://github.com/dyphn1/Harness-everything/issues/320)).
+
+## Rejected alternatives
+
+- **Build the general registry and graph first.** It would commit the whole project to an unproven design.
+- **Build a second router for documents.** Documents use the existing workflow ([#325](https://github.com/dyphn1/Harness-everything/issues/325)).
+- **Treat green tests as enough to promote it.** Tests show that the mechanism works, not that real tasks improve.
+
 ## Evidence
 
 - Historical implementation at the retired pilot's recorded revision: [doc-reconciliation-core.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/hooks/scripts/lib/doc-reconciliation-core.js) and [doc-obligations.js](https://github.com/dyphn1/Harness-everything/blob/fa73c41aa6a611ff1f7eea573c80e87d23f756fe/skills/workflow/harness-everything/scripts/doc-obligations.js) (the obligation table consumed by the doc path). The current editorial checker and obligation tools are owned by `spec-write`; the E1 reconciliation consumer and its credit path were retired under #553.

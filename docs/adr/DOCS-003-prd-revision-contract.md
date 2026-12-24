@@ -19,6 +19,14 @@ status: accepted
 
 - Contract: [document-lifecycle.md § Contract-style PRD revisions (D6.9)](../doc-governance/document-lifecycle.md#contract-style-prd-revisions-d69).
 
+## Why
+
+The owner decided on 2026-10-17 that an effective PRD is a contract ([#325](https://github.com/dyphn1/Harness-everything/issues/325)). Every revision that was in effect stays readable with its approval. There is still one current truth: the revision in effect.
+
+## Rejected alternatives
+
+- **A living PRD, edited in place.** This was the earlier rule (D6.1). It stays valid for the other document roles.
+
 ## Evidence
 
 - Implementation: [doc-lifecycle.js](../../skills/documentation/spec-write/scripts/doc-lifecycle.js) (revision identity, approval, immutability and `immutable-revision-modified` diagnostics).
