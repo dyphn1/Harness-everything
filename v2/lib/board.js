@@ -54,6 +54,13 @@ function resolveItem(boardDir, cwd = process.cwd(), env = process.env) {
   return matches.length === 1 ? matches[0].id : null;
 }
 
+// Is `cwd` the top of the working tree this card belongs to? Elsewhere the same command checks something else.
+function atCardRoot(card, cwd) {
+  const root = repoRoot(cwd);
+  if (!root || canonicalExisting(cwd) !== canonicalExisting(root)) return false;
+  return typeof card.worktree !== 'string' || canonicalExisting(path.resolve(commonRoot(cwd) || root, card.worktree)) === canonicalExisting(root);
+}
+
 function validateCard(card) {
   const errors = [];
   if (!card || typeof card !== 'object' || Array.isArray(card)) return ['card must be an object'];
@@ -288,4 +295,4 @@ function show(boardDir, { cwd = process.cwd() } = {}) {
   return `${overview}${overview ? '\n\n' : ''}| id | status | owner | capability | skill | depends_on | exitCode |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
 }
 
-module.exports = { boardHome, findBoard, resolveItem, init, validateCard, addCard, loadCard, listCards, deriveStatus, confirm, countCompleted, readyCards, nextStep, recordShown, writeSetDiff, view, show };
+module.exports = { boardHome, findBoard, resolveItem, atCardRoot, init, validateCard, addCard, loadCard, listCards, deriveStatus, confirm, countCompleted, readyCards, nextStep, recordShown, writeSetDiff, view, show };

@@ -4,6 +4,8 @@
 const path = require('node:path');
 
 const MAX_INPUT_BYTES = 64 * 1024;
+// A post-command payload carries the command output; past the bound above it only records the accept run.
+const MAX_POST_INPUT_BYTES = 1024 * 1024;
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 let state;
 let matcher;
@@ -162,14 +164,18 @@ function finish() {
   if (finished) return;
   finished = true;
   if (oversized) return;
-  try { handle(JSON.parse(input)); } catch (_) { /* malformed payloads are silent */ }
+  try {
+    const payload = JSON.parse(input);
+    if (inputBytes <= MAX_INPUT_BYTES) handle(payload);
+    else if (/^PostToolUse/.test(payload.hook_event_name)) emit(payload.hook_event_name, [workContext('claude-code', payload)]);
+  } catch (_) { /* malformed payloads are silent */ }
 }
 
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', chunk => {
   if (oversized) return;
   inputBytes += Buffer.byteLength(chunk, 'utf8');
-  if (inputBytes > MAX_INPUT_BYTES) {
+  if (inputBytes > MAX_POST_INPUT_BYTES) {
     oversized = true;
     input = '';
     return;

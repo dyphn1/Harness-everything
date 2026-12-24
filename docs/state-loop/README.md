@@ -34,8 +34,10 @@ A card is closed in one of two ways, and never both:
 
 | The card has | It closes when | Who writes the record |
 | --- | --- | --- |
-| `accept`: a command | `harness verify --item <id>` runs it and it exits 0 | The tool |
+| `accept`: a command | It exits 0, run by `harness verify --item <id>` or by the session itself | The tool |
 | `check`: a sentence, for a document or a behavior that no command can test | `harness board confirm <id> --what "<what was confirmed>" --evidence "<where to see it>" --by "<who>"` | A person or an agent |
+
+On Claude Code and Codex the session's own run counts when the command is exactly the card's `accept`, apart from leading `NAME=value` settings. With anything added, such as a pipe or a second command, it does not count. It must run at the top of the working tree the card belongs to. Nothing is recorded for a background or interrupted run, when the host reports no exit code, or when the output is too long for the hook (1 MB on Claude Code, 128 KB on Codex); then use `harness verify --item <id>`. The hook records the run and answers with the `Next:` line.
 
 `harness board count` counts completed phases by month. A card counts once, in the month it first passed, even if it breaks and is redone later. The two kinds are shown apart, because the second is a statement and not a tool result.
 
@@ -61,7 +63,7 @@ From the board follows one line that starts with `Next:`. It is computed by fixe
 
 Ready means: open or failing, not waiting for another card, and not taken by another worktree. A card whose last check passed is not offered again when later changes make that result stale. The card that most others wait for comes first.
 
-The line appears at the end of the card when a session starts, in the output of `verify --item` and `confirm` when a card closes, and in `harness board next`, which lists every ready card. Without a current card, a session start stays silent. A dispatch card should carry the same line, so that a worker sees it without a hook.
+The line appears at the end of the card when a session starts, in the output of `verify --item` and `confirm` when a card closes, after the session's own accept run, and in `harness board next`, which lists every ready card. Without a current card, a session start stays silent. A dispatch card should carry the same line, so that a worker sees it without a hook.
 
 Each start that shows a card is recorded in `next.jsonl` on the board: time, host, session, kind of start, Harness version, model if the host reports it (Codex does, Claude Code does not), card, status, the skill if the line named one, and the number of ready cards. Together with the local [observations](../predictor/observations.md) this tells whether the skill was loaded in a later turn. It cannot tell whether the line was the reason. A start after compaction falls inside a turn, so that turn counts as unknown.
 
