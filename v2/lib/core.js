@@ -31,6 +31,7 @@ function handle(event) {
   const boardDir = board.findBoard(cwd, env);
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
   const card = item && board.loadCard(boardDir, item);
+  const accept = card && (card.accept || 'none, this card closes with harness board confirm');
   // The shipped v1 hooks stay silent without a usable lesson or card, and leave the tree witness to v2.
   if (event.quiet && !exps.length && !card) return { context: null, stopReason: null };
   const fp = sense({ cwd, host });
@@ -65,7 +66,7 @@ function handle(event) {
     const checks = fp.host === 'claude-code'
       ? require('./probes').problemLines({ home: env.HOME || env.USERPROFILE || undefined })
       : [];
-    return { context: [summary(fp, exps, { accept: card && card.accept, found }), ...checks, render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
+    return { context: [summary(fp, exps, { accept, found }), ...checks, render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
   }
   if (hook === 'pre-action') {
     const sensed = readSensed();
@@ -78,7 +79,7 @@ function handle(event) {
       ? `Harness board: edit is outside item ${item}'s write_set (${outOfSet.join(', ')}).`
       : null;
     const found = changed && !card ? affected(cwd, fp) : null;
-    const context = [changed ? summary(fp, exps, { accept: card && card.accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === hint ? null : hint].filter(Boolean).join('\n') || null;
+    const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === hint ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed(hint);
     return { context, stopReason: null, lessons: entries.length };

@@ -135,7 +135,7 @@ function confirm(boardDir, id, { what, evidence, by, session = 'cli' }) {
 function countCompleted(boardDir) {
   const months = {};
   for (const card of listCards(boardDir)) {
-    const first = witness.readItemWitness(boardDir, card.id).find(passed);
+    const first = witness.readItemWitness(boardDir, card.id).find((row) => passed(row) && !Number.isNaN(Date.parse(row.ts)));
     if (!first) continue;
     const at = new Date(first.ts);
     const month = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;

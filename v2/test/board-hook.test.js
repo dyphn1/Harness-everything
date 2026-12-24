@@ -113,3 +113,23 @@ test('with an active card the environment header names its accept command, not t
   assert.match(header, /test node --test v2\/test\/card\.test\.js/);
   assert.doesNotMatch(header, /test node --test$/);
 });
+
+test('a card with a check names no test suite, and stop asks for the confirmation', (t) => {
+  const f = fixture(t);
+  board.addCard(f.boardDir, { id: 'doc', title: 'Doc', owner: 'worker', write_set: ['a.md'], check: 'the page matches the decision' });
+  const env = { ...process.env, HARNESS_HOME: path.join(f.root, 'doc-home'), HARNESS_BOARD: f.boardDir, HARNESS_ITEM: 'doc' };
+  const run = (event) => spawnSync(process.execPath, [path.resolve(__dirname, '../hooks/claude-code.js')], { cwd: f.repo, env, input: JSON.stringify({ session_id: 'doc', cwd: f.repo, ...event }), encoding: 'utf8' }).stdout;
+  const start = JSON.parse(run({ hook_event_name: 'SessionStart' })).hookSpecificOutput.additionalContext;
+  assert.match(start, /test none, this card closes with harness board confirm/);
+  assert.doesNotMatch(start, /npm test/);
+  assert.match(JSON.parse(run({ hook_event_name: 'Stop' })).reason, /Confirm its check/);
+  board.confirm(f.boardDir, 'doc', { what: 'read', evidence: 'a.md', by: 'owner' });
+  assert.equal(run({ hook_event_name: 'Stop' }), '');
+});
+
+test('a record without a usable time is not counted', (t) => {
+  const f = fixture(t);
+  board.addCard(f.boardDir, { id: 'doc', title: 'Doc', owner: 'worker', write_set: ['a.md'], check: 'x' });
+  fs.writeFileSync(path.join(f.boardDir, 'witness', 'doc.jsonl'), '{"kind":"confirm"}\n');
+  assert.deepEqual(board.countCompleted(f.boardDir), []);
+});
