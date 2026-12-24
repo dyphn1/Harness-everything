@@ -29,7 +29,7 @@ The gates inform the owner; they do not switch a model on or off. A monthly cycl
 
 ## Known limits
 
-- **Fix in V1:** No prediction of the next step. V1 will predict the next step and a fitting skill, and record whether the suggestion was taken. Choosing a model, a cost and when to stop is V2 work.
+- **Moved to V2:** No prediction of the next step. In local records, the most frequent follow-up was right in 42.8% of turns, and repeating the last step in 42.1%, so the data does not carry a prediction yet. V1 takes the next step and the skill from the [work board](../state-loop/README.md#a-fitting-skill-and-the-next-step) instead.
 - **Moved to V2:** Training curves follow classifier scores, not errors, time and cost of real tasks.
 - **Moved to V2:** The list of options for each stage is kept in several places.
 

@@ -28,7 +28,7 @@ The last open questions were answered on 2026-12-24. The numbers stay, because o
 | # | Question | Answer | Details |
 |---|---|---|---|
 | 1 | What evidence shows that one action met several obligations? | Evidence is needed only where a result goes to another agent or a person. One piece may support several obligations. | [routing-workflow](../routing-workflow/README.md) |
-| 2 | What should V1 predict? | The next step and a fitting skill, with a record of whether it was taken. Model, cost and when to stop belong to V2. | [predictor](../predictor/README.md#known-limits) |
+| 2 | What should V1 predict? | Nothing by a model. The next step and a fitting skill come from the work board, with a record of what followed. Model, cost and when to stop belong to V2. | [state-loop](../state-loop/README.md#a-fitting-skill-and-the-next-step) |
 | 3 | Where does lasting memory belong? | In `experience-review`, for good decisions as well as failures. V1 has the rule; V2 automates it. | [error-learning](../error-learning/README.md) |
 | 4 | Which usage tools stay? | Token-monitor for tokens and cost, the local records of Harness for skills. The AgentsView plan stops. | [observability](../observability/README.md#known-limits) |
 | 5 | What counts as one completed phase? | A target confirmed by a check that can be repeated. The work board records it. | [state-loop](../state-loop/README.md#what-counts-as-one-completed-phase) |

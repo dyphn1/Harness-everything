@@ -17,7 +17,7 @@ const cwd = process.cwd();
 const env = process.env;
 
 function usage() {
-  process.stderr.write('usage: harness sense [--json] | doctor | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|confirm|done|count ...\n');
+  process.stderr.write('usage: harness sense [--json] | doctor | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|next|confirm|done|count ...\n');
 }
 
 function dieUsage() {
@@ -375,11 +375,19 @@ function cmdBoard() {
     process.exit(['done', 'confirmed'].includes(derived.status) ? 0 : 1);
   }
 
-  if (sub === 'confirm' || sub === 'count') {
+  if (sub === 'confirm' || sub === 'count' || sub === 'next') {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
       process.stderr.write('Harness: no board found\n');
       process.exit(1);
+    }
+    if (sub === 'next') {
+      const current = board.resolveItem(boardDir, cwd, env);
+      const ready = board.readyCards(boardDir, cwd);
+      const { line } = board.nextStep(boardDir, current, { cwd, env });
+      if (argv.includes('--json')) process.stdout.write(JSON.stringify({ current, next: line, ready: ready.map(({ id, title, skill }) => ({ id, title, skill: skill || null })) }, null, 2) + '\n');
+      else process.stdout.write(`${line}\n${ready.map((c) => `- ${c.id}: ${c.title}${c.skill ? ` (${c.skill.id})` : ''}\n`).join('')}`);
+      return;
     }
     if (sub === 'count') {
       const rows = board.countCompleted(boardDir);
@@ -395,7 +403,7 @@ function cmdBoard() {
       process.stderr.write(`Harness: ${error.message}\n`);
       process.exit(1);
     }
-    process.stdout.write(`${id}: confirmed\n`);
+    process.stdout.write(`${id}: confirmed\n${board.nextStep(boardDir, id, { cwd, env }).line}\n`);
     return;
   }
 
@@ -431,7 +439,7 @@ function cmdVerify() {
     const fp = sense({ cwd, env });
     record(cwd, { session, kind: 'run', cmd: card.accept, exitCode, treeHash: currentHash });
     observe(cwd, { session, host: fp.host, fp, item: itemId, witness_pass: exitCode === 0, final_tree_hash: currentHash });
-    process.stderr.write(`harness: item ${itemId} witness (${exitCode === 0 ? 'pass' : 'fail'})\n`);
+    process.stderr.write(`harness: item ${itemId} witness (${exitCode === 0 ? 'pass' : 'fail'})\n${board.nextStep(boardDir, itemId, { cwd, env }).line}\n`);
     process.exit(exitCode);
   }
 

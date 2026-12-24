@@ -133,3 +133,91 @@ test('a record without a usable time is not counted', (t) => {
   fs.writeFileSync(path.join(f.boardDir, 'witness', 'doc.jsonl'), '{"kind":"confirm"}\n');
   assert.deepEqual(board.countCompleted(f.boardDir), []);
 });
+
+function nextFixture(t) {
+  const f = fixture(t);
+  const cli = path.resolve(__dirname, '../../bin/cli.js');
+  const env = { ...process.env, HARNESS_HOME: path.join(f.root, 'next-home'), HARNESS_BOARD: path.join(f.root, 'next-board') };
+  delete env.HARNESS_ITEM;
+  const board2 = (args, { input, item, cwd = f.repo } = {}) => {
+    const r = spawnSync(process.execPath, [cli, ...args], { cwd, env: item ? { ...env, HARNESS_ITEM: item } : env, input, encoding: 'utf8' });
+    return { status: r.status, text: `${r.stdout}${r.stderr}` };
+  };
+  const add = (card) => { const r = board2(['board', 'add', card.id, '--json', '-'], { input: JSON.stringify({ title: `Title ${card.id}`, owner: 'w', write_set: ['a.js'], accept: 'node pass.js', ...card }) }); assert.equal(r.status, 0, r.text); };
+  const start = (item, source = 'startup', host = 'claude-code', extra = {}) => {
+    const r = spawnSync(process.execPath, [path.resolve(__dirname, `../hooks/${host}.js`)], { cwd: f.repo, env: item ? { ...env, HARNESS_ITEM: item } : env, input: JSON.stringify({ hook_event_name: 'SessionStart', source, session_id: 'real', cwd: f.repo, ...extra }), encoding: 'utf8' });
+    return JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
+  };
+  const log = () => { const file = path.join(env.HARNESS_BOARD, 'next.jsonl'); return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []; };
+  const result = (code) => fs.writeFileSync(path.join(f.repo, 'pass.js'), `process.exit(${code});\n`);
+  assert.equal(board2(['board', 'init']).status, 0);
+  result(0);
+  return { ...f, run: board2, add, start, log, result };
+}
+const tdd = { id: 'harness-everything:tdd', first: 'write a failing test' };
+
+test('the next line follows the state of the current card', (t) => {
+  const f = nextFixture(t);
+  f.add({ id: 'one', skill: tdd });
+  f.add({ id: 'two', depends_on: ['one'], skill: { id: 'code-review', first: 'read the diff' } });
+  const next = (item) => f.run(['board', 'next'], { item }).text.split('\n')[0];
+  assert.equal(next('one'), 'Next: Card one. Load the `harness-everything:tdd` skill, then write a failing test.');
+  assert.equal(next('two'), 'Next: Card two. Do not start yet. It waits for one.');
+  assert.match(next('typo'), /^Next: HARNESS_ITEM names typo, which is not on this board/, 'never another card');
+  f.result(1); assert.equal(f.run(['verify', '--item', 'one']).status, 1);
+  assert.match(next('one'), /^Next: Card one\. Fix what its check reports/);
+  assert.match(next(), /^Next: Card one\. Fix what its check reports/, 'also when it is offered as the next card');
+  f.result(0);
+  assert.match(f.run(['verify', '--item', 'one']).text, /Next: Card two\. Load the `code-review` skill, then read the diff\./, 'the coordinator sees the next card on closing');
+  assert.match(f.run(['verify', '--item', 'one'], { item: 'one' }).text, /Next: Nothing\. Card one is closed\.\n$/, 'a worker is not sent on');
+  fs.writeFileSync(path.join(f.repo, 'a.js'), 'later');
+  assert.match(next('one'), /^Next: Card one\. Files changed since it passed/);
+  assert.match(next(), /^Next: Card two\./, 'a stale card neither returns nor blocks the next one');
+});
+
+test('ready cards: most awaited first, then by id, without those of another worktree', (t) => {
+  const f = nextFixture(t);
+  const other = path.join(f.root, 'other');
+  assert.equal(spawnSync('git', ['worktree', 'add', '-q', other], { cwd: f.repo }).status, 0);
+  f.add({ id: 'a-late' }); f.add({ id: 'm-awaited' }); f.add({ id: 'z-waits', depends_on: ['m-awaited'] });
+  f.add({ id: 'a' }); f.add({ id: 'a-b' });
+  f.add({ id: 'taken', worktree: other }); f.add({ id: 'gone', worktree: path.join(f.root, 'removed') });
+  const ready = JSON.parse(f.run(['board', 'next', '--json']).text).ready.map((c) => c.id);
+  assert.deepEqual(ready, ['m-awaited', 'a', 'a-b', 'a-late', 'gone']);
+  // A card that passed and then failed again is offered again.
+  f.run(['verify', '--item', 'm-awaited']); f.result(1); f.run(['verify', '--item', 'm-awaited']);
+  assert.deepEqual(JSON.parse(f.run(['board', 'next', '--json']).text).ready[0].id, 'm-awaited');
+});
+
+test('a session start ends with the line and records only what it recommended', (t) => {
+  const f = nextFixture(t);
+  f.add({ id: 'one', skill: tdd }); f.add({ id: 'two', depends_on: ['one'], skill: tdd });
+  assert.match(f.start('one'), /Next: Card one\. Load the `harness-everything:tdd` skill, then write a failing test\.$/);
+  f.start('two', 'compact', 'codex', { model: 'some-model' });
+  const { version } = require('../../package.json');
+  assert.deepEqual(f.log().map(({ ts, ...row }) => row), [
+    { host: 'claude-code', session: 'real', source: 'startup', model: null, harness: version, card: 'one', status: 'open', skill: 'harness-everything:tdd', ready: 1 },
+    { host: 'codex', session: 'real', source: 'compact', model: 'some-model', harness: version, card: 'two', status: 'blocked', skill: null, ready: 1 },
+  ]);
+  assert.doesNotMatch(f.start(), /Next:/, 'silent without a current card');
+  f.run(['board', 'next']); f.run(['verify', '--item', 'one']);
+  assert.equal(f.log().length, 2, 'the command line has no session id, so it records nothing');
+  // A closed card whose line names the next one: the record holds the skill that was shown.
+  f.add({ id: 'mine', worktree: '.' }); f.run(['verify', '--item', 'mine']);
+  assert.match(f.start(), /Next: Card two\. Load the `harness-everything:tdd` skill/);
+  assert.equal(f.log().at(-1).card, 'mine'); assert.equal(f.log().at(-1).skill, 'harness-everything:tdd');
+});
+
+test('a long card keeps the next line, and a bad skill is refused', (t) => {
+  const f = nextFixture(t);
+  f.add({ id: 'long', skill: { id: 'tdd', first: 'x'.repeat(160) }, notes: Array.from({ length: 12 }, () => 'n'.repeat(200)) });
+  const text = f.start('long');
+  assert.match(text, /x{160}\.$/);
+  const board2 = path.join(f.root, 'next-board');
+  board.addCard(board2, { id: 'cjk', title: '題'.repeat(60), owner: 'w', write_set: ['a.md'], check: '查'.repeat(216), skill: { id: 'harness-everything:code-review', first: '做'.repeat(145) } });
+  const view = board.view(board2, 'cjk', { cwd: f.repo, env: {} });
+  assert.ok([...view].reduce((n, ch) => n + (ch.codePointAt(0) <= 0x7f ? 0.25 : 0.7), 0) <= 500, 'within the limit of a card');
+  for (const skill of [{ id: 'tdd' }, { id: 'a b', first: 'x' }, { id: 'tdd', first: 'x'.repeat(161) }, { first: 'x' }, { id: null, first: 'x' }, 'tdd', null]) {
+    assert.match(f.run(['board', 'add', 'bad', '--json', '-'], { input: JSON.stringify({ id: 'bad', title: 't', owner: 'w', write_set: ['a.js'], accept: 'true', skill }) }).text, /skill needs an id/);
+  }
+});

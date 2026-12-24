@@ -154,7 +154,7 @@ Commands:
                        verify -- <command>  Run one command and record its result
                        verify --item <id>   Run a card's accept command and record it
   board              Work board for this repository, kept in ~/.harness, not in the repo
-                     Usage: harness board <init|add|show|view|done>
+                     Usage: harness board <init|add|show|view|next|confirm|done|count>
                        init [--overview "<text>"] [--force]
                        add <id> --json <file|->   show [--json]   view <id>   done <id>
   sense              Print the environment and the lessons that apply here [--json]
