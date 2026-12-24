@@ -17,7 +17,7 @@ const stageSpec = require('../skills/workflow/harness-everything/scripts/stage-v
 
 function releaseRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-provider-admission-'));
-  for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin', 'evals']) {
+  for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'v2/lib', 'v2/hooks', 'contract-integrity', '.claude-plugin', 'evals']) {
     fs.cpSync(path.join(repoRoot, name), path.join(root, name), { recursive: true });
   }
   for (const name of ['scripts/harness-install.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {
