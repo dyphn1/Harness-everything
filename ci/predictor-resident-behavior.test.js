@@ -37,6 +37,9 @@ function pidAlive(pid) {
   try { process.kill(pid, 0); return true; }
   catch (err) { return err.code === 'EPERM'; }
 }
+// cleanup() runs in `finally`, where a throw would replace the failure of the test itself (#725).
+// It records what went wrong, and the last test of this file reports it.
+const cleanupProblems = [];
 function cleanup(f) {
   const { state } = resident.stateFiles(f.manifest, f.manifestPath);
   const server = resident.readState(state);
@@ -44,11 +47,9 @@ function cleanup(f) {
   const deadline = Date.now() + 7500;
   while ((fs.existsSync(state) || (process.platform === 'win32' && server && pidAlive(server.pid)))
       && Date.now() < deadline) sleep(25);
-  assert.equal(fs.existsSync(state), false, 'resident state must disappear before fixture removal');
-  if (process.platform === 'win32' && server) {
-    assert.equal(pidAlive(server.pid), false, `detached resident PID ${server.pid} survived shutdown`);
-  }
-  fs.rmSync(f.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+  if (fs.existsSync(state)) cleanupProblems.push(`resident state must disappear before fixture removal: ${f.dir}`);
+  if (process.platform === 'win32' && server && pidAlive(server.pid)) cleanupProblems.push(`detached resident PID ${server.pid} survived shutdown`);
+  try { fs.rmSync(f.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }); } catch (error) { cleanupProblems.push(error.message); }
 }
 // Windows Node 23 (nodejs/node#56645) and Node 24 before the fix in
 // 24.20.0 (nodejs/node#61999) can abort during libuv/process shutdown.
@@ -485,4 +486,8 @@ test('S1-RS15 repeated teardown waits for resident PID and removes every fixture
       assert.equal(pidAlive(pid), false, `resident PID ${pid} leaked in teardown ${round}`);
     }
   }
+});
+
+test('every resident was stopped and every fixture removed', () => {
+  assert.deepEqual(cleanupProblems, []);
 });

@@ -71,7 +71,7 @@ test('F4a: core.handle pre-action Write into new nested dir under symlinked repo
   );
   fs.mkdirSync(path.join(repo, 'v2', 'test'), { recursive: true });
   const aliasRepo = path.join(home, 'alias-repo');
-  fs.symlinkSync(repo, aliasRepo, 'dir');
+  fs.symlinkSync(repo, aliasRepo, process.platform === 'win32' ? 'junction' : 'dir'); // a junction needs no extra rights
 
   const env = process.env.HARNESS_HOME;
   process.env.HARNESS_HOME = path.join(home, 'harness');
