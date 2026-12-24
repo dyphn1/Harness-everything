@@ -43,12 +43,12 @@ try {
   commit('chore: init', '.seed');
   fs.writeFileSync(path.join(root, '.releaserc.json'), RELEASERC);
 
-  // A non-releasing type on a behaviour file is named with commit, file and passing types.
+  // A behaviour change without a releasing commit is named with its file and the passing types.
   let base = head();
-  const sha = commit('docs(demo): change what the skill says', SKILL);
+  commit('docs(demo): change what the skill says', SKILL);
   let result = check(base);
   assert.equal(result.status, 1, result.stderr);
-  for (const text of [sha.slice(0, 8), SKILL, 'feat, fix, perf, refactor, build, revert']) assert.ok(result.stderr.includes(text), result.stderr);
+  for (const text of [SKILL, 'feat, fix, perf, refactor, build, revert']) assert.ok(result.stderr.includes(text), result.stderr);
 
   for (const file of ['skills/dev/demo/references/a.md', 'skills/dev/demo/scripts/a.js', 'hooks/scripts/a.js', 'hooks/hooks.json']) {
     result = run('chore: change behaviour', file);
@@ -78,9 +78,6 @@ try {
     assert.equal(result.status, 0, `${file}\n${result.stderr}`);
   }
 
-  // Release commits and merges are skipped.
-  result = run('chore(release): 1.0.0 [skip ci]', SKILL);
-  assert.equal(result.status, 0, result.stderr);
   base = head();
   git('checkout', '-q', '-b', 'side');
   commit('fix: side', SKILL);
@@ -89,6 +86,23 @@ try {
   git('merge', '-q', '--no-ff', '-m', 'Merge side', 'side');
   result = check(base);
   assert.equal(result.status, 0, result.stderr);
+
+  // A change made while merging counts, and one that is taken back does not.
+  base = head();
+  git('checkout', '-q', '-b', 'side2');
+  commit('docs: side', 'docs/c.md');
+  git('checkout', '-q', '-');
+  commit('docs: main', 'docs/d.md');
+  git('merge', '-q', '--no-ff', '--no-commit', 'side2');
+  fs.writeFileSync(path.join(root, SKILL), 'changed in the merge\n');
+  git('commit', '-q', '-a', '-m', 'Merge side2');
+  assert.equal(check(base).status, 1);
+  base = head();
+  const before = fs.readFileSync(path.join(root, SKILL), 'utf8');
+  commit('docs: try', SKILL);
+  fs.writeFileSync(path.join(root, SKILL), before);
+  git('commit', '-q', '-a', '-m', 'docs: undo');
+  assert.equal(check(base).status, 0);
 
   // Only the range is checked, and an unreadable range never passes.
   assert.equal(check(head()).status, 0);

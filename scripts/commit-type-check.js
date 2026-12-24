@@ -21,27 +21,17 @@ const analyzer = plugins.find(entry => entry[0] === '@semantic-release/commit-an
 const types = analyzer.releaseRules.filter(rule => rule.type && rule.release).map(rule => rule.type);
 const breaking = new RegExp(`^[\\s|*]*(?:${analyzer.parserOpts.noteKeywords.join('|')})[:\\s]`, 'im');
 
-let releases = false;
-const found = [];
-for (const sha of git('rev-list', '--no-merges', `${base}..${head}`).split('\n').filter(Boolean)) {
+const files = git('diff', '--name-only', '-z', '--no-renames', `${base}...${head}`).split('\0').filter(file => BEHAVIOUR.test(file));
+const releases = git('rev-list', '--no-merges', `${base}..${head}`).split('\n').filter(Boolean).some(sha => {
   const message = git('show', '-s', '--format=%B', sha);
-  const subject = message.split('\n', 1)[0];
-  const [, type, bang] = /^(\w+)(?:\(.*\))?(!?): /.exec(subject) || [];
-  if (subject.startsWith('chore(release)')) continue;
+  const [, type, bang] = /^(\w+)(?:\(.*\))?(!?): /.exec(message) || [];
   // Assumed from the analyzer's default rules: git's own "Revert ..." message releases a patch.
-  if (types.includes(type) || bang || breaking.test(message) || /^Revert\b[\s\S]*This reverts commit \w+\./i.test(message)) {
-    releases = true;
-    break;
-  }
-  const files = git('diff-tree', '--no-commit-id', '--name-only', '-r', '-z', '--no-renames', '--root', sha)
-    .split('\0').filter(file => BEHAVIOUR.test(file));
-  if (!files.length) continue;
-  found.push(`${sha.slice(0, 8)} "${subject}" changes behaviour:`, ...files.map(file => `  ${file}`));
-}
+  return types.includes(type) || bang || breaking.test(message) || /^Revert\b[\s\S]*This reverts commit \w+\./i.test(message);
+});
 
-if (found.length && !releases) {
-  console.error(found.join('\n'));
-  console.error(`Nothing here triggers a release, so users would not get the change. Add a commit with a type that releases (${types.join(', ')}); an empty one that describes the change is fine.`);
+if (files.length && !releases) {
+  console.error(`These files change how a skill or a hook behaves:\n${files.map(file => `  ${file}`).join('\n')}`);
+  console.error(`No commit here triggers a release, so users would not get the change. Add a commit with a type that releases (${types.join(', ')}); an empty one that describes the change is fine.`);
   process.exit(1);
 }
 console.log('commit-type-check: PASS');
