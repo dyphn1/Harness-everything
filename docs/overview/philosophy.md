@@ -1,8 +1,8 @@
 # Harness Philosophy
 
-Harness is built on a simple observation: **strong AI coding models reason well, but can still self-authorize away process obligations when they believe the task is already clear.**
+Harness starts from the cognition gap: **a model fails when its picture differs from reality, and its own checks share that picture.** The [overview](README.md) states the goal, and [sources](sources.md#the-gap-between-a-person-and-an-agent) names the terms.
 
-Harness therefore separates reasoning freedom from workflow reliability. It does not prescribe the model's chain of thought or force one giant pipeline. Instead, it establishes the smallest applicable lifecycle contract and lets the model choose how to satisfy it.
+One case is a strong model that believes a task is already clear and drops a process obligation. Harness therefore separates reasoning freedom from workflow reliability. It does not prescribe the model's chain of thought or force one giant pipeline. Instead, it establishes the smallest applicable lifecycle contract and lets the model choose how to satisfy it.
 
 The mechanism/enforcement boundary remains platform-specific; see [Platform Capability Matrix](../hosts/platform-capabilities.md). A semantic contract can be mandatory even when an instruction-only host cannot mechanically block every violation, so contract strength and host enforcement evidence must be reported separately.
 
@@ -18,7 +18,7 @@ This principle can be summarized as:
 
 > **contract-first lifecycle; flexible reasoning/implementation inside it; evidence-backed escape only where the workflow does not cover the task.**
 
-The goal is not to make the model less capable. It is to prevent capability/confidence from silently deleting engineering obligations such as verification, bounded re-planning, stage checks, documentation checks, or safety gates when those obligations are applicable.
+The principle serves the goal above and does not make the model less capable. It keeps the picture complete when the model feels sure: confidence must not silently delete engineering obligations such as verification, bounded re-planning, stage checks, documentation checks, or safety gates when those obligations are applicable.
 
 ## Contract Strength: MUST / SHOULD / MAY
 

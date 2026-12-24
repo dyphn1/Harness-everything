@@ -59,7 +59,6 @@ V2 improves on V1 by rebuilding it: it keeps what V1 proved and removes the prob
 
 ## Known limits
 
-- **Fix in V1:** The root [README.md](../../README.md) and [philosophy.md](philosophy.md) still start from behavior control. They do not name the cognition gap.
 - **Fix in V1:** Of the four paths that [complete V1](#when-v1-is-complete), startup knowledge was seen in one live test session. The other three have not run on real work.
 
 ## Open work

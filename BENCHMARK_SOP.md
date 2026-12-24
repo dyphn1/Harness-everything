@@ -1,5 +1,7 @@
 # Harness Skills Benchmark SOP
 
+The main evidence for Harness is real work compared [month by month](docs/evaluation/monthly-comparison.md). Paired runs support it: a monthly comparison cannot say why something changed, and these can test a cause. See [evaluation](docs/evaluation/README.md).
+
 This guide helps you objectively test the performance difference between an AI Agent **with the Harness framework** and **without the Harness framework (Vanilla)**. You can switch between different underlying models (e.g., Haiku, Sonnet, Opus) to test whether the framework truly prevents "over-engineering" and breaks through the "reasoning ceiling".
 
 **What this SOP does NOT test:** it compares emergent behavior (did the agent avoid the loop, did it stay in scope), not whether an underlying hook/plugin mechanism actually loaded, fired, or blocked anything. A well-behaved model can pass every scenario below even if a mechanism silently no-ops — that is why behavior evidence and mechanism/live-host evidence are tracked separately in [VERIFICATION.md](VERIFICATION.md).
