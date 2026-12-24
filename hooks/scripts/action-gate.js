@@ -67,11 +67,19 @@ function exactPayloadText(payload) {
   return JSON.stringify(stableValue(input));
 }
 
+// The model writes the tool input. What it says about its own action may tighten the gate, never loosen it.
+function declaredByModel(input) {
+  const claim = input && (input.action_descriptor || input.actionDescriptor);
+  if (!claim || typeof claim !== 'object' || Array.isArray(claim)) return null;
+  const { toolFamily, action, ...rest } = claim;
+  return STRUCTURED_GATED_ACTIONS.has(String(action || '').toLowerCase()) ? { ...rest, action } : null;
+}
+
 function explicitActionDescriptor(payload) {
   const input = toolInputOf(payload);
   const candidates = [
     payload && (payload.action_descriptor || payload.actionDescriptor),
-    input && (input.action_descriptor || input.actionDescriptor),
+    declaredByModel(input),
     payload && payload.harness && (payload.harness.action_descriptor || payload.harness.actionDescriptor),
   ];
   return candidates.find(value => value && typeof value === 'object' && !Array.isArray(value)) || null;

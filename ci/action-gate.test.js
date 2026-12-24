@@ -176,6 +176,21 @@ try {
   const inferredMutationDecision = actionGate.evaluatePreToolUse(inferredMutation, { host: 'claude', sessionDir, ruleTable: table });
   check(inferredMutationDecision.kind === 'defer' && inferredMutationDecision.rule.id === 'structured-mutate', 'obvious structured mutation is classified from tool identity');
 
+  // The model writes the tool input: what it says about itself may tighten the gate, never loosen it.
+  for (const name of ['delete_record', 'publish_package', 'deploy_service', 'send_message', 'update_page', 'run_query']) {
+    const decide = (input) => actionGate.structuredRule({ tool_name: `mcp__x__${name}`, tool_input: { id: 1, ...input } }, { host: 'claude' });
+    const plain = decide({});
+    for (const claim of [{ action: 'read' }, { action: 'unknown' }, { toolFamily: 'shell' }, { toolFamily: 'shell', action: 'read' }]) {
+      for (const key of ['action_descriptor', 'actionDescriptor']) {
+        const claimed = decide({ [key]: claim });
+        check(claimed.descriptor.classification === plain.descriptor.classification && Boolean(claimed.rule) === Boolean(plain.rule),
+          `${name} is judged the same with ${key} ${JSON.stringify(claim)} in its own input`);
+      }
+    }
+  }
+  check(actionGate.normalizeActionDescriptor({ tool_name: 'mcp__x__run_query', tool_input: { action_descriptor: { action: 'delete' } } }).classification === 'gated',
+    'a tool input may still declare a stricter action');
+
   const localDelete = {
     ...mcpDelete,
     tool_name: 'local_delete_record',
