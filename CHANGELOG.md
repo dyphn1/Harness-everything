@@ -801,6 +801,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **docs:** the front pages open with the cognition gap, and name the monthly comparison of real work as the main evidence, with paired runs as support.
 * **board:** a card can name one skill with a first action, and one `Next:` line from fixed rules shows it at a session start, when a card closes and in `harness board next`
 * **hooks:** the Claude Code and Codex hooks deliver the current board card and the lessons stored for the machine and the repository; `harness doctor` warns when stored lessons have no reader ([#732](https://github.com/dyphn1/Harness-everything/issues/732))
 * **board:** a card can close with a written confirmation when no command can test it (`harness board confirm`), and `harness board count` counts completed phases by month with the two kinds apart

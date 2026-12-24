@@ -1,6 +1,6 @@
 # Harness Everything
 
-**Minimal rails, maximum freedom.**
+**Close the cognition gap between you and your agent.**
 
 [![CI](https://github.com/dyphn1/Harness-everything/actions/workflows/ci.yml/badge.svg)](https://github.com/dyphn1/Harness-everything/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/harness-everything)](https://www.npmjs.com/package/harness-everything)
@@ -12,9 +12,11 @@
 
 ## What is Harness?
 
+A model fails when its picture differs from reality, and its own checks share that picture. It does not know you, your project or the machine it works on, and your own limits can hold it back too. Harness exists to close that [cognition gap](docs/overview/README.md) ([terms and sources](docs/overview/sources.md#the-gap-between-a-person-and-an-agent)).
+
 **Harness Everything** is an **AI Agent Harness** — a lightweight, local **Behavior and Orchestration Runtime** (npm package: `harness-everything`, CLI: `harness`) that wraps around AI coding agent sessions. It provides lifecycle hooks, invariant-first routing, scope boundaries, and objective verification contracts to keep agents out of blind retry loops and context bloat without forcing a rigid workflow.
 
-Harness follows a **minimal rails, maximum freedom** design: semantic workflow obligations (`MUST` / `SHOULD` / `MAY`) are explicit, while runtime observation stays lightweight and mostly fail-open. The former Rule-of-3 counter, forced reflection, and OpenCode hard-lock path were retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394) in favor of agent-initiated approach-reassess and explicit permission boundaries.
+To serve that goal, Harness follows a **minimal rails, maximum freedom** design: semantic workflow obligations (`MUST` / `SHOULD` / `MAY`) are explicit, while runtime observation stays lightweight and mostly fail-open. The former Rule-of-3 counter, forced reflection, and OpenCode hard-lock path were retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394) in favor of agent-initiated approach-reassess and explicit permission boundaries.
 
 > **Product identity vs. "Skills-only":** Harness Everything is a full behavior and orchestration runtime combining skills, hooks, plugins, and routing. The term **"Skills-only"** refers strictly to the public OpenAI submission artifact built from `plugins/harness-everything/skills/`, which excludes local `.codex-plugin` lifecycle hooks.
 
@@ -118,6 +120,8 @@ One host can expose multiple Harness surfaces (advisory rules/skills vs. native 
 ---
 
 ## Evidence & Benchmarks
+
+The main question is whether Harness helps with real work from one month to the next ([monthly comparison](docs/evaluation/monthly-comparison.md); not yet made). Paired runs support it when a claim is about a cause ([evaluation](docs/evaluation/README.md)).
 
 Harness separates claims into four distinct evidence layers ([VERIFICATION.md](VERIFICATION.md)):
 
