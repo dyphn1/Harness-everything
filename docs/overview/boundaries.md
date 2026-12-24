@@ -30,7 +30,7 @@
 5. **Counting phases:** what counts as [one completed phase](../state-loop/README.md#what-counts-as-one-completed-phase) is settled. The work board (question 9) can record a check that is a command. What records a check of a document or a behavior that is not one? Status blocks cannot, because of [#672](https://github.com/dyphn1/Harness-everything/issues/672).
 6. **Documents:** what stops them from scattering again?
 7. **Tests and releases:** what are the final test groups, and how is a change in behavior detected?
-8. **V1 completion:** is V1 complete when every known limit is closed or moved to V2?
+8. **V1 completion:** the [four paths](README.md#when-v1-is-complete) are settled. Which label does each other known limit get: fix in V1, accept, or move to V2?
 9. **Work board:** how does it move from `v2/` into V1?
 10. **Attention:** which published source supports the claim about the start and end of a context?
 
