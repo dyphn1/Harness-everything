@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.25.2](https://github.com/dyphn1/Harness-everything/compare/v1.25.1...v1.25.2) (2026-12-24)
+
+### Bug Fixes
+
+* **board:** accept only plain settings and results no host calls failed ([9d817a0](https://github.com/dyphn1/Harness-everything/commit/9d817a0679b3020adb8678be98754b1ad1ed0ecf))
+* **board:** close a card when the session itself runs its check ([c6c8e34](https://github.com/dyphn1/Harness-everything/commit/c6c8e349f3cc2baf9e31f4b26b12adb5f8f2ddad))
+* **board:** compare the accept command word for word ([7442945](https://github.com/dyphn1/Harness-everything/commit/74429451065886bf8cde0f9ae1eeae4381a2c863))
+* **board:** count only a run that equals harness verify ([910314e](https://github.com/dyphn1/Harness-everything/commit/910314ee5f9c37a2c5fd961f645f903d4ec5cf0f))
+* **board:** show a renamed skill by its current name ([71dfda3](https://github.com/dyphn1/Harness-everything/commit/71dfda39fe8b88bd62d08caff4e1ab648861383f))
+* **hooks:** a tool input can no longer call its own action harmless ([48a028c](https://github.com/dyphn1/Harness-everything/commit/48a028c6f580ee265a46d6f6823f64da62ba3d40))
+* **hooks:** keep the trusted action when the model claims another ([f269a76](https://github.com/dyphn1/Harness-everything/commit/f269a76a9e82b0b8f4eb52745a88e57db724bb45))
+* **router:** a topic word no longer makes a request large ([57d5fac](https://github.com/dyphn1/Harness-everything/commit/57d5fac190b0464c3ed371569f300946293251c3)), closes [#673](https://github.com/dyphn1/Harness-everything/issues/673)
+* **router:** say when to leave out the status block ([0565c61](https://github.com/dyphn1/Harness-everything/commit/0565c61e5337cc306f52f31a02d38de10546d1f5))
+* **router:** treat tickets and an architecture report as topics ([c004293](https://github.com/dyphn1/Harness-everything/commit/c00429326db43e4f5da6e5f76140a2635ecdb91d))
+
 ## [1.25.1](https://github.com/dyphn1/Harness-everything/compare/v1.25.0...v1.25.1) (2026-12-24)
 
 ### Bug Fixes
