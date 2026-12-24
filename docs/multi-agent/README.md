@@ -23,7 +23,7 @@ A good card gives five things: **limits, the finish line, references, where to l
 
 ## Known limits
 
-- Cards often lack the whole picture. The work board that would supply it exists only under `v2/`.
+- Cards often lack the whole picture. The work board that would supply it can be used through `harness board`, but the shipped hooks do not deliver the current card yet.
 - Unfinished work of a stopped worker is not backed up.
 - Nothing decides when to move a failing task to a stronger worker.
 

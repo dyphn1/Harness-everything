@@ -24,11 +24,34 @@ A skills-only installation has no session-start hook, so it shows no hand-off. A
 
 **Status is not the turn label.** Status is for the reader. The hidden label at the end of a message is a machine-readable record for training; see [routing.md](../routing-workflow/routing.md#turn-label-line).
 
+## What counts as one completed phase
+
+A phase is one piece of a split task that has its own target. It is complete when an explicit check at the end of the phase confirms that target. The target can be an **output**, a **document** or a **behavior**, and the check must give the same answer when it is repeated. A small task that was never split is one phase if it has such a target.
+
+What matters is the purpose of an action, not the tool. Running a command or another tool is a step inside a phase. A check or a query that confirms the target closes the phase.
+
+| Target | Closes the phase | Only a step |
+| --- | --- | --- |
+| Output: a bug fix | The regression test failed before the fix and passes now | Editing the file, installing packages |
+| Output: a release | A query shows the new version is published with its files | Starting the release command |
+| Document: a decision page | It is read against the agreed decision, every condition is there, and its links resolve | Saving or formatting the file |
+| Document: an investigation | The answer is confirmed by a query that someone else can repeat | Searching and opening files along the way |
+| Behavior: a hook reminds the agent | A real session shows the reminder at the right moment | Changing the hook settings |
+| Behavior: a sign-in page | The sign-in is carried out in a browser and ends on the expected page | Starting the server, opening the page |
+
+| Case | How it counts |
+| --- | --- |
+| The plan changes midway | Phases already confirmed stay counted, dropped ones do not count, new ones count on their own |
+| A partial result | Not a completed phase, but its cost still counts |
+| A confirmed phase breaks and is redone | Still one phase; the extra cost is added to it |
+
+Phases differ in size, and splitting work finer raises the count. Read the count together with total cost and finished tasks.
+
 ## Known limits
 
 - Status is also written on a change of direction and during long runs, so counting Status blocks does not count phases.
 - On Codex the block appears on almost every reply.
-- Nothing defines one completed phase yet; see the [open questions](../overview/boundaries.md#open-questions).
+- Nothing records completed phases yet; see the [open questions](../overview/boundaries.md#open-questions).
 
 What was tried before is in [history.md](history.md).
 

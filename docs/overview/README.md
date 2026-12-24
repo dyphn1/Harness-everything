@@ -31,6 +31,21 @@ flowchart TD
 
 Dotted arrows are partial or missing in V1: general sessions do not receive the ledger at the start, nothing counts completed phases, and the predictor does not suggest a next step, a skill or a cost.
 
+## When V1 is complete
+
+V1 takes no new features beyond the four paths below. The rest of the work is finishing what exists. V1 is complete when each path has run on real work:
+
+| Path | Complete when |
+| --- | --- |
+| Work board | It is available in V1 and records [completed phases](../state-loop/README.md#what-counts-as-one-completed-phase) |
+| Startup knowledge | A general session receives the lessons that apply to it when it starts, including those stored for the machine ([#732](https://github.com/dyphn1/Harness-everything/issues/732)) |
+| Monthly comparison | One comparison has been made from real data, with the cost of a completed phase |
+| Next step | The smallest useful version suggests a next step and records whether it was taken |
+
+Every other known limit gets one label: fix in V1, accept, or move to V2. The label is required; closing the limit is not.
+
+V2 improves on V1 by rebuilding it: it keeps what V1 proved and removes the problems V1 collected.
+
 ## Documents
 
 | Document | Read it for |
@@ -44,7 +59,7 @@ Dotted arrows are partial or missing in V1: general sessions do not receive the 
 ## Known limits
 
 - The root [README.md](../../README.md) and [philosophy.md](philosophy.md) still start from behavior control. They do not name the cognition gap.
-- V1 has no agreed definition of done.
+- None of the four paths that [complete V1](#when-v1-is-complete) has run on real work yet, and the other known limits have no label.
 
 ## Open work
 

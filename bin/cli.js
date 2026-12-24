@@ -37,10 +37,15 @@ switch (command) {
     runNext(args.slice(1));
     break;
   case 'verify':
-    runVerify();
+    // Bare `verify` is the project gate; these two forms record a witness (DIST-008).
+    if (recordsWitness(args)) runCore(args);
+    else runVerify();
     break;
   case 'doctor':
-    runDoctor();
+  case 'sense':
+  case 'exp':
+  case 'board':
+    runCore(args);
     break;
   case 'verify-install':
     runInstallVerification(args.slice(1));
@@ -146,6 +151,15 @@ Commands:
                      nearest package.json). Exits non-zero if checks fail. This is
                      the explicit stand-in for a hard stop gate on platforms where
                      no equivalent hook is active - call it before declaring a task complete.
+                       verify -- <command>  Run one command and record its result
+                       verify --item <id>   Run a card's accept command and record it
+  board              Work board for this repository, kept in ~/.harness, not in the repo
+                     Usage: harness board <init|add|show|view|done>
+                       init [--overview "<text>"] [--force]
+                       add <id> --json <file|->   show [--json]   view <id>   done <id>
+  sense              Print the environment and the lessons that apply here [--json]
+  exp                Review stored lessons
+                     Usage: harness exp <list|approve|reject|stale>
 
   version            Show the CLI version
 
@@ -201,10 +215,18 @@ function runVerify() {
   process.exit(result.status === null ? 1 : result.status);
 }
 
-// Same checks as the V2 command, not a second copy.
-function runDoctor() {
+// A form without its operand stays the project gate, as before. Options after `--` belong to the command.
+function recordsWitness(verifyArgs) {
+  const sep = verifyArgs.indexOf('--');
+  const own = sep < 0 ? verifyArgs : verifyArgs.slice(0, sep);
+  const item = own.indexOf('--item');
+  return (sep >= 0 && sep + 1 < verifyArgs.length) || (item >= 0 && item + 1 < own.length);
+}
+
+// The code behind these commands lives in v2/; the commands themselves are the public surface (DIST-008).
+function runCore(coreArgs) {
   const script = path.resolve(__dirname, '..', 'v2', 'bin', 'harness.js');
-  const result = spawnSync(process.execPath, [script, 'doctor'], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [script, ...coreArgs], { stdio: 'inherit' });
   process.exit(result.status === null ? 1 : result.status);
 }
 
