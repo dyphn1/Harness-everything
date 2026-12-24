@@ -336,7 +336,8 @@ function cliEnv(testCase, config = {}) {
     PATH: config.path || runnerBin,
     TMPDIR: testCase.scratch,
     NODE_ENV: 'test',
-    DISPATCH_TEST_TIMEOUT_MS: String(config.testTimeoutMs || 750),
+    // macOS checks a new executable on its first run: 0.3 to 1.7 s. Rows that test a timeout set their own limit.
+    DISPATCH_TEST_TIMEOUT_MS: String(config.testTimeoutMs || 10000),
     DISPATCH_FIXTURE_LOG: testCase.log,
     DISPATCH_FIXTURE_REPORT_PATH: testCase.report,
     DISPATCH_FIXTURE_READINESS: config.readiness || 'ready',
