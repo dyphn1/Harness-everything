@@ -1,6 +1,6 @@
 'use strict';
 const { skillPath } = require('../ci/lib/skill-paths');
-const { test } = require('node:test');
+const { after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -38,7 +38,7 @@ function pidAlive(pid) {
   catch (err) { return err.code === 'EPERM'; }
 }
 // cleanup() runs in `finally`, where a throw would replace the failure of the test itself (#725).
-// It records what went wrong, and the last test of this file reports it.
+// It records what went wrong, and the hook at the end of this file reports it.
 const cleanupProblems = [];
 function cleanup(f) {
   const { state } = resident.stateFiles(f.manifest, f.manifestPath);
@@ -488,6 +488,8 @@ test('S1-RS15 repeated teardown waits for resident PID and removes every fixture
   }
 });
 
-test('every resident was stopped and every fixture removed', () => {
+// A hook and not a test, so that a run filtered by test name checks it too.
+after(() => {
+  if (cleanupProblems.length) process.exitCode = 1;
   assert.deepEqual(cleanupProblems, []);
 });

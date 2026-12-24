@@ -314,6 +314,10 @@ try {
     assert.notStrictEqual(classifyShell(`find . -type f ${action}`), 'read-only', `must not classify as read-only: ${action}`);
   }
   assert.notStrictEqual(classifyShell('diff a b > out.patch'), 'read-only');
+  // The shell drops quotes and backslashes, so they must not hide an option.
+  for (const cmd of ["find . '-delete'", 'find . "-delete"', 'find . \\-delete', 'find . -de\\lete', "find . '-exec' touch x ';'", "git diff '--output=x'", 'git diff --out"put"=x']) {
+    assert.notStrictEqual(classifyShell(cmd), 'read-only', `must not classify as read-only: ${cmd}`);
+  }
 
   assert.strictEqual(classifyShell('Get-ChildItem | ForEach-Object { Remove-Item $_.FullName }'), 'untrusted');
   assert.notStrictEqual(classifyShell('Set-Location C:\\outside; git status'), 'read-only');

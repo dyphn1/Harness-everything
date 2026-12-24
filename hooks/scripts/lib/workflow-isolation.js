@@ -198,7 +198,8 @@ function isVerificationShell(command, options = {}) {
 }
 
 function isReadOnlySegment(segment) {
-  return READ_ONLY_PREFIX_RE.test(segment) && !DANGEROUS_FLAG_RE.test(segment);
+  // The shell removes quotes and backslashes before the command sees its options.
+  return READ_ONLY_PREFIX_RE.test(segment) && !DANGEROUS_FLAG_RE.test(segment) && !DANGEROUS_FLAG_RE.test(segment.replace(/['"\\]/g, ''));
 }
 
 function splitShellSegments(text) {
