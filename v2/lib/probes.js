@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadRenameMap, renamedHookId } = require('../../scripts/lib/rename-map');
+const { repoRoot } = require('./paths');
 
 const PACKAGE_JSON = path.resolve(__dirname, '..', '..', 'package.json');
 
@@ -28,6 +29,33 @@ function hookCommands(settings) {
     for (const entry of Array.isArray(entries) ? entries : []) for (const h of (entry && entry.hooks) || []) if (h && typeof h.command === 'string') out.push(h.command);
   }
   return out;
+}
+
+// Settings a host reads hooks from: the person's own, then the project's.
+function hookFiles(host, { cwd, env }) {
+  const home = env.HOME || env.USERPROFILE || os.homedir();
+  if (host === 'codex') return [path.join(env.CODEX_HOME || path.join(home, '.codex'), 'hooks.json'), path.join(cwd, '.codex', 'hooks.json')];
+  return [env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), path.join(cwd, '.claude')]
+    .flatMap(dir => ['settings.json', 'settings.local.json'].map(name => path.join(dir, name)));
+}
+
+function matcherCovers(matcher, tool) {
+  if (!tool || !matcher || matcher === '*') return true;
+  try { return new RegExp(`^(?:${matcher})$`).test(tool); } catch { return false; }
+}
+
+// Commands registered for one event, and for one tool when it is given.
+function commandsFor(host, { event, tool, cwd, env }) {
+  return hookFiles(host, { cwd, env }).flatMap(file => {
+    const entries = readJson(file)?.hooks?.[event];
+    return hookCommands({ hooks: { [event]: (Array.isArray(entries) ? entries : []).filter(entry => matcherCovers(entry?.matcher, tool)) } });
+  });
+}
+
+// True when someone registered the v2 hooks themselves for this event and tool.
+function v2HooksRegistered(host, { event, tool, cwd = process.cwd(), env = process.env }) {
+  const script = host === 'codex' ? /v2[\\/]hooks[\\/]codex\.js/ : /v2[\\/]hooks[\\/]claude-code\.js/;
+  return commandsFor(host, { event, tool, cwd, env }).some(command => script.test(command));
 }
 
 function installedV1Versions(claudeDir) {
@@ -145,8 +173,34 @@ function codexRuntimeProbe({ home = os.homedir(), env = process.env, packageVers
   };
 }
 
+// #732: lessons can be stored while no registered hook reads them before an action. Only `harness doctor` runs this.
+function deliveryProbe({ home = os.homedir(), cwd = process.cwd(), env = process.env } = {}) {
+  const active = dir => {
+    try { return fs.readdirSync(dir).some(name => name.endsWith('.json') && readJson(path.join(dir, name))?.status === 'active'); } catch { return false; }
+  };
+  const root = repoRoot(cwd) || cwd;
+  const at = { event: 'PreToolUse', cwd: root, env: { ...env, HOME: home } };
+  const reads = script => fs.existsSync(path.join(path.dirname(script), 'lib', 'work-context.js'));
+  const registered = ['claude-code', 'codex'].some(host => v2HooksRegistered(host, at) || commandsFor(host, at).some(command => {
+    const script = /"([^"]+[\\/](?:codex-)?experience-deliver\.js)"/.exec(command);
+    return script && reads(script[1]);
+  }));
+  const plugin = () => {
+    if (!hookFiles('claude-code', at).some(file => Object.entries(readJson(file)?.enabledPlugins || {}).some(([key, on]) => on === true && /^harness-everything@/.test(key)))) return false;
+    const claudeDir = env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+    const cache = path.join(claudeDir, 'plugins', 'cache');
+    const newest = installedV1Versions(claudeDir).at(-1);
+    return Boolean(newest) && fs.readdirSync(cache).some(market => reads(path.join(cache, market, 'harness-everything', newest, 'hooks', 'scripts', 'experience-deliver.js')));
+  };
+  return {
+    id: 'experiences-not-delivered',
+    ok: ![path.join(env.HARNESS_HOME || path.join(home, '.harness'), 'experiences'), path.join(root, '.harness', 'experiences')].some(active) || registered || plugin(),
+    message: 'active experiences are stored, but no Claude Code or Codex hook on this machine reads them. Update the plugin, or run harness install --claude again.',
+  };
+}
+
 function problemLines(opts) {
   try { return probes(opts).filter(p => !p.ok).map(p => `Harness check: ${p.message}`); } catch { return []; }
 }
 
-module.exports = { probes, nameProbes, codexRuntimeProbe, problemLines, semverLess, installedV1Versions };
+module.exports = { probes, nameProbes, codexRuntimeProbe, deliveryProbe, v2HooksRegistered, problemLines, semverLess, installedV1Versions };

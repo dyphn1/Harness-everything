@@ -24,6 +24,12 @@ A skills-only installation has no session-start hook, so it shows no hand-off. A
 
 **Status is not the turn label.** Status is for the reader. The hidden label at the end of a message is a machine-readable record for training; see [routing.md](../routing-workflow/routing.md#turn-label-line).
 
+## The work board
+
+The board keeps the tasks of one repository outside the repository, in `~/.harness/boards/`. Each card names one task, the files it may change and the command that proves it is done. `harness board` manages the cards.
+
+On Claude Code and Codex, a new session shows the card that belongs to the current worktree, or the one named in `HARNESS_ITEM`. An edit outside the files on that card brings a short hint. The hint never blocks.
+
 ## What counts as one completed phase
 
 A phase is one piece of a split task that has its own target. It is complete when an explicit check at the end of the phase confirms that target. The target can be an **output**, a **document** or a **behavior**, and the check must give the same answer when it is repeated. A small task that was never split is one phase if it has such a target.

@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { harnessHome, repoRoot, stateDir } = require('./paths');
@@ -32,6 +33,8 @@ function validate(obj) {
     if (typeof obj.text !== 'string' || !obj.text.trim() || obj.text.trim().startsWith('TODO:')) errors.push('active entry requires non-placeholder text');
     if (typeof obj.witness !== 'string' || !obj.witness.trim()) errors.push('active entry requires non-empty witness');
   }
+  // expires.tool is executed, and a cloned repository can carry experiences.
+  if (obj.scope === 'repo' && obj.expires?.tool !== undefined) errors.push('expires.tool is only allowed for scope machine');
   if (typeof obj.source !== 'string' || !obj.source) errors.push('source is required');
   return errors;
 }
@@ -118,7 +121,10 @@ function evaluateExpires(entry, { cwd = process.cwd(), env = process.env } = {})
     const now = Date.now();
     let cached = cache[exp.tool];
     if (!cached || typeof cached !== 'object' || typeof cached.ts !== 'number' || now - cached.ts < 0 || now - cached.ts >= TOOL_CACHE_TTL_MS) {
-      const res = spawnSync(exp.tool, ['--version'], {
+      // Windows needs a shell to run .cmd tools; one string, because Node warns on stderr about args with a shell.
+      const [file, args] = process.platform === 'win32' ? [`${exp.tool} --version`, []] : [exp.tool, ['--version']];
+      const res = spawnSync(file, args, {
+        cwd: os.homedir(), // cmd.exe looks in the current folder first, and that is the repository
         env: buildToolSpawnEnv(env),
         encoding: 'utf8',
         shell: process.platform === 'win32',
@@ -162,7 +168,7 @@ function evaluateExpires(entry, { cwd = process.cwd(), env = process.env } = {})
   return { expired: false };
 }
 
-function readStore(dir, scope, mtimes) {
+function readStore(dir, scope, mtimes, quiet) {
   if (!fs.existsSync(dir)) return [];
   let names;
   try { names = fs.readdirSync(dir).filter(name => name.endsWith('.json')).sort(); } catch { return []; }
@@ -181,25 +187,25 @@ function readStore(dir, scope, mtimes) {
       }
       results.push(entry);
     } catch (error) {
-      process.stderr.write(`Harness: skipped ${file} (${error.message})\n`);
+      if (!quiet) process.stderr.write(`Harness: skipped ${file} (${error.message})\n`);
     }
   }
   return results;
 }
 
-function loadRaw({ cwd = process.cwd(), env = process.env } = {}) {
+function loadRaw({ cwd = process.cwd(), env = process.env, quiet = false } = {}) {
   const root = repoRoot(cwd);
   const mtimes = new Map();
-  const machine = readStore(path.join(harnessHome(env), 'experiences'), 'machine', mtimes);
-  const repo = root ? readStore(path.join(root, '.harness', 'experiences'), 'repo', mtimes) : [];
+  const machine = readStore(path.join(harnessHome(env), 'experiences'), 'machine', mtimes, quiet);
+  const repo = root ? readStore(path.join(root, '.harness', 'experiences'), 'repo', mtimes, quiet) : [];
   const byId = new Map(machine.map(entry => [entry.id, entry]));
   for (const entry of repo) byId.set(entry.id, entry);
   return { entries: [...byId.values()], byId, mtimes };
 }
 
-function load({ cwd = process.cwd(), env = process.env, includeStale = false } = {}) {
-  const { entries, mtimes } = loadRaw({ cwd, env });
-  if (includeStale) return entries;
+function load({ cwd = process.cwd(), env = process.env, includeStale = false, quiet = false } = {}) {
+  const { entries, mtimes } = loadRaw({ cwd, env, quiet });
+  if (includeStale || !entries.length) return entries;
 
   const overlay = readStaleOverlay(cwd, env);
   const active = [];

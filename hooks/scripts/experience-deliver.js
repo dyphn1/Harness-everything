@@ -26,6 +26,13 @@ try {
   // Missing local error store leaves capture fail-open and silent.
 }
 
+let workContext = () => null;
+try {
+  ({ workContext } = require('./lib/work-context'));
+} catch (_) {
+  // Missing shared runtime leaves ledger delivery working.
+}
+
 let pending = null;
 function releasePending() {
   if (!pending) return;
@@ -68,7 +75,14 @@ function captureFailure(payload, workspace, sessionIdentity, command, event) {
   }
 }
 
+function emit(hookEventName, parts, done) {
+  const additionalContext = parts.filter(Boolean).join('\n\n');
+  if (additionalContext) process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext } })}\n`, done);
+}
+
 function handle(payload) {
+  const work = workContext('claude-code', payload);
+  let emitted = false;
   try {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !state || !matcher) return;
     const hookEventName = payload.hook_event_name;
@@ -122,21 +136,20 @@ function handle(payload) {
       result = null;
     }
 
-    if (result) {
-      pending = result;
-      process.stdout.write(`${JSON.stringify({
-        hookSpecificOutput: { hookEventName, additionalContext: result.text }
-      })}\n`, error => {
-        if (error) releasePending();
-        else pending = null;
-      });
-    }
+    if (result) pending = result;
+    emitted = true;
+    emit(hookEventName, [result?.text, work], error => {
+      if (error) releasePending();
+      else pending = null;
+    });
 
     if (phase === 'failure') {
       captureFailure(payload, workspace, sessionIdentity, command, event);
     }
   } catch (_) {
     releasePending();
+  } finally {
+    if (!emitted) emit(payload?.hook_event_name, [work]);
   }
 }
 

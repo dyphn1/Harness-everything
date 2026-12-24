@@ -21,7 +21,7 @@ const EXPECTED = [
 
 function fixtureRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-590-dist-'));
-  for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin']) {
+  for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'v2/lib', 'v2/hooks', 'contract-integrity', '.claude-plugin']) {
     fs.cpSync(path.join(repoRoot, name), path.join(root, name), { recursive: true });
   }
   for (const name of ['scripts/harness-install.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {

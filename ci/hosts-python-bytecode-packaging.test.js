@@ -20,7 +20,7 @@ function plant(dir) {
 
 function syncFixture() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-pk-sync-'));
-  for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'contract-integrity', '.claude-plugin']) {
+  for (const name of ['skills', 'scripts/lib', 'hooks/scripts', 'v2/lib', 'v2/hooks', 'contract-integrity', '.claude-plugin']) {
     fs.cpSync(path.join(root, name), path.join(tmp, name), { recursive: true });
   }
   for (const name of ['scripts/harness-install.js', 'scripts/handoff-write.js', 'AGENTS.md', 'package.json']) {

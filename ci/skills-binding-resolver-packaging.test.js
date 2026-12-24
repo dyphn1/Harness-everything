@@ -375,6 +375,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   for (const file of ['observations.js', 'stored-names.js']) {
     copy(path.join(REPO, 'hooks/scripts/lib', file), path.join(root, 'hooks/scripts/lib', file));
   }
+  for (const dir of ['v2/lib', 'v2/hooks']) fs.cpSync(path.join(REPO, dir), path.join(root, dir), { recursive: true });
   copy(path.join(REPO, 'contract-integrity/scripts/audit.js'), path.join(root, 'contract-integrity/scripts/audit.js'));
   copy(path.join(REPO, 'contract-integrity/scripts/node-probe-adapter.js'), path.join(root, 'contract-integrity/scripts/node-probe-adapter.js'));
   copy(path.join(REPO, 'contract-integrity/ADAPTERS.md'), path.join(root, 'contract-integrity/ADAPTERS.md'));

@@ -119,9 +119,9 @@ test('evaluateExpires handles tool version_re match, mismatch, missing tool, and
   const binDir = createToolFixture(dir, 'mockcli', 'mockcli 0.2.4', countFile);
   const toolEnv = { ...env, PATH: binDir };
 
-  const matching = entry('t-match', 'repo', { expires: { tool: 'mockcli', version_re: '^mockcli 0\\.2\\.' } });
-  const mismatch = entry('t-mismatch', 'repo', { expires: { tool: 'mockcli', version_re: '^mockcli 0\\.1\\.' } });
-  const missing = entry('t-missing', 'repo', { expires: { tool: 'nonexistent-tool-xyz', version_re: '1\\.0' } });
+  const matching = entry('t-match', 'machine', { expires: { tool: 'mockcli', version_re: '^mockcli 0\\.2\\.' } });
+  const mismatch = entry('t-mismatch', 'machine', { expires: { tool: 'mockcli', version_re: '^mockcli 0\\.1\\.' } });
+  const missing = entry('t-missing', 'machine', { expires: { tool: 'nonexistent-tool-xyz', version_re: '1\\.0' } });
 
   assert.deepEqual(evaluateExpires(matching, { cwd: repo, env: toolEnv }), { expired: false });
   assert.equal(evaluateExpires(mismatch, { cwd: repo, env: toolEnv }).expired, true);

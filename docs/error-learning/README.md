@@ -13,10 +13,24 @@ flowchart LR
   A -->|yes| G
   G --> S["Full ledger at the start<br/>of a managed Codex dispatch,<br/>if the repository has one"]
   G --> P["Short lesson at the<br/>matching action or failure"]
-  S & P --> N["Next attempt"] --> T["Lesson retires when its cause is gone"]
+  M["Lessons stored for this<br/>machine or repository"] --> B["Session start, or the prompt<br/>or action they name"]
+  S & P & B --> N["Next attempt"] --> T["Lesson retires when its cause is gone"]
 ```
 
 An agent may record a failure at once, without asking. Lessons gathered from local drafts or an older project need approval, one by one. Keeping a lesson as a lasting workspace rule or skill is a third step, owned by `experience-review`.
+
+**Two stores, one delivery.** The error ledger belongs to one repository. Short lessons with an address live in `~/.harness/experiences/` for the machine and in `<repo>/.harness/experiences/` for a repository. On Claude Code and Codex the same hook sends both:
+
+| Moment | What arrives |
+| --- | --- |
+| A session starts | The current [work board](../state-loop/README.md#the-work-board) card, a two-line summary of the environment, and lessons addressed to the start |
+| A prompt names a command | Lessons addressed to that command |
+| Before a shell command or an edit | Lessons addressed to that command, path or content, and a ledger lesson if one matches |
+
+- A lesson is shown once per moment until the session starts again, which includes compaction. A subagent counts separately.
+- With no stored lessons and no board, the hook says nothing and writes nothing. It never writes into the repository, and a lesson that comes with a repository cannot name a program to run.
+- Whoever registered the V2 hooks by hand keeps getting everything from those. The V1 hook then leaves this part to them, so nothing arrives twice.
+- `harness doctor` warns when lessons are stored and no Claude Code or Codex hook reads them.
 
 | Document | Read it for |
 | --- | --- |
@@ -30,6 +44,7 @@ An agent may record a failure at once, without asking. Lessons gathered from loc
 ## Known limits
 
 - Only managed Codex dispatches receive the full ledger at the start, and only in a repository that has one. General sessions and other runners do not.
+- Lessons stored for the machine do not reach OpenCode or Antigravity. On Claude Code and Codex the delivery is tested with synthetic events, not yet observed in a live session.
 - Only 2 of 51 records can fire at an action (`E-0003`, `E-0034`); the others have no `match` block.
 - `experience-review` keeps lessons from recovered failures. It does not yet review decisions that went well.
 
