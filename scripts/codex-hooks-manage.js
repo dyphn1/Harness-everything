@@ -135,10 +135,15 @@ function assertOwnedPath(codexHome, target, label) {
   for (const segment of relative.split(path.sep).filter(Boolean)) {
     current = path.join(current, segment);
     if (!fs.existsSync(current)) break;
-    if (fs.lstatSync(current).isSymbolicLink()) {
-      throw new Error('refusing linked ' + label + ': ' + current);
+    let linked, physical;
+    try {
+      linked = fs.lstatSync(current).isSymbolicLink();
+      if (!linked) physical = realpath(current);
+    } catch (error) {
+      if (error.code === 'ENOENT') break; // a peer removed its lock since the check above
+      throw error;
     }
-    const physical = realpath(current);
+    if (linked) throw new Error('refusing linked ' + label + ': ' + current);
     if (!samePath(physicalHome, physical) && !isPathInside(physicalHome, physical)) {
       throw new Error('refusing outside Codex home ' + label + ': ' + current);
     }

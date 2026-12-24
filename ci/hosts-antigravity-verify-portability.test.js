@@ -306,6 +306,19 @@ try {
     assert.strictEqual(classifyShell(cmd), 'read-only', `must classify as read-only: ${cmd}`);
   }
 
+  // find and diff only read, unless find is told to act on what it finds (#731).
+  for (const cmd of ['find . -maxdepth 2 -type d', 'diff a b', 'find . -name "*.js" | head -5', 'diff -u a b | head']) {
+    assert.strictEqual(classifyShell(cmd), 'read-only', `must classify as read-only: ${cmd}`);
+  }
+  for (const action of ['-delete', '-exec rm {} +', '-execdir rm {} +', '-ok rm {} +', '-okdir rm {} +', '-fprint out', '-fprint0 out', '-fprintf out %p', '-fls out']) {
+    assert.notStrictEqual(classifyShell(`find . -type f ${action}`), 'read-only', `must not classify as read-only: ${action}`);
+  }
+  assert.notStrictEqual(classifyShell('diff a b > out.patch'), 'read-only');
+  // The shell drops quotes and backslashes, so they must not hide an option.
+  for (const cmd of ["find . '-delete'", 'find . "-delete"', 'find . \\-delete', 'find . -de\\lete', "find . '-exec' touch x ';'", "git diff '--output=x'", 'git diff --out"put"=x']) {
+    assert.notStrictEqual(classifyShell(cmd), 'read-only', `must not classify as read-only: ${cmd}`);
+  }
+
   assert.strictEqual(classifyShell('Get-ChildItem | ForEach-Object { Remove-Item $_.FullName }'), 'untrusted');
   assert.notStrictEqual(classifyShell('Set-Location C:\\outside; git status'), 'read-only');
   assert.strictEqual(classifyShell('Get-Content a.txt > b.txt'), 'untrusted');

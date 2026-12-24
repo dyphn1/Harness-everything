@@ -87,6 +87,25 @@ try {
     compat.uninstall({ codexHome });
   });
 
+  test('a lock guard that a peer removes during the path check does not fail the install (#722)', () => {
+    const codexHome = path.join(root, 'vanishing-guard-home');
+    const guard = path.join(codexHome, 'harness-everything', 'compat-hooks.lock.guard');
+    const source = path.join(root, 'cache', 'plugin-vanishing-guard');
+    fs.cpSync(compat.SOURCE_PLUGIN_ROOT, source, { recursive: true });
+    fs.mkdirSync(guard, { recursive: true });
+    const existsSync = fs.existsSync;
+    let removed = 0;
+    fs.existsSync = file => {
+      const exists = existsSync(file);
+      if (exists && !removed && path.resolve(String(file)) === path.resolve(guard)) { fs.rmdirSync(guard); removed += 1; }
+      return exists;
+    };
+    try { compat.install({ codexHome, sourcePluginRoot: source }); } finally { fs.existsSync = existsSync; }
+    assert.strictEqual(removed, 1, 'the guard vanished between the check and its use');
+    assert.strictEqual(compat.status({ codexHome }).healthy, true);
+    compat.uninstall({ codexHome });
+  });
+
   test('overlapping installs serialize; neither collects the other current runtime', () => {
     const codexHome = path.join(root, 'concurrent-home');
     const base = path.join(root, 'cache', 'plugin-concurrent');
