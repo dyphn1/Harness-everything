@@ -33,10 +33,10 @@ function readStdin() {
   return fs.readFileSync(0, 'utf8');
 }
 
-function argValue(name) {
-  const i = argv.indexOf(name);
-  if (i < 0 || i + 1 >= argv.length) return null;
-  return argv[i + 1];
+function argValue(name, args = argv) {
+  const i = args.indexOf(name);
+  if (i < 0 || i + 1 >= args.length) return null;
+  return args[i + 1];
 }
 
 function readDraftsFrom(dir) {
@@ -379,7 +379,8 @@ function cmdBoard() {
 }
 
 function cmdVerify() {
-  const itemId = argValue('--item');
+  const sep = argv.indexOf('--'); // what follows `--` belongs to the wrapped command
+  const itemId = argValue('--item', sep < 0 ? argv : argv.slice(0, sep));
   if (itemId) {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
@@ -406,7 +407,6 @@ function cmdVerify() {
     process.exit(exitCode);
   }
 
-  const sep = argv.indexOf('--');
   if (sep < 0 || sep + 1 >= argv.length) dieUsage();
   const args = argv.slice(sep + 1);
   const cmd = args.join(' ');

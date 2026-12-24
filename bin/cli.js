@@ -38,7 +38,7 @@ switch (command) {
     break;
   case 'verify':
     // Bare `verify` is the project gate; these two forms record a witness (DIST-008).
-    if (args.includes('--') || args.includes('--item')) runCore(args);
+    if (recordsWitness(args)) runCore(args);
     else runVerify();
     break;
   case 'doctor':
@@ -213,6 +213,14 @@ function runVerify() {
   }
   const result = spawnSync('node', [gatePath], { stdio: 'inherit' });
   process.exit(result.status === null ? 1 : result.status);
+}
+
+// A form without its operand stays the project gate, as before. Options after `--` belong to the command.
+function recordsWitness(verifyArgs) {
+  const sep = verifyArgs.indexOf('--');
+  const own = sep < 0 ? verifyArgs : verifyArgs.slice(0, sep);
+  const item = own.indexOf('--item');
+  return (sep >= 0 && sep + 1 < verifyArgs.length) || (item >= 0 && item + 1 < own.length);
 }
 
 // The code behind these commands lives in v2/; the commands themselves are the public surface (DIST-008).

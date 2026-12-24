@@ -20,7 +20,7 @@ function fixture(t) {
   fs.mkdirSync(repo);
   fs.mkdirSync(home);
   const env = { ...process.env, HOME: home, USERPROFILE: home, HARNESS_HOME: path.join(home, '.harness') };
-  for (const key of ['HARNESS_BOARD', 'HARNESS_ITEM', 'HARNESS_SESSION_ID']) delete env[key];
+  for (const key of ['HARNESS_BOARD', 'HARNESS_ITEM', 'HARNESS_SESSION_ID', 'HARNESS_SKIP_PROJECT_CHECKS']) delete env[key];
   const git = (...args) => {
     const r = spawnSync('git', args, { cwd: repo, env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
@@ -32,15 +32,28 @@ function fixture(t) {
   git('add', '.');
   git('commit', '-q', '-m', 'seed');
   const run = (args, input) => spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env, input, encoding: 'utf8' });
-  return { repo, run };
+  // Every recorded run, wherever the state home puts it.
+  const runs = () => {
+    const state = path.join(env.HARNESS_HOME, 'state');
+    if (!fs.existsSync(state)) return [];
+    return fs.readdirSync(state, { recursive: true }).filter((f) => f.endsWith('.jsonl'))
+      .flatMap((f) => fs.readFileSync(path.join(state, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)))
+      .filter((row) => row.kind === 'run');
+  };
+  const addCard = () => {
+    assert.equal(run(['board', 'init', '--overview', 'one task']).status, 0);
+    const card = { id: 'alpha', title: 'Alpha', owner: 'worker', write_set: ['done.txt'], accept: ACCEPT };
+    const added = run(['board', 'add', 'alpha', '--json', '-'], JSON.stringify(card));
+    assert.equal(added.status, 0, added.stderr);
+  };
+  return { repo, home, run, runs, addCard };
 }
 
 test('a card goes from open to done through the published commands', (t) => {
-  const { repo, run } = fixture(t);
-  assert.equal(run(['board', 'init', '--overview', 'one task']).status, 0);
-  const card = { id: 'alpha', title: 'Alpha', owner: 'worker', write_set: ['done.txt'], accept: ACCEPT };
-  const added = run(['board', 'add', 'alpha', '--json', '-'], JSON.stringify(card));
-  assert.equal(added.status, 0, added.stderr);
+  const { repo, run, addCard } = fixture(t);
+  addCard();
+  assert.deepEqual(JSON.parse(run(['board', 'show', '--json']).stdout).cards.map((c) => c.id), ['alpha']);
+  assert.match(run(['board', 'view', 'alpha']).stdout, /Card: alpha/);
 
   assert.equal(run(['verify', '--item', 'alpha']).status, 7, 'the accept command decides the exit code');
   assert.equal(run(['board', 'done', 'alpha']).status, 1);
@@ -52,27 +65,49 @@ test('a card goes from open to done through the published commands', (t) => {
   assert.match(done.stdout, /alpha: done/);
 });
 
-test('verify keeps both published forms apart', (t) => {
-  const { repo, run } = fixture(t);
+test('verify leaves everything after -- to the command it runs', (t) => {
+  const { repo, run, runs, addCard } = fixture(t);
+  addCard();
+  fs.writeFileSync(path.join(repo, 'done.txt'), 'x\n'); // the card would pass, so running it by mistake exits 0
+  const result = run(['verify', '--', process.execPath, '-e', 'console.log(process.argv.slice(1).join()); process.exit(5)', '--', '--item', 'alpha']);
+  assert.equal(result.status, 5);
+  assert.match(result.stdout, /--item,alpha/);
+  assert.deepEqual(runs().map((row) => row.exitCode), [5]);
+});
+
+test('verify keeps its published forms apart', (t) => {
+  const { repo, run, runs } = fixture(t);
   const recorded = run(['verify', '--', process.execPath, '-e', 'process.exit(5)']);
   assert.equal(recorded.status, 5);
-  assert.match(recorded.stderr, /witness recorded/);
+  assert.equal(runs().length, 1);
+  assert.equal(runs()[0].exitCode, 5);
+  assert.match(runs()[0].cmd, /process\.exit\(5\)/);
 
   // Bare verify is still the project gate: it runs the package's own test script.
   fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'x', scripts: { test: 'node gate.js' } }));
   fs.writeFileSync(path.join(repo, 'gate.js'), "require('fs').writeFileSync('gate-ran.txt', '1'); process.exit(1);\n");
-  const gate = run(['verify']);
-  assert.notEqual(gate.status, 0);
-  assert.ok(fs.existsSync(path.join(repo, 'gate-ran.txt')), `the gate ran the test script\n${gate.stdout}${gate.stderr}`);
-  assert.doesNotMatch(gate.stderr, /witness recorded/);
+  // A form without its operand was accepted before the recording forms existed.
+  for (const args of [['verify'], ['verify', '--'], ['verify', '--item']]) {
+    fs.rmSync(path.join(repo, 'gate-ran.txt'), { force: true });
+    const gate = run(args);
+    assert.notEqual(gate.status, 0);
+    assert.ok(fs.existsSync(path.join(repo, 'gate-ran.txt')), `${args.join(' ')} ran the gate\n${gate.stdout}${gate.stderr}`);
+  }
+  assert.equal(runs().length, 1, 'the gate records nothing');
 });
 
 test('sense and exp answer, and help names every shared command', (t) => {
-  const { run } = fixture(t);
+  const { home, run } = fixture(t);
+  const lessons = path.join(home, '.harness', 'experiences');
+  fs.mkdirSync(lessons, { recursive: true });
+  fs.writeFileSync(path.join(lessons, 'probe.json'), JSON.stringify({ id: 'probe', scope: 'machine', status: 'active', address: { phase: ['pre-action'], action: ['Bash'], command: 'x' }, text: 'PROBE LESSON', witness: 'probe', source: 'probe' }));
   const sense = run(['sense', '--json']);
   assert.equal(sense.status, 0, sense.stderr);
   assert.ok(JSON.parse(sense.stdout));
-  assert.equal(run(['exp', 'list']).status, 0);
+  assert.match(run(['exp', 'list']).stdout, /PROBE LESSON/);
+  // `--` ends options only for verify; elsewhere it is an ordinary value.
+  const board = run(['board', 'init', '--overview', '--']).stdout.trim();
+  assert.equal(fs.readFileSync(path.join(board, 'overview.md'), 'utf8'), '--\n');
   const help = run(['--help']).stdout;
   for (const name of ['doctor', 'plugin-sync', 'verify', 'sense', 'exp', 'board']) {
     assert.match(help, new RegExp(`^  ${name}\\s`, 'm'), `help lists ${name}`);
