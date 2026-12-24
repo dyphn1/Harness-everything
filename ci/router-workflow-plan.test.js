@@ -498,7 +498,7 @@ if (validContract(tier3Keyword, 'Tier 3 keyword rationale')) {
 }
 
 // #673: one topic word names a subject, not the size of the work.
-for (const prompt of ['Rename the verifier field in the config', 'Add one line to the ADR', 'Show the subagent log', '把架構圖的標題改一下', '更新角色分工表的一個欄位']) {
+for (const prompt of ['Rename the verifier field in the config', 'Add one line to the ADR', 'Show the subagent log', '把架構圖的標題改一下', '更新角色分工表的一個欄位', 'List the implementation tickets', '查看架構分析報告']) {
   const small = runTier(prompt);
   if (validContract(small, `topic word: ${prompt}`)) {
     check(small.contract.classification.tier === 'tier2', `one topic word stays at Tier 2: ${prompt}`);
