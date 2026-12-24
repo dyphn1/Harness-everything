@@ -26,7 +26,8 @@ const REST = '[^\\r\\n;&|]*'; // up to the end of this command
 const PIPE = '(?:(?!&&|\\|\\|)[^\\r\\n;])*'; // up to the end of this pipeline
 const END = '(?=$|[\\s;&|)])';
 const GAP = '[\\s\\ue000-\\ue07f]+'; // a space, also inside quotes
-const GIT = `${START}git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*`;
+// One branch for -C and -c: with the i flag two equal branches double the work for every option.
+const GIT = `${START}git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*`;
 const REAL = `(?!${REST}\\s--dry-run(?!=(?:none|false)))`;
 const SHELL = '(?:ba|z|da|k)?sh';
 const FETCH = '(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)';
@@ -47,7 +48,7 @@ const SENDS = [
 const SHELLS = ['Bash', 'PowerShell'];
 const BUILTIN_RULES = [
   // First, because these also tell the user.
-  ['secrets-file-send', SHELLS, `${START}(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
+  ['secrets-file-send', SHELLS, `(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
   ['remote-script-run', SHELLS, [
     `${START}${FETCH}\\b${PIPE}\\|\\s*(?:${SHELL}(?:\\s+-(?![A-Za-z]*c\\b)${REST})?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)`,
     `${START}(?:eval\\s+)?(?:\\$\\(|\`)\\s*(?:curl|wget)\\b`,
@@ -60,7 +61,7 @@ const BUILTIN_RULES = [
   ['git-force-push', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--force(?:-with-lease|-if-includes)?\\b|-[A-Za-z]*f[A-Za-z]*(?=[\\s;&|)]|$)|\\+\\S))`, 'i', 'Force-pushing can rewrite remote history.', 'always'],
   ['git-remote-delete', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))`, 'i', 'Deleting or mirroring remote refs can lose remote work.', 'always'],
   ['git-reset-hard', SHELLS, `${GIT}reset\\b${REST}\\s--hard\\b`, 'i', 'git reset --hard can discard local work.', 'always'],
-  ['git-discard-changes', SHELLS, `${GIT}(?:checkout\\s+(?:--\\s+)?\\.${END}|restore\\b(?!${REST}\\s--staged)${REST}\\s\\.${END}|stash\\s+clear\\b)`, 'i', 'This discards all uncommitted or stashed work.', 'always'],
+  ['git-discard-changes', SHELLS, `${GIT}(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.${END}|checkout\\s+(?:-f|--force)${END}|restore\\b(?!${REST}\\s--staged)${REST}\\s\\.${END}|stash\\s+clear\\b)`, 'i', 'This discards all uncommitted or stashed work.', 'always'],
   ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always'],
   ['recursive-delete', ['Bash'], `${START}rm\\b(?=${REST}\\s(?:-[A-Za-z]*r|--recursive\\b))`, 'i', 'Recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
   ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside approved scratch space.', 'outside-scratch'],
@@ -69,7 +70,7 @@ const BUILTIN_RULES = [
   ['package-publish', SHELLS, `${START}(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)${REAL}`, 'i', 'Publishing creates an external package/release side effect.', 'always'],
   ['github-release-create', SHELLS, `${START}gh\\s+release\\s+create\\b(?!${REST}\\s(?:--draft|-d)(?=\\s|$))`, 'i', 'Creating a GitHub release is an external irreversible publication action.', 'always'],
   ['github-delete', SHELLS, `${START}gh\\s+(?:repo|release)\\s+delete\\b`, 'i', 'Deleting a repository or a release cannot be undone here.', 'always'],
-  ['production-deploy', SHELLS, `${START}(?:kubectl\\s+(?:-\\S+\\s+)*(?:apply|delete)|helm\\s+(?:upgrade|install|uninstall)|terraform\\s+(?:-\\S+\\s+)*(?:apply|destroy)|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])${REAL}`, 'i', 'This changes or removes an external environment and requires explicit approval.', 'always'],
+  ['production-deploy', SHELLS, `${START}(?:kubectl\\s+(?:-\\S+\\s+(?:(?!apply|delete)[^\\s-]\\S*\\s+)?)*(?:apply|delete)|helm\\s+(?:upgrade|install|uninstall)|terraform\\s+(?:-\\S+\\s+)*(?:apply|destroy)|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])${REAL}`, 'i', 'This changes or removes an external environment and requires explicit approval.', 'always'],
 ].map(([id, tools, pattern, flags, reason, scope, tellUser]) => ({ id, tools, pattern, flags, reason, scope, ...(tellUser ? { tellUser } : {}) }));
 
 function hashExact(value) {

@@ -12,7 +12,7 @@ const START = '(^|[;&|(\\n])[^\\S\\n]*';
 // These run the text they are given, so a heredoc for them is a command.
 const RUNS_HEREDOC = /(?:^|[;&|(\s/])(?:(?:ba|z|da|k)?sh|psql|mysql|sqlite3|sqlcmd|ssh)(?![\w.-])/;
 const PREFIXES = [
-  [new RegExp(`${START}(?:then|do|else|if|while|until|command|nohup|time|exec|!|\\{)[^\\S\\n]+`, 'g'), '$1'],
+  [new RegExp(`${START}(?:then|do|else|if|while|until|command|nohup|nice|time|timeout[^\\S\\n]+[\\d.]+[smhd]?|exec|!|\\{)[^\\S\\n]+`, 'g'), '$1'],
   [new RegExp(`${START}[A-Za-z_]\\w*=[^\\s;&|()]*[^\\S\\n]+`, 'g'), '$1'],
   [new RegExp(`${START}(?:sudo|env)(?:[^\\S\\n]+-[ughC][^\\S\\n]+[^\\s;&|()]+|[^\\S\\n]+-[^\\s;&|()]+)*[^\\S\\n]+`, 'g'), '$1'],
   // More targets arrive on stdin, so a delete behind xargs always has one that is not known.
@@ -67,7 +67,7 @@ function scan(command, escape) {
       out += '\n';
     } else out += ch;
   }
-  return out;
+  return out.replace(/[^\S\n]{2,}/g, ' ').replace(/\n\s+/g, '\n'); // long gaps make the rules slow
 }
 
 function readCommand(command, tool = 'Bash', depth = 0) {
