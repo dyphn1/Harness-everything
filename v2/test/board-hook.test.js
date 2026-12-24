@@ -127,6 +127,26 @@ test('a card with a check names no test suite, and stop asks for the confirmatio
   assert.equal(run({ hook_event_name: 'Stop' }), '');
 });
 
+test('v1 carrier records only a run whose exit code is the command\'s own', (t) => {
+  const f = fixture(t);
+  const { workContext } = require('../../hooks/scripts/lib/work-context');
+  const env = { ...process.env, HOME: f.root, USERPROFILE: f.root, HARNESS_HOME: path.join(f.root, 'harness-home'), HARNESS_BOARD: f.boardDir, HARNESS_ITEM: 'card-1' };
+  const payload = (extra) => ({ hook_event_name: 'PostToolUse', session_id: 's', cwd: f.repo, tool_name: 'Bash', tool_input: { command: 'node --test v2/test/card.test.js' }, tool_response: {}, ...extra });
+  const witnessFile = path.join(f.boardDir, 'witness/card-1.jsonl');
+  // exit 1 that Claude Code reports as a success (grep, diff, test)
+  assert.equal(workContext('claude-code', payload({ tool_response: { returnCodeInterpretation: 'No matches found' } }), env), null);
+  // a failure that is not an exit code, such as a timeout or a refused call
+  assert.equal(workContext('claude-code', payload({ hook_event_name: 'PostToolUseFailure', error: 'Command timed out' }), env), null);
+  assert.equal(workContext('codex', payload({ tool_response: { is_error: true } }), env), null);
+  assert.equal(fs.existsSync(witnessFile), false);
+  assert.match(workContext('claude-code', payload({ tool_name: 'PowerShell' }), env), /^Next: /);
+  assert.equal(fs.readFileSync(witnessFile, 'utf8').trim().split('\n').length, 1);
+  // a long output must not lose the run
+  const adapter = path.resolve(__dirname, '../../hooks/scripts/experience-deliver.js');
+  const big = spawnSync(process.execPath, [adapter], { cwd: f.repo, env, input: JSON.stringify(payload({ tool_response: { stdout: 'x'.repeat(200 * 1024) } })), encoding: 'utf8' });
+  assert.match(big.stdout, /Next: /);
+});
+
 test('a record without a usable time is not counted', (t) => {
   const f = fixture(t);
   board.addCard(f.boardDir, { id: 'doc', title: 'Doc', owner: 'worker', write_set: ['a.md'], check: 'x' });
@@ -175,6 +195,15 @@ test('the next line follows the state of the current card', (t) => {
   assert.match(next(), /^Next: Card two\./, 'a stale card neither returns nor blocks the next one');
 });
 
+test('a renamed skill is shown by its current name', (t) => {
+  const f = nextFixture(t);
+  const line = (id, skill) => { f.add({ id, skill: { id: skill, first: 'look' } }); return f.run(['board', 'next'], { item: id }).text; };
+  assert.match(line('old', 'harness-everything:diagnose'), /Load the `harness-everything:failure-diagnose` skill/);
+  assert.match(line('now', 'harness-everything:tdd'), /`harness-everything:tdd`/);
+  assert.match(line('other', 'diagnose'), /`diagnose`/, 'without the prefix it may be a skill of someone else');
+  assert.match(line('odd', 'harness-everything:constructor'), /`harness-everything:constructor`/);
+});
+
 test('ready cards: most awaited first, then by id, without those of another worktree', (t) => {
   const f = nextFixture(t);
   const other = path.join(f.root, 'other');
@@ -220,4 +249,31 @@ test('a long card keeps the next line, and a bad skill is refused', (t) => {
   for (const skill of [{ id: 'tdd' }, { id: 'a b', first: 'x' }, { id: 'tdd', first: 'x'.repeat(161) }, { first: 'x' }, { id: null, first: 'x' }, 'tdd', null]) {
     assert.match(f.run(['board', 'add', 'bad', '--json', '-'], { input: JSON.stringify({ id: 'bad', title: 't', owner: 'w', write_set: ['a.js'], accept: 'true', skill }) }).text, /skill needs an id/);
   }
+});
+
+test('only a run that equals harness verify closes a card', (t) => {
+  const f = nextFixture(t);
+  const other = path.join(f.root, 'other');
+  assert.equal(spawnSync('git', ['worktree', 'add', '-q', other], { cwd: f.repo }).status, 0);
+  fs.mkdirSync(path.join(f.repo, 'sub'));
+  f.add({ id: 'one', worktree: '.' });
+  const env = { ...process.env, HOME: f.root, USERPROFILE: f.root, HARNESS_HOME: path.join(f.root, 'next-home'), HARNESS_BOARD: path.join(f.root, 'next-board'), HARNESS_ITEM: 'one' };
+  const file = path.join(env.HARNESS_BOARD, 'witness', 'one.jsonl');
+  const post = (script, payload) => {
+    const r = spawnSync(process.execPath, [path.resolve(__dirname, '../../hooks/scripts', script)], { cwd: f.repo, env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PostToolUse', session_id: 's', cwd: f.repo, tool_name: 'Bash', tool_input: { command: 'node pass.js' }, tool_response: { stdout: '', stderr: '', interrupted: false }, ...payload }) });
+    assert.equal(r.status, 0, r.stderr);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').length : 0;
+  };
+  const claude = (payload) => post('experience-deliver.js', payload);
+  const codex = (payload) => post('codex-experience-deliver.js', payload);
+  assert.equal(claude({ cwd: path.join(f.repo, 'sub') }), 0, 'a subdirectory');
+  assert.equal(claude({ cwd: other }), 0, 'another worktree than the one on the card');
+  for (const command of ['A=1;echo node pass.js', 'A=1&&echo node pass.js', 'A=$(false) node pass.js', 'A=\\ node pass.js', 'A="x node pass.js', 'node\npass.js', 'node  pass.js']) assert.equal(claude({ tool_input: { command } }), 0, command);
+  assert.equal(claude({ hook_event_name: 'PostToolUseFailure', error: 'Command timed out\nchild log: Exit code 1' }), 0, 'a timeout');
+  assert.equal(codex({ tool_input: { command: 'node pass.js', workdir: f.root }, tool_response: { exit_code: 0 } }), 0, 'another folder on Codex');
+  for (const extra of [{ is_error: true }, { success: false }, { ok: false }, { interrupted: true }, { backgroundTaskId: 'b' }]) assert.equal(codex({ tool_response: { exit_code: 0, ...extra } }), 0, JSON.stringify(extra));
+  const link = path.join(f.root, 'link');
+  fs.symlinkSync(f.repo, link, 'junction');
+  assert.equal(codex({ tool_input: { command: 'node pass.js', workdir: link }, tool_response: { exit_code: 0 } }), 1, 'the same folder by another path');
+  assert.equal(claude({ tool_input: { command: 'CI=1 node pass.js' } }), 2, 'a plain setting is fine');
 });

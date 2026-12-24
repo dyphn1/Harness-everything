@@ -23,7 +23,7 @@ Tests are named after the topic, the part they protect and the purpose, for exam
 
 ## Known limits
 
-- **Fix in V1:** A `docs` commit without a breaking change does not trigger a release by itself, even when it changes skill text. A planned check will reject commit types that trigger no release, such as `docs` or `chore`, when a commit changes how a skill or a hook behaves.
+- **Accepted:** A pull request check fails when it changes a skill or a hook but holds no commit that triggers a release. Types such as `docs` and `chore` trigger none; adding one `fix` commit is enough. It watches any `SKILL.md`, a skill's `references/` or `scripts/`, or hook code and JSON, including renames and regenerated copies. It does not cover other shipped skill files, such as `guides/`, `templates/`, `agents/`, `schemas/` and root JSON files, and it does not check direct pushes to `main`.
 - **Moved to V2:** The test groups stay as they are. They are visible in the names, but CI does not yet choose groups by change.
 - **Accepted:** Tests that compete for resources can fail without a real defect; they are watched, not hidden.
 

@@ -807,6 +807,12 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **router:** a word that only names a subject, such as architecture or verifier, no longer sends a small request to the team workflow ([#673](https://github.com/dyphn1/Harness-everything/issues/673))
+* **action gate:** a tool call can no longer pass by calling its own action harmless; `docs/hooks-safety/gate-rules.md` checks every rule with examples
+* **status:** the prompt hook says when to leave the Harness Status block out, and prints the template only for a new tier 2 or tier 3 request ([#672](https://github.com/dyphn1/Harness-everything/issues/672))
+* **release:** CI fails when a pull request changes a skill or a hook but nothing in it triggers a release
+* **board:** a card that names a renamed Harness skill shows its current name
+* **board:** a card closes when the session itself runs its accept command: the Claude Code and Codex hooks record an exact run with a reported exit code and answer with the `Next:` line
 * **docs:** CI fails when a document under `docs/<topic>/` cannot be reached by links from the page of its topic (`npm run test:docs:reachable`, also run by `test:references`)
 * **board:** a card can name one skill with a first action, and one `Next:` line from fixed rules shows it at a session start, when a card closes and in `harness board next`
 * **hooks:** the Claude Code and Codex hooks deliver the current board card and the lessons stored for the machine and the repository; `harness doctor` warns when stored lessons have no reader ([#732](https://github.com/dyphn1/Harness-everything/issues/732))

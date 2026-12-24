@@ -22,11 +22,13 @@ const { isTeamWorkflow } = require('./lib/stored-names');
  * Phase 4 attaches ensemble-review only as a post-selection modifier.
  */
 
+const STATUS_SKIP = 'Do not emit it for thanks, a bare continue, a short answer, or progress messages between tool calls.';
+
 const INVARIANT_TEXT = {
   'scope-lock': 'MUST route before execution and stay inside the authorized task/repository scope.',
   'environment-alignment': 'MUST establish relevant OS/shell/toolchain/host facts before relying on environment-sensitive behavior.',
   'verify-before-claim': 'MUST verify before claim with objective evidence appropriate to the change.',
-  'visible-status-updates': 'MUST render the single Markdown Harness Status with a visible heading, bullet-aligned bold labels, Current, Read / Evidence, and Next; add Risk / Blocked only when materially applicable.',
+  'visible-status-updates': 'MUST render the single Markdown Harness Status at the phase boundaries of non-trivial work, as the status contract below says.',
   'loop-awareness': 'MUST reconsider assumptions/re-plan when evidence shows iterative stagnation; numeric iteration values MAY guide but never hard-stop.',
   'objective-verification': 'MUST use an objective check for iterative work; self-critique alone is not verification.',
   'stage-contracts': 'When team is selected, stages MUST have explicit stage contracts and pass conditions.',
@@ -147,18 +149,24 @@ function printKernelContract(plan) {
   }
 
   console.log('\n=> USER-VISIBLE HARNESS STATUS CONTRACT (MUST):');
-  console.log('   - For non-trivial software/project work, the agent MUST render this single Markdown status shape:');
-  console.log('     ### 🚦 Harness Status');
-  console.log('');
-  console.log('     - **Current:** <what is being done now>');
-  console.log('     - **Read / Evidence:**');
-  console.log('       - <important file/source/evidence read or confirmed>');
-  console.log('       - <another item when multiple evidence items improve scanability>');
-  console.log('     - **Next:** <next intended action>');
-  console.log('     - **Risk / Blocked:** <only when materially applicable; omit otherwise>');
-  console.log('   - Keep evidence inline when there is only one short item; use nested bullets when there are multiple items.');
-  console.log('   - Emit it before substantive execution, after a major phase, when direction materially changes, at meaningful long-running phase boundaries, and before final completion (the final response may merge it naturally).');
-  console.log('   - This is a semantic communication MUST, not a hard execution lock, counter, or reset condition.');
+  // The full template only for routed non-trivial work; other prompts get the rule in one line (#672).
+  if (['tier2', 'tier3'].includes(plan.tier)) {
+    console.log('   - For non-trivial software/project work, the agent MUST render this single Markdown status shape:');
+    console.log('     ### 🚦 Harness Status');
+    console.log('');
+    console.log('     - **Current:** <what is being done now>');
+    console.log('     - **Read / Evidence:**');
+    console.log('       - <important file/source/evidence read or confirmed>');
+    console.log('       - <another item when multiple evidence items improve scanability>');
+    console.log('     - **Next:** <next intended action>');
+    console.log('     - **Risk / Blocked:** <only when materially applicable; omit otherwise>');
+    console.log('   - Keep evidence inline when there is only one short item; use nested bullets when there are multiple items.');
+    console.log('   - Emit it before substantive execution, after a major phase, when direction materially changes, at meaningful long-running phase boundaries, and before final completion (the final response may merge it naturally).');
+    console.log('   - This is a semantic communication MUST, not a hard execution lock, counter, or reset condition.');
+  } else {
+    console.log('   - Non-trivial work MUST still show ### 🚦 Harness Status (Current, Read / Evidence, Next) at its phase boundaries.');
+  }
+  console.log(`   - ${STATUS_SKIP}`);
 
   console.log('\n=> ACTIVE-STEP KNOWLEDGE BINDINGS (MUST):');
   console.log('   - Compose ordered requirement steps before execution. Each step declares the required/optional skills or references for that step.');
@@ -218,7 +226,7 @@ function printRetainedWorkflow(plan, workflow, activeStep = null, activeStages =
   } else {
     console.log('   - Active step: planning/execution obligations; step bindings are not composed or started yet.');
   }
-  console.log('   - Harness Status stays MUST: one block with Current, Read / Evidence, and Next; add Risk / Blocked only when material. Turn label stays MUST.');
+  console.log(`   - Harness Status stays MUST at phase boundaries of non-trivial work (Current, Read / Evidence, Next). ${STATUS_SKIP} Turn label stays MUST.`);
   console.log('   - Explicit user/host permission boundaries remain active.');
 }
 
@@ -276,4 +284,4 @@ if (prompt) {
 }
 }
 
-module.exports = { route, printWorkflowPlan, printRoutingCheckpoint, printKernelContract, printRetainedWorkflow };
+module.exports = { STATUS_SKIP, route, printWorkflowPlan, printRoutingCheckpoint, printKernelContract, printRetainedWorkflow };

@@ -146,6 +146,8 @@ No universal `TODO → TDD → change-verify` order is implied. But when a skill
 
 Typical triggers: repository-wide refactors, architecture/migration work, broad synthesis, or bounded delegation. The router may select `team-staged`, `team-parallel`, or `team-workspace`.
 
+The keyword data keeps two lists. A word that names a large activity (`tiers.tier3`: refactor, new feature, system analysis) sets Tier 3. A word that names a subject, role or artifact (`tiers.tier3Topic`: architecture, ADR, subagent, verifier) counts as Tier 2, however many of them appear.
+
 A selected team topology is a semantic execution contract for that run: required stage contracts, dependency/write-set validation, objective checks, synthesis, and cold verification **MUST** resolve. Host hooks may only remind when evidence is missing; that fail-open mechanism does not make the obligations optional.
 
 Tier 3 does **not** automatically mean multi-agent. The smallest sufficient topology still wins.

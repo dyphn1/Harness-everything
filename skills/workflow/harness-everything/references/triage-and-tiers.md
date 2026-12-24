@@ -173,6 +173,8 @@ When there is only one short evidence item, keep it inline on the **Read / Evide
 
 Emit it before substantive execution, after a major phase completes, when the plan/assumption/direction materially changes, at meaningful phase boundaries during long-running work, and before final completion. The final response may merge the last status naturally.
 
+Do not emit it for thanks, a bare continue, a short answer, or progress messages between tool calls. The prompt hook prints the full template only for a new tier-2 or tier-3 route; other prompts get the rule in one line.
+
 This is a semantic communication MUST. It does **not** create a runtime lock, counter, reset requirement, or permission boundary. The routing checkpoint below is source state for this format, not a second competing progress template.
 
 ## 7. Routing Checkpoint

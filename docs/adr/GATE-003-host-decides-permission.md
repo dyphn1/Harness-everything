@@ -38,7 +38,7 @@ The first gate forced a prompt in every mode, so a person who had chosen auto mo
 
 ## Limits
 
-- The rules have not been checked one by one against "irreversible or security-sensitive".
+- Checked one by one on 2026-12-25, the rules miss some irreversible actions and stop some harmless ones. See [gate-rules.md](../hooks-safety/gate-rules.md).
 - Packaging a hook does not prove that Codex runs it; [#122](https://github.com/dyphn1/Harness-everything/issues/122) is open.
 
 ## Evidence

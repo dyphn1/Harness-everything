@@ -25,3 +25,17 @@ One `claude -p` run on 2026-12-24 with the released plugin, to see whether the h
 
 - One run on one version and one system. Codex, Windows and Linux are not covered.
 - Whether the lesson changed what the model did. The command was harmless and was requested in the prompt.
+
+## A card closed by the session's own run
+
+A second trace on the same day, with the plugin loaded from the working tree of the change (`--plugin-dir`, after 1.25.0) and an empty repository with two cards. Card `two` waits for card `one`; the `accept` command of `one` is `node pass.js`. Model: Haiku. Personal settings and plugins were off.
+
+| Moment | What was seen |
+| --- | --- |
+| Session start | The model reported the line `Next: Card one. Work on "Card one".` |
+| It ran `node pass.js .`, with an extra argument | Nothing recorded, the card stayed open |
+| A new session ran `node pass.js` | The model quoted `Next: Card two. Work on "Card two".` The board showed `one` as done and `two` as open |
+
+The record holds the id of the session, the command and exit code 0. The number of Git objects in the repository did not change.
+
+This is one passing run on one host. Codex, Windows and a failing run were not tried live.

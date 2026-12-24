@@ -59,6 +59,9 @@ check(tier2.stdout.includes('USER-VISIBLE HARNESS STATUS CONTRACT (MUST)'),'kern
 for(const field of ['### 🚦 Harness Status','- **Current:**','- **Read / Evidence:**','- **Next:**','- **Risk / Blocked:**']){
   check(tier2.stdout.includes(field),'kernel status contract includes readable Markdown field '+field);
 }
+const trivial=runKernel('thanks');
+check(trivial.stdout.includes('USER-VISIBLE HARNESS STATUS CONTRACT (MUST)')&&!trivial.stdout.includes('- **Current:**'),'a trivial prompt gets no status template');
+check(trivial.stdout.includes('Do not emit it for thanks')&&tier2.stdout.includes('Do not emit it for thanks'),'status contract says when not to emit the block');
 check(tier2.stdout.includes('HARNESS ROUTING CHECKPOINT (INTERNAL SOURCE STATE — DO NOT RENDER SEPARATELY)'),'routing checkpoint is marked internal rather than user-facing');
 check(!tier2.stdout.includes('HARNESS ROUTING CHECKPOINT (REQUIRED VISIBLE STATE)'),'legacy duplicate-visible checkpoint label is absent');
 check(tier2.stdout.includes('nested bullets when there are multiple items'),'kernel tells agents to split dense evidence into nested bullets');

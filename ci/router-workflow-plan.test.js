@@ -497,6 +497,21 @@ if (validContract(tier3Keyword, 'Tier 3 keyword rationale')) {
   check(!/repository-wide scope|structured comparative experiment/i.test(tier3Keyword.contract.classification.rationale), 'Tier 3 keyword rationale does not claim unrelated macro signals');
 }
 
+// #673: one topic word names a subject, not the size of the work.
+for (const prompt of ['Rename the verifier field in the config', 'Add one line to the ADR', 'Show the subagent log', '把架構圖的標題改一下', '更新角色分工表的一個欄位', 'List the implementation tickets', '查看架構分析報告']) {
+  const small = runTier(prompt);
+  if (validContract(small, `topic word: ${prompt}`)) {
+    check(small.contract.classification.tier === 'tier2', `one topic word stays at Tier 2: ${prompt}`);
+    check(small.contract.workflowPlan.strategy !== 'team-staged', `one topic word does not select team-staged: ${prompt}`);
+  }
+}
+for (const prompt of ['Refactor the payment service', 'Redo the architecture across the entire codebase', '重構付款模組的架構', '分析整個專案所有檔案的架構', 'Redesign the architecture across the repository', '重新設計訂單系統']) {
+  const large = runTier(prompt);
+  if (validContract(large, `large request: ${prompt}`)) {
+    check(large.contract.workflowPlan.strategy === 'team-staged', `action or macro signal still selects team-staged: ${prompt}`);
+  }
+}
+
 const staged = runTier('Refactor the entire authentication architecture in dependent stages.');
 if (validContract(staged, 'team-staged')) {
   const plan = staged.contract.workflowPlan;

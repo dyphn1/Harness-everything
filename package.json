@@ -35,6 +35,7 @@
     "report": "node scripts/report-write.js",
     "dispatch": "node scripts/worker-dispatch.js",
     "test:repo-contract": "node ci/repository-contract.test.js",
+    "test:commit-type": "node scripts/commit-type-check.js",
     "test:consistency": "node ci/consistency-check.js && node ci/doc-capability-consistency.test.js && node ci/repository-contract.test.js && node ci/hosts-plugin-sync-behavior.test.js && node ci/prompt-contract-regressions.test.js && node scripts/host-rules-sync.js --check",
     "test:docs:capabilities": "node ci/doc-capability-consistency.test.js",
     "test:references": "node ci/reference-check.js && node ci/docs-reachable-behavior.test.js && node scripts/docs-reachable-check.js",
