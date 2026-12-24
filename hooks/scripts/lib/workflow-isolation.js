@@ -191,8 +191,8 @@ function linkedWorktree(cwd, boundRoot) {
 // trusted read-only set below. The scanner is deliberately lexical rather than
 // a raw regex split so quoted/escaped separator characters remain arguments.
 // Unsupported shell syntax still fails closed.
-const DANGEROUS_FLAG_RE = /\s(?:--(?:output|ext-diff|textconv|exec|pre|pre-glob|pager|open|batch|filters)|-[xoO])(?:\b|=)|\s-(?:exec|execdir|delete|fprint|fprintf)\b/i;
-const READ_ONLY_PREFIX_RE = /^(?:git\s+(?:status|rev-parse|diff|log|show|ls-files|check-ignore)(?:\s|$)|git\s+branch\s+--show-current$|git\s+worktree\s+list(?:\s|$)|gh\s+(?:issue|pr)\s+(?:view|list)(?:\s|$)|gh\s+repo\s+view(?:\s|$)|gh\s+auth\s+status(?:\s|$)|agy\s+(?:--version|plugin\s+(?:list|validate))(?:\s|$)|(?:pwd|ls|dir|cat|type|head|tail|wc|stat|rg|grep|echo|Get-Location|Get-ChildItem|Get-Content|Get-Command|Get-FileHash|Select-String|Select-Object|Sort-Object|Measure-Object|Format-Table|Format-List|Out-String|ConvertTo-Json|ConvertFrom-Json|Test-Path)(?:\s|$))/i;
+const DANGEROUS_FLAG_RE = /\s(?:--(?:output|ext-diff|textconv|exec|pre|pre-glob|pager|open|batch|filters)|-[xoO])(?:\b|=)|\s-(?:exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)\b/i;
+const READ_ONLY_PREFIX_RE = /^(?:git\s+(?:status|rev-parse|diff|log|show|ls-files|check-ignore)(?:\s|$)|git\s+branch\s+--show-current$|git\s+worktree\s+list(?:\s|$)|gh\s+(?:issue|pr)\s+(?:view|list)(?:\s|$)|gh\s+repo\s+view(?:\s|$)|gh\s+auth\s+status(?:\s|$)|agy\s+(?:--version|plugin\s+(?:list|validate))(?:\s|$)|(?:pwd|ls|dir|cat|type|head|tail|wc|stat|rg|grep|find|diff|echo|Get-Location|Get-ChildItem|Get-Content|Get-Command|Get-FileHash|Select-String|Select-Object|Sort-Object|Measure-Object|Format-Table|Format-List|Out-String|ConvertTo-Json|ConvertFrom-Json|Test-Path)(?:\s|$))/i;
 function isVerificationShell(command, options = {}) {
   return isVerificationCommand(command, options);
 }
