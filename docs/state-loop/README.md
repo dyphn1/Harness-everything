@@ -26,9 +26,18 @@ A skills-only installation has no session-start hook, so it shows no hand-off. A
 
 ## The work board
 
-The board keeps the tasks of one repository outside the repository, in `~/.harness/boards/`. Each card names one task, the files it may change and the command that proves it is done. `harness board` manages the cards.
+The board keeps the tasks of one repository outside the repository, in `~/.harness/boards/`. Each card names one task, the files it may change and how it is proven done. `harness board` manages the cards.
 
 On Claude Code and Codex, a new session shows the card that belongs to the current worktree, or the one named in `HARNESS_ITEM`. An edit outside the files on that card brings a short hint. The hint never blocks.
+
+A card is closed in one of two ways, and never both:
+
+| The card has | It closes when | Who writes the record |
+| --- | --- | --- |
+| `accept`: a command | `harness verify --item <id>` runs it and it exits 0 | The tool |
+| `check`: a sentence, for a document or a behavior that no command can test | `harness board confirm <id> --what "<what was confirmed>" --evidence "<where to see it>" --by "<who>"` | A person or an agent |
+
+`harness board count` counts completed phases by month. A card counts once, in the month it first passed, even if it breaks and is redone later. The two kinds are shown apart, because the second is a statement and not a tool result.
 
 ## What counts as one completed phase
 
@@ -57,7 +66,7 @@ Phases differ in size, and splitting work finer raises the count. Read the count
 
 - Status is also written on a change of direction and during long runs, so counting Status blocks does not count phases.
 - On Codex the block appears on almost every reply.
-- Nothing records completed phases yet; see the [open questions](../overview/boundaries.md#open-questions).
+- Only work that has a card is counted, and `harness board count` covers the board of one repository.
 
 What was tried before is in [history.md](history.md).
 

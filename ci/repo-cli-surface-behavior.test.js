@@ -65,6 +65,53 @@ test('a card goes from open to done through the published commands', (t) => {
   assert.match(done.stdout, /alpha: done/);
 });
 
+test('completed phases count once per card, with statements apart from tool records', (t) => {
+  const { repo, home, run, addCard } = fixture(t);
+  addCard();
+  const doc = { id: 'doc', title: 'Doc', owner: 'worker', write_set: ['a.md'], check: 'the page matches the decision' };
+  const add = (card) => run(['board', 'add', card.id, '--json', '-'], JSON.stringify(card));
+  assert.equal(add(doc).status, 0);
+  assert.equal(add({ ...doc, id: 'open' }).status, 0);
+  assert.equal(add({ ...doc, id: 'next', depends_on: ['doc'] }).status, 0);
+  assert.match(add({ ...doc, id: 'both', accept: ACCEPT }).stderr, /accept or check, not both/);
+  const count = () => JSON.parse(run(['board', 'count', '--json']).stdout);
+  const statusOf = (id) => JSON.parse(run(['board', 'show', '--json']).stdout).cards.find((c) => c.id === id).derived_status;
+
+  run(['verify', '--item', 'alpha']); // fails
+  assert.deepEqual(count(), []);
+  assert.equal(statusOf('next'), 'blocked');
+  fs.writeFileSync(path.join(repo, 'done.txt'), 'x\n');
+  run(['verify', '--item', 'alpha']);
+  fs.rmSync(path.join(repo, 'done.txt')); // breaks, then is redone
+  run(['verify', '--item', 'alpha']);
+  fs.writeFileSync(path.join(repo, 'done.txt'), 'x\n');
+  run(['verify', '--item', 'alpha']);
+
+  assert.match(run(['board', 'view', 'doc']).stdout, /Check: the page matches the decision[\s\S]*harness board confirm doc/);
+  assert.equal(run(['verify', '--item', 'doc']).status, 1, 'there is no command to run');
+  const say = ['--what', 'read against the decision', '--evidence', 'docs/a.md'];
+  assert.match(run(['board', 'confirm', 'doc', ...say]).stderr, /needs --by/);
+  assert.match(run(['board', 'confirm', 'alpha', ...say, '--by', 'owner']).stderr, /accept command/);
+  assert.equal(run(['board', 'done', 'doc']).status, 1);
+  for (let i = 0; i < 2; i += 1) assert.equal(run(['board', 'confirm', 'doc', ...say, '--by', 'owner']).status, 0);
+  assert.equal(run(['board', 'done', 'doc']).status, 0);
+  assert.equal(statusOf('next'), 'open');
+
+  const [row, ...rest] = count();
+  assert.deepEqual(rest, []);
+  assert.deepEqual({ command: row.command, confirmed: row.confirmed }, { command: 1, confirmed: 1 });
+
+  // The month is the first pass, not the latest one.
+  const boards = path.join(home, '.harness', 'boards');
+  const log = path.join(boards, fs.readdirSync(boards)[0], 'witness', 'doc.jsonl');
+  const lines = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual([lines[0].what, lines[0].evidence, lines[0].by], ['read against the decision', 'docs/a.md', 'owner']);
+  lines[0].ts = '2026-01-15T12:00:00.000Z';
+  fs.writeFileSync(log, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  assert.deepEqual(count()[0], { month: '2026-01', command: 0, confirmed: 1 });
+  assert.match(run(['board', 'count']).stdout, /\| 2026-01 \| 0 \| 1 \|/);
+});
+
 test('verify leaves everything after -- to the command it runs', (t) => {
   const { repo, run, runs, addCard } = fixture(t);
   addCard();
