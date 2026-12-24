@@ -9,6 +9,7 @@ Work moves from **design**, to **project documents**, to **implementation**, so 
 - Prefer a diagram with a short list to plain prose.
 - Delete an outdated document. Git keeps it. Archive only when the old and the new text must both stay meaningful.
 - Put a new document in its topic folder, never at the `docs/` root.
+- Link each document from the page of its topic. CI checks this (`npm run test:docs:reachable`). Only `README.md` may lie in `docs/` itself. A link to a folder covers the files directly in it, so a new file there passes without a page edit.
 - Each topic has a `README.md` for today and a `history.md` for what was tried.
 
 ## Documents
@@ -26,8 +27,6 @@ A change to the policy files or to the list of governed documents needs a review
 
 - **Accepted:** The strict review tier still covers files that explain nothing, such as test runners.
 - **Moved to V2:** A change in code does not point to the document that describes it.
-- **Fix in V1:** Nothing automatic stops documents from scattering again. A CI check will require that a new document can be reached from the page of its topic.
-
 What was tried before is in [history.md](history.md).
 
 ## Open work
