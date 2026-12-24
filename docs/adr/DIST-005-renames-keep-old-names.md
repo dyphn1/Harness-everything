@@ -1,11 +1,11 @@
 ---
 id: DIST-005
-status: proposed
+status: accepted
 ---
 
 # DIST-005 — A rename keeps the old name working
 
-> Retrospective record of a decision that already shipped (2026-12-23).
+> Retrospective record of a decision that already shipped (2026-12-23). The owner accepted it on 2026-12-24.
 
 ## Decision
 

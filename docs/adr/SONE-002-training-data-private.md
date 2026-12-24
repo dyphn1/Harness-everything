@@ -1,11 +1,11 @@
 ---
 id: SONE-002
-status: proposed
+status: accepted
 ---
 
 # SONE-002 — Training data comes from daily use and stays private
 
-> Retrospective record of a decision that already shipped (2026-09-27).
+> Retrospective record of a decision that already shipped (2026-09-27). The owner accepted it on 2026-12-24.
 
 ## Decision
 

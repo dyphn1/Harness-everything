@@ -1,11 +1,11 @@
 ---
 id: GATE-003
-status: proposed
+status: accepted
 ---
 
 # GATE-003 — The action gate finds risky actions, the host decides
 
-> Retrospective record of a decision that already shipped (2026-09-15, extended 2026-09-18 and 2026-11-22).
+> Retrospective record of a decision that already shipped (2026-09-15, extended 2026-09-18 and 2026-11-22). The owner accepted it on 2026-12-24.
 
 ## Decision
 

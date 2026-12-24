@@ -1,11 +1,11 @@
 ---
 id: GATE-004
-status: proposed
+status: accepted
 ---
 
 # GATE-004 — A skill from outside is used once and is never trusted
 
-> Retrospective record of a decision that already shipped (2026-09-04, tightened 2026-10-07).
+> Retrospective record of a decision that already shipped (2026-09-04, tightened 2026-10-07). The owner accepted it on 2026-12-24.
 
 ## Decision
 

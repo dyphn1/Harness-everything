@@ -1,11 +1,11 @@
 ---
 id: ROUTE-003
-status: proposed
+status: accepted
 ---
 
 # ROUTE-003 — One Status block for every workflow
 
-> Retrospective record of a decision that already shipped (2026-09-21).
+> Retrospective record of a decision that already shipped (2026-09-21). The owner accepted it on 2026-12-24.
 
 ## Decision
 

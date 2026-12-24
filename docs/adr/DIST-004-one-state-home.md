@@ -1,11 +1,11 @@
 ---
 id: DIST-004
-status: proposed
+status: accepted
 ---
 
 # DIST-004 — Runtime state lives in one place outside the project
 
-> Retrospective record of a decision that already shipped (2026-09-10).
+> Retrospective record of a decision that already shipped (2026-09-10). The owner accepted it on 2026-12-24.
 
 ## Decision
 

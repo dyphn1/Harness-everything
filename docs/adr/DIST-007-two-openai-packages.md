@@ -1,11 +1,11 @@
 ---
 id: DIST-007
-status: proposed
+status: accepted
 ---
 
 # DIST-007 — The local Codex plugin and the public skills package are separate
 
-> Retrospective record of a decision that already shipped (2026-09-14).
+> Retrospective record of a decision that already shipped (2026-09-14). The owner accepted it on 2026-12-24.
 
 ## Decision
 

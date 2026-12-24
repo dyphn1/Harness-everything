@@ -1,11 +1,11 @@
 ---
 id: ROUTE-002
-status: proposed
+status: accepted
 ---
 
 # ROUTE-002 — The active step loads its skills, keywords do not
 
-> Retrospective record of a decision that already shipped (2026-10-13).
+> Retrospective record of a decision that already shipped (2026-10-13). The owner accepted it on 2026-12-24.
 
 ## Decision
 

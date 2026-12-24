@@ -1,11 +1,11 @@
 ---
 id: ROUTE-005
-status: proposed
+status: accepted
 ---
 
 # ROUTE-005 — Workers live for one task and are started by one command
 
-> Retrospective record of a decision that already shipped (2026-12-04, extended 2026-12-08).
+> Retrospective record of a decision that already shipped (2026-12-04, extended 2026-12-08). The owner accepted it on 2026-12-24.
 
 ## Decision
 

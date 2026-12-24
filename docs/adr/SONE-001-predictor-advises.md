@@ -1,11 +1,11 @@
 ---
 id: SONE-001
-status: proposed
+status: accepted
 ---
 
 # SONE-001 — The predictor scores options, it never authorizes
 
-> Retrospective record of a decision that already shipped (2026-09-22, extended 2026-11-30).
+> Retrospective record of a decision that already shipped (2026-09-22, extended 2026-11-30). The owner accepted it on 2026-12-24.
 
 ## Decision
 

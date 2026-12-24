@@ -1,11 +1,11 @@
 ---
 id: DIST-006
-status: proposed
+status: accepted
 ---
 
 # DIST-006 — The skill folder tree is the registry
 
-> Retrospective record of a decision that already shipped (2026-12-05).
+> Retrospective record of a decision that already shipped (2026-12-05). The owner accepted it on 2026-12-24.
 
 ## Decision
 

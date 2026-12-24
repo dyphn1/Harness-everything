@@ -1,11 +1,11 @@
 ---
 id: DIST-003
-status: proposed
+status: accepted
 ---
 
 # DIST-003 — OpenCode support is V2 only
 
-> Retrospective record of a decision that already shipped (2026-11-24).
+> Retrospective record of a decision that already shipped (2026-11-24). The owner accepted it on 2026-12-24.
 
 ## Decision
 

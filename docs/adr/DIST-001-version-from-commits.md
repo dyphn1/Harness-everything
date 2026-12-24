@@ -1,11 +1,11 @@
 ---
 id: DIST-001
-status: proposed
+status: accepted
 ---
 
 # DIST-001 — The commit history decides the version
 
-> Retrospective record of a decision that already shipped (2026-09-15).
+> Retrospective record of a decision that already shipped (2026-09-15). The owner accepted it on 2026-12-24.
 
 ## Decision
 

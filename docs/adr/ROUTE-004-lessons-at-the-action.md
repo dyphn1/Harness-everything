@@ -1,11 +1,11 @@
 ---
 id: ROUTE-004
-status: proposed
+status: accepted
 ---
 
 # ROUTE-004 — Lessons arrive at the action, and drafts stay local until approved
 
-> Retrospective record of a decision that already shipped (2026-11-21, extended by the local store up to 2026-12-01).
+> Retrospective record of a decision that already shipped (2026-11-21, extended by the local store up to 2026-12-01). The owner accepted it on 2026-12-24.
 
 ## Decision
 

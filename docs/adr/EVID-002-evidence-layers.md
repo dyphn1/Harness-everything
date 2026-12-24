@@ -1,11 +1,11 @@
 ---
 id: EVID-002
-status: proposed
+status: accepted
 ---
 
 # EVID-002 — Each kind of claim needs its own kind of evidence
 
-> Retrospective record of a decision that already shipped (2026-08-31, extended 2026-09-17).
+> Retrospective record of a decision that already shipped (2026-08-31, extended 2026-09-17). The owner accepted it on 2026-12-24.
 
 ## Decision
 

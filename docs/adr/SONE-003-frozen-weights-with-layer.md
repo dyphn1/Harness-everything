@@ -1,11 +1,11 @@
 ---
 id: SONE-003
-status: proposed
+status: accepted
 ---
 
 # SONE-003 — The predictor keeps its weights and adds a small layer
 
-> Retrospective record of a decision that already shipped (2026-12-01).
+> Retrospective record of a decision that already shipped (2026-12-01). The owner accepted it on 2026-12-24.
 
 ## Decision
 

@@ -1,11 +1,11 @@
 ---
 id: GATE-002
-status: proposed
+status: accepted
 ---
 
 # GATE-002 — How strong a rule is does not depend on what can enforce it
 
-> Retrospective record of a decision that already shipped (2026-09-21).
+> Retrospective record of a decision that already shipped (2026-09-21). The owner accepted it on 2026-12-24.
 
 ## Decision
 

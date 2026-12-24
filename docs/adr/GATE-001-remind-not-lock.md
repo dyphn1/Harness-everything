@@ -1,11 +1,11 @@
 ---
 id: GATE-001
-status: proposed
+status: accepted
 ---
 
 # GATE-001 — Harness reminds, it does not lock
 
-> Retrospective record of a decision that already shipped (2026-09-20, extended 2026-11-21).
+> Retrospective record of a decision that already shipped (2026-09-20, extended 2026-11-21). The owner accepted it on 2026-12-24.
 
 ## Decision
 

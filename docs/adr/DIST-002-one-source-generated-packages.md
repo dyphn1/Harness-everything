@@ -1,11 +1,11 @@
 ---
 id: DIST-002
-status: proposed
+status: accepted
 ---
 
 # DIST-002 — One source, and host packages are generated
 
-> Retrospective record of a decision that already shipped (2026-12-20).
+> Retrospective record of a decision that already shipped (2026-12-20). The owner accepted it on 2026-12-24.
 
 ## Decision
 
