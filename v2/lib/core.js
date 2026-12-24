@@ -62,7 +62,7 @@ function handle(event) {
     deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
     const itemView = card ? board.view(boardDir, item, { cwd, env }) : null;
-    if (card) try { board.recordShown(boardDir, item, { host, session, source: event.source, cwd }); } catch { /* the record never costs the card */ }
+    if (card) try { board.recordShown(boardDir, item, { host, session, source: event.source, model: event.model, cwd, env }); } catch { /* the record never costs the card */ }
     const found = card ? null : affected(cwd, fp);
     const checks = fp.host === 'claude-code'
       ? require('./probes').problemLines({ home: env.HOME || env.USERPROFILE || undefined })

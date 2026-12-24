@@ -384,7 +384,7 @@ function cmdBoard() {
     if (sub === 'next') {
       const current = board.resolveItem(boardDir, cwd, env);
       const ready = board.readyCards(boardDir, cwd);
-      const line = board.nextStep(boardDir, current, { cwd, env });
+      const { line } = board.nextStep(boardDir, current, { cwd, env });
       if (argv.includes('--json')) process.stdout.write(JSON.stringify({ current, next: line, ready: ready.map(({ id, title, skill }) => ({ id, title, skill: skill || null })) }, null, 2) + '\n');
       else process.stdout.write(`${line}\n${ready.map((c) => `- ${c.id}: ${c.title}${c.skill ? ` (${c.skill.id})` : ''}\n`).join('')}`);
       return;
@@ -403,7 +403,7 @@ function cmdBoard() {
       process.stderr.write(`Harness: ${error.message}\n`);
       process.exit(1);
     }
-    process.stdout.write(`${id}: confirmed\n${board.nextStep(boardDir, id, { cwd, env })}\n`);
+    process.stdout.write(`${id}: confirmed\n${board.nextStep(boardDir, id, { cwd, env }).line}\n`);
     return;
   }
 
@@ -439,7 +439,7 @@ function cmdVerify() {
     const fp = sense({ cwd, env });
     record(cwd, { session, kind: 'run', cmd: card.accept, exitCode, treeHash: currentHash });
     observe(cwd, { session, host: fp.host, fp, item: itemId, witness_pass: exitCode === 0, final_tree_hash: currentHash });
-    process.stderr.write(`harness: item ${itemId} witness (${exitCode === 0 ? 'pass' : 'fail'})\n${board.nextStep(boardDir, itemId, { cwd, env })}\n`);
+    process.stderr.write(`harness: item ${itemId} witness (${exitCode === 0 ? 'pass' : 'fail'})\n${board.nextStep(boardDir, itemId, { cwd, env }).line}\n`);
     process.exit(exitCode);
   }
 

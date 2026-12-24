@@ -41,7 +41,7 @@ function loadCard(boardDir, id) {
 
 function resolveItem(boardDir, cwd = process.cwd(), env = process.env) {
   if (!boardDir) return null;
-  if (env.HARNESS_ITEM && fs.existsSync(cardPath(boardDir, env.HARNESS_ITEM))) return env.HARNESS_ITEM;
+  if (env.HARNESS_ITEM) return fs.existsSync(cardPath(boardDir, env.HARNESS_ITEM)) ? env.HARNESS_ITEM : null; // never another card
   const root = repoRoot(cwd);
   if (!root) return null;
   const common = commonRoot(cwd);
@@ -68,7 +68,7 @@ function validateCard(card) {
   if (card.capability !== undefined && !['deep', 'standard', 'light'].includes(card.capability)) errors.push('capability must be deep, standard, or light');
   if (card.worktree !== undefined && card.worktree !== null && typeof card.worktree !== 'string') errors.push('worktree must be a string or null');
   if (card.depends_on !== undefined && (!Array.isArray(card.depends_on) || card.depends_on.some((id) => typeof id !== 'string'))) errors.push('depends_on must be an array of ids');
-  if (card.skill !== undefined && (!card.skill || typeof card.skill !== 'object' || !/^[A-Za-z0-9][A-Za-z0-9:_.-]{0,79}$/.test(card.skill.id) || !text(card.skill.first) || card.skill.first.length > 160)) errors.push('skill needs an id and a first action of 1–160 characters');
+  if (card.skill !== undefined && (!card.skill || typeof card.skill !== 'object' || typeof card.skill.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:_.-]{0,79}$/.test(card.skill.id) || !text(card.skill.first) || card.skill.first.length > 160)) errors.push('skill needs an id and a first action of 1–160 characters');
   if (card.slots !== undefined && (!Array.isArray(card.slots) || card.slots.some((s) => !s || typeof s.name !== 'string' || !['L1', 'L2', 'L3'].includes(s.level) || typeof s.value !== 'string' || s.value.length > 300))) errors.push('slots require name, valid level, and value up to 300 characters');
   if (card.notes !== undefined && (!Array.isArray(card.notes) || card.notes.some((n) => typeof n !== 'string' || n.length > 200))) errors.push('notes must be strings up to 200 characters');
   if (Array.isArray(card.write_set) && typeof card.accept === 'string') {
@@ -135,39 +135,54 @@ function readyCards(boardDir, cwd = process.cwd(), hash = undefined) {
   const waiting = (id) => cards.filter((card) => (card.depends_on || []).includes(id) && !lastPassed(boardDir, card.id)).length;
   return cards
     .filter((card) => !taken(card) && ['open', 'failing'].includes(deriveStatus(boardDir, card.id, cwd, hash).status))
-    .sort((a, b) => waiting(b.id) - waiting(a.id)); // the list is sorted by id, and sort keeps that order for ties
+    .sort((a, b) => waiting(b.id) - waiting(a.id) || (a.id < b.id ? -1 : 1));
 }
 
-function start(card) {
-  return card.skill ? `Load the \`${card.skill.id}\` skill, then ${card.skill.first}` : `Work on "${card.title}"`;
+// What to do for one card in a given state: the text, and the skill if the text names one.
+function stepFor(boardDir, card, status) {
+  if (status === 'failing') return { text: 'Fix what its check reports, then run it again.', skill: null };
+  if (status === 'stale') return { text: 'Files changed since it passed. Run its check again first.', skill: null };
+  if (status === 'blocked') return { text: `Do not start yet. It waits for ${card.depends_on.filter((dep) => !lastPassed(boardDir, dep)).join(', ')}.`, skill: null };
+  if (card.skill) return { text: `Load the \`${card.skill.id}\` skill, then ${card.skill.first}.`, skill: card.skill.id };
+  return { text: `Work on "${card.title}".`, skill: null };
 }
 
-// One line from fixed rules (docs/state-loop/README.md, "A fitting skill and the next step").
+// One decision for the line and for its record (docs/state-loop/README.md, "A fitting skill and the
+// next step"): { line, skill, status }.
 function nextStep(boardDir, id, { cwd = process.cwd(), env = process.env, hash = treeHash(cwd, { keepObjects: false }) } = {}) {
   const card = id && loadCard(boardDir, id);
-  if (card) {
-    const { status } = deriveStatus(boardDir, id, cwd, hash);
-    if (status === 'open') return `Next: ${start(card)}.`;
-    if (status === 'failing') return 'Next: Fix what the check of this card reports, then run it again.';
-    if (status === 'stale') return 'Next: Files changed since this card passed. Run its check again first.';
-    if (status === 'blocked') {
-      const open = (card.depends_on || []).filter((dep) => !lastPassed(boardDir, dep));
-      return `Next: Do not start yet. This card waits for ${open.join(', ')}.`;
-    }
-    if (env.HARNESS_ITEM) return `Card ${id} is closed.`;
+  const status = card ? deriveStatus(boardDir, id, cwd, hash).status : null;
+  const say = (text, skill = null) => ({ line: `Next: ${text}`, skill, status });
+  if (card && !['done', 'confirmed'].includes(status)) {
+    const step = stepFor(boardDir, card, status);
+    return say(`Card ${id}. ${step.text}`, step.skill);
   }
+  // A worker is never sent to a card that is not its own.
+  if (env.HARNESS_ITEM) return say(card ? `Nothing. Card ${id} is closed.` : `HARNESS_ITEM names ${env.HARNESS_ITEM}, which is not on this board.`);
   const [next] = readyCards(boardDir, cwd, hash);
-  if (next) return `Next: Card ${next.id}. ${start(next)}.`;
+  if (next) {
+    const step = stepFor(boardDir, next, deriveStatus(boardDir, next.id, cwd, hash).status);
+    return say(`Card ${next.id}. ${step.text}`, step.skill);
+  }
   const left = listCards(boardDir).filter((c) => !lastPassed(boardDir, c.id)).length;
-  return left ? `Next: No card is ready here. ${left} still open: see harness board show.` : 'Next: Every card on the board is closed.';
+  return say(left ? `No card is ready here. ${left} still open: see harness board show.` : 'Every card on the board is closed.');
+}
+
+// The Codex package has plugin.json at its root instead of package.json.
+function packageVersion() {
+  for (const name of ['package.json', 'plugin.json']) {
+    try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', name), 'utf8')).version || null; } catch { /* try the next one */ }
+  }
+  return null;
 }
 
 // Written when a session start shows a card: the only moment with a real session id. `source` tells a
 // start after compaction, which falls inside a turn. `skill` is null unless the line named one.
-function recordShown(boardDir, id, { host, session, source = null, cwd }) {
+// The version and the model cannot be found out later, and a comparison needs them. Claude Code sends no model.
+function recordShown(boardDir, id, { host, session, source = null, model = null, cwd, env }) {
   const hash = treeHash(cwd, { keepObjects: false });
-  const { status } = deriveStatus(boardDir, id, cwd, hash);
-  const row = { ts: new Date().toISOString(), host, session, source, card: id, status, skill: (status === 'open' && loadCard(boardDir, id)?.skill?.id) || null, ready: readyCards(boardDir, cwd, hash).length };
+  const { status, skill } = nextStep(boardDir, id, { cwd, env, hash });
+  const row = { ts: new Date().toISOString(), host, session, source, model, harness: packageVersion(), card: id, status, skill, ready: readyCards(boardDir, cwd, hash).length };
   fs.appendFileSync(path.join(boardDir, 'next.jsonl'), `${JSON.stringify(row)}\n`);
   return row;
 }
@@ -236,9 +251,9 @@ function view(boardDir, id, { cwd = process.cwd(), env = process.env } = {}) {
   const notes = [...(card.notes || [])];
   const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd, hash).status}] ${c.owner}: ${c.title}`);
   const closing = card.check !== undefined
-    ? `Done when this is confirmed: ${card.check}\nThen run: harness board confirm ${id} --what "<what>" --evidence "<where>" --by "<who>"`
+    ? `Done when the check above is confirmed. Then run: harness board confirm ${id} --what "<what>" --evidence "<where>" --by "<who>"`
     : `Done when: \`${card.accept}\` exits 0 on the final tree. Run it yourself; stop once it is green.`;
-  const footer = `${closing}\n${nextStep(boardDir, id, { cwd, env, hash })}`;
+  const footer = `${closing}\n${nextStep(boardDir, id, { cwd, env, hash }).line}`;
   const shorten = (value, max) => max <= 0 ? '' : [...value].slice(0, max).join('') + '…';
   const render = () => `## Overview\n${overview.join('\n')}\n## Card: ${id} [${status}]\nTitle: ${card.title}\nOwner: ${card.owner}\nWrite set: ${(card.write_set || []).join(', ')}\n${card.check !== undefined ? `Check: ${card.check}` : `Accept: ${card.accept}`}\nDepends on: ${(card.depends_on || []).join(', ') || 'none'}\n${slots.map((s) => `- [${s.level === 'L3' ? 'L3-HYPOTHESIS' : s.level}] ${s.name}: ${s.value}`).join('\n')}\n${notes.map((n) => `- ${n}`).join('\n')}\n## Neighbours\n${neighbors.join('\n')}${neighbors.length < listCards(boardDir).length - 1 ? '\n(+more)' : ''}\n${footer}`.trim();
   let output = render();

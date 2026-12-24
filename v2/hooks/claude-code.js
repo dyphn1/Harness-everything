@@ -23,7 +23,7 @@ function events(input) {
   }
   const edits = Array.isArray(toolInput.edits) ? toolInput.edits.map(e => e.new_string || '').join('\n') : undefined;
   return [{
-    host: 'claude-code', hook, session: input.session_id, agent: input.agent_id, source: input.source, cwd: input.cwd, action,
+    host: 'claude-code', hook, session: input.session_id, agent: input.agent_id, source: input.source, model: input.model, cwd: input.cwd, action,
     command: hook === 'prompt' ? input.prompt : toolInput.command,
     path: toolInput.file_path ? path.resolve(input.cwd, toolInput.file_path) : undefined,
     content: toolInput.new_string ?? toolInput.content ?? edits,

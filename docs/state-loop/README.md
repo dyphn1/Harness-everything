@@ -57,13 +57,13 @@ From the board follows one line that starts with `Next:`. It is computed by fixe
 | Failing | Fix what the check reports and run it again |
 | Stale: files changed after it passed | Run the check again first |
 | Blocked | Which cards it waits for |
-| Closed | The next card that is ready. With `HARNESS_ITEM` set, only that this card is closed, because a worker does not pick its next task |
+| Closed | The next card that is ready. With `HARNESS_ITEM` set, only that there is nothing left to do, because a worker does not pick its next task |
 
 Ready means: open or failing, not waiting for another card, and not taken by another worktree. A card whose last check passed is not offered again when later changes make that result stale. The card that most others wait for comes first.
 
 The line appears at the end of the card when a session starts, in the output of `verify --item` and `confirm` when a card closes, and in `harness board next`, which lists every ready card. Without a current card, a session start stays silent. A dispatch card should carry the same line, so that a worker sees it without a hook.
 
-Each start that shows a card is recorded in `next.jsonl` on the board: time, host, session, kind of start, card, status, the skill if the line named one, and the number of ready cards. Together with the local [observations](../predictor/observations.md) this tells whether the skill was loaded in a later turn. It cannot tell whether the line was the reason. A start after compaction falls inside a turn, so that turn counts as unknown.
+Each start that shows a card is recorded in `next.jsonl` on the board: time, host, session, kind of start, Harness version, model if the host reports it (Codex does, Claude Code does not), card, status, the skill if the line named one, and the number of ready cards. Together with the local [observations](../predictor/observations.md) this tells whether the skill was loaded in a later turn. It cannot tell whether the line was the reason. A start after compaction falls inside a turn, so that turn counts as unknown.
 
 ## What counts as one completed phase
 
