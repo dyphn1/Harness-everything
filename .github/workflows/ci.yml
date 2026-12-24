@@ -231,6 +231,12 @@ jobs:
       # #706: plugins/harness-everything is generated, not tracked.
       - name: Generate host plugin package
         run: npm run plugin:sync
+      - name: Commits that change skill or hook behaviour use a releasing type
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: npm run test:commit-type
       - name: Docs, manifest, and eval-coverage consistency
         run: npm run test:consistency
       - name: Skill executable and deep-dive references resolve
