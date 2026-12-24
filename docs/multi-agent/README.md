@@ -23,7 +23,7 @@ A good card gives five things: **limits, the finish line, references, where to l
 
 ## Known limits
 
-- **Fix in V1:** Cards often lack the whole picture. The [work board](../state-loop/README.md#the-work-board) can supply it and the hooks deliver the current card on Claude Code and Codex, but it has not been used on real work yet.
+- **Fix in V1:** Cards often lack the whole picture. The [work board](../state-loop/README.md#the-work-board) can supply it and the hooks deliver the current card on Claude Code and Codex. It has been used on seven real cards, on Claude Code only.
 - **Moved to V2:** Unfinished work of a stopped worker is not backed up.
 - **Moved to V2:** Nothing decides when to move a failing task to a stronger worker.
 

@@ -59,7 +59,7 @@ V2 improves on V1 by rebuilding it: it keeps what V1 proved and removes the prob
 
 ## Known limits
 
-- **Fix in V1:** Of the four paths that [complete V1](#when-v1-is-complete), startup knowledge was seen in one live test session. The other three have not run on real work.
+- **Fix in V1:** Of the four paths that [complete V1](#when-v1-is-complete), three have run on Claude Code: startup knowledge in live sessions, the work board and the next step on seven real cards on 2026-12-24 and 25. All seven workers took the suggested first action. Four cards named a skill that exists, and all four workers loaded it. This shows use, not benefit, because no worker ran without the suggestion. The monthly comparison has not been made, and Codex has not been checked in a live session.
 
 ## Open work
 
