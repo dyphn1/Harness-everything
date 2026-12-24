@@ -127,6 +127,26 @@ test('a card with a check names no test suite, and stop asks for the confirmatio
   assert.equal(run({ hook_event_name: 'Stop' }), '');
 });
 
+test('v1 carrier records only a run whose exit code is the command\'s own', (t) => {
+  const f = fixture(t);
+  const { workContext } = require('../../hooks/scripts/lib/work-context');
+  const env = { ...process.env, HOME: f.root, USERPROFILE: f.root, HARNESS_HOME: path.join(f.root, 'harness-home'), HARNESS_BOARD: f.boardDir, HARNESS_ITEM: 'card-1' };
+  const payload = (extra) => ({ hook_event_name: 'PostToolUse', session_id: 's', cwd: f.repo, tool_name: 'Bash', tool_input: { command: 'node --test v2/test/card.test.js' }, tool_response: {}, ...extra });
+  const witnessFile = path.join(f.boardDir, 'witness/card-1.jsonl');
+  // exit 1 that Claude Code reports as a success (grep, diff, test)
+  assert.equal(workContext('claude-code', payload({ tool_response: { returnCodeInterpretation: 'No matches found' } }), env), null);
+  // a failure that is not an exit code, such as a timeout or a refused call
+  assert.equal(workContext('claude-code', payload({ hook_event_name: 'PostToolUseFailure', error: 'Command timed out' }), env), null);
+  assert.equal(workContext('codex', payload({ tool_response: { is_error: true } }), env), null);
+  assert.equal(fs.existsSync(witnessFile), false);
+  assert.match(workContext('claude-code', payload({ tool_name: 'PowerShell' }), env), /^Next: /);
+  assert.equal(fs.readFileSync(witnessFile, 'utf8').trim().split('\n').length, 1);
+  // a long output must not lose the run
+  const adapter = path.resolve(__dirname, '../../hooks/scripts/experience-deliver.js');
+  const big = spawnSync(process.execPath, [adapter], { cwd: f.repo, env, input: JSON.stringify(payload({ tool_response: { stdout: 'x'.repeat(200 * 1024) } })), encoding: 'utf8' });
+  assert.match(big.stdout, /Next: /);
+});
+
 test('a record without a usable time is not counted', (t) => {
   const f = fixture(t);
   board.addCard(f.boardDir, { id: 'doc', title: 'Doc', owner: 'worker', write_set: ['a.md'], check: 'x' });
