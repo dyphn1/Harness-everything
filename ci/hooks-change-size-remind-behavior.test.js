@@ -80,7 +80,7 @@ test('the wait ends, and a clock that was set back does not silence the hook', t
 test('damaged state and state of an older version are read as defaults', t => {
   const { run, writeRaw } = setup(t);
   run();
-  for (const raw of ['null', '{}', '{', '[]', '{"overCount":"x"}', '{"overCount":9,"lastWarnedLines":0}']) {
+  for (const raw of ['null', '{}', '{', '[]', '{"overCount":"x"}', '{"overCount":0.5,"lastWarnedLines":100}', '{"overCount":-3}', '{"overCount":9,"lastWarnedLines":0}']) {
     writeRaw(raw);
     assert.match(run(), /Modified Files: 8/, raw);
   }

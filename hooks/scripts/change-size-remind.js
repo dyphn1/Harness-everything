@@ -18,7 +18,7 @@ function main(payload) {
     const readState = () => {
       let saved = null;
       try { saved = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (err) { /* use default */ }
-      const number = key => (Number.isFinite(saved?.[key]) ? saved[key] : 0);
+      const number = key => (Number.isSafeInteger(saved?.[key]) && saved[key] >= 0 ? saved[key] : 0);
       return { overCount: number('overCount'), lastWarnedLines: number('lastWarnedLines'), scanAgainAt: number('scanAgainAt') };
     };
     // Farther ahead than the longest wait means that the clock was set back: do not wait.
@@ -30,9 +30,10 @@ function main(payload) {
     const startedAt = performance.now();
     const statusRaw = execSync('git status --porcelain', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     const save = () => {
-      // A call that ran at the same time may have set a longer wait: keep it.
+      // A call that ran at the same time may have set a longer wait: keep it. Without a lock two
+      // writes can still cross; that costs one more scan.
       const other = readState().scanAgainAt;
-      state.scanAgainAt = Math.max(Date.now() + waitAfter(performance.now() - startedAt), waiting(other) ? other : 0);
+      state.scanAgainAt = Math.max(Date.now() + Math.ceil(waitAfter(performance.now() - startedAt)), waiting(other) ? other : 0);
       try {
         fs.writeFileSync(stateFile, JSON.stringify(state), 'utf8');
       } catch (err) { /* ignore */ }

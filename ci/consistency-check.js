@@ -95,7 +95,7 @@ const bundledVerificationContract = path.join(coreDir, 'scripts', 'lib', 'verifi
 check(
   'harness-everything: bundled verification contract matches canonical source',
   generatedCopyMatches(canonicalVerificationContract, bundledVerificationContract),
-  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/verification-contract.js',
+  'copy scripts/lib/verification-contract.js to skills/workflow/harness-everything/scripts/lib/, then run npm run plugin:sync',
 );
 check(
   'harness-everything: bundled handoff-write reader matches canonical source',

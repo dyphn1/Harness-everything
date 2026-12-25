@@ -20,21 +20,22 @@ function repoRoot(cwd = process.cwd()) {
   return root ? path.resolve(root) : null; // git prints C:/x on Windows
 }
 
-// The repository that holds `root` as a submodule, or null. In a submodule `.git` is a file that
-// points below `modules/` of the superproject, so an ordinary repository costs no git call.
+// The repository that holds `root` as a submodule, or null. Only a folder with a `.gitmodules`
+// above it can be one, so an ordinary repository costs no git call.
 function superproject(root) {
-  let link;
-  try { link = fs.readFileSync(path.join(root, '.git'), 'utf8'); } catch { return null; }
-  if (!/^gitdir:.*[\\/]modules[\\/]/.test(link)) return null;
+  for (let dir = path.dirname(root); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.gitmodules'))) break;
+    if (dir === path.dirname(dir)) return null;
+  }
   const outer = git(root, ['rev-parse', '--show-superproject-working-tree']);
   return outer ? path.resolve(outer) : null;
 }
 
 // Paths of the submodules that `root` declares.
 function submodulePaths(root) {
-  let text;
-  try { text = fs.readFileSync(path.join(root, '.gitmodules'), 'utf8'); } catch { return []; }
-  return [...text.matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)].map(m => m[1]);
+  if (!root || !fs.existsSync(path.join(root, '.gitmodules'))) return [];
+  const listed = git(root, ['config', '--file', '.gitmodules', '--get-regexp', '^submodule\\..*\\.path$']);
+  return (listed || '').split(/\r?\n/).map(line => /\.path (.+)$/.exec(line)?.[1]).filter(Boolean);
 }
 
 function stateDir(cwd = process.cwd(), env = process.env) {

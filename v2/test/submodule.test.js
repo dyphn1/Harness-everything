@@ -79,6 +79,37 @@ test('moving between superproject and submodule shows each header once', t => {
   assert.equal(act(sub, 'ls'), '');
 });
 
+test('a submodule that keeps its own .git folder is recognised, an unregistered clone is not', t => {
+  const { app, lib, env, act } = setup(t);
+  for (const name of ['old', 'stray']) git(app, 'clone', '-q', lib, name);
+  git(app, 'submodule', '-q', 'add', lib, 'old');
+  assert.ok(fs.statSync(path.join(app, 'old', '.git')).isDirectory());
+  assert.match(act(path.join(app, 'old'), 'go build ./...'), /submodule old of app[\s\S]*APP RULE/);
+  assert.deepEqual(load({ cwd: path.join(app, 'stray'), env }).map(e => e.id), []);
+});
+
+test('nested submodules belong to one superproject', t => {
+  const { app, sub, lib, act } = setup(t);
+  git(sub, 'submodule', '-q', 'add', lib, 'inner');
+  const inner = path.join(sub, 'inner');
+  assert.match(act(inner, 'go build ./...'), /APP RULE/);
+  assert.deepEqual([app, sub, inner, sub, app, inner].map(cwd => /OS /.test(act(cwd, 'ls'))), [true, true, false, false, false, false]);
+});
+
+test('a submodule inside a linked worktree finds that worktree', t => {
+  const { app, env } = setup(t);
+  const linked = path.join(path.dirname(app), 'linked');
+  git(app, 'worktree', 'add', '-q', '-b', 'side', linked);
+  git(linked, 'submodule', '-q', 'update', '--init');
+  assert.deepEqual(load({ cwd: path.join(linked, 'libs', 'core'), env }).map(e => e.id), ['build-rule']);
+});
+
+test('the names of the submodules are read as git reads them', t => {
+  const { app } = setup(t);
+  fs.writeFileSync(path.join(app, '.gitmodules'), '[submodule "a"]\n\tPATH = "Lib A"\n[submodule "b"]\n\tpath = old # comment\n');
+  assert.match(summary(sense({ cwd: app })), /submodules: Lib A, old;/);
+});
+
 test('the shipped hook delivers a rule of the superproject without any machine rule', t => {
   const { sub, env } = setup(t);
   const run = spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'hooks', 'scripts', 'experience-deliver.js')], {
@@ -91,6 +122,6 @@ test('the shipped hook delivers a rule of the superproject without any machine r
 
 test('the usual Go and Rust checks count as verification', () => {
   const { legacyVerificationCommand: verifies } = require('../../skills/workflow/harness-everything/scripts/lib/verification-contract');
-  for (const command of ['go test ./...', 'go vet ./...', 'go build ./...', 'cargo test', 'cargo check', 'cargo clippy --all-targets', 'cargo build', 'cargo nextest run']) assert.equal(verifies(command), true, command);
-  for (const command of ['go run .', 'go get x', 'cargo run', 'cargo add x', 'cargo nextest list', 'go version']) assert.equal(verifies(command), false, command);
+  for (const command of ['go test ./...', 'go vet ./...', 'go build ./...', 'cargo test', 'cargo check', 'cargo clippy --all-targets', 'cargo build', 'cargo nextest run', 'cargo test -- --help-me', 'go test -run Help ./...', 'cargo test -- -n']) assert.equal(verifies(command), true, command);
+  for (const command of ['go run .', 'go get x', 'cargo run', 'cargo add x', 'cargo nextest list', 'go version', 'go build -n ./...', 'go vet -n ./...', 'cargo build --help', 'cargo clippy --version', 'cargo nextest run -h', 'go test -h']) assert.equal(verifies(command), false, command);
 });
