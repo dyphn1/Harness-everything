@@ -141,8 +141,13 @@ try {
   const { isHarnessRepo } = requireWorkspace();
   const auditingSelf = isHarnessRepo(workspaceRoot)
     || path.resolve(workspaceRoot) === path.resolve(getHarnessRoot());
+  // A plugin registers the hooks itself: the repair would register each of them twice (#761).
+  // The variable can belong to another plugin, so it has to name this copy.
+  const pluginRoot = process.env.CLAUDE_PLUGIN_ROOT;
+  const fromPlugin = Boolean(pluginRoot)
+    && fs.realpathSync.native(pluginRoot) === fs.realpathSync.native(getHarnessRoot());
 
-  if (missing.length > 0 && !auditingSelf) {
+  if (missing.length > 0 && !auditingSelf && !fromPlugin) {
     console.log(`\n[Self-Heal] Missing integration touchpoints: ${missing.join(', ')}`);
     console.log(`[Self-Heal] Repair (idempotent): node "${path.join(__dirname, 'install-repair.js')}"`);
   }
