@@ -185,6 +185,30 @@ test('the Codex hook stops a call also when Claude Code started Codex', () => {
   }
 });
 
+test('the Codex hook stops a call it cannot read', async () => {
+  const { spawn } = require('node:child_process');
+  const attempt = (write, env) => new Promise(resolve => {
+    const child = spawn(process.execPath, [path.join(path.dirname(SCRIPT), 'codex-action-gate.js')], {
+      cwd: temp, env: { ...process.env, CLAUDECODE: '1', HARNESS_STATE_HOME: path.join(temp, 'state'), HARNESS_ACTION_GATE_HOST: '', ...env },
+    });
+    let out = '';
+    child.stdout.on('data', chunk => { out += chunk; });
+    child.stdin.on('error', () => {});
+    child.on('close', code => resolve({ code, out }));
+    write(child);
+  });
+  const late = text => child => { child.stdin.write(text); child.stderr.once('data', () => child.stdin.end()); setTimeout(() => child.stdin.end(), 3000); };
+  for (const policy of ['', 'always-ask']) {
+    const env = { HARNESS_ACTION_GATE_POLICY: policy };
+    assert.deepStrictEqual(await attempt(child => child.stdin.end('{"not json'), env), { code: 2, out: '' }, `broken input, policy ${policy}`);
+    for (const text of ['', '{"tool_name":"Bash"']) {
+      assert.deepStrictEqual(await attempt(late(text), { ...env, HARNESS_ACTION_GATE_STDIN_TIMEOUT_MS: '200' }), { code: 2, out: '' }, `late input after "${text}", policy ${policy}`);
+    }
+  }
+  const adapter = require(path.join(path.dirname(SCRIPT), 'codex-action-gate.js'));
+  assert.strictEqual(adapter.processPayload(call('git push -f'), { host: undefined, sessionDir }).exitCode, 2);
+});
+
 test('a long command is read quickly', () => {
   const started = Date.now();
   assert.strictEqual(ruleFor(`git ${'-c a=b '.repeat(4000)}push -f`), 'git-force-push');
