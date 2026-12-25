@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.26.6](https://github.com/dyphn1/Harness-everything/compare/v1.26.5...v1.26.6) (2026-12-25)
+
+### Bug Fixes
+
+* **bootstrap:** stop asking plugin users to repair a working installation ([85d1a84](https://github.com/dyphn1/Harness-everything/commit/85d1a84a379bc4071180ac130780a6524440cc81)), closes [#761](https://github.com/dyphn1/Harness-everything/issues/761)
+
 ## [1.26.5](https://github.com/dyphn1/Harness-everything/compare/v1.26.4...v1.26.5) (2026-12-25)
 
 ### Bug Fixes
