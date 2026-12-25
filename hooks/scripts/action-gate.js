@@ -474,7 +474,10 @@ function safeRecordId(payload, commandHash) {
   return toolUseId || commandHash.slice(0, 32);
 }
 
-// Asked, then run with success: the user allowed exactly this call, in this folder and this session.
+// Folder names shorten the session id, so the record names the session itself.
+const sessionKey = payload => hashExact((payload && (payload.session_id || payload.sessionId)) || '');
+
+// finalizeExecution writes `approved`. It holds for exactly this call, in this folder and this session.
 function approvedBefore(payload, options) {
   const hash = hashExact(exactPayloadText(payload));
   try {
@@ -482,8 +485,8 @@ function approvedBefore(payload, options) {
     return fs.readdirSync(dir).filter(name => name.endsWith('.json')).some(name => {
       try {
         const record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-        return record.askedUser === true && record.disposition === 'executed' && record.executionOutcome === 'success'
-          && record.commandHash === hash && record.toolName === toolNameOf(payload) && record.cwd === (payload.cwd || null);
+        return record.approved === true && record.commandHash === hash && record.toolName === toolNameOf(payload)
+          && record.session === sessionKey(payload) && record.cwd === (payload.cwd || null);
       } catch (_) { return false; }
     });
   } catch (_) { return false; } // unknown means ask
@@ -586,7 +589,7 @@ function evaluatePreToolUse(payload, options = {}) {
   const risk = hostSupportsAsk(host) ? highRisk(payload, rule) : null;
   // Owner, 2026-12-25 (#745): a high-risk action needs an explicit yes the first time, in every mode.
   if (hostSupportsAsk(host) && (gatePolicy(options) === ALWAYS_ASK_POLICY || (risk && !approvedBefore(payload, { ...options, sessionDir: context.sessionDir })))) {
-    const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir }, { askedUser: true, cwd: payload.cwd || null });
+    const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir }, { session: sessionKey(payload), cwd: payload.cwd || null });
     return { kind: 'ask', exitCode: 0, stdout: askOutput(table.degraded ? reason : risk || reason), stderr: null, rule, table, record };
   }
   if (hostSupportsAsk(host)) {
@@ -627,6 +630,8 @@ function finalizeExecution(payload, outcome, options = {}) {
     if (record.disposition === 'executed' && known && outcome === 'unknown') {
       return { kind: 'audit', exitCode: 0, record };
     }
+    // Only the call that was waiting for the user can become an approval, once.
+    if (record.disposition === 'pending-approval' && outcome === 'success' && record.toolName === toolNameOf(payload) && record.session === sessionKey(payload)) record.approved = true;
     record.disposition = 'executed';
     record.executionOutcome = outcome;
   }
