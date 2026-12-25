@@ -190,15 +190,19 @@ function normalizeActionDescriptor(payload, options = {}) {
   };
 }
 
-// A change that cannot simply be changed back, or that exposes something or grants access. Creating or editing a merge
-// request is not a merge.
-function isHardToUndo(payload) {
+// Grants access or makes something public.
+function changesAccess(payload) {
   const operation = operationOf(toolNameOf(payload));
   const { private: hidden, visibility } = toolInputOf(payload) || {};
-  const editsMergeRequest = /(?:create|update|edit|add|close|reopen)_?(?:\w+_)?merge_?request|merge_?request_?(?:create|update|edit|close|reopen)/.test(operation) && !/accept|auto|and_merge/.test(operation);
-  return (/merge/.test(operation) && !editsMergeRequest)
-    || /overwrite|reset|secret|permission|collaborator/.test(operation)
+  return /secret|permission|collaborator/.test(operation)
     || (/repo|project/.test(operation) && !/create/.test(operation) && (hidden === false || String(visibility).toLowerCase() === 'public'));
+}
+
+// A change that cannot simply be changed back. Creating or editing a merge request is not a merge.
+function isHardToUndo(payload) {
+  const operation = operationOf(toolNameOf(payload));
+  const editsMergeRequest = /(?:create|update|edit|add|close|reopen)_?(?:\w+_)?merge_?request|merge_?request_?(?:create|update|edit|close|reopen)/.test(operation) && !/accept|auto|and_merge/.test(operation);
+  return (/merge/.test(operation) && !editsMergeRequest) || /overwrite|reset/.test(operation) || changesAccess(payload);
 }
 
 function structuredRule(payload, options = {}) {
@@ -424,12 +428,14 @@ function classify(payload, rules, sessionDir) {
   return null;
 }
 
-// On a host that decides by itself, the user hears about security-sensitive actions and secrets files only.
-function userNotice(payload, rule) {
-  if (!SHELLS.includes(toolNameOf(payload))) return null;
-  const file = new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), toolNameOf(payload))));
+// High risk: a security-sensitive rule, or any matched action that names a secrets file or changes access.
+// Returns what to tell the user, or null.
+function highRisk(payload, rule) {
+  const tool = toolNameOf(payload);
+  if (!SHELLS.includes(tool)) return changesAccess(payload) ? `[Harness actionGate:${rule.id}] This changes who has access, or a secret.` : null;
+  const file = new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), tool)));
   if (!rule.tellUser && !file) return null;
-  return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${file[0]}.` : ''} Your permission mode decides.`;
+  return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${file[0]}.` : ''}`;
 }
 
 function routerActionGateHint(payload) {
@@ -466,6 +472,21 @@ function auditDirectory(payload, options = {}) {
 function safeRecordId(payload, commandHash) {
   const toolUseId = String((payload && (payload.tool_use_id || payload.toolUseId)) || '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 160);
   return toolUseId || commandHash.slice(0, 32);
+}
+
+// Asked, then run with success: the user allowed exactly this call, in this folder and this session.
+function approvedBefore(payload, options) {
+  const hash = hashExact(exactPayloadText(payload));
+  try {
+    const dir = auditDirectory(payload, options);
+    return fs.readdirSync(dir).filter(name => name.endsWith('.json')).some(name => {
+      try {
+        const record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+        return record.askedUser === true && record.disposition === 'executed' && record.executionOutcome === 'success'
+          && record.commandHash === hash && record.toolName === toolNameOf(payload) && record.cwd === (payload.cwd || null);
+      } catch (_) { return false; }
+    });
+  } catch (_) { return false; } // unknown means ask
 }
 
 function atomicWriteJson(filePath, value) {
@@ -562,15 +583,17 @@ function evaluatePreToolUse(payload, options = {}) {
   }
 
   const reason = decisionReason(rule, table);
-  if (hostSupportsAsk(host) && gatePolicy(options) === ALWAYS_ASK_POLICY) {
-    const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir });
-    return { kind: 'ask', exitCode: 0, stdout: askOutput(reason), stderr: null, rule, table, record };
+  const risk = hostSupportsAsk(host) ? highRisk(payload, rule) : null;
+  // Owner, 2026-12-25 (#745): a high-risk action needs an explicit yes the first time, in every mode.
+  if (hostSupportsAsk(host) && (gatePolicy(options) === ALWAYS_ASK_POLICY || (risk && !approvedBefore(payload, { ...options, sessionDir: context.sessionDir })))) {
+    const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir }, { askedUser: true, cwd: payload.cwd || null });
+    return { kind: 'ask', exitCode: 0, stdout: askOutput(table.degraded ? reason : risk || reason), stderr: null, rule, table, record };
   }
   if (hostSupportsAsk(host)) {
     const record = recordDecision(payload, rule, table, host, 'deferred-to-host', { ...options, sessionDir: context.sessionDir });
     // No permissionDecision: the host's mode, rules and classifier decide. A degraded rule
-    // table and a security-sensitive action still surface to the user as a systemMessage.
-    const message = [table.degraded && reason, userNotice(payload, rule)].filter(Boolean).join('\n');
+    // table and an approved high-risk action still surface to the user as a systemMessage.
+    const message = [table.degraded && reason, risk && `${risk} You approved this same call earlier in this session.`].filter(Boolean).join('\n');
     return { kind: 'defer', exitCode: 0, stdout: message ? warningOutput(message) : null, stderr: null, rule, table, record };
   }
 

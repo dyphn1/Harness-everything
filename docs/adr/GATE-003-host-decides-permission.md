@@ -11,7 +11,7 @@ status: accepted
 
 - The gate recognises risky actions, such as a forced push, a recursive delete, a publish, a deploy or sending a secrets file, in shell commands and in structured tools.
 - On Claude Code it records the match and returns no decision. The permission mode chosen by the user then applies. `HARNESS_ACTION_GATE_POLICY=always-ask` restores a forced prompt.
-- Since 2026-12-25 the user gets a message on Claude Code when a security-sensitive rule matches or a matched command names a secrets file. The message carries no permission decision. The owner asked for it in [#745](https://github.com/dyphn1/Harness-everything/issues/745).
+- Since 2026-12-25 a high-risk action is the exception on Claude Code: it asks the first time in every permission mode. After an approved, successful run the same call only shows a message for the rest of the session. The owner asked for it in [#745](https://github.com/dyphn1/Harness-everything/issues/745). [gate-rules.md](../hooks-safety/gate-rules.md#high-risk-actions) lists what counts.
 - On a host where Harness has no verified way to ask, a matched action is blocked.
 - A structured change that can be undone is left to the host on every platform. A merge, an overwrite or reset, a change to secrets, permissions or collaborators, making a repository public, and every delete, publish, deploy and send is gated. If the workflow explicitly requires a gate, every change is gated. The owner decided this on 2026-12-25 ([#745](https://github.com/dyphn1/Harness-everything/issues/745)); before, only a few exact GitHub operations were left to the host.
 - An action that matches no rule gets no extra restriction from Harness. The permission flow of the host still applies.
@@ -23,7 +23,9 @@ flowchart LR
   M -->|no| D
   M -->|"yes, but it can be undone<br/>and no gate is required"| D
   M -->|"yes, otherwise"| H{"Can the host ask?"}
-  H -->|"Claude Code"| D["Host permission flow decides"]
+  H -->|"Claude Code"| R{"High risk and not<br/>approved before?"}
+  R -->|no| D["Host permission flow decides"]
+  R -->|yes| Q["Asks the user"]
   H -->|"no verified way"| B["Blocked"]
 ```
 
@@ -33,7 +35,7 @@ The first gate forced a prompt in every mode, so a person who had chosen auto mo
 
 ## Rejected alternatives
 
-- **Always ask.** It overrides a choice the user already made.
+- **Always ask.** It overrides a choice the user already made. High-risk actions are few enough to ask about.
 - **List the exact harmless operations.** [#508](https://github.com/dyphn1/Harness-everything/issues/508) did this for GitHub on Codex. Every other tool, such as a draft or a note, stayed blocked.
 - **Treat an unknown tool as safe.** When the workflow explicitly requires a gate, an unknown structured action is gated too, and the host rules above decide what follows ([#135](https://github.com/dyphn1/Harness-everything/issues/135)).
 

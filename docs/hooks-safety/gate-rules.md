@@ -2,21 +2,43 @@
 
 The line: the gate may stop only what is **irreversible or security-sensitive**. Everything else is a reminder.
 
-This page describes what [action-gate.js](../../hooks/scripts/action-gate.js) and [action-gate-rules.json](../../hooks/scripts/action-gate-rules.json) match since [#745](https://github.com/dyphn1/Harness-everything/issues/745). The owner decided on 2026-12-25 that the gate also covers secrets files and downloaded scripts, and that it tells the user about them on Claude Code. The aim is to catch the common forms cheaply, not every spelling. Someone who wants to get around the rules can.
+This page describes what [action-gate.js](../../hooks/scripts/action-gate.js) and [action-gate-rules.json](../../hooks/scripts/action-gate-rules.json) match since [#745](https://github.com/dyphn1/Harness-everything/issues/745). The owner decided on 2026-12-25 that the gate also covers secrets files and downloaded scripts, and that a high-risk action needs an explicit yes. The aim is to catch the common forms cheaply, not every spelling. Someone who wants to get around the rules can.
 
 ## What a match does
 
 | Host | Calls that reach the gate | A match does |
 | --- | --- | --- |
-| Claude Code, default | `Bash`, `PowerShell`, `mcp__*` | Records it. The permission mode decides. The user also gets a message if the action is security-sensitive or names a secrets file |
+| Claude Code, default | `Bash`, `PowerShell`, `mcp__*` | Records it, and the permission mode decides. A **high-risk** match asks the first time, in every mode |
 | Claude Code, `always-ask` | same | Asks |
 | Codex | `Bash`, `apply_patch`, `mcp__*` | Stops (exit 2) |
 | Antigravity | `run_command`, as `Bash` | Stops (deny) |
 | Unknown host | any | Stops |
 
-- The message is for the user. It gives no permission decision, so the permission mode still applies ([GATE-003](../adr/GATE-003-host-decides-permission.md)).
 - Codex and Antigravity never send `PowerShell` to the gate. No rule lists `apply_patch`, so a patch passes. OpenCode has no action gate.
 - A broken rule table keeps the same rules: the built-in fallback equals the JSON table, and a test compares them.
+
+## High-risk actions
+
+High risk means one of these:
+
+- sending a secrets file, running a downloaded script or making a repository public;
+- any other matched command that names a secrets file, for example `rm -rf ~/.ssh/id_rsa`;
+- a structured call that changes a secret, a permission or a collaborator.
+
+```mermaid
+flowchart LR
+  A["High-risk match<br/>on Claude Code"] --> B{"Same call approved<br/>in this session?"}
+  B -->|No| C["Asks the user"]
+  C -->|"yes, and it succeeds"| D["Remembered"]
+  C -->|no| E["Does not run"]
+  B -->|Yes| F["Message only,<br/>the permission mode decides"]
+```
+
+- The same call means the same text or arguments, in the same folder and the same session. Another target, or a command added to it, asks again.
+- A run that failed is not remembered.
+- Where nobody can answer, such as `claude -p`, the call does not run.
+- Codex and Antigravity have no verified way to ask, so they stop every match, also a high-risk one.
+- See [GATE-003](../adr/GATE-003-host-decides-permission.md) for the decision.
 
 ## How a command is read
 
@@ -56,8 +78,6 @@ The audit record still holds the hash of the exact command, not of the prepared 
 
 **Secrets files:** `.env` and `.env.<name>` (not `example`, `sample`, `template` or `dist`), private SSH keys, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc`, `.git-credentials`, `.aws/credentials`, `.kube/config`, `credentials.json` and service account files.
 
-**The user is told** on Claude Code when one of the last three rules matches, or when any matched command names a secrets file, for example `rm -rf ~/.ssh/id_rsa`.
-
 **Scratch space** is the temporary directory of the system and the scratch folder of the session. A `cd` before a relative target counts. A target the gate cannot resolve is treated as outside.
 
 ## Structured tool rules
@@ -88,8 +108,9 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 - Not read: `ssh host "rm -rf …"`, code inside `python -c` or `node -e`, scripts in files, `echo "DROP TABLE x" | psql`, and a command built from variables.
 - A secrets file under another name, or one that is committed and then pushed, passes.
 - `git branch -D`, `git stash drop` and restoring one named file pass on purpose: the loss is small or git can still recover it.
-- Codex and Antigravity have no verified way to ask, so a match there is a stop. The person can run the command.
+- On Codex and Antigravity a person who wants a stopped action has to run it.
+- The memory of an approval is a file in the session state. It protects against mistakes, not against an agent that forges it.
 
 ## Evidence
 
-[action-gate-commands.test.js](../../ci/action-gate-commands.test.js) runs the examples above through the classifier and the hook script. No command in an example is executed. On 2026-12-25 one live Claude Code run (2.1.358, macOS, plugin loaded from the working tree) sent a fake `.env` to a closed local port, and the user message appeared. Before release, about 14,500 shell commands from past sessions on one machine were classified with the old and the new rules: about 90 no longer match (single files, quoted or written text, branch names, rebuilt folders, and three deletes that a quoted text sent to another machine), and 24 more match: 23 real deletes and the test upload above.
+[action-gate-commands.test.js](../../ci/action-gate-commands.test.js) runs the examples above through the classifier and the hook script. No command in an example is executed. On 2026-12-25 live Claude Code sessions (2.1.358, macOS, plugin loaded from the working tree) sent a fake `.env` to a local server. In auto mode the first run asked, and after the approval the second run only showed the message. `claude -p` refused the call although `curl` was allowed. Before release, about 14,500 shell commands from past sessions on one machine were classified with the old and the new rules: about 90 no longer match (single files, quoted or written text, branch names, rebuilt folders, and three deletes that a quoted text sent to another machine), and 24 more match: 23 real deletes and the test upload above.
