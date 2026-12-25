@@ -12,11 +12,13 @@ const ADAPTERS = { 'claude-code': 'claude-code.js', codex: 'codex.js' };
 
 // Without a store or a board there is nothing to deliver: no git calls and no files under the home.
 function hasSources(cwd, env, harnessHome) {
+  const { superproject } = require('../../../v2/lib/paths');
   const home = harnessHome(env);
   if (env.HARNESS_BOARD || ['experiences', 'boards'].some(name => fs.existsSync(path.join(home, name)))) return true;
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
     if (fs.existsSync(path.join(dir, '.harness', 'experiences'))) return true;
-    if (fs.existsSync(path.join(dir, '.git')) || dir === path.dirname(dir)) return false; // never above the repository
+    // Never above the repository, except from a submodule to its superproject.
+    if ((fs.existsSync(path.join(dir, '.git')) && !superproject(dir)) || dir === path.dirname(dir)) return false;
   }
 }
 

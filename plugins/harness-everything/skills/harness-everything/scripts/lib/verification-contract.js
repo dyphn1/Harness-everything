@@ -289,7 +289,11 @@ function bypassesHooks(command) {
 const NODE_TEST_RE = /^node\s+--test(?:\s|$)/i;
 const DOC_BUILD_RE = /^(?:(?:uv|poetry)\s+run\s+mkdocs(?:\.exe)?\s+build|(?:(?:\.?[/\\])?(?:\.?venv|env)[/\\](?:Scripts|bin)[/\\])?(?:mkdocs(?:\.exe)?\s+build|sphinx-build(?:\.exe)?))(?:\s|$)/i;
 
+// `go build -n` prints what it would do; the others print help or a version.
+const GO_CARGO_INFO_RE = /^(?:go\s(?:.*\s)?-(?:n|h)|(?:go|cargo)\s(?:.*\s)?(?:--?help|--version|-h|-V))(?:\s|$)/;
+
 function isVerifierInfoQuery(command) {
+  if (GO_CARGO_INFO_RE.test(command.split(/\s--\s/)[0])) return true;
   const nodeTest = NODE_TEST_RE.exec(command);
   const verifier = nodeTest || DOC_BUILD_RE.exec(command);
   if (!verifier) return false;
@@ -306,8 +310,9 @@ function isVerifierInfoQuery(command) {
 
 function legacyVerificationCommand(command) {
   const value = stripWindowsCmdShim(normalizeCommand(command));
-  if (NODE_TEST_RE.test(value) || DOC_BUILD_RE.test(value)) return !isVerifierInfoQuery(value);
-  return /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|build|typecheck|check|verify)\b|npx\s+(?:jest|vitest|mocha|tsc|eslint)\b|(?:jest|vitest|mocha|pytest|rspec|phpunit)\b|(?:uv|poetry)\s+run\s+(?:pytest|ruff)\b|(?:make|just)\s+(?:test|check|lint|ci)\b|cargo\s+(?:test|check)\b|go\s+test\b|dotnet\s+(?:test|build)\b)/i.test(value);
+  if (isVerifierInfoQuery(value)) return false;
+  if (NODE_TEST_RE.test(value) || DOC_BUILD_RE.test(value)) return true;
+  return /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|build|typecheck|check|verify)\b|npx\s+(?:jest|vitest|mocha|tsc|eslint)\b|(?:jest|vitest|mocha|pytest|rspec|phpunit)\b|(?:uv|poetry)\s+run\s+(?:pytest|ruff)\b|(?:make|just)\s+(?:test|check|lint|ci)\b|cargo\s+(?:test|check|clippy|build|nextest\s+run)\b|go\s+(?:test|vet|build)\b|dotnet\s+(?:test|build)\b)/i.test(value);
 }
 
 function verificationCommandSet(cwd, options = {}) {

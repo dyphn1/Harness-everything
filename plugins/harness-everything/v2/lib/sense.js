@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { harnessHome, repoRoot } = require('./paths');
+const { harnessHome, repoRoot, submodulePaths, superproject } = require('./paths');
 
 const runGit = (cwd, args) => {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -68,6 +68,11 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
   const key = crypto.createHash('sha256').update([osName, shell, hostId, root, worktree, node].join('\0')).digest('hex').slice(0, 16);
   const fingerprint = { os: osName, shell, host: hostId, repo_root: root, repo_name, worktree, cwd_rel: root ? (path.relative(root, absCwd).split(path.sep).join('/') || '.') : '.', pkg_manager: null, test_cmd: null, node, key };
   if (!root) return fingerprint;
+  const outer = superproject(root);
+  // `root` is the outermost superproject: nested submodules are all parts of it.
+  let top = outer;
+  for (let up = outer && superproject(outer); up; up = superproject(up)) top = up;
+  if (outer) fingerprint.submodule_of = { root: top, name: path.basename(outer), path: path.relative(real(outer), real(root)).split(path.sep).join('/') };
 
   const home = harnessHome(env);
   const cacheFile = path.join(home, 'cache', `sense-${key}.json`);
@@ -100,7 +105,13 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
 // known, else a hint that keeps the full suite as a choice rather than the default.
 function summary(fp, exps = [], { accept, found } = {}) {
   const { testLine } = require('./affected');
-  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${accept || testLine(fp, found)}`];
+  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}${fp.submodule_of ? ` (submodule ${fp.submodule_of.path} of ${fp.submodule_of.name})` : ''}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${accept || testLine(fp, found)}`];
+  if (fp.submodule_of) lines.push(`commit here first, then record the new commit of ${fp.submodule_of.path} in ${fp.submodule_of.name}`);
+  const submodules = submodulePaths(fp.repo_root);
+  if (submodules.length) {
+    const more = submodules.length - 4;
+    lines.push(`submodules: ${submodules.slice(0, 4).join(', ')}${more > 0 ? ` and ${more} more` : ''}; git status, diff and log here do not list the files changed inside them. Run git and tests in the submodule; commit inside the submodule first, then record its new commit here`);
+  }
   if (exps.length) lines.push(`${exps.length} experience${exps.length === 1 ? '' : 's'} available`);
   return lines.join('\n').slice(0, 600);
 }
