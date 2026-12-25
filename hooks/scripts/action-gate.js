@@ -135,12 +135,17 @@ function inferToolFamily(tool, explicit) {
   return 'local-function';
 }
 
+// The server name says nothing about the action: mcp__get_provider__merge_pull_request is a merge.
+function operationOf(tool) {
+  return String(tool || '').toLowerCase().split('__').filter(Boolean).pop() || '';
+}
+
 function inferStructuredAction(tool, explicit) {
   const requested = explicit && String(explicit.action || '').toLowerCase();
   if (['read', 'delete', 'publish', 'deploy', 'send', 'mutate', 'unknown'].includes(requested)) return requested;
-  const name = String(tool || '').toLowerCase();
+  const name = operationOf(tool);
   if (/(?:^|[_-])(get|list|read|search|find|fetch|show|inspect)(?:$|[_-])/.test(name)) return 'read';
-  if (/(?:delete|remove|destroy|drop|purge)/.test(name)) return 'delete';
+  if (/(?:delete|remove|destroy|drop(?!down)|purge)/.test(name)) return 'delete';
   if (/(?:publish|release_create|create_release|release-publish)/.test(name)) return 'publish';
   if (/(?:deploy|apply_production|promote)/.test(name)) return 'deploy';
   if (/(?:send|email|message|notify|post_message)/.test(name)) return 'send';
@@ -163,13 +168,8 @@ function normalizeActionDescriptor(payload, options = {}) {
   const tool = toolNameOf(payload);
   const input = toolInputOf(payload);
   const explicit = explicitActionDescriptor(payload);
-  const codex = detectHost(payload, options.host) === 'codex';
-  const codexPrUpdate = codex && isPullRequestUpdateTool(tool);
-  const codexIssueMutation = codex && isRoutineIssueTool(tool);
-  const protectedMcpMutation = codexPrUpdate || codexIssueMutation;
-  const toolFamily = inferToolFamily(tool, protectedMcpMutation ? null : explicit);
-  const inferred = inferStructuredAction(tool, explicit);
-  const action = protectedMcpMutation && !STRUCTURED_GATED_ACTIONS.has(inferred) ? 'mutate' : inferred;
+  const toolFamily = inferToolFamily(tool, explicit);
+  const action = inferStructuredAction(tool, explicit);
   const classification = STRUCTURED_GATED_ACTIONS.has(action)
     ? 'gated'
     : (STRUCTURED_SAFE_ACTIONS.has(action) ? 'safe' : 'unknown');
@@ -189,186 +189,22 @@ function normalizeActionDescriptor(payload, options = {}) {
   };
 }
 
-function isRoutinePullRequestCreation(toolName) {
-  const name = String(toolName || '');
-  const segments = name.split('__');
-  const last = segments[segments.length - 1];
-  return (last === 'create_pull_request' || name === 'create_pull_request');
-}
-
-function isPullRequestUpdateTool(name) {
-  return name.split('__').pop() === 'update_pull_request' || name === 'mcp__codex_apps__github_update_pull_request';
-}
-
-const ISSUE_COMMENT_TOOLS = new Set([
-  'mcp__codex_apps__github__add_comment_to_issue',
-  'mcp__codex_apps__github_add_comment_to_issue',
-]);
-const ISSUE_COMPLETED_CLOSE_TOOLS = new Set([
-  'mcp__codex_apps__github__update_issue',
-  'mcp__codex_apps__github_update_issue',
-]);
-const ISSUE_CREATE_TOOLS = new Set([
-  'mcp__codex_apps__github__create_issue',
-  'mcp__codex_apps__github_create_issue',
-  'mcp__github__create_issue',
-]);
-// Issue exceptions require an owner/name repository selector; an ownerless
-// name is uncertain and must keep the original gate.
-const OWNER_REPO_SELECTOR = /^[^/\s]+\/[^/\s]+$/;
-const SINGLE_REPO_SEGMENT = /^[^/\s]+$/;
-const ISSUE_CREATE_ALLOWED_KEYS = new Set([
-  'repository_full_name',
-  'repo_full_name',
-  'owner',
-  'repo',
-  'title',
-  'body',
-  'labels',
-  'assignees',
-  'milestone',
-]);
-
-function isIssueCreateTool(name) {
-  const text = String(name || '');
-  if (text === 'mcp__codex_apps__github_create_issue') return true;
-  const segments = text.split('__');
-  return segments.length >= 3
-    && segments[0].toLowerCase() === 'mcp'
-    && segments.slice(1, -1).every(Boolean)
-    && segments[segments.length - 1] === 'create_issue';
-}
-
-function isRoutineIssueTool(name) {
-  return ISSUE_COMMENT_TOOLS.has(name) || ISSUE_COMPLETED_CLOSE_TOOLS.has(name) || isIssueCreateTool(name);
-}
-
-function hasExactKeys(input, expected) {
-  const keys = Object.keys(input);
-  return keys.length === expected.length && expected.every(key => Object.prototype.hasOwnProperty.call(input, key));
-}
-
-function isNonEmptyStringArray(value) {
-  return Array.isArray(value) && value.every(item => typeof item === 'string' && item.trim() !== '');
-}
-
-function hasValidRepoSelector(input) {
-  const hasRepositoryFullName = Object.prototype.hasOwnProperty.call(input, 'repository_full_name');
-  const hasRepoFullName = Object.prototype.hasOwnProperty.call(input, 'repo_full_name');
-  const hasOwner = Object.prototype.hasOwnProperty.call(input, 'owner');
-  const hasRepo = Object.prototype.hasOwnProperty.call(input, 'repo');
-
-  const selectorForms = (hasRepositoryFullName ? 1 : 0)
-    + (hasRepoFullName ? 1 : 0)
-    + ((hasOwner || hasRepo) ? 1 : 0);
-  if (selectorForms !== 1) return false;
-
-  if (hasRepositoryFullName) {
-    return typeof input.repository_full_name === 'string' && OWNER_REPO_SELECTOR.test(input.repository_full_name);
-  }
-  if (hasRepoFullName) {
-    return typeof input.repo_full_name === 'string' && OWNER_REPO_SELECTOR.test(input.repo_full_name);
-  }
-  return hasOwner && hasRepo
-    && typeof input.owner === 'string' && SINGLE_REPO_SEGMENT.test(input.owner)
-    && typeof input.repo === 'string' && SINGLE_REPO_SEGMENT.test(input.repo);
-}
-
-function isRoutineIssueCreation(payload) {
-  if (!ISSUE_CREATE_TOOLS.has(toolNameOf(payload))) return false;
-  const input = toolInputOf(payload);
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
-  const keys = Object.keys(input);
-  if (!keys.every(key => ISSUE_CREATE_ALLOWED_KEYS.has(key))) return false;
-  if (!hasValidRepoSelector(input)) return false;
-  if (typeof input.title !== 'string' || input.title.trim() === '') return false;
-  if (Object.prototype.hasOwnProperty.call(input, 'body') && typeof input.body !== 'string') return false;
-  if (Object.prototype.hasOwnProperty.call(input, 'labels') && !isNonEmptyStringArray(input.labels)) return false;
-  if (Object.prototype.hasOwnProperty.call(input, 'assignees') && !isNonEmptyStringArray(input.assignees)) return false;
-  if (Object.prototype.hasOwnProperty.call(input, 'milestone')
-      && (!Number.isSafeInteger(input.milestone) || input.milestone <= 0)) return false;
-  return true;
-}
-
-function isRoutineIssueComment(payload) {
-  const input = toolInputOf(payload);
-  return ISSUE_COMMENT_TOOLS.has(toolNameOf(payload))
-    && input && typeof input === 'object' && !Array.isArray(input)
-    && hasExactKeys(input, ['repo_full_name', 'pr_number', 'comment'])
-    && typeof input.repo_full_name === 'string' && input.repo_full_name.trim() !== ''
-    && OWNER_REPO_SELECTOR.test(input.repo_full_name)
-    && Number.isSafeInteger(input.pr_number) && input.pr_number > 0
-    && typeof input.comment === 'string' && input.comment.trim() !== '';
-}
-
-function isRoutineIssueCompletedClose(payload) {
-  const input = toolInputOf(payload);
-  return ISSUE_COMPLETED_CLOSE_TOOLS.has(toolNameOf(payload))
-    && input && typeof input === 'object' && !Array.isArray(input)
-    && hasExactKeys(input, ['repository_full_name', 'issue_number', 'state', 'state_reason'])
-    && typeof input.repository_full_name === 'string' && input.repository_full_name.trim() !== ''
-    && OWNER_REPO_SELECTOR.test(input.repository_full_name)
-    && Number.isSafeInteger(input.issue_number) && input.issue_number > 0
-    && input.state === 'closed' && input.state_reason === 'completed';
-}
-
-function isPullRequestMetadataUpdate(payload) {
-  if (!isPullRequestUpdateTool(toolNameOf(payload))) return false;
-  const input = toolInputOf(payload);
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
-  const keys = Object.keys(input);
-  const allowed = new Set(['repository_full_name', 'pr_number', 'owner', 'repo', 'pullNumber', 'pull_number', 'title', 'body']);
-  return keys.every(key => allowed.has(key))
-    && keys.some(key => key === 'title' || key === 'body')
-    && keys.filter(key => key === 'title' || key === 'body').every(key => typeof input[key] === 'string');
+// A change that cannot simply be changed back, or that exposes something. Creating or editing a merge
+// request is not a merge.
+function isHardToUndo(payload) {
+  const operation = operationOf(toolNameOf(payload));
+  const { private: hidden, visibility } = toolInputOf(payload) || {};
+  return /merge(?!_?requests?)|accept_?merge/.test(operation)
+    || (/repo/.test(operation) && !/create/.test(operation) && (hidden === false || String(visibility).toLowerCase() === 'public'));
 }
 
 function structuredRule(payload, options = {}) {
   const descriptor = normalizeActionDescriptor(payload, options);
-  if (descriptor.toolFamily === 'shell') return { descriptor, rule: null };
-  if (descriptor.classification === 'safe') return { descriptor, rule: null };
-  // Routine PR creation is a host-deferred mutation, not a Harness-gated one:
-  // the generic create=>mutate heuristic must not add an extra challenge. The
-  // descriptor stays a mutation (not read/safe). An explicit required
-  // actionGate hint still gates it.
+  if (descriptor.toolFamily === 'shell' || descriptor.classification === 'safe') return { descriptor, rule: null };
   const hint = routerActionGateHint(payload);
-  if (isRoutinePullRequestCreation(descriptor.toolName) && descriptor.action === 'mutate' && !(hint && hint.required)) {
-    return { descriptor, rule: null };
-  }
-  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
-      && isPullRequestMetadataUpdate(payload) && !(hint && hint.required)) {
-    return { descriptor, rule: null, hostDeferred: true };
-  }
-  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
-      && isRoutineIssueComment(payload) && !(hint && hint.required)) {
-    return {
-      descriptor,
-      rule: null,
-      hostDeferred: true,
-      hostDeferredId: 'routine-issue-comment',
-      hostDeferredReason: 'Codex routine Issue comments defer to native task scope and permissions.',
-    };
-  }
-  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
-      && isRoutineIssueCompletedClose(payload) && !(hint && hint.required)) {
-    return {
-      descriptor,
-      rule: null,
-      hostDeferred: true,
-      hostDeferredId: 'routine-issue-completed-close',
-      hostDeferredReason: 'Codex routine Issue completed-close operations defer to native task scope and permissions.',
-    };
-  }
-  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
-      && isRoutineIssueCreation(payload) && !(hint && hint.required)) {
-    return {
-      descriptor,
-      rule: null,
-      hostDeferred: true,
-      hostDeferredId: 'routine-issue-create',
-      hostDeferredReason: 'Codex routine Issue creation defers to native task scope and permissions.',
-    };
-  }
+  const required = Boolean(hint && hint.required);
+  // Owner, 2026-12-25 (#745): a change that can be undone is left to the host. It stays a mutation in the audit.
+  if (descriptor.action === 'mutate' && !required && !isHardToUndo(payload)) return { descriptor, rule: null, hostDeferred: true };
   if (descriptor.classification === 'gated') {
     return {
       descriptor,
@@ -378,7 +214,7 @@ function structuredRule(payload, options = {}) {
       },
     };
   }
-  if (hint && hint.required) {
+  if (required) {
     return {
       descriptor,
       rule: {
@@ -707,8 +543,8 @@ function evaluatePreToolUse(payload, options = {}) {
 
   if (!rule) {
     const record = structured.hostDeferred ? recordDecision(payload, {
-      id: structured.hostDeferredId || 'routine-pr-metadata-update',
-      reason: structured.hostDeferredReason || 'Codex PR title/body metadata update defers to native task scope and permissions.',
+      id: 'reversible-mutation',
+      reason: 'A structured change that can be undone is left to the host.',
     }, table, host, 'deferred-to-host', { ...options, sessionDir: context.sessionDir }) : null;
     return {
       kind: 'allow',
@@ -920,6 +756,4 @@ module.exports = {
   validateRuleTable,
   normalizeActionDescriptor,
   structuredRule,
-  isRoutinePullRequestCreation,
-  isRoutineIssueCreation,
 };

@@ -13,7 +13,7 @@ status: accepted
 - On Claude Code it records the match and returns no decision. The permission mode chosen by the user then applies. `HARNESS_ACTION_GATE_POLICY=always-ask` restores a forced prompt.
 - Since 2026-12-25 the user gets a message on Claude Code when a security-sensitive rule matches or a matched command names a secrets file. The message carries no permission decision. The owner asked for it in [#745](https://github.com/dyphn1/Harness-everything/issues/745).
 - On a host where Harness has no verified way to ask, a matched action is blocked.
-- Some routine structured GitHub actions are left to the host: creating a pull request on any host and, on Codex, exact forms of creating, commenting on and completing an issue or editing the title and body of a pull request. If the workflow explicitly requires a gate, these exceptions do not apply.
+- A structured change that can be undone is left to the host on every platform. A merge, making a repository public, and every delete, publish, deploy and send is gated. If the workflow explicitly requires a gate, every change is gated. The owner decided this on 2026-12-25 ([#745](https://github.com/dyphn1/Harness-everything/issues/745)); before, only a few exact GitHub operations were left to the host.
 - An action that matches no rule gets no extra restriction from Harness. The permission flow of the host still applies.
 - The audit record keeps a hash of the action, not its raw arguments.
 
@@ -21,7 +21,7 @@ status: accepted
 flowchart LR
   A["Action"] --> M{"Rule matches?"}
   M -->|no| D
-  M -->|"yes, routine exception<br/>and no required gate"| D
+  M -->|"yes, but it can be undone<br/>and no gate is required"| D
   M -->|"yes, otherwise"| H{"Can the host ask?"}
   H -->|"Claude Code"| D["Host permission flow decides"]
   H -->|"no verified way"| B["Blocked"]
@@ -34,7 +34,7 @@ The first gate forced a prompt in every mode, so a person who had chosen auto mo
 ## Rejected alternatives
 
 - **Always ask.** It overrides a choice the user already made.
-- **Exempt all edits on Codex.** [#508](https://github.com/dyphn1/Harness-everything/issues/508) allowed only the exact operations that had been seen to fail.
+- **List the exact harmless operations.** [#508](https://github.com/dyphn1/Harness-everything/issues/508) did this for GitHub on Codex. Every other tool, such as a draft or a note, stayed blocked.
 - **Treat an unknown tool as safe.** When the workflow explicitly requires a gate, an unknown structured action is gated too, and the host rules above decide what follows ([#135](https://github.com/dyphn1/Harness-everything/issues/135)).
 
 ## Limits

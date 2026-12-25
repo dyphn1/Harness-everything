@@ -28,6 +28,5 @@ flowchart LR
 ## Known limits
 
 - **Accepted:** The gate catches the common forms of an action, not every spelling. [gate-rules.md](gate-rules.md#known-limits) lists what passes.
-- **Open:** On Codex and Antigravity some harmless structured changes, such as creating a draft, are still stopped ([#745](https://github.com/dyphn1/Harness-everything/issues/745)).
 
 What was tried before is in [history.md](history.md).

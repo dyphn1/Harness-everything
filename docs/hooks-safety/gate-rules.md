@@ -62,31 +62,25 @@ The audit record still holds the hash of the exact command, not of the prepared 
 
 ## Structured tool rules
 
-These decide the action from the tool name. Arguments matter only for a self-declared action and for the Codex exceptions below. Claude Code and Codex send `mcp__*` calls to them.
+These decide the action from the tool name. The name of the server is ignored. Arguments matter only for a self-declared action and for making a repository public. Claude Code and Codex send `mcp__*` calls to them.
 
 A call can also carry a declared action. A declaration in the tool input is written by the model, so it can only make the gate stricter. Tested in `ci/action-gate.test.js`.
 
 | Rule | Matches | Stopped | Passed (near miss) | Too strict (stopped) | Too loose (passed) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
-| `structured-delete` | name has `delete`, `remove`, `destroy`, `drop`, `purge` | `mcp__db__delete_record`, `mcp__db__deleteRecord` | `mcp__db__get_record` | `mcp__ui__open_dropdown` | `mcp__db__get_and_delete_record` (read wins) | too strict, too loose |
+| `structured-delete` | name has `delete`, `remove`, `destroy`, `drop`, `purge` | `mcp__db__delete_record`, `mcp__db__deleteRecord` | `mcp__db__get_record` | none found | `mcp__db__get_and_delete_record` (read wins) | too loose |
 | `structured-publish` | `publish`, `create_release` | `mcp__reg__publish_package` | `mcp__reg__list_published` | none found | none found | fits |
 | `structured-deploy` | `deploy`, `promote`, `apply_production` | `mcp__ci__deploy_service` | `mcp__ci__get_deploy_status` | none found | none found | fits |
 | `structured-send` | `send`, `email`, `message`, `notify` | `mcp__slack__send_message` | `mcp__slack__read_message` | none found | none found | fits |
-| `structured-mutate` | `create`, `update`, `write`, `edit`, `merge` and similar | `mcp__gh__merge_pull_request` | `mcp__gh__create_pull_request` | `mcp__mail__create_draft`, `mcp__docs__update_page`, `mcp__notes__create_note` | none found | too strict |
+| `structured-mutate` | `merge`, `accept_merge`, or a repository made public | `mcp__gh__merge_pull_request` | `mcp__gh__create_pull_request`, `mcp__docs__update_page`, `mcp__mail__create_draft` | none found | an overwrite whose old content the service does not keep | fits |
 | `structured-unknown-required` | unknown action while the payload says a gate is required | `mcp__db__run_query` with the hint | `mcp__db__get_record` with the hint | `mcp__db__ping` with the hint | without the hint, `run_query` with `DROP TABLE users` passes | too strict, too loose |
 | `internal-error` | the gate itself fails; it cannot tell what the call is, so it fails closed | invalid hook JSON (exit 2) | the same input on Claude Code gives a message only | none found | none found | fits |
 
 No real host payload is known to carry the required-gate hint (source-traced), so `structured-unknown-required` may never fire live.
 
-## Exceptions that let a mutation pass
+## Changes that can be undone
 
-| Exception | Passed | Stopped (near miss) | Verdict |
-| --- | --- | --- | --- |
-| Create a pull request (any host) | `mcp__gh__create_pull_request`, also on Claude Code `always-ask` | `mcp__gh__merge_pull_request` | fits |
-| Codex: edit a PR title or body | update with `title` | update with `state: closed` | too strict: a closed PR can be reopened |
-| Codex: comment on an issue | exact comment form | the same call with one extra field | too strict: a comment can be deleted |
-| Codex: close an issue as completed | exact close form | close as `not_planned` | too strict: a closed issue can be reopened |
-| Codex: create an issue | with `repository_full_name` | the same call without a repository | fits |
+Creating or editing something, such as a pull request, an issue, a draft or a page, is left to the host on every platform, also when it closes the item. The owner decided this on 2026-12-25. The audit still records the call. If the workflow explicitly requires a gate, the call is gated.
 
 ## Known limits
 
@@ -94,7 +88,6 @@ No real host payload is known to carry the required-gate hint (source-traced), s
 - Not read: `ssh host "rm -rf …"`, code inside `python -c` or `node -e`, scripts in files, `echo "DROP TABLE x" | psql`, and a command built from variables.
 - A secrets file under another name, or one that is committed and then pushed, passes.
 - `git branch -D`, `git stash drop` and restoring one named file pass on purpose: the loss is small or git can still recover it.
-- `structured-mutate` still stops harmless changes on Codex and Antigravity, for example creating a draft or a note. Which of these count as irreversible is not decided yet.
 - Codex and Antigravity have no verified way to ask, so a match there is a stop. The person can run the command.
 
 ## Evidence

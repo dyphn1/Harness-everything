@@ -19,9 +19,9 @@ Statuses are intentionally explicit:
 
 Codex, Antigravity (AGY), and OpenCode are `Partial` in `liveHostVerification`. The Codex artifact verifies user-hook compatibility capture for two consecutive turns on one Windows Codex CLI host; native plugin-hook mounting and other host/version combinations remain unverified. The AGY artifacts cover global Desktop App `2.34.0` (macOS: `GetAllPlugins` load, `SessionStart`, `PreInvocation` dedup, `PreToolUse` `write_file`/`run_command`, `PostToolUse` edit tracking, and `Stop` block/allow), `agy` CLI `1.5.15` (macOS: `validate`/`list --json`, temporary `probe-hooks` 5-hook fire, `write_file` dispatch shape, `NO_TOOL_CALL` `Stop` shape, and shell exit-1 payload omission), `agy` CLI `1.5.26` (macOS `26.7.3`, isolated `HOME` with zero global plugins, `gemini-4-hydrogen-medium` and `gemini-4-hydrogen-high`: project-scope `.agents/plugins/harness-everything/` 5-hook load and execution, `SessionStart`/`PreInvocation` dedup, `PreToolUse` allow/deny for `run_command` + outside/inside `write_file` + inside `edit_file`, `PostToolUse` edit tracking + prose `result` without numeric `exitCode`, and `Stop` `NO_TOOL_CALL` `continue` → `allow` plus clean separate-session `allow` with `continuationActive: false`), Windows Desktop (app version unrecorded, `harness-everything` `1.0.1`: `SessionStart`, `PreInvocation`, and bounded 1-continuation `Stop`), `agy` CLI `1.5.16` (Windows: `--version`/`list`/`validate` only), `agy` CLI `1.5.17` (Windows: read-only `PostToolUse` and `NO_TOOL_CALL`/`allow` `Stop` captures), and `agy` CLI `1.5.21` (Linux Debian 13.7: global validation, installation, and discovery only; project-only and control sessions stopped at authentication), all under host-limited `PostToolUse` shell outcomes (the shell outcome limitation remains tracked in [#538](https://github.com/dyphn1/Harness-everything/issues/538)). The matcher retains `write_to_file` and `replace_file_content` only as Harness compatibility aliases for retired host names; it also accepts `multi_replace_file_content` as a Harness compatibility alias, though the official docs do not explicitly classify it. These names are not live-host gaps. Current tool names `write_file` and `edit_file` are both live-observed on macOS `agy` CLI `1.5.26`; Desktop App project-scope loading, `/hooks` TUI view, Linux lifecycle hooks, and live structured `exitCode: 0` shell verification credit remain unverified. OpenCode supports the **V2 plugin API only** (OpenCode 1.x / V1 is unsupported): V2 live evidence covers one isolated `2.1.4` (macOS 26.6.2) long-lived server lifecycle trace (V2 default-export load, V2 tool hooks, V2 event envelope + `session.execution.succeeded`, and completion → verification → reminder delivery; standalone `opencode run` exits before verification finishes), earlier `2.1.3` macOS server-log load-only and `2.1.4` macOS workspace traces, and two isolated `2.4.1` (macOS 26.7.3) long-lived server runs establishing observation recording + idempotent training export (router/context injection indirectly observed via the model emitting the injected label contract, not a full injection trace) and mid-turn live steering delivery shape (pre-fix witness for #450). A [2.4.1 Linux steering recheck](../../benchmarks/results/live-host/opencode-2026-12-02-450-steering/README.md) observed two explicit unknown dispositions for a shared execution and a valid sequential control; session create/delete reset, cancellation, global scope, npm-package install, and untested host/version combinations remain unverified, while the retained OpenCode 1.18.31 (macOS) project-scope `.js` loading and edit/verification state artifact is historical/unsupported V1 evidence only. No fresh artifacts exist yet for the other surfaces, managed-workspace import, or public OpenAI approval.
 
-### Codex PR metadata action-gate boundary
+### Structured changes on Codex
 
-Exact title/body-only `update_pull_request` calls are Codex-only host-deferred mutations after an argument allowlist check; explicit required Gate hints and all additional fields retain the existing Gate. Native task scope, permissions and GitHub authorization remain authoritative. Canonical/package mechanism tests cover hashes, audit provenance, outcomes and negative controls; this does not establish candidate live-host coverage. See [Codex policy](codex-action-gate.md#codex-pr-titlebody-updates-host-deferred).
+A structured change that can be undone is left to the host; a merge, making a repository public, and every delete, publish, deploy and send is stopped. An explicit required Gate hint still gates. Mechanism tests cover this; it is not live-host coverage. See [Codex policy](codex-action-gate.md#structured-changes).
 
 ### Codex CLI compact profile and Stop continuation
 
@@ -100,8 +100,7 @@ This is a **repository/agent contract**, not an automatic upgrade to any platfor
 
 ### Action-gate mechanism vs. host semantic boundary
 
-Routine exact `create_pull_request` operations and Codex title/body-only
-`update_pull_request` operations are host-deferred at the mechanism level:
+Structured changes that can be undone are left to the host at the mechanism level:
 their descriptor remains a mutation (not read/safe), and no Harness consent or
 `permissionDecision` is emitted. Native agent task-scope authorization and native
 permissions stay authoritative; an explicit required `actionGate` hint still gates.
@@ -235,9 +234,8 @@ The public OpenAI Skills-only plugin is narrower again. Its ZIP contains the pac
 
 Codex `UserPromptSubmit` prompts pass through to the normal router unchanged;
 Harness does not parse or intercept a fixed approval syntax. Native agent
-task-scope authorization and native permissions remain authoritative. Routine
-exact `create_pull_request` operations and Codex title/body-only
-`update_pull_request` operations are host-deferred at the mechanism level:
+task-scope authorization and native permissions remain authoritative. Structured
+changes that can be undone are left to the host at the mechanism level:
 their descriptor remains a mutation (not read/safe), and no Harness consent or
 `permissionDecision` is emitted. All other risky actions remain hard PreToolUse
 blocks; an explicitly required `actionGate` hint still gates. These are
