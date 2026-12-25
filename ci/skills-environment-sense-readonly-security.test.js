@@ -100,6 +100,12 @@ try {
   assert.match(installed, /verification-remind\.js\\" --claude/);
   fs.writeFileSync(settingsFile, installed.replace('verification-remind.js', 'gone.js'));
   assert.match(run(workspace, home, ['--check']).stdout, /stale script path: .*gone\.js$/m);
+  const odd = path.join(workspace, 'a.js b', 'hook.js');
+  write(workspace, 'a.js b/hook.js', '');
+  for (const command of [`node "${odd}" --claude`, `node "${odd}"`, `node ${odd}`, `node "${path.dirname(odd)}"/hook.js`]) {
+    fs.writeFileSync(settingsFile, JSON.stringify({ hooks: { Stop: [{ id: 'harness:stop:x', hooks: [{ type: 'command', command }] }] } }));
+    assert.doesNotMatch(run(workspace, home, ['--check']).stdout, /stale script path/, command);
+  }
   fs.writeFileSync(settingsFile, installed);
 
   // The routed skill contract must keep default detection observational and
