@@ -37,10 +37,10 @@ The audit record still holds the hash of the exact command, not of the prepared 
 
 | Rule | Stops | Passes |
 | --- | --- | --- |
-| `git-force-push` | `git push --force`, `-f`, `+ref` | `git push origin docs/hand-off`, `--dry-run` |
+| `git-force-push` | `git push --force`, `-f`, `+ref` | `git push origin docs/hand-off`, `--dry-run`, `--help` |
 | `git-remote-delete` | `git push origin --delete x`, `:x`, `--mirror` | `git push origin main` |
 | `git-reset-hard` | `git reset --hard` | `git reset --keep` |
-| `git-discard-changes` | `git checkout -- .`, `git restore .`, `git stash clear` | One named file, `git restore --staged .` |
+| `git-discard-changes` | `git checkout -- .`, `git checkout -f`, `git restore .`, `git restore --staged --worktree .`, `git stash clear` | One named file, `git restore --staged .` |
 | `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX` | `git clean -nfd` |
 | `recursive-delete` | `rm -r`, `rm -rf` outside scratch space | `rm -f file`, a scratch path, `$TMPDIR/x`, `node_modules` |
 | `find-delete` | `find … -delete`, `find … -exec rm` outside scratch space | `find` without them |

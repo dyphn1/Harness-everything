@@ -19,7 +19,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*(?:(?:ba|z|da|k)?sh(?:\\s+-(?![A-Za-z]*c\\b)[^\\r\\n;&|]*)?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)|(?:^|[;&|(\\n])\\s*(?:eval\\s+)?(?:\\$\\(|`)\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:source|\\.|(?:ba|z|da|k)?sh)\\s+<\\(\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:iex|Invoke-Expression)\\b[^\\r\\n;&|]*\\b(?:(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)|DownloadString)\\b|(?:^|[;&|(\\n])\\s*(?:curl|wget)\\b[^\\r\\n;&|]*(?:\\s-[A-Za-z]*o|\\s--output|>)[\\s=]*([^\\s;&|]+)[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\1(?=$|[\\s;&|)])|(?:^|[;&|(\\n])\\s*(?:curl\\b[^\\r\\n;&|]*\\s-[A-Za-z]*O\\b|wget\\b)[^\\r\\n;&|]*/([^\\s/;&|]+)(?=$|[\\s;&|)])[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2(?=$|[\\s;&|)])",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*(?:(?:ba|z|da|k)?sh(?:\\s+-(?![A-Za-z]*c\\b)[^\\r\\n;&|]*)?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)|(?:^|[;&|(\\n])\\s*(?:eval\\s+)?(?:\\$\\(|`)\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:source|\\.|(?:ba|z|da|k)?sh)\\s+<\\(\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:iex|Invoke-Expression)\\b[^\\r\\n;&|]*\\b(?:(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)|DownloadString)\\b|(?:^|[;&|(\\n])\\s*(?:curl|wget)\\b[^\\r\\n;&|]*(?:\\s-[A-Za-z]*o|\\s--output|>)[\\s=]*([^\\s;&|]+)[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./|(?=[~/$.]))\\1(?=$|[\\s;&|)])|(?:^|[;&|(\\n])\\s*(?:curl\\b[^\\r\\n;&|]*\\s-[A-Za-z]*O\\b|wget\\b)[^\\r\\n;&|]*/([^\\s/;&|]+)(?=$|[\\s;&|)])[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2(?=$|[\\s;&|)])",
       "flags": "",
       "reason": "A downloaded script would run without anyone having read it.",
       "scope": "always",
@@ -43,7 +43,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))(?=[^\\r\\n;&|]*\\s(?:--force(?:-with-lease|-if-includes)?\\b|-[A-Za-z]*f[A-Za-z]*(?=[\\s;&|)]|$)|\\+\\S))",
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))(?=[^\\r\\n;&|]*\\s(?:--force(?:-with-lease|-if-includes)?\\b|-[A-Za-z]*f[A-Za-z]*(?=[\\s;&|)]|$)|\\+\\S))",
       "flags": "i",
       "reason": "Force-pushing can rewrite remote history.",
       "scope": "always"
@@ -54,7 +54,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))(?=[^\\r\\n;&|]*\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))",
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))(?=[^\\r\\n;&|]*\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))",
       "flags": "i",
       "reason": "Deleting or mirroring remote refs can lose remote work.",
       "scope": "always"
@@ -76,7 +76,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.(?=$|[\\s;&|)])|checkout\\s+(?:-f|--force)(?=$|[\\s;&|)])|restore\\b(?![^\\r\\n;&|]*\\s--staged)[^\\r\\n;&|]*\\s\\.(?=$|[\\s;&|)])|stash\\s+clear\\b)",
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.(?=$|[\\s;&|)])|checkout\\s+(?:-f|--force)(?=$|[\\s;&|)])|restore\\b(?:(?=[^\\r\\n;&|]*\\s--worktree\\b)|(?![^\\r\\n;&|]*\\s--staged\\b))[^\\r\\n;&|]*\\s\\.(?=$|[\\s;&|)])|stash\\s+clear\\b)",
       "flags": "i",
       "reason": "This discards all uncommitted or stashed work.",
       "scope": "always"
@@ -87,7 +87,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*clean\\b(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))(?![^\\r\\n;&|]*\\s-[A-Za-z]*n)(?=[^\\r\\n;&|]*\\s(?:-[A-Za-z]*f|--force\\b))",
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*clean\\b(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))(?![^\\r\\n;&|]*\\s-[A-Za-z]*n)(?=[^\\r\\n;&|]*\\s(?:-[A-Za-z]*f|--force\\b))",
       "flags": "i",
       "reason": "git clean with force can remove untracked work.",
       "scope": "always"
@@ -128,7 +128,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP[\\s\\ue000-\\ue07f]+(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE[\\s\\ue000-\\ue07f]+[^\\s\\ue000-\\ue07f-]|DELETE[\\s\\ue000-\\ue07f]+FROM\\b(?![^\\r\\n]*\\bWHERE\\b))",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP[\\s\\ue000-\\ue07f]+(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE[\\s\\ue000-\\ue07f]+[^\\s\\ue000-\\ue07f-]|DELETE[\\s\\ue000-\\ue07f]+FROM\\b(?![^\\r\\n;\\ue03b]*\\bWHERE\\b))",
       "flags": "i",
       "reason": "Destructive SQL can irreversibly remove data or schema state.",
       "scope": "always"
@@ -139,7 +139,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))",
       "flags": "i",
       "reason": "Publishing creates an external package/release side effect.",
       "scope": "always"
@@ -172,7 +172,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*(?:kubectl\\s+(?:-\\S+\\s+(?:(?!apply|delete)[^\\s-]\\S*\\s+)?)*(?:apply|delete)|helm\\s+(?:upgrade|install|uninstall)|terraform\\s+(?:-\\S+\\s+)*(?:apply|destroy)|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])(?![^\\r\\n;&|]*\\s--dry-run(?!=(?:none|false)))",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:kubectl\\s+(?:-\\S+\\s+(?:(?!apply|delete)[^\\s-]\\S*\\s+)?)*(?:apply|delete)|helm\\s+(?:upgrade|install|uninstall)|terraform\\s+(?:-\\S+\\s+)*(?:apply|destroy)|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))",
       "flags": "i",
       "reason": "This changes or removes an external environment and requires explicit approval.",
       "scope": "always"
