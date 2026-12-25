@@ -23,6 +23,10 @@ Codex, Antigravity (AGY), and OpenCode are `Partial` in `liveHostVerification`. 
 
 A structured change that can be undone is left to the host; a merge, an overwrite, a change of access, making a repository public, and every delete, publish, deploy and send is stopped. An explicit required Gate hint still gates. Mechanism tests cover this; it is not live-host coverage. See [Codex policy](codex-action-gate.md#structured-changes).
 
+### Claude Code closing reminder
+
+`verification-remind.js --claude` returns `hookSpecificOutput.additionalContext` at `Stop`, which Claude Code gives to the model and which continues the turn ([hook reference](https://code.claude.com/docs/en/hooks#stop)). Text on stderr at exit 0 stays in the transcript, so `workflow-stop-gate.js` does not reach the model on this host. One live check on macOS (2026-12-25, Claude Code with Haiku, three sessions): an edit without a check gave one reminder and the session then ended; an edit followed by `npm test`, and a question without edits, gave none. Windows is mechanism-tested only.
+
 ### Codex CLI compact profile and Stop continuation
 
 The default Codex profile retains full routing and workflow composition. Opt in per invocation:

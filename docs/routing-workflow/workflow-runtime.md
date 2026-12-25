@@ -84,6 +84,8 @@ Direct edits can still update `lastMutationAt`. Shell outcomes can update handof
 
 `workflow-stop-gate.js` and `verification-remind.js` are reminder surfaces. When verification or team stage evidence is incomplete they report the missing evidence and return success to the host.
 
+On Claude Code only `verification-remind.js` reaches the model. It sends `additionalContext`, which continues the turn when a file changed after the last recorded check, once for each version of that file. It stays silent while a stop hook already continues the turn. `workflow-stop-gate.js` writes to stderr there, which the host keeps in the transcript and does not show to the model ([#758](https://github.com/dyphn1/Harness-everything/issues/758)).
+
 A workflow may retain `blocked` as a descriptive status recorded by the controller or legacy state, but workflow hooks do not use that value as a persistent execution lock.
 
 ## Team and worktrees
