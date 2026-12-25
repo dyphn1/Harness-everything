@@ -6,10 +6,30 @@ const { getWorkspaceRoot, getSessionDir } = require('./lib/harness-state');
 
 function main(payload) {
   try {
-    // Let's run a quick Git check to estimate context size from modified files
     const root = getWorkspaceRoot(payload);
+    const stateFile = path.join(getSessionDir(root, payload && (payload.session_id || payload.sessionId)), 'context-compact-state.json');
+    let state = { overCount: 0, lastWarnedLines: 0 };
+    try {
+      if (fs.existsSync(stateFile)) state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    } catch (err) { /* use default */ }
+
+    // A scan of a large repository can take seconds, and this hook runs before every tool call.
+    // After a slow one, wait 20 times as long as it took (at most a minute) before the next.
+    const startedAt = Date.now();
+    const age = startedAt - state.scannedAt;
+    if (state.scanMs >= 100 && age >= 0 && age < Math.min(60000, state.scanMs * 20)) process.exit(0);
+
+    // Let's run a quick Git check to estimate context size from modified files
     const statusRaw = execSync('git status --porcelain', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const save = () => {
+      try {
+        fs.writeFileSync(stateFile, JSON.stringify(state), 'utf8');
+      } catch (err) { /* ignore */ }
+    };
+    const scanned = () => { state.scannedAt = Date.now(); state.scanMs = state.scannedAt - startedAt; };
     if (!statusRaw) {
+      scanned();
+      save();
       process.exit(0);
     }
 
@@ -42,18 +62,11 @@ function main(payload) {
     // itself (and trains the model to ignore hook output). Warn on the first
     // crossing, then only every 10th call while still over - or when the diff
     // has grown another 50% since the last warning.
-    const stateFile = path.join(getSessionDir(root, payload && (payload.session_id || payload.sessionId)), 'context-compact-state.json');
-    let state = { overCount: 0, lastWarnedLines: 0 };
-    try {
-      if (fs.existsSync(stateFile)) state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-    } catch (err) { /* use default */ }
-
+    scanned();
     if (!overThreshold) {
-      if (state.overCount > 0) {
-        try {
-          fs.writeFileSync(stateFile, JSON.stringify({ overCount: 0, lastWarnedLines: 0 }), 'utf8');
-        } catch (err) { /* ignore */ }
-      }
+      state.overCount = 0;
+      state.lastWarnedLines = 0;
+      save();
       process.exit(0);
     }
 
@@ -62,9 +75,7 @@ function main(payload) {
     const grewALot = totalDiffLines >= (state.lastWarnedLines || 0) * 1.5 && totalDiffLines > state.lastWarnedLines;
     const shouldWarn = onBeat || grewALot;
     if (shouldWarn) state.lastWarnedLines = totalDiffLines;
-    try {
-      fs.writeFileSync(stateFile, JSON.stringify(state), 'utf8');
-    } catch (err) { /* ignore */ }
+    save();
 
     if (shouldWarn) {
       // Plain stdout on exit 0 is only surfaced to Claude for UserPromptSubmit/

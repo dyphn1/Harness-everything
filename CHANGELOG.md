@@ -846,6 +846,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **change size reminder:** in a large repository the hook no longer scans the whole tree before every tool call. After a scan of 0.1 s or more it waits 20 times as long, at most a minute; in the VS Code source a call went from 0.58 s to 0.03 s
 * **codex:** the action gate also stops calls when Codex was started from Claude Code; before, it took the host for Claude Code and let them run. It also stops a call when its input is broken or does not arrive
 * **action gate:** it notices a secrets file that is sent away, a downloaded script that is run and a repository that is made public. On Claude Code such a high-risk action asks the first time, also in auto mode, and after an approved run only shows a message; Codex and Antigravity stop the call ([#745](https://github.com/dyphn1/Harness-everything/issues/745))
 * **action gate:** it reads past `env`, `sudo`, `bash -c` and `xargs`, knows more irreversible commands, and no longer stops branch names, quoted text, file contents or dry runs ([#745](https://github.com/dyphn1/Harness-everything/issues/745))
