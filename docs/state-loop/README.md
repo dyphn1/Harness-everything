@@ -65,7 +65,7 @@ Ready means: open or failing, not waiting for another card, and not taken by ano
 
 The line appears at the end of the card when a session starts, in the output of `verify --item` and `confirm` when a card closes, after the session's own accept run, and in `harness board next`, which lists every ready card. Without a current card, a session start stays silent. A dispatch card should carry the same line, so that a worker sees it without a hook.
 
-Each start that shows a card is recorded in `next.jsonl` on the board: time, host, session, kind of start, Harness version, model if the host reports it (Codex does, Claude Code does not), card, status, the skill if the line named one, and the number of ready cards. Together with the local [observations](../predictor/observations.md) this tells whether the skill was loaded in a later turn. It cannot tell whether the line was the reason. A start after compaction falls inside a turn, so that turn counts as unknown.
+Each start that shows a card is recorded in `next.jsonl` on the board: time, host, session, kind of start, Harness version, model if the host reports it (Codex does, Claude Code does not), card, status, the skill if the line named one, the number of ready cards, and the commit with a note whether the files were exactly that commit. With a clean start and an `accept` command the work can be repeated later. Together with the local [observations](../predictor/observations.md) this tells whether the skill was loaded in a later turn. It cannot tell whether the line was the reason. A start after compaction falls inside a turn, so that turn counts as unknown.
 
 ## What counts as one completed phase
 

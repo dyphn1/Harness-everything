@@ -198,10 +198,17 @@ function packageVersion() {
 // Written when a session start shows a card: the only moment with a real session id. `source` tells a
 // start after compaction, which falls inside a turn. `skill` is null unless the line named one.
 // The version and the model cannot be found out later, and a comparison needs them. Claude Code sends no model.
+// The commit a working tree stands on, and whether its files are exactly that commit.
+function startPoint(cwd, hash) {
+  const r = spawnSync('git', ['rev-parse', '-q', 'HEAD', 'HEAD^{tree}'], { cwd, encoding: 'utf8', windowsHide: true });
+  const [commit, tree] = r.status === 0 ? r.stdout.trim().split(/\r?\n/) : [];
+  return { commit: commit || null, clean: Boolean(tree) && tree === hash };
+}
+
 function recordShown(boardDir, id, { host, session, source = null, model = null, cwd, env }) {
   const hash = treeHash(cwd, { keepObjects: false });
   const { status, skill } = nextStep(boardDir, id, { cwd, env, hash });
-  const row = { ts: new Date().toISOString(), host, session, source, model, harness: packageVersion(), card: id, status, skill, ready: readyCards(boardDir, cwd, hash).length };
+  const row = { ts: new Date().toISOString(), host, session, source, model, harness: packageVersion(), card: id, status, skill, ready: readyCards(boardDir, cwd, hash).length, ...startPoint(cwd, hash) };
   fs.appendFileSync(path.join(boardDir, 'next.jsonl'), `${JSON.stringify(row)}\n`);
   return row;
 }
