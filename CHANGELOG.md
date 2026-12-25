@@ -822,6 +822,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **codex:** the action gate also stops calls when Codex was started from Claude Code; before, it took the host for Claude Code and let them run
 * **experience:** `harness exp find <description>` and `harness exp show <id>` search the stored lessons and the error ledger
 * **action gate:** it notices a secrets file that is sent away, a downloaded script that is run and a repository that is made public. On Claude Code such a high-risk action asks the first time, also in auto mode, and after an approved run only shows a message; Codex and Antigravity stop the call ([#745](https://github.com/dyphn1/Harness-everything/issues/745))
 * **action gate:** it reads past `env`, `sudo`, `bash -c` and `xargs`, knows more irreversible commands, and no longer stops branch names, quoted text, file contents or dry runs ([#745](https://github.com/dyphn1/Harness-everything/issues/745))

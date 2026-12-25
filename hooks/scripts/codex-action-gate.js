@@ -67,7 +67,10 @@ function writeAttribution(payload, options = {}) {
   }
 }
 
-function processPayload(payload, options = {}) {
+function processPayload(payload, given = {}) {
+  // Only Codex runs this hook. The environment would say Claude Code when that started Codex,
+  // and an `ask` answer lets the call run on Codex.
+  const options = { host: 'codex', ...given };
   // Attribution is deliberately diagnostic-only. A write failure cannot turn a
   // Harness decision into allow, deny, or ask; the action-gate remains the sole
   // authorization path for this hook invocation.
