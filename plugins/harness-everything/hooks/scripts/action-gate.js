@@ -9,6 +9,7 @@ const {
   getWorkspaceRoot,
   getSessionDir,
 } = require('./lib/harness-state');
+const { readCommand, reveal } = require('./lib/command-read');
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
 const VALID_SCOPES = new Set(['always', 'outside-scratch']);
@@ -18,19 +19,60 @@ const ALWAYS_ASK_POLICY = 'always-ask';
 const STRUCTURED_GATED_ACTIONS = new Set(['delete', 'publish', 'deploy', 'send', 'mutate']);
 const STRUCTURED_SAFE_ACTIONS = new Set(['read']);
 
-// Fail-safe defaults are used only when the configured table is missing or
-// invalid. A valid-but-empty table stays empty so CI can catch policy erasure.
+// Rules read the prepared text of lib/command-read.js: quoted text is one word there, and `env`, `sudo`,
+// `bash -c` and the like are gone. Parts used by several rules:
+const START = '(?:^|[;&|(\\n])\\s*';
+const REST = '[^\\r\\n;&|]*'; // up to the end of this command
+const PIPE = '(?:(?!&&|\\|\\|)[^\\r\\n;])*'; // up to the end of this pipeline
+const END = '(?=$|[\\s;&|)])';
+const GAP = '[\\s\\ue000-\\ue07f]+'; // a space, also inside quotes
+// One branch for -C and -c: with the i flag two equal branches double the work for every option.
+const GIT = `${START}git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*`;
+const REAL = `(?!${REST}\\s--(?:dry-run(?!=(?:none|false))|help\\b))`;
+const SHELL = '(?:ba|z|da|k)?sh';
+const FETCH = '(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)';
+const SECRETS_FILE = '(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-])';
+// Not sent: a file named by an option such as --key, and a file that is read from the other side (host:.env).
+// The first check is cheap and rules out most places; the others look back a bounded way.
+const NOT_SENT = '(?<![\\w.-])(?<![\\s\\ue020](?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s\\ue020=]\\S{0,200})(?<!\\s[^\\s:]{2,200}:\\S{0,200})';
+const SENDS = [
+  `curl\\b${PIPE}\\s(?:-[A-Za-z]*[dFT]|--data|--form|--upload-file|--json)`,
+  `wget\\b${PIPE}\\s--(?:post|body)-file`,
+  `(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b${PIPE}\\s-InFile`,
+  `(?:scp|rsync)\\b${PIPE}\\s[^\\s:]{2,}:`,
+  '(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b', 'rclone\\s+copy', 'gh\\s+gist\\s+create\\b',
+].join('|');
+
+// The JSON table is what runs; this copy is used when that file is missing or invalid. After a change
+// here, write the JSON again from BUILTIN_RULES. A test compares the two.
+// A valid-but-empty table stays empty so CI can catch policy erasure.
+const SHELLS = ['Bash', 'PowerShell'];
 const BUILTIN_RULES = [
-  ['git-force-push', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?=[^\\r\\n;&|]*(?:--force(?:-with-lease)?\\b|-[A-Za-z]*f[A-Za-z]*\\b|\\s\\+[^\\s;&|]+))', 'i', 'Force-pushing can rewrite remote history.', 'always'],
-  ['git-reset-hard', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*reset\\b[^\\r\\n;&|]*--hard\\b', 'i', 'git reset --hard can discard local work.', 'always'],
-  ['git-clean-force-delete', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)git\\s+(?:(?:-C|-c)\\s+\\S+\\s+|-\\S+\\s+)*clean\\b(?=[^\\r\\n;&|]*\\s-(?:[^\\s]*f|f\\b))(?=[^\\r\\n;&|]*\\s-(?:[^\\s]*d|d\\b))', 'i', 'git clean with force and directory deletion can remove untracked work.', 'always'],
-  ['recursive-delete', ['Bash'], '(?:^|[;&|\\n]\\s*)(?:(?:bash|sh)\\s+(?:-\\S+\\s+)*-c\\s+[\\"\']\\s*)?(?:sudo(?:\\s+-\\S+)*\\s+)?rm\\s+(?=[^\\r\\n;&|]*-(?:[^\\s]*r|r\\b))(?=[^\\r\\n;&|]*-(?:[^\\s]*f|f\\b))', 'i', 'Recursive forced deletion outside approved scratch space is destructive.', 'outside-scratch'],
-  ['powershell-recursive-force-delete', ['PowerShell'], '(?:^|[;&|\\n]\\s*)(?:Remove-Item|ri|rm)\\b(?=[^\\r\\n;|]*-(?:Recurse|r)\\b)(?=[^\\r\\n;|]*-(?:Force|fo)\\b)', 'i', 'PowerShell recursive forced deletion outside approved scratch space is destructive.', 'outside-scratch'],
-  ['sql-destructive-ddl', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP\\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE(?:\\s+TABLE)?)\\b', 'i', 'Destructive SQL DDL can irreversibly remove production data or schema state.', 'always'],
-  ['package-publish', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)(?:sudo\\s+)?(?:npm|pnpm|yarn|cargo|twine)\\s+publish\\b', 'i', 'Publishing creates an external package/release side effect.', 'always'],
-  ['github-release-create', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)gh\\s+release\\s+create\\b', 'i', 'Creating a GitHub release is an external irreversible publication action.', 'always'],
-  ['production-deploy', ['Bash', 'PowerShell'], '(?:^|[;&|\\n]\\s*)(?:kubectl\\s+apply|helm\\s+(?:upgrade|install)|terraform\\s+apply|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))\\b', 'i', 'Deployment changes an external environment and requires explicit approval.', 'always'],
-].map(([id, tools, pattern, flags, reason, scope]) => ({ id, tools, pattern, flags, reason, scope }));
+  // First, because these also tell the user.
+  ['secrets-file-send', SHELLS, `(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
+  ['remote-script-run', SHELLS, [
+    `${START}${FETCH}\\b${PIPE}\\|\\s*(?:${SHELL}(?:\\s+-(?![A-Za-z]*c\\b)${REST})?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)`,
+    `${START}(?:eval\\s+)?(?:\\$\\(|\`)\\s*(?:curl|wget)\\b`,
+    `${START}(?:source|\\.|${SHELL})\\s+<\\(\\s*(?:curl|wget)\\b`,
+    `${START}(?:iex|Invoke-Expression)\\b${REST}\\b(?:${FETCH}|DownloadString)\\b`,
+    `${START}(?:curl|wget)\\b${REST}(?:\\s-[A-Za-z]*o|\\s--output|>)[\\s=]*([^\\s;&|]+)[\\s\\S]*?${START}(?:(?:${SHELL}|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./|(?=[~/$.]))\\1${END}`,
+    `${START}(?:curl\\b${REST}\\s-[A-Za-z]*O\\b|wget\\b)${REST}/([^\\s/;&|]+)${END}[\\s\\S]*?${START}(?:(?:${SHELL}|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2${END}`,
+  ].join('|'), '', 'A downloaded script would run without anyone having read it.', 'always', true],
+  ['github-make-public', SHELLS, `${START}gh\\s+repo\\s+edit\\b${REST}\\s--visibility[\\s=]+public\\b`, '', 'Making a repository public exposes its whole history.', 'always', true],
+  ['git-force-push', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--force(?:-with-lease|-if-includes)?\\b|-[A-Za-z]*f[A-Za-z]*(?=[\\s;&|)]|$)|\\+\\S))`, 'i', 'Force-pushing can rewrite remote history.', 'always'],
+  ['git-remote-delete', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))`, 'i', 'Deleting or mirroring remote refs can lose remote work.', 'always'],
+  ['git-reset-hard', SHELLS, `${GIT}reset\\b${REST}\\s--hard\\b`, 'i', 'git reset --hard can discard local work.', 'always'],
+  ['git-discard-changes', SHELLS, `${GIT}(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.${END}|checkout\\s+(?:-f|--force)${END}|restore\\b(?:(?=${REST}\\s--worktree\\b)|(?!${REST}\\s--staged\\b))${REST}\\s\\.${END}|stash\\s+clear\\b)`, 'i', 'This discards all uncommitted or stashed work.', 'always'],
+  ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always'],
+  ['recursive-delete', ['Bash'], `${START}rm\\b(?=${REST}\\s(?:-[A-Za-z]*r|--recursive\\b))`, 'i', 'Recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
+  ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside approved scratch space.', 'outside-scratch'],
+  ['powershell-recursive-force-delete', ['PowerShell'], `${START}(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?!${REST}\\s-WhatIf\\b)(?=${REST}\\s-r[a-z]*\\b)`, 'i', 'PowerShell recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
+  ['sql-destructive-ddl', SHELLS, `${START}(?:(?:psql|mysql|sqlcmd|sqlite3)\\b${REST})?\\b(?:DROP${GAP}(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE${GAP}[^\\s\\ue000-\\ue07f-]|DELETE${GAP}FROM\\b(?![^\\r\\n;\\ue03b]*\\bWHERE\\b))`, 'i', 'Destructive SQL can irreversibly remove data or schema state.', 'always'],
+  ['package-publish', SHELLS, `${START}(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)${REAL}`, 'i', 'Publishing creates an external package/release side effect.', 'always'],
+  ['github-release-create', SHELLS, `${START}gh\\s+release\\s+create\\b(?!${REST}\\s(?:--draft|-d)(?=\\s|$))`, 'i', 'Creating a GitHub release is an external irreversible publication action.', 'always'],
+  ['github-delete', SHELLS, `${START}gh\\s+(?:repo|release)\\s+delete\\b`, 'i', 'Deleting a repository or a release cannot be undone here.', 'always'],
+  ['production-deploy', SHELLS, `${START}(?:kubectl\\s+(?:-\\S+\\s+(?:(?!apply|delete)[^\\s-]\\S*\\s+)?)*(?:apply|delete)|helm\\s+(?:upgrade|install|uninstall)|terraform\\s+(?:-\\S+\\s+)*(?:apply|destroy)|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])${REAL}`, 'i', 'This changes or removes an external environment and requires explicit approval.', 'always'],
+].map(([id, tools, pattern, flags, reason, scope, tellUser]) => ({ id, tools, pattern, flags, reason, scope, ...(tellUser ? { tellUser } : {}) }));
 
 function hashExact(value) {
   return crypto.createHash('sha256').update(String(value || ''), 'utf8').digest('hex');
@@ -68,7 +110,8 @@ function exactPayloadText(payload) {
 }
 
 const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-const isGatedClaim = claim => STRUCTURED_GATED_ACTIONS.has(String(claim?.action || '').toLowerCase());
+const claimedAction = claim => String(claim?.action || '').toLowerCase();
+const isGatedClaim = claim => STRUCTURED_GATED_ACTIONS.has(claimedAction(claim));
 
 // The model writes the tool input. What it says about its own action counts only where nothing else
 // already says the action is gated: it may tighten the gate, never loosen or relabel it.
@@ -79,10 +122,10 @@ function explicitActionDescriptor(payload) {
     payload && payload.harness && (payload.harness.action_descriptor || payload.harness.actionDescriptor),
   ].find(isObject) || null;
   const claim = input && (input.action_descriptor || input.actionDescriptor);
-  if (!isObject(claim) || !isGatedClaim(claim) || isGatedClaim(declared)) return declared;
+  // `mutate` is the general case, so a more exact claim may replace it.
+  if (!isObject(claim) || !isGatedClaim(claim) || (isGatedClaim(declared) && (claimedAction(declared) !== 'mutate' || claimedAction(claim) === 'mutate'))) return declared;
   const { toolFamily, action, ...rest } = claim;
   const byName = inferStructuredAction(toolNameOf(payload), null);
-  // `mutate` is the general case, so a more exact claim may replace it.
   return { ...rest, action: STRUCTURED_GATED_ACTIONS.has(byName) && byName !== 'mutate' ? byName : action };
 }
 
@@ -93,13 +136,18 @@ function inferToolFamily(tool, explicit) {
   return 'local-function';
 }
 
+// The server name says nothing about the action: mcp__get_provider__merge_pull_request is a merge.
+function operationOf(tool) {
+  return String(tool || '').toLowerCase().split('__').filter(Boolean).pop() || '';
+}
+
 function inferStructuredAction(tool, explicit) {
   const requested = explicit && String(explicit.action || '').toLowerCase();
   if (['read', 'delete', 'publish', 'deploy', 'send', 'mutate', 'unknown'].includes(requested)) return requested;
-  const name = String(tool || '').toLowerCase();
+  const name = operationOf(tool);
   if (/(?:^|[_-])(get|list|read|search|find|fetch|show|inspect)(?:$|[_-])/.test(name)) return 'read';
-  if (/(?:delete|remove|destroy|drop|purge)/.test(name)) return 'delete';
-  if (/(?:publish|release_create|create_release|release-publish)/.test(name)) return 'publish';
+  if (/(?:delete|remove|destroy|drop(?!down)|purge)/.test(name)) return 'delete';
+  if (/publish|create\w*release(?!_?note)|release[_-]?create/.test(name)) return 'publish';
   if (/(?:deploy|apply_production|promote)/.test(name)) return 'deploy';
   if (/(?:send|email|message|notify|post_message)/.test(name)) return 'send';
   if (/(?:create|update|write|edit|mutate|set_|add_|merge|close_)/.test(name)) return 'mutate';
@@ -121,13 +169,8 @@ function normalizeActionDescriptor(payload, options = {}) {
   const tool = toolNameOf(payload);
   const input = toolInputOf(payload);
   const explicit = explicitActionDescriptor(payload);
-  const codex = detectHost(payload, options.host) === 'codex';
-  const codexPrUpdate = codex && isPullRequestUpdateTool(tool);
-  const codexIssueMutation = codex && isRoutineIssueTool(tool);
-  const protectedMcpMutation = codexPrUpdate || codexIssueMutation;
-  const toolFamily = inferToolFamily(tool, protectedMcpMutation ? null : explicit);
-  const inferred = inferStructuredAction(tool, explicit);
-  const action = protectedMcpMutation && !STRUCTURED_GATED_ACTIONS.has(inferred) ? 'mutate' : inferred;
+  const toolFamily = inferToolFamily(tool, explicit);
+  const action = inferStructuredAction(tool, explicit);
   const classification = STRUCTURED_GATED_ACTIONS.has(action)
     ? 'gated'
     : (STRUCTURED_SAFE_ACTIONS.has(action) ? 'safe' : 'unknown');
@@ -147,186 +190,28 @@ function normalizeActionDescriptor(payload, options = {}) {
   };
 }
 
-function isRoutinePullRequestCreation(toolName) {
-  const name = String(toolName || '');
-  const segments = name.split('__');
-  const last = segments[segments.length - 1];
-  return (last === 'create_pull_request' || name === 'create_pull_request');
+// Grants access or makes something public.
+function changesAccess(payload) {
+  const operation = operationOf(toolNameOf(payload));
+  const { private: hidden, visibility } = toolInputOf(payload) || {};
+  return /secret|permission|collaborator/.test(operation)
+    || (/repo|project/.test(operation) && !/create/.test(operation) && (hidden === false || String(visibility).toLowerCase() === 'public'));
 }
 
-function isPullRequestUpdateTool(name) {
-  return name.split('__').pop() === 'update_pull_request' || name === 'mcp__codex_apps__github_update_pull_request';
-}
-
-const ISSUE_COMMENT_TOOLS = new Set([
-  'mcp__codex_apps__github__add_comment_to_issue',
-  'mcp__codex_apps__github_add_comment_to_issue',
-]);
-const ISSUE_COMPLETED_CLOSE_TOOLS = new Set([
-  'mcp__codex_apps__github__update_issue',
-  'mcp__codex_apps__github_update_issue',
-]);
-const ISSUE_CREATE_TOOLS = new Set([
-  'mcp__codex_apps__github__create_issue',
-  'mcp__codex_apps__github_create_issue',
-  'mcp__github__create_issue',
-]);
-// Issue exceptions require an owner/name repository selector; an ownerless
-// name is uncertain and must keep the original gate.
-const OWNER_REPO_SELECTOR = /^[^/\s]+\/[^/\s]+$/;
-const SINGLE_REPO_SEGMENT = /^[^/\s]+$/;
-const ISSUE_CREATE_ALLOWED_KEYS = new Set([
-  'repository_full_name',
-  'repo_full_name',
-  'owner',
-  'repo',
-  'title',
-  'body',
-  'labels',
-  'assignees',
-  'milestone',
-]);
-
-function isIssueCreateTool(name) {
-  const text = String(name || '');
-  if (text === 'mcp__codex_apps__github_create_issue') return true;
-  const segments = text.split('__');
-  return segments.length >= 3
-    && segments[0].toLowerCase() === 'mcp'
-    && segments.slice(1, -1).every(Boolean)
-    && segments[segments.length - 1] === 'create_issue';
-}
-
-function isRoutineIssueTool(name) {
-  return ISSUE_COMMENT_TOOLS.has(name) || ISSUE_COMPLETED_CLOSE_TOOLS.has(name) || isIssueCreateTool(name);
-}
-
-function hasExactKeys(input, expected) {
-  const keys = Object.keys(input);
-  return keys.length === expected.length && expected.every(key => Object.prototype.hasOwnProperty.call(input, key));
-}
-
-function isNonEmptyStringArray(value) {
-  return Array.isArray(value) && value.every(item => typeof item === 'string' && item.trim() !== '');
-}
-
-function hasValidRepoSelector(input) {
-  const hasRepositoryFullName = Object.prototype.hasOwnProperty.call(input, 'repository_full_name');
-  const hasRepoFullName = Object.prototype.hasOwnProperty.call(input, 'repo_full_name');
-  const hasOwner = Object.prototype.hasOwnProperty.call(input, 'owner');
-  const hasRepo = Object.prototype.hasOwnProperty.call(input, 'repo');
-
-  const selectorForms = (hasRepositoryFullName ? 1 : 0)
-    + (hasRepoFullName ? 1 : 0)
-    + ((hasOwner || hasRepo) ? 1 : 0);
-  if (selectorForms !== 1) return false;
-
-  if (hasRepositoryFullName) {
-    return typeof input.repository_full_name === 'string' && OWNER_REPO_SELECTOR.test(input.repository_full_name);
-  }
-  if (hasRepoFullName) {
-    return typeof input.repo_full_name === 'string' && OWNER_REPO_SELECTOR.test(input.repo_full_name);
-  }
-  return hasOwner && hasRepo
-    && typeof input.owner === 'string' && SINGLE_REPO_SEGMENT.test(input.owner)
-    && typeof input.repo === 'string' && SINGLE_REPO_SEGMENT.test(input.repo);
-}
-
-function isRoutineIssueCreation(payload) {
-  if (!ISSUE_CREATE_TOOLS.has(toolNameOf(payload))) return false;
-  const input = toolInputOf(payload);
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
-  const keys = Object.keys(input);
-  if (!keys.every(key => ISSUE_CREATE_ALLOWED_KEYS.has(key))) return false;
-  if (!hasValidRepoSelector(input)) return false;
-  if (typeof input.title !== 'string' || input.title.trim() === '') return false;
-  if (Object.prototype.hasOwnProperty.call(input, 'body') && typeof input.body !== 'string') return false;
-  if (Object.prototype.hasOwnProperty.call(input, 'labels') && !isNonEmptyStringArray(input.labels)) return false;
-  if (Object.prototype.hasOwnProperty.call(input, 'assignees') && !isNonEmptyStringArray(input.assignees)) return false;
-  if (Object.prototype.hasOwnProperty.call(input, 'milestone')
-      && (!Number.isSafeInteger(input.milestone) || input.milestone <= 0)) return false;
-  return true;
-}
-
-function isRoutineIssueComment(payload) {
-  const input = toolInputOf(payload);
-  return ISSUE_COMMENT_TOOLS.has(toolNameOf(payload))
-    && input && typeof input === 'object' && !Array.isArray(input)
-    && hasExactKeys(input, ['repo_full_name', 'pr_number', 'comment'])
-    && typeof input.repo_full_name === 'string' && input.repo_full_name.trim() !== ''
-    && OWNER_REPO_SELECTOR.test(input.repo_full_name)
-    && Number.isSafeInteger(input.pr_number) && input.pr_number > 0
-    && typeof input.comment === 'string' && input.comment.trim() !== '';
-}
-
-function isRoutineIssueCompletedClose(payload) {
-  const input = toolInputOf(payload);
-  return ISSUE_COMPLETED_CLOSE_TOOLS.has(toolNameOf(payload))
-    && input && typeof input === 'object' && !Array.isArray(input)
-    && hasExactKeys(input, ['repository_full_name', 'issue_number', 'state', 'state_reason'])
-    && typeof input.repository_full_name === 'string' && input.repository_full_name.trim() !== ''
-    && OWNER_REPO_SELECTOR.test(input.repository_full_name)
-    && Number.isSafeInteger(input.issue_number) && input.issue_number > 0
-    && input.state === 'closed' && input.state_reason === 'completed';
-}
-
-function isPullRequestMetadataUpdate(payload) {
-  if (!isPullRequestUpdateTool(toolNameOf(payload))) return false;
-  const input = toolInputOf(payload);
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
-  const keys = Object.keys(input);
-  const allowed = new Set(['repository_full_name', 'pr_number', 'owner', 'repo', 'pullNumber', 'pull_number', 'title', 'body']);
-  return keys.every(key => allowed.has(key))
-    && keys.some(key => key === 'title' || key === 'body')
-    && keys.filter(key => key === 'title' || key === 'body').every(key => typeof input[key] === 'string');
+// A change that cannot simply be changed back. Creating or editing a merge request is not a merge.
+function isHardToUndo(payload) {
+  const operation = operationOf(toolNameOf(payload));
+  const editsMergeRequest = /(?:create|update|edit|add|close|reopen)_?(?:\w+_)?merge_?request|merge_?request_?(?:create|update|edit|close|reopen)/.test(operation) && !/accept|auto|and_merge/.test(operation);
+  return (/merge/.test(operation) && !editsMergeRequest) || /overwrite|reset/.test(operation) || changesAccess(payload);
 }
 
 function structuredRule(payload, options = {}) {
   const descriptor = normalizeActionDescriptor(payload, options);
-  if (descriptor.toolFamily === 'shell') return { descriptor, rule: null };
-  if (descriptor.classification === 'safe') return { descriptor, rule: null };
-  // Routine PR creation is a host-deferred mutation, not a Harness-gated one:
-  // the generic create=>mutate heuristic must not add an extra challenge. The
-  // descriptor stays a mutation (not read/safe). An explicit required
-  // actionGate hint still gates it.
+  if (descriptor.toolFamily === 'shell' || descriptor.classification === 'safe') return { descriptor, rule: null };
   const hint = routerActionGateHint(payload);
-  if (isRoutinePullRequestCreation(descriptor.toolName) && descriptor.action === 'mutate' && !(hint && hint.required)) {
-    return { descriptor, rule: null };
-  }
-  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
-      && isPullRequestMetadataUpdate(payload) && !(hint && hint.required)) {
-    return { descriptor, rule: null, hostDeferred: true };
-  }
-  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
-      && isRoutineIssueComment(payload) && !(hint && hint.required)) {
-    return {
-      descriptor,
-      rule: null,
-      hostDeferred: true,
-      hostDeferredId: 'routine-issue-comment',
-      hostDeferredReason: 'Codex routine Issue comments defer to native task scope and permissions.',
-    };
-  }
-  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
-      && isRoutineIssueCompletedClose(payload) && !(hint && hint.required)) {
-    return {
-      descriptor,
-      rule: null,
-      hostDeferred: true,
-      hostDeferredId: 'routine-issue-completed-close',
-      hostDeferredReason: 'Codex routine Issue completed-close operations defer to native task scope and permissions.',
-    };
-  }
-  if (detectHost(payload, options.host) === 'codex' && descriptor.action === 'mutate'
-      && isRoutineIssueCreation(payload) && !(hint && hint.required)) {
-    return {
-      descriptor,
-      rule: null,
-      hostDeferred: true,
-      hostDeferredId: 'routine-issue-create',
-      hostDeferredReason: 'Codex routine Issue creation defers to native task scope and permissions.',
-    };
-  }
+  const required = Boolean(hint && hint.required);
+  // Owner, 2026-12-25 (#745): a change that can be undone is left to the host. It stays a mutation in the audit.
+  if (descriptor.action === 'mutate' && !required && !isHardToUndo(payload)) return { descriptor, rule: null, hostDeferred: true };
   if (descriptor.classification === 'gated') {
     return {
       descriptor,
@@ -336,7 +221,7 @@ function structuredRule(payload, options = {}) {
       },
     };
   }
-  if (hint && hint.required) {
+  if (required) {
     return {
       descriptor,
       rule: {
@@ -428,42 +313,43 @@ function warningOutput(message) {
   return { systemMessage: message };
 }
 
-function shellWords(text) {
-  const matches = String(text || '').match(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s]+/g) || [];
-  return matches.map(token => {
-    if ((token.startsWith('"') && token.endsWith('"')) || (token.startsWith("'") && token.endsWith("'"))) return token.slice(1, -1);
-    return token;
-  });
-}
+const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
-function filterDeleteTargets(tail) {
-  return shellWords(tail)
-    .filter(token => token && !token.startsWith('-') && !/^(?:--|&&|\|\||[;&|])$/.test(token));
-}
-
-function deleteTargets(command, ruleId) {
-  const text = String(command || '');
-  const tails = [];
-  let regex = null;
-  if (ruleId === 'recursive-delete') {
-    regex = /(?:^|[;&|\n]\s*)(?:sudo(?:\s+-\S+)*\s+)?rm\s+([^;&|\n]+)/ig;
-    const wrapper = /(?:^|[;&|\n]\s*)(?:bash|sh)\s+(?:-\S+\s+)*-c\s+(["'])([\s\S]*?)\1/ig;
-    let wrapped;
-    while ((wrapped = wrapper.exec(text)) !== null) {
-      tails.push(...deleteTargets(wrapped[2], ruleId));
-      if (wrapped[0].length === 0) wrapper.lastIndex++;
+// The targets of every delete in the prepared text, each with the folders it may be relative to.
+// A `cd` is certain only along `&&`. After anything else it may have failed or ended with its subshell,
+// so every folder seen so far stays possible. A null folder is one the gate could not follow.
+function deleteTargets(text, ruleId, cwd) {
+  const name = { 'recursive-delete': /^rm$/, 'find-delete': /^find$/, 'powershell-recursive-force-delete': /^(?:Remove-Item|ri|rm|rmdir|rd|del|erase)$/i }[ruleId];
+  if (!name) return [];
+  const targets = [];
+  let seen = [cwd];
+  let folders = [cwd];
+  const commands = text.replace(/(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g, ' ').split(/(&&|[;&|()\n])/);
+  for (let i = 0; i < commands.length; i++) {
+    if (i % 2) {
+      if (commands[i] !== '&&') folders = seen;
+      continue;
     }
-  } else if (ruleId === 'powershell-recursive-force-delete') {
-    regex = /(?:^|[;|\n]\s*)(?:Remove-Item|ri|rm)\b([^;|\n]+)/ig;
+    const [verb, ...rest] = words(commands[i]);
+    if (/^(?:cd|pushd|popd|Set-Location)$/i.test(verb)) {
+      const to = expandTemp(rest.find(word => word !== '--') || '~', text);
+      const known = isStaticDeleteTarget(to) && to !== '-';
+      folders = [...new Set(folders.map(from => (known && (from || pathApiFor(to).isAbsolute(to)) ? absoluteTarget(to, from) : null)))];
+      seen = [...new Set([...seen, ...folders])];
+      if (seen.length > 20) seen = folders = [null]; // too many to follow
+    } else if (name.test(verb || '')) {
+      const option = rest.findIndex(word => /^[-!]/.test(word));
+      const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-'));
+      for (const target of named) targets.push({ target: expandTemp(target, text), folders });
+    }
   }
-  if (!regex) return [];
+  return targets;
+}
 
-  let match;
-  while ((match = regex.exec(text)) !== null) {
-    tails.push(match[1]);
-    if (match[0].length === 0) regex.lastIndex++;
-  }
-  return tails.flatMap(filterDeleteTargets);
+// $TMPDIR is known when the command does not set it.
+function expandTemp(target, text) {
+  if (!process.env.TMPDIR || /\bTMPDIR=/.test(text)) return target;
+  return target.replace(/^\$(?:TMPDIR(?=\/|$)|\{TMPDIR\})/, process.env.TMPDIR);
 }
 
 function pathApiFor(value) {
@@ -509,15 +395,21 @@ function isStaticDeleteTarget(target) {
   return !raw.startsWith('~') && !['$', '%', '`', '*', '?', '[', ']', '{', '}'].some(marker => raw.includes(marker));
 }
 
-function outsideScratchMatchApplies(rule, command, payload, sessionDir) {
-  const targets = deleteTargets(command, rule.id);
+// Installed or generated folders: a package manager or the interpreter makes them again.
+const REBUILT = /(?:^|[\\/])(?:node_modules|__pycache__)[\\/]?$/;
+
+function outsideScratchMatchApplies(rule, text, payload, sessionDir) {
+  const targets = deleteTargets(text, rule.id, (payload && payload.cwd) || process.cwd());
   if (targets.length === 0) return true; // uncertain target => gate conservatively
-  if (targets.some(target => !isStaticDeleteTarget(target))) return true;
-  const cwd = (payload && payload.cwd) || process.cwd();
   const roots = scratchRoots(payload, sessionDir);
-  return !targets.every(target => {
-    const absolute = absoluteTarget(target, cwd);
-    return roots.some(root => isWithin(absolute, root));
+  return !targets.every(({ target, folders }) => {
+    if (!isStaticDeleteTarget(target)) return false;
+    if (REBUILT.test(target)) return true;
+    return folders.every(folder => {
+      if (!folder && !pathApiFor(target).isAbsolute(target)) return false;
+      const absolute = absoluteTarget(target, folder);
+      return roots.some(root => isWithin(absolute, root));
+    });
   });
 }
 
@@ -525,14 +417,25 @@ function classify(payload, rules, sessionDir) {
   const tool = toolNameOf(payload);
   const exact = exactPayloadText(payload);
   if (!exact) return null;
+  // Read past an assignment of TMPDIR before the prefixes are removed.
+  const text = SHELLS.includes(tool) ? readCommand(exact, tool) + (/\bTMPDIR=/.test(exact) ? '\n#TMPDIR=' : '') : exact;
   for (const rule of rules) {
     if (!rule.tools.includes(tool)) continue;
-    const regex = new RegExp(rule.pattern, rule.flags || '');
-    if (!regex.test(exact)) continue;
-    if (rule.scope === 'outside-scratch' && !outsideScratchMatchApplies(rule, exact, payload, sessionDir)) continue;
+    if (!new RegExp(rule.pattern, rule.flags || '').test(text)) continue;
+    if (rule.scope === 'outside-scratch' && !outsideScratchMatchApplies(rule, text, payload, sessionDir)) continue;
     return rule;
   }
   return null;
+}
+
+// High risk: a security-sensitive rule, or any matched action that names a secrets file or changes access.
+// Returns what to tell the user, or null.
+function highRisk(payload, rule) {
+  const tool = toolNameOf(payload);
+  if (!SHELLS.includes(tool)) return changesAccess(payload) ? `[Harness actionGate:${rule.id}] This changes who has access, or a secret.` : null;
+  const file = new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), tool)));
+  if (!rule.tellUser && !file) return null;
+  return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${file[0]}.` : ''}`;
 }
 
 function routerActionGateHint(payload) {
@@ -569,6 +472,24 @@ function auditDirectory(payload, options = {}) {
 function safeRecordId(payload, commandHash) {
   const toolUseId = String((payload && (payload.tool_use_id || payload.toolUseId)) || '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 160);
   return toolUseId || commandHash.slice(0, 32);
+}
+
+// Folder names shorten the session id, so the record names the session itself.
+const sessionKey = payload => hashExact((payload && (payload.session_id || payload.sessionId)) || '');
+
+// finalizeExecution writes `approved`. It holds for exactly this call, in this folder and this session.
+function approvedBefore(payload, options) {
+  const hash = hashExact(exactPayloadText(payload));
+  try {
+    const dir = auditDirectory(payload, options);
+    return fs.readdirSync(dir).filter(name => name.endsWith('.json')).some(name => {
+      try {
+        const record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+        return record.approved === true && record.commandHash === hash && record.toolName === toolNameOf(payload)
+          && record.session === sessionKey(payload) && record.cwd === (payload.cwd || null);
+      } catch (_) { return false; }
+    });
+  } catch (_) { return false; } // unknown means ask
 }
 
 function atomicWriteJson(filePath, value) {
@@ -649,8 +570,8 @@ function evaluatePreToolUse(payload, options = {}) {
 
   if (!rule) {
     const record = structured.hostDeferred ? recordDecision(payload, {
-      id: structured.hostDeferredId || 'routine-pr-metadata-update',
-      reason: structured.hostDeferredReason || 'Codex PR title/body metadata update defers to native task scope and permissions.',
+      id: 'reversible-mutation',
+      reason: 'A structured change that can be undone is left to the host.',
     }, table, host, 'deferred-to-host', { ...options, sessionDir: context.sessionDir }) : null;
     return {
       kind: 'allow',
@@ -665,15 +586,18 @@ function evaluatePreToolUse(payload, options = {}) {
   }
 
   const reason = decisionReason(rule, table);
-  if (hostSupportsAsk(host) && gatePolicy(options) === ALWAYS_ASK_POLICY) {
-    const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir });
-    return { kind: 'ask', exitCode: 0, stdout: askOutput(reason), stderr: null, rule, table, record };
+  const risk = hostSupportsAsk(host) ? highRisk(payload, rule) : null;
+  // Owner, 2026-12-25 (#745): a high-risk action needs an explicit yes the first time, in every mode.
+  if (hostSupportsAsk(host) && (gatePolicy(options) === ALWAYS_ASK_POLICY || (risk && !approvedBefore(payload, { ...options, sessionDir: context.sessionDir })))) {
+    const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir }, { session: sessionKey(payload), cwd: payload.cwd || null });
+    return { kind: 'ask', exitCode: 0, stdout: askOutput(table.degraded ? reason : risk || reason), stderr: null, rule, table, record };
   }
   if (hostSupportsAsk(host)) {
     const record = recordDecision(payload, rule, table, host, 'deferred-to-host', { ...options, sessionDir: context.sessionDir });
-    // No permissionDecision: the host's mode, rules and classifier decide. A
-    // degraded rule table still surfaces to the user as a systemMessage.
-    return { kind: 'defer', exitCode: 0, stdout: table.degraded ? warningOutput(reason) : null, stderr: null, rule, table, record };
+    // No permissionDecision: the host's mode, rules and classifier decide. A degraded rule
+    // table and an approved high-risk action still surface to the user as a systemMessage.
+    const message = [table.degraded && reason, risk && `${risk} You approved this same call earlier in this session.`].filter(Boolean).join('\n');
+    return { kind: 'defer', exitCode: 0, stdout: message ? warningOutput(message) : null, stderr: null, rule, table, record };
   }
 
   const record = recordDecision(payload, rule, table, host, 'rejected', { ...options, sessionDir: context.sessionDir }, {
@@ -706,6 +630,8 @@ function finalizeExecution(payload, outcome, options = {}) {
     if (record.disposition === 'executed' && known && outcome === 'unknown') {
       return { kind: 'audit', exitCode: 0, record };
     }
+    // Only the call that was waiting for the user can become an approval, once.
+    if (record.disposition === 'pending-approval' && outcome === 'success' && record.toolName === toolNameOf(payload) && record.session === sessionKey(payload)) record.approved = true;
     record.disposition = 'executed';
     record.executionOutcome = outcome;
   }
@@ -861,6 +787,4 @@ module.exports = {
   validateRuleTable,
   normalizeActionDescriptor,
   structuredRule,
-  isRoutinePullRequestCreation,
-  isRoutineIssueCreation,
 };

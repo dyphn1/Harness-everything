@@ -1,6 +1,6 @@
 # Harness Everything host plugin (generated)
 
-This branch is generated from release `v1.25.2` (`ae5299634d5dffc41a50f6d66bd14be6c456e3de`) by `scripts/host-plugin-publish.js`.
+This branch is generated from release `v1.26.0` (`2d4b630b786116ffc1f7fd655d4fe7bf49278876`) by `scripts/host-plugin-publish.js`.
 Do not edit it: change the canonical sources on `main` and release.
 
 The self-contained Codex/Antigravity package is in `plugins/harness-everything/`. The marketplace on `main`
