@@ -90,10 +90,10 @@ function auditClaudeHooks(workspaceRoot) {
   }
   if (commands.length === 0) return { ok: false, detail: 'not installed' };
   for (const cmd of commands) {
-    // Our hook commands are exactly `node <script>` with no extra args, in
-    // one of three historical quoting styles; stripping the prefix and all
-    // quotes yields the script path in every one of them.
-    const scriptPath = cmd.replace(/^node\s+/, '').replace(/"/g, '').trim();
+    // Current commands are `node "<script>" [args]`. Two older quoting styles never
+    // had arguments; stripping the prefix and all quotes yields their script path.
+    const quoted = /^node\s+"([^"]+\.js)"(?=\s|$)/.exec(cmd);
+    const scriptPath = quoted ? quoted[1] : cmd.replace(/^node\s+/, '').replace(/"/g, '').trim();
     if (!fs.existsSync(scriptPath)) {
       return { ok: false, detail: `stale script path: ${scriptPath}` };
     }

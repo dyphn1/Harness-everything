@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Not registered since #758. Kept because settings of older installs still name this file.
 /**
  * Boundary Guard (PreToolUse: Grep|Glob|Read)
  * Hard-blocks two concrete sources of context bloat / hallucination risk:
