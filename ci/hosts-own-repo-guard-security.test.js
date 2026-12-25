@@ -56,6 +56,19 @@ helper.check(
   otherOut
 );
 
+// #761: a plugin registers the hooks itself; the repair would register them twice.
+const asPlugin = root => {
+  const before = process.env.CLAUDE_PLUGIN_ROOT;
+  process.env.CLAUDE_PLUGIN_ROOT = root;
+  try { return run(bootstrap, otherRepo); } finally {
+    if (before === undefined) delete process.env.CLAUDE_PLUGIN_ROOT; else process.env.CLAUDE_PLUGIN_ROOT = before;
+  }
+};
+const pluginOut = asPlugin(path.resolve(__dirname, '..'));
+helper.check('2m. bootstrap run from the plugin advises no repair', pluginOut.length > 0 && !pluginOut.includes(ADVICE), pluginOut);
+const foreignOut = asPlugin(otherRepo);
+helper.check('2m. the root of another plugin does not silence the advice', foreignOut.includes(ADVICE), foreignOut);
+
 const healOut = run(selfHeal, selfRepo, ['--check']);
 helper.check(
   '2m. install-repair reports an unmarked AGENTS.md as present-without-block, not missing',
