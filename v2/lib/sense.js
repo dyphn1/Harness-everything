@@ -108,11 +108,10 @@ function summary(fp, exps = [], { accept, found } = {}) {
   const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}${fp.submodule_of ? ` (submodule ${fp.submodule_of.path} of ${fp.submodule_of.name})` : ''}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${accept || testLine(fp, found)}`];
   if (fp.submodule_of) lines.push(`commits here do not change ${fp.submodule_of.name}: it keeps the recorded commit of ${fp.submodule_of.path} until someone updates it there. Do that when the work is complete, not after every commit`);
   const submodules = submodulePaths(fp.repo_root);
-  if (submodules.length) {
-    const more = submodules.length - 4;
-    lines.push(`submodules: ${submodules.slice(0, 4).join(', ')}${more > 0 ? ` and ${more} more` : ''}; git status, diff and log here do not list the files changed inside them. Run git and tests in the submodule. Record its new commit here when the work is complete, not after every commit`);
-  }
+  if (submodules.length) lines.push('by default git status, diff and log here do not list the files changed inside submodules. Run git and tests in the submodule. Record its new commit here when the work is complete, not after every commit');
   if (exps.length) lines.push(`${exps.length} experience${exps.length === 1 ? '' : 's'} available`);
+  // The paths come last: long ones may be cut off.
+  if (submodules.length) lines.push(`submodules: ${submodules.slice(0, 4).join(', ')}${submodules.length > 4 ? ` and ${submodules.length - 4} more` : ''}`);
   return lines.join('\n').slice(0, 600);
 }
 
