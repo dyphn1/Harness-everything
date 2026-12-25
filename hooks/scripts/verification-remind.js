@@ -42,6 +42,7 @@ function editedAfter(root, since, deadline) {
       }
       const stat = fs.lstatSync(file, { throwIfNoEntry: false });
       // A deleted file only leaves a time on its folder, and later changes there move it.
+      // shortcut: deleted, restored and deleted again counts once; use a revision if that matters.
       const changedAt = (stat || fs.lstatSync(path.dirname(file), { throwIfNoEntry: false }))?.mtimeMs;
       if (changedAt > since) edited.push(`${file}\0${stat ? stat.mtimeMs : 'deleted'}`);
     } catch (_) {
@@ -55,9 +56,11 @@ const readText = file => { try { return fs.readFileSync(file, 'utf8'); } catch (
 
 function remindClaude(payload, root, sessionDir, { lastEditAt, lastVerifyAt }) {
   if (!payload || payload.stop_hook_active !== false) return;
-  // No edit since the last scan: nothing new to say, and no git run in a large repository.
+  // At most one scan for each recorded edit, also when it fails: a missed reminder costs less
+  // than a slow stop every time in a large repository.
   const scanned = path.join(sessionDir, SCANNED);
   if (readText(scanned) === String(lastEditAt)) return;
+  fs.writeFileSync(scanned, String(lastEditAt));
   const startedAt = fs.statSync(sessionDir).birthtimeMs;
   const edited = editedAfter(root, Math.max(lastVerifyAt, startedAt), Date.now() + SCAN_MS)
     .map(entry => crypto.createHash('sha256').update(entry).digest('hex').slice(0, 16));
@@ -73,7 +76,6 @@ function remindClaude(payload, root, sessionDir, { lastEditAt, lastVerifyAt }) {
       additionalContext: 'Harness: files were edited, and no successful check was recorded since. Run the check that covers them, or say in one line why none applies or that it already ran elsewhere.'
     } })}\n`);
   }
-  fs.writeFileSync(scanned, String(lastEditAt));
 }
 
 function decide(payload) {

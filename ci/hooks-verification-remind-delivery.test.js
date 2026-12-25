@@ -189,6 +189,24 @@ test('without a new edit a stop does not run git again', t => {
   assert.equal(f.stop(), null, 'a change that no tool of this session made');
 });
 
+test('a scan that fails or times out is not repeated until the next edit', t => {
+  const f = fixture(t);
+  f.edit();
+  const preload = path.join(f.base, 'git-fails.js');
+  const log = path.join(f.base, 'git.log');
+  fs.writeFileSync(preload, `const cp = require('child_process'); const real = cp.execFileSync;
+cp.execFileSync = (file, args, ...rest) => { if (args[0] !== 'status') return real(file, args, ...rest); require('fs').appendFileSync(${JSON.stringify(log)}, 'x'); throw new Error('ETIMEDOUT'); };\n`);
+  const stop = () => {
+    const result = spawnSync(process.execPath, ['--require', preload, path.join(HOOKS, 'verification-remind.js'), ...ARGS], { cwd: f.repo, env: f.env, input: f.payload({ hook_event_name: 'Stop', stop_hook_active: false }), encoding: 'utf8' });
+    assert.deepEqual([result.status, result.stdout], [0, '']);
+  };
+  stop();
+  stop();
+  assert.equal(fs.readFileSync(log, 'utf8'), 'x', 'one scan');
+  f.edit();
+  assertReminder(f.stop());
+});
+
 test('one unreadable file does not hide the others', t => {
   const f = fixture(t);
   f.start();
