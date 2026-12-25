@@ -67,7 +67,8 @@ test('the header says which submodule this is, and what the superproject does no
   assert.match(summary(sense({ cwd: sub })), /submodule libs\/core of app/);
   const outer = summary(sense({ cwd: app }));
   assert.match(outer, /submodules: libs\/core/);
-  assert.match(outer, /commit inside the submodule first/);
+  assert.match(outer, /when the work is complete, not after every commit/);
+  assert.match(summary(sense({ cwd: sub })), /when the work is complete, not after every commit/);
   assert.doesNotMatch(summary(sense({ cwd: lib })), /submodule/);
 });
 
