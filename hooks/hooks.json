@@ -79,28 +79,6 @@
         "id": "harness:pre:action-gate"
       },
       {
-        "matcher": "Grep|Glob|Read",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/context-read-remind.js\""
-          }
-        ],
-        "description": "Warn about expensive broad searches and large file reads",
-        "id": "harness:pre:context-read-remind"
-      },
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/file-overwrite-remind.js\""
-          }
-        ],
-        "description": "Remind to inspect existing files before editing",
-        "id": "harness:pre:file-overwrite-remind"
-      },
-      {
         "matcher": "Edit|Write|Bash|PowerShell",
         "hooks": [
           {
@@ -241,17 +219,6 @@
         ],
         "description": "Persist tool outcome, observed workspace mutation, and verification milestones",
         "id": "harness:post:session-state-save"
-      },
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/commit-atomic-remind.js\""
-          }
-        ],
-        "description": "Atomic commit enforcement",
-        "id": "harness:post:commit-atomic-remind"
       },
       {
         "matcher": "Bash|PowerShell",

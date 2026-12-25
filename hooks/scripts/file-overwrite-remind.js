@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Not registered since #758. Kept because settings of older installs still name this file.
 /**
  * Depth Guard (PreToolUse: Edit|Write)
  * Claude Code already refuses to Edit a file that wasn't Read first in the

@@ -26,29 +26,6 @@ npm test
 echo -e "\n[Step 3] Running Mechanism Checks..."
 
 STATE_DIR=$(node -e "process.stdout.write(require('./hooks/scripts/lib/harness-state').getSessionDir(null, 'default'))")
-# 3b. Boundary Guard blocks oversized read
-echo -e "\n---> Running 3b: Boundary Guard Oversized Read"
-node -e "require('fs').writeFileSync('.verify-big.tmp','x'.repeat(600*1024))"
-
-set +e
-echo '{"tool_name":"Read","tool_input":{"file_path":".verify-big.tmp"}}' | node hooks/scripts/context-read-remind.js 2>boundary-guard-err.log
-EXIT_CODE=$?
-set -e
-
-rm -f .verify-big.tmp
-
-echo "Exit code: $EXIT_CODE"
-if [ "$EXIT_CODE" -ne 2 ]; then
-  echo "❌ FAIL: Boundary Guard did not exit with code 2 (got $EXIT_CODE)"
-  exit 1
-fi
-
-if ! grep -q "BLOCKED" boundary-guard-err.log; then
-  echo "❌ FAIL: Boundary Guard error output did not contain BLOCKED"
-  cat boundary-guard-err.log
-  exit 1
-fi
-echo "✅ PASS: Boundary Guard blocked large read successfully."
 
 
 # 3c. State persistence (WAL) records failure and handles clear
