@@ -17,7 +17,7 @@ const cwd = process.cwd();
 const env = process.env;
 
 function usage() {
-  process.stderr.write('usage: harness sense [--json] | doctor | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|next|confirm|done|count ...\n');
+  process.stderr.write('usage: harness sense [--json] | doctor | exp find <words> | exp show <id> | exp list [--drafts] [--all] | exp approve <id> [--machine|--repo] [--witness "<s>"] [--text "<s>"] | exp reject <id> | exp stale <id> [--reason "<s>"] | verify [--item <id>] -- <cmd...> | board init|add|show|view|next|confirm|done|count ...\n');
 }
 
 function dieUsage() {
@@ -123,6 +123,15 @@ function findDraft(id, root = repoRoot(cwd)) {
 
 function cmdExp() {
   const sub = argv[1];
+  if (sub === 'find' || sub === 'show') {
+    const { find, show } = require('../lib/exp-find');
+    const asked = argv.slice(2).filter((word) => !word.startsWith('--')).join(' ');
+    const found = sub === 'find' ? find(asked, { cwd, env }) : [{ id: asked, body: show(asked, { cwd, env }) }];
+    if (sub === 'show' && !found[0].body) { process.stderr.write(`Harness: no experience named ${asked}\n`); process.exitCode = 1; return; }
+    for (const entry of found) process.stdout.write(`${sub === 'show' ? entry.body : `${entry.id}  ${entry.title}`}\n`);
+    try { require('../lib/witness').deliver(cwd, { session: env.HARNESS_SESSION_ID || 'cli', phase: sub, exp_ids: found.map((entry) => entry.id), channel: 'cli', item: env.HARNESS_ITEM }); } catch { /* the record never costs the answer */ }
+    return;
+  }
   if (sub === 'list') {
     const drafts = argv.includes('--drafts');
     const all = argv.includes('--all');

@@ -32,6 +32,8 @@ An agent may record a failure at once, without asking. Lessons gathered from loc
 - Whoever registered the V2 hooks by hand keeps getting everything from those. The V1 hook then leaves this part to them, so nothing arrives twice.
 - `harness doctor` warns when lessons are stored and no Claude Code or Codex hook reads them.
 
+**Asking instead of waiting.** `harness exp find <description>` searches the stored lessons and the error ledger of the repository and lists up to five matches with their titles. `harness exp show <id>` prints what to do. Both are recorded with the current card, so that a later review can compare what was read with how the work ended. The search matches words. It knows no synonyms, and the records are in English, so ask in English.
+
 | Document | Read it for |
 | --- | --- |
 | [Ledger README](../../.agents/harness-everything/errors/README.md) | Record format and lookup |
