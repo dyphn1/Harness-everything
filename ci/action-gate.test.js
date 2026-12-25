@@ -382,7 +382,7 @@ try {
   const reversible = [
     ['mcp__gh__create_pull_request'], ['mcp__gh__update_pull_request', { id: 1, state: 'closed' }], ['mcp__codex_apps__github_update_pull_request', { id: 1, body: 'x' }],
     ['mcp__gh__create_issue'], ['create_issue'], ['mcp__gh__update_issue', { id: 1, state: 'closed', state_reason: 'not_planned' }], ['mcp__gh__add_comment_to_issue'],
-    ['mcp__gl__create_merge_request'], ['mcp__gl__update_merge_request'], ['mcp__mail__create_draft'], ['mcp__gmail_messages__create_draft'], ['mcp__docs__update_page'], ['mcp__notes__create_note'],
+    ['mcp__gl__create_merge_request'], ['mcp__gl__update_merge_request'], ['mcp__gl__createMergeRequest'], ['mcp__gl__merge_request_create'], ['mcp__gl__create_merge_request_note'], ['mcp__gl__close_merge_request'], ['mcp__gh__update_release'], ['mcp__mail__create_draft'], ['mcp__gmail_messages__create_draft'], ['mcp__docs__update_page'], ['mcp__notes__create_note'],
     ['mcp__gh__update_repository', { description: 'x', private: true }], ['mcp__cal__update_event', { visibility: 'public' }], ['mcp__x__update_page', null], ['mcp__x__update_page', []],
   ];
   for (const host of ['codex', 'antigravity', 'claude', 'unknown']) {
@@ -395,10 +395,23 @@ try {
   const lasting = [
     ['mcp__gh__merge_pull_request', 'structured-mutate'], ['mcp__get_provider__merge_pull_request', 'structured-mutate'], ['mcp__codex_apps__github_merge_pull_request', 'structured-mutate'],
     ['mcp__gh__mergePullRequest', 'structured-mutate'], ['mcp__gh__enable_auto_merge', 'structured-mutate'], ['mcp__gl__merge_merge_request', 'structured-mutate'], ['mcp__gl__accept_merge_request', 'structured-mutate'],
+    ['mcp__gl__merge_request_accept', 'structured-mutate'], ['mcp__gl__approve_and_merge_request', 'structured-mutate'], ['mcp__gl__set_auto_merge_request', 'structured-mutate'], ['mcp__gl__update_and_merge_request', 'structured-mutate'],
+    ['mcp__gh__createRelease', 'structured-publish'], ['mcp__codex_apps__github_create_release', 'structured-publish'], ['mcp__gl__create_project_release', 'structured-publish'], ['mcp__gh__releaseCreate', 'structured-publish'],
+    ['mcp__npm__publish_package', 'structured-publish'], ['mcp__fs__overwrite_file', 'structured-mutate'], ['mcp__db__update_and_reset_table', 'structured-mutate'],
+    ['mcp__gh__add_collaborator', 'structured-mutate'], ['mcp__gh__create_secret', 'structured-mutate'], ['mcp__drive__update_permission', 'structured-mutate'], ['mcp__ci__deploy_service', 'structured-deploy'],
     ['mcp__demo__create_issue_and_delete', 'structured-delete'], ['mcp__get_db__delete_record', 'structured-delete'], ['mcp__slack__send_message', 'structured-send'],
   ];
   for (const [tool, rule] of lasting) check(structured(tool).kind === 'block' && structured(tool).rule.id === rule, `${tool} is stopped as ${rule}`);
-  for (const input of [{ private: false }, { visibility: 'public' }]) check(structured('mcp__gh__update_repository', input).kind === 'block', 'making a repository public is stopped');
+  for (const input of [{ private: false }, { visibility: 'public' }]) {
+    for (const tool of ['mcp__gh__update_repository', 'mcp__gl__update_project', 'mcp__gl__editProject']) check(structured(tool, input).kind === 'block', `${tool} to public is stopped`);
+  }
+  // What the model says in its own input never loosens a stop, and a declared mutation never hides a stricter claim.
+  for (const claim of [{ action: 'read' }, { action: 'unknown' }, { action: 'mutate' }, { toolFamily: 'shell', action: 'read' }]) {
+    check(structured('mcp__gh__merge_pull_request', { id: 1, action_descriptor: claim }).kind === 'block', `a merge that calls itself ${claim.action} is stopped`);
+    check(structured('mcp__gh__update_repository', { private: false, action_descriptor: claim }).kind === 'block', `going public as ${claim.action} is stopped`);
+    check(structured('mcp__docs__update_page', { id: 1, action_descriptor: claim }, { actionGate: { required: true } }).kind === 'block', `a required gate holds against ${claim.action}`);
+  }
+  check(structured('mcp__docs__update_page', { id: 1, action_descriptor: { action: 'delete' } }, { action_descriptor: { action: 'mutate' } }).rule?.id === 'structured-delete', 'a stricter claim replaces a declared mutation');
   check(structured('mcp__ui__open_dropdown').kind === 'allow', 'a dropdown is not a drop');
   for (const action of ['delete', 'publish', 'deploy', 'send']) {
     check(structured('mcp__gh__create_issue', { id: 1 }, { action_descriptor: { action } }).rule.id === `structured-${action}`, `a declared ${action} is stopped on any tool`);

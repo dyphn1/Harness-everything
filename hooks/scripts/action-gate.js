@@ -110,7 +110,8 @@ function exactPayloadText(payload) {
 }
 
 const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-const isGatedClaim = claim => STRUCTURED_GATED_ACTIONS.has(String(claim?.action || '').toLowerCase());
+const claimedAction = claim => String(claim?.action || '').toLowerCase();
+const isGatedClaim = claim => STRUCTURED_GATED_ACTIONS.has(claimedAction(claim));
 
 // The model writes the tool input. What it says about its own action counts only where nothing else
 // already says the action is gated: it may tighten the gate, never loosen or relabel it.
@@ -121,10 +122,10 @@ function explicitActionDescriptor(payload) {
     payload && payload.harness && (payload.harness.action_descriptor || payload.harness.actionDescriptor),
   ].find(isObject) || null;
   const claim = input && (input.action_descriptor || input.actionDescriptor);
-  if (!isObject(claim) || !isGatedClaim(claim) || isGatedClaim(declared)) return declared;
+  // `mutate` is the general case, so a more exact claim may replace it.
+  if (!isObject(claim) || !isGatedClaim(claim) || (isGatedClaim(declared) && (claimedAction(declared) !== 'mutate' || claimedAction(claim) === 'mutate'))) return declared;
   const { toolFamily, action, ...rest } = claim;
   const byName = inferStructuredAction(toolNameOf(payload), null);
-  // `mutate` is the general case, so a more exact claim may replace it.
   return { ...rest, action: STRUCTURED_GATED_ACTIONS.has(byName) && byName !== 'mutate' ? byName : action };
 }
 
@@ -146,7 +147,7 @@ function inferStructuredAction(tool, explicit) {
   const name = operationOf(tool);
   if (/(?:^|[_-])(get|list|read|search|find|fetch|show|inspect)(?:$|[_-])/.test(name)) return 'read';
   if (/(?:delete|remove|destroy|drop(?!down)|purge)/.test(name)) return 'delete';
-  if (/(?:publish|release_create|create_release|release-publish)/.test(name)) return 'publish';
+  if (/publish|create\w*release(?!_?note)|release[_-]?create/.test(name)) return 'publish';
   if (/(?:deploy|apply_production|promote)/.test(name)) return 'deploy';
   if (/(?:send|email|message|notify|post_message)/.test(name)) return 'send';
   if (/(?:create|update|write|edit|mutate|set_|add_|merge|close_)/.test(name)) return 'mutate';
@@ -189,13 +190,15 @@ function normalizeActionDescriptor(payload, options = {}) {
   };
 }
 
-// A change that cannot simply be changed back, or that exposes something. Creating or editing a merge
+// A change that cannot simply be changed back, or that exposes something or grants access. Creating or editing a merge
 // request is not a merge.
 function isHardToUndo(payload) {
   const operation = operationOf(toolNameOf(payload));
   const { private: hidden, visibility } = toolInputOf(payload) || {};
-  return /merge(?!_?requests?)|accept_?merge/.test(operation)
-    || (/repo/.test(operation) && !/create/.test(operation) && (hidden === false || String(visibility).toLowerCase() === 'public'));
+  const editsMergeRequest = /(?:create|update|edit|add|close|reopen)_?(?:\w+_)?merge_?request|merge_?request_?(?:create|update|edit|close|reopen)/.test(operation) && !/accept|auto|and_merge/.test(operation);
+  return (/merge/.test(operation) && !editsMergeRequest)
+    || /overwrite|reset|secret|permission|collaborator/.test(operation)
+    || (/repo|project/.test(operation) && !/create/.test(operation) && (hidden === false || String(visibility).toLowerCase() === 'public'));
 }
 
 function structuredRule(payload, options = {}) {

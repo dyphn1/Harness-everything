@@ -824,7 +824,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 * **action gate:** it notices a secrets file that is sent away, a downloaded script that is run and a repository that is made public. On Claude Code the user gets a message; Codex and Antigravity stop the call ([#745](https://github.com/dyphn1/Harness-everything/issues/745))
 * **action gate:** it reads past `env`, `sudo`, `bash -c` and `xargs`, knows more irreversible commands, and no longer stops branch names, quoted text, file contents or dry runs ([#745](https://github.com/dyphn1/Harness-everything/issues/745))
-* **action gate:** structured changes that can be undone, such as creating a draft or closing an issue, are left to the host on every platform; merges and making a repository public are still gated ([#745](https://github.com/dyphn1/Harness-everything/issues/745))
+* **action gate:** structured changes that can be undone, such as creating a draft or closing an issue, are left to the host on every platform; merges, overwrites, changes of access and making a repository public are still gated ([#745](https://github.com/dyphn1/Harness-everything/issues/745))
 * **action gate:** a git command with about 30 `-c` options no longer keeps the hook busy for minutes
 * **board:** on Codex a card names the command that closes it, because Codex hides exit codes from hooks
 * **router:** a word that only names a subject, such as architecture or verifier, no longer sends a small request to the team workflow ([#673](https://github.com/dyphn1/Harness-everything/issues/673))

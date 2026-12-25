@@ -143,7 +143,7 @@ flowchart LR
   B -->|Yes| D["Stopped on Codex"]
 ```
 
-- Still stopped: a merge, making a repository public, and every delete, publish, deploy and send.
+- Still stopped: a merge, an overwrite or reset, a change to secrets, permissions or collaborators, making a repository public, and every delete, publish, deploy and send.
 - Leaving a call to the host grants nothing. Harness emits no `permissionDecision`; native permissions, task scope and the access of the account decide.
 - The audit records `reversible-mutation`, `deferred-to-host` and the hash of the exact payload, without its text. PostToolUse records the outcome, and Stop closes a call that never ran.
 

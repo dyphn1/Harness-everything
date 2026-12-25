@@ -21,7 +21,7 @@ Codex, Antigravity (AGY), and OpenCode are `Partial` in `liveHostVerification`. 
 
 ### Structured changes on Codex
 
-A structured change that can be undone is left to the host; a merge, making a repository public, and every delete, publish, deploy and send is stopped. An explicit required Gate hint still gates. Mechanism tests cover this; it is not live-host coverage. See [Codex policy](codex-action-gate.md#structured-changes).
+A structured change that can be undone is left to the host; a merge, an overwrite, a change of access, making a repository public, and every delete, publish, deploy and send is stopped. An explicit required Gate hint still gates. Mechanism tests cover this; it is not live-host coverage. See [Codex policy](codex-action-gate.md#structured-changes).
 
 ### Codex CLI compact profile and Stop continuation
 

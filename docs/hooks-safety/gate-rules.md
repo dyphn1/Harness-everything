@@ -69,10 +69,10 @@ A call can also carry a declared action. A declaration in the tool input is writ
 | Rule | Matches | Stopped | Passed (near miss) | Too strict (stopped) | Too loose (passed) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | `structured-delete` | name has `delete`, `remove`, `destroy`, `drop`, `purge` | `mcp__db__delete_record`, `mcp__db__deleteRecord` | `mcp__db__get_record` | none found | `mcp__db__get_and_delete_record` (read wins) | too loose |
-| `structured-publish` | `publish`, `create_release` | `mcp__reg__publish_package` | `mcp__reg__list_published` | none found | none found | fits |
+| `structured-publish` | `publish`, `create` with `release` | `mcp__reg__publish_package` | `mcp__reg__list_published` | none found | none found | fits |
 | `structured-deploy` | `deploy`, `promote`, `apply_production` | `mcp__ci__deploy_service` | `mcp__ci__get_deploy_status` | none found | none found | fits |
 | `structured-send` | `send`, `email`, `message`, `notify` | `mcp__slack__send_message` | `mcp__slack__read_message` | none found | none found | fits |
-| `structured-mutate` | `merge`, `accept_merge`, or a repository made public | `mcp__gh__merge_pull_request` | `mcp__gh__create_pull_request`, `mcp__docs__update_page`, `mcp__mail__create_draft` | none found | an overwrite whose old content the service does not keep | fits |
+| `structured-mutate` | `merge`, unless it only creates or edits a merge request, `overwrite`, `reset`, `secret`, `permission`, `collaborator`, or a repository made public | `mcp__gh__merge_pull_request` | `mcp__gh__create_pull_request`, `mcp__docs__update_page`, `mcp__mail__create_draft` | none found | an overwrite whose old content the service does not keep | fits |
 | `structured-unknown-required` | unknown action while the payload says a gate is required | `mcp__db__run_query` with the hint | `mcp__db__get_record` with the hint | `mcp__db__ping` with the hint | without the hint, `run_query` with `DROP TABLE users` passes | too strict, too loose |
 | `internal-error` | the gate itself fails; it cannot tell what the call is, so it fails closed | invalid hook JSON (exit 2) | the same input on Claude Code gives a message only | none found | none found | fits |
 

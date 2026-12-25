@@ -13,7 +13,7 @@ status: accepted
 - On Claude Code it records the match and returns no decision. The permission mode chosen by the user then applies. `HARNESS_ACTION_GATE_POLICY=always-ask` restores a forced prompt.
 - Since 2026-12-25 the user gets a message on Claude Code when a security-sensitive rule matches or a matched command names a secrets file. The message carries no permission decision. The owner asked for it in [#745](https://github.com/dyphn1/Harness-everything/issues/745).
 - On a host where Harness has no verified way to ask, a matched action is blocked.
-- A structured change that can be undone is left to the host on every platform. A merge, making a repository public, and every delete, publish, deploy and send is gated. If the workflow explicitly requires a gate, every change is gated. The owner decided this on 2026-12-25 ([#745](https://github.com/dyphn1/Harness-everything/issues/745)); before, only a few exact GitHub operations were left to the host.
+- A structured change that can be undone is left to the host on every platform. A merge, an overwrite or reset, a change to secrets, permissions or collaborators, making a repository public, and every delete, publish, deploy and send is gated. If the workflow explicitly requires a gate, every change is gated. The owner decided this on 2026-12-25 ([#745](https://github.com/dyphn1/Harness-everything/issues/745)); before, only a few exact GitHub operations were left to the host.
 - An action that matches no rule gets no extra restriction from Harness. The permission flow of the host still applies.
 - The audit record keeps a hash of the action, not its raw arguments.
 
