@@ -40,16 +40,22 @@ test('a question in other words finds the record', () => {
     assert.equal(result.status, 0, result.stderr);
     const found = ids(result.stdout);
     assert.ok(found.slice(0, 3).includes(id), `${question}: ${found}`);
-    assert.ok(found.length <= 5);
+    assert.ok(found.length <= 3);
   }
 });
 
 test('an unrelated question and a retired entry find nothing', () => {
   for (const question of ['bake sourdough bread at home', 'the and of to', '']) {
     const result = run(['find', question]);
-    assert.equal(result.stdout, '', question);
+    assert.equal(result.stdout, 'No matching experience.\n', question);
   }
   assert.ok(!ids(run(['find', 'close stdin headless codex exec trick']).stdout).includes('old-advice'));
+});
+
+test('a match on few of the words says so', () => {
+  const line = (question, id) => run(['find', question]).stdout.split('\n').find(text => text.startsWith(id));
+  assert.match(line('unit test fixture used simplified whitespace so the real file did not match', 'E-0008'), /^E-0008 \(weak match\)/);
+  assert.doesNotMatch(line('git stash in a worker worktree', 'E-0034'), /weak/);
 });
 
 test('show prints what to do, not the whole history', () => {

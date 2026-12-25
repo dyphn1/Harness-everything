@@ -34,18 +34,21 @@ function entries(cwd, env) {
   return [...stored, ...ledgerEntries(cwd)];
 }
 
+// Coverage is the share of the question an entry answers. Measured on 51 answerable and 54 unanswerable
+// questions: no cut-off separates them, so weak matches are marked and the reader decides.
 // A rare word counts more than a common one, and a word in the title more than one in the text.
-function find(question, { cwd = process.cwd(), env = process.env, limit = 5 } = {}) {
+function find(question, { cwd = process.cwd(), env = process.env, limit = 3 } = {}) {
   const asked = [...terms(question)];
   const all = entries(cwd, env).map(entry => ({ ...entry, keyTerms: terms(entry.key.join(' ')), moreTerms: terms(entry.more.join(' ')) }));
   const weight = Object.fromEntries(asked.map(word => {
     const seen = all.filter(entry => entry.keyTerms.has(word) || entry.moreTerms.has(word)).length;
-    return [word, seen ? Math.log(1 + all.length / seen) : 0];
+    return [word, Math.log(1 + all.length / Math.max(seen, 1))]; // a word nobody wrote counts as rare
   }));
   return all.map(entry => {
     const hits = asked.filter(word => entry.keyTerms.has(word) || entry.moreTerms.has(word));
-    return { ...entry, hits: hits.length, score: hits.reduce((sum, word) => sum + weight[word] * (entry.keyTerms.has(word) ? 2 : 1), 0) };
-  }).filter(entry => entry.hits >= Math.min(2, asked.length) && entry.hits > 0)
+    const coverage = hits.reduce((sum, word) => sum + weight[word], 0) / asked.reduce((sum, word) => sum + weight[word], 0);
+    return { ...entry, hits: hits.length, coverage, weak: coverage < 0.4, score: hits.reduce((sum, word) => sum + weight[word] * (entry.keyTerms.has(word) ? 2 : 1), 0) };
+  }).filter(entry => entry.hits >= Math.min(2, asked.length) && entry.hits > 0 && entry.coverage >= 0.2)
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, limit);
 }
 

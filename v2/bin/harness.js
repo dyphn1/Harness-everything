@@ -128,7 +128,8 @@ function cmdExp() {
     const asked = argv.slice(2).filter((word) => !word.startsWith('--')).join(' ');
     const found = sub === 'find' ? find(asked, { cwd, env }) : [{ id: asked, body: show(asked, { cwd, env }) }];
     if (sub === 'show' && !found[0].body) { process.stderr.write(`Harness: no experience named ${asked}\n`); process.exitCode = 1; return; }
-    for (const entry of found) process.stdout.write(`${sub === 'show' ? entry.body : `${entry.id}  ${entry.title}`}\n`);
+    for (const entry of found) process.stdout.write(`${sub === 'show' ? entry.body : `${entry.id}${entry.weak ? ' (weak match)' : ''}  ${entry.title}`}\n`);
+    if (!found.length) process.stdout.write('No matching experience.\n');
     try { require('../lib/witness').deliver(cwd, { session: env.HARNESS_SESSION_ID || 'cli', phase: sub, exp_ids: found.map((entry) => entry.id), channel: 'cli', item: env.HARNESS_ITEM }); } catch { /* the record never costs the answer */ }
     return;
   }
