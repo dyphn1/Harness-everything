@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.26.0](https://github.com/dyphn1/Harness-everything/compare/v1.25.2...v1.26.0) (2026-12-25)
+
+### Features
+
+* **action-gate:** ask before a high-risk action the first time ([efa78ec](https://github.com/dyphn1/Harness-everything/commit/efa78ecd481c015cf70b6342e313ca6d450fc3d7)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+* **action-gate:** leave changes that can be undone to the host ([2c92087](https://github.com/dyphn1/Harness-everything/commit/2c920876fef60fcf8a5aaec93da4f8bb35503294)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+* **action-gate:** notice secrets files and downloaded scripts ([3f3bd96](https://github.com/dyphn1/Harness-everything/commit/3f3bd96151bee8a69f054ec9d5849845647679c9)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+* **board:** record the commit a card started from ([1ccd804](https://github.com/dyphn1/Harness-everything/commit/1ccd80471eadd94940eb54946a24ab275683ecf0))
+
+### Bug Fixes
+
+* **action-gate:** cover the gaps of the second review ([ea7d3b6](https://github.com/dyphn1/Harness-everything/commit/ea7d3b6ea9c274e5b451432a094acc070dc8850e)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+* **action-gate:** follow folders and redirections correctly ([a2f6501](https://github.com/dyphn1/Harness-everything/commit/a2f650176b1dc45e1ee33dab60286ce78b3862e8)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+* **action-gate:** judge merges, releases and access by the operation ([3ef3f0b](https://github.com/dyphn1/Harness-everything/commit/3ef3f0b41df3d10dc5864d67d20731265ee5f7a0)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+* **action-gate:** keep every rule fast on long commands ([1757e96](https://github.com/dyphn1/Harness-everything/commit/1757e96e6b797cb4eadd909abb4b73413a40961c)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+* **action-gate:** record an approval only for the call that was asked ([4f495c2](https://github.com/dyphn1/Harness-everything/commit/4f495c25d61645b1ed77db43fa990cddcc1c3d19)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+
 ## [1.25.2](https://github.com/dyphn1/Harness-everything/compare/v1.25.1...v1.25.2) (2026-12-24)
 
 ### Bug Fixes
