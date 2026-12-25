@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.26.4](https://github.com/dyphn1/Harness-everything/compare/v1.26.3...v1.26.4) (2026-12-25)
+
+### Bug Fixes
+
+* **v2:** keep the submodule advice when the paths are long ([0ca87e0](https://github.com/dyphn1/Harness-everything/commit/0ca87e00402f32b7d933b2cc408461bbabe0571e))
+* **v2:** record a submodule commit outside only when the work is complete ([2d794d4](https://github.com/dyphn1/Harness-everything/commit/2d794d4b42a86eea74ef932088923f1e77beec1c))
+
 ## [1.26.3](https://github.com/dyphn1/Harness-everything/compare/v1.26.2...v1.26.3) (2026-12-25)
 
 ### Bug Fixes
