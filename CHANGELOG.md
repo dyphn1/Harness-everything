@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.26.5](https://github.com/dyphn1/Harness-everything/compare/v1.26.4...v1.26.5) (2026-12-25)
+
+### Bug Fixes
+
+* **hooks:** drop three claude reminders that never reached the model ([55996a3](https://github.com/dyphn1/Harness-everything/commit/55996a3b3b9ada4b1ff0468ff191cb65f7206367)), closes [#758](https://github.com/dyphn1/Harness-everything/issues/758) [#760](https://github.com/dyphn1/Harness-everything/issues/760)
+* **hooks:** remind once for each edited version of a file ([b8a1522](https://github.com/dyphn1/Harness-everything/commit/b8a15221c88f23d304b98da69c8968ddd8ae3943)), closes [#758](https://github.com/dyphn1/Harness-everything/issues/758)
+* **hooks:** scan for edited files at most once for each recorded edit ([376053b](https://github.com/dyphn1/Harness-everything/commit/376053b295a3ed81afb0a15cb46e597528c224b8)), closes [#758](https://github.com/dyphn1/Harness-everything/issues/758)
+* **hooks:** send the closing reminder to the model on claude code ([6758461](https://github.com/dyphn1/Harness-everything/commit/67584612ac903ba3c6e778efd45cdf6c173f1236)), closes [#758](https://github.com/dyphn1/Harness-everything/issues/758) [#757](https://github.com/dyphn1/Harness-everything/issues/757)
+* **install:** accept arguments after the script of a claude hook ([2625eb1](https://github.com/dyphn1/Harness-everything/commit/2625eb17820ac84fdced6901ed257288507c1f38)), closes [#758](https://github.com/dyphn1/Harness-everything/issues/758)
+* **install:** read the script of a claude hook from its quotes ([ed85acd](https://github.com/dyphn1/Harness-everything/commit/ed85acdd32aa4c7e692d2d7b8caeacb5d93621bc)), closes [#758](https://github.com/dyphn1/Harness-everything/issues/758)
+* **v2:** stop calling a passed command that is not a test a failure ([7855f7b](https://github.com/dyphn1/Harness-everything/commit/7855f7b9a7069b29c8ba1830b382e4ae5fd4fe33)), closes [#757](https://github.com/dyphn1/Harness-everything/issues/757)
+
 ## [1.26.4](https://github.com/dyphn1/Harness-everything/compare/v1.26.3...v1.26.4) (2026-12-25)
 
 ### Bug Fixes
