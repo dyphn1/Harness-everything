@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.26.3](https://github.com/dyphn1/Harness-everything/compare/v1.26.2...v1.26.3) (2026-12-25)
+
+### Bug Fixes
+
+* **hooks:** keep the scan wait under parallel calls and clock changes ([0efc80b](https://github.com/dyphn1/Harness-everything/commit/0efc80bb4a1081d30ab0c79d3b65f663e6dc1541))
+* **hooks:** stop scanning a large repository before every tool call ([b1e8f55](https://github.com/dyphn1/Harness-everything/commit/b1e8f556dd6860d988d057cb6304c89b4f695b54))
+* **v2:** find old-style and nested submodules, and read their names with git ([3a3add3](https://github.com/dyphn1/Harness-everything/commit/3a3add34e6eae425269362bd041faa799d1b0d73))
+* **v2:** treat a superproject and its submodules as one piece of work ([666c2bb](https://github.com/dyphn1/Harness-everything/commit/666c2bbe727a15d897a8ad9cf1160b81026bc669))
+* **verify:** count go vet, go build and more cargo checks in the source file ([bdb18b1](https://github.com/dyphn1/Harness-everything/commit/bdb18b11c1d1672cf63d52c91a2b30c0c05b0c20))
+
 ## [1.26.2](https://github.com/dyphn1/Harness-everything/compare/v1.26.1...v1.26.2) (2026-12-25)
 
 ### Bug Fixes
