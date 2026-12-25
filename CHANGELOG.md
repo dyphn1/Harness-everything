@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.26.2](https://github.com/dyphn1/Harness-everything/compare/v1.26.1...v1.26.2) (2026-12-25)
+
+### Bug Fixes
+
+* **plugin-sync:** update a codex plugin left behind by marketplace upgrade ([e345914](https://github.com/dyphn1/Harness-everything/commit/e345914b8e3d8e7db11f70a00e9fecab679bb41a))
+
 ## [1.26.1](https://github.com/dyphn1/Harness-everything/compare/v1.26.0...v1.26.1) (2026-12-25)
 
 ### Bug Fixes
