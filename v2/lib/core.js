@@ -39,7 +39,10 @@ function handle(event) {
   const sensedFile = path.join(harnessHome(env), 'sessions', `${session}.json`);
   const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')); } catch { return null; } };
   const environmentKey = `${fp.repo_root || ''}\0${fp.worktree || ''}`;
-  const saveSensed = (hint = null) => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ environmentKey, hint })); };
+  // The header follows the session to another repository or worktree. Work in a superproject goes back
+  // and forth between its parts, so there each header is shown once.
+  const family = `${fp.submodule_of?.root || fp.repo_root || ''}`;
+  const saveSensed = (hint = null, seen = []) => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ environmentKey, hint, family, seen: [...new Set([...seen, environmentKey])] })); };
   const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
   // A lesson is shown once per phase until the session starts again (which includes compaction).
   // A subagent has its own context, so it is counted apart.
@@ -71,7 +74,8 @@ function handle(event) {
   }
   if (hook === 'pre-action') {
     const sensed = readSensed();
-    const changed = !sensed || sensed.environmentKey !== environmentKey;
+    const seen = sensed?.family === family ? sensed.seen : [];
+    const changed = sensed?.environmentKey !== environmentKey && !seen.includes(environmentKey);
     const entries = firstTime(hook, match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp }, { limit: Infinity }));
     const attemptedPath = event.path && repoRel(cwd, event.path);
     const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
@@ -82,7 +86,7 @@ function handle(event) {
     const found = changed && !card ? affected(cwd, fp) : null;
     const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === hint ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
-    saveSensed(hint);
+    saveSensed(hint, seen);
     return { context, stopReason: null, lessons: entries.length };
   }
   if (hook === 'prompt') {
