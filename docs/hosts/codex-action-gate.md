@@ -132,52 +132,19 @@ Harness does not parse, bind, or intercept any fixed approval syntax in user
 prompts. Native agent task-scope authorization and native permissions remain
 authoritative.
 
-Routine exact `create_pull_request` operations and Codex title/body-only
-`update_pull_request` operations are host-deferred (below). All
-other risky actions (merge/delete/deploy/publish/send/force-push and unrelated
-genuine mutations) remain hard PreToolUse blocks; an explicitly required
-`actionGate` hint still gates. These are deterministic mechanism changes, not
-live-host proof.
+## Structured changes
 
-## Routine task Git operations (host-deferred)
-
-Ordinary exact `create_pull_request` operations (including
-`mcp__codex_apps__github__create_pull_request` and provider-neutral
-`mcp__*__create_pull_request`) are host-deferred: Harness does not issue an
-additional challenge merely because the generic `create` heuristic classifies
-them as `mutate`. Their action descriptor stays `mutate` and non-safe; Harness
-does not pretend a write is a read or emit `permissionDecision` allow/ask.
-
-Native agent task-scope authorization and native permissions remain authoritative.
-An explicitly supplied required `actionGate` hint still gates the call. All other
-risky actions (merge/delete/deploy/publish/send/force-push and unrelated genuine
-mutations) remain gated; exact operation matching is used, with no substring
-exemption, so misleading names such as `create_pull_requests` or
-`foo_create_pull_request` still block.
-
-
-## Codex PR title/body updates (host-deferred)
-
-The Codex-only metadata exception checks the actual tool input, with all of these conditions:
-
-- Exact final `__` operation `update_pull_request`, or exact flattened connector name `mcp__codex_apps__github_update_pull_request`.
-- A non-array object containing at least one string `title` or `body` (empty body is supported).
-- Only `title`, `body`, and selector keys `repository_full_name`, `pr_number`, `owner`, `repo`, `pullNumber`, `pull_number` are present.
-- Exact Codex PR updates cannot be downgraded to `read`/`unknown` by an explicit descriptor or a provider namespace; higher-risk action descriptors remain gated. Their tool family comes from the actual tool identity, so a descriptor cannot disguise the MCP update as shell input.
-- No explicit required `actionGate` hint in any supported envelope (a required hint wins over conflicting optional hints); the action descriptor remains `mutate`/`gated`.
-
-Any additional key, including `state`, `base_branch`, `base`, `maintainer_can_modify`, `draft`, or an unknown key, prevents the exception, even when its value is null. Mixed metadata/high-risk inputs and similar operation names retain the existing Gate. Claude, OpenCode and unknown hosts retain their prior mutation rules. PR creation behavior is unchanged.
-
-Codex also defers only the exact Issue comment tools when their arguments are exactly `{ repo_full_name, pr_number, comment }` with a non-empty string comment, the exact Issue update tools when their arguments are exactly `{ repository_full_name, issue_number, state: "closed", state_reason: "completed" }`, and the exact confirmed GitHub MCP `create_issue` tools (`mcp__codex_apps__github__create_issue`, `mcp__codex_apps__github_create_issue`, `mcp__github__create_issue`) when their arguments contain exactly one valid repository selector (`repository_full_name` or `repo_full_name` as `owner/name`, or both single-segment `owner` and `repo`), a non-empty string `title`, and only optional typed `body` (string), `labels` (array of non-empty strings), `assignees` (array of non-empty strings), or `milestone` (positive safe integer). The comment connector uses `pr_number` for the Issue number. These remain `mutate`/`gated` actions (never downgraded to `read`/`unknown` or `shell`, and exact `mcp__*__create_issue` operations keep the same mutation-classification protection even for unknown providers) and are audited as `routine-issue-comment`, `routine-issue-completed-close`, or `routine-issue-create` with `deferred-to-host` and payload hash only (without storing raw title, body, or comment text); unknown providers (such as `mcp__demo__create_issue` or `mcp__get_provider__create_issue`), bare local-function `create_issue`, misleading names (`create_issues`, `foo_create_issue`), extra keys (including null), higher-risk descriptors, other states, required `actionGate` hints, and non-Codex hosts stay gated. These are deterministic mechanism rules, not live-host proof.
+A structured call that changes something, such as creating or editing a pull request, an issue, a draft or a page, is left to the host on every platform. The owner decided this on 2026-12-25 ([#745](https://github.com/dyphn1/Harness-everything/issues/745)). It replaced the exact lists of allowed GitHub tools and arguments that Codex needed before.
 
 ```mermaid
 flowchart LR
-  A["Exact PR update + actual arguments"] --> B{"Codex + title/body only<br/>+ no required Gate?"}
-  B -->|Yes| C["Host-deferred mutation<br/>no permission decision"]
-  B -->|No| D["Existing structured Gate"]
-  C --> E["Native task scope + permissions<br/>+ GitHub authorization"]
+  A["Structured change"] --> B{"Hard to undo, or an<br/>explicit required gate?"}
+  B -->|No| C["Left to the host<br/>no permission decision"]
+  B -->|Yes| D["Stopped on Codex"]
 ```
 
-Host-deferred does not grant authorization. Harness emits no `permissionDecision` allow/ask; native permissions, task scope, and GitHub access still decide execution. The audit records `routine-pr-metadata-update`, `deferred-to-host`, host/tool provenance and the exact payload hash, without storing title/body. PostToolUse records execution success/failure; Stop rejects an unexecuted deferral. A changed payload cannot reuse the original hash.
+- Still stopped: a merge, an overwrite or reset, a change to secrets, permissions or collaborators, making a repository public, and every delete, publish, deploy and send.
+- Leaving a call to the host grants nothing. Harness emits no `permissionDecision`; native permissions, task scope and the access of the account decide.
+- The audit records `reversible-mutation`, `deferred-to-host` and the hash of the exact payload, without its text. PostToolUse records the outcome, and Stop closes a call that never ran.
 
-Evidence: [RED/GREEN and independent review](../../benchmarks/results/codex-pr-metadata-2026-10-26/README.md). Package/mechanism verification is separate from live Host verification (#110, #122, #135; affected PR #376).
+These are mechanism tests, not live-host proof ([#110](https://github.com/dyphn1/Harness-everything/issues/110), [#122](https://github.com/dyphn1/Harness-everything/issues/122)). The earlier exceptions have their own [evidence](../../benchmarks/results/codex-pr-metadata-2026-10-26/README.md).

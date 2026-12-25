@@ -195,6 +195,17 @@ test('the next line follows the state of the current card', (t) => {
   assert.match(next(), /^Next: Card two\./, 'a stale card neither returns nor blocks the next one');
 });
 
+test('a start records the commit it began from, so the work can be done again', (t) => {
+  const f = nextFixture(t);
+  const git = (...args) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: f.repo, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  f.add({ id: 'one' });
+  git('add', '-A'); git('commit', '-qm', 'start', '--allow-empty');
+  f.start('one');
+  fs.writeFileSync(path.join(f.repo, 'untracked.js'), 'x');
+  f.start('one');
+  assert.deepEqual(f.log().map(({ commit, clean }) => ({ commit, clean })), [{ commit: git('rev-parse', 'HEAD'), clean: true }, { commit: git('rev-parse', 'HEAD'), clean: false }]);
+});
+
 test('a renamed skill is shown by its current name', (t) => {
   const f = nextFixture(t);
   const line = (id, skill) => { f.add({ id, skill: { id: skill, first: 'look' } }); return f.run(['board', 'next'], { item: id }).text; };
@@ -224,9 +235,10 @@ test('a session start ends with the line and records only what it recommended', 
   assert.match(f.start('one'), /Next: Card one\. Load the `harness-everything:tdd` skill, then write a failing test\.$/);
   f.start('two', 'compact', 'codex', { model: 'some-model' });
   const { version } = require('../../package.json');
+  const commit = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: f.repo, encoding: 'utf8' }).stdout.trim();
   assert.deepEqual(f.log().map(({ ts, ...row }) => row), [
-    { host: 'claude-code', session: 'real', source: 'startup', model: null, harness: version, card: 'one', status: 'open', skill: 'harness-everything:tdd', ready: 1 },
-    { host: 'codex', session: 'real', source: 'compact', model: 'some-model', harness: version, card: 'two', status: 'blocked', skill: null, ready: 1 },
+    { host: 'claude-code', session: 'real', source: 'startup', model: null, harness: version, card: 'one', status: 'open', skill: 'harness-everything:tdd', ready: 1, commit, clean: false },
+    { host: 'codex', session: 'real', source: 'compact', model: 'some-model', harness: version, card: 'two', status: 'blocked', skill: null, ready: 1, commit, clean: false },
   ]);
   assert.doesNotMatch(f.start(), /Next:/, 'silent without a current card');
   f.run(['board', 'next']); f.run(['verify', '--item', 'one']);

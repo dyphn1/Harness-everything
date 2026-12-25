@@ -141,7 +141,7 @@ try {
       assert.strictEqual(pre.record.disposition, 'deferred-to-host');
       assert.strictEqual(pre.record.host, 'codex');
       assert.strictEqual(pre.record.toolUseId, candidate.tool_use_id);
-      assert.strictEqual(pre.record.matchedRule, 'routine-pr-metadata-update');
+      assert.strictEqual(pre.record.matchedRule, 'reversible-mutation');
       const hash = gate.hashExact(gate.exactPayloadText(candidate));
       assert.strictEqual(pre.record.commandHash, hash);
       assert.strictEqual(pre.record.actionDescriptor.payloadHash, hash);
@@ -152,7 +152,7 @@ try {
       assert.strictEqual(post.record.commandHash, hash);
 
       gate.evaluatePreToolUse(candidate, { host: 'codex', sessionDir, ruleTable: table });
-      const altered = { ...candidate, tool_input: { ...candidate.tool_input, state: 'closed' } };
+      const altered = { ...candidate, tool_input: { ...candidate.tool_input, state: 'closed' }, workflowPlan: { actionGate: { required: true } } };
       assert.strictEqual(gate.finalizeExecution(altered, 'success', { sessionDir }).record.disposition, 'integrity-violation');
       const denied = gate.evaluatePreToolUse(altered, { host: 'codex', sessionDir, ruleTable: table });
       assert.strictEqual(denied.kind, 'block');
@@ -167,28 +167,28 @@ try {
     ['canonical', actionGate],
     ['packaged', require(path.join(pluginRoot, 'hooks', 'scripts', 'action-gate.js'))],
   ]) {
-    for (const [tool, input, expectedRule, outcome] of [
+    for (const [tool, input, outcome] of [
       ['mcp__codex_apps__github__add_comment_to_issue', {
         repo_full_name: 'dyphn1/Harness-everything', pr_number: 502, comment: 'private issue comment fixture',
-      }, 'routine-issue-comment', 'success'],
+      }, 'success'],
       ['mcp__codex_apps__github_update_issue', {
         repository_full_name: 'dyphn1/Harness-everything', issue_number: 502, state: 'closed', state_reason: 'completed',
-      }, 'routine-issue-completed-close', 'failure'],
+      }, 'failure'],
       ['mcp__codex_apps__github__create_issue', {
         repository_full_name: 'dyphn1/Harness-everything', title: 'private issue title fixture', body: 'private issue body fixture',
-      }, 'routine-issue-create', 'success'],
+      }, 'success'],
     ]) {
       const candidate = {
-        ...payload('', { toolUseId: `${gateName}-${expectedRule}`, turnId: 'issue-turn' }),
+        ...payload('', { toolUseId: `${gateName}-${tool}`, turnId: 'issue-turn' }),
         tool_name: tool,
         tool_input: input,
       };
       const pre = gate.evaluatePreToolUse(candidate, { host: 'codex', sessionDir, ruleTable: table });
-      assert.strictEqual(pre.kind, 'allow', `${gateName} ${expectedRule} defers to host`);
+      assert.strictEqual(pre.kind, 'allow', `${gateName} ${tool} defers to host`);
       assert.strictEqual(pre.stdout, null);
       assert.strictEqual(Object.prototype.hasOwnProperty.call(pre, 'permissionDecision'), false);
       assert.strictEqual(pre.record.disposition, 'deferred-to-host');
-      assert.strictEqual(pre.record.matchedRule, expectedRule);
+      assert.strictEqual(pre.record.matchedRule, 'reversible-mutation');
       assert.strictEqual(pre.record.host, 'codex');
       assert.strictEqual(pre.record.toolUseId, candidate.tool_use_id);
       assert.strictEqual(pre.record.actionDescriptor.action, 'mutate');
@@ -204,22 +204,10 @@ try {
       assert.strictEqual(post.record.executionOutcome, outcome);
       assert.strictEqual(post.record.commandHash, hash);
     }
-    for (const unknownTool of ['mcp__demo__create_issue', 'mcp__get_provider__create_issue']) {
-      const unknownCandidate = {
-        ...payload('', { toolUseId: `${gateName}-unknown-${unknownTool}`, turnId: 'issue-turn' }),
-        tool_name: unknownTool,
-        tool_input: {
-          repository_full_name: 'dyphn1/Harness-everything',
-          title: 'private unknown provider title',
-        },
-      };
-      const blocked = gate.evaluatePreToolUse(unknownCandidate, { host: 'codex', sessionDir, ruleTable: table });
-      assert.strictEqual(blocked.kind, 'block', `${gateName} ${unknownTool} must stay gated`);
-      assert.strictEqual(blocked.exitCode, 2);
-      assert.strictEqual(blocked.rule.id, 'structured-mutate');
-      assert.strictEqual(blocked.record.actionDescriptor.action, 'mutate');
-      assert.strictEqual(blocked.record.actionDescriptor.classification, 'gated');
-    }
+    const merge = { ...payload('', { toolUseId: `${gateName}-merge` }), tool_name: 'mcp__get_provider__merge_pull_request', tool_input: { pr_number: 1 } };
+    const blocked = gate.evaluatePreToolUse(merge, { host: 'codex', sessionDir, ruleTable: table });
+    assert.strictEqual(blocked.exitCode, 2, `${gateName} merge must stay gated`);
+    assert.strictEqual(blocked.rule.id, 'structured-mutate');
   }
   const metadataEntry = preAdapter.processPayload({
     ...payload('', { toolUseId: 'metadata-entry' }),

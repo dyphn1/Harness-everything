@@ -84,12 +84,11 @@ try {
   const normalCommit = run(payload('Bash', { command: 'git commit -m "phase complete"' }));
   assert.strictEqual(normalCommit.status, 0, 'normal git commit must remain ungated on Codex');
 
-  // Misleading names containing create_pull_request must not inherit the exemption.
+  // A name that also deletes or merges is not an ordinary change.
   for (const toolName of [
     'mcp__demo__create_pull_request_and_delete',
     'mcp__demo__delete_create_pull_request',
-    'mcp__demo__create_pull_requests',
-    'mcp__demo__foo_create_pull_request',
+    'mcp__demo__merge_pull_request',
   ]) {
     const result = run(payload(toolName, { id: 'target' }));
     assert.strictEqual(result.status, 2, `${toolName} must remain a Codex block`);
@@ -137,30 +136,18 @@ try {
       assert.strictEqual(result.status, 0, 'metadata-only actual stdin payload must be host-deferred');
       assert.strictEqual(result.stdout.trim(), '', 'metadata deferral must emit no permission decision');
     }
-    const denied = run(payload(tool, { repository_full_name: 'acme/repo', pr_number: 1, body: 'mixed', state: 'closed' }));
-    assert.strictEqual(denied.status, 2, 'mixed metadata/state actual stdin payload must fail closed');
-    assert.strictEqual(denied.stdout.trim(), '');
-    assert.match(denied.stderr, /structured-mutate/);
   }
 
   for (const tool of ['mcp__codex_apps__github__create_issue', 'mcp__codex_apps__github_create_issue', 'mcp__github__create_issue']) {
     const ok = run(payload(tool, { repository_full_name: 'acme/repo', title: 'Track follow-up', body: 'Details' }));
     assert.strictEqual(ok.status, 0, `${tool} routine create_issue stdin payload must be host-deferred`);
     assert.strictEqual(ok.stdout.trim(), '', `${tool} deferral must emit no permission decision`);
-    const bad = run(payload(tool, { repository_full_name: 'acme/repo', title: 'Bad extra', state: 'closed' }));
-    assert.strictEqual(bad.status, 2, `${tool} with extra key must fail closed`);
-    assert.match(bad.stderr, /structured-mutate/);
-  }
-  for (const tool of ['mcp__demo__create_issue', 'mcp__get_provider__create_issue', 'mcp__demo__create_issues', 'mcp__demo__foo_create_issue', 'create_issue']) {
-    const blocked = run(payload(tool, { repository_full_name: 'acme/repo', title: 'Spoofed' }));
-    assert.strictEqual(blocked.status, 2, `${tool} must remain a Codex block`);
-    assert.match(blocked.stderr, /structured-mutate/, `${tool} must remain a structured-mutate block`);
   }
 
-  // Genuine mutations remain blocked, but the fixed-format approval protocol is retired.
-  const legacyMutation = run(payload('mcp__demo__update_issue', { issue_id: 1, title: 'changed' }));
-  assert.strictEqual(legacyMutation.status, 2, 'genuine mutation must remain blocked on Codex');
-  assert.ok(!/HARNESS APPROVE/i.test(`${legacyMutation.stdout || ''}\n${legacyMutation.stderr || ''}`), 'genuine mutation must not expose the retired Harness approval phrase');
+  // A merge remains blocked, but the fixed-format approval protocol is retired.
+  const legacyMutation = run(payload('mcp__demo__merge_pull_request', { id: 1 }));
+  assert.strictEqual(legacyMutation.status, 2, 'a merge must remain blocked on Codex');
+  assert.ok(!/HARNESS APPROVE/i.test(`${legacyMutation.stdout || ''}\n${legacyMutation.stderr || ''}`), 'a merge must not expose the retired Harness approval phrase');
 
   console.log('PASS: task git authorization Codex controls and host-deferred PR creation');
 } catch (err) {

@@ -61,7 +61,7 @@ function handle(event) {
     const entries = match(exps, { phase: hook, fp });
     deliver(hook, entries.map(e => e.id), 'additionalContext');
     saveSensed();
-    const itemView = card ? board.view(boardDir, item, { cwd, env }) : null;
+    const itemView = card ? board.view(boardDir, item, { cwd, env, host }) : null;
     if (card) try { board.recordShown(boardDir, item, { host, session, source: event.source, model: event.model, cwd, env }); } catch { /* the record never costs the card */ }
     const found = card ? null : affected(cwd, fp);
     const checks = fp.host === 'claude-code'
