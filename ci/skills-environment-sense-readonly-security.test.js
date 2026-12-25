@@ -94,6 +94,14 @@ try {
   assert.strictEqual(secondRepair.status, 0, `second repair failed:\n${secondRepair.stdout}\n${secondRepair.stderr}`);
   assert.strictEqual(treeDigest(workspace), afterRepair, 'explicit repair is not idempotent');
 
+  // Arguments after the script are no part of its path, but a missing script is still reported.
+  const settingsFile = path.join(workspace, '.claude/settings.json');
+  const installed = fs.readFileSync(settingsFile, 'utf8');
+  assert.match(installed, /verification-remind\.js\\" --claude/);
+  fs.writeFileSync(settingsFile, installed.replace('verification-remind.js', 'gone.js'));
+  assert.match(run(workspace, home, ['--check']).stdout, /stale script path: .*gone\.js$/m);
+  fs.writeFileSync(settingsFile, installed);
+
   // The routed skill contract must keep default detection observational and
   // use a portable sibling-skill path rather than a repository/cache root.
   const skill = fs.readFileSync(SKILL, 'utf8');

@@ -35,7 +35,8 @@ test('registered Claude source hook commands resolve from the source root', () =
     if (Array.isArray(value)) return value.forEach(collect);
     if (!value || typeof value !== 'object') return;
     if (typeof value.command === 'string' && value.command.startsWith('node "${CLAUDE_PLUGIN_ROOT}/')) {
-      commands.push(value.command.slice('node "${CLAUDE_PLUGIN_ROOT}/'.length, -1));
+      // Arguments may follow the quoted path.
+      commands.push(value.command.slice('node "${CLAUDE_PLUGIN_ROOT}/'.length).split('"')[0]);
     }
     Object.values(value).forEach(collect);
   }
