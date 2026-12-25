@@ -67,7 +67,13 @@ function writeAttribution(payload, options = {}) {
   }
 }
 
-function processPayload(payload, options = {}) {
+// Only Codex runs this hook. The environment would say Claude Code when that started Codex,
+// and an `ask` answer lets the call run on Codex.
+const HOST = 'codex';
+const unreadable = message => emitResult(actionGate.internalErrorDecision({}, new Error(message), { host: HOST }));
+
+function processPayload(payload, given = {}) {
+  const options = { ...given, host: given.host || HOST };
   // Attribution is deliberately diagnostic-only. A write failure cannot turn a
   // Harness decision into allow, deny, or ask; the action-gate remains the sole
   // authorization path for this hook invocation.
@@ -104,14 +110,19 @@ function readStdinAndRun() {
     finished = true;
     let payload = {};
     try { payload = JSON.parse(raw || '{}'); } catch (err) {
-      return emitResult(actionGate.internalErrorDecision({}, new Error(`invalid hook JSON: ${err.message}`)));
+      return unreadable(`invalid hook JSON: ${err.message}`);
     }
     return runPayload(payload);
   };
 
   const timeoutMsRaw = Number(process.env.HARNESS_ACTION_GATE_STDIN_TIMEOUT_MS);
-  const timeoutMs = Number.isFinite(timeoutMsRaw) && timeoutMsRaw > 0 ? timeoutMsRaw : 500;
-  const timer = setTimeout(() => setExitCodeIfDefined(finish()), timeoutMs);
+  const timeoutMs = Number.isFinite(timeoutMsRaw) && timeoutMsRaw > 0 ? timeoutMsRaw : 5000; // Codex allows 15 s
+  const timer = setTimeout(() => {
+    // No input is no permission.
+    if (raw || finished) return setExitCodeIfDefined(finish());
+    finished = true;
+    return setExitCodeIfDefined(unreadable(`no hook input within ${timeoutMs} ms`));
+  }, timeoutMs);
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', chunk => { raw += chunk; });
   process.stdin.on('end', () => {
@@ -120,7 +131,7 @@ function readStdinAndRun() {
   });
   process.stdin.on('error', err => {
     clearTimeout(timer);
-    setExitCodeIfDefined(emitResult(actionGate.internalErrorDecision({}, err)));
+    setExitCodeIfDefined(unreadable(err.message));
   });
   return 0;
 }
