@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { harnessHome, repoRoot, stateDir } = require('./paths');
+const { harnessHome, repoRoot, stateDir, superproject } = require('./paths');
 
 const TOOL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const INVALID_INVOCATION_RE = /\b(unknown option|unrecognized (?:option|flag|argument)|invalid (?:option|flag)|command not found|spawn(?:Sync)?\s+\S+\s+ENOENT)\b/i;
@@ -199,7 +199,12 @@ function loadRaw({ cwd = process.cwd(), env = process.env, quiet = false } = {})
   const machine = readStore(path.join(harnessHome(env), 'experiences'), 'machine', mtimes, quiet);
   const repo = root ? readStore(path.join(root, '.harness', 'experiences'), 'repo', mtimes, quiet) : [];
   const byId = new Map(machine.map(entry => [entry.id, entry]));
-  for (const entry of repo) byId.set(entry.id, entry);
+  // Rules of a superproject also hold in its submodules; the nearer repository wins.
+  const outer = [];
+  for (let up = root && superproject(root); up; up = superproject(up)) {
+    outer.unshift(...readStore(path.join(up, '.harness', 'experiences'), 'repo', mtimes, quiet));
+  }
+  for (const entry of [...outer, ...repo]) byId.set(entry.id, entry);
   return { entries: [...byId.values()], byId, mtimes };
 }
 

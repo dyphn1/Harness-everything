@@ -20,6 +20,24 @@ function repoRoot(cwd = process.cwd()) {
   return root ? path.resolve(root) : null; // git prints C:/x on Windows
 }
 
+// The repository that holds `root` as a submodule, or null. Only a folder with a `.gitmodules`
+// above it can be one, so an ordinary repository costs no git call.
+function superproject(root) {
+  for (let dir = path.dirname(root); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.gitmodules'))) break;
+    if (dir === path.dirname(dir)) return null;
+  }
+  const outer = git(root, ['rev-parse', '--show-superproject-working-tree']);
+  return outer ? path.resolve(outer) : null;
+}
+
+// Paths of the submodules that `root` declares.
+function submodulePaths(root) {
+  if (!root || !fs.existsSync(path.join(root, '.gitmodules'))) return [];
+  const listed = git(root, ['config', '--file', '.gitmodules', '--get-regexp', '^submodule\\..*\\.path$']);
+  return (listed || '').split(/\r?\n/).map(line => /\.path (.+)$/.exec(line)?.[1]).filter(Boolean);
+}
+
 function stateDir(cwd = process.cwd(), env = process.env) {
   const root = repoRoot(cwd);
   const key = root ? crypto.createHash('sha256').update(root).digest('hex').slice(0, 16) : 'no-repo';
@@ -28,4 +46,4 @@ function stateDir(cwd = process.cwd(), env = process.env) {
   return dir;
 }
 
-module.exports = { harnessHome, repoRoot, stateDir };
+module.exports = { harnessHome, repoRoot, stateDir, submodulePaths, superproject };
