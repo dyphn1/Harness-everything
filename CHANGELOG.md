@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.26.1](https://github.com/dyphn1/Harness-everything/compare/v1.26.0...v1.26.1) (2026-12-25)
+
+### Bug Fixes
+
+* **codex:** apply the action gate when claude code started codex ([46e94e2](https://github.com/dyphn1/Harness-everything/commit/46e94e242d324f4e86da935cbebd55aaabf08c15))
+* **codex:** stop a call whose hook input is broken or late ([ffad3b3](https://github.com/dyphn1/Harness-everything/commit/ffad3b33ff6d1714ebf448395e16dcd368703191)), closes [#750](https://github.com/dyphn1/Harness-everything/issues/750)
+
 ## [1.26.0](https://github.com/dyphn1/Harness-everything/compare/v1.25.2...v1.26.0) (2026-12-25)
 
 ### Features
