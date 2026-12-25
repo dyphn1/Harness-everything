@@ -4,31 +4,40 @@ const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot, getSessionDir } = require('./lib/harness-state');
 
+// A scan of a large repository can take seconds, and this hook runs before every tool call.
+// After a slow scan, wait 20 times as long as it took, at most a minute, before the next.
+const MAX_WAIT_MS = 60000;
+function waitAfter(scanMs) {
+  return scanMs >= 100 ? Math.min(MAX_WAIT_MS, scanMs * 20) : 0;
+}
+
 function main(payload) {
   try {
     const root = getWorkspaceRoot(payload);
     const stateFile = path.join(getSessionDir(root, payload && (payload.session_id || payload.sessionId)), 'context-compact-state.json');
-    let state = { overCount: 0, lastWarnedLines: 0 };
-    try {
-      if (fs.existsSync(stateFile)) state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-    } catch (err) { /* use default */ }
-
-    // A scan of a large repository can take seconds, and this hook runs before every tool call.
-    // After a slow one, wait 20 times as long as it took (at most a minute) before the next.
-    const startedAt = Date.now();
-    const age = startedAt - state.scannedAt;
-    if (state.scanMs >= 100 && age >= 0 && age < Math.min(60000, state.scanMs * 20)) process.exit(0);
+    const readState = () => {
+      let saved = null;
+      try { saved = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (err) { /* use default */ }
+      const number = key => (Number.isFinite(saved?.[key]) ? saved[key] : 0);
+      return { overCount: number('overCount'), lastWarnedLines: number('lastWarnedLines'), scanAgainAt: number('scanAgainAt') };
+    };
+    // Farther ahead than the longest wait means that the clock was set back: do not wait.
+    const waiting = at => at > Date.now() && at <= Date.now() + MAX_WAIT_MS;
+    const state = readState();
+    if (waiting(state.scanAgainAt)) process.exit(0);
 
     // Let's run a quick Git check to estimate context size from modified files
+    const startedAt = performance.now();
     const statusRaw = execSync('git status --porcelain', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     const save = () => {
+      // A call that ran at the same time may have set a longer wait: keep it.
+      const other = readState().scanAgainAt;
+      state.scanAgainAt = Math.max(Date.now() + waitAfter(performance.now() - startedAt), waiting(other) ? other : 0);
       try {
         fs.writeFileSync(stateFile, JSON.stringify(state), 'utf8');
       } catch (err) { /* ignore */ }
     };
-    const scanned = () => { state.scannedAt = Date.now(); state.scanMs = state.scannedAt - startedAt; };
     if (!statusRaw) {
-      scanned();
       save();
       process.exit(0);
     }
@@ -62,7 +71,6 @@ function main(payload) {
     // itself (and trains the model to ignore hook output). Warn on the first
     // crossing, then only every 10th call while still over - or when the diff
     // has grown another 50% since the last warning.
-    scanned();
     if (!overThreshold) {
       state.overCount = 0;
       state.lastWarnedLines = 0;
@@ -111,16 +119,20 @@ function main(payload) {
   process.exit(0);
 }
 
-let inputData = '';
-const timeout = setTimeout(() => { main(null); }, 200);
-process.stdin.on('data', chunk => { inputData += chunk; });
-process.stdin.on('end', () => {
-  clearTimeout(timeout);
-  let payload = null;
-  try { payload = JSON.parse(inputData.trim()); } catch (err) { /* no payload */ }
-  main(payload);
-});
-process.stdin.on('error', () => {
-  clearTimeout(timeout);
-  main(null);
-});
+if (require.main === module) {
+  let inputData = '';
+  const timeout = setTimeout(() => { main(null); }, 200);
+  process.stdin.on('data', chunk => { inputData += chunk; });
+  process.stdin.on('end', () => {
+    clearTimeout(timeout);
+    let payload = null;
+    try { payload = JSON.parse(inputData.trim()); } catch (err) { /* no payload */ }
+    main(payload);
+  });
+  process.stdin.on('error', () => {
+    clearTimeout(timeout);
+    main(null);
+  });
+}
+
+module.exports = { waitAfter };

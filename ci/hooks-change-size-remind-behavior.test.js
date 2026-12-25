@@ -11,6 +11,7 @@ const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 
 const HOOK = path.join(__dirname, '..', 'hooks', 'scripts', 'change-size-remind.js');
+const { waitAfter } = require(HOOK);
 
 function setup(t) {
   const top = fs.mkdtempSync(path.join(os.tmpdir(), 'slow-scan-'));
@@ -40,37 +41,47 @@ function setup(t) {
   const read = () => JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
   // Due for a warning again, so silence can only come from the skipped scan.
   const write = change => fs.writeFileSync(stateFile(), JSON.stringify({ ...read(), overCount: 9, ...change }));
-  return { run, read, write };
+  const writeRaw = text => fs.writeFileSync(stateFile(), text);
+  return { run, read, write, writeRaw };
 }
 
-test('a scan records when it ran and what it cost', t => {
-  const { run, read } = setup(t);
-  assert.match(run(), /Modified Files: 8/);
-  const { scanMs, scannedAt } = read();
-  assert.ok(Number.isFinite(scanMs) && scanMs >= 0);
-  assert.ok(Math.abs(Date.now() - scannedAt) < 60000);
+test('the wait is in proportion to the scan and ends after a minute', () => {
+  assert.equal(waitAfter(40), 0);
+  assert.equal(waitAfter(99), 0);
+  assert.equal(waitAfter(100), 2000);
+  assert.equal(waitAfter(549), 10980);
+  assert.equal(waitAfter(3000), 60000);
+  assert.equal(waitAfter(20000), 60000);
 });
 
-test('after a slow scan the next calls do not scan again', t => {
+test('a scan warns and records when the next one is due', t => {
+  const { run, read } = setup(t);
+  assert.match(run(), /Modified Files: 8/);
+  assert.ok(Number.isFinite(read().scanAgainAt));
+});
+
+test('while the wait runs, a call neither scans nor prints', t => {
   const { run, read, write } = setup(t);
   run();
-  write({ scanMs: 3000, scannedAt: Date.now() });
+  write({ scanAgainAt: Date.now() + 50000 });
   assert.equal(run(), '');
   assert.equal(read().overCount, 9, 'a skipped call changes nothing');
 });
 
-test('the wait ends', t => {
+test('the wait ends, and a clock that was set back does not silence the hook', t => {
   const { run, write } = setup(t);
   run();
-  write({ scanMs: 3000, scannedAt: Date.now() - 61000 });
+  write({ scanAgainAt: Date.now() - 1 });
+  assert.match(run(), /Modified Files: 8/);
+  write({ scanAgainAt: Date.now() + 3600000 });
   assert.match(run(), /Modified Files: 8/);
 });
 
-test('a fast scan never waits, and a clock that moved back does not silence the hook', t => {
-  const { run, write } = setup(t);
+test('damaged state and state of an older version are read as defaults', t => {
+  const { run, writeRaw } = setup(t);
   run();
-  write({ scanMs: 40, scannedAt: Date.now() });
-  assert.match(run(), /Modified Files: 8/);
-  write({ scanMs: 3000, scannedAt: Date.now() + 3600000 });
-  assert.match(run(), /Modified Files: 8/);
+  for (const raw of ['null', '{}', '{', '[]', '{"overCount":"x"}', '{"overCount":9,"lastWarnedLines":0}']) {
+    writeRaw(raw);
+    assert.match(run(), /Modified Files: 8/, raw);
+  }
 });
