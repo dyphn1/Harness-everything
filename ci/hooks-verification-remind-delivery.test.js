@@ -157,6 +157,50 @@ test('a deleted file counts, and a reverted edit does not', t => {
   assertReminder(f.stop());
 });
 
+test('each file version is reminded once, whatever happens around it', t => {
+  const f = fixture(t);
+  f.start();
+  fs.mkdirSync(path.join(f.repo, 'new'));
+  f.edit('new/a.js');
+  assertReminder(f.stop());
+  f.edit('new/a.js');
+  assertReminder(f.stop());
+  f.edit('b.js');
+  assertReminder(f.stop());
+  git(f.repo, 'add', 'b.js');
+  git(f.repo, 'commit', '-qm', 'part');
+  f.shell('git commit -m part');
+  assert.equal(f.stop(), null, 'the rest was reminded before the commit');
+  fs.rmSync(path.join(f.repo, 'a.js'));
+  f.shell('rm a.js');
+  assertReminder(f.stop());
+  fs.writeFileSync(path.join(f.repo, 'tmp.txt'), 'x');
+  fs.rmSync(path.join(f.repo, 'tmp.txt'));
+  f.shell('rm tmp.txt');
+  assert.equal(f.stop(), null, 'the same deletion');
+});
+
+test('without a new edit a stop does not run git again', t => {
+  const f = fixture(t);
+  f.start();
+  f.edit();
+  assertReminder(f.stop());
+  fs.appendFileSync(path.join(f.repo, 'package.json'), '\n');
+  assert.equal(f.stop(), null, 'a change that no tool of this session made');
+});
+
+test('one unreadable file does not hide the others', t => {
+  const f = fixture(t);
+  f.start();
+  f.edit();
+  const preload = path.join(f.base, 'preload.js');
+  fs.writeFileSync(path.join(f.repo, 'long.js'), '1;\n');
+  fs.writeFileSync(preload, `const fs = require('fs'); const real = fs.lstatSync;
+fs.lstatSync = (file, ...rest) => { if (String(file).endsWith('long.js')) throw Object.assign(new Error('x'), { code: 'ENAMETOOLONG' }); return real(file, ...rest); };\n`);
+  const result = spawnSync(process.execPath, ['--require', preload, path.join(HOOKS, 'verification-remind.js'), ...ARGS], { cwd: f.repo, env: f.env, input: f.payload({ hook_event_name: 'Stop', stop_hook_active: false }), encoding: 'utf8' });
+  assertReminder(JSON.parse(result.stdout || 'null'));
+});
+
 test('the Codex registration keeps its stderr reminder', t => {
   const f = fixture(t);
   f.start();
