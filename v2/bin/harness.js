@@ -470,7 +470,7 @@ function cmdVerify() {
     }
   }
   process.stderr.write(exitCode === 0 && !witnessPass
-    ? 'harness: command passed, but it is not a test command, so it does not count as verification\n'
+    ? 'harness: command passed, but Harness does not recognize it as a test command, so it does not count as verification\n'
     : `harness: witness recorded (${witnessPass ? 'pass' : 'fail'})\n`);
   process.exit(exitCode);
 }

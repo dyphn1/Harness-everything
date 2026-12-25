@@ -154,7 +154,7 @@ test('verify records passing run and propagates failing exit code', () => {
   // #757: a command that passed but is not a test is no evidence, and no failure either
   const other = run(['verify', '--', process.execPath, '-e', '0'], { cwd: repo, env: { ...env, HARNESS_SESSION_ID: 'sess-3' } });
   assert.equal(other.status, 0);
-  assert.match(other.stderr, /harness: command passed, but it is not a test command, so it does not count as verification/);
+  assert.match(other.stderr, /harness: command passed, but Harness does not recognize it as a test command, so it does not count as verification/);
   assert.doesNotMatch(other.stderr, /\(fail\)/);
   const lastOther = JSON.parse(fs.readFileSync(path.join(state, 'observations.jsonl'), 'utf8').trim().split(/\n/).pop());
   assert.equal(lastOther.session, 'sess-3');
