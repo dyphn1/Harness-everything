@@ -67,8 +67,18 @@ test('the header says which submodule this is, and what the superproject does no
   assert.match(summary(sense({ cwd: sub })), /submodule libs\/core of app/);
   const outer = summary(sense({ cwd: app }));
   assert.match(outer, /submodules: libs\/core/);
-  assert.match(outer, /commit inside the submodule first/);
+  assert.match(outer, /when the work is complete, not after every commit/);
+  assert.match(summary(sense({ cwd: sub })), /when the work is complete, not after every commit/);
   assert.doesNotMatch(summary(sense({ cwd: lib })), /submodule/);
+});
+
+test('long submodule paths do not cut off the advice', t => {
+  const { app } = setup(t);
+  const paths = [1, 2, 3, 4, 5].map(n => `components/${'x'.repeat(100)}/part-${n}`);
+  fs.writeFileSync(path.join(app, '.gitmodules'), paths.map(p => `[submodule "${p}"]\n\tpath = ${p}\n`).join(''));
+  const text = summary(sense({ cwd: app }), [{}]);
+  assert.match(text, /not after every commit\n1 experience available\nsubmodules: components/);
+  assert.ok(text.length <= 600);
 });
 
 test('moving between superproject and submodule shows each header once', t => {
@@ -107,7 +117,7 @@ test('a submodule inside a linked worktree finds that worktree', t => {
 test('the names of the submodules are read as git reads them', t => {
   const { app } = setup(t);
   fs.writeFileSync(path.join(app, '.gitmodules'), '[submodule "a"]\n\tPATH = "Lib A"\n[submodule "b"]\n\tpath = old # comment\n');
-  assert.match(summary(sense({ cwd: app })), /submodules: Lib A, old;/);
+  assert.match(summary(sense({ cwd: app })), /submodules: Lib A, old$/);
 });
 
 test('the shipped hook delivers a rule of the superproject without any machine rule', t => {

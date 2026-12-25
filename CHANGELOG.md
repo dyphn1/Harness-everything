@@ -862,6 +862,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **submodules:** the header now says to record the new commit of a submodule in the superproject when the work is complete, not after every commit
 * **submodules:** in a superproject, its rules in `.harness/experiences` now also reach its submodules. The start-of-work header names the submodule and its superproject, says that `git status` outside does not list files changed inside, and is shown once for each part instead of at every move between them
 * **verification reminder:** `go vet`, `go build`, `cargo clippy`, `cargo build` and `cargo nextest run` count as checks
 * **change size reminder:** in a large repository the hook no longer scans the whole tree before every tool call. After a scan of 0.1 s or more it waits 20 times as long, at most a minute; in the VS Code source a call went from 0.58 s to 0.03 s
