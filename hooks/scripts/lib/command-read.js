@@ -10,7 +10,7 @@ const reveal = text => text.replace(/[\ue000-\ue07f]/g, ch => String.fromCharCod
 
 const START = '(^|[;&|(\\n])[^\\S\\n]*';
 // These run the text they are given, so a heredoc for them is a command.
-const RUNS_HEREDOC = /(?:^|[;&|(\s/])(?:(?:ba|z|da|k)?sh|psql|mysql|sqlite3|sqlcmd|ssh)(?![\w.-])/;
+const RUNS_HEREDOC = /(?:^|[;&|(\s])(?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:(?:ba|z|da|k)?sh|psql|mysql|sqlite3|sqlcmd|ssh)(?![\w.-])/;
 const PREFIXES = [
   [new RegExp(`${START}(?:then|do|else|if|while|until|command|nohup|nice|time|timeout[^\\S\\n]+[\\d.]+[smhd]?|exec|!|\\{)[^\\S\\n]+`, 'g'), '$1'],
   [new RegExp(`${START}[A-Za-z_]\\w*=[^\\s;&|()]*[^\\S\\n]+`, 'g'), '$1'],
@@ -53,7 +53,7 @@ function scan(command, escape) {
       heredocs.push({ end: word[3], tabs: Boolean(word[1]) });
       i += word[0].length - 1;
     } else if (ch === '\n' && heredocs.length) {
-      const runs = RUNS_HEREDOC.test(out.slice(out.lastIndexOf('\n') + 1));
+      const runs = RUNS_HEREDOC.test(out.slice(out.lastIndexOf('\n') + 1).replace(/>\s*[^\s;&|]+/g, ' '));
       for (const { end, tabs } of heredocs) {
         for (let done = false; !done && i < command.length;) {
           const next = command.indexOf('\n', i + 1);

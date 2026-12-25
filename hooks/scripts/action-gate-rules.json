@@ -7,7 +7,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*)?(?:curl\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s(?:-[A-Za-z]*[dFT]|--data|--form|--upload-file|--json)|wget\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s--(?:post|body)-file|(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s-InFile|(?:scp|rsync)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s[^\\s:]{2,}:|(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b|rclone\\s+copy|gh\\s+gist\\s+create\\b)|(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s(?:(?!&&|\\|\\|)[^\\r\\n;])*<)(?=(?:(?!&&|\\|\\|)[^\\r\\n;])*(?<!\\s(?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s=]\\S*)(?<!\\s[^\\s:]{2,}:\\S*)(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-]))",
+      "pattern": "(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*)?(?:curl\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s(?:-[A-Za-z]*[dFT]|--data|--form|--upload-file|--json)|wget\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s--(?:post|body)-file|(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s-InFile|(?:scp|rsync)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\s[^\\s:]{2,}:|(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b|rclone\\s+copy|gh\\s+gist\\s+create\\b)|(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s(?:(?!&&|\\|\\|)[^\\r\\n;])*<)(?=(?:(?!&&|\\|\\|)[^\\r\\n;])*(?<![\\w.-])(?<![\\s\\ue020](?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s\\ue020=]\\S{0,200})(?<!\\s[^\\s:]{2,200}:\\S{0,200})(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-]))",
       "flags": "",
       "reason": "A file that usually holds secrets would leave this machine.",
       "scope": "always",
@@ -19,7 +19,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*(?:(?:ba|z|da|k)?sh(?:\\s+-(?![A-Za-z]*c\\b)[^\\r\\n;&|]*)?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)|(?:^|[;&|(\\n])\\s*(?:eval\\s+)?(?:\\$\\(|`)\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:source|\\.|(?:ba|z|da|k)?sh)\\s+<\\(\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:iex|Invoke-Expression)\\b[^\\r\\n;&|]*\\b(?:(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)|DownloadString)\\b|(?:^|[;&|(\\n])\\s*(?:curl|wget)\\b[^\\r\\n;&|]*(?:\\s-[A-Za-z]*o|\\s--output|>)[\\s=]*([^\\s;&|]+)[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\1(?=$|[\\s;&|)])|(?:^|[;&|(\\n])\\s*(?:curl\\b[^\\r\\n;&|]*\\s-[A-Za-z]*O\\b|wget\\b)[^\\r\\n;&|]*/([^\\s/;&|]+)[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2(?=$|[\\s;&|)])",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b(?:(?!&&|\\|\\|)[^\\r\\n;])*\\|\\s*(?:(?:ba|z|da|k)?sh(?:\\s+-(?![A-Za-z]*c\\b)[^\\r\\n;&|]*)?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)|(?:^|[;&|(\\n])\\s*(?:eval\\s+)?(?:\\$\\(|`)\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:source|\\.|(?:ba|z|da|k)?sh)\\s+<\\(\\s*(?:curl|wget)\\b|(?:^|[;&|(\\n])\\s*(?:iex|Invoke-Expression)\\b[^\\r\\n;&|]*\\b(?:(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)|DownloadString)\\b|(?:^|[;&|(\\n])\\s*(?:curl|wget)\\b[^\\r\\n;&|]*(?:\\s-[A-Za-z]*o|\\s--output|>)[\\s=]*([^\\s;&|]+)[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\1(?=$|[\\s;&|)])|(?:^|[;&|(\\n])\\s*(?:curl\\b[^\\r\\n;&|]*\\s-[A-Za-z]*O\\b|wget\\b)[^\\r\\n;&|]*/([^\\s/;&|]+)(?=$|[\\s;&|)])[\\s\\S]*?(?:^|[;&|(\\n])\\s*(?:(?:(?:ba|z|da|k)?sh|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2(?=$|[\\s;&|)])",
       "flags": "",
       "reason": "A downloaded script would run without anyone having read it.",
       "scope": "always",
@@ -128,7 +128,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP[\\s\\ue000-\\ue07f]+(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE[\\s\\ue000-\\ue07f]+(?!-)\\w|DELETE[\\s\\ue000-\\ue07f]+FROM\\b(?![^\\r\\n]*\\bWHERE\\b))",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP[\\s\\ue000-\\ue07f]+(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE[\\s\\ue000-\\ue07f]+[^\\s\\ue000-\\ue07f-]|DELETE[\\s\\ue000-\\ue07f]+FROM\\b(?![^\\r\\n]*\\bWHERE\\b))",
       "flags": "i",
       "reason": "Destructive SQL can irreversibly remove data or schema state.",
       "scope": "always"

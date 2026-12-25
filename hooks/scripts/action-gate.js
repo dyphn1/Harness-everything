@@ -33,7 +33,8 @@ const SHELL = '(?:ba|z|da|k)?sh';
 const FETCH = '(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)';
 const SECRETS_FILE = '(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-])';
 // Not sent: a file named by an option such as --key, and a file that is read from the other side (host:.env).
-const NOT_SENT = '(?<!\\s(?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s=]\\S*)(?<!\\s[^\\s:]{2,}:\\S*)';
+// The first check is cheap and rules out most places; the others look back a bounded way.
+const NOT_SENT = '(?<![\\w.-])(?<![\\s\\ue020](?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s\\ue020=]\\S{0,200})(?<!\\s[^\\s:]{2,200}:\\S{0,200})';
 const SENDS = [
   `curl\\b${PIPE}\\s(?:-[A-Za-z]*[dFT]|--data|--form|--upload-file|--json)`,
   `wget\\b${PIPE}\\s--(?:post|body)-file`,
@@ -55,7 +56,7 @@ const BUILTIN_RULES = [
     `${START}(?:source|\\.|${SHELL})\\s+<\\(\\s*(?:curl|wget)\\b`,
     `${START}(?:iex|Invoke-Expression)\\b${REST}\\b(?:${FETCH}|DownloadString)\\b`,
     `${START}(?:curl|wget)\\b${REST}(?:\\s-[A-Za-z]*o|\\s--output|>)[\\s=]*([^\\s;&|]+)[\\s\\S]*?${START}(?:(?:${SHELL}|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\1${END}`,
-    `${START}(?:curl\\b${REST}\\s-[A-Za-z]*O\\b|wget\\b)${REST}/([^\\s/;&|]+)[\\s\\S]*?${START}(?:(?:${SHELL}|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2${END}`,
+    `${START}(?:curl\\b${REST}\\s-[A-Za-z]*O\\b|wget\\b)${REST}/([^\\s/;&|]+)${END}[\\s\\S]*?${START}(?:(?:${SHELL}|python3?|node|source|\\.)\\s+(?:-\\S+\\s+)*(?:\\./)?|\\./)\\2${END}`,
   ].join('|'), '', 'A downloaded script would run without anyone having read it.', 'always', true],
   ['github-make-public', SHELLS, `${START}gh\\s+repo\\s+edit\\b${REST}\\s--visibility[\\s=]+public\\b`, '', 'Making a repository public exposes its whole history.', 'always', true],
   ['git-force-push', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--force(?:-with-lease|-if-includes)?\\b|-[A-Za-z]*f[A-Za-z]*(?=[\\s;&|)]|$)|\\+\\S))`, 'i', 'Force-pushing can rewrite remote history.', 'always'],
@@ -66,7 +67,7 @@ const BUILTIN_RULES = [
   ['recursive-delete', ['Bash'], `${START}rm\\b(?=${REST}\\s(?:-[A-Za-z]*r|--recursive\\b))`, 'i', 'Recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
   ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside approved scratch space.', 'outside-scratch'],
   ['powershell-recursive-force-delete', ['PowerShell'], `${START}(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?!${REST}\\s-WhatIf\\b)(?=${REST}\\s-r[a-z]*\\b)`, 'i', 'PowerShell recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
-  ['sql-destructive-ddl', SHELLS, `${START}(?:(?:psql|mysql|sqlcmd|sqlite3)\\b${REST})?\\b(?:DROP${GAP}(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE${GAP}(?!-)\\w|DELETE${GAP}FROM\\b(?![^\\r\\n]*\\bWHERE\\b))`, 'i', 'Destructive SQL can irreversibly remove data or schema state.', 'always'],
+  ['sql-destructive-ddl', SHELLS, `${START}(?:(?:psql|mysql|sqlcmd|sqlite3)\\b${REST})?\\b(?:DROP${GAP}(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE${GAP}[^\\s\\ue000-\\ue07f-]|DELETE${GAP}FROM\\b(?![^\\r\\n]*\\bWHERE\\b))`, 'i', 'Destructive SQL can irreversibly remove data or schema state.', 'always'],
   ['package-publish', SHELLS, `${START}(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)${REAL}`, 'i', 'Publishing creates an external package/release side effect.', 'always'],
   ['github-release-create', SHELLS, `${START}gh\\s+release\\s+create\\b(?!${REST}\\s(?:--draft|-d)(?=\\s|$))`, 'i', 'Creating a GitHub release is an external irreversible publication action.', 'always'],
   ['github-delete', SHELLS, `${START}gh\\s+(?:repo|release)\\s+delete\\b`, 'i', 'Deleting a repository or a release cannot be undone here.', 'always'],
@@ -471,21 +472,32 @@ function warningOutput(message) {
 
 const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
-// The targets of every delete in the prepared text, each with the folder it is relative to.
-// A null folder means a `cd` the gate could not follow.
+// The targets of every delete in the prepared text, each with the folders it may be relative to.
+// A `cd` is certain only along `&&`. After anything else it may have failed or ended with its subshell,
+// so every folder seen so far stays possible. A null folder is one the gate could not follow.
 function deleteTargets(text, ruleId, cwd) {
   const name = { 'recursive-delete': /^rm$/, 'find-delete': /^find$/, 'powershell-recursive-force-delete': /^(?:Remove-Item|ri|rm|rmdir|rd|del|erase)$/i }[ruleId];
   if (!name) return [];
   const targets = [];
-  for (const command of text.split(/[;&|()\n]+/)) {
-    const [verb, ...rest] = words(command);
-    if (/^(?:cd|pushd|Set-Location)$/.test(verb)) {
+  let seen = [cwd];
+  let folders = [cwd];
+  const commands = text.replace(/(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g, ' ').split(/(&&|[;&|()\n])/);
+  for (let i = 0; i < commands.length; i++) {
+    if (i % 2) {
+      if (commands[i] !== '&&') folders = seen;
+      continue;
+    }
+    const [verb, ...rest] = words(commands[i]);
+    if (/^(?:cd|pushd|popd|Set-Location)$/i.test(verb)) {
       const to = expandTemp(rest.find(word => word !== '--') || '~', text);
-      cwd = isStaticDeleteTarget(to) && to !== '-' && (cwd || pathApiFor(to).isAbsolute(to)) ? absoluteTarget(to, cwd) : null;
+      const known = isStaticDeleteTarget(to) && to !== '-';
+      folders = [...new Set(folders.map(from => (known && (from || pathApiFor(to).isAbsolute(to)) ? absoluteTarget(to, from) : null)))];
+      seen = [...new Set([...seen, ...folders])];
+      if (seen.length > 20) seen = folders = [null]; // too many to follow
     } else if (name.test(verb || '')) {
       const option = rest.findIndex(word => /^[-!]/.test(word));
-      const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-') && !/^\d?>/.test(word));
-      for (const target of named) targets.push({ target: expandTemp(target, text), cwd });
+      const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-'));
+      for (const target of named) targets.push({ target: expandTemp(target, text), folders });
     }
   }
   return targets;
@@ -547,12 +559,14 @@ function outsideScratchMatchApplies(rule, text, payload, sessionDir) {
   const targets = deleteTargets(text, rule.id, (payload && payload.cwd) || process.cwd());
   if (targets.length === 0) return true; // uncertain target => gate conservatively
   const roots = scratchRoots(payload, sessionDir);
-  return !targets.every(({ target, cwd }) => {
+  return !targets.every(({ target, folders }) => {
     if (!isStaticDeleteTarget(target)) return false;
     if (REBUILT.test(target)) return true;
-    if (!cwd && !pathApiFor(target).isAbsolute(target)) return false;
-    const absolute = absoluteTarget(target, cwd);
-    return roots.some(root => isWithin(absolute, root));
+    return folders.every(folder => {
+      if (!folder && !pathApiFor(target).isAbsolute(target)) return false;
+      const absolute = absoluteTarget(target, folder);
+      return roots.some(root => isWithin(absolute, root));
+    });
   });
 }
 
