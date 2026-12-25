@@ -211,7 +211,7 @@ npx github:dyphn1/Harness-everything plugin-sync --json
 npx.cmd github:dyphn1/Harness-everything plugin-sync --json
 ```
 
-The command installs only when the plugin is absent. An installed Claude plugin uses the explicit Claude update command; an installed Codex plugin uses marketplace upgrade. If plugin state cannot be read, synchronization stops without re-adding or overwriting the plugin.
+An absent plugin is installed. An installed Claude plugin uses the explicit Claude update command; an installed Codex plugin uses marketplace upgrade, followed by one `codex plugin add` if its version still differs from the source. If plugin state cannot be read, synchronization stops without re-adding or overwriting the plugin.
 
 Host CLIs differ in which options and subcommands they implement, so the synchronizer degrades instead of failing:
 

@@ -152,14 +152,19 @@ try {
   const pluginSync = require(path.join(ROOT, 'scripts', 'plugin-sync.js'));
   const compat = require(path.join(ROOT, 'scripts', 'codex-hooks-manage.js'));
   const remoteUrl = `file://${remote.replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}`;
-  const codexSync = (version, codexHome) => {
+  const codexSync = (version, codexHome, addedVersion = version) => {
     const source = { source: 'git-subdir', url: remoteUrl, path: './plugins/harness-everything', ref: 'host-plugin' };
     const seen = [];
+    let adds = 0;
     const runner = (command, args) => {
       const joined = args.join(' ');
       if (joined.includes('marketplace list')) return { status: 0, stdout: JSON.stringify({ marketplaces: [{ name: 'harness-everything' }] }), stderr: '' };
       if (joined.includes('plugin list')) {
         return { status: 0, stdout: JSON.stringify({ plugins: [{ name: 'harness-everything', marketplace: 'harness-everything', version, source }] }), stderr: '' };
+      }
+      if (joined.startsWith('plugin add')) {
+        adds += 1;
+        version = addedVersion;
       }
       return { status: 0, stdout: '{}', stderr: '' };
     };
@@ -170,15 +175,23 @@ try {
         return compat.install({ ...options, codexHome });
       },
     }).results;
-    return { result, seen };
+    return { result, seen, adds };
   };
   const synced = codexSync(nextVersion, path.join(work, 'codex-git-subdir'));
   assert.strictEqual(synced.result.status, 'synchronized', synced.result.error);
   assert.deepStrictEqual(synced.seen, [compat.treeHash(path.join(second, 'plugins', 'harness-everything'))],
     'compatibility hooks must come from the fetched git-subdir package');
+  assert.strictEqual(synced.adds, 0, 'a current Codex plugin must not be re-added');
+  // `marketplace upgrade` succeeds without touching the plugin when the
+  // marketplace is already current, so the old version stays installed.
+  const behind = codexSync(version, path.join(work, 'codex-git-subdir-behind'), nextVersion);
+  assert.strictEqual(behind.result.status, 'synchronized', behind.result.error);
+  assert.strictEqual(behind.adds, 1, 'a plugin left behind by marketplace upgrade must be re-added once');
+  assert.deepStrictEqual(behind.seen, synced.seen);
   const mismatch = codexSync('0.0.1', path.join(work, 'codex-git-subdir-mismatch'));
   assert.strictEqual(mismatch.result.status, 'failed');
   assert.match(mismatch.result.error, /does not match the installed version/);
+  assert.strictEqual(mismatch.adds, 1, 'a version that stays behind must fail after one re-add');
 
   // An older release never moves the branch back.
   const older = publish(repo, '--tag', firstTag, '--push');

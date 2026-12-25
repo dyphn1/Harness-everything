@@ -475,6 +475,16 @@ function refreshClaudeMarketplace(context) {
     : { ok: false, error: resultError(updated) };
 }
 
+function addCodexPlugin(context) {
+  return runHostMutation(
+    context,
+    'codex',
+    ['plugin', 'add', `${context.plugin}@${context.marketplace}`],
+    ['--json'],
+    'codex plugin install'
+  );
+}
+
 function refreshCodexMarketplace(context) {
   const upgraded = runHostMutation(
     context,
@@ -575,7 +585,7 @@ function codexGitSubdirPluginRoot(source, plugin) {
     try { fetched = JSON.parse(fs.readFileSync(path.join(root, '.codex-plugin', 'plugin.json'), 'utf8')).version; } catch (_) {}
     if (fetched !== version) {
       cleanup();
-      return { ok: false, error: `fetched git-subdir plugin version ${fetched || 'unknown'} does not match the installed version ${version}` };
+      return { ok: false, versionMismatch: true, error: `fetched git-subdir plugin version ${fetched || 'unknown'} does not match the installed version ${version}` };
     }
   }
   return { ok: true, path: root, cleanup };
@@ -622,8 +632,8 @@ function syncCodex(context) {
   let result;
   if (installed.value) {
     // Codex currently refreshes an installed marketplace plugin through the
-    // marketplace upgrade command. Do not fall back to `plugin add` here:
-    // an installed plugin must take the update path.
+    // marketplace upgrade command. `plugin add` runs only below, when the
+    // upgrade left the plugin at another version than its source.
     action = 'update';
     result = refreshCodexMarketplace(context);
     if (result.ok) result = { status: 0, stdout: '', stderr: '' };
@@ -632,22 +642,24 @@ function syncCodex(context) {
     action = 'install';
     result = refreshCodexMarketplace(context);
     if (result.ok) {
-      result = runHostMutation(
-        context,
-        'codex',
-        ['plugin', 'add', `${context.plugin}@${context.marketplace}`],
-        ['--json'],
-        'codex plugin install'
-      );
+      result = addCodexPlugin(context);
     } else {
       result = { status: 1, stdout: '', stderr: result.error };
     }
   }
   if (result.status !== 0) return { host: 'codex', status: 'failed', error: resultError(result) };
 
-  const verification = verifyPlugin(context, 'Codex', queryCodexPlugin);
+  let verification = verifyPlugin(context, 'Codex', queryCodexPlugin);
   if (!verification.ok) return { host: 'codex', status: 'failed', error: verification.error };
-  const localSource = context.dryRun ? { ok: true, path: null } : codexLocalPluginRoot(verification.state && verification.state.plugin);
+  let localSource = context.dryRun ? { ok: true, path: null } : codexLocalPluginRoot(verification.state && verification.state.plugin);
+  // Codex skips the plugin when its marketplace is already current, yet exits 0.
+  if (action === 'update' && localSource.versionMismatch) {
+    const added = addCodexPlugin(context);
+    if (added.status !== 0) return { host: 'codex', status: 'failed', action, error: resultError(added) };
+    verification = verifyPlugin(context, 'Codex', queryCodexPlugin);
+    if (!verification.ok) return { host: 'codex', status: 'failed', action, error: verification.error };
+    localSource = codexLocalPluginRoot(verification.state.plugin);
+  }
   if (!localSource.ok) {
     return {
       host: 'codex',

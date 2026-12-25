@@ -196,7 +196,7 @@ The command detects Claude Code, Codex and Antigravity independently (`--host cl
 
 - absent plugin → install;
 - existing Claude Code plugin → `claude plugin update harness-everything@harness-everything`;
-- existing Codex plugin → `codex plugin marketplace upgrade harness-everything`;
+- existing Codex plugin → `codex plugin marketplace upgrade harness-everything`, then one `codex plugin add harness-everything@harness-everything` if the installed version still differs from its `git-subdir` source (Codex leaves the plugin alone when the marketplace is already current);
 - host without the plugin subcommands at all (a Codex build shipping only `codex plugin marketplace`) → register the marketplace source, then skip with an actionable capability-boundary reason;
 - unknown plugin state → fail closed, with no blind install/re-add.
 
