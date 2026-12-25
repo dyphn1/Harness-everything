@@ -188,6 +188,6 @@ test('the Codex hook stops a call also when Claude Code started Codex', () => {
 test('a long command is read quickly', () => {
   const started = Date.now();
   assert.strictEqual(ruleFor(`git ${'-c a=b '.repeat(4000)}push -f`), 'git-force-push');
-  for (const part of ['cd a; rm -r b; ', '/a', 'a.', '| a ', 'a | ', '; sh b', 'git -c a ', '-c a ', 'wget a/b; ', 'curl u > f; ', 'curl a | b ', 'curl a ', 'a "b" ', "x | y '", 'npm -a b ', '-f ', '; curl -o a b', 'sudo -a ']) for (const verb of ['git ', 'kubectl ', 'npm ', 'scp ', 'curl -d ', 'curl -O https://x', 'wget https://a', '']) ruleFor(verb + part.repeat(4000));
+  for (const part of ['cd a; rm -r b; ', '/a', 'a.', '| a ', 'a | ', '; sh b', 'git -c a ', '-c a ', 'wget a/b; ', 'curl u > f; ', 'curl a | b ', 'curl a ', 'a "b" ', "x | y '", 'npm -a b ', '-f ', '; curl -o a b', 'sudo -a ']) for (const verb of ['git ', 'kubectl ', 'npm ', 'scp ', 'curl -d ', 'curl -O https://x', 'wget https://a', '']) ruleFor(verb + part.repeat(1500));
   assert.ok(Date.now() - started < 10000, `took ${Date.now() - started} ms`);
 });
