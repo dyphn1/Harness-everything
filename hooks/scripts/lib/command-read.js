@@ -43,13 +43,17 @@ function longTextAt(command, at) {
 }
 
 // Bash 3.2, the one of macOS, does not know a here-document inside $( … ): it counts brackets and quotes in the
-// text and can end early or late. So brackets need a partner on their line, and with a double quote in the text
+// text and can end early or late. So brackets need a partner, and with a double quote in the text
 // every quote needs one. Without a double quote the end is the same as in the plain reading.
 function isPaired(text) {
+  // It takes a # for a comment, so a bracket behind one counts only when its partner is on the same line.
+  const pair = /#[^\n]*\(/.test(text)
+    ? /(?<!\\)(?:\((?:[^()'"`\\\n]|\\\w)*\)|(["'`])(?:[^()'"`\\\n]|\\\w)*\1)/g
+    : /(?<!\\)(?:\((?:[^()'"`\\]|\\\w)*\)|(["'`])(?:[^()'"`\\\n]|\\\w)*\1)/g;
   let rest = text;
   for (let before = null, round = 0; before !== rest && round < 20; round++) { // deeper is read the plain way
     before = rest;
-    rest = rest.replace(/(?<!\\)(?:\([^()'"`\\\n]*\)|(["'`])[^()'"`\\\n]*\1)/g, ' ');
+    rest = rest.replace(pair, ' ');
   }
   return !rest.includes(')') && !(text.includes('"') && /["'`]/.test(rest));
 }
