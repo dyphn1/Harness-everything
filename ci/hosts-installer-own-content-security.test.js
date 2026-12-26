@@ -74,10 +74,10 @@ test('own files in .harness/ stay, also behind a link', (t) => {
 
 test('own hooks stay, also beside an old hook of ours without an id', (t) => {
   const s = setup(t);
-  const own = { type: 'command', command: 'echo harness-state-own' };
+  const own = { type: 'command', command: 'echo /tmp/harness-everything/hooks/own.js' };
   s.put('.claude/settings.json', JSON.stringify({ hooks: {
     Stop: [{ hooks: [own] }],
-    PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node "/x/harness-everything/hooks/scripts/old.js"' }, own] }],
+    PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node "/x/harness-everything/hooks/scripts/stop-gate.js"' }, own] }],
   } }));
   ok(s.run('uninstall', '--local'));
   assert.deepEqual(JSON.parse(s.read('.claude/settings.json')).hooks, { Stop: [{ hooks: [own] }], PreToolUse: [{ matcher: 'Bash', hooks: [own] }] });
@@ -109,4 +109,107 @@ test('verify-install looks at the hooks and not at the text of the file', (t) =>
   s.put('.claude/settings.json', '{"hooks":{},"note":"harness-everything"}');
   assert.equal(s.run('verify-install').status, 1);
   for (const option of ['--root', '--manifest']) assert.match(s.run('verify-install', option).stderr, /needs a path/);
+});
+
+test('the lists of shipped names and texts hold everything that ships now', () => {
+  const { isShippedCommand, isShippedGuidance } = require('../scripts/lib/shipped');
+  const { advisoryInstructions } = require('../scripts/lib/advisory-text');
+  assert.ok(isShippedGuidance(advisoryInstructions.trim()), 'add the SHA-256 of the new guidance to scripts/lib/shipped.js');
+  for (const group of Object.values(require('../hooks/hooks.json').hooks).flat()) {
+    for (const hook of group.hooks) assert.ok(isShippedCommand(hook, group), `add the script of ${group.id} to scripts/lib/shipped.js: ${hook.command}`);
+  }
+});
+
+test('two blocks of guidance go, and changed guidance stays with a warning', (t) => {
+  const { advisoryInstructions } = require('../scripts/lib/advisory-text');
+  const s = setup(t);
+  s.put('AGENTS.md', `own\n${advisoryInstructions}between\n${advisoryInstructions}end\n`);
+  ok(s.run('uninstall', '--local'));
+  assert.equal(s.read('AGENTS.md'), 'own\nbetween\nend\n');
+
+  const changed = `own\n${advisoryInstructions.replace('## 📣', 'my line\n## 📣')}end\n`;
+  s.put('AGENTS.md', changed);
+  const r = s.run('uninstall', '--local');
+  assert.equal(s.read('AGENTS.md'), changed);
+  assert.match(r.stdout + r.stderr, /by hand/);
+});
+
+test('a hook that the user added to our group survives update and uninstall, with the format of the file', (t) => {
+  const s = setup(t);
+  s.put('.claude/settings.json', '{\r\n    "own": true\r\n}\r\n');
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  const config = JSON.parse(s.read('.claude/settings.json'));
+  config.hooks.Stop[0].hooks.push({ type: 'command', command: 'echo own' });
+  s.put('.claude/settings.json', JSON.stringify(config));
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  assert.match(s.read('.claude/settings.json'), /echo own/);
+  ok(s.run('uninstall', '--local'));
+  assert.deepEqual(JSON.parse(s.read('.claude/settings.json')), { own: true, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo own' }] }] } });
+
+  s.put('.claude/settings.json', '{\r\n    "own": true\r\n}\r\n');
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  ok(s.run('uninstall', '--local'));
+  assert.equal(s.read('.claude/settings.json'), '{\r\n    "own": true\r\n}\r\n');
+});
+
+test('a changed global agent is set aside by an update and kept by an uninstall', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--codex', '--global', '--no-skills', '-y'));
+  ok(s.run('verify-install', '--global'));
+  const file = fs.readdirSync(s.dir, { recursive: true }).find((name) => name.endsWith('harness.agent.md'));
+  const full = path.join(s.dir, file);
+  fs.appendFileSync(full, 'mine\n');
+  ok(s.run('install', '--codex', '--global', '--no-skills', '-y'));
+  assert.match(fs.readFileSync(`${full}.replaced`, 'utf8'), /mine\n$/);
+  fs.appendFileSync(full, 'mine\n');
+  ok(s.run('uninstall', '--global'));
+  assert.match(fs.readFileSync(full, 'utf8'), /mine\n$/);
+});
+
+test('an own skill behind a link of ours, and an own link, stay', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--symlink', '-y'));
+  const canonical = fs.realpathSync.native(path.join(s.repo, '.claude/skills/tdd'));
+  fs.rmSync(canonical, { recursive: true });
+  fs.mkdirSync(canonical);
+  fs.writeFileSync(path.join(canonical, 'SKILL.md'), 'my own tdd');
+  ok(s.run('install', '--claude', '--symlink', '-y'));
+  ok(s.run('uninstall', '--local', '--skills', '-y'));
+  assert.equal(fs.readFileSync(path.join(canonical, 'SKILL.md'), 'utf8'), 'my own tdd');
+
+  const other = setup(t);
+  const outside = path.join(other.dir, 'outside');
+  fs.mkdirSync(outside);
+  fs.mkdirSync(path.join(other.repo, '.claude/skills'), { recursive: true });
+  fs.symlinkSync(outside, path.join(other.repo, '.claude/skills/tdd'), process.platform === 'win32' ? 'junction' : 'dir');
+  ok(other.run('install', '--claude', '-y'));
+  assert.equal(fs.realpathSync.native(path.join(other.repo, '.claude/skills/tdd')), outside);
+});
+
+test('old folders and the old block in .gitignore give up only what is ours', (t) => {
+  const s = setup(t);
+  s.put('.claude/harness-everything/skills/mine/SKILL.md', 'mine');
+  s.put('.harness/manifest.json', '{"notes":["harness-everything"]}');
+  s.put('.gitignore', 'own\r\n# Harness OS Auto-generated Ignore Rules\r\n.claude/harness-everything/\r\nprivate.txt\r\n');
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  assert.equal(s.read('.gitignore'), 'own\r\nprivate.txt\r\n');
+  ok(s.run('uninstall', '--local'));
+  assert.ok(s.has('.claude/harness-everything/skills/mine/SKILL.md') && s.has('.harness/manifest.json'));
+});
+
+test('verify-install does not believe a label', (t) => {
+  for (const [file, text] of [
+    ['.claude/settings.json', '{"hooks":{"Stop":[{"id":"harness:pre:bootstrap","hooks":[]}]}}'],
+    ['.claude/settings.json', '{"hooks":{"Stop":[{"hooks":[{"command":"node \\"/nowhere/harness-everything/hooks/scripts/stop-gate.js\\""}]}]}}'],
+    ['AGENTS.md', 'Harness OS Guidance (Advisory) is missing.\n'],
+  ]) {
+    const s = setup(t);
+    s.put(file, text);
+    assert.equal(s.run('verify-install').status, 1, text);
+  }
+  const s = setup(t);
+  ok(s.run('install', '--claude', '-y'));
+  assert.doesNotMatch(s.run('verify-install').stdout, /no hooks of Harness/);
+  s.put('.claude/settings.json', '{}');
+  assert.match(s.run('verify-install').stdout, /no hooks of Harness/);
 });

@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { displayPath } = require('./workspace');
+const { isShippedGuidance } = require('./shipped');
 
 const MARKER = "Harness OS Guidance (Advisory)";
 
@@ -68,26 +69,31 @@ function injectAdvisoryText(targetFile, header, label) {
   }
 }
 
-// The guidance ends with its line on edits in every version; what follows belongs to the user.
-const LAST_LINE = /^- \*\*(?:Editing \/ commits|Prefer editing)\*\*:.*$/im;
+// Every block that is exactly a text we shipped, as [start, end). A changed block is not in the list.
+function guidanceBlocks(content) {
+  const starts = [...content.matchAll(new RegExp(`^# ${MARKER.replace(/[()]/g, '\\$&')}`, 'gm'))].map(match => match.index);
+  return starts.flatMap((start, i) => {
+    const part = content.slice(start, starts[i + 1] ?? content.length);
+    const last = [...part.matchAll(/^- \*\*(?:Editing \/ commits|Prefer editing)\*\*:[^\r\n]*/gim)].map(match => match.index + match[0].length).find(end => isShippedGuidance(part.slice(0, end)));
+    return last === undefined ? [] : [[start, start + last]];
+  });
+}
 
 function removeAdvisoryText(targetFile) {
   if (!fs.existsSync(targetFile)) return;
   try {
     const content = fs.readFileSync(targetFile, 'utf8');
-    const markerIndex = content.indexOf(MARKER);
-    if (markerIndex === -1) return;
-    const last = LAST_LINE.exec(content.slice(markerIndex));
-    if (!last) {
-      console.warn(`  ⚠️ The end of the Harness guidance was not found in ${displayPath(targetFile)}; nothing was changed. Please remove that section by hand.`);
-      return;
+    if (!content.includes(MARKER)) return;
+    const blocks = guidanceBlocks(content);
+    let cleanContent = content;
+    for (const [start, end] of blocks.reverse()) {
+      // The installer put one line break before the guidance and one after it.
+      const before = cleanContent.slice(0, start).replace(/\n$/, '');
+      const after = cleanContent.slice(end).replace(/^\r?\n/, '');
+      cleanContent = before + (after && before && !before.endsWith('\n') ? '\n' : '') + after;
     }
-    const hashMarkerIndex = content.lastIndexOf('#', markerIndex);
-    // The installer put one line break before the guidance and one after it.
-    const before = content.slice(0, hashMarkerIndex === -1 ? markerIndex : hashMarkerIndex).replace(/\n$/, '');
-    const after = content.slice(markerIndex + last.index + last[0].length).replace(/^\r?\n/, '');
-    const cleanContent = before + (after && before && !before.endsWith('\n') ? '\n' : '') + after;
-
+    if (cleanContent.includes(MARKER)) console.warn(`  ⚠️ ${displayPath(targetFile)} has Harness guidance that was changed or is very old. It was left there; please remove it by hand.`);
+    if (!blocks.length) return;
     const lines = cleanContent.trim().split('\n').map(l => l.trim()).filter(Boolean);
     if (lines.length === 0 || (lines.length === 1 && ['# Cursor Project Rules', '# AGENTS.md', '# Copilot Instructions', '# .hermes.md'].includes(lines[0]))) {
       fs.unlinkSync(targetFile);
@@ -99,6 +105,30 @@ function removeAdvisoryText(targetFile) {
   } catch (e) {
     console.warn(`  ⚠️ Error removing advisory text from ${targetFile}: ${e.message}`);
   }
+}
+
+// A file that is ours as a whole. A changed one is set aside, under a name that no host loads.
+function writeOwnFile(targetFile, content, label) {
+  assertHarnessOwnedOrAbsent(targetFile, label);
+  if (fs.existsSync(targetFile) && fs.readFileSync(targetFile, 'utf8') !== content) {
+    let aside = `${targetFile}.replaced`;
+    for (let n = 2; fs.existsSync(aside); n++) aside = `${targetFile}.replaced-${n}`;
+    fs.renameSync(targetFile, aside);
+    console.log(`  Kept the previous ${label}: ${displayPath(aside)}`);
+  }
+  fs.writeFileSync(targetFile, content, 'utf8');
+}
+
+function removeOwnFile(targetFile, content, label) {
+  if (!fs.existsSync(targetFile)) return;
+  const text = fs.readFileSync(targetFile, 'utf8');
+  if (!hasHarnessMarker(text)) return;
+  if (text !== content) {
+    console.warn(`  ⚠️ Kept the ${label}, because it was changed or comes from another version: ${displayPath(targetFile)}. Please remove it by hand.`);
+    return;
+  }
+  fs.unlinkSync(targetFile);
+  console.log(`  ✅ Removed ${label}: ${displayPath(targetFile)}`);
 }
 
 function installContinueRule(targetFile, label) {
@@ -123,6 +153,11 @@ function removeContinueRule(targetFile) {
   try {
     const content = fs.readFileSync(targetFile, 'utf8');
     if (hasHarnessMarker(content)) {
+      const [block] = guidanceBlocks(content);
+      if (!block || content.slice(block[1]).trim() || !/^---\r?\nname: Harness OS Guidance\r?\n(?:(?!---)[^\n]*\n)*---\s*$/.test(content.slice(0, block[0]))) {
+        console.warn(`  ⚠️ Kept ${displayPath(targetFile)}: it was changed after the install.`);
+        return;
+      }
       fs.unlinkSync(targetFile);
       console.log(`  ✅ Removed Harness rule file: ${displayPath(targetFile)}`);
     }
@@ -173,6 +208,9 @@ module.exports = {
   MARKER,
   advisoryInstructions,
   hasHarnessMarker,
+  guidanceBlocks,
+  writeOwnFile,
+  removeOwnFile,
   assertHarnessOwnedOrAbsent,
   injectAdvisoryText,
   removeAdvisoryText,

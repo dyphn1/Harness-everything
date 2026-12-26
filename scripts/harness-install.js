@@ -520,7 +520,9 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     const legacyHarnessDir = path.join(workspaceRoot, '.harness');
     const legacyManifest = path.join(legacyHarnessDir, 'manifest.json');
     if (fs.lstatSync(legacyHarnessDir, { throwIfNoEntry: false })?.isDirectory()) {
-      if (fs.existsSync(legacyManifest) && fs.readFileSync(legacyManifest, 'utf8').includes('"harness-everything"')) fs.rmSync(legacyManifest);
+      let owner = null;
+      try { owner = JSON.parse(fs.readFileSync(legacyManifest, 'utf8')).package; } catch { /* not there, or not ours */ }
+      if (owner === 'harness-everything') fs.rmSync(legacyManifest);
       cleanEmptyDirs(legacyHarnessDir, [workspaceRoot, userHome]);
     }
 

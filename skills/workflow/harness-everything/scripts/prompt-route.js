@@ -114,7 +114,8 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   const hasRetainedWorkflow = Boolean(context.workflow && runtime.OPEN_STATES.has(context.workflow.state));
   const activePlan = hasRetainedWorkflow ? context.workflow.workflowPlan : plan;
   // An action that needs approval stays visible, whatever stage it was asked in.
-  const pendingGate = [plan?.actionGate, context.workflow?.pendingGate, hasRetainedWorkflow && activePlan?.actionGate].find(gate => gate?.required) || null;
+  const gates = [context.workflow?.state !== 'satisfied' && context.workflow?.pendingGate, context.workflow?.state !== 'satisfied' && context.workflow?.workflowPlan?.actionGate, plan?.actionGate].filter(gate => gate?.required);
+  const pendingGate = gates.length ? { ...gates.at(-1), reasonCodes: [...new Set(gates.flatMap(gate => gate.reasonCodes || []))] } : null;
   if (needsStepTypeRegistry(activePlan)) {
     try { require(path.join(hooksRoot, 'lib/workflow-obligations')).loadStepTypeRegistry(); }
     catch (error) {
@@ -145,6 +146,8 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   }
   if (replaced) fs.rmSync(require(path.join(hooksRoot, 'lib/workflow-obligations')).obligationPath(context.sessionDir), { force: true });
   const selected = plan.strategySelection === 'selected' && Boolean(plan.strategy);
+  // Permission that was given and not used yet goes along to the next stage.
+  const permission = replaced && context.workflow.memoryAuthorization && !context.workflow.memoryAuthorization.usedAt ? context.workflow : null;
   const now = Date.now();
   context.workflow = {
     schemaVersion: 2,
@@ -153,7 +156,7 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
     createdAtMs: now,
     sessionId: context.sessionId,
     ...(stage ? { stage: stage.id } : {}),
-    ...(replaced && pendingGate ? { pendingGate } : {}),
+    ...(pendingGate ? { pendingGate } : {}),
     promptHash: crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24),
     tier: plan.tier,
     strategy: plan.strategy,
@@ -178,6 +181,10 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   if (selected && ['tier2', 'tier3'].includes(plan.tier)) {
     const { initializePlanningContract } = require(path.join(hooksRoot, 'lib/workflow-obligations'));
     initializePlanningContract(context, plan);
+  }
+  if (permission && plan.memory?.write === 'none') {
+    plan.memory = permission.workflowPlan.memory;
+    context.workflow.memoryAuthorization = { ...permission.memoryAuthorization, workflowId: context.workflow.workflowId };
   }
   const memoryCapability = issueMemoryCapability(context.workflow);
   runtime.saveWorkflow(context);
@@ -206,7 +213,7 @@ function activeExecutionFor(persisted, plan) {
 // Printed last so it is the nearest instruction when the turn ends (docs/predictor/observations.md#label-line).
 function printPendingGate(workflow) {
   const gate = workflow?.pendingGate || workflow?.workflowPlan?.actionGate;
-  if (gate?.required) console.log(`=> ACTION GATE REQUIRED: ${(gate.reasonCodes || []).join(', ')}; disposition=${gate.disposition}. An action asked for in this session needs approval first.`);
+  if (gate?.required) console.log(`=> ACTION GATE REQUIRED: ${(gate.reasonCodes || []).join(', ')}; disposition=${gate.disposition}. Asked for in this session; if it was cancelled or is done, say so and go on.`);
 }
 
 function printLabelContract(short = false) {

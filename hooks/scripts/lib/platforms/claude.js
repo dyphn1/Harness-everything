@@ -16,6 +16,10 @@ function cleanupLegacySkillsDir(oldSkillsDir) {
     let removedAny = false;
     for (const entry of entries) {
       if (entry.name === 'generated') continue;
+      if (!entry.isDirectory() || !require('../../../../scripts/lib/skills').isHarnessSkillDir(path.join(oldSkillsDir, entry.name))) {
+        console.warn(`  ⚠️ Kept a file that Harness did not write: ${path.join(oldSkillsDir, entry.name)}`);
+        continue;
+      }
       fs.rmSync(path.join(oldSkillsDir, entry.name), { recursive: true, force: true });
       removedAny = true;
     }
@@ -114,9 +118,11 @@ module.exports = {
     }
     const claudeSettingsFile = path.join(claudeDir, 'settings.json');
     let claudeConfig = {};
+    let before = '';
     if (fs.existsSync(claudeSettingsFile)) {
       try {
-        claudeConfig = JSON.parse(fs.readFileSync(claudeSettingsFile, 'utf8'));
+        before = fs.readFileSync(claudeSettingsFile, 'utf8');
+        claudeConfig = JSON.parse(before);
       } catch (e) {
         throw new Error(`Refusing to modify malformed ${isGlobal ? '~/' : ''}.claude/settings.json: ${e.message}`);
       }
@@ -144,7 +150,7 @@ module.exports = {
       claudeHooks.mergeHarnessHooks(claudeConfig, resolvedHooks);
     }
 
-    fs.writeFileSync(claudeSettingsFile, JSON.stringify(claudeConfig, null, 2), 'utf8');
+    fs.writeFileSync(claudeSettingsFile, claudeHooks.settingsText(claudeConfig, before), 'utf8');
     console.log(`  ✅ Claude Code hooks: ${isGlobal ? '~/' : ''}.claude/settings.json`);
     cleanupLegacySkillsDir(path.join(claudeDir, 'harness-everything', 'skills'));
   },

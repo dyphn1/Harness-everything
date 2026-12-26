@@ -4,28 +4,31 @@ const fs = require('fs');
 const { displayPath } = require('./workspace');
 const { loadRenameMap, renamedHookId } = require('./rename-map');
 
-// Every hook this package ships is namespaced "harness:<phase>:<name>" (see
-// hooks/hooks.json) specifically so removal can match on that prefix alone.
-// To handle legacy installations (pre-0.3.0 or older) where hooks were installed
-// without an "id" field, we also check if any command contains keywords like
-// "harness-everything" or "harness-skills".
-function isHarnessHook(hook) {
-  if (!hook) return false;
-  if (hook.id && hook.id.startsWith('harness:')) {
-    return true;
-  }
-  if (Array.isArray(hook.hooks)) {
-    return hook.hooks.some(h => {
-      return isHarnessCommand(h);
-    });
-  }
-  return false;
+const { isShippedCommand } = require('./shipped');
+
+const hasOurId = group => Boolean(group && String(group.id || '').startsWith('harness:'));
+const ownHooks = group => (Array.isArray(group?.hooks) ? group.hooks : []).filter(hook => !isShippedCommand(hook, group));
+
+// A group of ours, or an old one without an id that runs a script of ours.
+function isHarnessHook(group) {
+  if (!group) return false;
+  return hasOurId(group) || (Array.isArray(group.hooks) && group.hooks.some(hook => isShippedCommand(hook, group)));
 }
 
-// Old installs wrote no id. Their command runs a script of the package; a name alone proves nothing.
-function isHarnessCommand(h) {
-  return Boolean(h && typeof h.command === 'string'
-    && /harness-(?:everything|skills)[^"'\n]*[\\/]hooks[\\/][^"'\n]*\.(?:js|sh)\b/i.test(h.command));
+// What stays of a group when ours goes: the hooks that the user added to it.
+function withoutOurs(group) {
+  if (!isHarnessHook(group)) return [group];
+  const hooks = ownHooks(group);
+  if (!hooks.length) return [];
+  const { id, harness, description, ...rest } = group;
+  return [hasOurId(group) ? { ...rest, hooks } : { ...group, hooks }];
+}
+
+// The file keeps its line ends, indentation and last line break.
+function settingsText(config, before = '') {
+  const indent = /^\{\r?\n([ \t]+)/.exec(before)?.[1] || 2;
+  const text = JSON.stringify(config, null, indent) + (/\n$/.test(before) ? '\n' : '');
+  return before.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
 }
 
 function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMap()) {
@@ -34,8 +37,8 @@ function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMa
   const shipped = new Set(Object.values(resolvedHooks).flat().map(hook => hook.id));
   for (const [hookType, hookList] of Object.entries(claudeConfig.hooks)) {
     if (!Array.isArray(hookList)) continue;
-    const kept = hookList.filter(hook => !shipped.has(renamedHookId(hook && hook.id, renameMap)));
-    if (kept.length === hookList.length) continue;
+    if (!hookList.some(hook => shipped.has(renamedHookId(hook && hook.id, renameMap)))) continue;
+    const kept = hookList.flatMap(hook => shipped.has(renamedHookId(hook && hook.id, renameMap)) ? withoutOurs(hook) : [hook]);
     if (kept.length) claudeConfig.hooks[hookType] = kept;
     else delete claudeConfig.hooks[hookType];
   }
@@ -45,7 +48,8 @@ function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMa
     hookList.forEach(newHook => {
       const existsIdx = mergedList.findIndex(h => h.id === newHook.id);
       if (existsIdx !== -1) {
-        mergedList[existsIdx] = newHook;
+        const own = ownHooks(mergedList[existsIdx]);
+        mergedList[existsIdx] = own.length ? { ...newHook, hooks: [...newHook.hooks, ...own] } : newHook;
       } else {
         mergedList.push(newHook);
       }
@@ -65,13 +69,8 @@ function removeHarnessHooks(claudeSettingsFile) {
     let modified = false;
     for (const [hookType, hookList] of Object.entries(config.hooks)) {
       if (!Array.isArray(hookList)) continue;
-      config.hooks[hookType] = hookList.flatMap(hook => {
-        if (!isHarnessHook(hook)) return [hook];
-        modified = true;
-        // A group without our id can hold hooks of the user beside ours.
-        const own = String(hook.id || '').startsWith('harness:') ? [] : hook.hooks.filter(h => !isHarnessCommand(h));
-        return own.length ? [{ ...hook, hooks: own }] : [];
-      });
+      if (hookList.some(isHarnessHook)) modified = true;
+      config.hooks[hookType] = hookList.flatMap(withoutOurs);
       if (config.hooks[hookType].length === 0) {
         delete config.hooks[hookType];
       }
@@ -85,7 +84,7 @@ function removeHarnessHooks(claudeSettingsFile) {
         fs.unlinkSync(claudeSettingsFile);
         console.log(`  ✅ Cleaned up and removed empty Claude settings file: ${displayPath(claudeSettingsFile)}`);
       } else {
-        fs.writeFileSync(claudeSettingsFile, JSON.stringify(config, null, 2), 'utf8');
+        fs.writeFileSync(claudeSettingsFile, settingsText(config, content), 'utf8');
         console.log(`  ✅ Safely removed Harness hooks from Claude settings: ${displayPath(claudeSettingsFile)}`);
       }
       return true;
@@ -96,4 +95,4 @@ function removeHarnessHooks(claudeSettingsFile) {
   return false;
 }
 
-module.exports = { isHarnessHook, mergeHarnessHooks, removeHarnessHooks };
+module.exports = { isHarnessHook, settingsText, mergeHarnessHooks, removeHarnessHooks };

@@ -299,7 +299,11 @@ function detectProhibitions(prompt) {
 }
 
 function detectMemoryPersistenceRequest(prompt) {
-  const text = String(prompt || '');
+  // Quoted words, a refusal and a question about the words are no permission.
+  const text = String(prompt || '').replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|`[^`\n]*`/g, ' ')
+    .replace(/\b(?:do not|don['’]t|never|without|not to|no need to)\s+(?:\w+\s+){0,2}?(?:persist|sav|record|remember|run|us|invok|execut)\w*[^.;!?\n]*/gi, ' ')
+    .replace(/(?:不要|不用|不需要|不必|無需|無須|別|勿)[^，。；！？\n]{0,4}(?:記住|保存|持久化|記錄|執行|使用)[^，。；！？\n]*/gu, ' ');
+  if (/^\s*(?:what|why|how|when|where|which|who|does|is|are)\b[^.!\n]*\?\s*$/i.test(text)) return false;
   return /^\s*experience-review\b/i.test(text) ||
     /\b(?:run|use|invoke|execute)\s+(?:the\s+)?experience-review\b/i.test(text) ||
     /\b(?:persist|save|record|remember)\b.{0,40}\b(?:lesson|memory|rule|insight)\b/i.test(text) ||

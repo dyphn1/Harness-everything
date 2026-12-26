@@ -484,8 +484,11 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
   const useCanonical = !!canonicalDir && linkMode !== 'copy';
   // A folder with the name of our skill that we did not write is the user's own skill.
   const places = [...(useCanonical ? [canonicalDir] : []), ...targetDirs.map(target => target.path)];
+  const tracked = new Set(targetDirs.flatMap(target => (manifest.readManifest(target.manifestPath).skills || []).map(entry => entry.dirPath)));
   chosenSkills = chosenSkills.filter(skillName => {
-    const own = places.map(place => path.join(place, skillName)).find(dir => pathPresent(dir) && !isLinkPath(dir) && !isHarnessSkillDir(dir));
+    const own = places.map(place => path.join(place, skillName)).find(dir => pathPresent(dir) && (isLinkPath(dir)
+      ? !tracked.has(dir) && !(canonicalDir && path.resolve(path.dirname(dir), fs.readlinkSync(dir)) === path.resolve(canonicalDir, skillName))
+      : !isHarnessSkillDir(dir)));
     if (own) console.warn(`  ⚠️ Kept your own skill, and did not install ours with the same name: ${displayPath(own, workspaceRoot)}`);
     return !own;
   });
@@ -677,6 +680,11 @@ function getInstalledAgents(workspaceRoot, userHome) {
 
 function removeSkill(entry, ctx = {}) {
   const wasLink = isLinkPath(entry.dirPath);
+  // A link that leads somewhere else by now belongs to the user.
+  if (wasLink && entry.canonicalPath && path.resolve(path.dirname(entry.dirPath), fs.readlinkSync(entry.dirPath)) !== path.resolve(entry.canonicalPath)) {
+    if (entry.manifestPath) manifest.removeSkillFromManifest(entry.manifestPath, entry.dirPath);
+    return;
+  }
   removePathSafely(entry.dirPath);
   if (entry.manifestPath) manifest.removeSkillFromManifest(entry.manifestPath, entry.dirPath);
 
@@ -686,7 +694,8 @@ function removeSkill(entry, ctx = {}) {
     const stillInUse = getInstalledSkills(ctx.workspaceRoot, ctx.userHome, { includeLegacy: false }).some(
       s => s.dirPath === entry.canonicalPath || s.canonicalPath === entry.canonicalPath
     );
-    if (!stillInUse) removePathSafely(entry.canonicalPath);
+    // The folder behind our link can hold a skill of the user by now.
+    if (!stillInUse && isHarnessSkillDir(entry.canonicalPath)) removePathSafely(entry.canonicalPath);
   } else if (!wasLink) {
     const dependents = getInstalledSkills(ctx.workspaceRoot, ctx.userHome, { includeLegacy: false }).filter(
       s => s.canonicalPath === entry.dirPath

@@ -131,3 +131,33 @@ test('a second open card is no new stage, and a closed card is no stage', (t) =>
   assert.equal(next.tier, 'tier2');
   assert.equal(next.stage, undefined);
 });
+
+test('two actions that need approval are both named, also when no workflow was selected', (t) => {
+  const s = setup(t);
+  assert.match(s.send('delete production database').out, /irreversible-action/);
+  assert.match(s.send('ok').out, /ACTION GATE REQUIRED: irreversible-action/);
+  const both = s.send('deploy to production');
+  assert.match(both.out + s.send('ok').out, /irreversible-action, external-side-effect/);
+});
+
+test('a refusal, a quote and a question give no permission to write memory', (t) => {
+  for (const prompt of ['Do not remember this lesson', "Fix the bug, but don't save it as a rule", '不要記住這個教訓', 'What does "remember this lesson" mean?', 'How do I save a rule?']) {
+    const s = setup(t);
+    const got = s.send(prompt);
+    assert.equal(got.workflowPlan.memory.write, 'none', prompt);
+  }
+  for (const prompt of ['Remember this lesson', 'Do not push yet; persist this lesson as memory', '記住這個教訓']) {
+    assert.notEqual(setup(t).send(prompt).workflowPlan.memory.write, 'none', prompt);
+  }
+});
+
+test('permission to write memory that was not used goes along to the next stage', (t) => {
+  const s = setup(t);
+  s.card('fix', SMALL);
+  const token = s.send('Persist this lesson as memory after the fix').memoryAuthorization;
+  s.card('design', BIG);
+  const next = s.send('go on');
+  assert.equal(next.stage, 'design');
+  assert.equal(next.memoryAuthorization.capabilityHash, token.capabilityHash);
+  assert.equal(next.memoryAuthorization.workflowId, next.workflowId);
+});

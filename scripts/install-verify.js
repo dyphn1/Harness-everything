@@ -14,8 +14,8 @@ const path = require('path');
 const { getWorkspaceRoot, getUserPromptsDir, displayPath } = require('./lib/workspace');
 const manifest = require('./lib/manifest');
 const skillTools = require('./lib/skills');
-const { hasHarnessMarker } = require('./lib/advisory-text');
-const { isHarnessHook } = require('./lib/claude-hooks');
+const advisory = require('./lib/advisory-text');
+const { isShippedCommand } = require('./lib/shipped');
 
 const sourceRoot = path.resolve(__dirname, '..');
 const packageVersion = require(path.join(sourceRoot, 'package.json')).version;
@@ -104,7 +104,15 @@ function verifyManifest(manifestPath, expectedSkillRoot) {
 function configuredFiles(root) {
   const has = (file, test) => { try { return test(fs.readFileSync(path.join(root, file), 'utf8')); } catch { return false; } };
   return ['.claude/settings.json', 'AGENTS.md', '.cursorrules', '.github/copilot-instructions.md', '.continue/rules/harness.md', '.hermes.md']
-    .filter(file => has(file, file.endsWith('.json') ? text => Object.values(JSON.parse(text).hooks || {}).flat().some(isHarnessHook) : hasHarnessMarker));
+    .filter(file => has(file, file.endsWith('.json') ? hasHooks : text => advisory.guidanceBlocks(text).length > 0));
+}
+
+// A hook counts when it runs a script of ours that is really there.
+function hasHooks(text) {
+  return Object.values(JSON.parse(text).hooks || {}).flat().some(group => (group?.hooks || []).some(hook => {
+    const script = /"([^"]+\.js)"/.exec(hook?.command || '')?.[1];
+    return isShippedCommand(hook, group) && script && fs.existsSync(script);
+  }));
 }
 
 function parseArgs() {
@@ -163,15 +171,19 @@ function main() {
   const configured = checked || options.manifestPath ? [] : configuredFiles(options.global ? userHome : options.root);
   if (options.global && !checked) {
     // Codex and Copilot get their global rules through the prompts folder of VS Code.
-    for (const name of ['harness.agent.md', 'harness.instructions.md']) {
+    for (const [name, text] of [['harness.agent.md', advisory.buildCodexGlobalContent()], ['harness.instructions.md', advisory.buildCopilotGlobalContent()]]) {
       const file = path.join(getUserPromptsDir(), name);
-      if (fs.existsSync(file) && hasHarnessMarker(fs.readFileSync(file, 'utf8'))) configured.push(displayPath(file));
+      if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) configured.push(displayPath(file));
     }
   }
   if (configured.length) {
     console.log(`Hooks or rules: ${configured.join(', ')}. No skills are installed.`);
     console.log('INSTALL VERIFICATION PASSED.');
     return;
+  }
+  const claude = path.join(options.global ? userHome : options.root || '', '.claude');
+  if (!options.manifestPath && fs.existsSync(manifest.getManifestPath(claude)) && !configuredFiles(path.dirname(claude)).includes('.claude/settings.json')) {
+    console.log('Note: Claude Code has the skills but no hooks of Harness. To add them: harness install --claude');
   }
   if (!checked) {
     console.error('No Harness installation manifest found. Install Harness before verifying it.');
