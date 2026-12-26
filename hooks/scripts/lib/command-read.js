@@ -38,15 +38,20 @@ function longTextAt(command, at) {
   const close = new RegExp(`^${open[1] ? '\\t*' : ''}${open[3].replace(/\./g, '\\.')}(?:\\n\\s*\\)|$)`, 'gm');
   close.lastIndex = start;
   const end = close.exec(command);
-  if (!end || !end[0].endsWith(')') || !bracketsPair(command.slice(start, end.index))) return null;
+  if (!end || !end[0].endsWith(')') || !isPaired(command.slice(start, end.index))) return null;
   return { start, end: end.index, after: close.lastIndex };
 }
 
-// Bash 3.2, the one of macOS, ends $( … ) at a bracket in the text that has no partner.
-function bracketsPair(text) {
-  let open = 0;
-  for (const ch of text) if (ch === '(') open++; else if (ch === ')' && --open < 0) return false;
-  return open === 0;
+// Bash 3.2, the one of macOS, does not know a here-document inside $( … ): it counts brackets and quotes in the
+// text and can end early or late. So brackets need a partner on their line, and with a double quote in the text
+// every quote needs one. Without a double quote the end is the same as in the plain reading.
+function isPaired(text) {
+  let rest = text;
+  for (let before = null, round = 0; before !== rest && round < 20; round++) { // deeper is read the plain way
+    before = rest;
+    rest = rest.replace(/(?<!\\)(?:\([^()'"`\\\n]*\)|(["'`])[^()'"`\\\n]*\1)/g, ' ');
+  }
+  return !rest.includes(')') && !(text.includes('"') && /["'`]/.test(rest));
 }
 
 function readDouble(command, open) {
