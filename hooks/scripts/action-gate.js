@@ -493,7 +493,7 @@ function classify(payload, rules, sessionDir) {
 const SELF_WAIT = { id: 'wait-finds-itself', broken: true, scope: 'always',
   reason: 'This loop waits with pgrep -f for a text that its own command line holds, so it finds itself (Linux) or a second wait of the same kind (macOS) and may never end. Use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.' };
 
-const PGREP_F = /\bpgrep\s+((?:-\w+\s+)*-\w*f\w*\s+(?:-\w+\s+)*)(?:--\s+)?(?:"([^"$`]+)"|'([^']+)'|([^\s"'$`;|&<>()]+))/g;
+const PGREP_F = /\bpgrep\s+((?:-\w+\s+)*-\w*f\w*\s+(?:-\w+\s+)*)(?:--\s+)?(?:"((?:[^"$`]|\$(?![\w{(]))+)"|'([^']+)'|([^\s"'$`;|&<>()]+))/g;
 
 // The loops of a script as text, inner ones included. Quoted text is masked, so a `done` in it ends nothing.
 function shellLoops(script) {
@@ -506,7 +506,7 @@ function shellLoops(script) {
       const { kind, start } = open.pop();
       const end = word.index + word[0].length;
       const head = masked.slice(start, end).search(/[;\n]\s*do\b/);
-      loops.push({ text: script.slice(start, end), head: kind === 'for' || head < 0 ? '' : script.slice(start, start + head), leaves: /\b(?:break|exit|return)\b/.test(masked.slice(start, end)) });
+      loops.push({ text: script.slice(start, end), kind, head: kind === 'for' ? 0 : head });
     }
   }
   const inner = [...script.matchAll(/(?:\s-\w*c|\beval)\s+(?:"((?:[^"\\]|\\[\s\S])*)"|'([^']*)')/g)];
@@ -516,12 +516,23 @@ function shellLoops(script) {
 function waitsForItself(exact, text) {
   // The prepared text has no quoted examples and no here-documents: no pgrep in it means that none runs.
   if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f/.test(text)) return false;
-  // A loop waits when pgrep decides about its end: in the head of while and until, or with a break, exit or return.
-  return shellLoops(exact).some(loop => [...(loop.leaves ? loop.text : loop.head).matchAll(PGREP_F)].some(match => {
+  return shellLoops(exact).some(loop => [...loop.text.matchAll(PGREP_F)].some(match => {
+    if (!goesOnWhileFound(loop, match)) return false;
     const pattern = match[2] ?? match[3] ?? match[4];
     // -x wants the whole command line to match.
     try { return new RegExp(/x/.test(match[1]) ? `^(?:${pattern})$` : pattern, 's').test(exact); } catch { return false; }
   }));
+}
+
+// Only the common forms: `while pgrep`, `until ! pgrep`, and in the loop `pgrep || break` or `if ! pgrep; then break`.
+// A loop that ends when pgrep finds something cannot hang on itself.
+function goesOnWhileFound({ text, kind, head }, match) {
+  const before = text.slice(0, match.index);
+  const after = text.slice(match.index + match[0].length);
+  const negated = /!\s*$|-z\s*"?\$\(\s*$/.test(before);
+  if (match.index < head) return (kind === 'while') !== negated;
+  return negated ? /\bif\s+!\s*$/.test(before) && /^[^;\n]*[;\n]\s*then\s+(?:break|exit|return)\b/.test(after)
+    : /^[^;\n]*\|\|\s*(?:\{\s*)?(?:break|exit|return)\b/.test(after);
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };

@@ -34,7 +34,10 @@ function route(session, prompt = `Persist this lesson as memory after resolving 
   });
   return { result, capability: prompt }; // the words of the user are the authorization
 }
-function lastRequest(file) { return JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'memory-requests.json'), 'utf8')).messages.at(-1); }
+function lastRequest(file) {
+  const { id } = JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'memory-requests.jsonl'), 'utf8').trim().split('\n').at(-1));
+  try { return JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'memory-requests-used', `${id}.json`), 'utf8')); } catch { return {}; }
+}
 function workflowFile(session) { return path.join(workspaceState, 'state/sessions', session, 'workflow-run.json'); }
 function persist(text, session, source = session, scopeTask = 'checkout regression') {
   const { capability, result } = route(session);
@@ -203,7 +206,7 @@ try {
   const { capability: crashCapability } = route('disposition-crash-window');
   const crashWorkflow = workflowFile('disposition-crash-window');
   const crashPreload = path.join(temp, 'crash-after-consumption.js');
-  fs.writeFileSync(crashPreload, `const fs = require('fs'); const rename = fs.renameSync; fs.renameSync = function(from,to) { const result=rename.call(this,from,to); if (String(to).endsWith('memory-requests.json') && fs.readFileSync(to,'utf8').includes('"publishing"')) process.exit(99); return result; };`);
+  fs.writeFileSync(crashPreload, `const fs = require('fs'); const write = fs.writeFileSync; fs.writeFileSync = function(to, data, options) { const result = write.call(this, to, data, options); if (String(to).includes('memory-requests-used') && String(data).includes('"publishing"')) process.exit(99); return result; };`);
   const crashBefore = fs.readFileSync(failureIndexFile, 'utf8');
   const crash = spawnSync(process.execPath, ['--require', crashPreload, writer, '--disposition', 'stale', '--authorization', crashCapability,
     '--id', failureRecord.id, '--expect-hash', failureRecord.contentSha256, '--expect-status', 'active', '--reason-code', 'crash-control',

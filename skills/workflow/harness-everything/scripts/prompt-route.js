@@ -27,23 +27,17 @@ function loadRuntime() {
   throw new Error(`workflow runtime unavailable from Core artifact root ${root}`);
 }
 
-// What the user said: for each message the salted hashes of the whole, its sentences and their parts. Who
-// writes a lasting lesson quotes the request, and persist-memory.js looks the quotation up here (#771).
-function rememberWords(context, prompt) {
-  const file = path.join(context.sessionDir, 'memory-requests.json');
-  let store = null;
-  try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* the first message */ }
-  if (store?.schemaVersion !== 1) store = { schemaVersion: 1, salt: crypto.randomBytes(16).toString('hex'), messages: [] };
-  const at = new Date().toISOString();
-  const text = String(prompt || '');
-  const parts = new Set([text, ...text.split(/[.;!?\n。；！？]+/), ...text.split(/[.,;:!?\n，。；：！？、]+/)].map(normalWords).filter(Boolean));
-  const hashes = [...parts].map(words => crypto.createHash('sha256').update(store.salt + words).digest('hex').slice(0, 32));
-  store.messages.push({ at, hashes, usedAt: null });
-  let total = store.messages.reduce((sum, message) => sum + message.hashes.length, 0);
-  while (total > 20000 && store.messages.length > 1) total -= store.messages.shift().hashes.length;
-  const temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(store));
-  fs.renameSync(temporary, file);
+// What the user said: one line for each message, with the salted hashes of the whole, its sentences and
+// their parts. Who writes a lasting lesson quotes the request, and persist-memory.js looks the quotation
+// up here (#771). Lines are only added; the writer keeps the used ones elsewhere, so neither undoes the other.
+function rememberWords(payload, prompt) {
+  if (!prompt || !(payload?.session_id || payload?.sessionId)) return;
+  const { sessionDir, sessionId } = loadRuntime().runtime.loadWorkflow(payload);
+  const salt = crypto.randomBytes(16).toString('hex');
+  const parts = new Set([prompt, ...prompt.split(/[.;!?\n。；！？]+/), ...prompt.split(/[.,;:!?\n，。；：！？、]+/)].map(normalWords).filter(Boolean));
+  const hashes = [...parts].map(words => crypto.createHash('sha256').update(salt + words).digest('hex').slice(0, 32));
+  fs.mkdirSync(sessionDir, { recursive: true });
+  fs.appendFileSync(path.join(sessionDir, 'memory-requests.jsonl'), `${JSON.stringify({ id: crypto.randomUUID(), at: new Date().toISOString(), sessionId, salt, hashes })}\n`, { mode: 0o600 });
 }
 
 // The same words with other spaces, case or marks around them. persist-memory.js has the same function.
@@ -134,7 +128,6 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   }
   const replaced = hasRetainedWorkflow && context.workflow.workflowPlan && plan
     && isNewStage(context.workflow, stage, plan) && isUntouched(context, hooksRoot);
-  try { rememberWords(context, prompt); } catch { /* without it, a lesson cannot be written; the work goes on */ }
   if (hasRetainedWorkflow && !replaced) {
     if (!context.workflow.workflowPlan) throw new Error('legacy unresolved workflow needs explicit migration; refusing to replace its obligations');
     // Steering/status prompts cannot drop an unresolved execution contract.
@@ -245,6 +238,9 @@ function run(raw) {
   // Host-generated notifications are lifecycle events, not user-authored task
   // input. Never feed their text into the router: when there is an active
   // contract we retain it below; when there is none, the event is a no-op.
+  if (!hostNotification) {
+    try { rememberWords(payload, prompt); } catch { /* without it, a lesson cannot be written; the work goes on */ }
+  }
   // The weight belongs to the stage, so its card title is read together with the request.
   const stage = hostNotification ? null : currentStage(payload);
   const routed = stage && !promptArg ? JSON.stringify({ ...payload, prompt: `${stage.title}\n${prompt}` }) : raw;

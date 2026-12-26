@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -15,7 +15,7 @@ const WRITER = path.join(ROOT, 'skills/learning/experience-review/scripts/persis
 const BIG = 'Refactor the whole repository architecture and add a new feature across all modules';
 const SMALL = 'Fix the failing unit test in src/date.js';
 
-function setup(t) {
+function setup(t, extra = {}) {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-stage-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
   const repo = path.join(dir, 'repo');
@@ -25,6 +25,15 @@ function setup(t) {
   assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo }).status, 0);
   const env = { ...process.env, HOME: dir, USERPROFILE: dir, HARNESS_HOME: path.join(dir, 'home'), HARNESS_STATE_HOME: path.join(dir, 'state'), HARNESS_WORKSPACE_ROOT: repo, HARNESS_BOARD: board };
   for (const key of ['HARNESS_ITEM', 'HARNESS_CODEX_COMPACT_ROUTER', 'CLAUDE_PLUGIN_ROOT']) delete env[key];
+  Object.assign(env, extra);
+  const later = (args, input) => new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { cwd: repo, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '';
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { out += chunk; });
+    child.on('close', () => resolve(out));
+    child.stdin.end(input);
+  });
+  const event = (prompt, more) => JSON.stringify({ session_id: 'stage', cwd: repo, hook_event_name: 'UserPromptSubmit', prompt, ...more });
   const files = () => fs.readdirSync(path.join(dir, 'state'), { recursive: true }).filter((file) => path.basename(file) === 'workflow-run.json');
   return {
     card: (id, title) => {
@@ -40,6 +49,9 @@ function setup(t) {
     },
     add: (id, title) => fs.writeFileSync(path.join(board, 'items', `${id}.json`), JSON.stringify({ id, title, owner: 'test', worktree: '.', write_set: ['src/'], check: 'x' })),
     close: (id) => { fs.mkdirSync(path.join(board, 'witness'), { recursive: true }); return spawnSync(process.execPath, [path.join(ROOT, 'v2/bin/harness.js'), 'board', 'confirm', id, '--what', 'done', '--evidence', 'done', '--by', 'test'], { cwd: repo, env, encoding: 'utf8' }); },
+    raw: (prompt, more) => spawnSync(process.execPath, [ROUTE], { cwd: repo, env, encoding: 'utf8', input: event(prompt, more) }).stdout,
+    sendLater: (prompt) => later([ROUTE], event(prompt)),
+    saveLater: (words, rule) => later([WRITER, rule, '--authorization', words], ''),
     save: (words, rule = 'Always verify Checkout.test.js before the merge of a discount change') => spawnSync(process.execPath, [WRITER, rule, '--authorization', words], { cwd: repo, env, encoding: 'utf8' }),
     control: (...args) => spawnSync(process.execPath, [CONTROL, ...args, '--session-id', 'stage'], { cwd: repo, env, encoding: 'utf8' }),
   };
@@ -150,6 +162,21 @@ test('a request waits as long as needed, beside others and over other work', (t)
   assert.ok(saved(s.save('Keep this for next time', 'Avoid Cache.clear() in test/setup.js, because it hides the Error of a stale key')));
 });
 
+test('a message and a write at the same time do not undo each other', async (t) => {
+  const s = setup(t);
+  s.send('Please save lesson zero.');
+  const runs = await Promise.all([...RULES.map((rule) => s.saveLater('Please save lesson zero', rule)), ...[1, 2, 3, 4].map((n) => s.sendLater(`Please save lesson ${n}.`))]);
+  assert.equal(runs.filter((out) => /\[Success\]/.test(out)).length, 1, runs.join('\n'));
+  for (const rule of RULES) assert.match(s.save('Please save lesson zero', rule).stderr, /used already/);
+  for (const n of [1, 2, 3, 4]) assert.doesNotMatch(s.save(`Please save lesson ${n}`, 'x').stderr, /did not say/);
+});
+
+test('the compact profile of Codex remembers the words too', (t) => {
+  const s = setup(t, { HARNESS_CODEX_COMPACT_ROUTER: '1' });
+  assert.match(s.raw('Fix the failing unit test in src/date.js. Keep this for next time.', { turn_id: 'turn-1' }), /compact execution/);
+  assert.ok(saved(s.save('Keep this for next time')));
+});
+
 test('a plan that may only propose gives a proposal, also for an older request', (t) => {
   const s = setup(t);
   s.send('Please save this lesson for later.');
@@ -163,7 +190,7 @@ test('a plan that may only propose gives a proposal, also for an older request',
 test('a request at the end of a long message is found, and no words are stored in clear', (t) => {
   const s = setup(t);
   const { file } = s.send(`${Array.from({ length: 3000 }, (_, i) => `Case ${i} zebra.`).join(' ')} Please save this lesson for future sessions.`);
-  assert.doesNotMatch(fs.readFileSync(path.join(path.dirname(file), 'memory-requests.json'), 'utf8') + fs.readFileSync(file, 'utf8'), /zebra|lesson for future/);
+  assert.doesNotMatch(fs.readFileSync(path.join(path.dirname(file), 'memory-requests.jsonl'), 'utf8') + fs.readFileSync(file, 'utf8'), /zebra|lesson for future/);
   assert.ok(saved(s.save('Please save this lesson for future sessions')));
 });
 

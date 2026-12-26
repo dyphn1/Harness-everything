@@ -223,16 +223,20 @@ function resolveMemoryAuthorization(workspaceRoot, words) {
   try { names = fs.readdirSync(sessionsRoot); } catch (_) { /* no session yet */ }
   const said = names.flatMap(name => {
     const sessionDir = path.join(sessionsRoot, name);
-    const store = readJson(path.join(sessionDir, 'memory-requests.json'));
-    if (store?.schemaVersion !== 1 || !Array.isArray(store.messages)) return [];
-    const hash = wordHash(store.salt, request);
-    return store.messages.filter(message => message.hashes.includes(hash)).map(message => ({ sessionDir, message }));
-  }).sort((a, b) => String(b.message.at).localeCompare(String(a.message.at)));
+    let lines = [];
+    try { lines = fs.readFileSync(path.join(sessionDir, 'memory-requests.jsonl'), 'utf8').split('\n'); } catch (_) { /* nothing said here */ }
+    return lines.flatMap(line => {
+      try {
+        const { id, at, sessionId, salt, hashes } = JSON.parse(line);
+        return /^[\w-]+$/.test(id) && hashes.includes(wordHash(salt, request)) ? [{ sessionDir, sessionId, at, usedFile: path.join(sessionDir, 'memory-requests-used', `${id}.json`) }] : [];
+      } catch (_) { return []; }
+    });
+  }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   if (!said.length) return refuse('authorization: the user did not say these words in a session of this workspace; quote one whole sentence, exactly as written');
-  const found = said.find(({ message }) => !message.usedAt);
+  const found = said.find(({ usedFile }) => !fs.existsSync(usedFile));
   if (!found) return refuse('authorization: this request was used already; one message of the user gives one write');
-  const workflow = readJson(path.join(found.sessionDir, 'workflow-run.json'));
-  if (workflow?.schemaVersion !== 2 || !workflow.workflowId || safeSessionName(workflow.sessionId) !== path.basename(found.sessionDir)) return refuse('authorization: the session of this request has no routing state');
+  // The compact profile of Codex keeps no workflow; the request counts there too.
+  const workflow = readJson(path.join(found.sessionDir, 'workflow-run.json')) || {};
   const reasonCodes = [];
   let effectiveDisposition = currentName('memory', workflow.workflowPlan?.memory?.write) === 'propose' ? 'propose' : 'persist-via-experience-review';
   const disposition = effectiveDisposition;
@@ -240,25 +244,17 @@ function resolveMemoryAuthorization(workspaceRoot, words) {
     effectiveDisposition = 'propose';
     reasonCodes.push('active-team-worker-candidate-only');
   }
-  return { ok: true, sessionDir: found.sessionDir, saidAt: found.message.at, request, sessionId: workflow.sessionId, workflowId: workflow.workflowId,
+  return { ok: true, sessionDir: found.sessionDir, usedFile: found.usedFile, request, sessionId: found.sessionId, workflowId: workflow.workflowId || null,
     runId: workflow.runId || null, writerRole: 'coordinator', disposition, effectiveDisposition, reasonCodes };
 }
 
-function markRequest(auth, change) {
-  const file = path.join(auth.sessionDir, 'memory-requests.json');
-  const store = readJson(file);
-  const message = store?.messages?.find(item => item.at === auth.saidAt && item.hashes.includes(wordHash(store.salt, auth.request)));
-  if (!message) throw new Error('memory authorization changed before commit; refusing write');
-  change(message);
-  atomicWriteJson(file, store);
-}
-
+// Creating the file is the claim: only one process can do it.
 function consumeAuthorization(auth, resultDisposition) {
-  markRequest(auth, message => {
-    if (message.usedAt) throw new Error('memory authorization changed before commit; refusing write');
-    message.usedAt = new Date().toISOString();
-    message.result = resultDisposition;
-  });
+  fs.mkdirSync(path.dirname(auth.usedFile), { recursive: true });
+  try { fs.writeFileSync(auth.usedFile, JSON.stringify({ usedAt: new Date().toISOString(), result: resultDisposition }), { flag: 'wx' }); } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error('memory authorization changed before commit; refusing write');
+  }
 }
 
 function consumeForCommit(workspaceRoot, words, expectedAuth, resultDisposition) {
@@ -271,7 +267,7 @@ function consumeForCommit(workspaceRoot, words, expectedAuth, resultDisposition)
   return current;
 }
 
-function updateAuthorizationResult(auth, resultDisposition) { markRequest(auth, message => { message.result = resultDisposition; }); }
+function updateAuthorizationResult(auth, resultDisposition) { atomicWriteJson(auth.usedFile, { ...readJson(auth.usedFile), result: resultDisposition }); }
 
 function markAuthorizationFailed(auth) { updateAuthorizationResult(auth, 'failed'); }
 
