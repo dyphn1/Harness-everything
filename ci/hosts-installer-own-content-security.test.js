@@ -255,6 +255,11 @@ test('a redirected link, a changed agent and a changed rule file stay', (t) => {
   ok(s.run('uninstall', '--local', '--skills', '-y'));
   assert.equal(fs.realpathSync.native(link), outside);
   assert.match(s.read(`${agent}.replaced`), /mine\n$/);
+  ok(s.run('install', '--claude', '-y'));
+  fs.appendFileSync(path.join(s.repo, agent), 'second\n');
+  ok(s.run('uninstall', '--local', '--skills', '-y'));
+  assert.match(s.read(`${agent}.replaced`), /mine\n$/);
+  assert.match(s.read(`${agent}.replaced-2`), /second\n$/);
   assert.match(s.read(rule), /alwaysApply: false/);
 });
 

@@ -7,6 +7,7 @@ const path = require('path');
 const core = require('./prompt-route-core');
 const { resolveSkillRoot } = require('./lib/skill-root');
 const { isTeamWorkflow } = require('./lib/stored-names');
+const { memoryRequest } = require('./lib/memory-request');
 
 function coreArtifact() {
   const location = resolveSkillRoot(__filename);
@@ -141,6 +142,14 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
     }
     if (pendingGate) context.workflow.pendingGate = pendingGate;
     context.workflow.lastPromptHash = crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24);
+    // A planned or started workflow keeps its plan; what the user says about memory still counts.
+    const asked = memoryRequest(prompt);
+    if (asked === 'ask' && plan?.memory) {
+      context.workflow.workflowPlan.memory = plan.memory;
+      delete context.workflow.memoryAuthorization;
+    } else if (asked === 'refuse') {
+      context.workflow.workflowPlan.memory = { ...context.workflow.workflowPlan.memory, write: 'none' };
+    }
     const memoryCapability = issueMemoryCapability(context.workflow);
     runtime.saveWorkflow(context);
     return { ...context, hooksRoot, retained: true, memoryCapability };
@@ -148,7 +157,7 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   if (replaced) fs.rmSync(require(path.join(hooksRoot, 'lib/workflow-obligations')).obligationPath(context.sessionDir), { force: true });
   const selected = plan.strategySelection === 'selected' && Boolean(plan.strategy);
   // Permission that was given and not used yet goes along to the next stage.
-  const permission = replaced && context.workflow.memoryAuthorization && !context.workflow.memoryAuthorization.usedAt ? context.workflow : null;
+  const permission = replaced && memoryRequest(prompt) !== 'refuse' && context.workflow.memoryAuthorization && !context.workflow.memoryAuthorization.usedAt ? context.workflow : null;
   const now = Date.now();
   context.workflow = {
     schemaVersion: 2,
@@ -213,6 +222,10 @@ function activeExecutionFor(persisted, plan) {
 
 // Printed last so it is the nearest instruction when the turn ends (docs/predictor/observations.md#label-line).
 // `shown` is the gate that the text above already names.
+function printMemoryCapability(token) {
+  if (token) console.log('   - Memory capability (single-use, workflow/session-bound): ' + token);
+}
+
 function printPendingGate(workflow, shown = null) {
   const gate = workflow?.pendingGate || workflow?.workflowPlan?.actionGate;
   if (shown?.required && (gate?.reasonCodes || []).every(code => shown.reasonCodes.includes(code))) return;
@@ -290,6 +303,7 @@ function run(raw) {
       const { stage: card, tier, strategy } = persisted.workflow;
       console.log(`\n=> Same stage${card ? ` (card ${card})` : ''}: ${tier} / ${strategy}, suggested and not started.${persisted.hostNotification ? ' Host notification: routing unchanged.' : ''} Non-trivial work shows ### 🚦 Harness Status at phase boundaries.`);
       printPendingGate(persisted.workflow);
+      printMemoryCapability(persisted.memoryCapability);
       printLabelContract(true);
       if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
       return;
@@ -303,6 +317,7 @@ function run(raw) {
     const activeStages = activeExecution.activeStages || [];
     core.printRetainedWorkflow(plan, persisted.workflow, activeStep, activeStages);
     printPendingGate(persisted.workflow, plan.actionGate);
+    printMemoryCapability(persisted.memoryCapability);
     if (activeExecution.error) {
       console.log('   - [Workflow Reminder] Active-step context unavailable: ' + activeExecution.error);
     }

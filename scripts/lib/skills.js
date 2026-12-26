@@ -577,8 +577,7 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
     const next = renamedAgents[path.basename(filePath, '.md')];
     if (!next || path.dirname(filePath) !== path.resolve(target.path) || !fs.existsSync(path.join(sourceDir, `${next}.md`))) continue;
     if (fs.existsSync(filePath)) {
-      fs.renameSync(filePath, `${filePath}.replaced`);
-      console.log(`  ✅ Replaced agent ${path.basename(filePath)} with ${next}.md (old copy: ${displayPath(filePath)}.replaced)`);
+      console.log(`  ✅ Replaced agent ${path.basename(filePath)} with ${next}.md (old copy: ${displayPath(require('./workspace').setAside(filePath))})`);
     }
     manifest.removeAgentFromManifest(target.manifestPath, filePath);
   }
@@ -717,8 +716,7 @@ function removeAgent(entry) {
     const source = path.join(getSkillSourceDir(path.resolve(__dirname, '..', '..'), 'team-run'), 'agents', path.basename(entry.filePath));
     if (fs.existsSync(source) && fs.readFileSync(source, 'utf8') === fs.readFileSync(entry.filePath, 'utf8')) fs.unlinkSync(entry.filePath);
     else {
-      fs.renameSync(entry.filePath, `${entry.filePath}.replaced`);
-      console.log(`  Kept a changed or older agent under another name: ${displayPath(entry.filePath)}.replaced`);
+      console.log(`  Kept a changed or older agent under another name: ${displayPath(require('./workspace').setAside(entry.filePath))}`);
     }
   }
   if (entry.manifestPath) manifest.removeAgentFromManifest(entry.manifestPath, entry.filePath);

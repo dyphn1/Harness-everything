@@ -149,15 +149,36 @@ test('two actions that need approval are both named, also when no workflow was s
   for (const prompt of ['deploy to production', 'ok']) assert.match(started.send(prompt).out, /irreversible-action, external-side-effect/, prompt);
 });
 
-test('a refusal, a quote and a question give no permission to write memory', (t) => {
-  for (const prompt of ['Do not remember this lesson', "Fix the bug, but don't save it as a rule", '不要記住這個教訓', 'What does "remember this lesson" mean?', 'How do I save a rule?', 'I do not want you to remember this lesson', "The phrase 'remember this lesson' is an example.", 'Should I remember this lesson?', '我不希望你記住這個教訓']) {
-    const s = setup(t);
-    const got = s.send(prompt);
-    assert.equal(got.workflowPlan.memory.write, 'none', prompt);
-  }
-  for (const prompt of ['Remember this lesson', 'Do not push yet; persist this lesson as memory', '記住這個教訓', 'Can you please remember this lesson?', 'Fix the bug and save the lesson as a rule', '修好後把這個教訓記錄成規則', '請幫我記住這個經驗']) {
-    assert.notEqual(setup(t).send(prompt).workflowPlan.memory.write, 'none', prompt);
-  }
+test('only a request gives permission to write memory', () => {
+  const { memoryRequest } = require('../skills/workflow/harness-everything/scripts/lib/memory-request');
+  const cases = {
+    ask: ['Remember this lesson', 'Please remember these lessons.', 'Can you please remember this lesson?', 'I would like you to remember this lesson.', 'I need you to remember this rule.',
+      'Please make sure you remember this lesson.', 'Fix the bug and save the lesson as a rule', 'Do not push yet; persist this lesson as memory', 'run experience-review', "Don't push. Remember this lesson.",
+      '記住這個教訓', '請務必記住這次的教訓', '我希望你記住這個經驗', '請把這次的經驗記下來', '修好後把這個教訓記錄成規則', '請幫我記住這個經驗', '可以幫我把這個規則存下來嗎？', '先不要推送。記住這個教訓'],
+    refuse: ['Do not remember this lesson', "Fix the bug, but don't save it as a rule", 'I do not want you to remember this lesson', 'Actually, do not remember this lesson.', 'No need to record this lesson',
+      '不要記住這個教訓', '我不希望你記住這個教訓', '這個經驗不用記錄，不要保存這個規則'],
+    none: ['What does "remember this lesson" mean?', 'How do I save a rule?', "The phrase 'remember this lesson' is an example.", 'Should I remember this lesson?', 'Do you remember this rule?', 'Fix the failing test', 'ok',
+      '記住這個教訓是什麼意思？', '我之前有請你記住這個規則嗎？', '「記住這個教訓」只是例句', '怎麼保存規則？'],
+  };
+  for (const [want, prompts] of Object.entries(cases)) for (const prompt of prompts) assert.equal(memoryRequest(prompt) || 'none', want, prompt);
+});
+
+test('a refusal takes the permission back, and a started workflow accepts a new request', (t) => {
+  const s = setup(t);
+  assert.ok(s.send('Remember this lesson').memoryAuthorization);
+  assert.equal(s.send('Actually, do not remember this lesson.').memoryAuthorization, undefined);
+
+  const started = setup(t);
+  const first = started.send(SMALL);
+  assert.equal(started.control('plan', '--requirements-json', JSON.stringify([
+    { id: 'req-1', stepType: 'behavior-change', summary: 'fix', acceptance: 'test passes' },
+    { id: 'req-verify', stepType: 'verification', summary: 'run', acceptance: 'exit 0' },
+  ]), '--strategy', first.strategy, '--evidence', 'fits').status, 0);
+  assert.equal(started.control('start').status, 0);
+  const asked = started.send('Remember this lesson');
+  assert.equal(asked.workflowId, first.workflowId);
+  assert.match(asked.out, /Memory capability \(single-use/);
+  assert.equal(asked.workflowPlan.memory.write, 'persist-via-experience-review');
 });
 
 test('permission to write memory that was not used goes along to the next stage', (t) => {

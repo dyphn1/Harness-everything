@@ -298,17 +298,6 @@ function detectProhibitions(prompt) {
   return [...(fableDirective.prohibited ? ['team'] : []), ...rules.filter(([, regex]) => regex.test(prompt)).map(([name]) => name)];
 }
 
-function detectMemoryPersistenceRequest(prompt) {
-  // Quoted words, a refusal and a question about the words are no permission.
-  const text = String(prompt || '').replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|`[^`\n]*`/g, ' ')
-    .replace(/\b(?:do not|don['’]t|never|without|not to|no need to)\s+(?:\w+\s+){0,2}?(?:persist|sav|record|remember|run|us|invok|execut)\w*[^.;!?\n]*/gi, ' ')
-    .replace(/(?:不要|不用|不需要|不必|無需|無須|別|勿)[^，。；！？\n]{0,4}(?:記住|保存|持久化|記錄|執行|使用)[^，。；！？\n]*/gu, ' ');
-  // Permission is an instruction: a clause that begins with the verb. A sentence about remembering is none.
-  const verb = /^(?:(?:please|also|then|now|and|finally|afterwards|help me|(?:can|could|would|will) you(?: please)?|let['’]?s|i want you to|i['’]?d like you to|make sure to|you (?:should|must|can)|to)\s+)*(?:(?:run|use|invoke|execute)\s+(?:the\s+)?experience-review\b|experience-review\b|(?:persist|save|record|remember)\b.{0,40}\b(?:lesson|memory|rule|insight)\b)/i;
-  const verbZh = /^(?:請|麻煩|幫我|幫忙|也|並|再|然後|順便|最後|接著|你|可以|要|把.{0,12}|將.{0,12}|\s)*(?:(?:執行|使用).{0,8}自我進化|(?:記住|保存|持久化|記錄).{0,20}(?:教訓|記憶|規則|經驗)|(?:記住|保存|持久化|記錄)(?:成|為|起來|下來))/u;
-  return text.split(/[.;:!?\n，。；：！？、,]|\b(?:and|then)\b|(?:並且|而且|然後|之後|以後|後)/i).some(clause => verb.test(clause.trim()) || (verbZh.test(clause.trim()) && /教訓|記憶|規則|經驗|自我進化/u.test(clause)));
-}
-
 function detectActionGateReasons(prompt) {
   const reasons = [];
   const irreversible = [
@@ -406,7 +395,7 @@ function run(userPrompt, context, options = {}) {
   console.log(`[Tier Routing Pre-check]`);
 
   const promptLower = userPrompt.toLowerCase();
-  const memoryPersistenceRequested = detectMemoryPersistenceRequest(userPrompt);
+  const memoryPersistenceRequested = require('./lib/memory-request').memoryRequest(userPrompt) === 'ask';
   const loadedConfig = loadRoutingConfig();
   const routingConfig = loadedConfig.config;
   const TIER3_KEYWORDS = routingConfig.tiers.tier3 || [];

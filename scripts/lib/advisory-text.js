@@ -2,7 +2,7 @@
 // lifecycle-hook enforcement. Single source of truth for advisory blocks.
 const fs = require('fs');
 const path = require('path');
-const { displayPath } = require('./workspace');
+const { displayPath, setAside } = require('./workspace');
 const { isShippedGuidance } = require('./shipped');
 
 const MARKER = "Harness OS Guidance (Advisory)";
@@ -111,10 +111,7 @@ function removeAdvisoryText(targetFile) {
 function writeOwnFile(targetFile, content, label) {
   assertHarnessOwnedOrAbsent(targetFile, label);
   if (fs.existsSync(targetFile) && fs.readFileSync(targetFile, 'utf8') !== content) {
-    let aside = `${targetFile}.replaced`;
-    for (let n = 2; fs.existsSync(aside); n++) aside = `${targetFile}.replaced-${n}`;
-    fs.renameSync(targetFile, aside);
-    console.log(`  Kept the previous ${label}: ${displayPath(aside)}`);
+    console.log(`  Kept the previous ${label}: ${displayPath(setAside(targetFile))}`);
   }
   fs.writeFileSync(targetFile, content, 'utf8');
 }
