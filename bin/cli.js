@@ -17,6 +17,7 @@ if (!command || command === '--help' || command === '-h') {
 }
 
 if (command === '--version' || command === '-v' || command === 'version') {
+  if (args.slice(1).some(arg => arg === '--help' || arg === '-h')) console.log('Usage: harness version   (also --version, -v)\nPrints the version of the installed package.\n');
   showVersion();
   process.exit(0);
 }

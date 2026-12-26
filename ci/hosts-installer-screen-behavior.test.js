@@ -114,12 +114,14 @@ test('uninstall keeps the lessons and settings of the project in .harness', t =>
   fs.mkdirSync(path.dirname(lesson), { recursive: true });
   fs.writeFileSync(lesson, '{"id":"mine"}');
   fs.writeFileSync(path.join(repo, '.harness', 'verify.json'), '{}');
-  fs.mkdirSync(path.join(repo, '.harness', 'skills', 'old'), { recursive: true });
+  // A skill copy of an early version: our author and the name of a shipped skill.
+  fs.mkdirSync(path.join(repo, '.harness', 'skills', 'tdd'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.harness', 'skills', 'tdd', 'SKILL.md'), '---\nname: tdd\ndescription: x\nmetadata:\n  author: Miya Daniel\n---\n');
   assert.equal(run(['install', '--claude']).status, 0);
   assert.equal(run(['uninstall', '--local', '--skills']).status, 0);
   assert.equal(fs.readFileSync(lesson, 'utf8'), '{"id":"mine"}');
   assert.ok(fs.existsSync(path.join(repo, '.harness', 'verify.json')));
-  assert.ok(!fs.existsSync(path.join(repo, '.harness', 'skills')), 'the folder of old versions goes');
+  assert.ok(!fs.existsSync(path.join(repo, '.harness', 'skills')), 'the skill copies of old versions go');
 });
 
 test('a global install writes only for the chosen host', t => {

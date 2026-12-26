@@ -16,14 +16,16 @@ function isHarnessHook(hook) {
   }
   if (Array.isArray(hook.hooks)) {
     return hook.hooks.some(h => {
-      return h && typeof h.command === 'string' && (
-        h.command.includes('harness-everything') ||
-        h.command.includes('harness-skills') ||
-        h.command.includes('harness-state')
-      );
+      return isHarnessCommand(h);
     });
   }
   return false;
+}
+
+// Old installs wrote no id. Their command runs a script of the package; a name alone proves nothing.
+function isHarnessCommand(h) {
+  return Boolean(h && typeof h.command === 'string'
+    && /harness-(?:everything|skills)[^"'\n]*[\\/]hooks[\\/][^"'\n]*\.(?:js|sh)\b/i.test(h.command));
 }
 
 function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMap()) {
@@ -63,11 +65,13 @@ function removeHarnessHooks(claudeSettingsFile) {
     let modified = false;
     for (const [hookType, hookList] of Object.entries(config.hooks)) {
       if (!Array.isArray(hookList)) continue;
-      const originalLength = hookList.length;
-      config.hooks[hookType] = hookList.filter(hook => !isHarnessHook(hook));
-      if (config.hooks[hookType].length !== originalLength) {
+      config.hooks[hookType] = hookList.flatMap(hook => {
+        if (!isHarnessHook(hook)) return [hook];
         modified = true;
-      }
+        // A group without our id can hold hooks of the user beside ours.
+        const own = String(hook.id || '').startsWith('harness:') ? [] : hook.hooks.filter(h => !isHarnessCommand(h));
+        return own.length ? [{ ...hook, hooks: own }] : [];
+      });
       if (config.hooks[hookType].length === 0) {
         delete config.hooks[hookType];
       }

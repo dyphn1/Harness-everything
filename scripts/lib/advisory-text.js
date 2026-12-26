@@ -68,23 +68,32 @@ function injectAdvisoryText(targetFile, header, label) {
   }
 }
 
+// The guidance ends with its line on edits in every version; what follows belongs to the user.
+const LAST_LINE = /^- \*\*(?:Editing \/ commits|Prefer editing)\*\*:.*$/im;
+
 function removeAdvisoryText(targetFile) {
   if (!fs.existsSync(targetFile)) return;
   try {
     const content = fs.readFileSync(targetFile, 'utf8');
     const markerIndex = content.indexOf(MARKER);
     if (markerIndex === -1) return;
-    let cleanContent = content;
+    const last = LAST_LINE.exec(content.slice(markerIndex));
+    if (!last) {
+      console.warn(`  ⚠️ The end of the Harness guidance was not found in ${displayPath(targetFile)}; nothing was changed. Please remove that section by hand.`);
+      return;
+    }
     const hashMarkerIndex = content.lastIndexOf('#', markerIndex);
-    if (hashMarkerIndex !== -1) cleanContent = content.substring(0, hashMarkerIndex).trim() + '\n';
-    else cleanContent = content.substring(0, markerIndex).trim() + '\n';
+    // The installer put one line break before the guidance and one after it.
+    const before = content.slice(0, hashMarkerIndex === -1 ? markerIndex : hashMarkerIndex).replace(/\n$/, '');
+    const after = content.slice(markerIndex + last.index + last[0].length).replace(/^\r?\n/, '');
+    const cleanContent = before + (after && before && !before.endsWith('\n') ? '\n' : '') + after;
 
     const lines = cleanContent.trim().split('\n').map(l => l.trim()).filter(Boolean);
     if (lines.length === 0 || (lines.length === 1 && ['# Cursor Project Rules', '# AGENTS.md', '# Copilot Instructions', '# .hermes.md'].includes(lines[0]))) {
       fs.unlinkSync(targetFile);
       console.log(`  ✅ Removed empty advisory file: ${displayPath(targetFile)}`);
     } else {
-      fs.writeFileSync(targetFile, cleanContent.trim() + '\n', 'utf8');
+      fs.writeFileSync(targetFile, cleanContent, 'utf8');
       console.log(`  ✅ Removed Harness guidance from: ${displayPath(targetFile)}`);
     }
   } catch (e) {

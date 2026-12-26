@@ -848,7 +848,7 @@ function main(argv = process.argv.slice(2)) {
     process.stdout.write(JSON.stringify(result, null, 2) + '\n');
     // stdout stays JSON for scripts; the line for people goes to stderr.
     if (args.action === 'install') console.error('Codex hooks installed. Next: open Codex, run /hooks and trust them. If the Harness plugin in Codex has hooks too, trust only one of the two copies, or each hook runs twice.');
-    else if (args.action === 'uninstall') console.error('Codex hooks removed. Your other hooks in hooks.json are unchanged.');
+    else if (args.action === 'uninstall') console.error(result.status === 'not-installed' ? 'Codex hooks were not installed; nothing was changed.' : 'Codex hooks removed. Your other hooks in hooks.json are unchanged.');
     else if (!result.installed) console.error('Codex hooks are not installed. To add them: harness codex-hooks install');
     else console.error(result.healthy ? 'Codex hooks are installed. Codex must trust them: check with /hooks.' : 'Codex hooks are installed but damaged. To repair them: harness codex-hooks install');
     if (args.action === 'status' && result.installed && !result.healthy) return 1;

@@ -32,6 +32,8 @@ function issueMemoryCapability(workflow) {
     if (workflow) delete workflow.memoryAuthorization;
     return null;
   }
+  // The token was shown once. A new one at each later prompt, which is not shown, would only break it.
+  if (workflow.memoryAuthorization && !workflow.memoryAuthorization.usedAt) return null;
   const token = crypto.randomBytes(24).toString('base64url');
   workflow.memoryAuthorization = {
     schemaVersion: 1,
@@ -80,7 +82,8 @@ function currentStage(payload) {
     const board = require(path.join(coreArtifact().root, 'v2', 'lib', 'board'));
     const dir = board.findBoard(payload.cwd);
     const id = dir && board.resolveItem(dir, payload.cwd);
-    return id ? { id, title: String(board.loadCard(dir, id).title || '') } : null;
+    const { status } = id ? board.deriveStatus(dir, id, payload.cwd) : {};
+    return id && !['done', 'confirmed'].includes(status) ? { id, title: String(board.loadCard(dir, id).title || '') } : null;
   } catch { return null; }
 }
 
@@ -99,8 +102,7 @@ function isUntouched(context, hooksRoot) {
 
 // One decision per stage: a new card, or without cards a request that the router can place by itself.
 function isNewStage(workflow, stage, plan) {
-  const before = workflow.stage || null;
-  if (stage || before) return (stage?.id || null) !== before;
+  if (stage) return stage.id !== workflow.stage;
   return plan?.strategySelection === 'selected' && plan.strategy !== workflow.strategy;
 }
 
@@ -111,6 +113,8 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   const context = runtime.loadWorkflow(payload);
   const hasRetainedWorkflow = Boolean(context.workflow && runtime.OPEN_STATES.has(context.workflow.state));
   const activePlan = hasRetainedWorkflow ? context.workflow.workflowPlan : plan;
+  // An action that needs approval stays visible, whatever stage it was asked in.
+  const pendingGate = [plan?.actionGate, context.workflow?.pendingGate, hasRetainedWorkflow && activePlan?.actionGate].find(gate => gate?.required) || null;
   if (needsStepTypeRegistry(activePlan)) {
     try { require(path.join(hooksRoot, 'lib/workflow-obligations')).loadStepTypeRegistry(); }
     catch (error) {
@@ -133,6 +137,7 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
       context.workflow.pendingPlan = plan;
       context.workflow.planningWarning = 'stronger-route-suggested';
     }
+    if (pendingGate) context.workflow.pendingGate = pendingGate;
     context.workflow.lastPromptHash = crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24);
     const memoryCapability = issueMemoryCapability(context.workflow);
     runtime.saveWorkflow(context);
@@ -148,6 +153,7 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
     createdAtMs: now,
     sessionId: context.sessionId,
     ...(stage ? { stage: stage.id } : {}),
+    ...(replaced && pendingGate ? { pendingGate } : {}),
     promptHash: crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24),
     tier: plan.tier,
     strategy: plan.strategy,
@@ -198,6 +204,11 @@ function activeExecutionFor(persisted, plan) {
 }
 
 // Printed last so it is the nearest instruction when the turn ends (docs/predictor/observations.md#label-line).
+function printPendingGate(workflow) {
+  const gate = workflow?.pendingGate || workflow?.workflowPlan?.actionGate;
+  if (gate?.required) console.log(`=> ACTION GATE REQUIRED: ${(gate.reasonCodes || []).join(', ')}; disposition=${gate.disposition}. An action asked for in this session needs approval first.`);
+}
+
 function printLabelContract(short = false) {
   // The full rules came with the decision of this stage; repeating them at every prompt cost more than it helped.
   if (short) {
@@ -229,6 +240,12 @@ function run(raw) {
   const stage = hostNotification ? null : currentStage(payload);
   const routed = stage && !promptArg ? JSON.stringify({ ...payload, prompt: `${stage.title}\n${prompt}` }) : raw;
   const result = hostNotification ? null : core.route(promptArg, routed || null);
+  // A card title sets the weight. Permission to write memory comes only from the request itself.
+  const memory = result?.contract?.workflowPlan?.memory;
+  if (routed !== raw && memory && memory.write !== 'none') {
+    const asked = core.route('', raw)?.contract?.workflowPlan?.memory;
+    if (asked) result.contract.workflowPlan.memory = asked;
+  }
   let plan = result?.contract?.workflowPlan || null;
   let persisted = null;
   let failure = null;
@@ -260,6 +277,7 @@ function run(raw) {
     if (!persisted.registryError && isUntouched(persisted, persisted.hooksRoot)) {
       const { stage: card, tier, strategy } = persisted.workflow;
       console.log(`\n=> Same stage${card ? ` (card ${card})` : ''}: ${tier} / ${strategy}, suggested and not started.${persisted.hostNotification ? ' Host notification: routing unchanged.' : ''} Non-trivial work shows ### 🚦 Harness Status at phase boundaries.`);
+      printPendingGate(persisted.workflow);
       printLabelContract(true);
       if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
       return;
@@ -272,6 +290,7 @@ function run(raw) {
     const activeStep = activeExecution.activeStep || null;
     const activeStages = activeExecution.activeStages || [];
     core.printRetainedWorkflow(plan, persisted.workflow, activeStep, activeStages);
+    if (persisted.workflow.pendingGate && !plan.actionGate?.required) printPendingGate(persisted.workflow);
     if (activeExecution.error) {
       console.log('   - [Workflow Reminder] Active-step context unavailable: ' + activeExecution.error);
     }
@@ -329,6 +348,7 @@ function run(raw) {
   } else {
     console.log('   - Runtime state was not persisted; reminders may be less precise, but execution remains available.');
   }
+  if (!plan.actionGate?.required) printPendingGate(persisted?.workflow);
   printLabelContract();
   if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
   if (result && result.status !== 0) console.error('[Workflow Reminder] router returned status ' + result.status + '; contract observation is degraded, not blocking.');

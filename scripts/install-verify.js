@@ -11,10 +11,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { getWorkspaceRoot, displayPath } = require('./lib/workspace');
+const { getWorkspaceRoot, getUserPromptsDir, displayPath } = require('./lib/workspace');
 const manifest = require('./lib/manifest');
 const skillTools = require('./lib/skills');
 const { hasHarnessMarker } = require('./lib/advisory-text');
+const { isHarnessHook } = require('./lib/claude-hooks');
 
 const sourceRoot = path.resolve(__dirname, '..');
 const packageVersion = require(path.join(sourceRoot, 'package.json')).version;
@@ -103,7 +104,7 @@ function verifyManifest(manifestPath, expectedSkillRoot) {
 function configuredFiles(root) {
   const has = (file, test) => { try { return test(fs.readFileSync(path.join(root, file), 'utf8')); } catch { return false; } };
   return ['.claude/settings.json', 'AGENTS.md', '.cursorrules', '.github/copilot-instructions.md', '.continue/rules/harness.md', '.hermes.md']
-    .filter(file => has(file, file.endsWith('.json') ? text => text.includes(manifest.PACKAGE_NAME) : hasHarnessMarker));
+    .filter(file => has(file, file.endsWith('.json') ? text => Object.values(JSON.parse(text).hooks || {}).flat().some(isHarnessHook) : hasHarnessMarker));
 }
 
 function parseArgs() {
@@ -111,6 +112,11 @@ function parseArgs() {
   const unknown = args.find((arg, i) => !['--global', '--root', '--manifest'].includes(arg) && !['--root', '--manifest'].includes(args[i - 1]));
   if (unknown) {
     console.error(`Verification failed: unknown option ${unknown}; see harness verify-install --help`);
+    process.exit(1);
+  }
+  const bare = ['--root', '--manifest'].find(name => args.includes(name) && (!args[args.indexOf(name) + 1] || args[args.indexOf(name) + 1].startsWith('--')));
+  if (bare) {
+    console.error(`Verification failed: ${bare} needs a path; see harness verify-install --help`);
     process.exit(1);
   }
   const value = (name) => {
@@ -155,6 +161,13 @@ function main() {
   }
   // An install with --no-skills has no manifest: its hooks and rules are what can be seen.
   const configured = checked || options.manifestPath ? [] : configuredFiles(options.global ? userHome : options.root);
+  if (options.global && !checked) {
+    // Codex and Copilot get their global rules through the prompts folder of VS Code.
+    for (const name of ['harness.agent.md', 'harness.instructions.md']) {
+      const file = path.join(getUserPromptsDir(), name);
+      if (fs.existsSync(file) && hasHarnessMarker(fs.readFileSync(file, 'utf8'))) configured.push(displayPath(file));
+    }
+  }
   if (configured.length) {
     console.log(`Hooks or rules: ${configured.join(', ')}. No skills are installed.`);
     console.log('INSTALL VERIFICATION PASSED.');

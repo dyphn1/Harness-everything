@@ -395,8 +395,8 @@ function withoutNegated(text, keywords) {
   const any = keywords.map(keyword => keyword.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length).join('|');
   if (!any) return text;
   return text
-    .replace(new RegExp(`\\b(?:do not|don['’]t|no|without|never|not)\\s+(?!only\\b|just\\b)(?:(?:start|starting|add|adding|do|doing|build|building|begin|make|any|a|an|the|yet|more|full|large|big)\\s+){0,3}(?:${any})\\b`, 'g'), ' ')
-    .replace(new RegExp(`(?:不要|不用|不需要|不必|無需|無須|暫不|別|勿|不(?![只但僅單光]))(?:再|先|急著|開始|開|做|加|進行|任何|大|是|\\s){0,3}(?:${any})`, 'gu'), ' ');
+    .replace(new RegExp(`\\b(?:do not|don['’]t|no|without|never|not)\\s+(?!only\\b|just\\b)(?:(?:start|starting|add|adding|do|doing|build|building|begin|make|making|implement|implementing|create|creating|develop|developing|introduce|introducing|perform|run|attempt|any|a|an|the|yet|more|full|complete|entire|whole|major|large|big|deep)\\s+){0,3}(?:${any})\\b`, 'g'), ' ')
+    .replace(new RegExp(`(?:不要|不用|不需要|不必|無需|無須|暫不|別|勿|不(?![只但僅單光]))(?:再|先|急著|開始|開|做|加|進行|執行|實作|開發|建立|任何|全面|完整|整個|大規模|大幅|深度|大|是|去|\\s){0,4}(?:${any})`, 'gu'), ' ');
 }
 
 function run(userPrompt, context, options = {}) {

@@ -52,8 +52,8 @@ test('codex-hooks keeps JSON on stdout and explains it on stderr', (t) => {
 
 test('a large activity that is not wanted does not make the work large', (t) => {
   const tier = (prompt) => /RECOMMENDED TIER: (Tier \d|Unclassified)/.exec(run(t, 'skills/workflow/harness-everything/scripts/tier-classify.js', [prompt]).stdout)[1];
-  for (const prompt of ['先不開新功能，先整理文件', '不要重構，只修這個 bug', 'Do not start a new feature yet']) assert.notEqual(tier(prompt), 'Tier 3', prompt);
-  for (const prompt of ['開發新功能：匯出 CSV', '不只重構，還要新功能', 'Not only refactor, also rename', 'Do not break the tests while you refactor the parser', 'refactor the module, no new feature']) assert.equal(tier(prompt), 'Tier 3', prompt);
+  for (const prompt of ['先不開新功能，先整理文件', '不要重構，只修這個 bug', 'Do not start a new feature yet', 'Do not implement a new feature', '不要進行全面重構']) assert.notEqual(tier(prompt), 'Tier 3', prompt);
+  for (const prompt of ['開發新功能：匯出 CSV', '不要重構，請重寫解析器', '不只重構，還要新功能', 'Not only refactor, also rename', 'Do not break the tests while you refactor the parser', 'refactor the module, no new feature']) assert.equal(tier(prompt), 'Tier 3', prompt);
 });
 
 test('the second prompt of a stage gets a short text that still asks for the label', (t) => {

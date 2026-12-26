@@ -516,10 +516,13 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     }
 
     // Early versions kept a manifest and skill copies in .harness/. Today the project's own lessons and
-    // verify.json live there, so only the old parts go.
+    // verify.json live there, so only a manifest of ours goes; old skill copies are in the list of skills below.
     const legacyHarnessDir = path.join(workspaceRoot, '.harness');
-    for (const old of ['skills', 'manifest.json']) fs.rmSync(path.join(legacyHarnessDir, old), { recursive: true, force: true });
-    cleanEmptyDirs(legacyHarnessDir, [workspaceRoot, userHome]);
+    const legacyManifest = path.join(legacyHarnessDir, 'manifest.json');
+    if (fs.lstatSync(legacyHarnessDir, { throwIfNoEntry: false })?.isDirectory()) {
+      if (fs.existsSync(legacyManifest) && fs.readFileSync(legacyManifest, 'utf8').includes('"harness-everything"')) fs.rmSync(legacyManifest);
+      cleanEmptyDirs(legacyHarnessDir, [workspaceRoot, userHome]);
+    }
 
     // Remove Harness's local-only ignore section (.git/info/exclude) and any
     // legacy banner block older installers appended to the working-tree

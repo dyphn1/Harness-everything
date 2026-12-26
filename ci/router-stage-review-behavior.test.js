@@ -37,6 +37,8 @@ function setup(t) {
       const [file] = files();
       return { ...JSON.parse(fs.readFileSync(path.join(dir, 'state', file), 'utf8')), out: run.stdout };
     },
+    add: (id, title) => fs.writeFileSync(path.join(board, 'items', `${id}.json`), JSON.stringify({ id, title, owner: 'test', worktree: '.', write_set: ['src/'], check: 'x' })),
+    close: (id) => { fs.mkdirSync(path.join(board, 'witness'), { recursive: true }); return spawnSync(process.execPath, [path.join(ROOT, 'v2/bin/harness.js'), 'board', 'confirm', id, '--what', 'done', '--evidence', 'done', '--by', 'test'], { cwd: repo, env, encoding: 'utf8' }); },
     control: (...args) => spawnSync(process.execPath, [CONTROL, ...args, '--session-id', 'stage'], { cwd: repo, env, encoding: 'utf8' }),
   };
 }
@@ -85,4 +87,47 @@ test('a workflow with a recorded plan is kept when the card changes', (t) => {
   assert.equal(plan.status, 0, plan.stdout + plan.stderr);
   s.card('design', BIG);
   assert.equal(s.send('continue').workflowId, first.workflowId);
+});
+
+test('an action that needs approval stays visible, in the same stage and in the next one', (t) => {
+  const s = setup(t);
+  const first = s.send('delete production database and refactor the whole repository');
+  assert.equal(first.workflowPlan.actionGate.required, true);
+  const next = s.send(SMALL);
+  assert.notEqual(next.workflowId, first.workflowId);
+  assert.match(next.out, /ACTION GATE REQUIRED/);
+  assert.match(s.send('ok').out, /ACTION GATE REQUIRED/);
+
+  const other = setup(t);
+  assert.doesNotMatch(other.send(SMALL).out, /ACTION GATE REQUIRED/);
+  assert.match(other.send('delete production database').out, /ACTION GATE REQUIRED/);
+  assert.match(other.send('ok').out, /ACTION GATE REQUIRED/);
+});
+
+test('a card title gives no permission to write memory, and a token stays valid', (t) => {
+  const s = setup(t);
+  s.card('lesson', 'Persist this lesson as memory');
+  const first = s.send('ok');
+  assert.equal(first.workflowPlan.memory.write, 'none');
+  assert.doesNotMatch(first.out, /Memory capability/);
+
+  const asked = setup(t);
+  asked.card('fix', SMALL);
+  const token = asked.send('Persist this lesson as memory after the fix');
+  assert.match(token.out, /Memory capability/);
+  assert.equal(asked.send('ok').memoryAuthorization.capabilityHash, token.memoryAuthorization.capabilityHash);
+});
+
+test('a second open card is no new stage, and a closed card is no stage', (t) => {
+  const s = setup(t);
+  s.card('design', BIG);
+  const first = s.send('start');
+  s.add('date-fix', SMALL);
+  assert.equal(s.send('ok').workflowId, first.workflowId);
+  s.card('design', BIG);
+  const closed = s.close('design');
+  assert.equal(closed.status, 0, closed.stdout + closed.stderr);
+  const next = s.send(SMALL);
+  assert.equal(next.tier, 'tier2');
+  assert.equal(next.stage, undefined);
 });

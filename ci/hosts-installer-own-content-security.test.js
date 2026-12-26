@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+'use strict';
+// Install and uninstall change only what Harness wrote. Each case is content of a user that was lost before.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { test } = require('node:test');
+
+const CLI = path.resolve(__dirname, '..', 'bin', 'cli.js');
+const AUTHOR = '---\nname: mine\ndescription: x\nmetadata:\n  author: Miya Daniel\n---\n';
+
+function setup(t) {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-own-')));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  const repo = path.join(dir, 'repo');
+  fs.mkdirSync(repo);
+  assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo }).status, 0);
+  const env = { ...process.env, HOME: dir, USERPROFILE: dir, APPDATA: path.join(dir, 'appdata'), HARNESS_STATE_HOME: path.join(dir, 'state'), HARNESS_WORKSPACE_ROOT: repo };
+  for (const key of ['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'CLAUDE_PLUGIN_ROOT']) delete env[key];
+  return {
+    dir,
+    repo,
+    put: (file, text) => { const full = path.join(repo, file); fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, text); },
+    read: (file) => fs.readFileSync(path.join(repo, file), 'utf8'),
+    has: (file) => fs.existsSync(path.join(repo, file)),
+    run: (...args) => spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+  };
+}
+const ok = (r) => assert.equal(r.status, 0, r.stdout + r.stderr);
+
+test('text before and after the guidance stays byte for byte', (t) => {
+  for (const [host, file] of [['--codex', 'AGENTS.md'], ['--cursor', '.cursorrules']]) {
+    for (const [before, after] of [['own\r\n', 'later\r\n'], ['own\n\n', '- own bullet\n'], ['own', '# Own title\ntext']]) {
+      const s = setup(t);
+      s.put(file, before);
+      ok(s.run('install', host, '--no-skills', '-y'));
+      assert.match(s.read(file), /Harness OS Guidance/);
+      fs.appendFileSync(path.join(s.repo, file), after);
+      ok(s.run('uninstall', '--local'));
+      const text = s.read(file);
+      assert.ok(text.startsWith(before) && text.endsWith(after), JSON.stringify(text));
+      assert.ok(text.length <= before.length + after.length + 1, JSON.stringify(text));
+    }
+  }
+});
+
+test('guidance with an unknown end is left alone and named', (t) => {
+  const s = setup(t);
+  const text = 'own\n# Harness OS Guidance (Advisory)\nsomething else\nmine\n';
+  s.put('AGENTS.md', text);
+  const r = s.run('uninstall', '--local');
+  ok(r);
+  assert.equal(s.read('AGENTS.md'), text);
+  assert.match(r.stdout + r.stderr, /by hand/);
+});
+
+test('own files in .harness/ stay, also behind a link', (t) => {
+  const s = setup(t);
+  s.put('.harness/skills/me/SKILL.md', 'mine');
+  s.put('.harness/manifest.json', '{"package":"other"}');
+  ok(s.run('uninstall', '--local', '--skills', '-y'));
+  assert.ok(s.has('.harness/skills/me/SKILL.md') && s.has('.harness/manifest.json'));
+
+  const linked = setup(t);
+  const outside = path.join(linked.dir, 'outside');
+  fs.mkdirSync(path.join(outside, 'skills', 'tdd'), { recursive: true });
+  fs.writeFileSync(path.join(outside, 'skills', 'tdd', 'SKILL.md'), AUTHOR);
+  fs.symlinkSync(outside, path.join(linked.repo, '.harness'), process.platform === 'win32' ? 'junction' : 'dir');
+  ok(linked.run('uninstall', '--local', '--skills', '-y'));
+  assert.ok(fs.existsSync(path.join(outside, 'skills', 'tdd', 'SKILL.md')));
+});
+
+test('own hooks stay, also beside an old hook of ours without an id', (t) => {
+  const s = setup(t);
+  const own = { type: 'command', command: 'echo harness-state-own' };
+  s.put('.claude/settings.json', JSON.stringify({ hooks: {
+    Stop: [{ hooks: [own] }],
+    PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node "/x/harness-everything/hooks/scripts/old.js"' }, own] }],
+  } }));
+  ok(s.run('uninstall', '--local'));
+  assert.deepEqual(JSON.parse(s.read('.claude/settings.json')).hooks, { Stop: [{ hooks: [own] }], PreToolUse: [{ matcher: 'Bash', hooks: [own] }] });
+});
+
+test('other skills of the same author stay', (t) => {
+  const s = setup(t);
+  s.put('.agents/skills/my-own/SKILL.md', AUTHOR);
+  s.put('.agents/skills/tdd/SKILL.md', AUTHOR);
+  ok(s.run('uninstall', '--local', '--skills', '-y'));
+  assert.ok(s.has('.agents/skills/my-own/SKILL.md'));
+  assert.ok(!s.has('.agents/skills/tdd/SKILL.md'), 'an old copy of a shipped skill still goes');
+});
+
+test('install keeps an own skill with the name of ours', (t) => {
+  const s = setup(t);
+  s.put('.claude/skills/tdd/SKILL.md', 'my own tdd');
+  const r = s.run('install', '--claude', '-y');
+  ok(r);
+  assert.equal(s.read('.claude/skills/tdd/SKILL.md'), 'my own tdd');
+  assert.match(r.stdout + r.stderr, /Kept your own skill/);
+  assert.ok(s.has('.claude/skills/code-review/SKILL.md'));
+});
+
+test('verify-install looks at the hooks and not at the text of the file', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  ok(s.run('verify-install'));
+  s.put('.claude/settings.json', '{"hooks":{},"note":"harness-everything"}');
+  assert.equal(s.run('verify-install').status, 1);
+  for (const option of ['--root', '--manifest']) assert.match(s.run('verify-install', option).stderr, /needs a path/);
+});
