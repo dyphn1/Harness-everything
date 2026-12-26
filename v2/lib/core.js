@@ -72,6 +72,16 @@ function handle(event) {
       : [];
     return { context: [summary(fp, exps, { accept, found }), ...checks, render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
   }
+  // A subagent starts without the conversation: it gets the place, its boundary and the areas of others.
+  if (hook === 'subagent-start') {
+    const others = boardDir ? board.openCards(boardDir).filter(other => other.id !== item).slice(0, 5) : [];
+    return { stopReason: null, context: [
+      summary(fp, exps, { accept, found: card ? null : affected(cwd, fp) }),
+      card && `The work here is card ${item}: ${card.title}\nChange only: ${card.write_set.join(', ')}\nDone when: ${card.accept || card.check}`,
+      others.length && `Other open cards own these files; leave them alone unless your task names them: ${others.map(other => `${other.id} (${other.write_set.join(', ')})`).join('; ')}`,
+      'You do not see the conversation. If your task leaves open what to change or how to check it, say so in your report, and list every file you changed.',
+    ].filter(Boolean).join('\n') };
+  }
   if (hook === 'pre-action') {
     const sensed = readSensed();
     const seen = sensed?.family === family ? sensed.seen : [];
@@ -80,13 +90,15 @@ function handle(event) {
     const attemptedPath = event.path && repoRel(cwd, event.path);
     const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
     const outOfSet = card ? [...new Set([...(attemptedOut ? [attemptedPath] : []), ...board.writeSetDiff(cwd, card)])] : [];
+    // Each subagent has its own context, so what the main session was told does not count for it.
+    const told = text => text && `${event.agent || ''}:${text}`;
     const hint = outOfSet.length
       ? `Harness board: edit is outside item ${item}'s write_set (${outOfSet.join(', ')}).`
       : null;
     const found = changed && !card ? affected(cwd, fp) : null;
-    const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === hint ? null : hint].filter(Boolean).join('\n') || null;
+    const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === told(hint) ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
-    saveSensed(hint, seen);
+    saveSensed(told(hint), seen);
     return { context, stopReason: null, lessons: entries.length };
   }
   if (hook === 'prompt') {

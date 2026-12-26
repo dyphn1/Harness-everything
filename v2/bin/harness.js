@@ -310,6 +310,7 @@ function cmdBoard() {
       process.stderr.write(`Harness: cannot read card JSON (${error.message})\n`);
       process.exit(1);
     }
+    if (card && typeof card === 'object' && card.id === undefined) card = { id, ...card };
     if (!card || typeof card !== 'object' || Array.isArray(card) || card.id !== id) {
       process.stderr.write(`Harness: card id must match ${id}\n`);
       process.exit(1);
@@ -317,6 +318,7 @@ function cmdBoard() {
     try {
       board.addCard(boardDir, card);
       process.stdout.write(`added ${id}\n`);
+      for (const { id: other, paths } of board.overlaps(boardDir, card)) process.stderr.write(`Harness: ${id} and ${other} may change the same files (${paths.join(', ')}). Split the paths, or let one wait for the other with depends_on.\n`);
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);
       process.exit(1);

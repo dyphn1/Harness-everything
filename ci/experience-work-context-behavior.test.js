@@ -266,3 +266,46 @@ test('doctor finds repository lessons from a subdirectory', t => {
   const r = spawnSync(process.execPath, [CLI, 'doctor'], { cwd: sub, env: f.env, encoding: 'utf8' });
   assert.match(r.stdout, /WARN experiences-not-delivered/);
 });
+
+for (const [name, start, deliver] of [['Claude Code', 'subagent-context.js', CLAUDE], ['Codex', 'codex-subagent-start.js', CODEX]]) {
+  test(`${name}: a new subagent learns its place, its boundary and the files of others`, t => {
+    const f = fixture(t);
+    const card = (id, dir, worktree) => ({ id, title: `Work on ${id}`, owner: 'test', worktree, write_set: [dir], check: 'seen' });
+    assert.equal(f.cli(['board', 'init']).status, 0);
+    for (const c of [card('web', 'packages/web/', '.'), card('api', 'packages/api/', '.worktrees/api')]) {
+      const file = path.join(f.base, 'card.json');
+      fs.writeFileSync(file, JSON.stringify(c));
+      assert.equal(f.cli(['board', 'add', c.id, '--json', file]).status, 0);
+    }
+    const text = f.run(path.join(ROOT, 'hooks/scripts', start), { hook_event_name: 'SubagentStart', agent_id: 'a1', agent_type: 'worker' });
+    assert.match(text, /repo repo/);
+    assert.match(text, /card web: Work on web\nChange only: packages\/web\//);
+    assert.match(text, /api \(packages\/api\/\)/);
+    assert.match(text, /do not see the conversation/);
+    if (name !== 'Claude Code') return;
+    // The main session was told about the boundary already; the subagent has to hear it too.
+    const edit = extra => f.run(deliver, { hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(f.repo, 'packages/api/b.js'), old_string: 'a', new_string: 'b' }, ...extra });
+    assert.match(edit(), /outside item web/);
+    assert.match(edit({ agent_id: 'a1' }), /outside item web/);
+    assert.doesNotMatch(edit({ agent_id: 'a1' }), /outside item web/);
+  });
+}
+
+test('a card needs no second id, warns about shared files and shows the words of the owner', t => {
+  const f = fixture(t);
+  assert.equal(f.cli(['board', 'init']).status, 0);
+  const add = (id, fields) => {
+    const file = path.join(f.base, 'card.json');
+    fs.writeFileSync(file, JSON.stringify({ title: id, owner: 'test', check: 'seen', ...fields }));
+    return f.cli(['board', 'add', id, '--json', file]);
+  };
+  const first = add('web', { write_set: ['packages/web/'], words: ['先分配好界線 "再開始"'] });
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stderr, '');
+  assert.match(f.cli(['board', 'view', 'web']).stdout, /Owner: "先分配好界線 "再開始""/);
+  const both = add('both', { write_set: ['packages/web/a.js', 'docs/'] });
+  assert.equal(both.status, 0);
+  assert.match(both.stderr, /both and web may change the same files \(packages\/web\/a\.js\)/);
+  assert.equal(add('later', { write_set: ['packages/web/'], depends_on: ['web', 'both'] }).stderr, '');
+  assert.equal(add('webapp', { write_set: ['packages/webapp/'] }).stderr, '', 'a longer name is another folder');
+});

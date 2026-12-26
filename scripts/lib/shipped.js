@@ -10,7 +10,7 @@ const HOOK_SCRIPTS = new Set([
   'context-read-remind', 'contract-test', 'depth-guard', 'dispatch-remind', 'dispatch-reminder', 'experience-deliver',
   'file-overwrite-remind', 'ledger-lesson', 'observation-hook', 'observation-record', 'rule-of-3', 'rule-of-3-tracker',
   'secret-mask', 'session-state-save', 'skill-telemetry-record', 'stage-contract-check', 'state-persist', 'stop-gate',
-  'subagent-scope-check', 'subagent-scope-guard', 'telemetry-adapter', 'verification-remind', 'workflow-gate', 'workflow-mutation-denied',
+  'subagent-context', 'subagent-scope-check', 'subagent-scope-guard', 'telemetry-adapter', 'verification-remind', 'workflow-gate', 'workflow-mutation-denied',
   'workflow-mutation-observer', 'workflow-remind', 'workflow-stop-gate',
 ]);
 const CORE_SCRIPTS = new Set(['bootstrap', 'kernel-router', 'prompt-route', 'session-bootstrap', 'tier-router']);

@@ -79,6 +79,7 @@ function validateCard(card) {
   if (card.skill !== undefined && (!card.skill || typeof card.skill !== 'object' || typeof card.skill.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:_.-]{0,79}$/.test(card.skill.id) || !text(card.skill.first) || card.skill.first.length > 160)) errors.push('skill needs an id and a first action of 1–160 characters');
   if (card.slots !== undefined && (!Array.isArray(card.slots) || card.slots.some((s) => !s || typeof s.name !== 'string' || !['L1', 'L2', 'L3'].includes(s.level) || typeof s.value !== 'string' || s.value.length > 300))) errors.push('slots require name, valid level, and value up to 300 characters');
   if (card.notes !== undefined && (!Array.isArray(card.notes) || card.notes.some((n) => typeof n !== 'string' || n.length > 200))) errors.push('notes must be strings up to 200 characters');
+  if (card.words !== undefined && (!Array.isArray(card.words) || card.words.some((w) => typeof w !== 'string' || !w.trim() || w.length > 500))) errors.push('words must be strings of 1–500 characters: what the owner said, unchanged');
   if (Array.isArray(card.write_set) && typeof card.accept === 'string') {
     const tokens = card.accept.match(/(?:[A-Za-z]:)?[A-Za-z0-9_./\\*+-]+/g) || [];
     const normalize = (p) => path.posix.normalize(p.replace(/\\/g, '/').replace(/^\.\//, '')).replace(/\/$/, '');
@@ -126,6 +127,17 @@ function listCards(boardDir) {
   const dir = path.join(boardDir, 'items');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+}
+
+const openCards = (boardDir) => listCards(boardDir).filter((card) => !lastPassed(boardDir, card.id));
+
+// Open cards that may change the same files at the same time: neither waits for the other.
+function overlaps(boardDir, card) {
+  const area = (p) => path.posix.normalize(p).replace(/\/$/, '');
+  const inside = (a, b) => a === b || b === '.' || a.startsWith(`${b}/`);
+  return openCards(boardDir).filter((other) => other.id !== card.id && !(other.depends_on || []).includes(card.id) && !(card.depends_on || []).includes(other.id))
+    .map((other) => ({ id: other.id, paths: card.write_set.filter((p) => other.write_set.some((q) => inside(area(p), area(q)) || inside(area(q), area(p)))) }))
+    .filter(({ paths }) => paths.length);
 }
 
 // Cards to work on here: open or failing, not waiting, not taken by another worktree.
@@ -276,7 +288,7 @@ function view(boardDir, id, { cwd = process.cwd(), env = process.env, host } = {
   const status = deriveStatus(boardDir, id, cwd, hash).status;
   const overview = (fs.existsSync(path.join(boardDir, 'overview.md')) ? fs.readFileSync(path.join(boardDir, 'overview.md'), 'utf8') : '').split(/\r?\n/).filter((line) => line.trim()).slice(0, 5);
   const slots = (card.slots || []).map((s) => ({ ...s }));
-  const notes = [...(card.notes || [])];
+  const notes = [...(card.words || []).map((words) => `Owner: "${words}"`), ...(card.notes || [])];
   const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd, hash).status}] ${c.owner}: ${c.title}`);
   const closing = card.check !== undefined
     ? `Done when the check above is confirmed. Then run: harness board confirm ${id} --what "<what>" --evidence "<where>" --by "<who>"`
@@ -307,4 +319,4 @@ function show(boardDir, { cwd = process.cwd() } = {}) {
   return `${overview}${overview ? '\n\n' : ''}| id | status | owner | capability | skill | depends_on | exitCode |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
 }
 
-module.exports = { boardHome, findBoard, resolveItem, atCardRoot, init, validateCard, addCard, loadCard, listCards, deriveStatus, confirm, countCompleted, readyCards, nextStep, recordShown, writeSetDiff, view, show };
+module.exports = { boardHome, findBoard, resolveItem, atCardRoot, init, validateCard, addCard, loadCard, listCards, openCards, overlaps, deriveStatus, confirm, countCompleted, readyCards, nextStep, recordShown, writeSetDiff, view, show };
