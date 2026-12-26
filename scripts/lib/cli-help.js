@@ -74,7 +74,8 @@ Options:
 Options:
   --repo <owner/name>  Another repository
   --except <check>     Do not wait for a check that a person has to pass; can be repeated. With
-                       the same name in two workflows: "<workflow> / <check>"
+                       the same name in two workflows: "<workflow> / <check>". A name
+                       that fits more than one check is refused
   --minutes <n>        Give up after this time (90)
   --interval <n>       Seconds between two looks (60)`],
     ['dispatch', '--runner <codex|opencode|agy> ...', 'Hand a task to Codex, OpenCode or Antigravity and collect the report', `Needed:

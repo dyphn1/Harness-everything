@@ -50,9 +50,10 @@ function look({ pr, repo, except = [] }, run = gh) {
   const slug = repo || new URL(view.url).pathname.split('/').slice(1, 3).join('/');
   const head = view.headRefOid;
   const all = newest((view.statusCheckRollup || []).map(normal));
-  const twice = except.find(name => new Set(all.filter(c => c.name === name).map(c => c.workflow)).size > 1);
-  if (twice) return { state: 'stop', detail: `"${twice}" is a check in more than one workflow; name it as "<workflow> / ${twice}"` };
-  const checks = all.filter(c => !except.includes(c.name) && !except.includes(`${c.workflow} / ${c.name}`));
+  const named = (c, name) => c.name === name || `${c.workflow} / ${c.name}` === name;
+  const unclear = except.find(name => all.filter(c => named(c, name)).length > 1);
+  if (unclear) return { state: 'stop', detail: `"${unclear}" names more than one check, so a failure could be hidden; use "<workflow> / <check>", or wait without --except` };
+  const checks = all.filter(c => !except.some(name => named(c, name)));
   if (!checks.length && !view.statusCheckRollup?.length) return { state: 'waiting', head, detail: 'no checks yet' };
   const pending = checks.filter(c => c.result === 'PENDING');
   let bad = checks.filter(c => c.result !== 'PENDING' && !PASSED.has(c.result));

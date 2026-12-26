@@ -49,7 +49,8 @@ test('a check that a person has to pass can be left out, and the result says so'
   const other = { ...human, workflowName: 'Other' };
   const unclear = await go(github({ checks: [human, other] }), { except: ['doc-governance'] });
   assert.equal(unclear.code, 2);
-  assert.match(unclear.text, /more than one workflow/);
+  assert.match(unclear.text, /more than one check/);
+  for (const name of ['doc-governance', 'CI / doc-governance']) assert.equal((await go(github({ checks: [ok, human, check('doc-governance', '', 9)] }), { except: [name] })).code, 2, 'two jobs of one workflow');
   assert.equal((await go(github({ checks: [human, other] }), { except: ['CI / doc-governance'] })).code, 1);
 });
 

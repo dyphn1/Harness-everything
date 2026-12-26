@@ -232,7 +232,7 @@ function resolveMemoryAuthorization(workspaceRoot, words) {
       } catch (_) { return []; }
     });
   }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  if (!said.length) return refuse('authorization: the user did not say these words in a session of this workspace; quote one whole sentence, exactly as written');
+  if (!said.length) return refuse('authorization: the user did not say these words in a session of this workspace; quote one whole sentence exactly as written, or the whole message');
   const found = said.find(({ usedFile }) => !fs.existsSync(usedFile));
   if (!found) return refuse('authorization: this request was used already; one message of the user gives one write');
   // The compact profile of Codex keeps no workflow; the request counts there too.

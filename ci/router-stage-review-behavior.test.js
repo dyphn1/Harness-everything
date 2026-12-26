@@ -177,6 +177,7 @@ test('a sentence with a file name, a number or a missing space can be quoted', (
     ['Fix it, then save the lesson about v1.28.0: keep it short', 'then save the lesson about v1.28.0'],
     ['修好登入,然後記住 src/date.js:12 的教訓。謝謝', '然後記住 src/date.js:12 的教訓'],
     ['Done!Remember this lesson', 'Remember this lesson'],
+    ['Please remember to run checkout.test.js.Next, fix the build.', 'Please remember to run checkout.test.js.Next, fix the build.'],
     ['He said "save this lesson." Then he left', 'save this lesson'],
   ]) {
     const s = setup(t);
