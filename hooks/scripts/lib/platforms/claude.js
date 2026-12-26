@@ -145,7 +145,7 @@ module.exports = {
     }
 
     fs.writeFileSync(claudeSettingsFile, JSON.stringify(claudeConfig, null, 2), 'utf8');
-    console.log(`  ✅ Configured Claude Code hooks safely in ${isGlobal ? '~' : ''}/.claude/settings.json`);
+    console.log(`  ✅ Claude Code hooks: ${isGlobal ? '~/' : ''}.claude/settings.json`);
     cleanupLegacySkillsDir(path.join(claudeDir, 'harness-everything', 'skills'));
   },
   uninstall({ removeLocal, removeGlobal, workspaceRoot, userHome, claudeHooks, cleanEmptyDirs }) {

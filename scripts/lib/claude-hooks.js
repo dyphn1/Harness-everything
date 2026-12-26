@@ -1,6 +1,7 @@
 // Merge/remove Harness's hook entries in a Claude Code settings.json without
 // disturbing anything else a user (or another tool) put there.
 const fs = require('fs');
+const { displayPath } = require('./workspace');
 const { loadRenameMap, renamedHookId } = require('./rename-map');
 
 // Every hook this package ships is namespaced "harness:<phase>:<name>" (see
@@ -78,15 +79,15 @@ function removeHarnessHooks(claudeSettingsFile) {
     if (modified) {
       if (Object.keys(config).length === 0) {
         fs.unlinkSync(claudeSettingsFile);
-        console.log(`  ✅ Cleaned up and removed empty Claude settings file: ${claudeSettingsFile}`);
+        console.log(`  ✅ Cleaned up and removed empty Claude settings file: ${displayPath(claudeSettingsFile)}`);
       } else {
         fs.writeFileSync(claudeSettingsFile, JSON.stringify(config, null, 2), 'utf8');
-        console.log(`  ✅ Safely removed Harness hooks from Claude settings: ${claudeSettingsFile}`);
+        console.log(`  ✅ Safely removed Harness hooks from Claude settings: ${displayPath(claudeSettingsFile)}`);
       }
       return true;
     }
   } catch (e) {
-    console.warn(`  ⚠️ Error cleaning Claude settings file ${claudeSettingsFile}: ${e.message}`);
+    console.warn(`  ⚠️ Error cleaning Claude settings file ${displayPath(claudeSettingsFile)}: ${e.message}`);
   }
   return false;
 }

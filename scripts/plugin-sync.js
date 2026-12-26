@@ -804,7 +804,7 @@ function parseArgs(argv) {
 }
 
 function help() {
-  return `Usage: node scripts/plugin-sync.js [options]
+  return `Usage: harness plugin-sync [options]
 
 Synchronize the native Harness Everything plugin on installed host CLIs.
 Existing installations take the explicit update/upgrade path; absent

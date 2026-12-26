@@ -1,0 +1,112 @@
+'use strict';
+// The help of the public command. One entry holds the line in `harness --help` and the text of `harness <command> --help`.
+
+const INSTALL_OPTIONS = `Options:
+  --claude, --cursor, --copilot, --codex, --continue, --hermes
+                  The hosts to set up. Without one, Harness looks at the project
+  --all           Every host above
+  -g, --global    Install in your home folder instead of this project
+  -y, --yes       Ask nothing
+  --no-skills     Set up the hosts without copying skills
+  --symlink       Link every host to one copy of the skills; stop when a link fails
+  --copy          Give every host its own copy
+                  Without the two: link, and copy when a link is not possible`;
+
+const GROUPS = [
+  ['Set up', [
+    ['install', '[options]', 'Install hooks, rules and skills in this project', `Without options in a terminal, a menu asks for the hosts, skills and place.\n\n${INSTALL_OPTIONS}`],
+    ['add', '[skills...]', 'Install single skills (also: skill, skills)', `Options:
+  -g, --global    Install in your home folder
+  --symlink, --copy
+                  As for harness install`],
+    ['verify-install', '[options]', 'Check that the installed files are complete and current', `Options:
+  --global           Check your home folder instead of this project
+  --root <folder>    Check another project
+  --manifest <file>  Check one manifest`],
+    ['uninstall', '[options]', 'Remove what Harness installed; your own content stays', `Without options in a terminal, a menu asks what to remove.
+
+Options:
+  --local         Hooks and rules of this project
+  --skills        Skills
+  -g, --global    What is in your home folder
+  -y, --yes       Ask nothing: this project and its skills; your home folder only with --global`],
+    ['plugin-sync', '[options]', 'Install or update the plugin on Claude Code, Codex, Antigravity', null],
+    ['codex-hooks', '<install|status|uninstall>', 'Hooks in the Codex user settings, when the plugin hooks do not run', `Trust the hooks in Codex with /hooks afterwards. Trust one set only: these or the ones of
+the plugin. With both, every hook runs twice.
+
+Options:
+  --codex-home <path>          Another Codex folder
+  --allow-unreleased-source    Install from a checkout that is not a release
+  --remove-legacy-tier-router  install only: remove the router entry of old versions`],
+    ['doctor', '', 'Find old names, missing hook files and version gaps', 'Reports only, and names the command that fixes each finding.'],
+  ]],
+  ['Daily work', [
+    ['sense', '[--json]', 'Show the environment and the lessons that apply here', ''],
+    ['next', '"<request>"', 'Show how Harness would route a request', 'For hosts without hooks. With hooks, the agent receives this by itself.'],
+    ['verify', '[-- <command>]', 'Run the checks of this project, or record one command', `  harness verify                Run lint and test of the nearest package.json
+  harness verify -- <command>   Run one command and record its result
+  harness verify --item <id>    Run the accept command of a card and record it`],
+    ['board', '<command>', 'Work board of this repository', `Kept in ~/.harness, not in the repository.
+
+  init [--overview "<text>"] [--force]
+  add <id> --json <file|->      Fields: id, title, owner, write_set, and accept or check
+  show [--json]                 All cards
+  view <id>                     One card
+  next [--json]                 The next step
+  done <id>                     Exit 0 when the card is done
+  confirm <id> --what "<text>" --evidence "<text>" --by "<name>"
+  count [--json]                Completed cards of each month`],
+    ['exp', '<command>', 'Stored lessons', `  list [--drafts] [--all]
+  approve <id> [--machine|--repo] [--witness "<text>"] [--text "<text>"]
+  reject <id>
+  stale <id> [--reason "<text>"]`],
+  ]],
+  ['Git and several agents', [
+    ['worktree', '<branch>', 'Create a linked worktree and set it up', `Starts from the default branch of origin. Runs the package script worktree:setup, or the
+locked install.
+
+Options:
+  --from <ref>     Start from another commit
+  --path <folder>  Another place than .worktrees/<branch>`],
+    ['push', '', 'Run the gate, push this branch and compare the commit', 'The gate is the package script push:gate; without that script, it says so and pushes.\nNever forces, never pushes the default branch.'],
+    ['pr-wait', '<number>', 'Wait for the checks of a pull request', `Starts jobs again that never got a runner. Stops at a real failure or a conflict.
+
+Options:
+  --repo <owner/name>  Another repository
+  --minutes <n>        Give up after this time (90)
+  --interval <n>       Seconds between two looks (60)`],
+    ['ps', '<text>', 'Find processes without showing their command line', 'Prints number, age and program name only, because command lines can hold keys.'],
+  ]],
+  ['Harness itself', [
+    ['self-regression', '', 'Run the tests of Harness (also: test)', 'Takes several minutes.'],
+    ['version', '', 'Show the version', ''],
+  ]],
+];
+
+const ALIASES = { skill: 'add', skills: 'add', test: 'self-regression' };
+const COMMANDS = new Map(GROUPS.flatMap(([, commands]) => commands.map(entry => [entry[0], entry])));
+
+function overview() {
+  const groups = GROUPS.map(([title, commands]) =>
+    `${title}:\n${commands.map(([name, , summary]) => `  ${name.padEnd(17)}${summary}`).join('\n')}`);
+  return `Harness Everything: behaviour and orchestration for AI coding agents
+
+Usage: harness <command> [options]
+       npx harness-everything <command> [options]
+       npx.cmd harness-everything <command> [options]    (Windows PowerShell)
+
+${groups.join('\n\n')}
+
+Options: --help, -h    Show this help, or explain one command: harness <command> --help
+         --version, -v    Show the version`;
+}
+
+function commandHelp(command) {
+  const [name, args, summary, details] = COMMANDS.get(ALIASES[command] || command);
+  if (details === null) return null; // The script explains itself.
+  return [`Usage: harness ${[name, args].filter(Boolean).join(' ')}`, '', `${summary}.`, ...(details ? ['', details] : [])].join('\n');
+}
+
+const knows = command => COMMANDS.has(ALIASES[command] || command);
+
+module.exports = { overview, commandHelp, knows };

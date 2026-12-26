@@ -2,6 +2,7 @@
 // lifecycle-hook enforcement. Single source of truth for advisory blocks.
 const fs = require('fs');
 const path = require('path');
+const { displayPath } = require('./workspace');
 
 const MARKER = "Harness OS Guidance (Advisory)";
 
@@ -11,7 +12,7 @@ const advisoryInstructions = [
   ``,
   `## 🚦 ENTRY TRIAGE & SEMANTIC CONTRACT`,
   `For software/project work, load the \`harness-everything\` skill and establish routing context before broad mutation:`,
-  `1. MUST route before broad mutation; run \`npx github:dyphn1/Harness-everything next "<Brief summary of user's prompt>"\` when terminal execution is available and no equivalent routing state was injected.`,
+  `1. MUST route before broad mutation; run \`npx harness-everything next "<Brief summary of user's prompt>"\` when terminal execution is available and no equivalent routing state was injected.`,
   `2. MUST decompose Tier 2/3 work into ordered requirement steps with required/optional knowledge bindings. Load only active-step bindings; required bindings and applicable skill core contracts MUST resolve before the step passes.`,
   `3. Selected-topology required obligations are MUSTs. Implementation tactics MAY adapt; numeric iteration/revision/replan/worker values MAY guide planning but never hard-block.`,
   `4. MUST verify before claiming completion. Tier-3/team broad mutation MUST resolve isolation: linked worktree or explicit degraded fallback.`,
@@ -81,10 +82,10 @@ function removeAdvisoryText(targetFile) {
     const lines = cleanContent.trim().split('\n').map(l => l.trim()).filter(Boolean);
     if (lines.length === 0 || (lines.length === 1 && ['# Cursor Project Rules', '# AGENTS.md', '# Copilot Instructions', '# .hermes.md'].includes(lines[0]))) {
       fs.unlinkSync(targetFile);
-      console.log(`  ✅ Removed empty advisory file: ${targetFile}`);
+      console.log(`  ✅ Removed empty advisory file: ${displayPath(targetFile)}`);
     } else {
       fs.writeFileSync(targetFile, cleanContent.trim() + '\n', 'utf8');
-      console.log(`  ✅ Removed Harness guidance from: ${targetFile}`);
+      console.log(`  ✅ Removed Harness guidance from: ${displayPath(targetFile)}`);
     }
   } catch (e) {
     console.warn(`  ⚠️ Error removing advisory text from ${targetFile}: ${e.message}`);
@@ -114,7 +115,7 @@ function removeContinueRule(targetFile) {
     const content = fs.readFileSync(targetFile, 'utf8');
     if (hasHarnessMarker(content)) {
       fs.unlinkSync(targetFile);
-      console.log(`  ✅ Removed Harness rule file: ${targetFile}`);
+      console.log(`  ✅ Removed Harness rule file: ${displayPath(targetFile)}`);
     }
   } catch (e) {
     console.warn(`  ⚠️ Error removing ${targetFile}: ${e.message}`);
@@ -146,7 +147,7 @@ function buildCodexGlobalContent() {
     `This instruction surface cannot be assumed to provide hard lifecycle blocking.`,
     ``,
     `- MUST establish relevant environment/host facts before relying on environment-sensitive behavior.`,
-    `- For software/project work, MUST establish routing before broad mutation; use \`npx github:dyphn1/Harness-everything next "<summary>"\` when terminal execution is available and routing state was not already injected.`,
+    `- For software/project work, MUST establish routing before broad mutation; use \`npx harness-everything next "<summary>"\` when terminal execution is available and routing state was not already injected.`,
     `- For non-trivial work, MUST render one Markdown \`### 🚦 Harness Status\` with bullet-aligned bold \`Current\`, \`Read / Evidence\`, \`Next\`, and optional \`Risk / Blocked\`; repeat it at major phase/direction boundaries and before final completion.`,
     `- MUST declare required/optional skills and references on ordered steps; load only active bindings and follow applicable skill core contracts before the step passes.`,
     `- Selected-topology required obligations are MUSTs; implementation tactics MAY adapt and numeric planning values MAY guide but never hard-block.`,

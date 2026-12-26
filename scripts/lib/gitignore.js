@@ -147,7 +147,7 @@ function ensureWorkspaceGitignorePatterns(wsRoot, patterns) {
     if (missing.length === 0 && sameSet) return;
 
     writeExcludeSection(gitDir, wanted);
-    console.log(`  ✅ Recorded local-only ignore rules in .git/info/exclude: ${wanted.join(', ')}`);
+    console.log(`  ✅ Kept out of git on this machine: ${wanted.length} entries in .git/info/exclude`);
   } catch (err) {
     console.warn(`  ⚠️ Failed to update .git/info/exclude: ${err.message}`);
   }
@@ -188,7 +188,6 @@ function cleanEmptyDirs(dir, stopDirs) {
     const files = fs.readdirSync(dir);
     if (files.length === 0) {
       fs.rmdirSync(dir);
-      console.log(`  ✅ Cleaned up empty directory: ${dir}`);
       cleanEmptyDirs(path.dirname(dir), stopDirs);
     }
   } catch (e) {
