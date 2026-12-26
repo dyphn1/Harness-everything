@@ -55,6 +55,7 @@ function events(input) {
   const toolInput = input.tool_input || {};
   const base = { host: 'codex', session: input.session_id, agent: input.agent_id, source: input.source, model: input.model, cwd: input.cwd, stopActive: input.stop_hook_active === true };
   if (name === 'SessionStart') return [{ ...base, hook: 'session-start' }];
+  if (name === 'SubagentStart') return [{ ...base, hook: 'subagent-start' }];
   if (name === 'UserPromptSubmit') return [{ ...base, hook: 'prompt', command: input.prompt }];
   if (name === 'Stop') return [{ ...base, hook: 'stop' }];
   if (!['PreToolUse', 'PostToolUse', 'PostToolUseFailure'].includes(name)) return [];

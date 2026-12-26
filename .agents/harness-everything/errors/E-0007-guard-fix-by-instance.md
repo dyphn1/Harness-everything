@@ -196,6 +196,23 @@ episodes:
         change: "`124475de`: 2az accepts either full spelling of the same registry file (native or fixture), still requiring a full path"
         review: "hosted CI on `124475de`: self-regression green on ubuntu, macOS and Windows; Codex review of all of B3 on `b9415232` found no major issue"
         result: "Episode closed. One more consumer-inventory gap per round until the inventory covered every loader and every OS leg."
+  - episode: 764-text-in-shell-commands
+    feature: "#763 secret mask and #764 rules for secrets that leave the machine"
+    date: 2026-12-26
+    closed: true
+    rounds:
+      - round: 0
+        change: "c02011bc and three repairs (e21e2cc7, b70fd3c8, 4ec56ebe)"
+        review: "four independent reviews of the secret mask"
+        result: "Each review found further formats and nesting that the mask missed."
+      - round: 1
+        change: "b28662b5, e1f9b364, c6a9231c, f605df16: read quoted text of a command as text"
+        review: "reviews of the gate, one by Sol and the first rounds of Neon"
+        result: "Two wider readings let a real command hide in text that the shell runs."
+      - round: 2
+        change: "cc78f5e6, dbb6f491, 78c779b8: one exact form of quoted text counts as text, everything else asks"
+        review: "30 million random texts, run in bash 3.2 and zsh; the same test finds the holes of the earlier version"
+        result: "Closed. What still asks without need is #765."
 ---
 
 ## Cue
@@ -232,3 +249,7 @@ Episode 552 adds: when the decision is a lexicon — prefixes, verbs, quote glyp
 - #553 (2026-11-27, E1 retirement): the advisor's round-5 plan missed the H1 qualification and preparation replays, surfaced at G1; advisor answer 6 and packet T1e (`0 DONE`). Packet D1's write-set missed the lifecycle doc tied to `ci/mechanism-2ax-doc-lifecycle.test.js`. Re-violation of the retirement-inventory lesson from episode 394-retirement-inventory.
 - #332 / #558 / PR #559 (2026-11-28): three consecutive #332 review rounds found unlisted negations, a verb that was both a stripped prefix and the only verb, then missing CJK quote glyphs; commits `3b8b3710`, `000dbb16`, `0e488da1`. Remaining classes tracked in #558.
 - #567 / PR #569 (2026-11-30): pipeline commit `35903ee5` omitted consumer suites from its packet inventory, breaking `ci/mechanism-system-one-colab.test.js` and the unlayered contract in `ci/mechanism-system-one-curves.test.js`; fixed in `41cab101` and `2a4a9eed`.
+
+## Episode 2026-12-26 (PR #763, PR #764)
+
+The gate had to tell text from commands. Six commits followed one example after another. The loop ended when the question changed from "which spelling is missing" to "which single form can be proven to be text", and when a random test compared the decision with real shells. Check first that such a test finds a known hole: it did not at the first three attempts.

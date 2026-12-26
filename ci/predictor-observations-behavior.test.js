@@ -663,7 +663,7 @@ test('deferred routing instructs an actionable turn to report a null workflow', 
   assert.strictEqual(result.status, 0, result.stderr);
   assert.match(result.stdout, /=> WORKFLOW STRATEGY: deferred/);
   const contract = result.stdout.slice(result.stdout.indexOf('=> TURN LABEL LINE'));
-  assert.match(contract, /Use JSON null for workflow when the strategy is deferred/);
+  assert.match(contract, /Use JSON null for workflow unless you started one/);
 
   const [, example] = contract.match(/<!-- harness-label (.*) -->/);
   const nullWorkflow = LABEL.replace('"solo-iterate"', JSON.stringify(JSON.parse(example).workflow));
@@ -732,7 +732,7 @@ test('Codex router hook returns its contract as JSON additionalContext', () => {
     const out = JSON.parse(r.stdout);
     assert.strictEqual(out.hookSpecificOutput.hookEventName, 'UserPromptSubmit', script);
     assert(out.hookSpecificOutput.additionalContext.includes('TURN LABEL LINE'), script);
-    assert.match(out.hookSpecificOutput.additionalContext, /Use JSON null for workflow when the strategy is deferred/, script);
+    assert.match(out.hookSpecificOutput.additionalContext, /Use JSON null for workflow unless you started one/, script);
   }
 });
 

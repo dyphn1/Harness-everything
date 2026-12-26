@@ -41,7 +41,7 @@ Use:
 ```bash
 node harness-everything/scripts/prompt-route.js "<prompt>"
 # or
-npx github:dyphn1/Harness-everything next "<prompt>"
+npx harness-everything next "<prompt>"
 ```
 
 On a host where `UserPromptSubmit` is wired, reuse that hook output instead of running it twice.
@@ -171,6 +171,17 @@ The [workflow runtime contract](workflow-runtime.md) defines the executable boun
 - `workflow-remind.js` observes shell/direct mutation, team correlation, and major-workflow Git isolation and emits reminders.
 - `workflow-stop-gate.js` reports unresolved stage/verification evidence. The opt-in Codex compact profile can request one host continuation when its correlated objective verification is missing; full workflows retain reminder-only behavior.
 - `workflow-control.js` starts/replans the run, resolves active step/stage bindings, records a scoped stage escape, or reports `blocked`.
+
+**The router decides once per large stage.** The parts of a big feature do not weigh the same, so one decision for the whole session is wrong.
+
+| Situation | What happens |
+| --- | --- |
+| The current card on the work board changes | New decision, from the title of the card and the request |
+| Another message inside the same card | The decision stays |
+| No cards, and the request is clear enough to select a workflow other than the current one | New decision |
+| No cards, and a short reply such as "ok" | The decision stays |
+| A plan was recorded or the workflow was started | It is always kept, and its steps stay valid |
+| No workflow could be suggested yet | Each message is looked at again, until one can be placed |
 
 Follow-up prompts retain useful evidence, but unresolved cognitive workflow state does not lock mutation or completion.
 

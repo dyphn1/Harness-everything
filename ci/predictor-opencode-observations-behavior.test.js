@@ -291,7 +291,7 @@ test('inject: the documented OpenCode hooks deliver the kernel router output and
     assert.equal(prompt.prompt.text, 'git status', 'injection leaves the persisted user prompt unchanged');
     const injected = context.system.map(part => part.text || '').join('\n');
     assert.match(injected, /=> WORKFLOW STRATEGY: deferred/);
-    assert.match(injected, /Use JSON null for workflow when the strategy is deferred/);
+    assert.match(injected, /Use JSON null for workflow unless you started one/);
 
     const expectedRun = spawnSync(process.execPath, [path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js')], {
       cwd: f.workspace,
@@ -1936,7 +1936,8 @@ test('D1 disposal: a running router publishes no context and is reaped before di
     .map(key => [key, process.env[key]]));
   fs.writeFileSync(preload, [
     "const fs = require('node:fs');",
-    "fs.writeFileSync(process.env.D1_ROUTER_READY, String(process.pid));",
+    // The router starts a child that loads this file too; only the first process, the router, counts.
+    "try { fs.writeFileSync(process.env.D1_ROUTER_READY, String(process.pid), { flag: 'wx' }); } catch {}",
     "const write = process.stdout.write.bind(process.stdout);",
     "process.stdout.write = (chunk, ...args) => { fs.appendFileSync(process.env.D1_ROUTER_OUTPUT, String(chunk)); return write(chunk, ...args); };",
     "process.on('SIGTERM', () => setTimeout(() => { try { fs.writeFileSync(process.env.D1_ROUTER_CLOSED, 'closed'); } finally { process.exit(0); } }, 80));",

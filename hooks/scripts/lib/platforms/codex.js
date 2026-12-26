@@ -68,8 +68,7 @@ module.exports = {
     const promptsDir = getUserPromptsDir();
     if (!fs.existsSync(promptsDir)) fs.mkdirSync(promptsDir, { recursive: true });
     const vscodeAgentFile = path.join(promptsDir, 'harness.agent.md');
-    advisory.assertHarnessOwnedOrAbsent(vscodeAgentFile, 'global Codex agent');
-    fs.writeFileSync(vscodeAgentFile, advisory.buildCodexGlobalContent(), 'utf8');
+    advisory.writeOwnFile(vscodeAgentFile, advisory.buildCodexGlobalContent(), 'global Codex agent');
     console.log(`  ✅ Installed global Codex agent to VS Code: ${vscodeAgentFile}`);
   },
   uninstall({ removeLocal, removeGlobal, workspaceRoot, userHome, getUserPromptsDir, cleanEmptyDirs }) {
@@ -78,10 +77,7 @@ module.exports = {
     if (removeGlobal) {
       const promptsDir = getUserPromptsDir();
       const vscodeAgentFile = path.join(promptsDir, 'harness.agent.md');
-      if (fs.existsSync(vscodeAgentFile) && advisory.hasHarnessMarker(fs.readFileSync(vscodeAgentFile, 'utf8'))) {
-        fs.unlinkSync(vscodeAgentFile);
-        console.log(`  ✅ Removed global Codex agent: ${vscodeAgentFile}`);
-      }
+      advisory.removeOwnFile(vscodeAgentFile, advisory.buildCodexGlobalContent(), 'global Codex agent');
       cleanEmptyDirs(promptsDir, [userHome]);
     }
   }

@@ -2,8 +2,12 @@
 // lifecycle-hook enforcement. Single source of truth for advisory blocks.
 const fs = require('fs');
 const path = require('path');
+const { displayPath, setAside } = require('./workspace');
+const { isShippedGuidance } = require('./shipped');
 
 const MARKER = "Harness OS Guidance (Advisory)";
+// Only a file with this line may be deleted. Its content alone never shows who made it.
+const CREATED = '<!-- The Harness installer made this file. Without other content, uninstall removes it. -->';
 
 const advisoryInstructions = [
   `\n# ${MARKER}`,
@@ -11,7 +15,7 @@ const advisoryInstructions = [
   ``,
   `## 🚦 ENTRY TRIAGE & SEMANTIC CONTRACT`,
   `For software/project work, load the \`harness-everything\` skill and establish routing context before broad mutation:`,
-  `1. MUST route before broad mutation; run \`npx github:dyphn1/Harness-everything next "<Brief summary of user's prompt>"\` when terminal execution is available and no equivalent routing state was injected.`,
+  `1. MUST route before broad mutation; run \`npx harness-everything next "<Brief summary of user's prompt>"\` when terminal execution is available and no equivalent routing state was injected.`,
   `2. MUST decompose Tier 2/3 work into ordered requirement steps with required/optional knowledge bindings. Load only active-step bindings; required bindings and applicable skill core contracts MUST resolve before the step passes.`,
   `3. Selected-topology required obligations are MUSTs. Implementation tactics MAY adapt; numeric iteration/revision/replan/worker values MAY guide planning but never hard-block.`,
   `4. MUST verify before claiming completion. Tier-3/team broad mutation MUST resolve isolation: linked worktree or explicit degraded fallback.`,
@@ -62,34 +66,73 @@ function injectAdvisoryText(targetFile, header, label) {
       console.log(`  ✅ Augmented existing ${label} with Harness guidance (advisory-only)`);
     }
   } else {
-    fs.writeFileSync(targetFile, `${header}\n${advisoryInstructions}`, 'utf8');
+    fs.writeFileSync(targetFile, `${header}\n${CREATED}\n${advisoryInstructions}`, 'utf8');
     console.log(`  ✅ Created ${label} with Harness guidance (advisory-only)`);
   }
+}
+
+// Every block that is exactly a text we shipped, as [start, end). A changed block is not in the list.
+function guidanceBlocks(content) {
+  const starts = [...content.matchAll(new RegExp(`^# ${MARKER.replace(/[()]/g, '\\$&')}`, 'gm'))].map(match => match.index);
+  return starts.flatMap((start, i) => {
+    const part = content.slice(start, starts[i + 1] ?? content.length);
+    const last = [...part.matchAll(/^- \*\*(?:Editing \/ commits|Prefer editing)\*\*:[^\r\n]*/gim)].map(match => match.index + match[0].length).find(end => isShippedGuidance(part.slice(0, end)));
+    return last === undefined ? [] : [[start, start + last]];
+  });
 }
 
 function removeAdvisoryText(targetFile) {
   if (!fs.existsSync(targetFile)) return;
   try {
     const content = fs.readFileSync(targetFile, 'utf8');
-    const markerIndex = content.indexOf(MARKER);
-    if (markerIndex === -1) return;
+    if (!content.includes(MARKER)) return;
+    const blocks = guidanceBlocks(content);
     let cleanContent = content;
-    const hashMarkerIndex = content.lastIndexOf('#', markerIndex);
-    if (hashMarkerIndex !== -1) cleanContent = content.substring(0, hashMarkerIndex).trim() + '\n';
-    else cleanContent = content.substring(0, markerIndex).trim() + '\n';
-
-    const lines = cleanContent.trim().split('\n').map(l => l.trim()).filter(Boolean);
-    if (lines.length === 0 || (lines.length === 1 && ['# Cursor Project Rules', '# AGENTS.md', '# Copilot Instructions', '# .hermes.md'].includes(lines[0]))) {
+    for (const [start, end] of blocks.reverse()) {
+      // The installer put one line break before the guidance and one after it.
+      const before = cleanContent.slice(0, start).replace(/\n$/, '');
+      const after = cleanContent.slice(end).replace(/^\r?\n/, '');
+      cleanContent = before + (after && before && !before.endsWith('\n') ? '\n' : '') + after;
+    }
+    if (cleanContent.includes(MARKER)) console.warn(`  ⚠️ ${displayPath(targetFile)} has Harness guidance that was changed or is very old. It was left there; please remove it by hand.`);
+    if (!blocks.length) return;
+    const created = cleanContent.includes(CREATED);
+    cleanContent = cleanContent.replace(new RegExp(`${CREATED}\\r?\\n?`), '');
+    if (created && /^(?:# (?:Cursor Project Rules|AGENTS\.md|Copilot Instructions|\.hermes\.md))?\s*$/.test(cleanContent)) {
       fs.unlinkSync(targetFile);
-      console.log(`  ✅ Removed empty advisory file: ${targetFile}`);
+      console.log(`  ✅ Removed empty advisory file: ${displayPath(targetFile)}`);
     } else {
-      fs.writeFileSync(targetFile, cleanContent.trim() + '\n', 'utf8');
-      console.log(`  ✅ Removed Harness guidance from: ${targetFile}`);
+      fs.writeFileSync(targetFile, cleanContent, 'utf8');
+      console.log(`  ✅ Removed Harness guidance from: ${displayPath(targetFile)}`);
     }
   } catch (e) {
     console.warn(`  ⚠️ Error removing advisory text from ${targetFile}: ${e.message}`);
   }
 }
+
+// A file that is ours as a whole. A changed one is set aside, under a name that no host loads.
+function writeOwnFile(targetFile, content, label) {
+  assertHarnessOwnedOrAbsent(targetFile, label);
+  if (fs.existsSync(targetFile) && fs.readFileSync(targetFile, 'utf8') !== content) {
+    console.log(`  Kept the previous ${label}: ${displayPath(setAside(targetFile))}`);
+  }
+  fs.writeFileSync(targetFile, content, 'utf8');
+}
+
+function removeOwnFile(targetFile, content, label) {
+  if (!fs.existsSync(targetFile)) return;
+  const text = fs.readFileSync(targetFile, 'utf8');
+  if (!hasHarnessMarker(text)) return;
+  if (text !== content) {
+    console.warn(`  ⚠️ Kept the ${label}, because it was changed or comes from another version: ${displayPath(targetFile)}. Please remove it by hand.`);
+    return;
+  }
+  fs.unlinkSync(targetFile);
+  console.log(`  ✅ Removed ${label}: ${displayPath(targetFile)}`);
+}
+
+// The front matter of the rule in every version: these keys, in this order, and nothing else.
+const CONTINUE_HEADERS = [/^---\nname: Harness OS Guidance\n(?:alwaysApply: true\n)?description: "Harness OS [^"\n]*"\n(?:alwaysApply: true\n)?---\n$/];
 
 function installContinueRule(targetFile, label) {
   const dir = path.dirname(targetFile);
@@ -113,8 +156,14 @@ function removeContinueRule(targetFile) {
   try {
     const content = fs.readFileSync(targetFile, 'utf8');
     if (hasHarnessMarker(content)) {
+      const [block] = guidanceBlocks(content);
+      const header = content.slice(0, block?.[0]).replace(/\r\n/g, '\n');
+      if (!block || content.slice(block[1]).trim() || !CONTINUE_HEADERS.some(known => known.test(header))) {
+        console.warn(`  ⚠️ Kept ${displayPath(targetFile)}: it was changed after the install.`);
+        return;
+      }
       fs.unlinkSync(targetFile);
-      console.log(`  ✅ Removed Harness rule file: ${targetFile}`);
+      console.log(`  ✅ Removed Harness rule file: ${displayPath(targetFile)}`);
     }
   } catch (e) {
     console.warn(`  ⚠️ Error removing ${targetFile}: ${e.message}`);
@@ -146,7 +195,7 @@ function buildCodexGlobalContent() {
     `This instruction surface cannot be assumed to provide hard lifecycle blocking.`,
     ``,
     `- MUST establish relevant environment/host facts before relying on environment-sensitive behavior.`,
-    `- For software/project work, MUST establish routing before broad mutation; use \`npx github:dyphn1/Harness-everything next "<summary>"\` when terminal execution is available and routing state was not already injected.`,
+    `- For software/project work, MUST establish routing before broad mutation; use \`npx harness-everything next "<summary>"\` when terminal execution is available and routing state was not already injected.`,
     `- For non-trivial work, MUST render one Markdown \`### 🚦 Harness Status\` with bullet-aligned bold \`Current\`, \`Read / Evidence\`, \`Next\`, and optional \`Risk / Blocked\`; repeat it at major phase/direction boundaries and before final completion.`,
     `- MUST declare required/optional skills and references on ordered steps; load only active bindings and follow applicable skill core contracts before the step passes.`,
     `- Selected-topology required obligations are MUSTs; implementation tactics MAY adapt and numeric planning values MAY guide but never hard-block.`,
@@ -163,6 +212,9 @@ module.exports = {
   MARKER,
   advisoryInstructions,
   hasHarnessMarker,
+  guidanceBlocks,
+  writeOwnFile,
+  removeOwnFile,
   assertHarnessOwnedOrAbsent,
   injectAdvisoryText,
   removeAdvisoryText,

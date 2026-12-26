@@ -35,8 +35,9 @@ flowchart LR
 | Path | What it is |
 |---|---|
 | `skills/<family>/<id>/` | Canonical skill source, entered through `SKILL.md`; frontmatter: `name`, `description`, `metadata.author`, `metadata.version`. |
-| `hooks/` | Claude Code lifecycle hooks and shared mechanisms (circuit breaker, workflow/action/scope guards, stop gates). Not every host packages every hook. |
+| `hooks/` | Claude Code lifecycle hooks and shared mechanisms (workflow/action/scope guards, reminders, stop checks). Not every host packages every hook. |
 | `skills/workflow/harness-everything/scripts/` | Runtime: kernel/tier routing, workflow contract, verification, bootstrap, install-repair. |
+| `v2/` | Lessons, work board and witness: `harness sense`, `exp`, `board`, `verify`, `doctor`. The shipped hooks read it too. |
 | `opencode-plugin/` | OpenCode V2 native plugin (OpenCode 1.x / V1 unsupported). Mechanism-tested, with partial live-host evidence (see the boundary below). |
 | `.agents/plugins/` + `plugins/harness-everything/` | Local OpenAI/Codex marketplace + `.codex-plugin` package with canonical skill copies and packaged session/prompt hooks. |
 | `submission/openai/` | Public OpenAI Skills-only listing/test inputs. The public artifact does not include local `.codex-plugin` lifecycle hooks. |

@@ -804,7 +804,7 @@ function parseArgs(argv) {
 }
 
 function help() {
-  return `Usage: node scripts/plugin-sync.js [options]
+  return `Usage: harness plugin-sync [options]
 
 Synchronize the native Harness Everything plugin on installed host CLIs.
 Existing installations take the explicit update/upgrade path; absent
@@ -839,7 +839,13 @@ function sync(options, dependencies = {}) {
   const results = hosts.map(host => {
     context.warn(`[...] ${host}: syncing`);
     if (host === 'claude') return syncClaude(context);
-    if (host === 'codex') return syncCodex(context);
+    if (host === 'codex') {
+      const result = syncCodex(context);
+      const home = process.env.CODEX_HOME;
+      // Codex answers every command with a long internal error when CODEX_HOME names a missing folder.
+      if (result.status === 'failed' && /CODEX_HOME points to/.test(result.error) && !fs.existsSync(home)) result.error = `CODEX_HOME points to a folder that does not exist: ${home}. Create it, or unset CODEX_HOME.`;
+      return result;
+    }
     if (host === 'agy') return syncAgy(context);
     return { host, status: 'failed', error: `Unknown host ${host}` };
   });

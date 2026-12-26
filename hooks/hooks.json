@@ -9,7 +9,7 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/workflow/harness-everything/scripts/session-bootstrap.js\""
           }
         ],
-        "description": "Bootstrap Harness Skills OS on session start",
+        "description": "Start Harness at the beginning of a session",
         "id": "harness:pre:session-bootstrap"
       },
       {
@@ -352,6 +352,18 @@
         ],
         "description": "Tell the model when a failed command showed a secret; its output cannot be replaced",
         "id": "harness:post-failure:secret-mask"
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-context.js\""
+          }
+        ],
+        "description": "Tell a new subagent its place, its boundary and the files of other cards",
+        "id": "harness:subagent:context"
       }
     ]
   }

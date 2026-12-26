@@ -28,6 +28,10 @@ console.log(`\nDiscovered ${files.length} mechanism test suite(s):`);
 files.forEach(f => console.log(`  - ${f}`));
 console.log('\n-------------------------------------------------');
 
+// Two hosted macOS runs hung for over an hour on one suite (#392). A stuck suite now fails by name.
+// The slowest suites need a few minutes on Windows.
+const SUITE_LIMIT_MS = 15 * 60 * 1000;
+
 let failuresCount = 0;
 const results = [];
 
@@ -39,8 +43,11 @@ files.forEach(file => {
   const testRun = spawnTestNode([filePath], {
     stdio: 'inherit',
     cwd: projectRoot,
-    env: { ...process.env, CLAUDE: '1' }
+    env: { ...process.env, CLAUDE: '1' },
+    timeout: SUITE_LIMIT_MS,
+    killSignal: 'SIGKILL'
   });
+  if (testRun.error?.code === 'ETIMEDOUT') console.error(`⏱ Stopped after ${SUITE_LIMIT_MS / 60000} minutes: ${file}`);
 
   if (testRun.status !== 0) {
     console.error(`❌ Test suite failed: ${file}`);

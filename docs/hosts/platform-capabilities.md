@@ -203,12 +203,12 @@ The repository also ships a host-facing synchronization command for the native m
 
 ```bash
 # POSIX shells / Git Bash
-npx github:dyphn1/Harness-everything plugin-sync
+npx harness-everything plugin-sync
 # or, from a checkout:
 ./scripts/plugin-sync.sh
 
 # Windows PowerShell
-npx.cmd github:dyphn1/Harness-everything plugin-sync
+npx.cmd harness-everything plugin-sync
 # or, from a checkout:
 node scripts/plugin-sync.js
 ```

@@ -127,3 +127,30 @@ test('push: a separate push address, a tag of the same name and a broken manifes
   assert.equal(cli(['push']).status, 1);
   assert.notEqual(git(second, 'rev-parse', 'topic'), git(repo, 'rev-parse', 'HEAD'));
 });
+
+test('an ordinary project needs no preparation: no remote, no ignore rule, submodules and local settings', t => {
+  const { base, git, cli } = fixture(t, {});
+  fs.appendFileSync(path.join(base, 'gitconfig'), '[protocol "file"]\n\tallow = always\n');
+  const lib = path.join(base, 'lib');
+  git(base, 'init', '-q', lib);
+  fs.writeFileSync(path.join(lib, 'lib.c'), '1');
+  git(lib, 'add', '.');
+  git(lib, 'commit', '-qm', 'lib');
+  const plain = path.join(base, 'plain');
+  git(base, 'init', '-q', plain);
+  fs.writeFileSync(path.join(plain, '.gitignore'), '.env\n');
+  fs.writeFileSync(path.join(plain, '.env'), 'KEY=secret-value\n');
+  git(plain, 'submodule', '--quiet', 'add', lib, 'libs/lib');
+  git(plain, 'add', '.');
+  git(plain, 'commit', '-qm', 'one');
+  const r = cli(['worktree', 'fix/one'], plain);
+  assert.equal(r.status, 0, r.stderr);
+  const dir = path.join(plain, '.worktrees', 'fix-one');
+  assert.ok(fs.existsSync(path.join(dir, 'libs', 'lib', 'lib.c')), 'submodules are filled');
+  assert.ok(!fs.existsSync(path.join(dir, '.env')), 'settings are named and not copied');
+  assert.match(r.stdout, /git ignores them: \.env\./);
+  assert.doesNotMatch(r.stdout + r.stderr, /secret-value/);
+  assert.equal(git(plain, 'status', '--porcelain'), '', 'the project stays clean');
+  assert.equal(cli(['worktree', 'two'], plain).status, 0);
+  assert.equal(fs.readFileSync(path.join(plain, '.git', 'info', 'exclude'), 'utf8').match(/\.worktrees/g).length, 1);
+});
