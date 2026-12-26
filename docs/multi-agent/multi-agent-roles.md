@@ -72,7 +72,7 @@ flowchart LR
 - **Stdin closed** on every headless run: append `< /dev/null` to `codex exec`, `claude -p`, `opencode run` (a missing redirect hung one review for ~6 h).
 - No bypass or dangerous permission flags. Runner sandboxes differ: `codex exec -s workspace-write` cannot write `.agents/**`, has no network and cannot bind loopback; `opencode run` and `agy` have no proven sandbox, so they work only in throwaway clones and the coordinator checks `git status` afterwards.
 - **Completion = process exit + a `STATUS:` line.** An exit without one is a failed run: re-dispatch fresh, never resume.
-- **Monitor cron at every session start** (also after `/clear` or restart), off-minute, every 30 min, whether or not agents are running (delivered as a repo experience on Claude Code only; other hosts have no session cron): process elapsed time, log mtime and tail, report `STATUS:`, advisor liveness, open-PR CI (`gh pr checks <n> --json name,state`). A log stale >15 min, a stdin-wait line, or an exit without `STATUS:` ⇒ kill and re-dispatch fresh.
+- **Monitor cron at every session start** (also after `/clear` or restart), off-minute, every 30 min, whether or not agents are running (delivered as a repo experience on Claude Code only; other hosts have no session cron): process elapsed time, log mtime and tail, report `STATUS:`, advisor liveness, open-PR CI (`harness pr-wait <n>` waits on the current head and starts jobs again that got no runner). List processes with `harness ps <text>`, never with `pgrep -fl`: command lines can hold API keys. A log stale >15 min, a stdin-wait line, or an exit without `STATUS:` ⇒ kill and re-dispatch fresh.
 
 ## Per-Host Files
 
