@@ -609,9 +609,6 @@ function codexLocalPluginRoot(plugin) {
 
 function syncCodex(context) {
   if (!context.commandAvailable('codex')) return { host: 'codex', status: 'skipped', reasonCode: 'cli-not-found', reason: 'codex CLI not found' };
-  // Codex refuses every command when CODEX_HOME names a missing folder, and its error came out twice.
-  const codexHome = context.env?.CODEX_HOME ?? process.env.CODEX_HOME;
-  if (codexHome && !fs.existsSync(codexHome)) return { host: 'codex', status: 'failed', error: `CODEX_HOME points to a folder that does not exist: ${codexHome}. Create it, or unset CODEX_HOME.` };
   const marketplace = ensureCodexMarketplace(context);
   if (!marketplace.ok) return { host: 'codex', status: 'failed', error: marketplace.error };
   const installed = queryCodexPlugin(context);
@@ -842,7 +839,13 @@ function sync(options, dependencies = {}) {
   const results = hosts.map(host => {
     context.warn(`[...] ${host}: syncing`);
     if (host === 'claude') return syncClaude(context);
-    if (host === 'codex') return syncCodex(context);
+    if (host === 'codex') {
+      const result = syncCodex(context);
+      const home = process.env.CODEX_HOME;
+      // Codex answers every command with a long internal error when CODEX_HOME names a missing folder.
+      if (result.status === 'failed' && home && !fs.existsSync(home)) result.error = `CODEX_HOME points to a folder that does not exist: ${home}. Create it, or unset CODEX_HOME.`;
+      return result;
+    }
     if (host === 'agy') return syncAgy(context);
     return { host, status: 'failed', error: `Unknown host ${host}` };
   });

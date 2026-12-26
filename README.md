@@ -39,7 +39,7 @@ The design is **minimal rails, maximum freedom**: what must be done is explicit 
 | Any host, in one project | `npx harness-everything install` in that project |
 | Codex, for all your projects | `npx harness-everything plugin-sync --host codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both |
 
-Use only one way for each host. With two, every hook runs twice.
+Use only one way for each host. With two, every hook runs twice. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
 
 ```bash
 # macOS, Linux, Git Bash
@@ -118,6 +118,12 @@ One host can expose multiple Harness surfaces (advisory rules/skills vs. native 
 | **GitHub Copilot** | Advisory / Skills | Unverified | `.github/copilot-instructions.md`, `.github/skills/`, `~/.agents/skills/` — paths checked; live session unverified. |
 | **Continue.dev** | Advisory / Candidate Skills | Unverified | `.continue/rules/harness.md`, `.continue/skills/`, `~/.continue/skills/` — rules documented; standalone `SKILL.md` discovery is `Unknown`. |
 | **Hermes Agent** | Advisory / Skills | Unverified | `.hermes.md`, `.agents/skills/`, `~/.hermes/skills/` — paths checked; project loading subject to Hermes trust. |
+
+<details><summary>Old evidence for OpenCode V1 (unsupported)</summary>
+
+**OpenCode V1 historical boundary:** The retained artifact at [benchmarks/results/live-host/opencode-2026-09-16/README.md](benchmarks/results/live-host/opencode-2026-09-16/README.md) documents project-scope `.js` loading and edit/verification state on OpenCode 1.18.31 (macOS). It is historical/unsupported V1 evidence only: the final snapshot is post-reset, the old hard-lock was an interactive observation with no retained blocked-tool trace, and reflection was operator-seeded. Global scope, npm-package installation, and other host versions remain unverified.
+
+</details>
 
 ---
 

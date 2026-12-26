@@ -147,7 +147,7 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
     createdAt: new Date(now).toISOString(),
     createdAtMs: now,
     sessionId: context.sessionId,
-    stage: stage?.id || null,
+    ...(stage ? { stage: stage.id } : {}),
     promptHash: crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24),
     tier: plan.tier,
     strategy: plan.strategy,

@@ -291,7 +291,7 @@ test('inject: the documented OpenCode hooks deliver the kernel router output and
     assert.equal(prompt.prompt.text, 'git status', 'injection leaves the persisted user prompt unchanged');
     const injected = context.system.map(part => part.text || '').join('\n');
     assert.match(injected, /=> WORKFLOW STRATEGY: deferred/);
-    assert.match(injected, /Use JSON null for workflow when the strategy is deferred/);
+    assert.match(injected, /Use JSON null for workflow unless you started one/);
 
     const expectedRun = spawnSync(process.execPath, [path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js')], {
       cwd: f.workspace,
