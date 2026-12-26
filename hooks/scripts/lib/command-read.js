@@ -10,7 +10,7 @@ const hide = text => text.replace(/[\s;&|()<>#`]/g, ch => String.fromCharCode(HI
 // says so. The text itself stays, because `bash -c '…'` runs it.
 const INERT = '\ue07f';
 const inert = text => text.replace(/[`$]/g, `${INERT}$&`);
-const HEREDOC = /<<-?[^\S\n]*(["']?)([\w.-]+)\1[^\n]*\n/y;
+const HEREDOC = /<<(-?)[^\S\n]*(["']?)([\w.-]+)\2[^\n"'`)]*\n/y;
 const reveal = text => text.replaceAll(INERT, '').replace(/[\ue000-\ue07f]/g, ch => String.fromCharCode(ch.charCodeAt(0) - HIDDEN));
 
 const START = '(^|[;&|(\\n])[^\\S\\n]*';
@@ -26,41 +26,57 @@ const PREFIXES = [
 ];
 const INNER = new RegExp(`${START}(?:(?:(?:ba|z|da|k)?sh|pwsh|powershell)(?:\\.exe)?(?:[^\\S\\n]+-\\S+)*?[^\\S\\n]+-(?:[a-z]*c|Command)|eval)[^\\S\\n]+(\\S+)`, 'gi');
 
-// The body of the here-document that starts at `at`, or null: [start, end, whether the shell expands it].
+// The here-document that starts at `at`: where its body starts and ends, and whether the shell expands it.
+// Null for anything unusual; the text is then read as before.
 function heredocAt(text, at) {
-  if (!text.startsWith('<<', at)) return null;
   HEREDOC.lastIndex = at;
   const open = HEREDOC.exec(text);
   if (!open) return null;
   const start = HEREDOC.lastIndex;
-  const close = new RegExp(`^[^\\S\\n]*${open[2].replace(/\./g, '\\.')}[^\\S\\n]*(?=\\n|\\)|$)`, 'gm');
+  const close = new RegExp(`^${open[1] ? '\\t*' : ''}${open[3].replace(/\./g, '\\.')}(?=\\n|\\)|$)`, 'gm');
   close.lastIndex = start;
   const end = close.exec(text);
-  return end ? [start, end.index, !open[1]] : null;
+  return end ? { start, end: end.index, expands: !open[2] } : null;
 }
 
-// Text between double quotes, as in --body "$(cat <<'E' … E)".
-function hideDouble(text) {
+// Reads from a double quote to its partner: { end, text }, or null without a partner. Only inside $( … ) is
+// `<<` a here-document, as in --body "$(cat <<'E' … E)"; a quote in its body closes nothing.
+function readDouble(command, open) {
   let out = '';
-  let from = 0;
-  for (let i = text.indexOf('<<'); i >= 0; i = text.indexOf('<<', i + 2)) {
-    const body = heredocAt(text, i);
-    if (!body || body[2]) continue;
-    out += text.slice(from, body[0]) + inert(text.slice(body[0], body[1]));
-    from = i = body[1];
+  let depth = 0;
+  let single = false;
+  for (let i = open + 1; i < command.length; i++) {
+    const ch = command[i];
+    if (ch === '"') return { end: i, text: hide(out) };
+    if (ch === '\\') { out += ch + (command[++i] ?? ''); continue; }
+    if (depth && ch === "'") single = !single;
+    if (!single) {
+      if (ch === '$' && command[i + 1] === '(') { depth++; out += '$('; i++; continue; }
+      if (ch === ')' && depth) depth--;
+      const body = depth && ch === '<' && command[i + 1] === '<' ? heredocAt(command, i) : null;
+      if (body) {
+        const text = command.slice(body.start, body.end);
+        out += command.slice(i, body.start) + (body.expands ? text : inert(text));
+        i = body.end - 1;
+        continue;
+      }
+    }
+    out += ch;
   }
-  return hide(out + text.slice(from));
+  return null;
 }
 
-function closingQuote(text, open, escape) {
-  const double = text[open] === '"' && escape === '\\';
-  for (let i = open + 1; i < text.length; i++) {
-    const body = double && text[i] === '<' ? heredocAt(text, i) : null;
-    if (body) i = body[1]; // a quote in there closes nothing
-    if (escape && text[open] === '"' && text[i] === escape) i++;
-    else if (text[i] === text[open]) return i;
+// Reads from a quote to its partner, in the same form.
+function readQuoted(command, open, escape) {
+  if (command[open] === '"' && escape === '\\') return readDouble(command, open);
+  for (let i = open + 1; i < command.length; i++) {
+    if (escape && command[open] === '"' && command[i] === escape) i++;
+    else if (command[i] === command[open]) {
+      const text = command.slice(open + 1, i);
+      return { end: i, text: hide(command[open] === "'" ? inert(text) : text) };
+    }
   }
-  return -1;
+  return null;
 }
 
 function scan(command, escape) {
@@ -75,11 +91,10 @@ function scan(command, escape) {
       if (next === '\n' || next === '\r') out += ' ';
       else out += /[\s"'\\$`;&|()<>#]/.test(next) ? hide(next) : ch + next;
     } else if ((ch === '"' || ch === "'") && !unclosed.has(ch)) {
-      const end = closingQuote(command, i, escape);
-      if (end < 0) { unclosed.add(ch); continue; }
-      const text = command.slice(i + 1, end);
-      out += ch === "'" ? hide(inert(text)) : hideDouble(text);
-      i = end;
+      const quoted = readQuoted(command, i, escape);
+      if (!quoted) { unclosed.add(ch); continue; }
+      out += quoted.text;
+      i = quoted.end;
     } else if (ch === '#' && /(?:^|[\s;&|(])$/.test(out.slice(-1))) {
       while (i + 1 < command.length && command[i + 1] !== '\n') i++;
     } else if (ch === '<' && escape === '\\' && command[i + 1] === '<' && command[i + 2] !== '<' && command[i - 1] !== '<') {
