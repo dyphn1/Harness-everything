@@ -8,8 +8,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const USAGE = 'Usage: harness worktree <new-branch> [--from <ref>] [--path <folder>]';
-// Yarn has two incompatible flags for a locked install, so it gets none.
-const INSTALL = [['pnpm-lock.yaml', 'pnpm install --frozen-lockfile'], ['yarn.lock', 'yarn install'], ['package-lock.json', 'npm ci']];
+// Yarn 2 and later has a .yarnrc.yml and another flag for a locked install.
+const INSTALL = [[['pnpm-lock.yaml'], 'pnpm install --frozen-lockfile'], [['yarn.lock', '.yarnrc.yml'], 'yarn install --immutable'],
+  [['yarn.lock'], 'yarn install --frozen-lockfile'], [['package-lock.json'], 'npm ci']];
 
 function parse(args) {
   const out = {};
@@ -30,7 +31,7 @@ function git(args, cwd) {
 function setupCommand(dir) {
   let scripts = {};
   try { scripts = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).scripts || {}; } catch { /* Not a Node project. */ }
-  const [, install] = INSTALL.find(([lock]) => fs.existsSync(path.join(dir, lock))) || [];
+  const [, install] = INSTALL.find(([files]) => files.every(file => fs.existsSync(path.join(dir, file)))) || [];
   if (scripts['worktree:setup']) return `${(install || 'npm').split(' ')[0]} run worktree:setup`;
   return install || null;
 }
@@ -43,7 +44,10 @@ function create({ branch, from, path: target }, cwd = process.cwd()) {
   }
   if (!from) {
     git(['fetch', '--quiet', 'origin'], cwd);
-    from = git(['rev-parse', '--abbrev-ref', 'origin/HEAD'], cwd);
+    // Asked at the remote: the local origin/HEAD keeps the default branch of the day of the clone.
+    const base = /^ref: refs\/heads\/(\S+)/m.exec(git(['ls-remote', '--symref', 'origin', 'HEAD'], cwd))?.[1];
+    if (!base) throw new Error('the default branch of origin is unknown; name a start with --from');
+    from = `refs/remotes/origin/${base}`;
   }
   git(['worktree', 'add', '--quiet', '--no-track', '-b', branch, dir, from], cwd);
   const command = setupCommand(dir);

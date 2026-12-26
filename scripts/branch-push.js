@@ -14,16 +14,19 @@ function git(...args) {
 }
 
 function push() {
-  const branch = git('symbolic-ref', '--short', 'HEAD');
+  const branch = git('symbolic-ref', 'HEAD').replace(/^refs\/heads\//, '');
+  // The push address can differ from the fetch address; every question goes to the one that is pushed to.
+  const url = git('remote', 'get-url', '--push', 'origin');
   const head = git('rev-parse', 'HEAD');
   const root = git('rev-parse', '--show-toplevel');
-  const base = /^ref: refs\/heads\/(\S+)/m.exec(git('ls-remote', '--symref', 'origin', 'HEAD'))?.[1];
+  const base = /^ref: refs\/heads\/(\S+)/m.exec(git('ls-remote', '--symref', url, 'HEAD'))?.[1];
   if (!base) throw new Error('the default branch of origin is unknown, so nothing was pushed');
   if (branch === base) throw new Error(`${branch} is the default branch; push a branch of its own`);
   if (git('status', '--porcelain', '--untracked-files=no')) throw new Error('there are changes without a commit; the gate would test something else than what is pushed');
 
   let scripts = {};
-  try { scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts || {}; } catch { /* Not a Node project. */ }
+  const manifest = path.join(root, 'package.json');
+  if (fs.existsSync(manifest)) scripts = JSON.parse(fs.readFileSync(manifest, 'utf8')).scripts || {};
   if (scripts['push:gate']) {
     const manager = fs.existsSync(path.join(root, 'pnpm-lock.yaml')) ? 'pnpm' : fs.existsSync(path.join(root, 'yarn.lock')) ? 'yarn' : 'npm';
     if (spawnSync(`${manager} run push:gate`, { cwd: root, shell: true, stdio: ['ignore', 'inherit', 'inherit'] }).status !== 0) throw new Error('the gate failed; nothing was pushed');
@@ -32,7 +35,8 @@ function push() {
 
   const pushed = spawnSync('git', ['push', '--set-upstream', 'origin', `${head}:refs/heads/${branch}`], { stdio: ['ignore', 'inherit', 'inherit'] });
   if (pushed.status !== 0) throw new Error('git push failed');
-  const remote = git('ls-remote', 'origin', `refs/heads/${branch}`).split(/\s/)[0];
+  const ref = `refs/heads/${branch}`;
+  const remote = git('ls-remote', url, ref).split('\n').map(line => line.split('\t')).find(row => row[1] === ref)?.[0] || '';
   if (remote !== head) throw new Error(`the remote has ${remote.slice(0, 8) || 'nothing'}, not ${head.slice(0, 8)}`);
   console.log(`pushed: ${branch} ${head.slice(0, 8)}, the same on the remote`);
 }

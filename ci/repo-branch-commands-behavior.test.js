@@ -58,6 +58,12 @@ test('the lock file decides the install when the project says nothing', t => {
   assert.equal(setupCommand(dir), 'npm ci');
   fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), '');
   assert.equal(setupCommand(dir), 'pnpm install --frozen-lockfile');
+  const yarn = path.join(base, 'yarn');
+  fs.mkdirSync(yarn);
+  fs.writeFileSync(path.join(yarn, 'yarn.lock'), '');
+  assert.equal(setupCommand(yarn), 'yarn install --frozen-lockfile');
+  fs.writeFileSync(path.join(yarn, '.yarnrc.yml'), '');
+  assert.equal(setupCommand(yarn), 'yarn install --immutable');
   assert.deepEqual(parse(['b', '--from', 'main']), { branch: 'b', from: 'main' });
   for (const wrong of [[], ['--from', 'x'], ['a', 'b'], ['a', '--other']]) assert.equal(parse(wrong), null);
 });
@@ -89,4 +95,35 @@ test('push: a failed gate or a rejected push is a failure', t => {
   const r = other.cli(['push']);
   assert.equal(r.status, 1, 'it never forces');
   assert.match(r.stderr, /git push failed/);
+});
+
+test('the default branch is the one the remote has now', t => {
+  const { repo, remote, git, cli } = fixture(t, {});
+  git(remote, 'branch', 'trunk');
+  git(remote, 'symbolic-ref', 'HEAD', 'refs/heads/trunk');
+  git(repo, 'switch', '-qc', 'work');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'newer');
+  git(repo, 'push', '-q', 'origin', 'work:trunk');
+  assert.equal(cli(['worktree', 'one']).status, 0);
+  assert.equal(git(path.join(repo, '.worktrees', 'one'), 'rev-parse', 'HEAD'), git(remote, 'rev-parse', 'trunk'));
+});
+
+test('push: a separate push address, a tag of the same name and a broken manifest', t => {
+  const { base, repo, remote, git, cli } = fixture(t, {});
+  git(repo, 'tag', 'main');
+  assert.match(cli(['push']).stderr, /default branch/);
+  const second = path.join(base, 'second.git');
+  git(base, 'clone', '-q', '--bare', remote, second);
+  git(second, 'branch', 'production');
+  git(second, 'symbolic-ref', 'HEAD', 'refs/heads/production');
+  git(repo, 'remote', 'set-url', '--push', 'origin', second);
+  git(repo, 'switch', '-qc', 'production');
+  assert.match(cli(['push']).stderr, /default branch/);
+  git(repo, 'switch', '-qc', 'topic');
+  assert.equal(cli(['push']).status, 0);
+  assert.equal(git(second, 'rev-parse', 'topic'), git(repo, 'rev-parse', 'HEAD'));
+  fs.writeFileSync(path.join(repo, 'package.json'), '{');
+  git(repo, 'commit', '-qam', 'broken');
+  assert.equal(cli(['push']).status, 1);
+  assert.notEqual(git(second, 'rev-parse', 'topic'), git(repo, 'rev-parse', 'HEAD'));
 });
