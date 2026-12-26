@@ -52,7 +52,10 @@ function look({ pr, repo, except = [] }, run = gh) {
   if (view.mergeable === 'CONFLICTING') return { state: 'stop', detail: 'it conflicts with the base branch, so its checks do not start' };
   const slug = repo || new URL(view.url).pathname.split('/').slice(1, 3).join('/');
   const head = view.headRefOid;
-  const checks = newest((view.statusCheckRollup || []).map(normal)).filter(c => !except.includes(c.name));
+  const all = newest((view.statusCheckRollup || []).map(normal));
+  const twice = except.find(name => all.filter(c => c.name === name).length > 1);
+  if (twice) return { state: 'stop', detail: `"${twice}" is a check in more than one workflow; name it as "${all.find(c => c.name === twice).workflow} / ${twice}"` };
+  const checks = all.filter(c => !except.includes(c.name) && !except.includes(`${c.workflow} / ${c.name}`));
   if (!checks.length && !view.statusCheckRollup?.length) return { state: 'waiting', head, detail: 'no checks yet' };
   const pending = checks.filter(c => c.result === 'PENDING');
   let bad = checks.filter(c => c.result !== 'PENDING' && !PASSED.has(c.result));

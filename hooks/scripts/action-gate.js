@@ -530,7 +530,7 @@ function goesOnWhileFound({ text, kind, head }, match) {
   const before = text.slice(0, match.index);
   const after = text.slice(match.index + match[0].length);
   const negated = /!\s*$|-z\s*"?\$\(\s*$/.test(before);
-  if (match.index < head) return (kind === 'while') !== negated;
+  if (match.index < head) return (kind === 'while') !== negated && !/^[;\n]\s*do\s+(?:break|exit|return)\b/.test(text.slice(head));
   return negated ? /\bif\s+!\s*$/.test(before) && /^[^;\n]*[;\n]\s*then\s+(?:break|exit|return)\b/.test(after)
     : /^(?:(?!&&)[^;\n])*\|\|\s*(?:\{\s*)?(?:break|exit|return)\b/.test(after);
 }

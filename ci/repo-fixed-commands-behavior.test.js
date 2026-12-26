@@ -46,6 +46,11 @@ test('a check that a person has to pass can be left out, and the result says so'
   assert.match(without.text, /not looked at: doc-governance/);
   assert.deepEqual(parse(['7', '--except', 'a', '--except', 'b']).except, ['a', 'b']);
   assert.equal((await go(github({ checks: [human] }), { except: ['doc-governance'] })).code, 0, 'no other check is left');
+  const other = { ...human, workflowName: 'Other' };
+  const unclear = await go(github({ checks: [human, other] }), { except: ['doc-governance'] });
+  assert.equal(unclear.code, 2);
+  assert.match(unclear.text, /more than one workflow/);
+  assert.equal((await go(github({ checks: [human, other] }), { except: ['CI / doc-governance'] })).code, 1);
 });
 
 // Pull request 770, 2026-12-27: the U5 label started doc-governance again, and the failure before it stayed in the list.

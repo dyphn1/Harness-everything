@@ -174,7 +174,7 @@ test('a message and a write at the same time do not undo each other', async (t) 
 test('a message that the host delivers twice gives one write', (t) => {
   for (const key of ['turn_id', 'prompt_id']) {
     const s = setup(t);
-    for (const turn of ['one', 'one']) s.raw('Please save this lesson.', { [key]: turn });
+    for (const text of ['Please save this lesson.', 'Please save  this lesson. ']) s.raw(text, { [key]: 'one' });
     assert.ok(saved(s.save('Please save this lesson', RULES[0])));
     assert.equal(s.save('Please save this lesson', RULES[1]).status, 3, key);
     s.raw('Please save this lesson.', { [key]: 'two' });
