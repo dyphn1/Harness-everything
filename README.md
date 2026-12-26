@@ -87,8 +87,17 @@ npx harness-everything uninstall --global
 
 - **In your project:** the installer writes files for the hosts you choose, such as `.claude/` or `AGENTS.md`. Git shows them as new or changed; commit them or not, as you like. Only the state of Harness goes into `.git/info/exclude`.
 - **In your home folder:** the state of each session is in `~/.agents/harness-everything/`. With `--global`, the files for the hosts are there too.
-- **Do not add your own files to the folder of a Harness skill.** An update or an uninstall replaces or removes the whole folder.
 - **Uninstall keeps** your own content in shared files, and the lessons and settings of the project in `.harness/`.
+- **Where your own content is.** An update and an uninstall leave these alone:
+
+  | Content | Place |
+  | --- | --- |
+  | Error ledger and document settings of the project | `.agents/harness-everything/` |
+  | Lessons of the project | `.harness/experiences/` |
+  | Skills that the agent wrote for the project | `.claude/harness-everything/skills/generated/` |
+  | Your own lessons and work boards | `~/.harness/` |
+
+  The folder of a shipped skill, such as `.claude/skills/tdd/`, is replaced as a whole by an update.
 - Versions up to 1.28.0 delete `.harness/` with the lessons in it. Update before you uninstall.
 
 ---
