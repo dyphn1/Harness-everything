@@ -484,7 +484,30 @@ function classify(payload, rules, sessionDir) {
   const file = newSecretsFile(text, (payload && payload.cwd) || process.cwd());
   if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: path.basename(file) };
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) return KEY_SEND;
-  return null;
+  return waitsForItself(exact, text) ? SELF_WAIT : null;
+}
+
+// Owner, 2026-12-27: a wait that can go on for ever is stopped, any other wait only gets a reminder.
+// `pgrep -f` reads whole command lines, and the shell that waits holds the pattern in its own. On Linux one
+// wait finds itself; macOS leaves out the own shell, but two waits for the same thing find each other.
+const SELF_WAIT = { id: 'wait-finds-itself', broken: true, scope: 'always',
+  reason: 'This loop has no end but pgrep -f, and its own command line holds the text that it looks for. So it finds itself (Linux) or a second wait of the same kind (macOS), and waits for ever. Use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.' };
+
+const PGREP_F = String.raw`\bpgrep\s+((?:-\w+\s+)*-\w*f\w*(?:\s+-\w+)*)\s+(?:--\s+)?(?:"((?:[^"$\x60]|\$(?![\w{(]))+)"|'([^']+)'|([^\s"'$\x60;|&<>()]+))(?:\s*(?:\d|&)?>\s*(?:&\d|[^\s;|&]+))*\s*`;
+// The two forms whose only end is a pgrep that finds nothing. Everything else has, or may have, another end.
+const ENDLESS = [
+  new RegExp(String.raw`\b(?:while\s+|until\s+!\s*)${PGREP_F}[;\n]\s*do\b((?:(?!\bdone\b)[\s\S])*)\bdone\b`, 'g'),
+  new RegExp(String.raw`\bwhile\s+(?:true|:)\s*[;\n]\s*do\s+${PGREP_F}\|\|\s*break\b((?:(?!\bdone\b)[\s\S])*)\bdone\b`, 'g'),
+];
+
+function waitsForItself(exact, text) {
+  // In the prepared text a quoted example is one word and a here-document is gone, so this says that a loop runs.
+  if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s[\s\S]*\bdone\b/.test(text) || /\btimeout\s/.test(exact)) return false;
+  return ENDLESS.some(form => [...exact.matchAll(form)].some(([, flags, double, single, bare, body]) => {
+    // -x wants the whole command line to match, which a longer command never does.
+    if (/x/.test(flags) || /\b(?:break|exit|return|kill)\b/.test(body)) return false;
+    try { return new RegExp(double ?? single ?? bare).test(exact); } catch { return false; }
+  }));
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };
@@ -673,6 +696,12 @@ function evaluatePreToolUse(payload, options = {}) {
   }
 
   const reason = decisionReason(rule, table);
+  if (rule.broken) {
+    const record = recordDecision(payload, rule, table, host, 'rejected', { ...options, sessionDir: context.sessionDir }, { rejectionReason: 'command-cannot-work' });
+    return hostSupportsAsk(host)
+      ? { kind: 'deny', exitCode: 0, stdout: denyOutput(reason), stderr: null, rule, table, record }
+      : { kind: 'block', exitCode: 2, stdout: null, stderr: reason, rule, table, record };
+  }
   const leaving = LEAVING.has(rule.id) ? leavingSetting() : { value: 'ask' };
   const risk = hostSupportsAsk(host) ? [highRisk(payload, rule), leaving.problem].filter(Boolean).join(' ') || null : null;
   if (leaving.value === 'deny' && hostSupportsAsk(host)) {
