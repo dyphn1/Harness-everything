@@ -160,6 +160,18 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/scripts/secret-mask.js\" --codex",
+            "commandWindows": "node \"${PLUGIN_ROOT}\\hooks\\scripts\\secret-mask.js\" --codex",
+            "timeout": 15,
+            "statusMessage": "Hiding secret values in the output"
+          }
+        ]
+      },
+      {
         "matcher": "Bash|apply_patch",
         "hooks": [
           {

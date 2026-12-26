@@ -1,0 +1,131 @@
+'use strict';
+// A secret in tool output is replaced before the model reads it. The three real leaks (2026-11-24, 12-24, 12-25)
+// came from a process list and a dumped env object, so the check is on the output, not on the command.
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+
+const ROOT = path.resolve(__dirname, '..');
+const HOOK = path.join(ROOT, 'hooks', 'scripts', 'secret-mask.js');
+// Made at run time, so no key-shaped text is stored in the repository.
+const hex = n => crypto.createHash('sha512').update(`fixture-${n}`).digest('hex');
+const OPENROUTER = ['sk', 'or', 'v1', hex(1).slice(0, 64)].join('-');
+const NVIDIA = `nvapi-${Buffer.from(hex(2)).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 60)}`;
+const UNKNOWN_SHAPE = hex(3).slice(0, 40);
+
+function run(payload, { args = [], env = {} } = {}) {
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/KEY|TOKEN|SECRET|PASS/i.test(name)));
+  const r = spawnSync(process.execPath, [HOOK, ...args], {
+    input: typeof payload === 'string' ? payload : JSON.stringify(payload), env: { ...clean, ...env }, encoding: 'utf8',
+  });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim() ? JSON.parse(r.stdout) : null;
+}
+const bash = (stdout, stderr = '') => ({
+  hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'x' },
+  tool_response: { stdout, stderr, interrupted: false, isImage: false },
+});
+
+test('a process list with a key: only the key goes, the shape stays', () => {
+  const out = run(bash(`812 node worker.js --api-key ${OPENROUTER} --fast\n813 node ok.js`)).hookSpecificOutput;
+  assert.equal(out.hookEventName, 'PostToolUse');
+  assert.deepEqual(Object.keys(out.updatedToolOutput), ['stdout', 'stderr', 'interrupted', 'isImage']);
+  assert.match(out.updatedToolOutput.stdout, /^812 node worker\.js --api-key \[harness-hidden:[\w-]+\] --fast\n813 node ok\.js$/);
+  assert.match(out.additionalContext, /1 secret value/);
+  assert.ok(!JSON.stringify(out).includes(OPENROUTER));
+});
+
+test('a dumped env object: every value goes, also one whose shape is unknown', () => {
+  const env = { MY_SERVICE_TOKEN: UNKNOWN_SHAPE, NVIDIA_API_KEY: NVIDIA };
+  const out = JSON.stringify(run(bash(JSON.stringify([{ env }]), `failed with ${UNKNOWN_SHAPE}`), { env }));
+  assert.ok(!out.includes(UNKNOWN_SHAPE) && !out.includes(NVIDIA));
+  assert.match(out, /harness-hidden:MY_SERVICE_TOKEN/);
+});
+
+test('an env or shell file: the assigned value goes although this process does not have it', () => {
+  const file = `export PATH=/usr/bin\nexport ACME_API_KEY="${UNKNOWN_SHAPE}"\nDB_PASSWORD=${UNKNOWN_SHAPE}\nDEBUG=true\n`;
+  const read = { hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: '/x/.env' },
+    tool_response: { type: 'text', file: { filePath: '/x/.env', content: file, numLines: 4, startLine: 1, totalLines: 4 } } };
+  const { updatedToolOutput } = run(read).hookSpecificOutput;
+  assert.equal(updatedToolOutput.file.content,
+    'export PATH=/usr/bin\nexport ACME_API_KEY="[harness-hidden:ACME_API_KEY]"\nDB_PASSWORD=[harness-hidden:DB_PASSWORD]\nDEBUG=true\n');
+  assert.equal(updatedToolOutput.file.totalLines, 4);
+});
+
+test('a private key block goes', () => {
+  const block = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ') + `\n${hex(4)}\n` + ['-----END', 'PRIVATE KEY-----'].join(' ');
+  assert.ok(!JSON.stringify(run(bash(block))).includes(hex(4)));
+});
+
+test('ordinary output is left alone', () => {
+  const ordinary = [
+    'const key = process.env.OPENAI_API_KEY;', 'OPENAI_API_KEY=$OPENAI_API_KEY', 'API_KEY=<your-api-key-goes-here>',
+    'API_KEY=your-api-key-goes-here', `commit ${hex(5).slice(0, 40)}`, `"integrity": "sha512-${Buffer.from(hex(6)).toString('base64')}"`,
+    `key: node-cache-macOS-arm64-npm-${hex(7).slice(0, 64)}`, 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'ghp_' + 'x'.repeat(36),
+    'npm_config_user_agent_and_more_words', 'max_tokens=200000', 'GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}',
+  ].join('\n');
+  assert.equal(run(bash(ordinary), { env: { SSH_KEY_PATH: '/Users/someone/.ssh/id_ed25519', TOKEN_LIMIT: '200000' } }), null);
+  assert.equal(run({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: {},
+    tool_response: { type: 'image', file: { base64: OPENROUTER, type: 'image/png' } } }), null, 'an image is never rewritten');
+});
+
+test('a failed command cannot be rewritten on Claude Code, so the model is told', () => {
+  const out = run({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: {}, error: `Exit code 1\n${OPENROUTER}` });
+  assert.equal(out.hookSpecificOutput.hookEventName, 'PostToolUseFailure');
+  assert.match(out.hookSpecificOutput.additionalContext, /shown/);
+  assert.ok(!JSON.stringify(out).includes(OPENROUTER));
+});
+
+test('Codex gets the cleaned result in place of the original', () => {
+  for (const response of [`a ${OPENROUTER} b`, { output: `a ${OPENROUTER} b`, exit_code: 0 }]) {
+    const out = run({ ...bash(''), tool_response: response }, { args: ['--codex'] });
+    assert.equal(out.decision, 'block');
+    assert.match(out.reason, /a \[harness-hidden:[\w-]+\] b/);
+    assert.ok(!JSON.stringify(out).includes(OPENROUTER));
+  }
+  assert.equal(run({ ...bash(''), tool_response: 'all good' }, { args: ['--codex'] }), null);
+});
+
+test('a placeholder is never written over the real value', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'secret-mask-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, '.env');
+  fs.writeFileSync(file, `A_TOKEN=${UNKNOWN_SHAPE}\n`);
+  const write = content => run({ hook_event_name: 'PreToolUse', tool_name: 'Write', cwd: dir, tool_input: { file_path: file, content } });
+  assert.equal(write('A_TOKEN=[harness-hidden:A_TOKEN]\nB=1\n').hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(write('B=1\n'), null);
+  assert.equal(run({ hook_event_name: 'PreToolUse', tool_name: 'Edit', cwd: dir,
+    tool_input: { file_path: file, old_string: 'B=1', new_string: 'B=[harness-hidden:B_KEY]' } }).hookSpecificOutput.permissionDecision, 'deny');
+  fs.writeFileSync(file, 'text about [harness-hidden:NAME]\n');
+  assert.equal(write('more text about [harness-hidden:NAME]\n'), null, 'the file already talks about the placeholder');
+});
+
+test('broken, empty and very large input stays silent and fast', () => {
+  for (const input of ['', '{', 'null', '[]', '{"hook_event_name":"PostToolUse"}']) assert.equal(run(input), null);
+  const started = Date.now();
+  assert.equal(run(bash('API_KEY=a-'.repeat(400000))), null);
+  assert.ok(Date.now() - started < 5000);
+});
+
+test('it is registered for the tools that show output, on both hosts', () => {
+  const claude = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
+  const codex = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'hooks.json'), 'utf8')).hooks;
+  const matchers = (hooks, event) => (hooks[event] || []).filter(g => g.hooks.some(h => h.command.includes('secret-mask.js'))).map(g => g.matcher);
+  for (const tool of ['Bash', 'PowerShell', 'Read', 'Grep', 'mcp__x__y']) {
+    assert.ok(matchers(claude, 'PostToolUse').some(m => new RegExp(`^(?:${m})$`).test(tool)), tool);
+  }
+  assert.equal(matchers(claude, 'PostToolUseFailure').length, 1);
+  assert.deepEqual(matchers(claude, 'PreToolUse'), ['Edit|Write|MultiEdit']);
+  assert.ok(matchers(codex, 'PostToolUse').some(m => new RegExp(`^(?:${m})$`).test('Bash')));
+});
+
+test('a v2 hook event does not carry the environment', () => {
+  const payload = { hook_event_name: 'SessionStart', session_id: 's', cwd: ROOT, source: 'startup' };
+  for (const host of ['claude-code', 'codex']) {
+    for (const event of require(`../v2/hooks/${host}.js`).events(payload)) assert.ok(!('env' in event), host);
+  }
+});

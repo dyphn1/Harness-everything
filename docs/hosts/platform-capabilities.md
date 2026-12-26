@@ -27,6 +27,19 @@ A structured change that can be undone is left to the host; a merge, an overwrit
 
 `verification-remind.js --claude` returns `hookSpecificOutput.additionalContext` at `Stop`, which Claude Code gives to the model and which continues the turn ([hook reference](https://code.claude.com/docs/en/hooks#stop)). Text on stderr at exit 0 stays in the transcript, so `workflow-stop-gate.js` does not reach the model on this host. One live check on macOS (2026-12-25, Claude Code with Haiku, three sessions): an edit without a check gave one reminder and the session then ended; an edit followed by `npm test`, and a question without edits, gave none. Windows is mechanism-tested only.
 
+### Secrets in tool output
+
+`secret-mask.js` replaces a secret in tool output with `[harness-hidden:NAME]` before the model reads it. It looks at the output, not at the command: the leaks that led to it came from a process list and a dumped object. It hides the values of secret-named environment variables, values assigned to upper-case names such as `X_API_KEY`, known key formats and private key blocks.
+
+| Host | What happens | Evidence |
+|---|---|---|
+| Claude Code, command succeeded or file read | value replaced; also in the transcript file | one live session on macOS (2026-12-26, 2.1.358, made-up keys) |
+| Claude Code, command failed | the host cannot replace this output, so the model is told that a secret was shown | same live session |
+| Codex | result replaced through `decision: block` | mechanism test only |
+| OpenCode, Antigravity | not covered | none |
+
+A write that would put the placeholder over the real value in an existing file is refused on Claude Code. The original output still reaches the user's screen and host telemetry. A secret without a known format, a secret name or an environment variable is not found. This is a safety net, not a permission boundary.
+
 ### Codex CLI compact profile and Stop continuation
 
 The default Codex profile retains full routing and workflow composition. Opt in per invocation:
