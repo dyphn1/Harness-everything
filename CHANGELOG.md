@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.28.0](https://github.com/dyphn1/Harness-everything/compare/v1.27.0...v1.28.0) (2026-12-26)
+
+### Features
+
+* **gate:** ask before secrets leave the machine by more ways ([b28662b](https://github.com/dyphn1/Harness-everything/commit/b28662b5ae3e102af679b3626ff24240eb044103))
+* **gate:** let the user refuse secrets that would leave the machine ([def6dc5](https://github.com/dyphn1/Harness-everything/commit/def6dc5d1be08d79860eae835f68bed155f29eaa))
+
+### Bug Fixes
+
+* **gate:** close the ways out that an independent review found ([e1f9b36](https://github.com/dyphn1/Harness-everything/commit/e1f9b364f39bf6d7ba2c2aac0576023ea8e3193b))
+* **gate:** find here-documents in quotes by reading, not by a pattern ([f605df1](https://github.com/dyphn1/Harness-everything/commit/f605df164ea6ebb82ca5730753d96e04aa748a8b))
+* **gate:** let long text hold calls over lines and simple backslashes ([78c779b](https://github.com/dyphn1/Harness-everything/commit/78c779b8a02876724d9645c2a10926dc2bf51738))
+* **gate:** read text that the shell does not expand as text ([c6a9231](https://github.com/dyphn1/Harness-everything/commit/c6a9231ce7b8ae8c39fd0e76b416ecc7ad13ed78))
+* **gate:** recognise one exact form of long text in quotes ([cc78f5e](https://github.com/dyphn1/Harness-everything/commit/cc78f5e6843cb99db3b6d0cbb82fd29991194430))
+* **gate:** require paired brackets and quotes in long text ([dbb6f49](https://github.com/dyphn1/Harness-everything/commit/dbb6f49190a0ee915451eeeff5d98a6410ff9f99))
+
 ## [1.27.0](https://github.com/dyphn1/Harness-everything/compare/v1.26.6...v1.27.0) (2026-12-26)
 
 ### Features
