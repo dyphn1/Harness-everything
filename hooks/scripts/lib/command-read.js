@@ -14,7 +14,7 @@ const RUNS_HEREDOC = /(?:^|[;&|(\s])(?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:(?:ba|z
 const PREFIXES = [
   [new RegExp(`${START}(?:then|do|else|if|while|until|command|nohup|nice|time|timeout[^\\S\\n]+[\\d.]+[smhd]?|exec|!|\\{)[^\\S\\n]+`, 'g'), '$1'],
   [new RegExp(`${START}[A-Za-z_]\\w*=[^\\s;&|()]*[^\\S\\n]+`, 'g'), '$1'],
-  [new RegExp(`${START}(?:sudo|env)(?:[^\\S\\n]+-[ughC][^\\S\\n]+[^\\s;&|()]+|[^\\S\\n]+-[^\\s;&|()]+)*[^\\S\\n]+`, 'g'), '$1'],
+  [new RegExp(`${START}(?:sudo|env)(?:[^\\S\\n]+-[ughC][^\\S\\n]+[^\\s;&|()]+|[^\\S\\n]+-[^\\s;&|()]+)*[^\\S\\n]+(?![|;&)>\\n]|$)`, 'g'), '$1'], // `env | …` prints the environment and stays
   // More targets arrive on stdin, so a delete behind xargs always has one that is not known.
   [new RegExp(`${START}xargs(?:[^\\S\\n]+-[nPILdsE][^\\S\\n]+[^\\s;&|()]+|[^\\S\\n]+-[^\\s;&|()]+)*[^\\S\\n]+(rm(?=\\s))?`, 'g'), (_, start, rm) => start + (rm ? 'rm $stdin' : '')],
   [new RegExp(`${START}/(?:usr/)?(?:local/)?s?bin/`, 'g'), '$1'],

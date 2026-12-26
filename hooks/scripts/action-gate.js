@@ -5,11 +5,13 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const {
   getWorkspaceRoot,
   getSessionDir,
 } = require('./lib/harness-state');
 const { readCommand, reveal } = require('./lib/command-read');
+const { findSecrets } = require('./lib/secret-mask');
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
 const VALID_SCOPES = new Set(['always', 'outside-scratch']);
@@ -31,7 +33,7 @@ const GIT = `${START}git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*`;
 const REAL = `(?!${REST}\\s--(?:dry-run(?!=(?:none|false))|help\\b))`;
 const SHELL = '(?:ba|z|da|k)?sh';
 const FETCH = '(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)';
-const SECRETS_FILE = '(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-])';
+const SECRETS_FILE = '(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials|zshrc|zshenv|zprofile|bashrc|bash_profile|bash_login|profile|envrc)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-])';
 // Not sent: a file named by an option such as --key, and a file that is read from the other side (host:.env).
 // The first check is cheap and rules out most places; the others look back a bounded way.
 const NOT_SENT = '(?<![\\w.-])(?<![\\s\\ue020](?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s\\ue020=]\\S{0,200})(?<!\\s[^\\s:]{2,200}:\\S{0,200})';
@@ -40,8 +42,17 @@ const SENDS = [
   `wget\\b${PIPE}\\s--(?:post|body)-file`,
   `(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b${PIPE}\\s-InFile`,
   `(?:scp|rsync)\\b${PIPE}\\s[^\\s:]{2,}:`,
-  '(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b', 'rclone\\s+copy', 'gh\\s+gist\\s+create\\b',
+  '(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b', 'rclone\\s+copy', 'gh\\s+(?:gist\\s+create|release\\s+upload)\\b',
 ].join('|');
+// Text on GitHub. A plain word about a file is no content: only a file option, input or a substitution carries it.
+const POSTS = 'gh\\s+(?:issue|pr|release|discussion|gist|api)\\b';
+const CARRIES = '(?:\\s(?:--(?:body|notes)-file|--input|--(?:raw-)?field|-[Ff])[\\s=]+(?:[\\w.[\\]-]+=)?@?|<\\s*)(?:[^\\s;&|]*[/\\\\])?';
+// `$(cat .env)` or `$(< .env)`, also inside quotes, where command-read.js hides the space and the brackets.
+// Not across a line or a here-document, which is only text.
+const OPEN = '(?<!\\\\)(?:\\$[(\\ue028]|[`\\ue060])[\\s\\ue020]*'; // \` is a character, not a command
+const SUBST = `${OPEN}(?:(?:cat|head|tail|grep|sed|awk|base64|jq|type|gc|Get-Content)\\b|[<\\ue03c](?![<\\ue03c]))(?:(?!<<|\\ue03c\\ue03c)[^\\n\\ue00a)\\ue029\`\\ue060])*`;
+const DUMP = '(?:env|printenv|set|export\\s+-p|declare\\s+-x|(?:Get-ChildItem|gci|dir|ls)\\s+env:\\S*)';
+const NETWORK = `(?:${SENDS}|${POSTS}|(?:ssh|nc|ncat)\\s)`;
 
 // The JSON table is what runs; this copy is used when that file is missing or invalid. After a change
 // here, write the JSON again from BUILTIN_RULES. A test compares the two.
@@ -49,7 +60,9 @@ const SENDS = [
 const SHELLS = ['Bash', 'PowerShell'];
 const BUILTIN_RULES = [
   // First, because these also tell the user.
-  ['secrets-file-send', SHELLS, `(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
+  ['secrets-file-send', SHELLS, `(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`
+    + `|${START}${POSTS}${PIPE}(?:${CARRIES}|${SUBST})${SECRETS_FILE}|${START}[^\\r\\n;&|]*${SECRETS_FILE}[^\\r\\n;&|]*\\|${PIPE}(?<=\\|\\s*)${POSTS}`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
+  ['environment-send', SHELLS, `${START}${DUMP}\\s*\\|${PIPE}(?<=\\|\\s*)${NETWORK}|${START}(?=${NETWORK})${PIPE}${OPEN}${DUMP}[\\s\\ue020]*[)\\ue029|\\ue07c\`\\ue060]`, '', 'All environment variables, keys included, would leave this machine.', 'always', true],
   ['remote-script-run', SHELLS, [
     `${START}${FETCH}\\b${PIPE}\\|\\s*(?:${SHELL}(?:\\s+-(?![A-Za-z]*c\\b)${REST})?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)`,
     `${START}(?:eval\\s+)?(?:\\$\\(|\`)\\s*(?:curl|wget)\\b`,
@@ -322,6 +335,17 @@ function deleteTargets(text, ruleId, cwd) {
   const name = { 'recursive-delete': /^rm$/, 'find-delete': /^find$/, 'powershell-recursive-force-delete': /^(?:Remove-Item|ri|rm|rmdir|rd|del|erase)$/i }[ruleId];
   if (!name) return [];
   const targets = [];
+  walkCommands(text, cwd, (verb, rest, folders) => {
+    if (!name.test(verb || '')) return;
+    const option = rest.findIndex(word => /^[-!]/.test(word));
+    const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-'));
+    for (const target of named) targets.push({ target: expandTemp(target, text), folders });
+  });
+  return targets;
+}
+
+// Calls visit(verb, words, folders) for every command in the prepared text.
+function walkCommands(text, cwd, visit) {
   let seen = [cwd];
   let folders = [cwd];
   const commands = text.replace(/(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g, ' ').split(/(&&|[;&|()\n])/);
@@ -337,13 +361,44 @@ function deleteTargets(text, ruleId, cwd) {
       folders = [...new Set(folders.map(from => (known && (from || pathApiFor(to).isAbsolute(to)) ? absoluteTarget(to, from) : null)))];
       seen = [...new Set([...seen, ...folders])];
       if (seen.length > 20) seen = folders = [null]; // too many to follow
-    } else if (name.test(verb || '')) {
-      const option = rest.findIndex(word => /^[-!]/.test(word));
-      const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-'));
-      for (const target of named) targets.push({ target: expandTemp(target, text), folders });
-    }
+    } else visit(verb, rest, folders);
   }
-  return targets;
+}
+
+// A path that `git add` would put into the index for the first time and that usually holds secrets, or null.
+// Owner, 2026-12-26: a file that is in the index already is left alone.
+function newSecretsFile(text, cwd) {
+  if (!/\bgit\b[^\n]*\s(?:add|stage)\b/.test(text)) return null;
+  const secret = new RegExp(`${SECRETS_FILE}$`);
+  let found = null;
+  walkCommands(text, cwd, (verb, rest, folders) => {
+    if (verb !== 'git' || found) return;
+    let i = 0;
+    let inside = '.';
+    for (; /^-/.test(rest[i] || ''); i++) if (/^-[Cc]$/.test(rest[i])) { if (rest[i] === '-C') inside = path.join(inside, rest[i + 1] || ''); i++; }
+    if (!/^(?:add|stage)$/.test(rest[i] || '')) return;
+    const args = rest.slice(i + 1);
+    const end = args.indexOf('--');
+    const options = (end < 0 ? args : args.slice(0, end)).filter(word => word.startsWith('-'));
+    const has = (long, short) => options.some(word => word === long || new RegExp(`^-[a-zA-Z]*${short}`).test(word));
+    if (has('--dry-run', 'n') || has('--update', 'u')) return;
+    const paths = args.filter((word, at) => (end >= 0 && at > end) || !word.startsWith('-'));
+    if (!paths.length) { if (!has('--all', 'A')) return; paths.push(':/'); }
+    for (const folder of folders.filter(Boolean)) {
+      const git = (...more) => {
+        const r = spawnSync('git', ['ls-files', '-z', ...more, '--', ...paths], { cwd: path.resolve(folder, inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });
+        return r.status === 0 ? r.stdout.split('\0') : null; // no repository, or too slow: git and the host decide
+      };
+      const fresh = git('--others', ...(has('--force', 'f') ? [] : ['--exclude-standard']));
+      if (!fresh) continue;
+      found = fresh.find(file => secret.test(file)) || null;
+      // Written by an earlier part of the same command, so not on disk yet.
+      const named = found ? [] : paths.filter(file => secret.test(file) && !fs.existsSync(path.resolve(folder, inside, file)));
+      if (named.length && !git().some(Boolean)) found = named[0];
+      if (found) return;
+    }
+  });
+  return found;
 }
 
 // $TMPDIR is known when the command does not set it.
@@ -425,15 +480,27 @@ function classify(payload, rules, sessionDir) {
     if (rule.scope === 'outside-scratch' && !outsideScratchMatchApplies(rule, text, payload, sessionDir)) continue;
     return rule;
   }
+  if (!SHELLS.includes(tool)) return null;
+  const file = newSecretsFile(text, (payload && payload.cwd) || process.cwd());
+  if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: path.basename(file) };
+  if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) return KEY_SEND;
   return null;
+}
+
+const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };
+
+// A key in the arguments of an MCP tool that does more than read.
+function structuredSecret(payload, descriptor) {
+  return descriptor.toolFamily === 'mcp' && descriptor.classification !== 'safe' && findSecrets(toolInputOf(payload)).size ? KEY_SEND : null;
 }
 
 // High risk: a security-sensitive rule, or any matched action that names a secrets file or changes access.
 // Returns what to tell the user, or null.
 function highRisk(payload, rule) {
   const tool = toolNameOf(payload);
+  if (!SHELLS.includes(tool) && rule.tellUser) return `[Harness actionGate:${rule.id}] ${rule.reason}`;
   if (!SHELLS.includes(tool)) return changesAccess(payload) ? `[Harness actionGate:${rule.id}] This changes who has access, or a secret.` : null;
-  const file = new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), tool)));
+  const file = rule.file ? [rule.file] : new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), tool)));
   if (!rule.tellUser && !file) return null;
   return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${file[0]}.` : ''}`;
 }
@@ -565,7 +632,7 @@ function evaluatePreToolUse(payload, options = {}) {
   const context = sessionContext(payload, options.sessionDir);
   const table = options.ruleTable || loadRuleTable(options.rulePath || RULES_PATH);
   const structured = structuredRule(payload, options);
-  const rule = structured.rule || classify(payload, table.rules, context.sessionDir);
+  const rule = structuredSecret(payload, structured.descriptor) || structured.rule || classify(payload, table.rules, context.sessionDir);
   const host = detectHost(payload, options.host);
 
   if (!rule) {
