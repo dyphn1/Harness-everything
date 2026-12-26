@@ -36,8 +36,9 @@ const normal = c => ({ name: c.name || c.context, workflow: c.workflowName || ''
 // one that has not ended is newer than one that has.
 function newest(checks) {
   const latest = new Map();
-  for (const check of checks) {
-    const key = `${check.workflow}\n${check.name}`;
+  for (const [i, check] of checks.entries()) {
+    // Without a workflow it comes from another app, and GitHub lists only the newest one of each.
+    const key = check.workflow ? `${check.workflow}\n${check.name}` : i;
     const other = latest.get(key);
     const pending = c => c.result === 'PENDING';
     if (!other || (pending(check) === pending(other) ? (check.started || '') >= (other.started || '') : pending(check))) latest.set(key, check);
@@ -54,7 +55,7 @@ function look({ pr, repo, except = [] }, run = gh) {
   const head = view.headRefOid;
   const all = newest((view.statusCheckRollup || []).map(normal));
   const twice = except.find(name => all.filter(c => c.name === name).length > 1);
-  if (twice) return { state: 'stop', detail: `"${twice}" is a check in more than one workflow; name it as "${all.find(c => c.name === twice).workflow} / ${twice}"` };
+  if (twice) return { state: 'stop', detail: `"${twice}" is a check in more than one workflow; name it as "<workflow> / ${twice}"` };
   const checks = all.filter(c => !except.includes(c.name) && !except.includes(`${c.workflow} / ${c.name}`));
   if (!checks.length && !view.statusCheckRollup?.length) return { state: 'waiting', head, detail: 'no checks yet' };
   const pending = checks.filter(c => c.result === 'PENDING');

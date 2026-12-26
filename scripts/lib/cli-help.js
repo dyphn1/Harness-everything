@@ -81,7 +81,7 @@ Options:
   --runner <codex|opencode|agy>
   --model <id>
   --card <file>        The task as Markdown: what, which files, which check
-  --worktree <folder>  Where the worker changes files
+  --worktree <folder>  Where the worker changes files: a Git project or one of its worktrees
   --scratch <folder>   Absolute path for its temporary files, outside every repository
   --report <file>      Where the report goes
 

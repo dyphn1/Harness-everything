@@ -171,6 +171,21 @@ test('a message and a write at the same time do not undo each other', async (t) 
   for (const n of [1, 2, 3, 4]) assert.doesNotMatch(s.save(`Please save lesson ${n}`, 'x').stderr, /did not say/);
 });
 
+test('a sentence with a file name, a number or a missing space can be quoted', (t) => {
+  for (const [message, words] of [
+    ['Please remember the rule for checkout.test.js. Now fix the build.', 'Please remember the rule for checkout.test.js.'],
+    ['Fix it, then save the lesson about v1.28.0: keep it short', 'then save the lesson about v1.28.0'],
+    ['修好登入,然後記住 src/date.js:12 的教訓。謝謝', '然後記住 src/date.js:12 的教訓'],
+    ['Done!Remember this lesson', 'Remember this lesson'],
+    ['He said "save this lesson." Then he left', 'save this lesson'],
+  ]) {
+    const s = setup(t);
+    s.send(message);
+    const r = s.save(words);
+    assert.equal(r.status === 0, !message.startsWith('He said'), `${words}: ${r.stdout}${r.stderr}`);
+  }
+});
+
 test('a message that the host delivers twice gives one write', (t) => {
   for (const key of ['turn_id', 'prompt_id']) {
     const s = setup(t);

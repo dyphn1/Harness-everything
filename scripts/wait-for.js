@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// Waits for a process to end or for a file to say that a job is done. A loop around `pgrep -f` often
-// finds the waiting shell itself and never ends; a number and a file cannot be mistaken.
+// Waits for a process to end or for a file to say that a job is done. A loop around `pgrep -f` can
+// find the waiting shell itself (Linux) or a second wait of the same kind (macOS) and never end.
 // Exit: 0 it happened, 2 wrong use, 3 time is up.
 
 const fs = require('node:fs');

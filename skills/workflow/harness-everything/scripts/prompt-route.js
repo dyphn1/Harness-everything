@@ -34,7 +34,10 @@ function rememberWords(payload, prompt) {
   if (!prompt || !(payload?.session_id || payload?.sessionId)) return;
   const { sessionDir, sessionId } = loadRuntime().runtime.loadWorkflow(payload);
   const salt = crypto.randomBytes(16).toString('hex');
-  const parts = new Set([prompt, ...prompt.split(/[.;!?\n。；！？]+/), ...prompt.split(/[.,;:!?\n，。；：！？、]+/)].map(normalWords).filter(Boolean));
+  // A mark between two letters or digits ends nothing (checkout.test.js), but somebody may leave out the space
+  // behind it. So both readings count.
+  const marks = [/(?<!\w)[.;!?]|[.;!?](?!\w)|[\n。；！？]/, /(?<!\w)[.,;:!?]|[.,;:!?](?!\w)|[\n，。；：！？、]/, /[.;!?\n。；！？]/, /[.,;:!?\n，。；：！？、]/];
+  const parts = new Set([prompt, ...marks.flatMap(mark => prompt.split(mark))].map(normalWords).filter(Boolean));
   const hashes = [...parts].map(words => crypto.createHash('sha256').update(salt + words).digest('hex').slice(0, 32));
   // A hook that is installed twice sends the same message twice; the number of the turn shows it.
   const turn = payload.turn_id || payload.prompt_id;

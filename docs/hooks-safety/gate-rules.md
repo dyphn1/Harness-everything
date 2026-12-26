@@ -1,6 +1,6 @@
 # Action gate rules
 
-The line: the gate may stop only what is **irreversible or security-sensitive**. Everything else is a reminder. There is one exception, decided by the owner on 2026-12-27: `wait-finds-itself`, a wait that may never end and for which a reminder came too late.
+The line: the gate may stop only what is **irreversible or security-sensitive**. Everything else is a reminder.
 
 This page describes what [action-gate.js](../../hooks/scripts/action-gate.js) and [action-gate-rules.json](../../hooks/scripts/action-gate-rules.json) match since [#745](https://github.com/dyphn1/Harness-everything/issues/745). The owner decided on 2026-12-25 that the gate also covers secrets files and downloaded scripts, and that a high-risk action needs an explicit yes. The aim is to catch the common forms cheaply, not every spelling. Someone who wants to get around the rules can.
 
@@ -10,7 +10,6 @@ This page describes what [action-gate.js](../../hooks/scripts/action-gate.js) an
 | --- | --- | --- |
 | Claude Code, default | `Bash`, `PowerShell`, `mcp__*` | Records it, and the permission mode decides. A **high-risk** match asks the first time, in every mode |
 | Claude Code, `always-ask` | same | Asks |
-| Claude Code, `wait-finds-itself` | same | Stops (deny) |
 | Codex | `Bash`, `apply_patch`, `mcp__*` | Stops (exit 2) |
 | Antigravity | `run_command`, as `Bash` | Stops (deny) |
 | Unknown host | any | Stops |
@@ -79,7 +78,6 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `secret-value-send` | A key or another secret value in the text of a `gh` post | `curl -H "Authorization: Bearer $KEY"` |
 | `remote-script-run` | `curl … \| sh`, `bash <(curl …)`, `sh -c "$(curl …)"`, a download that the same command runs | `curl … \| python3 -m json.tool`, `curl -o file` |
 | `github-make-public` | `gh repo edit --visibility public` | `--visibility private` |
-| `wait-finds-itself` | A loop that goes on as long as `pgrep -f <text>` finds something, when the text is found in the command itself: `while pgrep`, `until ! pgrep`, and in a loop `pgrep … \|\| break` (also `exit`, `return`) or `if ! pgrep …; then break`. A `for` loop of this kind ends, but only after its whole time. Always stopped, on every host that has the gate; the message names `harness wait`. On Linux one such wait finds itself; on macOS two waits for the same thing find each other | `until pgrep -f codex`, `pgrep -f '[c]odex exec'`, `pgrep -x codex`, `pgrep -fx codex`, a pattern in a variable, `pgrep -f codex \| grep -v $$`, a loop that only prints, `pgrep -f` outside a loop, and rarer spellings of such a wait |
 
 **Secrets files:** `.env` and `.env.<name>` (not `example`, `sample`, `template` or `dist`), private SSH keys, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc`, `.git-credentials`, the start files of a shell (`.zshrc`, `.zprofile`, `.bashrc`, `.profile`, `.envrc` and the like), `.aws/credentials`, `.kube/config`, `credentials.json` and service account files.
 

@@ -62,6 +62,8 @@ test('only the newest run of a check counts', async () => {
   assert.equal((await go(github({ checks: [check('doc-governance', 'SUCCESS', 8, '2026-12-26T17:31:42Z'), check('doc-governance', 'FAILURE', 9, '2026-12-26T17:32:39Z')] }))).code, 1);
   assert.equal(look({ pr: '7' }, github({ checks: [before, check('doc-governance', '', 9, null)] }).run).state, 'waiting');
   assert.equal((await go(github({ checks: [{ ...before, workflowName: 'Other' }, after] }))).code, 1, 'the same name in another workflow is another check');
+  const app = (conclusion, at) => ({ ...check('build', conclusion, 5, at), workflowName: '' });
+  assert.equal((await go(github({ checks: [app('FAILURE', '2026-12-26T12:01:00Z'), app('SUCCESS', '2026-12-26T12:02:00Z')] }))).code, 1, 'two apps can use one name');
 });
 
 test('green only when every check passed, also those of other apps', async () => {

@@ -484,56 +484,7 @@ function classify(payload, rules, sessionDir) {
   const file = newSecretsFile(text, (payload && payload.cwd) || process.cwd());
   if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: path.basename(file) };
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) return KEY_SEND;
-  return waitsForItself(exact, text) ? SELF_WAIT : null;
-}
-
-// Owner, 2026-12-27: not dangerous, but the wait can last for ever, and a reminder came too late three
-// times. `pgrep -f` reads whole command lines, and the shell that waits holds the pattern in its own. On
-// Linux one wait finds itself; macOS leaves out the own shell, but two waits for the same thing find each other.
-const SELF_WAIT = { id: 'wait-finds-itself', broken: true, scope: 'always',
-  reason: 'This loop waits with pgrep -f for a text that its own command line holds, so it finds itself (Linux) or a second wait of the same kind (macOS) and may never end. Use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.' };
-
-const PGREP_F = /\bpgrep\s+((?:-\w+\s+)*-\w*f\w*\s+(?:-\w+\s+)*)(?:--\s+)?(?:"((?:[^"$`]|\$(?![\w{(]))+)"|'([^']+)'|([^\s"'$`;|&<>()]+))/g;
-
-// The loops of a script as text, inner ones included. Quoted text is masked, so a `done` in it ends nothing.
-function shellLoops(script) {
-  const masked = script.replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'/g, quoted => 'x'.repeat(quoted.length));
-  const open = [];
-  const loops = [];
-  for (const word of masked.matchAll(/(?<=^|[;\n&|({!]|\b(?:then|do|else)\s)[^\S\n]*(while|until|for)\b|(?<=[;\n&})])[^\S\n]*(done)\b/g)) {
-    if (word[1]) open.push({ kind: word[1], start: word.index });
-    else if (open.length) {
-      const { kind, start } = open.pop();
-      const end = word.index + word[0].length;
-      const head = masked.slice(start, end).search(/[;\n]\s*do\b/);
-      loops.push({ text: script.slice(start, end), kind, head: kind === 'for' ? 0 : head });
-    }
-  }
-  const inner = [...script.matchAll(/(?:\s-\w*c|\beval)\s+(?:"((?:[^"\\]|\\[\s\S])*)"|'([^']*)')/g)];
-  return [...loops, ...inner.flatMap(match => shellLoops(match[1] ?? match[2]))];
-}
-
-function waitsForItself(exact, text) {
-  // The prepared text has no quoted examples and no here-documents: no pgrep in it means that none runs.
-  if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f/.test(text)) return false;
-  return shellLoops(exact).some(loop => [...loop.text.matchAll(PGREP_F)].some(match => {
-    if (!goesOnWhileFound(loop, match)) return false;
-    const pattern = match[2] ?? match[3] ?? match[4];
-    // -x wants the whole command line to match.
-    try { return new RegExp(/x/.test(match[1]) ? `^(?:${pattern})$` : pattern, 's').test(exact); } catch { return false; }
-  }));
-}
-
-// Only the common forms: `while pgrep`, `until ! pgrep`, and in the loop `pgrep || break` or `if ! pgrep; then break`.
-// A loop that ends when pgrep finds something cannot hang on itself.
-function goesOnWhileFound({ text, kind, head }, match) {
-  const before = text.slice(0, match.index);
-  const after = text.slice(match.index + match[0].length);
-  if (/^[^;\n|]*\|\s*grep\s+-\w*v/.test(after)) return false; // it leaves out its own number
-  const negated = /!\s*$|-z\s*"?\$\(\s*$/.test(before);
-  if (match.index < head) return (kind === 'while') !== negated && !/^[;\n]\s*do\s+(?:break|exit|return)\b/.test(text.slice(head));
-  return negated ? /\bif\s+!\s*$/.test(before) && /^[^;\n]*[;\n]\s*then\s+(?:break|exit|return)\b/.test(after)
-    : /^(?:(?!&&)[^;\n])*\|\|\s*(?:\{\s*)?(?:break|exit|return)\b/.test(after);
+  return null;
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };
@@ -722,12 +673,6 @@ function evaluatePreToolUse(payload, options = {}) {
   }
 
   const reason = decisionReason(rule, table);
-  if (rule.broken) {
-    const record = recordDecision(payload, rule, table, host, 'rejected', { ...options, sessionDir: context.sessionDir }, { rejectionReason: 'command-cannot-work' });
-    return hostSupportsAsk(host)
-      ? { kind: 'deny', exitCode: 0, stdout: denyOutput(reason), stderr: null, rule, table, record }
-      : { kind: 'block', exitCode: 2, stdout: null, stderr: reason, rule, table, record };
-  }
   const leaving = LEAVING.has(rule.id) ? leavingSetting() : { value: 'ask' };
   const risk = hostSupportsAsk(host) ? [highRisk(payload, rule), leaving.problem].filter(Boolean).join(' ') || null : null;
   if (leaving.value === 'deny' && hostSupportsAsk(host)) {
