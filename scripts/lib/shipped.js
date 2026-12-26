@@ -36,10 +36,13 @@ const GUIDANCE = new Set([
 
 // `group` is the hook group of the command: with our id the folder of the package can have any name.
 function isShippedCommand(hook, group) {
-  const command = hook && typeof hook.command === 'string' ? hook.command : '';
-  const [, folder, name] = /[\\/](hooks|harness-everything)[\\/]scripts[\\/]([\w-]+)\.js\b/.exec(command) || [];
+  // The whole command has to be ours: `node <script> [--option]`. An echo, a copy or an added part is not.
+  const command = hook && typeof hook.command === 'string' ? hook.command.trim() : '';
+  const [, quoted, bare] = /^node\s+(?:"([^"]+)"|([^\s"]+))(?:\s+--[\w-]+)*$/.exec(command) || [];
+  const script = quoted || bare || '';
+  const [, folder, name] = /(?:^|[\\/])(hooks|harness-everything)[\\/]scripts[\\/]([\w-]+)\.js$/.exec(script) || [];
   if (!folder || !(folder === 'hooks' ? HOOK_SCRIPTS : CORE_SCRIPTS).has(name)) return false;
-  return String(group?.id || '').startsWith('harness:') || /[\\/]harness-(?:everything|skills)(?:@[^\\/]*)?[\\/]/i.test(command);
+  return String(group?.id || '').startsWith('harness:') || /(?:^|[\\/])harness-(?:everything|skills)(?:@[^\\/]*)?[\\/]/i.test(script);
 }
 
 const guidanceHash = text => crypto.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');

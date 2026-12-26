@@ -484,10 +484,10 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
   const useCanonical = !!canonicalDir && linkMode !== 'copy';
   // A folder with the name of our skill that we did not write is the user's own skill.
   const places = [...(useCanonical ? [canonicalDir] : []), ...targetDirs.map(target => target.path)];
-  const tracked = new Set(targetDirs.flatMap(target => (manifest.readManifest(target.manifestPath).skills || []).map(entry => entry.dirPath)));
+  const tracked = new Map(targetDirs.flatMap(target => (manifest.readManifest(target.manifestPath).skills || []).map(entry => [entry.dirPath, entry.canonicalPath])));
   chosenSkills = chosenSkills.filter(skillName => {
     const own = places.map(place => path.join(place, skillName)).find(dir => pathPresent(dir) && (isLinkPath(dir)
-      ? !tracked.has(dir) && !(canonicalDir && path.resolve(path.dirname(dir), fs.readlinkSync(dir)) === path.resolve(canonicalDir, skillName))
+      ? ![tracked.get(dir), canonicalDir && path.join(canonicalDir, skillName)].some(ours => ours && path.resolve(ours) === path.resolve(path.dirname(dir), fs.readlinkSync(dir)))
       : !isHarnessSkillDir(dir)));
     if (own) console.warn(`  ⚠️ Kept your own skill, and did not install ours with the same name: ${displayPath(own, workspaceRoot)}`);
     return !own;
@@ -602,6 +602,13 @@ function manifestTrackedSkills(manifestPath, scopeLabel) {
   return results;
 }
 
+// A name that ships now or shipped before it was renamed.
+let shippedNames;
+function isShippedSkillName(name) {
+  shippedNames ??= new Set([...getAvailableSkills(path.resolve(__dirname, '..', '..')), ...Object.keys(require('./rename-map').loadRenameMap().skills || {})]);
+  return shippedNames.has(name);
+}
+
 function getInstalledSkills(workspaceRoot, userHome, opts = {}) {
   const includeLegacy = opts.includeLegacy !== false;
   const results = [];
@@ -640,14 +647,12 @@ function getInstalledSkills(workspaceRoot, userHome, opts = {}) {
 
   const known = new Set(results.flatMap(r => r.canonicalPath ? [r.dirPath, r.canonicalPath] : [r.dirPath]));
   // Without a manifest entry the author alone proves nothing: the same author writes other skills too.
-  const { skills: renamed } = require('./rename-map').loadRenameMap();
-  const shipped = new Set([...getAvailableSkills(path.resolve(__dirname, '..', '..')), ...Object.keys(renamed || {})]);
   for (const item of legacyDirs) {
     if (!fs.existsSync(item.path) || fs.lstatSync(path.dirname(item.path)).isSymbolicLink()) continue;
     try {
       const entries = fs.readdirSync(item.path, { withFileTypes: true });
       for (const entry of entries) {
-        if (!entry.isDirectory() || !shipped.has(entry.name)) continue;
+        if (!entry.isDirectory() || !isShippedSkillName(entry.name)) continue;
         const dirPath = path.join(item.path, entry.name);
         if (known.has(dirPath)) continue;
         if (isHarnessSkillDir(dirPath)) {
@@ -708,7 +713,14 @@ function removeSkill(entry, ctx = {}) {
 }
 
 function removeAgent(entry) {
-  if (entry.filePath && fs.existsSync(entry.filePath)) fs.unlinkSync(entry.filePath);
+  if (entry.filePath && fs.existsSync(entry.filePath)) {
+    const source = path.join(getSkillSourceDir(path.resolve(__dirname, '..', '..'), 'team-run'), 'agents', path.basename(entry.filePath));
+    if (fs.existsSync(source) && fs.readFileSync(source, 'utf8') === fs.readFileSync(entry.filePath, 'utf8')) fs.unlinkSync(entry.filePath);
+    else {
+      fs.renameSync(entry.filePath, `${entry.filePath}.replaced`);
+      console.log(`  Kept a changed or older agent under another name: ${displayPath(entry.filePath)}.replaced`);
+    }
+  }
   if (entry.manifestPath) manifest.removeAgentFromManifest(entry.manifestPath, entry.filePath);
 }
 
@@ -723,6 +735,7 @@ module.exports = {
   validateReleaseInventory,
   getSkillInfo,
   isHarnessSkillDir,
+  isShippedSkillName,
   isLinkPath,
   pathPresent,
   getCanonicalSkillsDir,

@@ -71,6 +71,7 @@ function verifyManifest(manifestPath, expectedSkillRoot) {
     return { checked: true, failures };
   }
   const data = manifest.readManifest(manifestPath);
+  if (!data.skills.length && !data.agents.length) return { checked: false, failures };
   if (data.package !== manifest.PACKAGE_NAME) failures.push(`manifest package is ${data.package || '(missing)'}`);
   if (data.version !== packageVersion) failures.push(`STALE version: installed ${data.version || '(missing)'}, source ${packageVersion}`);
   const known = availableSkills();

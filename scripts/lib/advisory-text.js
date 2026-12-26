@@ -131,6 +131,9 @@ function removeOwnFile(targetFile, content, label) {
   console.log(`  ✅ Removed ${label}: ${displayPath(targetFile)}`);
 }
 
+// The front matter of the rule in every version: these keys, in this order, and nothing else.
+const CONTINUE_HEADERS = [/^---\nname: Harness OS Guidance\n(?:alwaysApply: true\n)?description: "Harness OS [^"\n]*"\n(?:alwaysApply: true\n)?---\n$/];
+
 function installContinueRule(targetFile, label) {
   const dir = path.dirname(targetFile);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -154,7 +157,8 @@ function removeContinueRule(targetFile) {
     const content = fs.readFileSync(targetFile, 'utf8');
     if (hasHarnessMarker(content)) {
       const [block] = guidanceBlocks(content);
-      if (!block || content.slice(block[1]).trim() || !/^---\r?\nname: Harness OS Guidance\r?\n(?:(?!---)[^\n]*\n)*---\s*$/.test(content.slice(0, block[0]))) {
+      const header = content.slice(0, block?.[0]).replace(/\r\n/g, '\n');
+      if (!block || content.slice(block[1]).trim() || !CONTINUE_HEADERS.some(known => known.test(header))) {
         console.warn(`  ⚠️ Kept ${displayPath(targetFile)}: it was changed after the install.`);
         return;
       }

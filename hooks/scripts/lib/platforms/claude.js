@@ -16,7 +16,8 @@ function cleanupLegacySkillsDir(oldSkillsDir) {
     let removedAny = false;
     for (const entry of entries) {
       if (entry.name === 'generated') continue;
-      if (!entry.isDirectory() || !require('../../../../scripts/lib/skills').isHarnessSkillDir(path.join(oldSkillsDir, entry.name))) {
+      const { isHarnessSkillDir, isShippedSkillName } = require('../../../../scripts/lib/skills');
+      if (!entry.isDirectory() || !isShippedSkillName(entry.name) || !isHarnessSkillDir(path.join(oldSkillsDir, entry.name))) {
         console.warn(`  ⚠️ Kept a file that Harness did not write: ${path.join(oldSkillsDir, entry.name)}`);
         continue;
       }
@@ -150,7 +151,7 @@ module.exports = {
       claudeHooks.mergeHarnessHooks(claudeConfig, resolvedHooks);
     }
 
-    fs.writeFileSync(claudeSettingsFile, claudeHooks.settingsText(claudeConfig, before), 'utf8');
+    fs.writeFileSync(claudeSettingsFile, require('../../../../scripts/lib/claude-hooks').settingsText(claudeConfig, before), 'utf8');
     console.log(`  ✅ Claude Code hooks: ${isGlobal ? '~/' : ''}.claude/settings.json`);
     cleanupLegacySkillsDir(path.join(claudeDir, 'harness-everything', 'skills'));
   },

@@ -33,12 +33,13 @@ function settingsText(config, before = '') {
 
 function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMap()) {
   claudeConfig.hooks = claudeConfig.hooks || {};
-  // A renamed hook would otherwise stay beside its replacement and run twice.
+  // A hook of ours that does not ship any more would stay beside its replacement, and both would run.
   const shipped = new Set(Object.values(resolvedHooks).flat().map(hook => hook.id));
   for (const [hookType, hookList] of Object.entries(claudeConfig.hooks)) {
     if (!Array.isArray(hookList)) continue;
-    if (!hookList.some(hook => shipped.has(renamedHookId(hook && hook.id, renameMap)))) continue;
-    const kept = hookList.flatMap(hook => shipped.has(renamedHookId(hook && hook.id, renameMap)) ? withoutOurs(hook) : [hook]);
+    const retired = hook => hasOurId(hook) && (!shipped.has(hook.id) || shipped.has(renamedHookId(hook.id, renameMap)));
+    if (!hookList.some(retired)) continue;
+    const kept = hookList.flatMap(hook => retired(hook) ? withoutOurs(hook) : [hook]);
     if (kept.length) claudeConfig.hooks[hookType] = kept;
     else delete claudeConfig.hooks[hookType];
   }

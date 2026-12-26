@@ -83,7 +83,8 @@ function currentStage(payload) {
     const dir = board.findBoard(payload.cwd);
     const id = dir && board.resolveItem(dir, payload.cwd);
     const { status } = id ? board.deriveStatus(dir, id, payload.cwd) : {};
-    return id && !['done', 'confirmed'].includes(status) ? { id, title: String(board.loadCard(dir, id).title || '') } : null;
+    const card = id && !['done', 'confirmed'].includes(status) ? board.loadCard(dir, id) : null;
+    return card?.id === id && id ? { id, title: String(card.title || '') } : null;
   } catch { return null; }
 }
 
@@ -211,8 +212,10 @@ function activeExecutionFor(persisted, plan) {
 }
 
 // Printed last so it is the nearest instruction when the turn ends (docs/predictor/observations.md#label-line).
-function printPendingGate(workflow) {
+// `shown` is the gate that the text above already names.
+function printPendingGate(workflow, shown = null) {
   const gate = workflow?.pendingGate || workflow?.workflowPlan?.actionGate;
+  if (shown?.required && (gate?.reasonCodes || []).every(code => shown.reasonCodes.includes(code))) return;
   if (gate?.required) console.log(`=> ACTION GATE REQUIRED: ${(gate.reasonCodes || []).join(', ')}; disposition=${gate.disposition}. Asked for in this session; if it was cancelled or is done, say so and go on.`);
 }
 
@@ -258,12 +261,14 @@ function run(raw) {
   let failure = null;
   if (!hostNotification && process.env.HARNESS_CODEX_COMPACT_ROUTER === '1' && plan) {
     try {
-      const { hooksRoot } = loadRuntime();
+      const { runtime, hooksRoot } = loadRuntime();
+      const { workflow: waiting } = runtime.loadWorkflow(payload);
       const { beginCompactTurn } = require(path.join(hooksRoot, 'lib/codex-compact'));
       if (beginCompactTurn(payload, plan, result.contract.taskShape)) {
         console.log('Harness compact execution (bounded Tier 2, full topology deferred).');
         console.log('Establish relevant environment facts, stay in scope, and start the requested work promptly. Use relevant skills as needed. Verify the actual deliverable with a standalone objective check after changes (e.g. npm test, without chaining other commands); if evidence is missing, complete the work or report the concrete blocker. Reassess failures. Native permissions and Harness action gates remain active.');
         console.log('For non-trivial work show ### 🚦 Harness Status with Current, Read / Evidence, and Next. ' + core.STATUS_SKIP);
+        if (waiting?.state !== 'satisfied') printPendingGate(waiting);
         console.log('End with one hidden harness-label JSON line (workflow null; classify actual work):');
         console.log('<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix","test"],"workflow":null,"skills":[]} -->');
         return;
@@ -297,7 +302,7 @@ function run(raw) {
     const activeStep = activeExecution.activeStep || null;
     const activeStages = activeExecution.activeStages || [];
     core.printRetainedWorkflow(plan, persisted.workflow, activeStep, activeStages);
-    if (persisted.workflow.pendingGate && !plan.actionGate?.required) printPendingGate(persisted.workflow);
+    printPendingGate(persisted.workflow, plan.actionGate);
     if (activeExecution.error) {
       console.log('   - [Workflow Reminder] Active-step context unavailable: ' + activeExecution.error);
     }
@@ -355,7 +360,7 @@ function run(raw) {
   } else {
     console.log('   - Runtime state was not persisted; reminders may be less precise, but execution remains available.');
   }
-  if (!plan.actionGate?.required) printPendingGate(persisted?.workflow);
+  printPendingGate(persisted?.workflow, plan.actionGate);
   printLabelContract();
   if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
   if (result && result.status !== 0) console.error('[Workflow Reminder] router returned status ' + result.status + '; contract observation is degraded, not blocking.');

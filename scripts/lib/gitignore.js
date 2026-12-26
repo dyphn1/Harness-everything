@@ -109,7 +109,7 @@ function ensureWorkspaceGitignorePatterns(wsRoot, patterns) {
         const start = lines.findIndex(l => l.trim() === LEGACY_GITIGNORE_BANNER);
         let end = start + 1;
         while (end < lines.length && lines[end].trim() && !lines[end].trim().startsWith('#')) end++;
-        lines.splice(start, end - start, ...lines.slice(start + 1, end).filter(line => !/harness/i.test(line)));
+        lines.splice(start, end - start, ...lines.slice(start + 1, end).filter(line => !/(?:^|\/)\.?harness(?:-everything|-state|-skills|-os)?\/?(?:\*{1,2})?$/i.test(line.trim())));
         fs.writeFileSync(gitignorePath, lines.join(''), 'utf8');
       }
     }

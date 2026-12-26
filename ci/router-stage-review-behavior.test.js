@@ -137,16 +137,25 @@ test('two actions that need approval are both named, also when no workflow was s
   assert.match(s.send('delete production database').out, /irreversible-action/);
   assert.match(s.send('ok').out, /ACTION GATE REQUIRED: irreversible-action/);
   const both = s.send('deploy to production');
-  assert.match(both.out + s.send('ok').out, /irreversible-action, external-side-effect/);
+  for (const out of [both.out, s.send('ok').out]) assert.match(out, /irreversible-action, external-side-effect/);
+
+  const started = setup(t);
+  const first = started.send('delete production database and fix the failing unit test in src/date.js');
+  const plan = started.control('plan', '--requirements-json', JSON.stringify([
+    { id: 'req-1', stepType: 'behavior-change', summary: 'fix', acceptance: 'test passes' },
+    { id: 'req-verify', stepType: 'verification', summary: 'run', acceptance: 'exit 0' },
+  ]), '--strategy', first.strategy, '--evidence', 'fits');
+  assert.equal(plan.status, 0, plan.stdout + plan.stderr);
+  for (const prompt of ['deploy to production', 'ok']) assert.match(started.send(prompt).out, /irreversible-action, external-side-effect/, prompt);
 });
 
 test('a refusal, a quote and a question give no permission to write memory', (t) => {
-  for (const prompt of ['Do not remember this lesson', "Fix the bug, but don't save it as a rule", '不要記住這個教訓', 'What does "remember this lesson" mean?', 'How do I save a rule?']) {
+  for (const prompt of ['Do not remember this lesson', "Fix the bug, but don't save it as a rule", '不要記住這個教訓', 'What does "remember this lesson" mean?', 'How do I save a rule?', 'I do not want you to remember this lesson', "The phrase 'remember this lesson' is an example.", 'Should I remember this lesson?', '我不希望你記住這個教訓']) {
     const s = setup(t);
     const got = s.send(prompt);
     assert.equal(got.workflowPlan.memory.write, 'none', prompt);
   }
-  for (const prompt of ['Remember this lesson', 'Do not push yet; persist this lesson as memory', '記住這個教訓']) {
+  for (const prompt of ['Remember this lesson', 'Do not push yet; persist this lesson as memory', '記住這個教訓', 'Can you please remember this lesson?', 'Fix the bug and save the lesson as a rule', '修好後把這個教訓記錄成規則', '請幫我記住這個經驗']) {
     assert.notEqual(setup(t).send(prompt).workflowPlan.memory.write, 'none', prompt);
   }
 });

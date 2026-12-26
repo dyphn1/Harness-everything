@@ -213,3 +213,66 @@ test('verify-install does not believe a label', (t) => {
   s.put('.claude/settings.json', '{}');
   assert.match(s.run('verify-install').stdout, /no hooks of Harness/);
 });
+
+test('a command that only names our script is not ours', (t) => {
+  const { isShippedCommand } = require('../scripts/lib/shipped');
+  const script = '/x/harness-everything/hooks/scripts/stop-gate.js';
+  for (const command of [`echo ${script}`, `node "${script}.bak"`, `node "${script}" && echo own`, `cat "${script}"`]) assert.equal(isShippedCommand({ command }, { id: 'harness:x' }), false, command);
+  for (const command of [`node "${script}"`, `node ${script}`, `node "${script}" --claude`, 'node d:/GitHub/harness-skills/hooks/scripts/stop-gate.js', 'node "C:\\x\\harness-everything\\hooks\\scripts\\stop-gate.js"']) assert.equal(isShippedCommand({ command }, {}), true, command);
+  const s = setup(t);
+  s.put('.claude/settings.json', JSON.stringify({ hooks: { Stop: [{ id: 'harness:x', hooks: [{ command: `echo "${path.join(__dirname, '..', 'hooks', 'scripts', 'action-gate.js')}"` }] }] } }));
+  assert.equal(s.run('verify-install').status, 1);
+});
+
+test('an update takes out a hook of ours that does not ship any more', (t) => {
+  const s = setup(t);
+  const own = { type: 'command', command: 'echo own' };
+  s.put('.claude/settings.json', JSON.stringify({ hooks: { UserPromptSubmit: [
+    { id: 'harness:pre:tier-router', hooks: [{ type: 'command', command: 'node "/old/harness-everything/scripts/tier-router.js"' }, own] },
+    { id: 'mine', hooks: [own] },
+  ] } }));
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  const groups = JSON.parse(s.read('.claude/settings.json')).hooks.UserPromptSubmit;
+  assert.doesNotMatch(JSON.stringify(groups), /tier-router/);
+  assert.equal(JSON.stringify(groups).match(/prompt-route\.js/g).length, 1);
+  assert.equal(JSON.stringify(groups).match(/echo own/g).length, 2);
+});
+
+test('a redirected link, a changed agent and a changed rule file stay', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--continue', '--symlink', '-y'));
+  const outside = path.join(s.dir, 'outside');
+  fs.mkdirSync(outside);
+  const link = path.join(s.repo, '.claude/skills/tdd');
+  fs.rmSync(link, { recursive: true });
+  fs.symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+  const agent = `.claude/agents/${fs.readdirSync(path.join(s.repo, '.claude/agents'))[0]}`;
+  fs.appendFileSync(path.join(s.repo, agent), 'mine\n');
+  const rule = '.continue/rules/harness.md';
+  s.put(rule, s.read(rule).replace('alwaysApply: true', 'alwaysApply: false'));
+  ok(s.run('install', '--claude', '--symlink', '-y'));
+  assert.equal(fs.realpathSync.native(link), outside);
+  ok(s.run('uninstall', '--local', '--skills', '-y'));
+  assert.equal(fs.realpathSync.native(link), outside);
+  assert.match(s.read(`${agent}.replaced`), /mine\n$/);
+  assert.match(s.read(rule), /alwaysApply: false/);
+});
+
+test('an unchanged rule file and agents go', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--continue', '-y'));
+  ok(s.run('uninstall', '--local', '--skills', '-y'));
+  assert.ok(!s.has('.continue/rules/harness.md') && !s.has('.claude/agents'));
+});
+
+test('our author alone does not make an old folder ours, and an empty manifest is no install', (t) => {
+  const s = setup(t);
+  s.put('.claude/harness-everything/skills/mine/SKILL.md', AUTHOR);
+  s.put('.gitignore', '# Harness OS Auto-generated Ignore Rules\n.harness/\nmy-harness.log\n');
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  ok(s.run('uninstall', '--local'));
+  assert.ok(s.has('.claude/harness-everything/skills/mine/SKILL.md'));
+  assert.equal(s.read('.gitignore'), 'my-harness.log\n');
+  s.put('.claude/harness-everything/manifest.json', '{"package":"harness-everything","skills":[],"agents":[]}');
+  assert.equal(s.run('verify-install').status, 1);
+});
