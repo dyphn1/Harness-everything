@@ -29,7 +29,11 @@ const EXAMPLE = /^(?:\$|%|<|process\.env|change-?me|\[harness-hidden:)|(?:^|[-_]
 
 // Real keys look random; examples such as abcdef123456, xxxx or your-key-here do not.
 function looksRandom(value) {
-  if (!/\d/.test(value) || !/[A-Za-z]/.test(value) || EXAMPLE.test(value)) return false;
+  return /\d/.test(value) && /[A-Za-z]/.test(value) && !/^\d{4}-\d\d-\d\d/.test(value) && !looksMadeUp(value);
+}
+
+function looksMadeUp(value) {
+  if (EXAMPLE.test(value)) return true;
   const counts = new Map();
   let ordered = 0;
   for (let i = 0; i < value.length; i++) {
@@ -39,12 +43,12 @@ function looksRandom(value) {
   }
   let entropy = 0;
   for (const n of counts.values()) entropy -= n / value.length * Math.log2(n / value.length);
-  return entropy >= 3 && ordered / value.length < 0.35;
+  return entropy < 3 || ordered / value.length >= 0.35;
 }
 
 function knownValues(env) {
   return Object.entries(env).filter(([name, value]) => SECRET_NAME.test(name) && !ABOUT_SECRET.test(name)
-    && typeof value === 'string' && (value.length >= 16 || (value.length >= 8 && looksRandom(value)))
+    && typeof value === 'string' && (value.length >= 16 || (value.length >= 8 && /\d/.test(value) && /[A-Za-z]/.test(value)))
     && !(/^[~./]|^[A-Za-z]:[\\/]/.test(value) && fs.existsSync(value)));
 }
 
@@ -79,7 +83,10 @@ function findSecrets(result, env = process.env) {
       const value = values.find(Boolean);
       if (ASSIGNED_NAME.test(name) && !ABOUT_SECRET.test(name) && looksRandom(value)) add(name, value);
     }
-    for (const [name, shape] of SHAPES) for (const [value] of text.matchAll(shape)) if (looksRandom(value)) add(name, value);
+    for (const [name, shape] of SHAPES) for (const [value] of text.matchAll(shape)) {
+      // A bare sk- also begins ordinary names with dashes; the other prefixes are proof enough.
+      if (/^sk-(?!(?:or-v1|ant|proj|svcacct)-)/.test(value) ? looksRandom(value) : !looksMadeUp(value)) add(name, value);
+    }
   }
   return secrets;
 }

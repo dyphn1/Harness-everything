@@ -874,8 +874,9 @@ async function execute(input, options) {
     if (input.runner === 'codex') {
       if (!fs.existsSync(paths.rawOutput) || existsOrSymlink(input.report)) fail(16, 'REPORT_INVALID', 'report', 'fresh Codex output or report path is missing');
       const raw = fs.readFileSync(paths.rawOutput, 'utf8');
-      // Some models write the last line in bold. Only that form is unwrapped, in a copy; the raw file stays.
-      const plain = raw.replace(/^\*\*(STATUS: (?:DONE|BLOCKED: [^\r\n]*[^\s*]))\*\*(?=[ \t]*\r?$)/gm, '$1');
+      // Some models write the last line in bold, or the label before it, because both are asked to be last.
+      // Only these forms are put right, in a copy; the raw file stays.
+      const plain = raw.replace(/^<!-- harness-label \{.*\} -->\r?\n(?:[ \t]*\r?\n)*(?=\*{0,2}STATUS: [^\r\n]*\s*$(?![\s\S]))/m, '').replace(/^\*\*(STATUS: (?:DONE|BLOCKED: [^\r\n]*[^\s*]))\*\*(?=[ \t]*\r?$)/gm, '$1');
       const source = plain === raw ? paths.rawOutput : `${paths.rawOutput}.plain.txt`;
       if (plain !== raw) fs.writeFileSync(source, plain);
       const status = reportedStatus(plain);

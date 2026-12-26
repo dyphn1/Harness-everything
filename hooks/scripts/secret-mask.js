@@ -21,8 +21,8 @@ function guardWrite(payload, env) {
   let after = before;
   if (typeof input.content === 'string') after = input.content;
   else for (const e of edits) if (e?.old_string) after = after.split(e.old_string).join(e.new_string || '');
-  const lost = [...findSecrets(before, env)].some(([value, placeholder]) =>
-    !after.includes(value) && added.includes(placeholder.replace(/(?:-\d+)?\]$/, '')));
+  // Any placeholder counts: its name can differ between a partial and a full read of the file.
+  const lost = [...findSecrets(before, env).keys()].some(value => !after.includes(value));
   if (!lost) return null;
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny',
     permissionDecisionReason: 'This write would replace a real secret in the file with its [harness-hidden:…] placeholder. Edit only the other lines.' } };

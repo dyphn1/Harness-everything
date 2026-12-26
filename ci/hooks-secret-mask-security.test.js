@@ -56,6 +56,11 @@ test('an env or shell file: the assigned value goes although this process does n
   assert.equal(updatedToolOutput.file.totalLines, 4);
 });
 
+test('a known format needs no digit', () => {
+  const letters = hex(11).replace(/\d/g, d => 'ghijkmnpqr'[d]).slice(0, 64);
+  assert.ok(!JSON.stringify(run(bash(['sk', 'proj', letters].join('-')))).includes(letters));
+});
+
 test('a private key block goes', () => {
   const block = ['-----BEGIN', 'PRIVATE KEY-----'].join(' ') + `\n${hex(4)}\n` + ['-----END', 'PRIVATE KEY-----'].join(' ');
   assert.ok(!JSON.stringify(run(bash(block))).includes(hex(4)));
@@ -93,8 +98,8 @@ test('the whole value goes, with its punctuation', () => {
   for (const value of [`${a} a`, `/${a}`, `https://user:${a}@host.example/x`]) {
     assert.ok(!JSON.stringify(run(bash(`got ${value}`), { env: { SOME_API_KEY: value } })).includes(a), 'a value of the environment, whatever it looks like');
   }
-  const env = { MY_TOKEN: 'k3v9x2m7q1z', OTHER_TOKEN: 'correcthorsebatterystaple' };
-  assert.ok(!/k3v9x2m7q1z|correcthorse/.test(JSON.stringify(run(bash('a k3v9x2m7q1z b correcthorsebatterystaple c'), { env }))));
+  const env = { MY_TOKEN: 'k3v9x2m7q1z', OTHER_TOKEN: 'correcthorsebatterystaple', DB_PASSWORD: 'aab1aab1' };
+  assert.ok(!/k3v9x2m7q1z|correcthorse|aab1aab1/.test(JSON.stringify(run(bash('aab1aab1 a k3v9x2m7q1z b correcthorsebatterystaple c'), { env }))));
 });
 
 test('ordinary output is left alone', () => {
@@ -103,7 +108,7 @@ test('ordinary output is left alone', () => {
     'API_KEY=your-api-key-goes-here', `commit ${hex(5).slice(0, 40)}`, `"integrity": "sha512-${Buffer.from(hex(6)).toString('base64')}"`,
     `key: node-cache-macOS-arm64-npm-${hex(7).slice(0, 64)}`, 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'ghp_' + 'x'.repeat(36),
     'API_KEY=example-token-1234567890', `const header = '${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}';`, 'return true;', 'task-implement-the-second-part-of-plan-2026',
-    ROOT, 'npm_config_user_agent_and_more_words', 'max_tokens=200000', 'TOKEN_LIMIT=2026-12-25T10:30:00Z', 'ACCESS_TOKEN_EXPIRES=2026-12-25T10:30:00Z', 'GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}',
+    ROOT, 'npm_config_user_agent_and_more_words', 'max_tokens=200000', 'TOKEN=2026-12-25T10:30:00Z', 'TOKEN_LIMIT=2026-12-25T10:30:00Z', 'ACCESS_TOKEN_EXPIRES=2026-12-25T10:30:00Z', 'GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}',
   ].join('\n');
   assert.equal(run(bash(ordinary), { env: { SSH_KEY_PATH: '/Users/someone/.ssh/id_ed25519', SIGNING_KEY: ROOT, TOKEN_LIMIT: '200000' } }), null);
   assert.equal(run({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: {},
@@ -139,6 +144,7 @@ test('a placeholder is never written over the real value', t => {
   const write = content => run({ hook_event_name: 'PreToolUse', tool_name: 'Write', cwd: dir, tool_input: { file_path: file, content } });
   assert.equal(write('A_TOKEN=[harness-hidden:A_TOKEN]\nB=1\n').hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(write('B=1\n'), null);
+  assert.equal(write('A_TOKEN=[harness-hidden:github-token]\n').hookSpecificOutput.permissionDecision, 'deny', 'a partial read can give another name');
   const edit = (old_string, new_string) => run({ hook_event_name: 'PreToolUse', tool_name: 'Edit', cwd: dir, tool_input: { file_path: file, old_string, new_string } });
   assert.equal(edit(`A_TOKEN=${UNKNOWN_SHAPE}`, 'A_TOKEN=[harness-hidden:A_TOKEN]').hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(edit('A_TOKEN=', '# shown as [harness-hidden:A_TOKEN]\nA_TOKEN='), null, 'the value stays, so the text is fine');

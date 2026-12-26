@@ -47,6 +47,7 @@ function look({ pr, repo }, run = gh) {
     return id && !(JSON.parse(run(['api', `repos/${slug}/actions/jobs/${id[1]}`])).steps || []).length;
   });
   // A gate job that started after the lost jobs ended only reports their loss: judge it after the new run.
+  // A gate that failed for its own reason costs one more run and is then reported.
   const lostEnd = lost.map(c => c.completed).sort().at(-1);
   bad = bad.filter(c => !lost.includes(c) && !(lostEnd && /gate$/.test(c.name) && c.started >= lostEnd));
   if (bad.length) return { state: 'failed', head, detail: bad.map(c => `${c.name}: ${c.result.toLowerCase()} ${c.url}`).join('\n') };
