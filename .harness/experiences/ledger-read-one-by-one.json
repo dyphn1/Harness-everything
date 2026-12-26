@@ -1,0 +1,18 @@
+{
+  "id": "ledger-read-one-by-one",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": [
+      "pre-action"
+    ],
+    "action": [
+      "Bash",
+      "PowerShell"
+    ],
+    "command": "\\b(?:cat|head|tail|sed)\\b[^\\n;|]*errors/E-\\*"
+  },
+  "text": "The output of a bulk read is cut in the middle without a sign. Read the ledger index first, then open the records you need one by one.",
+  "witness": "E-0032: five episodes; workers went on without the missing records",
+  "source": "E-0032"
+}

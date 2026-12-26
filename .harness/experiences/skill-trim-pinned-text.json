@@ -1,0 +1,18 @@
+{
+  "id": "skill-trim-pinned-text",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": [
+      "pre-action"
+    ],
+    "action": [
+      "Edit",
+      "Write"
+    ],
+    "path": "^skills/.*SKILL\\.md$"
+  },
+  "text": "Tests pin sentences of SKILL.md word for word. Before you shorten or reword one, search ci/ for its phrases and change only text that no test reads.",
+  "witness": "E-0025: four episodes; each trim passed the token budget and failed self-regression",
+  "source": "E-0025"
+}

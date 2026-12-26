@@ -59,6 +59,12 @@ switch (command) {
   case 'pr-wait':
     runScript('pr-wait.js', args.slice(1));
     break;
+  case 'worktree':
+    runScript('worktree-create.js', args.slice(1));
+    break;
+  case 'push':
+    runScript('branch-push.js', args.slice(1));
+    break;
   case 'ps':
     runScript('process-list.js', args.slice(1));
     break;
@@ -153,6 +159,10 @@ Commands:
   plugin-sync        Install or update the native Harness plugin on Claude Code
                      and Codex. Existing installations always take the update
                      path. Supports --host, --dry-run, and --json.
+  worktree <branch>  Create a linked worktree from the default branch and set it up: the package
+                     script worktree:setup, or the locked install. Options: --from, --path
+  push               Run the package script push:gate, push the current branch, and check
+                     that the remote has the same commit. Never forces.
   pr-wait <number>   Wait for the checks of a pull request on its current commit. Starts jobs
                      again that never got a runner, stops at a real failure or a conflict.
                      Options: --repo owner/name, --minutes 90, --interval 60
