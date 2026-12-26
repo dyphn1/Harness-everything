@@ -41,7 +41,7 @@ Use:
 ```bash
 node harness-everything/scripts/prompt-route.js "<prompt>"
 # or
-npx github:dyphn1/Harness-everything next "<prompt>"
+npx harness-everything next "<prompt>"
 ```
 
 On a host where `UserPromptSubmit` is wired, reuse that hook output instead of running it twice.

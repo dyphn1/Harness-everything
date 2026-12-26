@@ -389,6 +389,16 @@ function matchGeneratedSkillIds(promptLower, context) {
   }
 }
 
+// "Do not start a new feature" names a large activity that is not asked for. Only a negation right before
+// the keyword counts, so "do not break the tests while you refactor" and "not only refactor" stay large.
+function withoutNegated(text, keywords) {
+  const any = keywords.map(keyword => keyword.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length).join('|');
+  if (!any) return text;
+  return text
+    .replace(new RegExp(`\\b(?:do not|don['’]t|no|without|never|not)\\s+(?!only\\b|just\\b)(?:(?:start|starting|add|adding|do|doing|build|building|begin|make|any|a|an|the|yet|more|full|large|big)\\s+){0,3}(?:${any})\\b`, 'g'), ' ')
+    .replace(new RegExp(`(?:不要|不用|不需要|不必|無需|無須|暫不|別|勿|不(?![只但僅單光]))(?:再|先|急著|開始|開|做|加|進行|任何|大|是|\\s){0,3}(?:${any})`, 'gu'), ' ');
+}
+
 function run(userPrompt, context, options = {}) {
   console.log(`[Tier Routing Pre-check]`);
 
@@ -414,7 +424,8 @@ function run(userPrompt, context, options = {}) {
   const hasDocsTarget = /\b(?:readme|documentation|docs?)\b/i.test(userPrompt);
   const hasTinyEditSignal = /\b(?:typo|spelling|wording|one line|single line)\b/i.test(userPrompt);
   const isTrivialDocsEdit = !hasMacroSignal && hasTrivialEditVerb && hasDocsTarget && hasTinyEditSignal;
-  const matchedTier3Keyword = TIER3_KEYWORDS.find(keyword => matchKeyword(promptLower, keyword)) || null;
+  const wanted = withoutNegated(promptLower, TIER3_KEYWORDS);
+  const matchedTier3Keyword = TIER3_KEYWORDS.find(keyword => matchKeyword(wanted, keyword)) || null;
   const hasTier3Keyword = matchedTier3Keyword !== null;
   const hasTier2Keyword = TIER2_KEYWORDS.some(keyword => matchKeyword(promptLower, keyword));
 

@@ -9,7 +9,7 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/workflow/harness-everything/scripts/session-bootstrap.js\""
           }
         ],
-        "description": "Bootstrap Harness Skills OS on session start",
+        "description": "Start Harness at the beginning of a session",
         "id": "harness:pre:session-bootstrap"
       },
       {

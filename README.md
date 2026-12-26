@@ -25,50 +25,35 @@ Not every host supports every part; see [what works where](docs/hosts/platform-c
 
 The design is **minimal rails, maximum freedom**: what must be done is explicit (`MUST` / `SHOULD` / `MAY`), how to do it is up to the agent, and almost all hooks let work continue if they fail. Counters that locked the agent after repeated errors were removed ([#394](https://github.com/dyphn1/Harness-everything/issues/394)).
 
-> **Product identity vs. "Skills-only":** Harness Everything is a full behavior and orchestration runtime combining skills, hooks, plugins, and routing. The term **"Skills-only"** refers strictly to the public OpenAI submission artifact built from `plugins/harness-everything/skills/`, which excludes local `.codex-plugin` lifecycle hooks.
-
 ---
 
 ## Quick Start
 
 **Requirements:** Node.js `>=22` (Node.js 24 is the primary dev/CI runtime; see [docs/engineering/repository-contract.md](docs/engineering/repository-contract.md) for Windows subprocess runtime notes).
 
-### Install from npm (Recommended)
+### Choose one way to install
+
+| You use | Do this |
+| --- | --- |
+| Claude Code, for all your projects | `/plugin marketplace add dyphn1/Harness-everything`, then `/plugin install harness-everything` |
+| Any host, in one project | `npx harness-everything install` in that project |
+| Codex, for all your projects | `npx harness-everything plugin-sync --host codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both |
+
+Use only one way for each host. With two, every hook runs twice.
 
 ```bash
-# POSIX shells / Git Bash: install and verify
+# macOS, Linux, Git Bash
 npx harness-everything install
 npx harness-everything verify-install
-
-# Or install globally and use the `harness` CLI
-npm install -g harness-everything
-harness install
-harness verify-install
-
-# Pin a specific release version
-npx harness-everything@<version> install
 ```
 
 ```powershell
-# Windows PowerShell (use .cmd shims rather than weakening ExecutionPolicy;
-# read Harness Markdown with UTF-8: Get-Content -Encoding UTF8 -Raw <path>)
+# Windows PowerShell: use npx.cmd
 npx.cmd harness-everything install
 npx.cmd harness-everything verify-install
 ```
 
-### Install from GitHub Source (Dev / Testing Only)
-
-```bash
-# POSIX shells / Git Bash
-npx github:dyphn1/Harness-everything install
-npx github:dyphn1/Harness-everything plugin-sync
-
-# Windows PowerShell (.cmd shims)
-npx.cmd github:dyphn1/Harness-everything install
-npx.cmd github:dyphn1/Harness-everything plugin-sync
-```
-
-For Claude Code marketplace installation, run `/plugin marketplace add dyphn1/Harness-everything` and `/plugin install harness-everything`. See [docs/hosts/platform-capabilities.md](docs/hosts/platform-capabilities.md) for per-host installer targets and [VERIFICATION.md](VERIFICATION.md) for verification checks.
+To type `harness` instead of `npx harness-everything`, run `npm install -g harness-everything`. On Windows, read the Markdown files of Harness as UTF-8: `Get-Content -Encoding UTF8 -Raw <path>`. [Which host supports what](docs/hosts/platform-capabilities.md).
 
 ### After install: what next
 
@@ -76,22 +61,34 @@ For Claude Code marketplace installation, run `/plugin marketplace add dyphn1/Ha
 - On hookless hosts, or to preview routing, run `harness next "<your task>"` (`npx harness-everything next "<your task>"` without a global install) to print the kernel routing recommendation for that prompt.
 - For routing, workflows, and host details, follow the existing newcomer flow in [docs/README.md](docs/README.md).
 
-### Uninstall & Clean Removal
+### Commands
 
-The general installer writes only to your workspace (or user home with `--global`), runs no daemons, and records workspace state in `.git/info/exclude` so your git working tree stays clean. Installer round-trip symmetry (`install → verify-install → uninstall`) is tested across Linux, Windows, and macOS:
+`harness --help` lists all commands, and `harness <command> --help` explains one.
+
+| Command | What it is for |
+| --- | --- |
+| `install`, `verify-install`, `uninstall` | Put Harness into a project, check it, take it out |
+| `plugin-sync` | Update the plugin in Claude Code, Codex and Antigravity |
+| `doctor` | Look for known problems with hooks and versions |
+| `sense` | Show what Harness knows about this place: system, host, repository, lessons |
+| `next "<task>"` | Show the suggested way of working for a task |
+| `exp list` | List the lessons that agents receive here |
+| `board` | Work cards with a boundary and a check for each part of a task |
+| `verify -- <command>` | Run a check and record its result |
+| `worktree`, `push`, `pr-wait`, `ps` | Help for work with several agents |
+
+### Uninstall
 
 ```bash
-# POSIX shells / Git Bash
-npx harness-everything uninstall
-npx github:dyphn1/Harness-everything uninstall --local --skills -y
-npx github:dyphn1/Harness-everything uninstall --global
-
-# Windows PowerShell
-npx.cmd harness-everything uninstall
-npx.cmd github:dyphn1/Harness-everything uninstall
-npx.cmd github:dyphn1/Harness-everything uninstall --local --skills -y
-npx.cmd github:dyphn1/Harness-everything uninstall --global
+npx harness-everything uninstall            # asks what to remove
+npx harness-everything uninstall --local --skills -y
+npx harness-everything uninstall --global
 ```
+
+- **In your project:** the installer writes files for the hosts you choose, such as `.claude/` or `AGENTS.md`. Git shows them as new or changed; commit them or not, as you like. Only the state of Harness goes into `.git/info/exclude`.
+- **In your home folder:** the state of each session is in `~/.agents/harness-everything/`. With `--global`, the files for the hosts are there too.
+- **Uninstall keeps** your own content in shared files, and the lessons and settings of the project in `.harness/`.
+- Versions up to 1.28.0 delete `.harness/` with the lessons in it. Update before you uninstall.
 
 ---
 
@@ -103,7 +100,7 @@ Harness separates **what** obligations must hold from **how** the agent implemen
 - **Workflow Runtime & Status Contract ([docs/routing-workflow/workflow-runtime.md](docs/routing-workflow/workflow-runtime.md)):** Enforces objective evidence before completion claims, worktree isolation disposition before Tier-3/team broad mutations, and a scannable `### 🚦 Harness Status` block (`Current`, `Read / Evidence`, `Next`, optional `Risk / Blocked`).
 - **Hooks, Action Gate & Scope Guard ([docs/overview/architecture.md](docs/overview/architecture.md)):** On hook-capable hosts, pre/post-tool and stop handlers observe state, guard dangerous actions via [docs/hooks-safety/enforcement-locks.md](docs/hooks-safety/enforcement-locks.md), and diff `git status` across subagent bursts.
 - **Session Memory & Self-Evolve ([docs/error-learning/reflection.md](docs/error-learning/reflection.md)):** Stateful integrations log WAL session state and promote validated root-cause lessons into workspace rules or dynamic skills.
-- **Experimental predictor Routing ([docs/routing-workflow/routing.md](docs/predictor/routing.md)):** Off by default (`HARNESS_SYSTEM_ONE_MODE=off`); kept experimental until a Harness-trained checkpoint passes Phase 4 gates.
+- **Experimental predictor ([docs/predictor/routing.md](docs/predictor/routing.md)):** Off by default (`HARNESS_SYSTEM_ONE_MODE=off`); kept experimental until a Harness-trained checkpoint passes Phase 4 gates.
 
 ---
 
@@ -121,8 +118,6 @@ One host can expose multiple Harness surfaces (advisory rules/skills vs. native 
 | **GitHub Copilot** | Advisory / Skills | Unverified | `.github/copilot-instructions.md`, `.github/skills/`, `~/.agents/skills/` — paths checked; live session unverified. |
 | **Continue.dev** | Advisory / Candidate Skills | Unverified | `.continue/rules/harness.md`, `.continue/skills/`, `~/.continue/skills/` — rules documented; standalone `SKILL.md` discovery is `Unknown`. |
 | **Hermes Agent** | Advisory / Skills | Unverified | `.hermes.md`, `.agents/skills/`, `~/.hermes/skills/` — paths checked; project loading subject to Hermes trust. |
-
-**OpenCode V1 historical boundary:** The retained artifact at [benchmarks/results/live-host/opencode-2026-09-16/README.md](benchmarks/results/live-host/opencode-2026-09-16/README.md) documents project-scope `.js` loading and edit/verification state on OpenCode 1.18.31 (macOS). It is historical/unsupported V1 evidence only: the final snapshot is post-reset, the old hard-lock was an interactive observation with no retained blocked-tool trace, and reflection was operator-seeded. Global scope, npm-package installation, and other host versions remain unverified.
 
 ---
 

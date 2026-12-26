@@ -183,7 +183,9 @@ function nextStep(boardDir, id, { cwd = process.cwd(), env = process.env, hash =
     const step = stepFor(boardDir, next, deriveStatus(boardDir, next.id, cwd, hash).status);
     return say(`Card ${next.id}. ${step.text}`, step.skill);
   }
-  const left = listCards(boardDir).filter((c) => !lastPassed(boardDir, c.id)).length;
+  const cards = listCards(boardDir);
+  if (!cards.length) return say('The board has no cards yet. Add one with `harness board add <id> --json <file>`.');
+  const left = cards.filter((c) => !lastPassed(boardDir, c.id)).length;
   return say(left ? `No card is ready here. ${left} still open: see harness board show.` : 'Every card on the board is closed.');
 }
 

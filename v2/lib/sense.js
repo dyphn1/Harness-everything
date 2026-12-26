@@ -22,7 +22,8 @@ function shellName(env) {
 function hostName(env, host) {
   if (host) return host;
   if (env.CLAUDECODE === '1') return 'claude-code';
-  if (Object.keys(env).some(k => k.startsWith('CODEX_'))) return 'codex';
+  // People export CODEX_HOME in their shell; it does not mean that Codex started this process.
+  if (Object.keys(env).some(k => k.startsWith('CODEX_') && k !== 'CODEX_HOME')) return 'codex';
   if (Object.keys(env).some(k => k.startsWith('OPENCODE'))) return 'opencode';
   if (Object.keys(env).some(k => k.startsWith('ANTIGRAVITY') || k.startsWith('AGY'))) return 'agy';
   return 'unknown';

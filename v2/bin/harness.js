@@ -159,6 +159,7 @@ function cmdExp() {
     }
     const entries = load({ cwd, env });
     for (const entry of entries) process.stdout.write(lineFor(entry) + '\n');
+    if (!entries.length) process.stderr.write('Harness: no active lessons yet. Drafts that wait for approval: `harness exp list --drafts`.\n');
     return;
   }
   if (sub === 'approve') {
@@ -284,6 +285,7 @@ function cmdBoard() {
     try {
       const out = board.init(cwd, { overview, force, env });
       process.stdout.write(out + '\n');
+      process.stderr.write('Harness: board created. Next: add a card with `harness board add <id> --json <file>`; see `harness board --help`.\n');
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);
       process.exit(1);
@@ -481,6 +483,9 @@ function cmdDoctor() {
   const home = env.HOME || env.USERPROFILE || undefined;
   const results = [...probes({ home }), ...nameProbes({ home, env }), codexRuntimeProbe({ home, env }), deliveryProbe({ home, env })];
   for (const r of results) process.stdout.write(`${r.ok ? 'ok  ' : 'WARN'} ${r.id}${r.ok ? '' : `: ${r.message}`}\n`);
+  const warnings = results.filter(r => !r.ok).length;
+  // Each check looks for one known problem, so a machine without Harness passes them all.
+  process.stdout.write(`\n${warnings ? `${warnings} of ${results.length} checks found a problem.` : `None of the ${results.length} known problems found.`} This does not show whether Harness is installed: run \`harness verify-install\` in the project, or with --global.\n`);
   process.exit(results.every(r => r.ok) ? 0 : 1);
 }
 

@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+'use strict';
+// Commands say something useful when there is nothing to show, and the router reads "do not".
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { test } = require('node:test');
+
+const ROOT = path.resolve(__dirname, '..');
+const run = (t, script, args, { env = {}, input } = {}) => {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-small-')));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  const full = { ...process.env, HOME: dir, USERPROFILE: dir, HARNESS_HOME: path.join(dir, 'home'), HARNESS_STATE_HOME: path.join(dir, 'state') };
+  for (const key of Object.keys(full)) if (/^(?:CODEX_|OPENCODE|ANTIGRAVITY|AGY|CLAUDE|HARNESS_(?!HOME$|STATE_HOME$))/.test(key)) delete full[key];
+  return { dir, ...spawnSync(process.execPath, [path.join(ROOT, script), ...args], { cwd: dir, env: { ...full, ...env }, encoding: 'utf8', input }) };
+};
+const CORE = 'v2/bin/harness.js';
+
+test('an empty list of lessons says so on stderr and keeps stdout empty', (t) => {
+  const r = run(t, CORE, ['exp', 'list']);
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /no active lessons yet/);
+});
+
+test('doctor does not claim that Harness is installed', (t) => {
+  const r = run(t, CORE, ['doctor']);
+  assert.match(r.stdout, /None of the \d+ known problems found\. This does not show whether Harness is installed/);
+});
+
+test('an empty board asks for a card and does not call everything closed', (t) => {
+  const board = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-board-'));
+  t.after(() => fs.rmSync(board, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(board, 'items'));
+  const r = run(t, CORE, ['board', 'next'], { env: { HARNESS_BOARD: board } });
+  assert.match(r.stdout, /has no cards yet/);
+  assert.doesNotMatch(r.stdout, /closed/);
+});
+
+test('CODEX_HOME alone does not make the host codex', (t) => {
+  assert.doesNotMatch(run(t, CORE, ['sense'], { env: { CODEX_HOME: '/x' } }).stdout, /host codex/);
+  assert.match(run(t, CORE, ['sense'], { env: { CODEX_THREAD_ID: 'x' } }).stdout, /host codex/);
+});
+
+test('codex-hooks keeps JSON on stdout and explains it on stderr', (t) => {
+  const r = run(t, 'scripts/codex-hooks-manage.js', ['status']);
+  assert.equal(JSON.parse(r.stdout).installed, false);
+  assert.match(r.stderr, /not installed.*codex-hooks install/);
+});
+
+test('a large activity that is not wanted does not make the work large', (t) => {
+  const tier = (prompt) => /RECOMMENDED TIER: (Tier \d|Unclassified)/.exec(run(t, 'skills/workflow/harness-everything/scripts/tier-classify.js', [prompt]).stdout)[1];
+  for (const prompt of ['先不開新功能，先整理文件', '不要重構，只修這個 bug', 'Do not start a new feature yet']) assert.notEqual(tier(prompt), 'Tier 3', prompt);
+  for (const prompt of ['開發新功能：匯出 CSV', '不只重構，還要新功能', 'Not only refactor, also rename', 'Do not break the tests while you refactor the parser', 'refactor the module, no new feature']) assert.equal(tier(prompt), 'Tier 3', prompt);
+});
+
+test('the second prompt of a stage gets a short text that still asks for the label', (t) => {
+  const env = { HARNESS_STATE_HOME: fs.mkdtempSync(path.join(os.tmpdir(), 'harness-state-')) };
+  t.after(() => fs.rmSync(env.HARNESS_STATE_HOME, { recursive: true, force: true, maxRetries: 5 }));
+  const input = JSON.stringify({ session_id: 'short', cwd: ROOT, prompt: 'Refactor the parser module' });
+  env.HARNESS_WORKSPACE_ROOT = ROOT;
+  const send = () => run(t, 'skills/workflow/harness-everything/scripts/prompt-route.js', [], { env, input }).stdout;
+  assert.ok(send().length > 3000);
+  const second = send();
+  assert.ok(second.length < 800, `${second.length} characters`);
+  assert.match(second, /suggested and not started/);
+  assert.match(second, /harness-label \{"v":1/);
+});

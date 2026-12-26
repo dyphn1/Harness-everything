@@ -204,10 +204,10 @@ assert.match(canonicalHarnessSkill, /—/u, 'UTF-8 em dash must remain intact');
 assert.match(canonicalHarnessSkill, /🚦 Harness Status/u, 'UTF-8 Harness Status marker must remain intact');
 
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-assert.match(readme, /npx\.cmd github:dyphn1\/Harness-everything install/);
-assert.match(readme, /npx\.cmd github:dyphn1\/Harness-everything uninstall/);
-assert.match(readme, /npx\.cmd github:dyphn1\/Harness-everything uninstall --local --skills -y/);
-assert.match(readme, /npx\.cmd github:dyphn1\/Harness-everything uninstall --global/);
+assert.match(readme, /npx\.cmd harness-everything install/);
+assert.match(readme, /npx harness-everything uninstall --local --skills -y/);
+assert.match(readme, /npx harness-everything uninstall --global/);
+assert.doesNotMatch(readme, /npx(?:\.cmd)? github:/, 'users install the released package, not the main branch');
 assert.match(readme, /Get-Content -Encoding UTF8 -Raw/);
 assert.doesNotMatch(readme, /powershell -File scripts\/plugin-sync\.ps1/);
 
@@ -221,13 +221,13 @@ for (const command of [
   'plugin-sync --json'
 ]) {
   assert.ok(
-    troubleshootingDocs.includes(`npx.cmd github:dyphn1/Harness-everything ${command}`),
+    troubleshootingDocs.includes(`npx.cmd harness-everything ${command}`),
     `troubleshooting must include Windows PowerShell form for: ${command}`
   );
 }
 
 const capabilityDocs = fs.readFileSync(path.join(ROOT, 'docs', 'hosts', 'platform-capabilities.md'), 'utf8');
-assert.match(capabilityDocs, /npx\.cmd github:dyphn1\/Harness-everything plugin-sync/);
+assert.match(capabilityDocs, /npx\.cmd harness-everything plugin-sync/);
 assert.match(capabilityDocs, /node scripts\/plugin-sync\.js/);
 assert.doesNotMatch(capabilityDocs, /powershell -File scripts\/plugin-sync\.ps1/);
 assert.match(capabilityDocs, /platform-compatibility\.json/);

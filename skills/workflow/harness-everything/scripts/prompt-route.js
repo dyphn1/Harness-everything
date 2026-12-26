@@ -198,10 +198,16 @@ function activeExecutionFor(persisted, plan) {
 }
 
 // Printed last so it is the nearest instruction when the turn ends (docs/predictor/observations.md#label-line).
-function printLabelContract() {
+function printLabelContract(short = false) {
+  // The full rules came with the decision of this stage; repeating them at every prompt cost more than it helped.
+  if (short) {
+    console.log('\n=> TURN LABEL LINE (MUST, EVERY TURN): end the final message with one hidden line, your own judgement after the work; workflow is null unless one was started:');
+    console.log('   <!-- harness-label {"v":1,"validity":"actionable|invalid","tier":"tier1|tier2|tier3|null","intents":["up to 3 of explain,discuss,git,fix,edit,feature,refactor,review,test,docs,plan,investigate"],"workflow":null,"skills":["skills used"]} -->');
+    return;
+  }
   console.log('\n=> TURN LABEL LINE (MUST, EVERY TURN — short answers, lookups and trivial edits included):');
   console.log('   - The last line of your final message MUST be one hidden label line with your own post-work judgement, not a copy of the router tier above:');
-  console.log('   - Use JSON null for workflow when the strategy is deferred or none was selected. Otherwise use the strategy id actually used.');
+  console.log('   - Use JSON null for workflow unless you started one with the controller; then use its strategy id.');
   console.log('     <!-- harness-label {"v":1,"validity":"actionable|invalid","tier":"tier1|tier2|tier3|null","intents":["up to 3 of explain,discuss,git,fix,edit,feature,refactor,review,test,docs,plan,investigate"],"workflow":null,"skills":["skills used"]} -->');
   console.log('   - invalid means the prompt cannot be understood from its own text and needs conversation context; agent-written dispatches and worker instructions are ordinary prompts.');
   console.log('   - tier1: answer, lookup, status or git operation with no code change; tier2: bounded change; tier3: new feature, refactor, redefinition or cross-component work. Use a null tier only when validity is invalid.');
@@ -251,6 +257,13 @@ function run(raw) {
     return;
   }
   if (persisted?.retained && persisted.workflow) {
+    if (!persisted.registryError && isUntouched(persisted, persisted.hooksRoot)) {
+      const { stage: card, tier, strategy } = persisted.workflow;
+      console.log(`\n=> Same stage${card ? ` (card ${card})` : ''}: ${tier} / ${strategy}, suggested and not started.${persisted.hostNotification ? ' Host notification: routing unchanged.' : ''} Non-trivial work shows ### 🚦 Harness Status at phase boundaries.`);
+      printLabelContract(true);
+      if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
+      return;
+    }
     if (persisted.hostNotification) console.log('\n=> Host notification: routing unchanged; keeping the active execution contract.');
     else console.log('\n=> Retaining unresolved workflow; showing its compact active contract.');
     const activeExecution = persisted.registryError
@@ -273,7 +286,7 @@ function run(raw) {
       console.log('   - Resolve only declared bindings with stage-binding --stage-id <active-stage> --binding-id <binding> --disposition <loaded|not-needed|unavailable> --evidence <evidence>.');
       console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '.');
     }
-    printLabelContract();
+    printLabelContract(true);
     if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
     return;
   }

@@ -609,6 +609,9 @@ function codexLocalPluginRoot(plugin) {
 
 function syncCodex(context) {
   if (!context.commandAvailable('codex')) return { host: 'codex', status: 'skipped', reasonCode: 'cli-not-found', reason: 'codex CLI not found' };
+  // Codex refuses every command when CODEX_HOME names a missing folder, and its error came out twice.
+  const codexHome = context.env?.CODEX_HOME ?? process.env.CODEX_HOME;
+  if (codexHome && !fs.existsSync(codexHome)) return { host: 'codex', status: 'failed', error: `CODEX_HOME points to a folder that does not exist: ${codexHome}. Create it, or unset CODEX_HOME.` };
   const marketplace = ensureCodexMarketplace(context);
   if (!marketplace.ok) return { host: 'codex', status: 'failed', error: marketplace.error };
   const installed = queryCodexPlugin(context);
