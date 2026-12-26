@@ -1936,7 +1936,8 @@ test('D1 disposal: a running router publishes no context and is reaped before di
     .map(key => [key, process.env[key]]));
   fs.writeFileSync(preload, [
     "const fs = require('node:fs');",
-    "fs.writeFileSync(process.env.D1_ROUTER_READY, String(process.pid));",
+    // The router starts a child that loads this file too; only the first process, the router, counts.
+    "try { fs.writeFileSync(process.env.D1_ROUTER_READY, String(process.pid), { flag: 'wx' }); } catch {}",
     "const write = process.stdout.write.bind(process.stdout);",
     "process.stdout.write = (chunk, ...args) => { fs.appendFileSync(process.env.D1_ROUTER_OUTPUT, String(chunk)); return write(chunk, ...args); };",
     "process.on('SIGTERM', () => setTimeout(() => { try { fs.writeFileSync(process.env.D1_ROUTER_CLOSED, 'closed'); } finally { process.exit(0); } }, 80));",

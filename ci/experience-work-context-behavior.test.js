@@ -282,7 +282,13 @@ for (const [name, start, deliver] of [['Claude Code', 'subagent-context.js', CLA
     assert.match(text, /card web: Work on web\nChange only: packages\/web\//);
     assert.match(text, /api \(packages\/api\/\)/);
     assert.match(text, /do not see the conversation/);
-    if (name !== 'Claude Code') return;
+    if (name !== 'Claude Code') {
+      assert.equal(f.cli(['board', 'confirm', 'web', '--what', 'done', '--evidence', 'seen', '--by', 'test']).status, 0);
+      const closed = f.run(path.join(ROOT, 'hooks/scripts', start), { hook_event_name: 'SubagentStart', agent_id: 'a2', agent_type: 'worker' });
+      assert.doesNotMatch(closed, /card web/);
+      assert.match(closed, /api \(packages\/api\/\)/);
+      return;
+    }
     // The main session was told about the boundary already; the subagent has to hear it too.
     const edit = extra => f.run(deliver, { hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(f.repo, 'packages/api/b.js'), old_string: 'a', new_string: 'b' }, ...extra });
     assert.match(edit(), /outside item web/);

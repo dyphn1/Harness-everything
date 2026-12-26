@@ -156,9 +156,11 @@ test('only a request gives permission to write memory', () => {
       'Please make sure you remember this lesson.', 'Fix the bug and save the lesson as a rule', 'Do not push yet; persist this lesson as memory', 'run experience-review', "Don't push. Remember this lesson.",
       '記住這個教訓', '請務必記住這次的教訓', '我希望你記住這個經驗', '請把這次的經驗記下來', '修好後把這個教訓記錄成規則', '請幫我記住這個經驗', '可以幫我把這個規則存下來嗎？', '先不要推送。記住這個教訓'],
     refuse: ['Do not remember this lesson', "Fix the bug, but don't save it as a rule", 'I do not want you to remember this lesson', 'Actually, do not remember this lesson.', 'No need to record this lesson',
-      '不要記住這個教訓', '我不希望你記住這個教訓', '這個經驗不用記錄，不要保存這個規則'],
+      '不要記住這個教訓', '我不希望你記住這個教訓', '這個經驗不用記錄，不要保存這個規則',
+      'Don’t save it.', "Please don't remember this.", '不用記了', '算了，不要記了'],
     none: ['What does "remember this lesson" mean?', 'How do I save a rule?', "The phrase 'remember this lesson' is an example.", 'Should I remember this lesson?', 'Do you remember this rule?', 'Fix the failing test', 'ok',
-      '記住這個教訓是什麼意思？', '我之前有請你記住這個規則嗎？', '「記住這個教訓」只是例句', '怎麼保存規則？'],
+      '記住這個教訓是什麼意思？', '我之前有請你記住這個規則嗎？', '「記住這個教訓」只是例句', '怎麼保存規則？',
+      '我已經記下這條規則了', 'I already saved the rule.', 'Can you tell me how to save a rule?', 'Please explain how to save a lesson.', '請說明如何保存經驗', '我想知道怎麼記錄經驗'],
   };
   for (const [want, prompts] of Object.entries(cases)) for (const prompt of prompts) assert.equal(memoryRequest(prompt) || 'none', want, prompt);
 });

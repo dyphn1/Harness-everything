@@ -74,7 +74,10 @@ function handle(event) {
   }
   // A subagent starts without the conversation: it gets the place, its boundary and the areas of others.
   if (hook === 'subagent-start') {
-    const others = boardDir ? board.openCards(boardDir).filter(other => other.id !== item).slice(0, 5) : [];
+    const open = boardDir ? board.openCards(boardDir) : [];
+    const card = open.find(one => one.id === item); // a closed card is no work to do
+    const accept = card && (card.accept || 'none, this card closes with harness board confirm');
+    const others = open.filter(other => other.id !== item).slice(0, 5);
     return { stopReason: null, context: [
       summary(fp, exps, { accept, found: card ? null : affected(cwd, fp) }),
       card && `The work here is card ${item}: ${card.title}\nChange only: ${card.write_set.join(', ')}\nDone when: ${card.accept || card.check}`,
