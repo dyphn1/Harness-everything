@@ -99,7 +99,7 @@ yarn install
 # Verify Node.js is in PATH
 which node
 
-# Check the skills; missing hooks are named, but are no failure
+# Check the installed skills. It also says when it finds no hooks
 npx harness-everything verify-install
 
 # Reinstall Harness (POSIX shells / Git Bash)

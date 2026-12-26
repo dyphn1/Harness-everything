@@ -282,16 +282,35 @@ test('our author alone does not make an old folder ours, and an empty manifest i
   assert.equal(s.run('verify-install').status, 1);
 });
 
-test('--global removes nothing of this project, and verify-install sees missing skills', (t) => {
-  const s = setup(t);
-  ok(s.run('install', '--claude', '--global', '-y'));
-  ok(s.run('install', '--claude', '--copy', '-y'));
-  for (const yes of [[], ['-y']]) {
-    ok(s.run('install', '--claude', '--global', '-y'));
-    ok(s.run('uninstall', '--global', '--skills', ...yes));
-    assert.ok(s.has('.claude/skills/tdd/SKILL.md') && s.has('.claude/settings.json'), `${yes}`);
-    assert.ok(!fs.existsSync(path.join(s.dir, '.claude/skills/tdd')));
+test('the options alone say where uninstall works, whatever is installed', (t) => {
+  // options: [project hooks, project skills, home hooks, home skills] that are removed
+  const cases = {
+    '-y': [1, 1, 0, 0], '--local -y': [1, 1, 0, 0], '--global -y': [0, 0, 1, 1], '--local --global -y': [1, 1, 1, 1],
+    '--skills': [0, 1, 0, 0], '--local': [1, 0, 0, 0], '--global': [0, 0, 1, 0], '--local --skills': [1, 1, 0, 0],
+    '--global --skills': [0, 0, 1, 1], '--global --skills -y': [0, 0, 1, 1], '--local --global --skills': [1, 1, 1, 1],
+  };
+  const places = { project: [1, 0], home: [0, 1], both: [1, 1] };
+  for (const [place, [inProject, inHome]] of Object.entries(places)) {
+    const s = setup(t);
+    const install = () => {
+      if (inProject) ok(s.run('install', '--claude', '--copy', '-y'));
+      if (inHome) ok(s.run('install', '--claude', '--copy', '--global', '-y'));
+    };
+    const hooks = (dir) => { try { return /action-gate/.test(fs.readFileSync(path.join(dir, '.claude/settings.json'), 'utf8')); } catch { return false; } };
+    const state = () => [s.repo, s.dir].flatMap((dir) => [hooks(dir), fs.existsSync(path.join(dir, '.claude/skills/tdd/SKILL.md'))]);
+    for (const [options, removed] of Object.entries(cases)) {
+      install();
+      const before = state();
+      assert.deepEqual(before.map(Number), [inProject, inProject, inHome, inHome]);
+      ok(s.run('uninstall', ...options.split(' ')));
+      assert.deepEqual(state(), before.map((there, i) => there && !removed[i]), `${place}: ${options}`);
+    }
   }
+});
+
+test('verify-install sees missing skills', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--copy', '-y'));
   ok(s.run('verify-install'));
   fs.rmSync(path.join(s.repo, '.claude/skills'), { recursive: true });
   assert.equal(s.run('verify-install').status, 1);
