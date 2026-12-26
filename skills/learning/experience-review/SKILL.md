@@ -20,13 +20,13 @@ Deep dive: <this-skill-dir>/references/memory-resolution.md
 | :--- | :--- |
 | **Trigger / Input** | Verified recovery, explicit lesson, or experience-review request. |
 | **Expected Output** | Candidate, governed memory rule, or dynamic skill. |
-| **Enforcement Gate** | Candidate evaluation + `memory.write` capability + persistence screening. |
+| **Enforcement Gate** | Candidate evaluation + the user's quoted request + persistence screening. |
 
 ## Core Workflow
 
 1. List candidates with `node "<this-skill-dir>/scripts/experience-candidate.js" list --workspace <workspace> --session-id <session>`.
 2. Evaluate with `experience-candidate.js evaluate ... --rule "<generalized rule>"`. Non-replayable recovery stays inconclusive.
-3. Promote only `accepted` candidates with `experience-candidate.js promote ... --authorization "<routing capability>"`; this reuses governed `persist-memory.js`.
+3. Only when the user asked to keep the lesson: `persist-memory.js authorize --request "<their exact words>"` prints a capability. Promote `accepted` candidates with `experience-candidate.js promote ... --authorization "<capability>"`.
 4. Reusable procedures use `<skills-repo-root>/skill-write/SKILL.md`. Never append durable memory directly.
 
 ## USE FOR:

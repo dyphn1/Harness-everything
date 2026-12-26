@@ -7,7 +7,6 @@ const path = require('path');
 const core = require('./prompt-route-core');
 const { resolveSkillRoot } = require('./lib/skill-root');
 const { isTeamWorkflow } = require('./lib/stored-names');
-const { memoryRequest } = require('./lib/memory-request');
 
 function coreArtifact() {
   const location = resolveSkillRoot(__filename);
@@ -28,25 +27,26 @@ function loadRuntime() {
   throw new Error(`workflow runtime unavailable from Core artifact root ${root}`);
 }
 
-function issueMemoryCapability(workflow) {
-  if (!workflow || !workflow.workflowPlan || workflow.workflowPlan.memory?.write === 'none') {
-    if (workflow) delete workflow.memoryAuthorization;
-    return null;
-  }
-  // The token was shown once. A new one at each later prompt, which is not shown, would only break it.
-  if (workflow.memoryAuthorization && !workflow.memoryAuthorization.usedAt) return null;
-  const token = crypto.randomBytes(24).toString('base64url');
-  workflow.memoryAuthorization = {
-    schemaVersion: 1,
-    capabilityHash: crypto.createHash('sha256').update(token, 'utf8').digest('hex'),
-    writerRole: 'coordinator',
-    sessionId: workflow.sessionId,
-    workflowId: workflow.workflowId,
-    writeDisposition: workflow.workflowPlan.memory.write,
-    issuedAt: new Date().toISOString(),
-    usedAt: null,
-  };
-  return token;
+// What the user said, as salted hashes of each message, sentence and part of a sentence. An agent that
+// wants to write a lasting lesson quotes the request, and the writer looks the quotation up here (#771).
+function rememberWords(context, prompt) {
+  const file = path.join(context.sessionDir, 'memory-requests.json');
+  let store = null;
+  try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* the first message */ }
+  if (store?.schemaVersion !== 1) store = { schemaVersion: 1, salt: crypto.randomBytes(16).toString('hex'), entries: [] };
+  const at = new Date().toISOString();
+  const text = String(prompt || '');
+  const parts = [text, ...text.split(/[.;!?\n。；！？]+/), ...text.split(/[.,;:!?\n，。；：！？、]+/)].map(normalWords).filter(Boolean).slice(0, 400);
+  const hashes = [...new Set(parts)].map(words => crypto.createHash('sha256').update(store.salt + words).digest('hex'));
+  store.entries = [...store.entries.filter(entry => !hashes.includes(entry.hash)), ...hashes.map(hash => ({ hash, at }))].slice(-2000);
+  const temporary = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(store));
+  fs.renameSync(temporary, file);
+}
+
+// The same words with other spaces, case or marks around them. persist-memory.js has the same function.
+function normalWords(text) {
+  return String(text).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '');
 }
 
 function needsStepTypeRegistry(plan) {
@@ -132,6 +132,7 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   }
   const replaced = hasRetainedWorkflow && context.workflow.workflowPlan && plan
     && isNewStage(context.workflow, stage, plan) && isUntouched(context, hooksRoot);
+  try { rememberWords(context, prompt); } catch { /* without it, a lesson cannot be written; the work goes on */ }
   if (hasRetainedWorkflow && !replaced) {
     if (!context.workflow.workflowPlan) throw new Error('legacy unresolved workflow needs explicit migration; refusing to replace its obligations');
     // Steering/status prompts cannot drop an unresolved execution contract.
@@ -142,22 +143,13 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
     }
     if (pendingGate) context.workflow.pendingGate = pendingGate;
     context.workflow.lastPromptHash = crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24);
-    // A planned or started workflow keeps its plan; what the user says about memory still counts.
-    const asked = memoryRequest(prompt);
-    if (asked === 'ask' && plan?.memory) {
-      context.workflow.workflowPlan.memory = plan.memory;
-      delete context.workflow.memoryAuthorization;
-    } else if (asked === 'refuse') {
-      context.workflow.workflowPlan.memory = { ...context.workflow.workflowPlan.memory, write: 'none' };
-    }
-    const memoryCapability = issueMemoryCapability(context.workflow);
     runtime.saveWorkflow(context);
-    return { ...context, hooksRoot, retained: true, memoryCapability };
+    return { ...context, hooksRoot, retained: true };
   }
   if (replaced) fs.rmSync(require(path.join(hooksRoot, 'lib/workflow-obligations')).obligationPath(context.sessionDir), { force: true });
   const selected = plan.strategySelection === 'selected' && Boolean(plan.strategy);
   // Permission that was given and not used yet goes along to the next stage.
-  const permission = replaced && memoryRequest(prompt) !== 'refuse' && context.workflow.memoryAuthorization && !context.workflow.memoryAuthorization.usedAt ? context.workflow : null;
+  const permission = replaced && context.workflow.memoryAuthorization && !context.workflow.memoryAuthorization.usedAt ? context.workflow : null;
   const now = Date.now();
   context.workflow = {
     schemaVersion: 2,
@@ -192,13 +184,12 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
     const { initializePlanningContract } = require(path.join(hooksRoot, 'lib/workflow-obligations'));
     initializePlanningContract(context, plan);
   }
-  if (permission && plan.memory?.write === 'none') {
+  if (permission) {
     plan.memory = permission.workflowPlan.memory;
     context.workflow.memoryAuthorization = { ...permission.memoryAuthorization, workflowId: context.workflow.workflowId };
   }
-  const memoryCapability = issueMemoryCapability(context.workflow);
   runtime.saveWorkflow(context);
-  return { ...context, hooksRoot, retained: false, memoryCapability };
+  return { ...context, hooksRoot, retained: false };
 }
 
 function activeExecutionFor(persisted, plan) {
@@ -222,10 +213,6 @@ function activeExecutionFor(persisted, plan) {
 
 // Printed last so it is the nearest instruction when the turn ends (docs/predictor/observations.md#label-line).
 // `shown` is the gate that the text above already names.
-function printMemoryCapability(token) {
-  if (token) console.log('   - Memory capability (single-use, workflow/session-bound): ' + token);
-}
-
 function printPendingGate(workflow, shown = null) {
   const gate = workflow?.pendingGate || workflow?.workflowPlan?.actionGate;
   if (shown?.required && (gate?.reasonCodes || []).every(code => shown.reasonCodes.includes(code))) return;
@@ -263,12 +250,6 @@ function run(raw) {
   const stage = hostNotification ? null : currentStage(payload);
   const routed = stage && !promptArg ? JSON.stringify({ ...payload, prompt: `${stage.title}\n${prompt}` }) : raw;
   const result = hostNotification ? null : core.route(promptArg, routed || null);
-  // A card title sets the weight. Permission to write memory comes only from the request itself.
-  const memory = result?.contract?.workflowPlan?.memory;
-  if (routed !== raw && memory && memory.write !== 'none') {
-    const asked = core.route('', raw)?.contract?.workflowPlan?.memory;
-    if (asked) result.contract.workflowPlan.memory = asked;
-  }
   let plan = result?.contract?.workflowPlan || null;
   let persisted = null;
   let failure = null;
@@ -303,7 +284,6 @@ function run(raw) {
       const { stage: card, tier, strategy } = persisted.workflow;
       console.log(`\n=> Same stage${card ? ` (card ${card})` : ''}: ${tier} / ${strategy}, suggested and not started.${persisted.hostNotification ? ' Host notification: routing unchanged.' : ''} Non-trivial work shows ### 🚦 Harness Status at phase boundaries.`);
       printPendingGate(persisted.workflow);
-      printMemoryCapability(persisted.memoryCapability);
       printLabelContract(true);
       if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
       return;
@@ -317,7 +297,6 @@ function run(raw) {
     const activeStages = activeExecution.activeStages || [];
     core.printRetainedWorkflow(plan, persisted.workflow, activeStep, activeStages);
     printPendingGate(persisted.workflow, plan.actionGate);
-    printMemoryCapability(persisted.memoryCapability);
     if (activeExecution.error) {
       console.log('   - [Workflow Reminder] Active-step context unavailable: ' + activeExecution.error);
     }
@@ -354,7 +333,7 @@ function run(raw) {
     const controller = path.join(persisted.hooksRoot, 'workflow-control.js');
     console.log('   - Workflow id: ' + persisted.workflow.workflowId);
     console.log('   - Memory write disposition: ' + (persisted.workflow.workflowPlan.memory?.write || 'none'));
-    if (persisted.memoryCapability) console.log('   - Memory capability (single-use, workflow/session-bound): ' + persisted.memoryCapability);
+    if (plan.memory?.write && plan.memory.write !== 'none') console.log('   - A lasting lesson needs the words of the user: persist-memory.js authorize --request "<their exact words>" (skill experience-review).');
     console.log('   - Stage specification: ' + path.join(persisted.sessionDir, 'workflow-stages.json'));
     if (plan.strategySelection === 'selected' && ['tier2', 'tier3'].includes(plan.tier)) {
       console.log('   - Planning contract: ' + path.join(persisted.sessionDir, 'workflow-obligations.json'));

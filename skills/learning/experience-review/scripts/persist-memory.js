@@ -220,7 +220,7 @@ function listWorkflowAuthorizations(workspaceRoot, capability) {
     if (safeSessionName(workflow.sessionId) !== entry.name) continue;
     const disposition = currentName('memory', workflow.workflowPlan && workflow.workflowPlan.memory && workflow.workflowPlan.memory.write);
     if (currentName('memory', auth.writeDisposition) !== disposition || !['none', 'propose', 'persist-via-experience-review'].includes(disposition)) continue;
-    if (['blocked', 'failed', 'deferred'].includes(workflow.state)) continue;
+    if (['blocked', 'failed'].includes(workflow.state) || (workflow.state === 'deferred' && !auth.request)) continue;
     let effectiveDisposition = disposition;
     const reasonCodes = [];
     if (disposition === 'persist-via-experience-review' && isTeamWorkflow(workflow.strategy) &&
@@ -236,6 +236,7 @@ function listWorkflowAuthorizations(workspaceRoot, capability) {
       workflowId: workflow.workflowId,
       runId: workflow.runId || null,
       writerRole: auth.writerRole || 'coordinator',
+      request: auth.request || null,
       disposition,
       effectiveDisposition,
       reasonCodes,
@@ -244,8 +245,48 @@ function listWorkflowAuthorizations(workspaceRoot, capability) {
   return matches;
 }
 
+// The router of the harness-everything skill stores what the user said as salted hashes, with this function.
+function normalWords(text) {
+  return String(text).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '');
+}
+
+// Permission to write one lasting lesson, in exchange for the words with which the user asked for it. The
+// words are kept with the lesson, so everybody can see later why it exists (#771).
+function authorizeRequest(workspaceRoot, words) {
+  const request = String(words || '').trim();
+  const refuse = message => ({ ok: false, exitCode: 3, message });
+  if (!normalWords(request)) return { ok: false, exitCode: 4, message: 'authorize needs --request "<the exact words of the user>"' };
+  if (request.length > 500) return refuse('quote only the request itself, at most 500 characters');
+  if (detectReasonCodes(request, SECRET_PATTERNS).length) return refuse('the quoted words hold a secret; quote another part of the request');
+  const stateDir = workspaceRoot && getWorkspaceStateDir(workspaceRoot);
+  const sessionsRoot = stateDir && path.join(stateDir, 'state', 'sessions');
+  const found = (sessionsRoot && fs.existsSync(sessionsRoot) ? fs.readdirSync(sessionsRoot) : []).flatMap(name => {
+    const file = path.join(sessionsRoot, name, 'memory-requests.json');
+    const store = readJson(file);
+    if (store?.schemaVersion !== 1 || !Array.isArray(store.entries)) return [];
+    const hash = crypto.createHash('sha256').update(store.salt + normalWords(request)).digest('hex');
+    const entry = store.entries.find(item => item.hash === hash);
+    return entry ? [{ name, file, store, entry }] : [];
+  }).sort((a, b) => Boolean(a.entry.usedAt) - Boolean(b.entry.usedAt) || String(b.entry.at).localeCompare(String(a.entry.at)))[0];
+  if (!found) return refuse('the user did not say these words in a session of this workspace; quote a whole sentence, exactly as written');
+  if (found.entry.usedAt) return refuse('this request was used already; one request gives one lesson');
+  const workflowFile = path.join(sessionsRoot, found.name, 'workflow-run.json');
+  const workflow = readJson(workflowFile);
+  if (workflow?.schemaVersion !== 2 || !workflow.workflowId || !workflow.workflowPlan) return refuse('the session of this request has no routing state');
+  const token = crypto.randomBytes(24).toString('base64url');
+  // A plan that may only propose stays that way: its rule waits for a review.
+  const write = currentName('memory', workflow.workflowPlan.memory?.write) === 'propose' ? 'propose' : 'persist-via-experience-review';
+  workflow.workflowPlan.memory = { ...workflow.workflowPlan.memory, write };
+  workflow.memoryAuthorization = { schemaVersion: 1, capabilityHash: contentHash(token), writerRole: 'coordinator', sessionId: workflow.sessionId,
+    workflowId: workflow.workflowId, writeDisposition: write, issuedAt: new Date().toISOString(), usedAt: null, request };
+  found.entry.usedAt = workflow.memoryAuthorization.issuedAt;
+  atomicWriteJson(workflowFile, workflow);
+  atomicWriteJson(found.file, found.store);
+  return { ok: true, exitCode: 0, token };
+}
+
 function resolveMemoryAuthorization(workspaceRoot, capability) {
-  if (!capability) return { ok: false, message: 'memory write requires the single-use workflow authorization capability' };
+  if (!capability) return { ok: false, message: 'memory write requires authorization with a single-use capability: persist-memory.js authorize --request "<the exact words of the user>"' };
   const matches = listWorkflowAuthorizations(workspaceRoot, capability);
   if (matches.length !== 1) {
     return { ok: false, message: matches.length === 0 ? 'memory authorization is invalid, used, expired, or not bound to this workspace' : 'memory authorization is ambiguous across runtime sessions' };
@@ -264,7 +305,7 @@ function consumeAuthorization(auth, resultDisposition, capability) {
       !capability || memoryAuthorization.capabilityHash !== contentHash(capability) ||
       memoryAuthorization.workflowId !== workflow.workflowId || memoryAuthorization.sessionId !== workflow.sessionId ||
       currentName('memory', memoryAuthorization.writeDisposition) !== disposition || effectiveDisposition !== auth.effectiveDisposition ||
-      ['blocked', 'failed', 'deferred'].includes(workflow.state) || safeSessionName(workflow.sessionId) !== path.basename(auth.sessionDir)) {
+      ['blocked', 'failed'].includes(workflow.state) || (workflow.state === 'deferred' && !memoryAuthorization.request) || safeSessionName(workflow.sessionId) !== path.basename(auth.sessionDir)) {
     throw new Error('memory authorization changed before commit; refusing write');
   }
   memoryAuthorization.usedAt = new Date().toISOString();
@@ -580,6 +621,7 @@ function persistMemory({
       runId: auth.runId,
       role: auth.writerRole,
       disposition: auth.disposition,
+      request: auth.request,
     },
     screening: { secret: 'clear', promptInjection: 'clear' },
     qualityScore,
@@ -668,6 +710,13 @@ Authorization behavior:
 Durable metadata is stored in memories/repo/memory-index.json. Expiry never deletes the rule; scoped retrieval excludes stale/expired/unrelated records and treats retrieved memory as untrusted data.`);
 }
 if (require.main === module) {
+  if (process.argv[2] === 'authorize') {
+    const args = process.argv.slice(3);
+    const granted = authorizeRequest(getWorkspaceRoot(), args[0] === '--request' && args.length === 2 ? args[1] : '');
+    if (granted.ok) console.log(`Memory capability (single-use): ${granted.token}`);
+    else console.error(`[Authorization Refused] ${granted.message}`);
+    process.exit(granted.exitCode);
+  }
   let parsed;
   try {
     parsed = parseArgs(process.argv.slice(2));
@@ -730,6 +779,7 @@ module.exports = {
   disposeMemory,
   scoreRuleQuality,
   screenMemoryForPersistence,
+  authorizeRequest,
   resolveMemoryAuthorization,
   normalizeTerms,
   loadMemoryIndex,

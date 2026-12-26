@@ -11,6 +11,7 @@ const { test } = require('node:test');
 const ROOT = path.resolve(__dirname, '..');
 const ROUTE = path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js');
 const CONTROL = path.join(ROOT, 'hooks/scripts/workflow-control.js');
+const WRITER = path.join(ROOT, 'skills/learning/experience-review/scripts/persist-memory.js');
 const BIG = 'Refactor the whole repository architecture and add a new feature across all modules';
 const SMALL = 'Fix the failing unit test in src/date.js';
 
@@ -35,10 +36,11 @@ function setup(t) {
       const run = spawnSync(process.execPath, [ROUTE], { cwd: repo, env, encoding: 'utf8', input: JSON.stringify({ session_id: 'stage', cwd: repo, hook_event_name: 'UserPromptSubmit', prompt }) });
       assert.equal(run.status, 0, run.stderr);
       const [file] = files();
-      return { ...JSON.parse(fs.readFileSync(path.join(dir, 'state', file), 'utf8')), out: run.stdout };
+      return { ...JSON.parse(fs.readFileSync(path.join(dir, 'state', file), 'utf8')), out: run.stdout, file: path.join(dir, 'state', file) };
     },
     add: (id, title) => fs.writeFileSync(path.join(board, 'items', `${id}.json`), JSON.stringify({ id, title, owner: 'test', worktree: '.', write_set: ['src/'], check: 'x' })),
     close: (id) => { fs.mkdirSync(path.join(board, 'witness'), { recursive: true }); return spawnSync(process.execPath, [path.join(ROOT, 'v2/bin/harness.js'), 'board', 'confirm', id, '--what', 'done', '--evidence', 'done', '--by', 'test'], { cwd: repo, env, encoding: 'utf8' }); },
+    quote: (words) => spawnSync(process.execPath, [WRITER, 'authorize', '--request', words], { cwd: repo, env, encoding: 'utf8' }),
     control: (...args) => spawnSync(process.execPath, [CONTROL, ...args, '--session-id', 'stage'], { cwd: repo, env, encoding: 'utf8' }),
   };
 }
@@ -104,18 +106,24 @@ test('an action that needs approval stays visible, in the same stage and in the 
   assert.match(other.send('ok').out, /ACTION GATE REQUIRED/);
 });
 
-test('a card title gives no permission to write memory, and a token stays valid', (t) => {
+test('only words of the user give permission to write memory, once', (t) => {
   const s = setup(t);
   s.card('lesson', 'Persist this lesson as memory');
-  const first = s.send('ok');
-  assert.equal(first.workflowPlan.memory.write, 'none');
-  assert.doesNotMatch(first.out, /Memory capability/);
+  s.send('修好登入，然後記住這個教訓。 Thanks!');
+  for (const words of ['Persist this lesson as memory', 'remember everything', '', 'x'.repeat(501)]) assert.notEqual(s.quote(words).status, 0, words.slice(0, 40));
+  const granted = s.quote('「然後記住這個教訓」');
+  assert.equal(granted.status, 0, granted.stderr);
+  assert.match(granted.stdout, /Memory capability \(single-use\): \S+/);
+  assert.match(s.quote('然後記住這個教訓').stderr, /used already/);
+  s.send('然後記住這個教訓');
+  assert.equal(s.quote('然後記住這個教訓').status, 0, 'said again, so it counts again');
+});
 
-  const asked = setup(t);
-  asked.card('fix', SMALL);
-  const token = asked.send('Persist this lesson as memory after the fix');
-  assert.match(token.out, /Memory capability/);
-  assert.equal(asked.send('ok').memoryAuthorization.capabilityHash, token.memoryAuthorization.capabilityHash);
+test('the words of the user are not stored in clear', (t) => {
+  const s = setup(t);
+  const { file } = s.send('the launch code is zebra seven');
+  const stored = fs.readFileSync(path.join(path.dirname(file), 'memory-requests.json'), 'utf8');
+  assert.doesNotMatch(stored, /zebra|launch/);
 });
 
 test('a second open card is no new stage, and a closed card is no stage', (t) => {
@@ -149,7 +157,7 @@ test('two actions that need approval are both named, also when no workflow was s
   for (const prompt of ['deploy to production', 'ok']) assert.match(started.send(prompt).out, /irreversible-action, external-side-effect/, prompt);
 });
 
-test('only a request gives permission to write memory', () => {
+test('a request to keep a lesson is noticed, a question about it is not', () => {
   const { memoryRequest } = require('../skills/workflow/harness-everything/scripts/lib/memory-request');
   const cases = {
     ask: ['Remember this lesson', 'Please remember these lessons.', 'Can you please remember this lesson?', 'I would like you to remember this lesson.', 'I need you to remember this rule.',
@@ -165,11 +173,7 @@ test('only a request gives permission to write memory', () => {
   for (const [want, prompts] of Object.entries(cases)) for (const prompt of prompts) assert.equal(memoryRequest(prompt) || 'none', want, prompt);
 });
 
-test('a refusal takes the permission back, and a started workflow accepts a new request', (t) => {
-  const s = setup(t);
-  assert.ok(s.send('Remember this lesson').memoryAuthorization);
-  assert.equal(s.send('Actually, do not remember this lesson.').memoryAuthorization, undefined);
-
+test('a started workflow accepts a request to remember', (t) => {
   const started = setup(t);
   const first = started.send(SMALL);
   assert.equal(started.control('plan', '--requirements-json', JSON.stringify([
@@ -177,16 +181,17 @@ test('a refusal takes the permission back, and a started workflow accepts a new 
     { id: 'req-verify', stepType: 'verification', summary: 'run', acceptance: 'exit 0' },
   ]), '--strategy', first.strategy, '--evidence', 'fits').status, 0);
   assert.equal(started.control('start').status, 0);
-  const asked = started.send('Remember this lesson');
-  assert.equal(asked.workflowId, first.workflowId);
-  assert.match(asked.out, /Memory capability \(single-use/);
-  assert.equal(asked.workflowPlan.memory.write, 'persist-via-experience-review');
+  assert.equal(started.send('Remember this lesson').workflowId, first.workflowId);
+  assert.equal(started.quote('Remember this lesson').status, 0);
+  assert.equal(started.send('ok').workflowPlan.memory.write, 'persist-via-experience-review');
 });
 
 test('permission to write memory that was not used goes along to the next stage', (t) => {
   const s = setup(t);
   s.card('fix', SMALL);
-  const token = s.send('Persist this lesson as memory after the fix').memoryAuthorization;
+  const { file } = s.send('Persist this lesson as memory after the fix');
+  assert.equal(s.quote('Persist this lesson as memory after the fix').status, 0);
+  const token = JSON.parse(fs.readFileSync(file, 'utf8')).memoryAuthorization;
   s.card('design', BIG);
   const next = s.send('go on');
   assert.equal(next.stage, 'design');

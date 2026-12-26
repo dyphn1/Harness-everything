@@ -124,8 +124,10 @@ test('a team workflow saved under the old name loads, matches its run and starts
 });
 
 test('memory saved under the new value keeps its authority', () => {
-  const { context, stdout } = route('memory', 'Persist this lesson as memory after resolving the checkout regression.');
-  const capability = stdout.match(/Memory capability \(single-use, workflow\/session-bound\): ([A-Za-z0-9_-]+)/)[1];
+  const request = 'Persist this lesson as memory after resolving the checkout regression.';
+  const { context } = route('memory', request);
+  const capability = node([skillPath('experience-review', 'scripts/persist-memory.js'), 'authorize', '--request', request])
+    .stdout.match(/Memory capability \(single-use\): ([A-Za-z0-9_-]+)/)[1];
   const swapped = otherNames(JSON.parse(fs.readFileSync(context.file, 'utf8')));
   assert.strictEqual(swapped.workflowPlan.memory.write, 'persist-via-experience-review');
   fs.writeFileSync(context.file, JSON.stringify(swapped));

@@ -32,7 +32,7 @@ function route(session, prompt = 'Persist this lesson as memory after resolving 
     cwd: workspace, input: JSON.stringify({ session_id: session, cwd: workspace, prompt }),
     encoding: 'utf8', env,
   });
-  const match = String(result.stdout || '').match(/Memory capability \(single-use, workflow\/session-bound\): ([A-Za-z0-9_-]+)/);
+  const match = run([writer, 'authorize', '--request', prompt]).stdout.match(/Memory capability \(single-use\): ([A-Za-z0-9_-]+)/);
   return { result, capability: match && match[1] };
 }
 function workflowFile(session) { return path.join(workspaceState, 'state/sessions', session, 'workflow-run.json'); }
@@ -136,10 +136,10 @@ try {
   const forged = disposition(second.record, 'forged', 'superseded', 'forged-capability');
   check(forged.status === 3 && fs.readFileSync(first.indexFile, 'utf8') === bytesAtForged && !forged.stdout.includes('[Success]'),
     'forged capability refuses without changing index or reporting success');
-  const noWrite = route('disposition-memory-none', 'Fix this checkout bug and add a regression test.');
-  const noneRefusal = disposition(second.record, 'disposition-memory-none', 'stale', noWrite.capability);
-  check(!noWrite.capability && noneRefusal.status === 3 && fs.readFileSync(first.indexFile, 'utf8') === bytesAtForged,
-    'memory.write=none has no capability and cannot change durable status');
+  const unsaid = run([writer, 'authorize', '--request', 'The user never said this.']);
+  const noneRefusal = disposition(second.record, 'disposition-memory-none', 'stale', 'none');
+  check(unsaid.status === 3 && !unsaid.stdout && noneRefusal.status === 3 && fs.readFileSync(first.indexFile, 'utf8') === bytesAtForged,
+    'words that the user did not say give no capability and cannot change durable status');
   const { capability: invalidTargetCap } = route('disposition-active-refused');
   const activeRequest = disposition(retired, 'disposition-active-refused', 'active', invalidTargetCap);
   check(activeRequest.status !== 0 && !activeRequest.stdout.includes('[Success]'), 'reactivation request is refused');

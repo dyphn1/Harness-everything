@@ -209,6 +209,8 @@ try {
   const kernel = skillPath('harness-everything', 'scripts/prompt-route.js');
   const persistMemoryScript = skillPath('experience-review', 'scripts/persist-memory.js');
   const promotionSession = 'lesson-promotion-session';
+  const quoteRequest = () => spawnSync(process.execPath, [persistMemoryScript, 'authorize', '--request', 'Persist this lesson as memory after resolving the verifier recovery.'],
+    { cwd: workspace, encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: stateHome } }).stdout.match(/Memory capability \(single-use\): ([A-Za-z0-9_-]+)/);
   const routed = spawnSync(process.execPath, [kernel], {
     cwd: workspace,
     input: JSON.stringify({
@@ -219,8 +221,8 @@ try {
     encoding: 'utf8',
     env: { ...process.env, HARNESS_STATE_HOME: stateHome },
   });
-  const capabilityMatch = String(routed.stdout || '').match(/Memory capability \(single-use, workflow\/session-bound\): ([A-Za-z0-9_-]+)/);
-  check(routed.status === 0 && Boolean(capabilityMatch), 'router issues #134 capability for explicit lesson promotion', routed.stderr);
+  const capabilityMatch = quoteRequest();
+  check(routed.status === 0 && Boolean(capabilityMatch), 'the quoted request gives a capability for explicit lesson promotion', routed.stderr);
 
   const promoted = promoteCandidate({
     workspace,
@@ -313,7 +315,7 @@ try {
     input: JSON.stringify({ session_id: 'lesson-retirement-control', cwd: workspace, prompt: 'Persist this lesson as memory after resolving the verifier recovery.' }),
     encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: stateHome },
   });
-  const retirementCapability = String(retirementRoute.stdout || '').match(/Memory capability \(single-use, workflow\/session-bound\): ([A-Za-z0-9_-]+)/)?.[1];
+  const retirementCapability = retirementRoute.status === 0 && quoteRequest()?.[1];
   const retirement = spawnSync(process.execPath, [persistMemoryScript, '--disposition', 'stale', '--authorization', retirementCapability,
     '--id', stored.id, '--expect-hash', stored.contentSha256, '--expect-status', 'active', '--reason-code', 'lesson-counterexample',
     '--reason', 'Reproducible counterexample approved for retirement.', '--evidence-ref', 'evidence/lesson-counterexample.json', '--source', stored.source],

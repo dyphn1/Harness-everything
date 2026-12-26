@@ -266,7 +266,10 @@ check(gitInit.status === 0, 'memory screening fixture initializes a git workspac
 
 function memoryCapability(sessionId, prompt) {
   const routed = runKernel(prompt, { session_id: sessionId, cwd: memoryWorkspace }, { HARNESS_STATE_HOME: memoryStateHome });
-  const match = String(routed.stdout || '').match(/Memory capability \(single-use, workflow\/session-bound\): ([A-Za-z0-9_-]+)/);
+  const asked = spawnSync(process.execPath, [persistMemoryScript, 'authorize', '--request', prompt], {
+    cwd: memoryWorkspace, encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: memoryStateHome },
+  });
+  const match = asked.stdout.match(/Memory capability \(single-use\): ([A-Za-z0-9_-]+)/);
   return { routed, capability: match ? match[1] : null };
 }
 
@@ -298,7 +301,7 @@ try {
   const authorized = memoryCapability('memory-persist', 'Persist this lesson as memory after resolving the checkout regression.');
   check(authorized.routed.status === 0, 'explicit memory persistence route succeeds', authorized.routed.stderr);
   check(authorized.routed.stdout.includes('"write":"persist-via-experience-review"'), 'explicit persistence route authorizes only experience-review durable write');
-  check(Boolean(authorized.capability), 'router emits a single-use workflow/session-bound memory capability');
+  check(Boolean(authorized.capability), 'the quoted request gives a single-use capability');
 
   const safeRule = 'Always verify checkout.test.js with tests before merge';
   const safe = runMemory(safeRule, 'issue-134-persist', authorized.capability, [
@@ -363,7 +366,7 @@ try {
     'memory-proposal',
     'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.',
   );
-  check(proposalAuth.routed.stdout.includes('"write":"propose"') && Boolean(proposalAuth.capability), 'workspace topology issues a proposal-only capability');
+  check(proposalAuth.routed.stdout.includes('"write":"propose"') && Boolean(proposalAuth.capability), 'workspace topology keeps a quoted request proposal-only');
   const proposalRule = 'Always check security-audit.test.js before accepting workspace handoff';
   const beforeProposalRules = fs.readFileSync(rulesFile, 'utf8');
   const proposal = runMemory(proposalRule, 'issue-134-proposal', proposalAuth.capability, ['--scope-task', 'security audit']);
