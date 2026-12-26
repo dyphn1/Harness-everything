@@ -10,7 +10,6 @@ const hide = text => text.replace(/[\s;&|()<>#`]/g, ch => String.fromCharCode(HI
 // says so. The text itself stays, because `bash -c '…'` runs it.
 const INERT = '\ue07f';
 const inert = text => text.replace(/[`$]/g, `${INERT}$&`);
-const HEREDOC = /<<(-?)[^\S\n]*(["']?)([\w.-]+)\2[^\n"'`)]*\n/y;
 const reveal = text => text.replaceAll(INERT, '').replace(/[\ue000-\ue07f]/g, ch => String.fromCharCode(ch.charCodeAt(0) - HIDDEN));
 
 const START = '(^|[;&|(\\n])[^\\S\\n]*';
@@ -26,41 +25,47 @@ const PREFIXES = [
 ];
 const INNER = new RegExp(`${START}(?:(?:(?:ba|z|da|k)?sh|pwsh|powershell)(?:\\.exe)?(?:[^\\S\\n]+-\\S+)*?[^\\S\\n]+-(?:[a-z]*c|Command)|eval)[^\\S\\n]+(\\S+)`, 'gi');
 
-// The here-document that starts at `at`: where its body starts and ends, and whether the shell expands it.
-// Null for anything unusual; the text is then read as before.
-function heredocAt(text, at) {
-  HEREDOC.lastIndex = at;
-  const open = HEREDOC.exec(text);
+// Reads from a double quote to its partner: { end, text }, or null without a partner. One form is read
+// closely, the usual way to pass a long text: "$(cat <<'E' … E)". The shell expands nothing in it, and a quote
+// in it closes nothing. Only this exact form, and only while nothing else in the quotes runs a command: two
+// wider attempts hid real commands (#764).
+const LONG_TEXT = /\$\([^\S\n]*cat[^\S\n]+<<(-?)[^\S\n]*(["'])([\w.-]+)\2[^\S\n]*\n/y;
+function longTextAt(command, at) {
+  LONG_TEXT.lastIndex = at;
+  const open = LONG_TEXT.exec(command);
   if (!open) return null;
-  const start = HEREDOC.lastIndex;
-  const close = new RegExp(`^${open[1] ? '\\t*' : ''}${open[3].replace(/\./g, '\\.')}(?=\\n|\\)|$)`, 'gm');
+  const start = LONG_TEXT.lastIndex;
+  const close = new RegExp(`^${open[1] ? '\\t*' : ''}${open[3].replace(/\./g, '\\.')}(?:\\n\\s*\\)|$)`, 'gm');
   close.lastIndex = start;
-  const end = close.exec(text);
-  return end ? { start, end: end.index, expands: !open[2] } : null;
+  const end = close.exec(command);
+  if (!end || !end[0].endsWith(')') || !bracketsPair(command.slice(start, end.index))) return null;
+  return { start, end: end.index, after: close.lastIndex };
 }
 
-// Reads from a double quote to its partner: { end, text }, or null without a partner. Only inside $( … ) is
-// `<<` a here-document, as in --body "$(cat <<'E' … E)"; a quote in its body closes nothing.
+// Bash 3.2, the one of macOS, ends $( … ) at a bracket in the text that has no partner.
+function bracketsPair(text) {
+  let open = 0;
+  for (const ch of text) if (ch === '(') open++; else if (ch === ')' && --open < 0) return false;
+  return open === 0;
+}
+
 function readDouble(command, open) {
   let out = '';
-  let depth = 0;
-  let single = false;
+  let plain = true;
   for (let i = open + 1; i < command.length; i++) {
     const ch = command[i];
     if (ch === '"') return { end: i, text: hide(out) };
     if (ch === '\\') { out += ch + (command[++i] ?? ''); continue; }
-    if (depth && ch === "'") single = !single;
-    if (!single) {
-      if (ch === '$' && command[i + 1] === '(') { depth++; out += '$('; i++; continue; }
-      if (ch === ')' && depth) depth--;
-      const body = depth && ch === '<' && command[i + 1] === '<' ? heredocAt(command, i) : null;
+    if (plain && ch === '$' && command[i + 1] === '(') {
+      const body = longTextAt(command, i);
       if (body) {
-        const text = command.slice(body.start, body.end);
-        out += command.slice(i, body.start) + (body.expands ? text : inert(text));
-        i = body.end - 1;
+        out += command.slice(i, body.start) + inert(command.slice(body.start, body.end)) + command.slice(body.end, body.after);
+        i = body.after - 1;
         continue;
       }
+      plain = false;
     }
+    if (ch === '`') plain = false;
     out += ch;
   }
   return null;
