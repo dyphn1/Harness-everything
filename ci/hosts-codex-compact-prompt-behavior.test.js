@@ -65,7 +65,7 @@ function fixture(layout, session) {
   assert.match(fullStop.systemMessage, /unresolved workflow evidence/);
   assert.equal(fullStop.decision, undefined, 'full profile keeps reminder-only workflow completion');
   const retained = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-full' }).hookSpecificOutput.additionalContext;
-  assert.match(retained, /RETAINED EXECUTION CONTRACT/);
+  assert.match(retained, /Same stage.*suggested and not started/);
   const complex = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-major', prompt: 'Build a large feature with multiple modules and integrate it.' }).hookSpecificOutput.additionalContext;
   assert.match(complex, /WORKFLOW SEMANTIC CONTRACT/);
   const read = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-read', prompt: 'Explain how this function works.' }).hookSpecificOutput.additionalContext;

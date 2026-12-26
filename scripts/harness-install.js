@@ -26,8 +26,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const { getWorkspaceRoot, getWorkspaceStateDir, getUserPromptsDir } = require('./lib/workspace');
-const { interactiveSelect, interactiveSingleSelect, askQuestion } = require('./lib/prompts');
+const { getWorkspaceRoot, getWorkspaceStateDir, getUserPromptsDir, displayPath } = require('./lib/workspace');
+const { interactiveSelect, interactiveSingleSelect } = require('./lib/prompts');
 const advisory = require('./lib/advisory-text');
 const claudeHooks = require('./lib/claude-hooks');
 const manifest = require('./lib/manifest');
@@ -58,9 +58,17 @@ try {
   platformModules = []; // Best-effort - gitignore hints and state cleanup degrade gracefully without it.
 }
 
+const OPTIONS = {
+  install: ['--claude', '--cursor', '--copilot', '--codex', '--continue', '--hermes', '--all', '--global', '-g', '--yes', '-y', '--no-skills', '--symlink', '--copy', '--skill', '--skills'],
+  uninstall: ['--local', '--global', '-g', '--skills', '--yes', '-y'],
+};
+
 async function main() {
   const args = process.argv;
   const command = args[2] || 'install'; // 'install', 'add', 'skills', etc.
+  // A mistyped option must not start a different install than the one that was meant.
+  const unknown = args.slice(3).find(arg => arg.startsWith('-') && !(OPTIONS[command] || OPTIONS.install).includes(arg));
+  if (unknown) throw new Error(`unknown option ${unknown}; see harness ${command} --help`);
 
   // Reject an invalid source registration before platform files, manifests or
   // installed copies can be changed. Uninstall remains usable after removal.
@@ -82,7 +90,9 @@ async function main() {
   // side effect of a background repair.
   const hasNoSkillsFlag = args.includes('--no-skills');
   if (!detectedWorkspaceRoot && !hasGlobalFlag) {
-    throw new Error('cannot install locally outside a git workspace; pass --global for a user-wide install');
+    throw new Error(command === 'uninstall'
+      ? 'this folder is not in a git repository; run it in the project, or pass --global for your home folder'
+      : 'this folder is not in a git repository; run it in a project, or pass --global to install in your home folder');
   }
   const hasAnyPlatformFlag = hasClaudeFlag || hasCursorFlag || hasCopilotFlag || hasCodexFlag || hasContinueFlag || hasHermesFlag || hasAllFlag;
   // #49: default 'auto' tries a junction (Windows) / symlink (elsewhere) into
@@ -128,47 +138,50 @@ async function main() {
   const runInteractively = isInteractive && !hasYesFlag && !hasAnyPlatformFlag && (['install', 'add', 'skill', 'skills'].includes(command) && requestedSkills.length === 0);
 
   if (runInteractively) {
-    console.log("=================================================");
-    console.log(`          Harness OS - Interactive Setup         `);
-    console.log("=================================================");
+    console.log('Harness Everything: setup');
 
     // Step 1: Choose platforms
-    console.log("\n[Step 1/3] Select target platforms to configure:");
+    console.log('\nStep 1 of 3: which hosts do you use?');
     const platformItems = [
-      { id: 'claude', name: `Claude Code (hook-enforced)  ${claudeExists ? '(Detected)' : ''}`, checked: claudeExists || !detectedAny },
-      { id: 'cursor', name: `Cursor (.cursorrules)          ${cursorExists ? '(Detected)' : ''}`, checked: cursorExists },
-      { id: 'copilot', name: `Copilot (.github/copilot-...)  ${copilotExists ? '(Detected)' : ''}`, checked: copilotExists },
-      { id: 'codex', name: `Codex (AGENTS.md)              ${codexExists ? '(Detected)' : ''}`, checked: codexExists },
-      { id: 'continue', name: `Continue.dev (.continue/rules) ${continueExists ? '(Detected)' : ''}`, checked: continueExists },
-      { id: 'hermes', name: `Hermes Agent (.hermes.md)      ${hermesExists ? '(Detected)' : ''}`, checked: hermesExists }
+      { id: 'claude', name: `Claude Code (hooks)${claudeExists ? ' - found here' : ''}`, checked: claudeExists || !detectedAny },
+      { id: 'cursor', name: `Cursor (.cursorrules)${cursorExists ? ' - found here' : ''}`, checked: cursorExists },
+      { id: 'copilot', name: `GitHub Copilot (.github/copilot-instructions.md)${copilotExists ? ' - found here' : ''}`, checked: copilotExists },
+      { id: 'codex', name: `Codex (AGENTS.md)${codexExists ? ' - found here' : ''}`, checked: codexExists },
+      { id: 'continue', name: `Continue.dev (.continue/rules)${continueExists ? ' - found here' : ''}`, checked: continueExists },
+      { id: 'hermes', name: `Hermes Agent (.hermes.md)${hermesExists ? ' - found here' : ''}`, checked: hermesExists }
     ];
     const selectedPlatforms = await interactiveSelect(platformItems);
     selectedPlatforms.forEach(p => {
       targets[p.id] = p.checked;
     });
+    if (!selectedPlatforms.some(p => p.checked)) {
+      console.log('No host selected. Nothing was installed.');
+      return;
+    }
 
     // Step 2: Choose skills
     const availableSkills = skills.getAvailableSkills(harnessSourceDir);
-    console.log("\n[Step 2/3] Select skills to install:");
+    console.log('\nStep 2 of 3: which skills?');
     const skillItems = availableSkills.map(s => {
       const info = skills.getSkillInfo(harnessSourceDir, s);
       // Pre-check all skills (install all by default)
-      const isHarnessEverything = s === 'harness-everything';
+      const required = skills.REQUIRED_CORE_SKILLS.includes(s);
       return {
         id: s,
-        name: isHarnessEverything ? `${s} (Required)` : s,
+        name: required ? `${s} (required)` : s,
         description: info ? info.description : '',
+        required,
         checked: true
       };
     });
-    const selectedSkills = await interactiveSelect(skillItems, 8);
+    const selectedSkills = await interactiveSelect(skillItems, 12);
     chosenSkills = selectedSkills.filter(s => s.checked).map(s => s.id);
 
     // Step 3: Choose global vs local location
-    console.log("\n[Step 3/3] Select installation scope / location:");
+    console.log('\nStep 3 of 3: where?');
     const locationItems = [
-      { id: 'local', name: "Local Workspace (Install to current project directories)", checked: true },
-      { id: 'global', name: "Global (~/.agents - applies across all projects)", checked: false }
+      { id: 'local', name: 'This project', checked: true },
+      { id: 'global', name: 'Your home folder, for all projects', checked: false }
     ];
     const chosenLocationId = await interactiveSingleSelect(locationItems);
     isGlobal = chosenLocationId === 'global';
@@ -188,6 +201,7 @@ async function main() {
             console.error(`⚠️ Skill "${skillName}" not found. Skipping.`);
           }
         }
+        if (chosenSkills.length === 0) throw new Error('none of these skills exists; "harness add" without a name shows them');
       } else {
         chosenSkills = skills.getAvailableSkills(harnessSourceDir);
       }
@@ -245,15 +259,13 @@ async function main() {
 
   // If no targets selected at all, exit
   if (!targets.claude && !targets.cursor && !targets.copilot && !targets.codex && !targets.continue && !targets.hermes && !isGlobal) {
-    console.log("\n❌ No platforms selected. Exiting.");
+    console.log('No host selected. Nothing was installed.');
     process.exit(0);
   }
 
   const targetWorkspaceRoot = isGlobal ? path.join(userHome, '.agents') : workspaceRoot;
 
-  console.log("\n-------------------------------------------------");
-  console.log(`Installing Harness OS to ${isGlobal ? 'Global Home' : 'Local Workspace'}`);
-  console.log("-------------------------------------------------");
+  console.log(`\nInstalling Harness ${packageVersion} in ${isGlobal ? 'your home folder' : 'this project'}`);
 
   for (const platform of platformModules) {
     if (targets[platform.name] && typeof platform.install === 'function') {
@@ -280,8 +292,7 @@ async function main() {
     const targetDirs = [];
     const addedPaths = new Set();
     for (const platform of platformModules) {
-      // If it's a global install, gather all configured/selected platforms or defaults
-      if (targets[platform.name] || (isGlobal && (targets.claude || targets.cursor || targets.copilot || targets.codex || targets.continue || targets.hermes))) {
+      if (targets[platform.name]) {
         if (typeof platform.getSkillsTarget === 'function') {
           const tgt = platform.getSkillsTarget({ workspaceRoot, userHome, isGlobal, manifest });
           if (tgt && tgt.path && !addedPaths.has(tgt.path)) {
@@ -292,7 +303,6 @@ async function main() {
       }
     }
 
-    console.log(`\nInstalling Harness skills:`);
     const canonicalDir = skills.getCanonicalSkillsDir({ isGlobal, workspaceRoot, userHome });
     skills.installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode, workspaceRoot, userHome });
 
@@ -341,9 +351,9 @@ async function main() {
     ensureWorkspaceGitignorePatterns(workspaceRoot, patternsToIgnore);
   }
 
-  console.log("\n🎉 INSTALL SUCCESS! Harness OS is now protecting this project.");
-  console.log("Try your first AI interaction! The bootstrapped OS will auto-route your tier.");
-  console.log("=================================================");
+  // Only Claude Code gets hooks from this installer; the other hosts read rules and skills.
+  console.log(`\nDone. ${targets.claude ? 'Start a new Claude Code session: the next larger request shows a Harness Status block.' : 'Start a new session so that the host reads the rules.'}`);
+  console.log(`Check it: harness verify-install${isGlobal ? ' --global' : ''}    Remove it: harness uninstall`);
 }
 
 async function runUninstall({ hasYesFlag, args, isInteractive }) {
@@ -372,13 +382,13 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
   const installedSkills = skills.getInstalledSkills(workspaceRoot, userHome);
   const installedAgents = skills.getInstalledAgents(workspaceRoot, userHome);
 
-  console.log("=================================================");
-  console.log(`          Harness OS - Uninstall Utility         `);
-  console.log("=================================================");
+  console.log('Harness Everything: uninstall');
 
   let removeLocal = false;
   let removeGlobal = false;
   let removeSkills = false;
+  let inHome; // where skills go; the menu follows the places chosen there
+  let inProject;
 
   const hasLocalFlag = args.includes('--local');
   const hasGlobalUninstallFlag = args.includes('--global') || args.includes('-g');
@@ -396,43 +406,38 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // to silently do nothing while still printing "UNINSTALL COMPLETE!".
     // Fail loudly instead so a non-TTY invocation (npx in some shells/CI/
     // piped input) never looks like a successful no-op.
-    console.error("\n❌ No scope specified and no interactive terminal detected.");
-    console.error("   Pass flags to say what to remove, e.g.:");
-    console.error("     uninstall --local --skills");
-    console.error("     uninstall --local --global --skills -y");
-    console.error("   ...or run this command in an interactive terminal to use the menu.");
+    console.error('Uninstall failed: say what to remove, because there is no terminal for the menu.');
+    console.error('  harness uninstall --local --skills             this project');
+    console.error('  harness uninstall --local --global --skills    this project and your home folder');
     process.exit(1);
   }
 
   if (runInteractively) {
     const choices = [];
     if (localInstalled) {
-      choices.push({ id: 'local', name: 'Uninstall Harness OS from Local Workspace (Hooks & Advisory files)', checked: true });
+      choices.push({ id: 'local', name: 'Hooks and rules of this project', checked: true });
     }
     if (globalInstalled) {
-      choices.push({ id: 'global', name: 'Uninstall Harness OS from Global Home (~/.agents, VS Code Prompts, etc.)', checked: false });
+      choices.push({ id: 'global', name: 'Hooks and rules in your home folder (all projects)', checked: false });
     }
 
     if (choices.length > 0) {
-      console.log("\nSelect installation scopes to uninstall:");
+      console.log('\nWhat should be removed?');
       const selectedScopes = await interactiveSelect(choices);
       removeLocal = selectedScopes.some(s => s.id === 'local' && s.checked);
       removeGlobal = selectedScopes.some(s => s.id === 'global' && s.checked);
     } else {
-      console.log("\nNo Harness OS installation detected in local workspace or global home.");
+      console.log('\nNo hooks or rules of Harness were found here or in your home folder.');
     }
 
     if (installedSkills.length > 0) {
-      console.log(`\nDetected ${installedSkills.length} installed skill(s):`);
-      installedSkills.forEach(s => {
-        console.log(`  - ${s.id} (${s.scope})`);
-      });
-
-      console.log("\nWould you like to uninstall these skills?");
+      const inHome = installedSkills.filter(s => s.scope.startsWith('global')).length;
+      const places = [[installedSkills.length - inHome, 'in this project'], [inHome, 'in your home folder']].filter(([n]) => n).map(([n, where]) => `${n} ${where}`);
+      console.log(`\nSkills: ${places.join(', ')}. Remove them?`);
       const skillChoiceItems = [
-        { id: 'all', name: 'Remove ALL detected skills', checked: true },
-        { id: 'select', name: 'Select specific skills to remove', checked: false },
-        { id: 'none', name: 'Keep all skills', checked: false }
+        { id: 'all', name: 'Remove all', checked: true },
+        { id: 'select', name: 'Choose the ones to remove', checked: false },
+        { id: 'none', name: 'Keep them', checked: false }
       ];
       const skillAction = await interactiveSingleSelect(skillChoiceItems);
 
@@ -446,36 +451,27 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
           _entry: s
         }));
         const chosenSkillsToRemove = await interactiveSelect(selectSkillItems);
+        console.log(`  ✅ ${chosenSkillsToRemove.filter(item => item.checked).length} skills removed`);
         for (const item of chosenSkillsToRemove) {
           if (item.checked) {
             skills.removeSkill(item._entry, { workspaceRoot, userHome });
-            console.log(`  ✅ Removed skill: ${item.name}`);
             cleanEmptyDirs(item._entry.parentPath, [workspaceRoot, userHome]);
           }
         }
       }
     }
   } else {
-    if (hasYesFlag) {
-      // -y auto-confirms local (cwd-scoped, obviously "this project") but
-      // must NEVER auto-confirm global (~/.agents, ~/.claude, etc.) just
-      // because something global happens to exist - home-directory state
-      // isn't implied by "yes" to the workspace you're standing in, and a
-      // bare `-y` run from any random project must not be able to wipe it.
-      removeLocal = localInstalled;
-      removeGlobal = globalInstalled && hasGlobalUninstallFlag;
-      removeSkills = installedSkills.length > 0;
-    } else {
-      removeLocal = hasLocalFlag;
-      removeGlobal = hasGlobalUninstallFlag;
-      removeSkills = hasSkillsUninstallFlag;
-    }
+    // Only the options say where; what is installed there changes nothing. Without a place it is this
+    // project: a "yes" never reaches the home folder, which every project shares.
+    inHome = hasGlobalUninstallFlag;
+    inProject = hasLocalFlag || !hasGlobalUninstallFlag;
+    removeLocal = hasLocalFlag || (hasYesFlag && inProject);
+    removeGlobal = hasGlobalUninstallFlag;
+    removeSkills = hasYesFlag || hasSkillsUninstallFlag;
   }
 
   if (removeLocal) {
-    console.log("\n-------------------------------------------------");
-    console.log("Uninstalling Harness OS from Local Workspace...");
-    console.log("-------------------------------------------------");
+    console.log('\nRemoving Harness from this project');
 
     for (const platform of platformModules) {
       if (typeof platform.uninstall === 'function') {
@@ -511,15 +507,18 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     const globalWorkspaceStateDir = getWorkspaceStateDir(workspaceRoot);
     if (fs.existsSync(globalWorkspaceStateDir)) {
       fs.rmSync(globalWorkspaceStateDir, { recursive: true, force: true });
-      console.log(`  ✅ Removed global runtime state for this workspace (${globalWorkspaceStateDir})`);
+      console.log(`  ✅ State of this project: ${displayPath(globalWorkspaceStateDir)}`);
     }
 
-    // One-time migration cleanup: earlier versions used a self-invented
-    // top-level .harness/ directory for Claude's manifest + skill copies.
+    // Early versions kept a manifest and skill copies in .harness/. Today the project's own lessons and
+    // verify.json live there, so only a manifest of ours goes; old skill copies are in the list of skills below.
     const legacyHarnessDir = path.join(workspaceRoot, '.harness');
-    if (fs.existsSync(legacyHarnessDir)) {
-      fs.rmSync(legacyHarnessDir, { recursive: true, force: true });
-      console.log(`  ✅ Removed legacy .harness/ directory (superseded by .claude/harness-everything/)`);
+    const legacyManifest = path.join(legacyHarnessDir, 'manifest.json');
+    if (fs.lstatSync(legacyHarnessDir, { throwIfNoEntry: false })?.isDirectory()) {
+      let owner = null;
+      try { owner = JSON.parse(fs.readFileSync(legacyManifest, 'utf8')).package; } catch { /* not there, or not ours */ }
+      if (owner === 'harness-everything') fs.rmSync(legacyManifest);
+      cleanEmptyDirs(legacyHarnessDir, [workspaceRoot, userHome]);
     }
 
     // Remove Harness's local-only ignore section (.git/info/exclude) and any
@@ -527,17 +526,14 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // .gitignore. Only ever touches Harness-owned lines.
     removeWorkspaceExcludePatterns(workspaceRoot);
 
-    for (const agent of installedAgents.filter(entry => entry.scope.startsWith('local'))) {
-      skills.removeAgent(agent);
-      console.log(`  ✅ Removed agent: ${agent.filePath}`);
-    }
+    const localAgents = installedAgents.filter(entry => entry.scope.startsWith('local'));
+    for (const agent of localAgents) skills.removeAgent(agent);
+    if (localAgents.length) console.log(`  ✅ ${localAgents.length} agents removed`);
     cleanEmptyDirs(path.join(workspaceRoot, '.claude', 'agents'), [workspaceRoot, userHome]);
   }
 
   if (removeGlobal) {
-    console.log("\n-------------------------------------------------");
-    console.log("Uninstalling Harness OS from Global Home...");
-    console.log("-------------------------------------------------");
+    console.log('\nRemoving Harness from your home folder');
 
     for (const platform of platformModules) {
       if (typeof platform.uninstall === 'function') {
@@ -562,10 +558,9 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     cleanEmptyDirs(path.join(globalAgentsDir, 'skills'), [userHome]);
     cleanEmptyDirs(globalHarnessDir, [userHome]);
 
-    for (const agent of installedAgents.filter(entry => entry.scope.startsWith('global'))) {
-      skills.removeAgent(agent);
-      console.log(`  ✅ Removed agent: ${agent.filePath}`);
-    }
+    const globalAgents = installedAgents.filter(entry => entry.scope.startsWith('global'));
+    for (const agent of globalAgents) skills.removeAgent(agent);
+    if (globalAgents.length) console.log(`  ✅ ${globalAgents.length} agents removed`);
     cleanEmptyDirs(path.join(userHome, '.claude', 'agents'), [workspaceRoot, userHome]);
     cleanEmptyDirs(globalHarnessDir, [userHome]);
   }
@@ -580,25 +575,25 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // `installedSkills` is already manifest-tracked (or, for legacy
     // installs, author-marker-verified) - see lib/skills.js - so this never
     // touches a skill Harness didn't install.
-    const skillsToRemove = installedSkills.filter(s => s.scope !== 'global' || removeGlobal);
-    const skippedGlobalCount = installedSkills.length - skillsToRemove.length;
+    const home = s => s.scope.startsWith('global');
+    const skillsToRemove = installedSkills.filter(s => home(s) ? inHome ?? removeGlobal : inProject ?? (removeLocal || !removeGlobal));
+    const kept = installedSkills.filter(s => !skillsToRemove.includes(s));
+    const keptInHome = kept.filter(home).length;
 
-    console.log("\n-------------------------------------------------");
-    console.log("Uninstalling all detected skills...");
-    console.log("-------------------------------------------------");
+    let removedCount = 0;
     for (const skill of skillsToRemove) {
       // pathPresent (not bare existsSync) so a dangling link - its canonical
       // target already gone - still gets its manifest row cleaned up instead
       // of being silently skipped forever.
       if (skills.pathPresent(skill.dirPath)) {
         skills.removeSkill(skill, { workspaceRoot, userHome });
-        console.log(`  ✅ Removed skill: ${skill.id} (${skill.scope})`);
+        removedCount++;
         cleanEmptyDirs(skill.parentPath, [workspaceRoot, userHome]);
       }
     }
-    if (skippedGlobalCount > 0) {
-      console.log(`  ℹ️  Skipped ${skippedGlobalCount} global-scoped skill(s) - pass --global (or select "Uninstall ... Global Home") to remove those too.`);
-    }
+    console.log(`  ✅ ${removedCount} skills removed`);
+    if (keptInHome) console.log(`  ${keptInHome} skills in your home folder stay; --global removes those too.`);
+    if (kept.length > keptInHome) console.log(`  ${kept.length - keptInHome} skills in this project stay; --local removes those too.`);
   }
 
   // Final sweep: a platform's harness-everything/ dir (manifest + Claude's
@@ -627,11 +622,10 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     cleanEmptyDirs(skills.getCanonicalSkillsDir({ isGlobal: true, workspaceRoot, userHome }), [userHome]);
   }
 
-  console.log("\n🎉 UNINSTALL COMPLETE! Harness OS has been removed.");
-  console.log("=================================================");
+  console.log('\nDone. Your own content was left as it is.');
 }
 
 main().catch(err => {
-  console.error(`\n❌ Install failed: ${err.message}`);
+  console.error(`${process.argv[2] === 'uninstall' ? 'Uninstall' : 'Install'} failed: ${err.message}`);
   process.exit(1);
 });

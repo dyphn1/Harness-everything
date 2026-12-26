@@ -1,6 +1,6 @@
-# Harness OS Troubleshooting Guide
+# Troubleshooting
 
-This guide helps you resolve common issues with Harness OS installation and usage. Platform enforcement claims follow [platform-capabilities.md](platform-capabilities.md). Current Node/workflow values are generated in [repository-contract.md](../engineering/repository-contract.md).
+This guide helps you resolve common issues with Harness installation and usage. Platform enforcement claims follow [platform-capabilities.md](platform-capabilities.md). Current Node/workflow values are generated in [repository-contract.md](../engineering/repository-contract.md).
 
 ## Installation Issues
 
@@ -13,10 +13,10 @@ This guide helps you resolve common issues with Harness OS installation and usag
 POSIX shells / Git Bash:
 ```bash
 # Option 1: Install without sudo (recommended)
-npx github:dyphn1/Harness-everything install
+npx harness-everything install
 
 # Option 2: If you need global installation
-npx github:dyphn1/Harness-everything install --global
+npx harness-everything install --global
 
 # Option 3: Fix npm permissions (if using npm)
 mkdir ~/.npm-global
@@ -26,8 +26,8 @@ export PATH=~/.npm-global/bin:$PATH
 
 Windows PowerShell:
 ```powershell
-npx.cmd github:dyphn1/Harness-everything install
-npx.cmd github:dyphn1/Harness-everything install --global
+npx.cmd harness-everything install
+npx.cmd harness-everything install --global
 ```
 
 ### Node.js Version Issues
@@ -83,9 +83,10 @@ yarn install
    ```bash
    cat .claude/settings.json | grep -A 10 "hooks"
    ```
-2. Check hook file permissions:
+2. Check the installation:
    ```bash
-   ls -la hooks/scripts/*.js
+   npx harness-everything verify-install
+   npx harness-everything doctor
    ```
 3. Restart Claude Code session.
 
@@ -98,18 +99,18 @@ yarn install
 # Verify Node.js is in PATH
 which node
 
-# Check if hooks directory exists
-ls -la hooks/scripts/
+# Check the installed skills. It also says when it finds no hooks
+npx harness-everything verify-install
 
 # Reinstall Harness (POSIX shells / Git Bash)
-npx github:dyphn1/Harness-everything uninstall
-npx github:dyphn1/Harness-everything install
+npx harness-everything uninstall
+npx harness-everything install
 ```
 
 Windows PowerShell:
 ```powershell
-npx.cmd github:dyphn1/Harness-everything uninstall
-npx.cmd github:dyphn1/Harness-everything install
+npx.cmd harness-everything uninstall
+npx.cmd harness-everything install
 ```
 
 ### Retired Rule-of-3 and reset paths
@@ -130,11 +131,11 @@ The former `hooks/scripts/rule-of-3*.js`, `reset-circuit-breaker.js`, forced rep
 2. If missing, reinstall with Cursor flag:
    ```bash
    # POSIX shells / Git Bash
-   npx github:dyphn1/Harness-everything install --cursor
+   npx harness-everything install --cursor
    ```
    ```powershell
    # Windows PowerShell
-   npx.cmd github:dyphn1/Harness-everything install --cursor
+   npx.cmd harness-everything install --cursor
    ```
 3. Restart Cursor.
 
@@ -162,11 +163,11 @@ The former `hooks/scripts/rule-of-3*.js`, `reset-circuit-breaker.js`, forced rep
 2. Reinstall the advisory Codex target if needed:
    ```bash
    # POSIX shells / Git Bash
-   npx github:dyphn1/Harness-everything install --codex
+   npx harness-everything install --codex
    ```
    ```powershell
    # Windows PowerShell
-   npx.cmd github:dyphn1/Harness-everything install --codex
+   npx.cmd harness-everything install --codex
    ```
 3. Remember that this is the instruction-oriented installer path. It is different from the **local OpenAI plugin** package described below.
 
@@ -203,12 +204,12 @@ For the native host install/update path, run:
 
 ```bash
 # POSIX shells / Git Bash
-npx github:dyphn1/Harness-everything plugin-sync --json
+npx harness-everything plugin-sync --json
 ```
 
 ```powershell
 # Windows PowerShell
-npx.cmd github:dyphn1/Harness-everything plugin-sync --json
+npx.cmd harness-everything plugin-sync --json
 ```
 
 An absent plugin is installed. An installed Claude plugin uses the explicit Claude update command; an installed Codex plugin uses marketplace upgrade, followed by one `codex plugin add` if its version still differs from the source. If plugin state cannot be read, synchronization stops without re-adding or overwriting the plugin.
@@ -260,7 +261,7 @@ Do not troubleshoot a missing `SessionStart` or `UserPromptSubmit` hook in the p
 **Solution:**
 1. Check for memory leaks:
    ```bash
-   ps aux | grep node
+   npx harness-everything ps node
    ```
 2. Restart session if needed.
 3. Report issue if persistent.
@@ -279,7 +280,7 @@ The former Rule-of-3 hook and its state diagnostics are retired under [#394](htt
 
 ```bash
 # Claude Code hook-path handoff state example
-cat .claude/harness-everything/state/sessions/default/handoff-state.json
+ls ~/.agents/harness-everything/workspaces/*/state/sessions/
 ```
 
 ### Manual Hook Testing
@@ -306,7 +307,7 @@ npm --version >> harness-diagnostic.txt
 echo "" >> harness-diagnostic.txt
 
 echo "=== Harness Version ===" >> harness-diagnostic.txt
-cat package.json | grep version >> harness-diagnostic.txt
+npx harness-everything --version >> harness-diagnostic.txt
 echo "" >> harness-diagnostic.txt
 
 echo "=== Installed Platforms ===" >> harness-diagnostic.txt

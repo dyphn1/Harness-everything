@@ -12,6 +12,7 @@ function events(input) {
   let hook;
   let action;
   if (name === 'SessionStart') hook = 'session-start';
+  else if (name === 'SubagentStart') hook = 'subagent-start';
   else if (name === 'UserPromptSubmit') hook = 'prompt';
   else if (name === 'PreToolUse') hook = 'pre-action';
   else if (name === 'PostToolUse' || name === 'PostToolUseFailure') hook = 'post-action';

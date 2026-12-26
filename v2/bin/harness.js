@@ -159,6 +159,7 @@ function cmdExp() {
     }
     const entries = load({ cwd, env });
     for (const entry of entries) process.stdout.write(lineFor(entry) + '\n');
+    if (!entries.length) process.stderr.write('Harness: no active lessons yet. Drafts that wait for approval: `harness exp list --drafts`.\n');
     return;
   }
   if (sub === 'approve') {
@@ -284,6 +285,7 @@ function cmdBoard() {
     try {
       const out = board.init(cwd, { overview, force, env });
       process.stdout.write(out + '\n');
+      process.stderr.write('Harness: board created. Next: add a card with `harness board add <id> --json <file>`; see `harness board --help`.\n');
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);
       process.exit(1);
@@ -308,6 +310,7 @@ function cmdBoard() {
       process.stderr.write(`Harness: cannot read card JSON (${error.message})\n`);
       process.exit(1);
     }
+    if (card && typeof card === 'object' && card.id === undefined) card = { id, ...card };
     if (!card || typeof card !== 'object' || Array.isArray(card) || card.id !== id) {
       process.stderr.write(`Harness: card id must match ${id}\n`);
       process.exit(1);
@@ -315,6 +318,7 @@ function cmdBoard() {
     try {
       board.addCard(boardDir, card);
       process.stdout.write(`added ${id}\n`);
+      for (const { id: other, paths } of board.overlaps(boardDir, card)) process.stderr.write(`Harness: ${id} and ${other} may change the same files (${paths.join(', ')}). Split the paths, or let one wait for the other with depends_on.\n`);
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);
       process.exit(1);
@@ -325,7 +329,7 @@ function cmdBoard() {
   if (sub === 'show') {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     if (argv.includes('--json')) {
@@ -345,7 +349,7 @@ function cmdBoard() {
     if (!id || id.startsWith('-')) dieUsage();
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     const out = board.view(boardDir, id, { cwd });
@@ -362,7 +366,7 @@ function cmdBoard() {
     if (!id || id.startsWith('-')) dieUsage();
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     const card = board.loadCard(boardDir, id);
@@ -378,7 +382,7 @@ function cmdBoard() {
   if (sub === 'confirm' || sub === 'count' || sub === 'next') {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     if (sub === 'next') {
@@ -416,7 +420,7 @@ function cmdVerify() {
   if (itemId) {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     const card = board.loadCard(boardDir, itemId);
@@ -481,6 +485,9 @@ function cmdDoctor() {
   const home = env.HOME || env.USERPROFILE || undefined;
   const results = [...probes({ home }), ...nameProbes({ home, env }), codexRuntimeProbe({ home, env }), deliveryProbe({ home, env })];
   for (const r of results) process.stdout.write(`${r.ok ? 'ok  ' : 'WARN'} ${r.id}${r.ok ? '' : `: ${r.message}`}\n`);
+  const warnings = results.filter(r => !r.ok).length;
+  // Each check looks for one known problem, so a machine without Harness passes them all.
+  process.stdout.write(`\n${warnings ? `${warnings} of ${results.length} checks found a problem.` : `None of the ${results.length} known problems found.`} This does not show whether Harness is installed: run \`harness verify-install\` in the project, or with --global.\n`);
   process.exit(results.every(r => r.ok) ? 0 : 1);
 }
 

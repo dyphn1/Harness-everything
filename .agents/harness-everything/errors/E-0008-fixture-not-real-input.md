@@ -125,6 +125,19 @@ episodes:
         change: "Commit `46a1fce5` (merged at `a1a43c81`): shared `trainer_targets` helper via `trainer.build_targets` and `trainer.target_gold`, base NLL parity guard (`assert_base_nll_matches`), and trainer-shaped validity/intent/tier fixtures."
         review: "14 fitter unit tests + real validity run"
         result: "Fitter base NLL matched trainer NLL within 1e-6, all layered rows carried trainer gold, calibrator succeeded, and PR #569 merged (`64412f6d`); episode closed."
+  - episode: filtered-check-address
+    feature: "shared lesson `filtered-check-hides-result`"
+    date: 2026-12-25
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "report from real work in another repository"
+        result: "The lesson never arrived: its address was written from an imagined command. Every real one contained `2>&1`, and the pattern stopped at `&`."
+      - round: 1
+        change: "the address accepts redirections"
+        review: "the three reported commands, tested again on 2026-12-26"
+        result: "All three match now."
 ---
 
 ## Cue
@@ -168,3 +181,7 @@ The C7 report said the pinned real-slice check passed. The coordinator re-ran it
 - PR #551 / #544: `af1b5104` replaced it with the live two-line pair and committed sanitized live fixtures with provenance (`ci/fixtures/468-dispatch/agy-quota-*`, `ci/fixtures/468-dispatch/agy-quota-PROVENANCE.md`); independent review R544 found no findings.
 - #552 / PR #559 (2026-11-28): the F1/F2 paired harness was dry-run-only until its first live preflight found 13 launcher defects; fixes `f4df4d66`, `07b55c44`.
 - #567 / PR #569 (2026-11-30): `scripts/system-one-fit-layer.py` read raw `row['gold']` while `ci/system-one-fit-layer-test.py` used matching synthetic labels; caught on the real validity run (base NLL mismatch and `invalid-gold`) and fixed via `trainer_targets` + parity guard in `46a1fce5` (`a1a43c81`).
+
+## Episode 2026-12-25 (address of a shared lesson)
+
+Same class in a pattern: take the examples for an address from the history of real commands, not from memory.

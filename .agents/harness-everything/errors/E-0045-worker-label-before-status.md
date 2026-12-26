@@ -37,6 +37,19 @@ episodes:
         change: "Every later packet in the stage said: final message plain Markdown, no code fence, last line exactly STATUS"
         review: "dispatch results of the later Codex packets in the stage"
         result: "8 later Codex dispatches returned valid reports, 0 REPORT_INVALID."
+  - episode: 763-bold-status-and-two-labels
+    feature: "independent reviews of PR #763"
+    date: 2026-12-26
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "dispatch results of two Codex reviews"
+        result: "Two complete reports were refused: `Codex output must end with STATUS` and `host label is allowed only once at EOF`. The coordinator recovered the text by hand."
+      - round: 1
+        change: "4ec56ebe: the dispatcher accepts a bold status line and a status after the host label"
+        review: "the later Codex reviews of the day"
+        result: "Valid reports pass."
 ---
 
 ## Cue
@@ -64,3 +77,7 @@ The failure is a label printed *before* `STATUS:`, which breaks contract 1. Unti
 ## Episode 2 (2026-12-06, #633 F1 repair)
 
 Same raw-output contract, new spelling: a code fence around the final message instead of a label before `STATUS:` (PR #643 c7460227679). Packets now also say "no code fence". If it recurs, the mechanism candidate is for the writer or dispatch to strip one enclosing fence the same way it strips a trailing label.
+
+## Episode 2026-12-26 (PR #763)
+
+Two more spellings of the same contract. The dispatcher now accepts them, so the mechanism that the second episode proposed exists for these forms.

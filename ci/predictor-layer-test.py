@@ -5,8 +5,11 @@ import math
 import tempfile
 import sys
 import subprocess
+import tracemalloc
 import unittest
+from collections import Counter
 from pathlib import Path
+from random import Random
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +51,50 @@ class LayerTest(unittest.TestCase):
             {'text': 'xyz', 'target': [1, 0]}, {'text': 'abc', 'target': [0, 1]},
         ], 'tier', k=1)
         self.assertEqual(control.dist('xyz abc', 2), [1.0, 0.0])
+
+    def reference(self, rows, stage, text, width, k=15, ngrams=(3, 4, 5), max_chars=2000):
+        """The plain form of the index: every gram weight as its own object."""
+        scores = Counter()
+        vectors = [layer.grams(row['text'], ngrams, max_chars) for row in rows]
+        for gram, weight in layer.grams(text, ngrams, max_chars).items():
+            for row_id, vector in enumerate(vectors):
+                if gram in vector:
+                    scores[row_id] += weight * vector[gram]
+        result = [0.0] * width
+        for row_id, similarity in scores.most_common(k):
+            target = rows[row_id]['target']
+            vector = [1 - target[0], target[0]] if stage == 'validity' else target
+            for i in range(width):
+                result[i] += similarity * vector[i] / (sum(vector) or 1.0)
+        total = sum(result)
+        return [value / total for value in result] if total else [1 / width] * width
+
+    def test_packed_index_scores_exactly_like_the_plain_form(self):
+        random = Random(7)
+        words = ['fix', 'the', 'date', 'parser', '修正', '日期', 'İstanbul', '🙂', 'aaaa', 'x\u0000y', '  ', 'Add TEST']
+        def text():
+            return ' '.join(random.choice(words) for _ in range(random.randint(0, 25)))
+        # More characters than 64 bits can pack for five of them: the index keeps whole numbers instead.
+        wide = ''.join(chr(0x4e00 + i) for i in range(9000))
+        for extra, max_chars in (([], 2000), ([], 20), ([{'text': wide, 'target': [0, 1]}], 9500)):
+            rows = [{'text': text(), 'target': random.choice([[1, 0], [0, 1], [0.5, 0.5]])} for _ in range(60)] + extra
+            index = layer.KnnIndex(rows, 'tier', max_chars=max_chars)
+            for query in [text() for _ in range(40)] + ['', 'a', 'never seen Ж', wide[100:200], rows[0]['text']]:
+                self.assertEqual(index.dist(query, 2), self.reference(rows, 'tier', query, 2, max_chars=max_chars))
+        self.assertEqual(layer.KnnIndex([], 'tier').dist('anything', 2), [0.5, 0.5])
+
+    def test_index_stays_small_next_to_its_text(self):
+        random = Random(3)
+        rows = [{'text': ''.join(random.choice('abcdefghij ') for _ in range(1500)), 'target': [1, 0]} for _ in range(150)]
+        postings = sum(len(layer.grams(row['text'])) for row in rows)
+        tracemalloc.start()
+        try:
+            index = layer.KnnIndex(rows, 'tier')
+            size = tracemalloc.get_traced_memory()[0]
+        finally:
+            tracemalloc.stop()
+        self.assertIsNotNone(index)
+        self.assertLess(size / postings, 25, 'bytes for each gram of a row')
 
     def test_apply_matches_temperature_bias_and_neighbor_blend(self):
         data = self.valid(alpha=0.6, k=1, ngrams=[3], maxChars=2000,

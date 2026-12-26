@@ -28,6 +28,7 @@ const SILENT = {
   'harness:pre:experience-deliver-prompt': 'same output function as experience-deliver; speaks only for a matching prompt',
   'harness:post:board-accept-run': 'same output function as experience-deliver; speaks only after the run of a card',
   'harness:post-failure:experience-deliver': 'same output function as experience-deliver; speaks only for a matching failure',
+  'harness:subagent:context': 'same work context as experience-deliver; ci/experience-work-context-behavior.test.js',
   'harness:pre:workflow-remind': 'speaks only in a team or tier-3 workflow; ci/hooks-multi-agent-reminders-delivery.test.js',
   'harness:pre:secret-mask': 'speaks only when a placeholder would replace a secret; ci/hooks-secret-mask-security.test.js',
   'harness:post:secret-mask': 'speaks only for a secret; same test',

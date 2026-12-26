@@ -143,7 +143,7 @@ try {
     });
     assert.ok(Array.isArray(start.injectSteps), 'SessionStart must emit injectSteps');
     assert.ok(
-      start.injectSteps.some(s => s.systemMessage && s.systemMessage.systemMessage.includes('Harness Skills OS')),
+      start.injectSteps.some(s => s.systemMessage && s.systemMessage.systemMessage.includes('Harness is active')),
       'Must include Harness bootstrap message'
     );
     const boundRoot = getWorkspaceRoot({ session_id: convId });

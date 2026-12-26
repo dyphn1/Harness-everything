@@ -78,7 +78,7 @@ for (const { id, event } of RETIRED) {
     `p2a.claude.${event}.${id}.absent`,
     `hooks/hooks.json still registers ${id} under ${event}`);
 }
-check(!Object.prototype.hasOwnProperty.call(hooks, 'SubagentStart') &&
+check(groups('SubagentStart').every(group => commands(group).every(command => /subagent-context\.js/.test(command))) &&
       !Object.prototype.hasOwnProperty.call(hooks, 'SubagentStop'),
   'p2a.claude.subagent-events.absent',
   'Claude manifest still declares SubagentStart/SubagentStop capture events');

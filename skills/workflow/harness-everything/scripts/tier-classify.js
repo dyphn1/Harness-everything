@@ -298,14 +298,6 @@ function detectProhibitions(prompt) {
   return [...(fableDirective.prohibited ? ['team'] : []), ...rules.filter(([, regex]) => regex.test(prompt)).map(([name]) => name)];
 }
 
-function detectMemoryPersistenceRequest(prompt) {
-  const text = String(prompt || '');
-  return /^\s*experience-review\b/i.test(text) ||
-    /\b(?:run|use|invoke|execute)\s+(?:the\s+)?experience-review\b/i.test(text) ||
-    /\b(?:persist|save|record|remember)\b.{0,40}\b(?:lesson|memory|rule|insight)\b/i.test(text) ||
-    /(?:執行|使用).{0,8}自我進化|(?:記住|保存|持久化|記錄).{0,20}(?:教訓|記憶|規則|經驗)/i.test(text);
-}
-
 function detectActionGateReasons(prompt) {
   const reasons = [];
   const irreversible = [
@@ -389,11 +381,21 @@ function matchGeneratedSkillIds(promptLower, context) {
   }
 }
 
+// "Do not start a new feature" names a large activity that is not asked for. Only a negation right before
+// the keyword counts, so "do not break the tests while you refactor" and "not only refactor" stay large.
+function withoutNegated(text, keywords) {
+  const any = keywords.map(keyword => keyword.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length).join('|');
+  if (!any) return text;
+  return text
+    .replace(new RegExp(`\\b(?:do not|don['’]t|no|without|never|not)\\s+(?!only\\b|just\\b)(?:(?:start|starting|add|adding|do|doing|build|building|begin|make|making|implement|implementing|create|creating|develop|developing|introduce|introducing|perform|run|attempt|any|a|an|the|yet|more|full|complete|entire|whole|major|large|big|deep)\\s+){0,3}(?:${any})\\b`, 'g'), ' ')
+    .replace(new RegExp(`(?:不要|不用|不需要|不必|無需|無須|暫不|別|勿|不(?![只但僅單光]))(?:再|先|急著|開始|開|做|加|進行|執行|實作|開發|建立|任何|全面|完整|整個|大規模|大幅|深度|大|是|去|\\s){0,4}(?:${any})`, 'gu'), ' ');
+}
+
 function run(userPrompt, context, options = {}) {
   console.log(`[Tier Routing Pre-check]`);
 
   const promptLower = userPrompt.toLowerCase();
-  const memoryPersistenceRequested = detectMemoryPersistenceRequest(userPrompt);
+  const memoryPersistenceRequested = require('./lib/memory-request').memoryRequest(userPrompt) === 'ask';
   const loadedConfig = loadRoutingConfig();
   const routingConfig = loadedConfig.config;
   const TIER3_KEYWORDS = routingConfig.tiers.tier3 || [];
@@ -414,7 +416,8 @@ function run(userPrompt, context, options = {}) {
   const hasDocsTarget = /\b(?:readme|documentation|docs?)\b/i.test(userPrompt);
   const hasTinyEditSignal = /\b(?:typo|spelling|wording|one line|single line)\b/i.test(userPrompt);
   const isTrivialDocsEdit = !hasMacroSignal && hasTrivialEditVerb && hasDocsTarget && hasTinyEditSignal;
-  const matchedTier3Keyword = TIER3_KEYWORDS.find(keyword => matchKeyword(promptLower, keyword)) || null;
+  const wanted = withoutNegated(promptLower, TIER3_KEYWORDS);
+  const matchedTier3Keyword = TIER3_KEYWORDS.find(keyword => matchKeyword(wanted, keyword)) || null;
   const hasTier3Keyword = matchedTier3Keyword !== null;
   const hasTier2Keyword = TIER2_KEYWORDS.some(keyword => matchKeyword(promptLower, keyword));
 

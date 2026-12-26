@@ -90,7 +90,7 @@ try {
     input: JSON.stringify({ session_id: 'packaged-runtime-smoke', cwd: workspaceRoot }),
   });
   assert.strictEqual(bootstrap.status, 0, `packaged bootstrap failed:\n${describe(bootstrap)}`);
-  assert.match(describe(bootstrap), /Harness OS initialized/, 'packaged bootstrap did not initialize Harness');
+  assert.match(describe(bootstrap), /Harness is ready/, 'packaged bootstrap did not initialize Harness');
 
   const tierRouter = runNode(path.join(scriptsRoot, 'tier-classify.js'), ['audit the repository and run tests'], {
     cwd: workspaceRoot,

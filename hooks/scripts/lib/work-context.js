@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const HOOKS = new Set(['session-start', 'prompt', 'pre-action']); // v1 has its own Stop reminder
+const HOOKS = new Set(['session-start', 'subagent-start', 'prompt', 'pre-action']); // v1 has its own Stop reminder
 const ADAPTERS = { 'claude-code': 'claude-code.js', codex: 'codex.js' };
 
 // Without a store or a board there is nothing to deliver: no git calls and no files under the home.

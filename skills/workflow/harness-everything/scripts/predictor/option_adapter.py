@@ -434,7 +434,7 @@ def serve(manifest, state_path, lock_path, scorer_factory=None, idle_timeout_s=N
         except OSError:
             pass
         return 1
-    idle = idle_timeout_s if idle_timeout_s is not None else manifest.get('idleTimeoutMs', 1800000) / 1000
+    idle = idle_timeout_s if idle_timeout_s is not None else manifest.get('idleTimeoutMs', 600000) / 1000
     token = secrets.token_hex(32)
     pid = os.getpid()
     stop = threading.Event()

@@ -77,6 +77,8 @@ function makeRepo(t) {
   const repo = path.join(tempRoot, 'repo with spaces');
   fs.mkdirSync(repo, { recursive: true });
   execFileSync('git', ['init', '--quiet', repo], { env: gitEnv(tempRoot) });
+  // Git tidies up in the background after a commit; its lock file came and went during the comparison.
+  execFileSync('git', ['-C', repo, 'config', 'maintenance.auto', 'false'], { env: gitEnv(tempRoot) });
   t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
   return { repo, tempRoot };
 }

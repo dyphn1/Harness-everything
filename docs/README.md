@@ -2,7 +2,7 @@
 
 Every document lives in the folder of its topic. Start with the topic, then open the page you need.
 
-These pages describe **Harness V1**; V2 is documented separately. A goal, an observation by the author and shipped behavior are named as what they are.
+These pages describe Harness as it ships. The folder `v2/` holds the newer parts: [lessons](error-learning/README.md) and the [work board](multi-agent/README.md). A goal, an observation by the author and shipped behavior are named as what they are.
 
 ```mermaid
 flowchart LR
@@ -23,6 +23,7 @@ flowchart LR
 | Need | Document |
 | --- | --- |
 | Install and first run | [README.md](../README.md) |
+| All commands | [README.md](../README.md#commands), `harness --help` |
 | What works on which host | [platform-capabilities.md](hosts/platform-capabilities.md) |
 | Something is broken | [troubleshooting.md](hosts/troubleshooting.md), [SUPPORT.md](../SUPPORT.md) |
 | Contribute a change | [CONTRIBUTING.md](../CONTRIBUTING.md), [AGENTS.md](../AGENTS.md) |

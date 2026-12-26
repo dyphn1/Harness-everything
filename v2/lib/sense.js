@@ -22,7 +22,8 @@ function shellName(env) {
 function hostName(env, host) {
   if (host) return host;
   if (env.CLAUDECODE === '1') return 'claude-code';
-  if (Object.keys(env).some(k => k.startsWith('CODEX_'))) return 'codex';
+  // People export CODEX_HOME in their shell; it does not mean that Codex started this process.
+  if (Object.keys(env).some(k => k.startsWith('CODEX_') && k !== 'CODEX_HOME')) return 'codex';
   if (Object.keys(env).some(k => k.startsWith('OPENCODE'))) return 'opencode';
   if (Object.keys(env).some(k => k.startsWith('ANTIGRAVITY') || k.startsWith('AGY'))) return 'agy';
   return 'unknown';
@@ -63,6 +64,8 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
   if (root) {
     const remote = runGit(cwd, ['config', '--get', 'remote.origin.url']);
     if (remote) repo_name = remote.replace(/[?#].*$/, '').split(/[/:\\]/).pop().replace(/\.git$/i, '') || null;
+    // A linked worktree has a folder name of its own; the project is named after the main one.
+    if (!repo_name && worktree === 'linked' && path.basename(real(path.resolve(absCwd, commonDir))) === '.git') repo_name = path.basename(path.dirname(real(path.resolve(absCwd, commonDir))));
     if (!repo_name) repo_name = path.basename(root) || null;
   }
   const key = crypto.createHash('sha256').update([osName, shell, hostId, root, worktree, node].join('\0')).digest('hex').slice(0, 16);

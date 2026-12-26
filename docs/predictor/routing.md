@@ -170,7 +170,7 @@ length limit.
 The one-shot bridge pays Python start, `import torch` and checkpoint load on every
 call (measured ≈5 s on CPU); warm in-process inference is a few milliseconds. The
 manifest may set `transport: "resident"` (default `"oneshot"`) and optional
-`idleTimeoutMs` (60000–14400000, default 1800000) to keep one verified model in
+`idleTimeoutMs` (60000–14400000, default 600000) to keep one verified model in
 memory. Other manifest rules are unchanged; the timeout remains one-shot only.
 
 **Lifecycle.** A resident-mode score never blocks on model loading. If no live

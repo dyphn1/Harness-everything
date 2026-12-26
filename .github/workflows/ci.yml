@@ -53,6 +53,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # Windows needs up to 53 minutes; without a limit a stuck run holds its runner for six hours.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
