@@ -6,6 +6,8 @@
 // and predictor training exports).
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const observations = require('./observations');
 const { resolveWorkspaceIdentity } = require('./harness-state');
@@ -213,6 +215,24 @@ function resolveCanonicalWorkspaceKey(input, options = {}) {
   return identity.workspaceKey;
 }
 
+function canonicalPath(value) {
+  let out = path.resolve(value);
+  try { out = fs.realpathSync.native(out); } catch { /* A folder that is gone keeps its given name. */ }
+  return process.platform === 'win32' ? out.toLowerCase() : out;
+}
+
+function isTemporary(target) {
+  const roots = process.platform === 'win32' ? [os.tmpdir()] : [os.tmpdir(), '/tmp', '/var/tmp'];
+  return roots.some(root => canonicalPath(target).startsWith(canonicalPath(root) + path.sep));
+}
+
+// Tests and probes work in a temporary folder. Their planned failures would bury the real ones in the
+// user's store; a store that is itself temporary belongs to the test and takes them.
+function isProbe(input, env, root) {
+  const bound = extractWorkspacePath(input) || extractBoundEnvRoot(env);
+  return Boolean(bound) && isTemporary(resolveWorkspaceIdentity({ workspaceRoot: bound }).workspaceRoot) && !isTemporary(root);
+}
+
 function resolveWriterWorkspaceKey(input, options = {}) {
   const hasSuppliedKey = isObject(input) && input.workspaceKey !== undefined && input.workspaceKey !== null && input.workspaceKey !== '';
   const canonicalKey = resolveCanonicalWorkspaceKey(input, options);
@@ -397,6 +417,7 @@ function appendOccurrence(input, options = {}) {
     } catch (error) {
       return { status: 'invalid', record: null, error: error && error.message ? error.message : String(error) };
     }
+    if (isProbe(input, env, root)) return { status: 'temporary-workspace', record: null };
     const host = normalizeHost(input.host);
     const sessionKey = opaqueKey(input.sessionKey);
     const toolUseId = opaqueKey(input.toolUseId);
