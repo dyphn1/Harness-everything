@@ -126,6 +126,7 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 - One call is read at a time. A script that is downloaded in one call and run in the next passes.
 - Not read: `ssh host "rm -rf …"`, code inside `python -c` or `node -e`, scripts in files, `echo "DROP TABLE x" | psql`, and a command built from variables.
 - A secrets file under another name passes, and so does one that is in the index already. `git add` with a variable as its path is not read.
+- A long text in `"$(cat <<'EOF' … EOF)"` is read as text only when its brackets and quotes have partners. One that has an apostrophe, double quotes and `` `env` `` or `` `cat .env` `` together asks without need. Put the text in a file and use `--body-file`.
 - A copy made first (`env > a.txt`, then `curl -d @a.txt`) passes.
 - `git branch -D`, `git stash drop` and restoring one named file pass on purpose: the loss is small or git can still recover it.
 - On Codex and Antigravity a person who wants a stopped action has to run it.
