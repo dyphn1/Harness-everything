@@ -6,7 +6,12 @@
 // Spaces and separators inside quotes move to a private Unicode range, so \s and [;&|] skip them.
 const HIDDEN = 0xe000;
 const hide = text => text.replace(/[\s;&|()<>#`]/g, ch => String.fromCharCode(HIDDEN + ch.charCodeAt(0)));
-const reveal = text => text.replace(/[\ue000-\ue07f]/g, ch => String.fromCharCode(ch.charCodeAt(0) - HIDDEN));
+// Text that the shell does not expand ('…', a here-document with a quoted word): a mark in front of ` and $
+// says so. The text itself stays, because `bash -c '…'` runs it.
+const INERT = '\ue07f';
+const inert = text => text.replace(/[`$]/g, `${INERT}$&`);
+const HEREDOC = /<<-?[^\S\n]*(["']?)([\w.-]+)\1[^\n]*\n/y;
+const reveal = text => text.replaceAll(INERT, '').replace(/[\ue000-\ue07f]/g, ch => String.fromCharCode(ch.charCodeAt(0) - HIDDEN));
 
 const START = '(^|[;&|(\\n])[^\\S\\n]*';
 // These run the text they are given, so a heredoc for them is a command.
@@ -21,8 +26,37 @@ const PREFIXES = [
 ];
 const INNER = new RegExp(`${START}(?:(?:(?:ba|z|da|k)?sh|pwsh|powershell)(?:\\.exe)?(?:[^\\S\\n]+-\\S+)*?[^\\S\\n]+-(?:[a-z]*c|Command)|eval)[^\\S\\n]+(\\S+)`, 'gi');
 
+// The body of the here-document that starts at `at`, or null: [start, end, whether the shell expands it].
+function heredocAt(text, at) {
+  if (!text.startsWith('<<', at)) return null;
+  HEREDOC.lastIndex = at;
+  const open = HEREDOC.exec(text);
+  if (!open) return null;
+  const start = HEREDOC.lastIndex;
+  const close = new RegExp(`^[^\\S\\n]*${open[2].replace(/\./g, '\\.')}[^\\S\\n]*(?=\\n|\\)|$)`, 'gm');
+  close.lastIndex = start;
+  const end = close.exec(text);
+  return end ? [start, end.index, !open[1]] : null;
+}
+
+// Text between double quotes, as in --body "$(cat <<'E' … E)".
+function hideDouble(text) {
+  let out = '';
+  let from = 0;
+  for (let i = text.indexOf('<<'); i >= 0; i = text.indexOf('<<', i + 2)) {
+    const body = heredocAt(text, i);
+    if (!body || body[2]) continue;
+    out += text.slice(from, body[0]) + inert(text.slice(body[0], body[1]));
+    from = i = body[1];
+  }
+  return hide(out + text.slice(from));
+}
+
 function closingQuote(text, open, escape) {
+  const double = text[open] === '"' && escape === '\\';
   for (let i = open + 1; i < text.length; i++) {
+    const body = double && text[i] === '<' ? heredocAt(text, i) : null;
+    if (body) i = body[1]; // a quote in there closes nothing
     if (escape && text[open] === '"' && text[i] === escape) i++;
     else if (text[i] === text[open]) return i;
   }
@@ -43,7 +77,8 @@ function scan(command, escape) {
     } else if ((ch === '"' || ch === "'") && !unclosed.has(ch)) {
       const end = closingQuote(command, i, escape);
       if (end < 0) { unclosed.add(ch); continue; }
-      out += hide(command.slice(i + 1, end));
+      const text = command.slice(i + 1, end);
+      out += ch === "'" ? hide(inert(text)) : hideDouble(text);
       i = end;
     } else if (ch === '#' && /(?:^|[\s;&|(])$/.test(out.slice(-1))) {
       while (i + 1 < command.length && command[i + 1] !== '\n') i++;

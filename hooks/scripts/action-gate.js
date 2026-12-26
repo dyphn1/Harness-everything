@@ -49,9 +49,9 @@ const POSTS = 'gh\\s+(?:issue|pr|release|discussion|gist|api)\\b';
 const CARRIES = '(?:\\s(?:--(?:body|notes)-file|--input|--(?:raw-)?field|-[Ff])[\\s=]+(?:[\\w.[\\]-]+=)?@?|<\\s*)(?:[^\\s;&|]*[/\\\\])?';
 // `$(cat .env)` or `$(< .env)`, also inside quotes, where command-read.js hides the space and the brackets.
 // Not across a line or a here-document, which is only text.
-const OPEN = '(?<!\\\\)(?:\\$[(\\ue028]|[`\\ue060])[\\s\\ue020]*'; // \` is a character, not a command
+const OPEN = '(?<![\\\\\\ue07f])(?:\\$[(\\ue028]|[`\\ue060])[\\s\\ue020]*'; // \` is a character, not a command
 const SUBST = `${OPEN}(?:(?:cat|head|tail|grep|sed|awk|base64|jq|type|gc|Get-Content)\\b|[<\\ue03c](?![<\\ue03c]))(?:(?!<<|\\ue03c\\ue03c)[^\\n\\ue00a)\\ue029\`\\ue060])*`;
-const DUMP = '(?:(?:env|printenv)(?:\\s+(?:-0|--null))?|set|export\\s+-p|declare\\s+-x|(?:Get-ChildItem|gci|dir|ls)\\s+env:\\S*)';
+const DUMP = '(?:(?:env|printenv)(?:[\\s\\ue020]+(?:-0|--null))?|set|export[\\s\\ue020]+-p|declare[\\s\\ue020]+-x|(?:Get-ChildItem|gci|dir|ls)\\s+env:\\S*)';
 const NETWORK = `(?:${SENDS}|${POSTS}|(?:ssh|nc|ncat)\\s)`;
 
 // The JSON table is what runs; this copy is used when that file is missing or invalid. After a change
@@ -385,16 +385,16 @@ function newSecretsFile(text, cwd) {
     const paths = args.filter((word, at) => (end >= 0 && at > end) || !word.startsWith('-'));
     if (!paths.length) { if (!has('--all', 'A')) return; paths.push(':/'); }
     for (const folder of folders.filter(Boolean)) {
-      const git = (...more) => {
-        const r = spawnSync('git', ['ls-files', '-z', ...more, '--', ...paths], { cwd: path.resolve(folder, inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });
+      const git = (which, ...more) => {
+        const r = spawnSync('git', ['ls-files', '-z', ...more, '--', ...which], { cwd: path.resolve(folder, inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });
         return r.status === 0 ? r.stdout.split('\0') : null; // no repository, or too slow: git and the host decide
       };
-      const fresh = git('--others', ...(has('--force', 'f') ? [] : ['--exclude-standard']));
+      const fresh = git(paths, '--others', ...(has('--force', 'f') ? [] : ['--exclude-standard']));
       if (!fresh) continue;
       found = fresh.find(file => secret.test(file)) || null;
       // Written by an earlier part of the same command, so not on disk yet.
       const named = found ? [] : paths.filter(file => secret.test(file) && text.split(file).length > 2 && !fs.existsSync(path.resolve(folder, inside, file)));
-      if (named.length && !git().some(Boolean)) found = named[0];
+      found = found || named.find(file => !(git([file]) || []).some(Boolean)) || null;
       if (found) return;
     }
   });
@@ -482,7 +482,7 @@ function classify(payload, rules, sessionDir) {
   }
   if (!SHELLS.includes(tool)) return null;
   const file = newSecretsFile(text, (payload && payload.cwd) || process.cwd());
-  if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: findSecrets(file).size ? '(its name holds a key)' : path.basename(file) };
+  if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: path.basename(file) };
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) return KEY_SEND;
   return null;
 }
@@ -502,7 +502,7 @@ function highRisk(payload, rule) {
   if (!SHELLS.includes(tool)) return changesAccess(payload) ? `[Harness actionGate:${rule.id}] This changes who has access, or a secret.` : null;
   const file = rule.file ? [rule.file] : new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), tool)));
   if (!rule.tellUser && !file) return null;
-  return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${file[0]}.` : ''}`;
+  return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${findSecrets(file[0]).size ? '(its name holds a key)' : file[0]}.` : ''}`;
 }
 
 function routerActionGateHint(payload) {
