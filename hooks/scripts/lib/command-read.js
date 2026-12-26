@@ -14,7 +14,7 @@ const RUNS_HEREDOC = /(?:^|[;&|(\s])(?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:(?:ba|z
 const PREFIXES = [
   [new RegExp(`${START}(?:then|do|else|if|while|until|command|nohup|nice|time|timeout[^\\S\\n]+[\\d.]+[smhd]?|exec|!|\\{)[^\\S\\n]+`, 'g'), '$1'],
   [new RegExp(`${START}[A-Za-z_]\\w*=[^\\s;&|()]*[^\\S\\n]+`, 'g'), '$1'],
-  [new RegExp(`${START}(?:sudo|env)(?:[^\\S\\n]+-[ughC][^\\S\\n]+[^\\s;&|()]+|[^\\S\\n]+-[^\\s;&|()]+)*[^\\S\\n]+(?![|;&)>\\n]|$)`, 'g'), '$1'], // `env | …` prints the environment and stays
+  [new RegExp(`${START}(?:sudo|env)(?:[^\\S\\n]+-[ughC][^\\S\\n]+[^\\s;&|()]+|[^\\S\\n]+-[^\\s;&|()]+)*[^\\S\\n]+(?!(?:-[^\\s;&|()]+[^\\S\\n]*)*(?:[|;&)>\\n]|$))`, 'g'), '$1'], // `env | …` prints the environment and stays
   // More targets arrive on stdin, so a delete behind xargs always has one that is not known.
   [new RegExp(`${START}xargs(?:[^\\S\\n]+-[nPILdsE][^\\S\\n]+[^\\s;&|()]+|[^\\S\\n]+-[^\\s;&|()]+)*[^\\S\\n]+(rm(?=\\s))?`, 'g'), (_, start, rm) => start + (rm ? 'rm $stdin' : '')],
   [new RegExp(`${START}/(?:usr/)?(?:local/)?s?bin/`, 'g'), '$1'],
@@ -50,16 +50,18 @@ function scan(command, escape) {
     } else if (ch === '<' && escape === '\\' && command[i + 1] === '<' && command[i + 2] !== '<' && command[i - 1] !== '<') {
       const word = /^<<(-?)[^\S\n]*(["']?)([\w.-]+)\2/.exec(command.slice(i, i + 200));
       if (!word) { out += ch; continue; }
-      heredocs.push({ end: word[3], tabs: Boolean(word[1]) });
+      heredocs.push({ end: word[3], tabs: Boolean(word[1]), expands: !word[2] });
       i += word[0].length - 1;
     } else if (ch === '\n' && heredocs.length) {
       const runs = RUNS_HEREDOC.test(out.slice(out.lastIndexOf('\n') + 1).replace(/>\s*[^\s;&|]+/g, ' '));
-      for (const { end, tabs } of heredocs) {
+      for (const { end, tabs, expands } of heredocs) {
         for (let done = false; !done && i < command.length;) {
           const next = command.indexOf('\n', i + 1);
           const line = command.slice(i + 1, next < 0 ? command.length : next);
           done = (tabs ? line.replace(/^\t+/, '') : line).trimEnd() === end;
           if (runs && !done) out += `\n${line}`;
+          // The shell runs these before the text is handed over, so they belong to the command.
+          else if (expands && !done) for (const [run] of line.matchAll(/(?<!\\)(?:\$\([^()]*\)|`[^`]*`)/g)) out += ` ${hide(run)}`;
           i = next < 0 ? command.length : next;
         }
       }

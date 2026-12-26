@@ -42,7 +42,7 @@ const SENDS = [
   `wget\\b${PIPE}\\s--(?:post|body)-file`,
   `(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\\b${PIPE}\\s-InFile`,
   `(?:scp|rsync)\\b${PIPE}\\s[^\\s:]{2,}:`,
-  '(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b', 'rclone\\s+copy', 'gh\\s+(?:gist\\s+create|release\\s+upload)\\b',
+  '(?:aws\\s+s3|gsutil|gcloud\\s+storage)\\s+cp\\b', 'rclone\\s+copy', 'gh\\s+(?:gist\\s+(?:create|edit)|release\\s+upload)\\b',
 ].join('|');
 // Text on GitHub. A plain word about a file is no content: only a file option, input or a substitution carries it.
 const POSTS = 'gh\\s+(?:issue|pr|release|discussion|gist|api)\\b';
@@ -51,7 +51,7 @@ const CARRIES = '(?:\\s(?:--(?:body|notes)-file|--input|--(?:raw-)?field|-[Ff])[
 // Not across a line or a here-document, which is only text.
 const OPEN = '(?<!\\\\)(?:\\$[(\\ue028]|[`\\ue060])[\\s\\ue020]*'; // \` is a character, not a command
 const SUBST = `${OPEN}(?:(?:cat|head|tail|grep|sed|awk|base64|jq|type|gc|Get-Content)\\b|[<\\ue03c](?![<\\ue03c]))(?:(?!<<|\\ue03c\\ue03c)[^\\n\\ue00a)\\ue029\`\\ue060])*`;
-const DUMP = '(?:env|printenv|set|export\\s+-p|declare\\s+-x|(?:Get-ChildItem|gci|dir|ls)\\s+env:\\S*)';
+const DUMP = '(?:(?:env|printenv)(?:\\s+(?:-0|--null))?|set|export\\s+-p|declare\\s+-x|(?:Get-ChildItem|gci|dir|ls)\\s+env:\\S*)';
 const NETWORK = `(?:${SENDS}|${POSTS}|(?:ssh|nc|ncat)\\s)`;
 
 // The JSON table is what runs; this copy is used when that file is missing or invalid. After a change
@@ -61,7 +61,7 @@ const SHELLS = ['Bash', 'PowerShell'];
 const BUILTIN_RULES = [
   // First, because these also tell the user.
   ['secrets-file-send', SHELLS, `(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`
-    + `|${START}${POSTS}${PIPE}(?:${CARRIES}|${SUBST})${SECRETS_FILE}|${START}[^\\r\\n;&|]*${SECRETS_FILE}[^\\r\\n;&|]*\\|${PIPE}(?<=\\|\\s*)${POSTS}`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
+    + `|${START}${POSTS}${PIPE}(?:${CARRIES}|${SUBST})${SECRETS_FILE}|${START}(?:(?!(?:echo|printf)\\b)${REST}|${REST}${SUBST})${SECRETS_FILE}${REST}\\|${PIPE}(?<=\\|\\s*)${POSTS}`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
   ['environment-send', SHELLS, `${START}${DUMP}\\s*\\|${PIPE}(?<=\\|\\s*)${NETWORK}|${START}(?=${NETWORK})${PIPE}${OPEN}${DUMP}[\\s\\ue020]*[)\\ue029|\\ue07c\`\\ue060]`, '', 'All environment variables, keys included, would leave this machine.', 'always', true],
   ['remote-script-run', SHELLS, [
     `${START}${FETCH}\\b${PIPE}\\|\\s*(?:${SHELL}(?:\\s+-(?![A-Za-z]*c\\b)${REST})?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)`,
@@ -375,7 +375,7 @@ function newSecretsFile(text, cwd) {
     if (verb !== 'git' || found) return;
     let i = 0;
     let inside = '.';
-    for (; /^-/.test(rest[i] || ''); i++) if (/^-[Cc]$/.test(rest[i])) { if (rest[i] === '-C') inside = path.join(inside, rest[i + 1] || ''); i++; }
+    for (; /^-/.test(rest[i] || ''); i++) if (/^-[Cc]$/.test(rest[i])) { if (rest[i] === '-C') inside = path.isAbsolute(rest[i + 1] || '') ? rest[i + 1] : path.join(inside, rest[i + 1] || ''); i++; }
     if (!/^(?:add|stage)$/.test(rest[i] || '')) return;
     const args = rest.slice(i + 1);
     const end = args.indexOf('--');
@@ -393,7 +393,7 @@ function newSecretsFile(text, cwd) {
       if (!fresh) continue;
       found = fresh.find(file => secret.test(file)) || null;
       // Written by an earlier part of the same command, so not on disk yet.
-      const named = found ? [] : paths.filter(file => secret.test(file) && !fs.existsSync(path.resolve(folder, inside, file)));
+      const named = found ? [] : paths.filter(file => secret.test(file) && text.split(file).length > 2 && !fs.existsSync(path.resolve(folder, inside, file)));
       if (named.length && !git().some(Boolean)) found = named[0];
       if (found) return;
     }
@@ -482,7 +482,7 @@ function classify(payload, rules, sessionDir) {
   }
   if (!SHELLS.includes(tool)) return null;
   const file = newSecretsFile(text, (payload && payload.cwd) || process.cwd());
-  if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: path.basename(file) };
+  if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: findSecrets(file).size ? '(its name holds a key)' : path.basename(file) };
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) return KEY_SEND;
   return null;
 }
