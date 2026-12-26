@@ -465,7 +465,8 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
       // because something global happens to exist - home-directory state
       // isn't implied by "yes" to the workspace you're standing in, and a
       // bare `-y` run from any random project must not be able to wipe it.
-      removeLocal = localInstalled;
+      // Naming only --global leaves this project alone.
+      removeLocal = localInstalled && (hasLocalFlag || !hasGlobalUninstallFlag);
       removeGlobal = globalInstalled && hasGlobalUninstallFlag;
       removeSkills = installedSkills.length > 0;
     } else {
@@ -582,7 +583,8 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // touches a skill Harness didn't install.
     // --global --skills means the home folder only; this project goes with --local, or when no place is named.
     const skillsToRemove = installedSkills.filter(s => s.scope === 'global' ? removeGlobal : removeLocal || !removeGlobal);
-    const skippedGlobalCount = installedSkills.length - skillsToRemove.length;
+    const kept = installedSkills.filter(s => !skillsToRemove.includes(s));
+    const keptInHome = kept.filter(s => s.scope === 'global').length;
 
     let removedCount = 0;
     for (const skill of skillsToRemove) {
@@ -596,9 +598,8 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
       }
     }
     console.log(`  ✅ ${removedCount} skills removed`);
-    if (skippedGlobalCount > 0) {
-      console.log(`  ${skippedGlobalCount} skills in your home folder stay; --global removes those too.`);
-    }
+    if (keptInHome) console.log(`  ${keptInHome} skills in your home folder stay; --global removes those too.`);
+    if (kept.length > keptInHome) console.log(`  ${kept.length - keptInHome} skills in this project stay; --local removes those too.`);
   }
 
   // Final sweep: a platform's harness-everything/ dir (manifest + Claude's

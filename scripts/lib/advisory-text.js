@@ -6,6 +6,8 @@ const { displayPath, setAside } = require('./workspace');
 const { isShippedGuidance } = require('./shipped');
 
 const MARKER = "Harness OS Guidance (Advisory)";
+// Only a file with this line may be deleted. Its content alone never shows who made it.
+const CREATED = '<!-- The Harness installer made this file. Without other content, uninstall removes it. -->';
 
 const advisoryInstructions = [
   `\n# ${MARKER}`,
@@ -64,8 +66,7 @@ function injectAdvisoryText(targetFile, header, label) {
       console.log(`  ✅ Augmented existing ${label} with Harness guidance (advisory-only)`);
     }
   } else {
-    // Two empty lines say that the installer made the file; a title of the user has at most one.
-    fs.writeFileSync(targetFile, `${header}\n\n${advisoryInstructions}`, 'utf8');
+    fs.writeFileSync(targetFile, `${header}\n${CREATED}\n${advisoryInstructions}`, 'utf8');
     console.log(`  ✅ Created ${label} with Harness guidance (advisory-only)`);
   }
 }
@@ -95,8 +96,9 @@ function removeAdvisoryText(targetFile) {
     }
     if (cleanContent.includes(MARKER)) console.warn(`  ⚠️ ${displayPath(targetFile)} has Harness guidance that was changed or is very old. It was left there; please remove it by hand.`);
     if (!blocks.length) return;
-    const lines = cleanContent.trim().split('\n').map(l => l.trim()).filter(Boolean);
-    if (lines.length === 0 || (lines.length === 1 && /^[^\n]+\n\n$/.test(cleanContent) && ['# Cursor Project Rules', '# AGENTS.md', '# Copilot Instructions', '# .hermes.md'].includes(lines[0]))) {
+    const created = cleanContent.includes(CREATED);
+    cleanContent = cleanContent.replace(new RegExp(`${CREATED}\\r?\\n?`), '');
+    if (created && /^(?:# (?:Cursor Project Rules|AGENTS\.md|Copilot Instructions|\.hermes\.md))?\s*$/.test(cleanContent)) {
       fs.unlinkSync(targetFile);
       console.log(`  ✅ Removed empty advisory file: ${displayPath(targetFile)}`);
     } else {

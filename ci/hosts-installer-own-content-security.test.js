@@ -286,9 +286,12 @@ test('--global removes nothing of this project, and verify-install sees missing 
   const s = setup(t);
   ok(s.run('install', '--claude', '--global', '-y'));
   ok(s.run('install', '--claude', '--copy', '-y'));
-  ok(s.run('uninstall', '--global', '--skills'));
-  assert.ok(s.has('.claude/skills/tdd/SKILL.md'));
-  assert.ok(!fs.existsSync(path.join(s.dir, '.claude/skills/tdd')));
+  for (const yes of [[], ['-y']]) {
+    ok(s.run('install', '--claude', '--global', '-y'));
+    ok(s.run('uninstall', '--global', '--skills', ...yes));
+    assert.ok(s.has('.claude/skills/tdd/SKILL.md') && s.has('.claude/settings.json'), `${yes}`);
+    assert.ok(!fs.existsSync(path.join(s.dir, '.claude/skills/tdd')));
+  }
   ok(s.run('verify-install'));
   fs.rmSync(path.join(s.repo, '.claude/skills'), { recursive: true });
   assert.equal(s.run('verify-install').status, 1);
@@ -303,13 +306,20 @@ test('a global install of every host passes its own check', (t) => {
   }
 });
 
-test('a title that was there before stays, and a file that the installer made goes', (t) => {
+test('a file that was there before stays byte for byte, and a file that the installer made goes', (t) => {
+  for (const text of ['', '\n', '# AGENTS.md', '# AGENTS.md\n', '# AGENTS.md\n\n', '# AGENTS.md\n\n\n', '# AGENTS.md\r\n\r\n', '# AGENTS.md\nTeam rules\n']) {
+    const s = setup(t);
+    s.put('AGENTS.md', text);
+    ok(s.run('install', '--codex', '--cursor', '--no-skills', '-y'));
+    ok(s.run('uninstall', '--local'));
+    assert.equal(s.read('AGENTS.md'), text, JSON.stringify(text));
+    assert.ok(!s.has('.cursorrules'));
+  }
   const s = setup(t);
-  s.put('AGENTS.md', '# AGENTS.md\n');
-  ok(s.run('install', '--codex', '--cursor', '--no-skills', '-y'));
+  ok(s.run('install', '--codex', '--no-skills', '-y'));
+  s.put('AGENTS.md', `${s.read('AGENTS.md')}Our rules\n`);
   ok(s.run('uninstall', '--local'));
-  assert.equal(s.read('AGENTS.md'), '# AGENTS.md\n');
-  assert.ok(!s.has('.cursorrules'));
+  assert.equal(s.read('AGENTS.md'), '# AGENTS.md\nOur rules\n');
 });
 
 test('a hook that the user added to our group keeps its matcher after an update', (t) => {
