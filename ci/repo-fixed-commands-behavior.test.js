@@ -54,16 +54,17 @@ test('a check that a person has to pass can be left out, and the result says so'
 });
 
 // Pull request 770, 2026-12-27: the U5 label started doc-governance again, and the failure before it stayed in the list.
-test('only the newest run of a check counts', async () => {
-  const before = check('doc-governance', 'FAILURE', 8, '2026-12-26T17:31:42Z');
-  const after = check('doc-governance', 'SUCCESS', 9, '2026-12-26T17:32:39Z');
-  assert.equal((await go(github({ checks: [before, after, ok] }))).code, 0);
-  assert.equal((await go(github({ checks: [after, before, ok] }))).code, 0);
-  assert.equal((await go(github({ checks: [check('doc-governance', 'SUCCESS', 8, '2026-12-26T17:31:42Z'), check('doc-governance', 'FAILURE', 9, '2026-12-26T17:32:39Z')] }))).code, 1);
-  assert.equal(look({ pr: '7' }, github({ checks: [before, check('doc-governance', '', 9, null)] }).run).state, 'waiting');
-  assert.equal((await go(github({ checks: [{ ...before, workflowName: 'Other' }, after] }))).code, 1, 'the same name in another workflow is another check');
-  const app = (conclusion, at) => ({ ...check('build', conclusion, 5, at), workflowName: '' });
-  assert.equal((await go(github({ checks: [app('FAILURE', '2026-12-26T12:01:00Z'), app('SUCCESS', '2026-12-26T12:02:00Z')] }))).code, 1, 'two apps can use one name');
+test('only the newest run of a check counts, with all its jobs', async () => {
+  const job = (run, conclusion, workflowName = 'CI') => ({ ...check('doc-governance', conclusion, run), workflowName, detailsUrl: `https://github.com/o/r/actions/runs/${run}/job/${run}1` });
+  const code = async (...checks) => (await go(github({ checks: [ok, ...checks] }))).code;
+  assert.equal(await code(job(41, 'FAILURE'), job(42, 'SUCCESS')), 0);
+  assert.equal(await code(job(42, 'SUCCESS'), job(41, 'FAILURE')), 0);
+  assert.equal(await code(job(41, 'SUCCESS'), job(42, 'FAILURE')), 1);
+  assert.equal(await code(job(42, 'FAILURE'), job(42, 'SUCCESS')), 1, 'two jobs of one run can share a name');
+  assert.equal(await code(job(41, 'FAILURE', 'Other'), job(42, 'SUCCESS')), 1, 'the same name in another workflow is another check');
+  const app = conclusion => ({ ...check('build', conclusion, 5), workflowName: '', detailsUrl: 'https://ci.example/5' });
+  assert.equal(await code(app('FAILURE'), app('SUCCESS')), 1, 'two apps can use one name');
+  assert.equal(look({ pr: '7' }, github({ checks: [job(41, 'FAILURE'), job(42, '')] }).run).state, 'waiting');
 });
 
 test('green only when every check passed, also those of other apps', async () => {

@@ -36,7 +36,7 @@ function rememberWords(payload, prompt) {
   const salt = crypto.randomBytes(16).toString('hex');
   // A mark between two letters or digits ends nothing (checkout.test.js), but somebody may leave out the space
   // behind it. So both readings count.
-  const marks = [/(?<!\w)[.;!?]|[.;!?](?!\w)|[\n。；！？]/, /(?<!\w)[.,;:!?]|[.,;:!?](?!\w)|[\n，。；：！？、]/, /[.;!?\n。；！？]/, /[.,;:!?\n，。；：！？、]/];
+  const marks = [/(?<!\w)[.;!?]|[.;!?](?!\w)|[\n。．；！？]/, /(?<!\w)[.,;:!?]|[.,;:!?](?!\w)|[\n，。．；：！？、]/, /[.;!?\n。．；！？]/, /[.,;:!?\n，。．；：！？、]/];
   const parts = new Set([prompt, ...marks.flatMap(mark => prompt.split(mark))].map(normalWords).filter(Boolean));
   const hashes = [...parts].map(words => crypto.createHash('sha256').update(salt + words).digest('hex').slice(0, 32));
   // A hook that is installed twice sends the same message twice; the number of the turn shows it.
