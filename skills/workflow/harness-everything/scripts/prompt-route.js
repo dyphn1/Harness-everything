@@ -73,7 +73,38 @@ function stepTypeIdsFor(hooksRoot) {
   }
 }
 
-function persistWorkflow(contract, payload, prompt) {
+// A large stage of the work is a card on the work board. No board, no card or no v2 runtime: null.
+function currentStage(payload) {
+  try {
+    if (typeof payload?.cwd !== 'string' || !(payload.session_id || payload.sessionId)) return null;
+    const board = require(path.join(coreArtifact().root, 'v2', 'lib', 'board'));
+    const dir = board.findBoard(payload.cwd);
+    const id = dir && board.resolveItem(dir, payload.cwd);
+    return id ? { id, title: String(board.loadCard(dir, id).title || '') } : null;
+  } catch { return null; }
+}
+
+// Nothing was planned, started or escaped: only the router's first guess would be lost.
+function isUntouched(context, hooksRoot) {
+  const workflow = context.workflow;
+  if (workflow.state !== 'pending' || workflow.runId || workflow.revision || workflow.escapes?.length) return false;
+  try {
+    const { obligationPath } = require(path.join(hooksRoot, 'lib/workflow-obligations'));
+    const file = obligationPath(context.sessionDir);
+    if (!fs.existsSync(file)) return true;
+    const set = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return !set.requirements.length && set.obligations.every(item => item.status === 'pending');
+  } catch { return false; }
+}
+
+// One decision per stage: a new card, or without cards a request that the router can place by itself.
+function isNewStage(workflow, stage, plan) {
+  const before = workflow.stage || null;
+  if (stage || before) return (stage?.id || null) !== before;
+  return plan?.strategySelection === 'selected' && plan.strategy !== workflow.strategy;
+}
+
+function persistWorkflow(contract, payload, prompt, stage = null) {
   const plan = contract && contract.workflowPlan;
   if (!payload || !(payload.session_id || payload.sessionId)) return null;
   const { runtime, hooksRoot } = loadRuntime();
@@ -92,7 +123,9 @@ function persistWorkflow(contract, payload, prompt) {
   if (isHostNotificationPrompt(prompt)) {
     return { ...context, hooksRoot, retained: true, hostNotification: true };
   }
-  if (context.workflow && runtime.OPEN_STATES.has(context.workflow.state)) {
+  const replaced = hasRetainedWorkflow && context.workflow.workflowPlan && plan
+    && isNewStage(context.workflow, stage, plan) && isUntouched(context, hooksRoot);
+  if (hasRetainedWorkflow && !replaced) {
     if (!context.workflow.workflowPlan) throw new Error('legacy unresolved workflow needs explicit migration; refusing to replace its obligations');
     // Steering/status prompts cannot drop an unresolved execution contract.
     // Stronger new work is retained as a pending route until explicit replan.
@@ -105,6 +138,7 @@ function persistWorkflow(contract, payload, prompt) {
     runtime.saveWorkflow(context);
     return { ...context, hooksRoot, retained: true, memoryCapability };
   }
+  if (replaced) fs.rmSync(require(path.join(hooksRoot, 'lib/workflow-obligations')).obligationPath(context.sessionDir), { force: true });
   const selected = plan.strategySelection === 'selected' && Boolean(plan.strategy);
   const now = Date.now();
   context.workflow = {
@@ -113,6 +147,7 @@ function persistWorkflow(contract, payload, prompt) {
     createdAt: new Date(now).toISOString(),
     createdAtMs: now,
     sessionId: context.sessionId,
+    stage: stage?.id || null,
     promptHash: crypto.createHash('sha256').update(prompt).digest('hex').slice(0, 24),
     tier: plan.tier,
     strategy: plan.strategy,
@@ -184,7 +219,10 @@ function run(raw) {
   // Host-generated notifications are lifecycle events, not user-authored task
   // input. Never feed their text into the router: when there is an active
   // contract we retain it below; when there is none, the event is a no-op.
-  const result = hostNotification ? null : core.route(promptArg, raw || null);
+  // The weight belongs to the stage, so its card title is read together with the request.
+  const stage = hostNotification ? null : currentStage(payload);
+  const routed = stage && !promptArg ? JSON.stringify({ ...payload, prompt: `${stage.title}\n${prompt}` }) : raw;
+  const result = hostNotification ? null : core.route(promptArg, routed || null);
   let plan = result?.contract?.workflowPlan || null;
   let persisted = null;
   let failure = null;
@@ -203,7 +241,7 @@ function run(raw) {
     } catch (error) { console.error('[Workflow Reminder] compact profile unavailable: ' + error.message); }
   }
   try {
-    persisted = persistWorkflow(result?.contract || null, payload, prompt);
+    persisted = persistWorkflow(result?.contract || null, payload, prompt, stage);
     if (persisted?.retained && persisted.workflow) plan = persisted.workflow.workflowPlan;
   } catch (error) { failure = error; }
   if (hostNotification && !persisted?.workflow) {
