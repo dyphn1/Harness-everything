@@ -82,10 +82,10 @@ To type `harness` instead of `npx harness-everything`, run `npm install -g harne
 ```bash
 npx harness-everything uninstall            # asks what to remove
 npx harness-everything uninstall --local --skills -y
-npx harness-everything uninstall --global
+npx harness-everything uninstall --global --skills   # only your home folder
 ```
 
-- **In your project:** the installer writes files for the hosts you choose, such as `.claude/` or `AGENTS.md`. Git shows them as new or changed; commit them or not, as you like. Only the state of Harness goes into `.git/info/exclude`.
+- **In your project:** the installer writes files for the hosts you choose, such as `.claude/` or `AGENTS.md`. Git shows them as new or changed; commit them or not, as you like. The state of Harness, and the skills and agents that it copied for Claude Code, are kept out of git through `.git/info/exclude`, on this machine only.
 - **In your home folder:** the state of each session is in `~/.agents/harness-everything/`. With `--global`, the files for the hosts are there too.
 - **Uninstall keeps** your own content in shared files, and the lessons and settings of the project in `.harness/`.
 - **Where your own content is.** An update and an uninstall leave these alone:

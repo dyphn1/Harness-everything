@@ -281,3 +281,47 @@ test('our author alone does not make an old folder ours, and an empty manifest i
   s.put('.claude/harness-everything/manifest.json', '{"package":"harness-everything","skills":[],"agents":[]}');
   assert.equal(s.run('verify-install').status, 1);
 });
+
+test('--global removes nothing of this project, and verify-install sees missing skills', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--global', '-y'));
+  ok(s.run('install', '--claude', '--copy', '-y'));
+  ok(s.run('uninstall', '--global', '--skills'));
+  assert.ok(s.has('.claude/skills/tdd/SKILL.md'));
+  assert.ok(!fs.existsSync(path.join(s.dir, '.claude/skills/tdd')));
+  ok(s.run('verify-install'));
+  fs.rmSync(path.join(s.repo, '.claude/skills'), { recursive: true });
+  assert.equal(s.run('verify-install').status, 1);
+});
+
+test('a global install of every host passes its own check', (t) => {
+  for (const host of ['--claude', '--continue', '--hermes', '--codex']) {
+    const s = setup(t);
+    ok(s.run('install', host, '--global', '-y'));
+    const r = s.run('verify-install', '--global');
+    assert.equal(r.status, 0, `${host}: ${r.stdout}${r.stderr}`);
+  }
+});
+
+test('a title that was there before stays, and a file that the installer made goes', (t) => {
+  const s = setup(t);
+  s.put('AGENTS.md', '# AGENTS.md\n');
+  ok(s.run('install', '--codex', '--cursor', '--no-skills', '-y'));
+  ok(s.run('uninstall', '--local'));
+  assert.equal(s.read('AGENTS.md'), '# AGENTS.md\n');
+  assert.ok(!s.has('.cursorrules'));
+});
+
+test('a hook that the user added to our group keeps its matcher after an update', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  const config = JSON.parse(s.read('.claude/settings.json'));
+  const group = config.hooks.PreToolUse.find((one) => /action-gate/.test(one.id));
+  group.matcher = 'Bash';
+  group.hooks.push({ type: 'command', command: 'node my-check.js' });
+  s.put('.claude/settings.json', JSON.stringify(config));
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  const groups = JSON.parse(s.read('.claude/settings.json')).hooks.PreToolUse;
+  assert.deepEqual(groups.filter((one) => JSON.stringify(one).includes('my-check')), [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node my-check.js' }] }]);
+  assert.match(groups.find((one) => one.id === group.id).matcher, /PowerShell/);
+});

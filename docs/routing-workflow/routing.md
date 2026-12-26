@@ -180,7 +180,8 @@ The [workflow runtime contract](workflow-runtime.md) defines the executable boun
 | Another message inside the same card | The decision stays |
 | No cards, and the request is clear enough to select a workflow other than the current one | New decision |
 | No cards, and a short reply such as "ok" | The decision stays |
-| A plan was recorded or the workflow was started | It is always kept |
+| A plan was recorded or the workflow was started | It is always kept, and its steps stay valid |
+| No workflow could be suggested yet | Each message is looked at again, until one can be placed |
 
 Follow-up prompts retain useful evidence, but unresolved cognitive workflow state does not lock mutation or completion.
 

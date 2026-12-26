@@ -580,7 +580,8 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // `installedSkills` is already manifest-tracked (or, for legacy
     // installs, author-marker-verified) - see lib/skills.js - so this never
     // touches a skill Harness didn't install.
-    const skillsToRemove = installedSkills.filter(s => s.scope !== 'global' || removeGlobal);
+    // --global --skills means the home folder only; this project goes with --local, or when no place is named.
+    const skillsToRemove = installedSkills.filter(s => s.scope === 'global' ? removeGlobal : removeLocal || !removeGlobal);
     const skippedGlobalCount = installedSkills.length - skillsToRemove.length;
 
     let removedCount = 0;

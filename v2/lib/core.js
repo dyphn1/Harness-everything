@@ -77,11 +77,11 @@ function handle(event) {
     const open = boardDir ? board.openCards(boardDir) : [];
     const card = open.find(one => one.id === item); // a closed card is no work to do
     const accept = card && (card.accept || 'none, this card closes with harness board confirm');
-    const others = open.filter(other => other.id !== item).slice(0, 5);
+    const others = open.filter(other => other.id !== item);
     return { stopReason: null, context: [
       summary(fp, exps, { accept, found: card ? null : affected(cwd, fp) }),
       card && `The work here is card ${item}: ${card.title}\nChange only: ${card.write_set.join(', ')}\nDone when: ${card.accept || card.check}`,
-      others.length && `Other open cards own these files; leave them alone unless your task names them: ${others.map(other => `${other.id} (${other.write_set.join(', ')})`).join('; ')}`,
+      others.length && `Other open cards own these files; leave them alone unless your task names them: ${others.slice(0, 8).map(other => `${other.id} (${other.write_set.join(', ')})`).join('; ')}${others.length > 8 ? `; and ${others.length - 8} more: harness board show` : ''}`,
       'You do not see the conversation. If your task leaves open what to change or how to check it, say so in your report, and list every file you changed.',
     ].filter(Boolean).join('\n') };
   }

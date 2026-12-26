@@ -64,7 +64,8 @@ function injectAdvisoryText(targetFile, header, label) {
       console.log(`  ✅ Augmented existing ${label} with Harness guidance (advisory-only)`);
     }
   } else {
-    fs.writeFileSync(targetFile, `${header}\n${advisoryInstructions}`, 'utf8');
+    // Two empty lines say that the installer made the file; a title of the user has at most one.
+    fs.writeFileSync(targetFile, `${header}\n\n${advisoryInstructions}`, 'utf8');
     console.log(`  ✅ Created ${label} with Harness guidance (advisory-only)`);
   }
 }
@@ -95,7 +96,7 @@ function removeAdvisoryText(targetFile) {
     if (cleanContent.includes(MARKER)) console.warn(`  ⚠️ ${displayPath(targetFile)} has Harness guidance that was changed or is very old. It was left there; please remove it by hand.`);
     if (!blocks.length) return;
     const lines = cleanContent.trim().split('\n').map(l => l.trim()).filter(Boolean);
-    if (lines.length === 0 || (lines.length === 1 && ['# Cursor Project Rules', '# AGENTS.md', '# Copilot Instructions', '# .hermes.md'].includes(lines[0]))) {
+    if (lines.length === 0 || (lines.length === 1 && /^[^\n]+\n\n$/.test(cleanContent) && ['# Cursor Project Rules', '# AGENTS.md', '# Copilot Instructions', '# .hermes.md'].includes(lines[0]))) {
       fs.unlinkSync(targetFile);
       console.log(`  ✅ Removed empty advisory file: ${displayPath(targetFile)}`);
     } else {

@@ -87,6 +87,21 @@ test('a workflow with a recorded plan is kept when the card changes', (t) => {
   assert.equal(plan.status, 0, plan.stdout + plan.stderr);
   s.card('design', BIG);
   assert.equal(s.send('continue').workflowId, first.workflowId);
+  const started = s.control('start');
+  assert.equal(started.status, 0, started.stdout + started.stderr);
+  s.send('refactor the whole repository architecture');
+  const bound = s.control('binding', '--step-id', 'req-1', '--binding-id', 'tdd', '--disposition', 'loaded', '--evidence', 'read');
+  assert.equal(bound.status, 0, bound.stdout + bound.stderr);
+});
+
+test('a stage without a suggestion says so once in full, then in short', (t) => {
+  const s = setup(t);
+  s.card('words', 'Talk about names');
+  const first = s.send('ok');
+  assert.equal(first.state, 'deferred');
+  const second = s.send('ok');
+  assert.ok(second.out.length < 900, `${second.out.length} characters`);
+  assert.match(second.out, /harness-label/);
 });
 
 test('an action that needs approval stays visible, in the same stage and in the next one', (t) => {

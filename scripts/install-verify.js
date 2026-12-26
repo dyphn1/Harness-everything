@@ -52,13 +52,14 @@ function isHarnessSkill(dir) {
   return /(?:^|\n)\s*author:\s*["']?Miya Daniel["']?/m.test(raw);
 }
 
-function verifyManifest(manifestPath, expectedSkillRoot) {
+// `linked`: folders that hold the one copy behind the links of another host.
+function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
   const failures = [];
   if (!fs.existsSync(manifestPath)) {
     const known = availableSkills();
     const legacy = expectedSkillRoot && fs.existsSync(expectedSkillRoot)
       ? fs.readdirSync(expectedSkillRoot, { withFileTypes: true })
-        .filter(entry => entry.isDirectory() && known.has(entry.name) && isHarnessSkill(path.join(expectedSkillRoot, entry.name)))
+        .filter(entry => entry.isDirectory() && known.has(entry.name) && !linked.has(path.join(expectedSkillRoot, entry.name)) && isHarnessSkill(path.join(expectedSkillRoot, entry.name)))
         .map(entry => entry.name)
       : [];
     if (!legacy.length) return { checked: false, failures };
@@ -71,7 +72,7 @@ function verifyManifest(manifestPath, expectedSkillRoot) {
     return { checked: true, failures };
   }
   const data = manifest.readManifest(manifestPath);
-  if (!data.skills.length && !data.agents.length) return { checked: false, failures };
+  if (!data.skills.length) return { checked: false, failures }; // agents alone are no installation
   if (data.package !== manifest.PACKAGE_NAME) failures.push(`manifest package is ${data.package || '(missing)'}`);
   if (data.version !== packageVersion) failures.push(`STALE version: installed ${data.version || '(missing)'}, source ${packageVersion}`);
   const known = availableSkills();
@@ -94,7 +95,7 @@ function verifyManifest(manifestPath, expectedSkillRoot) {
   if (expectedSkillRoot && fs.existsSync(expectedSkillRoot)) {
     for (const entry of fs.readdirSync(expectedSkillRoot, { withFileTypes: true })) {
       const dir = path.join(expectedSkillRoot, entry.name);
-      if (entry.isDirectory() && isHarnessSkill(dir) && !recordedPaths.has(path.resolve(dir))) {
+      if (entry.isDirectory() && isHarnessSkill(dir) && !linked.has(path.resolve(dir)) && !recordedPaths.has(path.resolve(dir))) {
         failures.push(`untracked Harness skill copy: ${entry.name}`);
       }
     }
@@ -156,10 +157,11 @@ function main() {
         manifestPath: manifest.getManifestPath(path.join(options.root, home)),
         skillRoot: path.join(options.root, skillsPath),
       }));
+  const linked = new Set(targets.flatMap(target => manifest.readManifest(target.manifestPath).skills.map(entry => entry.canonicalPath).filter(Boolean).map(dir => path.resolve(dir))));
   let checked = 0;
   let failures = 0;
   for (const target of targets) {
-    const result = verifyManifest(target.manifestPath, target.skillRoot);
+    const result = verifyManifest(target.manifestPath, target.skillRoot, linked);
     if (!result.checked) continue;
     checked++;
     console.log(`Checking ${displayPath(target.manifestPath, options.root || undefined)}...`);
