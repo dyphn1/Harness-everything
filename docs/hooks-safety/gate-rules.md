@@ -81,6 +81,19 @@ The audit record still holds the hash of the exact command, not of the prepared 
 
 **Secrets files:** `.env` and `.env.<name>` (not `example`, `sample`, `template` or `dist`), private SSH keys, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc`, `.git-credentials`, the start files of a shell (`.zshrc`, `.zprofile`, `.bashrc`, `.profile`, `.envrc` and the like), `.aws/credentials`, `.kube/config`, `credentials.json` and service account files.
 
+**Your choice for secrets that would leave the machine.** `~/.harness/config.json` holds it for all projects:
+
+```json
+{ "secretsLeaving": "deny" }
+```
+
+| Value | `secrets-file-send`, `environment-send`, `secret-value-send` |
+| --- | --- |
+| `"ask"` (default) | asks the first time; a host that cannot ask, such as Codex, stops the call |
+| `"deny"` | always stopped, also after an earlier yes |
+
+There is no value that lets them pass without a question. Any other value, or a file that cannot be read, counts as `"ask"`, and the question says so. `secrets-file-commit` always asks, because a commit alone sends nothing.
+
 **Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
 
 **Scratch space** is the temporary directory of the system and the scratch folder of the session. A `cd` before a relative target counts. A target the gate cannot resolve is treated as outside.

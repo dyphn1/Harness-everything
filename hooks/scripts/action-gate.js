@@ -580,6 +580,26 @@ function readAuditRecord(payload, commandHash, options = {}) {
   try { return { file, record: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (_) { return { file, record: null }; }
 }
 
+// Owner, 2026-12-26: the user decides in ~/.harness/config.json what happens when secrets would leave the
+// machine: "ask" (default) or "deny". There is no "allow", so an agent that edits the file gains nothing
+// beyond the question. A value that cannot be read counts as "ask" and is named in the question.
+const LEAVING = new Set(['secrets-file-send', 'environment-send', 'secret-value-send']);
+function leavingSetting() {
+  const file = path.join(process.env.HARNESS_HOME || path.join(os.homedir(), '.harness'), 'config.json');
+  let value;
+  try { value = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')).secretsLeaving; } catch (err) {
+    return err.code === 'ENOENT' ? { value: 'ask' } : { value: 'ask', problem: `${file} cannot be read, so this asks.` };
+  }
+  if (value === undefined || value === 'ask' || value === 'deny') return { value: value || 'ask' };
+  return { value: 'ask', problem: `secretsLeaving in ${file} must be "ask" or "deny", so this asks.` };
+}
+
+function denyOutput(reason) {
+  const output = askOutput(reason);
+  output.hookSpecificOutput.permissionDecision = 'deny';
+  return output;
+}
+
 function decisionReason(rule, table) {
   const degradation = table.degraded ? ` Rule table degraded; built-in defaults active (${table.degradationReason}).` : '';
   return `[Harness actionGate:${rule.id}] ${rule.reason}${degradation}`;
@@ -653,7 +673,12 @@ function evaluatePreToolUse(payload, options = {}) {
   }
 
   const reason = decisionReason(rule, table);
-  const risk = hostSupportsAsk(host) ? highRisk(payload, rule) : null;
+  const leaving = LEAVING.has(rule.id) ? leavingSetting() : { value: 'ask' };
+  const risk = hostSupportsAsk(host) ? [highRisk(payload, rule), leaving.problem].filter(Boolean).join(' ') || null : null;
+  if (leaving.value === 'deny' && hostSupportsAsk(host)) {
+    const record = recordDecision(payload, rule, table, host, 'rejected', { ...options, sessionDir: context.sessionDir }, { rejectionReason: 'user-config-secrets-leaving-deny' });
+    return { kind: 'deny', exitCode: 0, stdout: denyOutput(`${risk} The user's Harness config refuses this. Do not send it another way.`), stderr: null, rule, table, record };
+  }
   // Owner, 2026-12-25 (#745): a high-risk action needs an explicit yes the first time, in every mode.
   if (hostSupportsAsk(host) && (gatePolicy(options) === ALWAYS_ASK_POLICY || (risk && !approvedBefore(payload, { ...options, sessionDir: context.sessionDir })))) {
     const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir }, { session: sessionKey(payload), cwd: payload.cwd || null });
