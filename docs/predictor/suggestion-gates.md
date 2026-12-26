@@ -132,7 +132,8 @@ showed that tier labels given to such prompts from session context were
 what kept a text-only model unsure.
 
 - **Definition.** A holdout case is invalid when the frozen rules
-  (`rule_v2` in `scripts/system-one-noise-experiment.py`, #265) match its
+  (`rule_v2` in the noise experiment script of pull request #265, which
+  was closed without a merge, so the script is only there) match its
   text or its owner gold is `null`. The owner reviews that list before the
   holdout run; the list is then frozen with the rest of step 4 below.
 - **Scoring.** On an invalid case, the model is correct when it returns

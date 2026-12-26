@@ -72,11 +72,29 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `github-release-create` | `gh release create` | `--draft` |
 | `github-delete` | `gh repo delete`, `gh release delete` | `gh release view` |
 | `production-deploy` | `kubectl apply` or `delete`, `terraform apply` or `destroy`, `helm upgrade`, `install` or `uninstall`, other deploy commands | `--dry-run=client`, `npm run deploy:docs` |
-| `secrets-file-send` | A secrets file uploaded or piped by `curl`, `wget`, `scp`, `rsync`, `nc`, `ssh`, a cloud copy or `gh gist create` | `curl --key client.key`, `scp host:.env .`, `.env.example`, `id_rsa.pub` |
+| `secrets-file-send` | A secrets file uploaded or piped by `curl`, `wget`, `scp`, `rsync`, `nc`, `ssh`, a cloud copy, `gh gist create` or `gh release upload`; its content in a GitHub issue, pull request or comment (`--body-file .env`, `"$(cat .env)"`, `cat .env \| gh …`) | `cat .env`, a text that only names the file, `curl --key client.key`, `scp host:.env .`, `.env.example`, `id_rsa.pub` |
+| `environment-send` | `env \| curl -d @- …`, `printenv \| nc …`, `curl -d "$(env)" …`, the same into GitHub | `env \| grep PATH`, `env A=1 node a.js \| curl …` |
+| `secrets-file-commit` | `git add` that puts a secrets file into the index for the first time, also through `.`, `-A` or a folder | A file that is in the index already, an ignored file, `git add -u`, `git commit -a` |
+| `secret-value-send` | A key or another secret value in the text of a `gh` post | `curl -H "Authorization: Bearer $KEY"` |
 | `remote-script-run` | `curl … \| sh`, `bash <(curl …)`, `sh -c "$(curl …)"`, a download that the same command runs | `curl … \| python3 -m json.tool`, `curl -o file` |
 | `github-make-public` | `gh repo edit --visibility public` | `--visibility private` |
 
-**Secrets files:** `.env` and `.env.<name>` (not `example`, `sample`, `template` or `dist`), private SSH keys, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc`, `.git-credentials`, `.aws/credentials`, `.kube/config`, `credentials.json` and service account files.
+**Secrets files:** `.env` and `.env.<name>` (not `example`, `sample`, `template` or `dist`), private SSH keys, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc`, `.git-credentials`, the start files of a shell (`.zshrc`, `.zprofile`, `.bashrc`, `.profile`, `.envrc` and the like), `.aws/credentials`, `.kube/config`, `credentials.json` and service account files.
+
+**Your choice for secrets that would leave the machine.** `~/.harness/config.json` holds it for all projects:
+
+```json
+{ "secretsLeaving": "deny" }
+```
+
+| Value | `secrets-file-send`, `environment-send`, `secret-value-send` |
+| --- | --- |
+| `"ask"` (default) | asks the first time; a host that cannot ask, such as Codex, stops the call |
+| `"deny"` | always stopped, also after an earlier yes |
+
+There is no value that lets them pass without a question. Any other value, or a file that cannot be read, counts as `"ask"`, and the question says so. `secrets-file-commit` always asks, because a commit alone sends nothing.
+
+**Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
 
 **Scratch space** is the temporary directory of the system and the scratch folder of the session. A `cd` before a relative target counts. A target the gate cannot resolve is treated as outside.
 
@@ -88,6 +106,7 @@ A call can also carry a declared action. A declaration in the tool input is writ
 
 | Rule | Matches | Stopped | Passed (near miss) | Too strict (stopped) | Too loose (passed) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
+| `secret-value-send` | a key or another secret value in the arguments of an MCP tool that does more than read | `mcp__slack__send_message` with a key in the text | the same with "use the key from .env"; a search | a local tool that types a key into a login page | a key without a known form that is in no environment variable | fits |
 | `structured-delete` | name has `delete`, `remove`, `destroy`, `drop`, `purge` | `mcp__db__delete_record`, `mcp__db__deleteRecord` | `mcp__db__get_record` | none found | `mcp__db__get_and_delete_record` (read wins) | too loose |
 | `structured-publish` | `publish`, `create` with `release` | `mcp__reg__publish_package` | `mcp__reg__list_published` | none found | none found | fits |
 | `structured-deploy` | `deploy`, `promote`, `apply_production` | `mcp__ci__deploy_service` | `mcp__ci__get_deploy_status` | none found | none found | fits |
@@ -106,7 +125,9 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 
 - One call is read at a time. A script that is downloaded in one call and run in the next passes.
 - Not read: `ssh host "rm -rf …"`, code inside `python -c` or `node -e`, scripts in files, `echo "DROP TABLE x" | psql`, and a command built from variables.
-- A secrets file under another name, or one that is committed and then pushed, passes.
+- A secrets file under another name passes, and so does one that is in the index already. `git add` with a variable as its path is not read.
+- A long text in `"$(cat <<'EOF' … EOF)"` is read as text only when its brackets and quotes have partners. One that has an apostrophe, double quotes and `` `env` `` or `` `cat .env` `` together asks without need. Put the text in a file and use `--body-file`.
+- A copy made first (`env > a.txt`, then `curl -d @a.txt`) passes.
 - `git branch -D`, `git stash drop` and restoring one named file pass on purpose: the loss is small or git can still recover it.
 - On Codex and Antigravity a person who wants a stopped action has to run it.
 - The memory of an approval is a file in the session state. It protects against mistakes, not against an agent that forges it.

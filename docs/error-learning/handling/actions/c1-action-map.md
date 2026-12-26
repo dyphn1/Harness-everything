@@ -37,8 +37,8 @@ Each table traces **every named consumer** to **one proposed authority** and nam
 
 | Consumer site (decides identity) | Traced to the one authority | Evidence |
 | --- | --- | --- |
-| `hooks/scripts/lib/doc-reconciliation-pilot.js` | identity resolver I1 | [source-traced: E-0001:L7,L39] |
-| `hooks/scripts/lib/doc-reconciliation-provider.js` | identity resolver I1 | [source-traced: E-0001:L8,L39] |
+| `hooks/scripts/lib/doc-reconciliation-pilot.js` (removed with #553) | identity resolver I1 | [source-traced: E-0001:L7,L39] |
+| `hooks/scripts/lib/doc-reconciliation-provider.js` (removed with #553) | identity resolver I1 | [source-traced: E-0001:L8,L39] |
 | `opencode-plugin/index.mjs` | identity resolver I1 | [source-traced: E-0001:L17,L39] |
 | `ci/predictor-cycle-import-behavior.test.js` | identity resolver I1 — **unchanged consumer that was omitted** from P1W's inventory because a parallel packet owned the file; omission produced a P2, fixed in `5a55a8f7` | [source-traced: E-0001:L18,L100-108,L164-166] |
 
