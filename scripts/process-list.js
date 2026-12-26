@@ -4,6 +4,14 @@
 // command lines carry API keys, and `pgrep -fl` showed one twice. Exit: 0 found, 1 none, 2 error.
 
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// On Linux the name column holds the name of the main thread, which Node sets to MainThread.
+function linuxProgram(pid) {
+  if (process.platform !== 'linux') return null;
+  try { return path.basename(fs.readlinkSync(`/proc/${pid}/exe`)).replace(/ \(deleted\)$/, ''); } catch { return null; }
+}
 
 const LIMITS = { encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', maxBuffer: 32 * 1024 * 1024 };
 
@@ -22,7 +30,7 @@ function read() {
   }
   const names = new Map(list('ps', ['-axo', 'pid=,ucomm=']).map(line => /^\s*(\d+)\s+(.*?)\s*$/.exec(line)).filter(Boolean).map(m => [m[1], m[2]]));
   return list('ps', ['-axwwo', 'pid=,ppid=,etime=,command=']).map(line => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line)).filter(Boolean)
-    .map(([, pid, ppid, age, command]) => ({ pid: Number(pid), ppid: Number(ppid), age, name: names.get(pid) || '(ended)', command }));
+    .map(([, pid, ppid, age, command]) => ({ pid: Number(pid), ppid: Number(ppid), age, name: linuxProgram(pid) || names.get(pid) || '(ended)', command }));
 }
 
 // The search itself, and the shell that started it, hold the text too: leave out this process and its parents.

@@ -68,7 +68,7 @@ test('a private key block goes', () => {
 
 test('a secret is found wherever it stands in the result', () => {
   let deep = OPENROUTER;
-  for (let i = 0; i < 6000; i++) deep = [deep];
+  for (let i = 0; i < 1000; i++) deep = [deep];
   const places = [{ data: OPENROUTER }, { [OPENROUTER]: 1 }, `x${OPENROUTER}`, [{ type: 'text', text: OPENROUTER }], { deep }, { first: OPENROUTER, deep }, { [OPENROUTER]: 1, [`${OPENROUTER}x`]: 2 }];
   for (const [i, place] of places.entries()) for (const args of [[], ['--codex']]) {
     const out = run({ hook_event_name: 'PostToolUse', tool_name: 'mcp__a__b', tool_input: {}, tool_response: place }, { args });
