@@ -138,7 +138,8 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
     // Steering/status prompts cannot drop an unresolved execution contract.
     // Stronger new work is retained as a pending route until explicit replan.
     if (runtime.isMajorWorkflow(plan) && !runtime.isMajorWorkflow(context.workflow)) {
-      context.workflow.pendingPlan = plan;
+      // The controller checks recorded steps against a pending plan, so it would refuse work that is under way.
+      if (isUntouched(context, hooksRoot)) context.workflow.pendingPlan = plan;
       context.workflow.planningWarning = 'stronger-route-suggested';
     }
     if (pendingGate) context.workflow.pendingGate = pendingGate;
@@ -149,7 +150,9 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   if (replaced) fs.rmSync(require(path.join(hooksRoot, 'lib/workflow-obligations')).obligationPath(context.sessionDir), { force: true });
   const selected = plan.strategySelection === 'selected' && Boolean(plan.strategy);
   // Permission that was given and not used yet goes along to the next stage.
-  const permission = replaced && context.workflow.memoryAuthorization && !context.workflow.memoryAuthorization.usedAt ? context.workflow : null;
+  const undecided = context.workflow?.state === 'deferred';
+  const permission = (replaced || undecided) && context.workflow.memoryAuthorization && !context.workflow.memoryAuthorization.usedAt ? context.workflow : null;
+  const repeated = !selected && undecided && (context.workflow.stage || null) === (stage?.id || null);
   const now = Date.now();
   context.workflow = {
     schemaVersion: 2,
@@ -189,7 +192,7 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
     context.workflow.memoryAuthorization = { ...permission.memoryAuthorization, workflowId: context.workflow.workflowId };
   }
   runtime.saveWorkflow(context);
-  return { ...context, hooksRoot, retained: false };
+  return { ...context, hooksRoot, retained: false, repeated };
 }
 
 function activeExecutionFor(persisted, plan) {
@@ -313,6 +316,12 @@ function run(raw) {
     }
     printLabelContract(true);
     if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
+    return;
+  }
+  if (persisted?.repeated) {
+    console.log(`\n=> Same stage${persisted.workflow.stage ? ` (card ${persisted.workflow.stage})` : ''}: still no workflow suggested. Non-trivial work shows ### 🚦 Harness Status at phase boundaries.`);
+    printPendingGate(persisted.workflow);
+    printLabelContract(true);
     return;
   }
   if (result?.sanitized) console.log(result.sanitized);

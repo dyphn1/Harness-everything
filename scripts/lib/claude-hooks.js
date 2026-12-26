@@ -54,8 +54,8 @@ function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMa
     hookList.forEach(newHook => {
       const existsIdx = mergedList.findIndex(h => h.id === newHook.id);
       if (existsIdx !== -1) {
-        const own = ownHooks(mergedList[existsIdx]);
-        mergedList[existsIdx] = own.length ? { ...newHook, hooks: [...newHook.hooks, ...own] } : newHook;
+        // Hooks that the user added keep the matcher that they had.
+        mergedList.splice(existsIdx, 1, newHook, ...withoutOurs(mergedList[existsIdx]));
       } else {
         mergedList.push(newHook);
       }

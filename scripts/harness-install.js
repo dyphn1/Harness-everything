@@ -387,6 +387,8 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
   let removeLocal = false;
   let removeGlobal = false;
   let removeSkills = false;
+  let inHome; // where skills go; the menu follows the places chosen there
+  let inProject;
 
   const hasLocalFlag = args.includes('--local');
   const hasGlobalUninstallFlag = args.includes('--global') || args.includes('-g');
@@ -459,20 +461,13 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
       }
     }
   } else {
-    if (hasYesFlag) {
-      // -y auto-confirms local (cwd-scoped, obviously "this project") but
-      // must NEVER auto-confirm global (~/.agents, ~/.claude, etc.) just
-      // because something global happens to exist - home-directory state
-      // isn't implied by "yes" to the workspace you're standing in, and a
-      // bare `-y` run from any random project must not be able to wipe it.
-      removeLocal = localInstalled;
-      removeGlobal = globalInstalled && hasGlobalUninstallFlag;
-      removeSkills = installedSkills.length > 0;
-    } else {
-      removeLocal = hasLocalFlag;
-      removeGlobal = hasGlobalUninstallFlag;
-      removeSkills = hasSkillsUninstallFlag;
-    }
+    // Only the options say where; what is installed there changes nothing. Without a place it is this
+    // project: a "yes" never reaches the home folder, which every project shares.
+    inHome = hasGlobalUninstallFlag;
+    inProject = hasLocalFlag || !hasGlobalUninstallFlag;
+    removeLocal = hasLocalFlag || (hasYesFlag && inProject);
+    removeGlobal = hasGlobalUninstallFlag;
+    removeSkills = hasYesFlag || hasSkillsUninstallFlag;
   }
 
   if (removeLocal) {
@@ -580,8 +575,10 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // `installedSkills` is already manifest-tracked (or, for legacy
     // installs, author-marker-verified) - see lib/skills.js - so this never
     // touches a skill Harness didn't install.
-    const skillsToRemove = installedSkills.filter(s => s.scope !== 'global' || removeGlobal);
-    const skippedGlobalCount = installedSkills.length - skillsToRemove.length;
+    const home = s => s.scope.startsWith('global');
+    const skillsToRemove = installedSkills.filter(s => home(s) ? inHome ?? removeGlobal : inProject ?? (removeLocal || !removeGlobal));
+    const kept = installedSkills.filter(s => !skillsToRemove.includes(s));
+    const keptInHome = kept.filter(home).length;
 
     let removedCount = 0;
     for (const skill of skillsToRemove) {
@@ -595,9 +592,8 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
       }
     }
     console.log(`  ✅ ${removedCount} skills removed`);
-    if (skippedGlobalCount > 0) {
-      console.log(`  ${skippedGlobalCount} skills in your home folder stay; --global removes those too.`);
-    }
+    if (keptInHome) console.log(`  ${keptInHome} skills in your home folder stay; --global removes those too.`);
+    if (kept.length > keptInHome) console.log(`  ${kept.length - keptInHome} skills in this project stay; --local removes those too.`);
   }
 
   // Final sweep: a platform's harness-everything/ dir (manifest + Claude's

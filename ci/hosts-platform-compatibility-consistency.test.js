@@ -206,7 +206,7 @@ assert.match(canonicalHarnessSkill, /🚦 Harness Status/u, 'UTF-8 Harness Statu
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 assert.match(readme, /npx\.cmd harness-everything install/);
 assert.match(readme, /npx harness-everything uninstall --local --skills -y/);
-assert.match(readme, /npx harness-everything uninstall --global/);
+assert.match(readme, /npx harness-everything uninstall --global --skills/);
 assert.doesNotMatch(readme, /npx(?:\.cmd)? github:/, 'users install the released package, not the main branch');
 assert.match(readme, /Get-Content -Encoding UTF8 -Raw/);
 assert.doesNotMatch(readme, /powershell -File scripts\/plugin-sync\.ps1/);

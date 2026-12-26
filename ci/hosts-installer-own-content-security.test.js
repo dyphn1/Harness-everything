@@ -281,3 +281,76 @@ test('our author alone does not make an old folder ours, and an empty manifest i
   s.put('.claude/harness-everything/manifest.json', '{"package":"harness-everything","skills":[],"agents":[]}');
   assert.equal(s.run('verify-install').status, 1);
 });
+
+test('the options alone say where uninstall works, whatever is installed', (t) => {
+  // options: [project hooks, project skills, home hooks, home skills] that are removed
+  const cases = {
+    '-y': [1, 1, 0, 0], '--local -y': [1, 1, 0, 0], '--global -y': [0, 0, 1, 1], '--local --global -y': [1, 1, 1, 1],
+    '--skills': [0, 1, 0, 0], '--local': [1, 0, 0, 0], '--global': [0, 0, 1, 0], '--local --skills': [1, 1, 0, 0],
+    '--global --skills': [0, 0, 1, 1], '--global --skills -y': [0, 0, 1, 1], '--local --global --skills': [1, 1, 1, 1],
+  };
+  const places = { project: [1, 0], home: [0, 1], both: [1, 1] };
+  for (const [place, [inProject, inHome]] of Object.entries(places)) {
+    const s = setup(t);
+    const install = () => {
+      if (inProject) ok(s.run('install', '--claude', '--copy', '-y'));
+      if (inHome) ok(s.run('install', '--claude', '--copy', '--global', '-y'));
+    };
+    const hooks = (dir) => { try { return /action-gate/.test(fs.readFileSync(path.join(dir, '.claude/settings.json'), 'utf8')); } catch { return false; } };
+    const state = () => [s.repo, s.dir].flatMap((dir) => [hooks(dir), fs.existsSync(path.join(dir, '.claude/skills/tdd/SKILL.md'))]);
+    for (const [options, removed] of Object.entries(cases)) {
+      install();
+      const before = state();
+      assert.deepEqual(before.map(Number), [inProject, inProject, inHome, inHome]);
+      ok(s.run('uninstall', ...options.split(' ')));
+      assert.deepEqual(state(), before.map((there, i) => there && !removed[i]), `${place}: ${options}`);
+    }
+  }
+});
+
+test('verify-install sees missing skills', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--copy', '-y'));
+  ok(s.run('verify-install'));
+  fs.rmSync(path.join(s.repo, '.claude/skills'), { recursive: true });
+  assert.equal(s.run('verify-install').status, 1);
+});
+
+test('a global install of every host passes its own check', (t) => {
+  for (const host of ['--claude', '--continue', '--hermes', '--codex']) {
+    const s = setup(t);
+    ok(s.run('install', host, '--global', '-y'));
+    const r = s.run('verify-install', '--global');
+    assert.equal(r.status, 0, `${host}: ${r.stdout}${r.stderr}`);
+  }
+});
+
+test('a file that was there before stays byte for byte, and a file that the installer made goes', (t) => {
+  for (const text of ['', '\n', '# AGENTS.md', '# AGENTS.md\n', '# AGENTS.md\n\n', '# AGENTS.md\n\n\n', '# AGENTS.md\r\n\r\n', '# AGENTS.md\nTeam rules\n']) {
+    const s = setup(t);
+    s.put('AGENTS.md', text);
+    ok(s.run('install', '--codex', '--cursor', '--no-skills', '-y'));
+    ok(s.run('uninstall', '--local'));
+    assert.equal(s.read('AGENTS.md'), text, JSON.stringify(text));
+    assert.ok(!s.has('.cursorrules'));
+  }
+  const s = setup(t);
+  ok(s.run('install', '--codex', '--no-skills', '-y'));
+  s.put('AGENTS.md', `${s.read('AGENTS.md')}Our rules\n`);
+  ok(s.run('uninstall', '--local'));
+  assert.equal(s.read('AGENTS.md'), '# AGENTS.md\nOur rules\n');
+});
+
+test('a hook that the user added to our group keeps its matcher after an update', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  const config = JSON.parse(s.read('.claude/settings.json'));
+  const group = config.hooks.PreToolUse.find((one) => /action-gate/.test(one.id));
+  group.matcher = 'Bash';
+  group.hooks.push({ type: 'command', command: 'node my-check.js' });
+  s.put('.claude/settings.json', JSON.stringify(config));
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  const groups = JSON.parse(s.read('.claude/settings.json')).hooks.PreToolUse;
+  assert.deepEqual(groups.filter((one) => JSON.stringify(one).includes('my-check')), [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node my-check.js' }] }]);
+  assert.match(groups.find((one) => one.id === group.id).matcher, /PowerShell/);
+});
