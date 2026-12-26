@@ -171,6 +171,17 @@ test('a message and a write at the same time do not undo each other', async (t) 
   for (const n of [1, 2, 3, 4]) assert.doesNotMatch(s.save(`Please save lesson ${n}`, 'x').stderr, /did not say/);
 });
 
+test('a message that the host delivers twice gives one write', (t) => {
+  for (const key of ['turn_id', 'prompt_id']) {
+    const s = setup(t);
+    for (const turn of ['one', 'one']) s.raw('Please save this lesson.', { [key]: turn });
+    assert.ok(saved(s.save('Please save this lesson', RULES[0])));
+    assert.equal(s.save('Please save this lesson', RULES[1]).status, 3, key);
+    s.raw('Please save this lesson.', { [key]: 'two' });
+    assert.ok(saved(s.save('Please save this lesson', RULES[1])), 'said again in another turn');
+  }
+});
+
 test('the compact profile of Codex remembers the words too', (t) => {
   const s = setup(t, { HARNESS_CODEX_COMPACT_ROUTER: '1' });
   assert.match(s.raw('Fix the failing unit test in src/date.js. Keep this for next time.', { turn_id: 'turn-1' }), /compact execution/);

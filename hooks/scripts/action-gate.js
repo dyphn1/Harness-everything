@@ -532,7 +532,7 @@ function goesOnWhileFound({ text, kind, head }, match) {
   const negated = /!\s*$|-z\s*"?\$\(\s*$/.test(before);
   if (match.index < head) return (kind === 'while') !== negated;
   return negated ? /\bif\s+!\s*$/.test(before) && /^[^;\n]*[;\n]\s*then\s+(?:break|exit|return)\b/.test(after)
-    : /^[^;\n]*\|\|\s*(?:\{\s*)?(?:break|exit|return)\b/.test(after);
+    : /^(?:(?!&&)[^;\n])*\|\|\s*(?:\{\s*)?(?:break|exit|return)\b/.test(after);
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };

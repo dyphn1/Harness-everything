@@ -36,8 +36,11 @@ function rememberWords(payload, prompt) {
   const salt = crypto.randomBytes(16).toString('hex');
   const parts = new Set([prompt, ...prompt.split(/[.;!?\n。；！？]+/), ...prompt.split(/[.,;:!?\n，。；：！？、]+/)].map(normalWords).filter(Boolean));
   const hashes = [...parts].map(words => crypto.createHash('sha256').update(salt + words).digest('hex').slice(0, 32));
+  // A hook that is installed twice sends the same message twice; the number of the turn shows it.
+  const turn = payload.turn_id || payload.prompt_id;
+  const id = turn ? crypto.createHash('sha256').update(JSON.stringify([sessionId, turn, prompt])).digest('hex').slice(0, 32) : crypto.randomUUID();
   fs.mkdirSync(sessionDir, { recursive: true });
-  fs.appendFileSync(path.join(sessionDir, 'memory-requests.jsonl'), `${JSON.stringify({ id: crypto.randomUUID(), at: new Date().toISOString(), sessionId, salt, hashes })}\n`, { mode: 0o600 });
+  fs.appendFileSync(path.join(sessionDir, 'memory-requests.jsonl'), `${JSON.stringify({ id, at: new Date().toISOString(), sessionId, salt, hashes })}\n`, { mode: 0o600 });
 }
 
 // The same words with other spaces, case or marks around them. persist-memory.js has the same function.
