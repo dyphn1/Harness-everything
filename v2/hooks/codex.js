@@ -53,7 +53,7 @@ function events(input) {
   const name = input.hook_event_name;
   const tool = input.tool_name;
   const toolInput = input.tool_input || {};
-  const base = { host: 'codex', session: input.session_id, agent: input.agent_id, source: input.source, model: input.model, cwd: input.cwd, env: process.env, stopActive: input.stop_hook_active === true };
+  const base = { host: 'codex', session: input.session_id, agent: input.agent_id, source: input.source, model: input.model, cwd: input.cwd, stopActive: input.stop_hook_active === true };
   if (name === 'SessionStart') return [{ ...base, hook: 'session-start' }];
   if (name === 'UserPromptSubmit') return [{ ...base, hook: 'prompt', command: input.prompt }];
   if (name === 'Stop') return [{ ...base, hook: 'stop' }];

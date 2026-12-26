@@ -238,7 +238,8 @@
       }
     },
     "expect": [
-      "skill-change-plugin-sync"
+      "skill-change-plugin-sync",
+      "skill-trim-pinned-text"
     ]
   },
   {
@@ -698,5 +699,75 @@
     "expect": [
       "worker-no-full-suite"
     ]
+  },
+  {
+    "id": "pos-test-real-store",
+    "source": "E-0018",
+    "event": {
+      "phase": "pre-action",
+      "action": "Write",
+      "path": "ci/new-hook.test.js",
+      "content": "spawnSync(process.execPath, ['hooks/scripts/experience-deliver.js'], { input });",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "test-controls-machine-state"
+    ]
+  },
+  {
+    "id": "neg-test-own-store",
+    "source": "E-0018",
+    "event": {
+      "phase": "pre-action",
+      "action": "Write",
+      "path": "ci/new-hook.test.js",
+      "content": "spawnSync(process.execPath, ['hooks/scripts/experience-deliver.js'], { input, env: { ...process.env, HOME: temp } });",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
+  },
+  {
+    "id": "pos-ledger-bulk-read",
+    "source": "E-0032",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "cat .agents/harness-everything/errors/E-*.md",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": [
+      "ledger-read-one-by-one"
+    ]
+  },
+  {
+    "id": "neg-ledger-one-read",
+    "source": "E-0032",
+    "event": {
+      "phase": "pre-action",
+      "action": "Bash",
+      "command": "cat .agents/harness-everything/errors/E-0032-bulk-read-truncation-skips-records.md",
+      "fp": {
+        "os": "darwin",
+        "host": "claude-code",
+        "worktree": "main",
+        "repo_name": "Harness-everything"
+      }
+    },
+    "expect": []
   }
 ]

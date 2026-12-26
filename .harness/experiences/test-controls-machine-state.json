@@ -1,0 +1,20 @@
+{
+  "id": "test-controls-machine-state",
+  "scope": "repo",
+  "status": "active",
+  "address": {
+    "phase": [
+      "pre-action"
+    ],
+    "action": [
+      "Write",
+      "Edit"
+    ],
+    "path": "^ci/.*\\.test\\.m?js$",
+    "content": "hooks[\\\\/]scripts|appendOccurrence|homedir\\(\\)",
+    "content_not": "\\bHOME\\b|HARNESS_\\w*(?:HOME|DIR)"
+  },
+  "text": "A test that touches a store, an environment variable or the home folder must point it at its own temporary folder, also when it runs alone with node.",
+  "witness": "E-0018: four episodes; on 2026-12-26 at least 339 of 552 records in the real error store came from tests",
+  "source": "E-0018"
+}

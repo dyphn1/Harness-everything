@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/workflow-remind.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/workflow-remind.js\" --claude"
           }
         ],
         "description": "Emit advisory workflow/worktree reminders before mutation",
@@ -132,6 +132,18 @@
         ],
         "description": "Advise the dispatch CLI and reference before a raw one-shot runner launch; advisory context only, fail-open",
         "id": "harness:pre:dispatch-remind"
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/secret-mask.js\"",
+            "timeout": 15
+          }
+        ],
+        "description": "Stop a hidden-secret placeholder from being written over the real value",
+        "id": "harness:pre:secret-mask"
       }
     ],
     "Stop": [
@@ -225,7 +237,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/stage-contract-check.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/stage-contract-check.js\" --claude"
           }
         ],
         "description": "Contract testing between sub-agents",
@@ -236,7 +248,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-check.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-check.js\" --claude"
           }
         ],
         "description": "Diff the whole repo after a subagent burst finishes - catches scope creep past what the task briefed",
@@ -262,6 +274,17 @@
         ],
         "description": "Record a local, content-private predictor turn observation (docs/predictor/observations.md); fail-open and silent",
         "id": "harness:obs:observation-posttooluse"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/secret-mask.js\"",
+            "timeout": 15
+          }
+        ],
+        "description": "Hide secret values in tool output before the model reads them",
+        "id": "harness:post:secret-mask"
       }
     ],
     "PostToolUseFailure": [
@@ -318,6 +341,17 @@
         ],
         "description": "Inject a matched workspace ledger lesson after a failed Bash or PowerShell tool",
         "id": "harness:post-failure:experience-deliver"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/secret-mask.js\"",
+            "timeout": 15
+          }
+        ],
+        "description": "Tell the model when a failed command showed a secret; its output cannot be replaced",
+        "id": "harness:post-failure:secret-mask"
       }
     ]
   }

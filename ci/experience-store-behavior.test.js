@@ -911,5 +911,24 @@ test('D1b row 6: workspace-scoped reads and matcher-supplied bounded reader look
   assert.strictEqual(localErrors.listRecords({ env: s.env, workspaceKey: keyA }).length, 1);
 });
 
+test('a planned failure in a temporary folder stays out of the real store', () => {
+  const s = makeSandbox();
+  // Stands for the store of the user: outside every temporary folder, removed again below.
+  const real = fs.mkdtempSync(path.join(ROOT, '.store-probe-'));
+  try {
+    const run = (cwd, store) => localErrors.appendOccurrence(
+      { cwd, host: 'claude', command: 'npm test', exitCode: 1, output: 'fixture failure' },
+      { env: { ...s.env, HARNESS_OBSERVATIONS_DIR: store } }).status;
+    assert.strictEqual(run(s.repoA, real), 'temporary-workspace');
+    assert.ok(!fs.existsSync(path.join(real, 'errors-index.json')));
+    assert.strictEqual(run(os.tmpdir(), real), 'temporary-workspace', 'the temporary folder itself');
+    assert.strictEqual(run(ROOT, real), 'appended', 'a real workspace is recorded');
+    assert.strictEqual(run(s.repoA, s.store), 'appended', 'a temporary store belongs to the test');
+  } finally {
+    fs.rmSync(real, { recursive: true, force: true });
+    fs.rmSync(s.dir, { recursive: true, force: true });
+  }
+});
+
 console.log(failures ? `\n${failures} failure(s)` : '\nAll local-error-store checks passed.');
 process.exit(failures ? 1 : 0);
