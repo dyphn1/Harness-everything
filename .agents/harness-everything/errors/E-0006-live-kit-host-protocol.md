@@ -104,6 +104,19 @@ episodes:
         change: "9f8def62: accept only a byte-identical `const r=await tools.exec_command({cmd:...});text(r.output);` wrapper; fixtures generated in that invented form"
         review: "coordinator managed live replay with the repaired prompt (executed), https://github.com/dyphn1/Harness-everything/issues/402#issuecomment-7460207290"
         result: "The live model wrote its own JS wrapper (single quotes, max_output_tokens), so every conforming read was rejected (49/49 LEDGER_DELIVERY_INCOMPLETE) although all 49 pages were delivered before the first non-read call. Stopped at the loop budget; owner decision pending."
+  - episode: skill-probe-step-limit
+    feature: "check of all skills with `claude -p`"
+    date: 2026-12-25
+    closed: true
+    rounds:
+      - round: 0
+        change: "sessions with a limit of 3 steps"
+        review: "coordinator reading of the sessions"
+        result: "Most sessions were cut off while they still read files, so working skills looked as if they had no effect."
+      - round: 1
+        change: "9 steps, with the model that is really used"
+        review: "the same skills again"
+        result: "The skills start."
 ---
 
 ## Cue
@@ -137,3 +150,7 @@ The initial Colab launcher (`e7e45fd4`) assumed standard CLI exit/upload/timeout
 ## Episode 5 (2026-12-06, E-0032 digest gate)
 
 The fixtures encoded an invented Codex code-mode wrapper instead of the live shape, so the repaired audit rejected every real read (#402 c7460207290). Both rounds decided what the host executed from model-authored text. The lesson above applies as written: record one live trace of the real shapes (here the `custom_tool_call` input and the host `CommandExecution` items) and build the fixtures from it before writing the fix.
+
+## Episode 2026-12-25 (skill probes)
+
+The product was right and the probe was too short. Before a result "no effect" counts, check that the session ended by itself and not at a limit.

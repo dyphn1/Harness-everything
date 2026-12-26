@@ -23,6 +23,19 @@ episodes:
         change: "`94a2aa5b`: `withArtifact()` adds Core only when it is absent"
         review: "suite green under macOS alias and canonical TMPDIR with `git status` clean afterwards; rv-r4 review ran the touched suites and confirmed a clean tree; fresh-clone gates on `b9415232`"
         result: "Episode closed."
+  - episode: tests-fill-the-error-store
+    feature: "local error store"
+    date: 2026-12-26
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: "coordinator count of the store"
+        result: "At least 339 of 552 stored errors were planned failures of our own tests that had been run by hand. They buried the real ones."
+      - round: 1
+        change: "618cda28: a temporary workspace is recorded only when the store is temporary too"
+        review: "test in `ci/experience-store-behavior.test.js`"
+        result: "Closed for new records. The old ones were not removed."
 ---
 
 ## Cue
@@ -43,3 +56,7 @@ On 2026-12-05 a round-4 fixture change made a shared helper write a stub Core `S
 ## Evidence
 
 - Incident-specific fix `94a2aa5b` (no overwrite of an existing Core), merged in PR #617 (`a718670e`); described in https://github.com/dyphn1/Harness-everything/pull/617#issuecomment-7439058721
+
+## Episode 2026-12-26 (error store of the user)
+
+Same direction, another target: a test writes into live state outside its fixture, here the store in the home folder. E-0018 is the opposite direction, where the state of the machine leaks into a test. The rule covers both targets: a test writes only inside what it created, and that includes the home folder.
