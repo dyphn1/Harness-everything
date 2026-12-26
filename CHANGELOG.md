@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.27.0](https://github.com/dyphn1/Harness-everything/compare/v1.26.6...v1.27.0) (2026-12-26)
+
+### Features
+
+* **cli:** add fixed commands for a ready worktree and a checked push ([5e4cdd2](https://github.com/dyphn1/Harness-everything/commit/5e4cdd2110e496b5b36405d624c52f2511a04765))
+* **cli:** add fixed commands for waiting on a pull request and listing processes ([d0ef085](https://github.com/dyphn1/Harness-everything/commit/d0ef08506570edbfc42fd00135a961004fb40491))
+
+### Bug Fixes
+
+* **cli:** ask the remote that is pushed to, and lock yarn installs ([7f596d6](https://github.com/dyphn1/Harness-everything/commit/7f596d61c258af8a4768bc75c16d4e146c05f97e))
+* **cli:** show the program and not the thread name on linux ([56bd900](https://github.com/dyphn1/Harness-everything/commit/56bd9009e7aed428650059757664108554a96991))
+* **experience:** keep planned test failures out of the user's error store ([618cda2](https://github.com/dyphn1/Harness-everything/commit/618cda2851d8b260799fb2386851f4d9cacc69ab))
+* **hooks:** close the gaps an independent review found in the secret mask ([e21e2cc](https://github.com/dyphn1/Harness-everything/commit/e21e2cc74490ff6f235603dff4e1319d49e3bd5b))
+* **hooks:** hide secret values in tool output before the model reads them ([c02011b](https://github.com/dyphn1/Harness-everything/commit/c02011bc16d970abfbeb4b31f4ee4238bc6d616d))
+* **hooks:** rework the secret mask, pr-wait and ps after the second review ([b70fd3c](https://github.com/dyphn1/Harness-everything/commit/b70fd3c8363c42f43e22f95e4d33e04e2475921c))
+* **hooks:** send three multi-agent warnings to the model on claude code ([8236d61](https://github.com/dyphn1/Harness-everything/commit/8236d615fdbb22b06ba0ec986503c6cea27240d2)), closes [#760](https://github.com/dyphn1/Harness-everything/issues/760)
+* **hooks:** settle the third review of the secret mask and the dispatcher ([4ec56eb](https://github.com/dyphn1/Harness-everything/commit/4ec56ebe8dd41c5382287d5bc712e797e9f148c7))
+
 ## [1.26.6](https://github.com/dyphn1/Harness-everything/compare/v1.26.5...v1.26.6) (2026-12-25)
 
 ### Bug Fixes
