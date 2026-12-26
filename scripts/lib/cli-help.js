@@ -93,6 +93,11 @@ Options:
   harness dispatch explain <runner>                        What this runner can and cannot do`],
     ['report', 'write|check ...', 'Write or check the report of a worker', `  write --output <file> --status <DONE|BLOCKED|exit code> --body-file <file> [--reason <text>]
   check --file <file>`],
+    ['wait', '--pid <n> | --file <path>', 'Wait until a process has ended or a file is there', `Options:
+  --contains <text>  The file must hold this text
+  --minutes <n>      Give up after this time (60)
+
+Let the job write the file as its last step:  <command>; echo "exit $?" > done.txt`],
     ['ps', '<text>', 'Find processes without showing their command line', 'Prints number, age and program name only, because command lines can hold keys.'],
   ]],
   ['Harness itself', [

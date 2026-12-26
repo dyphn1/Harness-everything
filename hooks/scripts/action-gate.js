@@ -484,7 +484,24 @@ function classify(payload, rules, sessionDir) {
   const file = newSecretsFile(text, (payload && payload.cwd) || process.cwd());
   if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: path.basename(file) };
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) return KEY_SEND;
-  return null;
+  return waitsForItself(exact, text) ? SELF_WAIT : null;
+}
+
+// Owner, 2026-12-27: not dangerous, but it never does what it says, and a reminder came too late three
+// times. `pgrep -f` reads whole command lines, so a waiting shell that holds the pattern is a match.
+const SELF_WAIT = { id: 'wait-finds-itself', broken: true, scope: 'always',
+  reason: 'This loop waits with pgrep -f for a text that its own command line holds, so it can find itself and never end. Use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.' };
+
+function waitsForItself(exact, text) {
+  if (!exact.includes('pgrep')) return false;
+  // The prepared text drops quoted examples and here-documents, but also the words `while` and `do`.
+  // So it says whether such a loop really runs, and the exact text says whether pgrep stands inside it.
+  if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f(?:(?!\bdone\b)[\s\S])*\bdone\b/.test(text)) return false;
+  const loops = exact.match(/\b(?:while|until|for)\b(?:(?!\bdone\b)[\s\S])*\bdone\b/g) || [];
+  if (!loops.some(loop => /\bpgrep\s+(?:-\w+\s+)*-\w*f/.test(loop) && /\bsleep\b/.test(loop))) return false;
+  return [...exact.matchAll(/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s+(?:--\s+)?(?:"([^"$`]+)"|'([^']+)'|([^\s"'$`;|&<>()]+))/g)].some(match => {
+    try { return new RegExp(match[1] ?? match[2] ?? match[3]).test(exact); } catch { return false; }
+  });
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };
@@ -673,6 +690,12 @@ function evaluatePreToolUse(payload, options = {}) {
   }
 
   const reason = decisionReason(rule, table);
+  if (rule.broken) {
+    const record = recordDecision(payload, rule, table, host, 'rejected', { ...options, sessionDir: context.sessionDir }, { rejectionReason: 'command-cannot-work' });
+    return hostSupportsAsk(host)
+      ? { kind: 'deny', exitCode: 0, stdout: denyOutput(reason), stderr: null, rule, table, record }
+      : { kind: 'block', exitCode: 2, stdout: null, stderr: reason, rule, table, record };
+  }
   const leaving = LEAVING.has(rule.id) ? leavingSetting() : { value: 'ask' };
   const risk = hostSupportsAsk(host) ? [highRisk(payload, rule), leaving.problem].filter(Boolean).join(' ') || null : null;
   if (leaving.value === 'deny' && hostSupportsAsk(host)) {

@@ -115,3 +115,27 @@ test('the published command finds a real process and shows no argument', async t
   assert.equal(spawnSync(process.execPath, [CLI, 'ps', `${mark}-nobody`], { encoding: 'utf8' }).status, 1);
   assert.equal(spawnSync(process.execPath, [CLI, 'pr-wait'], { encoding: 'utf8' }).status, 2);
 });
+
+test('wait ends with the process or the file, and says when time is up', async () => {
+  const { spawn } = require('node:child_process');
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-wait-'));
+  const file = path.join(dir, 'done.txt');
+  const cli = args => new Promise(resolve => {
+    const child = spawn(process.execPath, [CLI, 'wait', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let text = '';
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { text += chunk; });
+    child.on('close', code => resolve({ code, text }));
+  });
+  try {
+    const job = spawn(process.execPath, ['-e', `setTimeout(() => require('node:fs').writeFileSync(${JSON.stringify(file)}, 'exit 0'), 300)`]);
+    const [byPid, byFile] = await Promise.all([cli(['--pid', String(job.pid)]), cli(['--file', file, '--contains', 'exit 0'])]);
+    assert.equal(byPid.code, 0, byPid.text);
+    assert.equal(byFile.code, 0, byFile.text);
+    const late = await cli(['--file', path.join(dir, 'never'), '--minutes', '0.005']);
+    assert.equal(late.code, 3);
+    assert.match(late.text, /Time is up/);
+    for (const args of [[], ['--pid', 'x'], ['--pid', '1', '--file', 'a']]) assert.equal((await cli(args)).code, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

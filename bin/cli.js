@@ -84,6 +84,9 @@ switch (command) {
   case 'report':
     runScript('report-write.js', args.slice(1));
     break;
+  case 'wait':
+    runScript('wait-for.js', args.slice(1));
+    break;
   case 'ps':
     runScript('process-list.js', args.slice(1));
     break;
