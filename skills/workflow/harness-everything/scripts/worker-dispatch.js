@@ -9,6 +9,7 @@ const REPORT_WRITER = path.join(__dirname, 'report-write.js');
 const RUNNER_PROFILES_PATH = path.join(__dirname, 'runner-profiles.json');
 const DISPATCH_LEDGER = path.join(__dirname, 'dispatch-experience-load.js');
 const dispatchLedger = require(DISPATCH_LEDGER);
+const { inOpenFence } = require('./report-write');
 const USAGE = [
   'Usage: dispatch --runner <codex|opencode|agy> --model <id> --card <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]',
   '       dispatch explain <codex|opencode|agy> [--json]',
@@ -485,7 +486,7 @@ function whenReportRests(reportFile, onRest) {
     try {
       if (Date.now() - fs.statSync(reportFile).mtimeMs < rest) return;
       const text = fs.readFileSync(reportFile, 'utf8').replace(/^<!-- harness-label \{.*\} -->$/gm, '').trimEnd();
-      if (/(?:^|\n)\*{0,2}STATUS: (?:DONE|BLOCKED: [^\r\n]*[^\s*])\*{0,2}$/.test(text)) onRest();
+      if (/(?:^|\n)\*{0,2}STATUS: (?:DONE|BLOCKED: [^\r\n]*[^\s*])\*{0,2}$/.test(text) && !inOpenFence(text.split(/\r?\n/))) onRest();
     } catch { /* not there yet */ }
   }, Math.min(rest, 5000));
   timer.unref();

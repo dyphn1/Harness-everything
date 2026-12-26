@@ -95,9 +95,9 @@ function executionOutput() {
   }
   process.stdout.write('fixture child output\n');
   if (scenario === 'done-then-hang') hang();
-  if (scenario === 'slow-report' && outputPath) {
+  if (/^slow-report/.test(scenario) && outputPath) {
     // The report rests half written for longer than the rest time.
-    fs.writeFileSync(outputPath, 'Still working on STATUS: DONE lines\n');
+    fs.writeFileSync(outputPath, scenario === 'slow-report' ? 'Still working on STATUS: DONE lines\n' : 'Example:\n~~~\nSTATUS: DONE\n');
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
     fs.writeFileSync(outputPath, codexOutput());
   }

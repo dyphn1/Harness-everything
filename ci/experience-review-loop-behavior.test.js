@@ -232,7 +232,7 @@ try {
   });
   check(promoted.ok === true && promoted.persisted === true, 'accepted candidate persists only through #134 authorized memory path', promoted.stderr);
   const promotedCandidate = loadCandidate({ workspace, sessionId: verifySession, candidateId: verifyCandidate.candidateId }).candidate;
-  check(promotedCandidate.state === 'persisted' && promotedCandidate.persistence.authorizedBy === 'workflow-memory-capability', 'candidate lifecycle records governed persistence');
+  check(promotedCandidate.state === 'persisted' && promotedCandidate.persistence.authorizedBy === 'quoted-user-request', 'candidate lifecycle records governed persistence');
   check(promotedCandidate.persistence.promotionWriter?.sessionId === promotionSession, 'candidate distinguishes originating recovery session from authorized promotion session');
 
   const memoryIndexFile = path.join(workspace, 'memories', 'repo', 'memory-index.json');

@@ -1170,9 +1170,9 @@ try {
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   });
 
-  check('a report that rests before its status line is not cut off', () => {
-    const tc = makeCase('codex slow report');
-    jsonResponse(cli([...argsFor(tc), '--json'], tc, { execution: 'slow-report', testTimeoutMs: 12000, extraEnv: { DISPATCH_TEST_REPORT_REST_MS: '200' } }), 0, 'DONE');
+  for (const execution of ['slow-report', 'slow-report-fence']) check(`a report that rests before its own status line is not cut off: ${execution}`, () => {
+    const tc = makeCase(`codex ${execution}`);
+    jsonResponse(cli([...argsFor(tc), '--json'], tc, { execution, testTimeoutMs: 12000, extraEnv: { DISPATCH_TEST_REPORT_REST_MS: '200' } }), 0, 'DONE');
     assert.equal(fs.readFileSync(tc.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
   });
 

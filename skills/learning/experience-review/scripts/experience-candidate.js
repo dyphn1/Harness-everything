@@ -236,7 +236,7 @@ function promoteCandidate(input) {
   }
   candidate.persistence = {
     disposition: persisted ? 'persisted' : 'proposed',
-    authorizedBy: 'workflow-memory-capability',
+    authorizedBy: 'quoted-user-request',
     promotionWriter,
     observedAt: new Date().toISOString(),
   };

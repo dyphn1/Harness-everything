@@ -7,7 +7,6 @@ const path = require('path');
 const core = require('./prompt-route-core');
 const { resolveSkillRoot } = require('./lib/skill-root');
 const { isTeamWorkflow } = require('./lib/stored-names');
-const { memoryRequest } = require('./lib/memory-request');
 
 function coreArtifact() {
   const location = resolveSkillRoot(__filename);
@@ -39,10 +38,7 @@ function rememberWords(context, prompt) {
   const text = String(prompt || '');
   const parts = new Set([text, ...text.split(/[.;!?\n。；！？]+/), ...text.split(/[.,;:!?\n，。；：！？、]+/)].map(normalWords).filter(Boolean));
   const hashes = [...parts].map(words => crypto.createHash('sha256').update(store.salt + words).digest('hex').slice(0, 32));
-  // "Do not save it" takes back every request before it. The user can ask again.
-  const refused = memoryRequest(text) === 'refuse';
-  if (refused) for (const message of store.messages) message.usedAt ??= at;
-  store.messages.push({ at, hashes, usedAt: refused ? at : null });
+  store.messages.push({ at, hashes, usedAt: null });
   let total = store.messages.reduce((sum, message) => sum + message.hashes.length, 0);
   while (total > 20000 && store.messages.length > 1) total -= store.messages.shift().hashes.length;
   const temporary = `${file}.${process.pid}.tmp`;

@@ -208,7 +208,8 @@ function normalWords(text) {
 const wordHash = (salt, words) => contentHash(salt + normalWords(words)).slice(0, 32);
 
 // The authorization is the request itself, in the exact words of the user (#771). Nothing is handed out
-// before the write, so nothing can be lost, taken over by another workflow or used after a withdrawal.
+// before the write, so nothing can be lost or taken over by another workflow. The program checks only that the user said it:
+// what a sentence means, and whether a later one takes it back, is judged by the agent that quotes.
 // One message of the user gives one write, whichever part of it is quoted.
 function resolveMemoryAuthorization(workspaceRoot, words) {
   const request = String(words || '').trim();
@@ -229,7 +230,7 @@ function resolveMemoryAuthorization(workspaceRoot, words) {
   }).sort((a, b) => String(b.message.at).localeCompare(String(a.message.at)));
   if (!said.length) return refuse('authorization: the user did not say these words in a session of this workspace; quote one whole sentence, exactly as written');
   const found = said.find(({ message }) => !message.usedAt);
-  if (!found) return refuse('authorization: this request was used already or taken back; one message of the user gives one write');
+  if (!found) return refuse('authorization: this request was used already; one message of the user gives one write');
   const workflow = readJson(path.join(found.sessionDir, 'workflow-run.json'));
   if (workflow?.schemaVersion !== 2 || !workflow.workflowId || safeSessionName(workflow.sessionId) !== path.basename(found.sessionDir)) return refuse('authorization: the session of this request has no routing state');
   const reasonCodes = [];
@@ -627,7 +628,7 @@ function printHelp() {
 
 Usage:
   node persist-memory.js "<insight>" --authorization "<exact words of the user>" [options]
-  node persist-memory.js --disposition <stale|superseded> --id <memory-id> --expect-hash <sha256> --expect-status active --reason-code <code> --reason <text> --evidence-ref <ref> --authorization <single-use-capability>
+  node persist-memory.js --disposition <stale|superseded> --id <memory-id> --expect-hash <sha256> --expect-status active --reason-code <code> --reason <text> --evidence-ref <ref> --authorization "<exact words of the user>"
 
 Options:
   --source <provenance>
@@ -637,11 +638,11 @@ Options:
   --scope-role <comma-separated roles>
 
 Authorization behavior:
-- memory.write=none: reject
+- the user did not say the quoted words in this workspace, or their message was used already: reject
 - memory.write=propose: write only a session-scoped review candidate
-- memory.write=persist-via-experience-review: persist after screening/quality/dedup checks
+- otherwise, also when the router noticed no request (memory.write=none): persist after screening/quality/dedup checks
 - active team runs remain candidate-only so workers cannot directly mutate durable memory
-- the opaque capability is issued by the router and bound to one workflow/session; --role/--session-id self-claims are not accepted
+- whoever quotes decides whether the words are a request, and whether the user took it back later; --role/--session-id self-claims are not accepted
 
 Durable metadata is stored in memories/repo/memory-index.json. Expiry never deletes the rule; scoped retrieval excludes stale/expired/unrelated records and treats retrieved memory as untrusted data.`);
 }
