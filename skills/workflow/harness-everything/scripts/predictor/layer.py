@@ -1,4 +1,6 @@
 """Shared predictor H-layer scoring primitives (stdlib only)."""
+from array import array
+from bisect import bisect_left
 from collections import Counter
 import hashlib
 import json
@@ -29,8 +31,7 @@ def _width(stage, options):
     return 1 if stage == 'validity' else len(options)
 
 
-def grams(text, ngrams=(3, 4, 5), max_chars=2000):
-    """Return experiment-order L2-normalized character gram counts."""
+def _gram_counts(text, ngrams, max_chars):
     if not isinstance(text, str):
         _format_error()
     # Keep insertion order identical to the experiment: n ascending, then offset ascending.
@@ -39,26 +40,77 @@ def grams(text, ngrams=(3, 4, 5), max_chars=2000):
     for n in ngrams:
         for i in range(len(padded) - n + 1):
             counts[padded[i:i + n]] += 1
-    norm = math.sqrt(sum(value * value for value in counts.values())) or 1.0
+    return counts
+
+
+def _norm(counts):
+    return math.sqrt(sum(value * value for value in counts.values())) or 1.0
+
+
+def grams(text, ngrams=(3, 4, 5), max_chars=2000):
+    """Return experiment-order L2-normalized character gram counts."""
+    counts = _gram_counts(text, ngrams, max_chars)
+    norm = _norm(counts)
     return {gram: value / norm for gram, value in counts.items()}
 
 
 class KnnIndex:
+    """Inverted gram index in packed arrays. One Python object for each of the millions of weights took about 900 MB."""
+
     def __init__(self, rows, stage, k=15, ngrams=(3, 4, 5), max_chars=2000):
         self.stage, self.k = stage, k
         self.ngrams, self.max_chars = tuple(ngrams), max_chars
         self.rows = rows
-        self.vectors = [grams(row['text'], self.ngrams, self.max_chars) for row in rows]
-        self.postings = {}
-        for row_id, vector in enumerate(self.vectors):
-            for gram, weight in vector.items():
-                self.postings.setdefault(gram, []).append((row_id, weight))
+        counted = (_gram_counts(row['text'], self.ngrams, self.max_chars) for row in rows)
+        self._codes, self._bits = self._alphabet(rows)
+        # A gram is one number: the codes of its characters side by side. More than 64 bits stay whole Python numbers.
+        packed = self._bits * max(self.ngrams, default=0) <= 64
+        new_keys = (lambda: array('Q')) if packed else list
+        keys, row_ids, counts, self._norms = new_keys(), array('I'), array('I'), array('d')
+        for row_id, vector in enumerate(counted):
+            self._norms.append(_norm(vector))
+            for gram, count in vector.items():
+                keys.append(self._key(gram))
+                row_ids.append(row_id)
+                counts.append(count)
+        # A stable sort keeps the rows of a gram in their order, which decides ties.
+        order = array('I', sorted(range(len(keys)), key=keys.__getitem__))
+        self._row_ids = array('I', (row_ids[i] for i in order))
+        self._counts = array('I', (counts[i] for i in order))
+        self._keys, self._starts = new_keys(), array('I')
+        for position, i in enumerate(order):
+            if not self._keys or self._keys[-1] != keys[i]:
+                self._keys.append(keys[i])
+                self._starts.append(position)
+        self._starts.append(len(order))
+
+    def _alphabet(self, rows):
+        characters = {' '}
+        for row in rows:
+            characters.update(row['text'].lower()[:self.max_chars])
+        return {character: code for code, character in enumerate(sorted(characters), 1)}, len(characters).bit_length()
+
+    def _key(self, gram):
+        key = 0
+        for character in gram:
+            code = self._codes.get(character)
+            if code is None:
+                return None
+            key = key << self._bits | code
+        return key
 
     def _similarities(self, text):
         scores = Counter()
         for gram, weight in grams(text, self.ngrams, self.max_chars).items():
-            for row_id, other_weight in self.postings.get(gram, ()):
-                scores[row_id] += weight * other_weight
+            key = self._key(gram)
+            if key is None:
+                continue
+            at = bisect_left(self._keys, key)
+            if at == len(self._keys) or self._keys[at] != key:
+                continue
+            for i in range(self._starts[at], self._starts[at + 1]):
+                row_id = self._row_ids[i]
+                scores[row_id] += weight * (self._counts[i] / self._norms[row_id])
         return scores
 
     def maxsim(self, text):
