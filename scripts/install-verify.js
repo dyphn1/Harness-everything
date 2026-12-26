@@ -11,9 +11,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { getWorkspaceRoot } = require('./lib/workspace');
+const { getWorkspaceRoot, displayPath } = require('./lib/workspace');
 const manifest = require('./lib/manifest');
 const skillTools = require('./lib/skills');
+const { hasHarnessMarker } = require('./lib/advisory-text');
 
 const sourceRoot = path.resolve(__dirname, '..');
 const packageVersion = require(path.join(sourceRoot, 'package.json')).version;
@@ -99,8 +100,19 @@ function verifyManifest(manifestPath, expectedSkillRoot) {
   return { checked: true, failures };
 }
 
+function configuredFiles(root) {
+  const has = (file, test) => { try { return test(fs.readFileSync(path.join(root, file), 'utf8')); } catch { return false; } };
+  return ['.claude/settings.json', 'AGENTS.md', '.cursorrules', '.github/copilot-instructions.md', '.continue/rules/harness.md', '.hermes.md']
+    .filter(file => has(file, file.endsWith('.json') ? text => text.includes(manifest.PACKAGE_NAME) : hasHarnessMarker));
+}
+
 function parseArgs() {
   const args = process.argv.slice(2);
+  const unknown = args.find((arg, i) => !['--global', '--root', '--manifest'].includes(arg) && !['--root', '--manifest'].includes(args[i - 1]));
+  if (unknown) {
+    console.error(`Verification failed: unknown option ${unknown}; see harness verify-install --help`);
+    process.exit(1);
+  }
   const value = (name) => {
     const i = args.indexOf(name);
     return i === -1 ? undefined : args[i + 1];
@@ -114,13 +126,17 @@ function parseArgs() {
 
 function main() {
   const options = parseArgs();
+  if (!options.root && !options.global && !options.manifestPath) {
+    console.error('Verification failed: this folder is not in a git repository. Run it in the project, or pass --global or --root <folder>.');
+    process.exit(1);
+  }
   const targets = options.manifestPath
     ? [{ manifestPath: options.manifestPath, skillRoot: path.dirname(options.manifestPath).replace(/harness-everything$/, 'skills') }]
     : options.global
-      ? [{ manifestPath: manifest.getManifestPath(path.join(userHome, '.agents')), skillRoot: path.join(userHome, '.agents', 'skills') }]
+      ? ['.claude', '.agents', '.continue', '.hermes'].map(home => ({ manifestPath: manifest.getManifestPath(path.join(userHome, home)), skillRoot: path.join(userHome, home, 'skills') }))
       : [
         ['.claude', '.claude/skills'], ['.cursor', '.cursor/skills'], ['.github', '.github/skills'],
-        ['.codex', '.codex/skills'], ['.continue', '.continue/skills'],
+        ['.codex', '.codex/skills'], ['.continue', '.continue/skills'], ['.hermes', '.hermes/skills'],
       ].map(([home, skillsPath]) => ({
         manifestPath: manifest.getManifestPath(path.join(options.root, home)),
         skillRoot: path.join(options.root, skillsPath),
@@ -131,11 +147,18 @@ function main() {
     const result = verifyManifest(target.manifestPath, target.skillRoot);
     if (!result.checked) continue;
     checked++;
-    console.log(`Checking ${path.relative(options.root, target.manifestPath) || target.manifestPath}...`);
+    console.log(`Checking ${displayPath(target.manifestPath, options.root || undefined)}...`);
     if (result.failures.length) {
       result.failures.forEach(failure => console.error(`  FAIL ${failure}`));
       failures += result.failures.length;
     } else console.log('  PASS version and skill tree match source.');
+  }
+  // An install with --no-skills has no manifest: its hooks and rules are what can be seen.
+  const configured = checked || options.manifestPath ? [] : configuredFiles(options.global ? userHome : options.root);
+  if (configured.length) {
+    console.log(`Hooks or rules: ${configured.join(', ')}. No skills are installed.`);
+    console.log('INSTALL VERIFICATION PASSED.');
+    return;
   }
   if (!checked) {
     console.error('No Harness installation manifest found. Install Harness before verifying it.');

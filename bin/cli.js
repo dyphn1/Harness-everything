@@ -21,6 +21,18 @@ if (command === '--version' || command === '-v' || command === 'version') {
   process.exit(0);
 }
 
+// Asking for help must never start the command. What follows `--` belongs to the wrapped command.
+const ownArgs = args.slice(1, args.includes('--') ? args.indexOf('--') : undefined);
+if (ownArgs.some(arg => arg === '--help' || arg === '-h')) {
+  const { knows, commandHelp } = require('../scripts/lib/cli-help');
+  if (!knows(command)) unknownCommand();
+  const text = commandHelp(command);
+  if (text) {
+    console.log(text);
+    process.exit(0);
+  }
+}
+
 switch (command) {
   case 'install':
   case 'add':
@@ -69,9 +81,12 @@ switch (command) {
     runScript('process-list.js', args.slice(1));
     break;
   default:
-    console.error(`[Error] Unknown command: "${command}"`);
-    showHelp();
-    process.exit(1);
+    unknownCommand();
+}
+
+function unknownCommand() {
+  console.error(`[Error] Unknown command: "${command}". "harness --help" lists the commands.`);
+  process.exit(1);
 }
 
 function showVersion() {
@@ -81,113 +96,7 @@ function showVersion() {
 }
 
 function showHelp() {
-  console.log(`
-Harness Everything - Behavior and Orchestration Runtime CLI
-
-Usage:
-  npx harness-everything <command> [options]
-  harness <command> [options]
-  npx.cmd harness-everything <command> [options]  # Windows PowerShell
-
-Examples:
-  npx harness-everything install
-  harness install
-  harness --version
-
-Dev/testing (GitHub source):
-  npx github:dyphn1/Harness-everything <command> [options]
-
-Windows PowerShell note:
-  Use npx.cmd so restrictive ExecutionPolicy cannot redirect this command to npx.ps1.
-  Harness does not require changing ExecutionPolicy.
-  
-Commands:
-  install            Install Harness Everything hooks & skills into the local repository
-                     Options:
-                       --claude      Install Claude Code hooks (.claude/settings.json)
-                       --cursor      Install Cursor project rules (.cursorrules)
-                       --copilot     Install Copilot Chat instructions (.github/copilot-instructions.md)
-                       --codex       Install Codex agents layout (AGENTS.md)
-                       --continue    Install Continue.dev rules (.continue/rules/harness.md)
-                       --hermes      Install Hermes Agent instructions (.hermes.md, local scope only)
-                       --all         Install all of the above platforms
-                       -g, --global  Install to home directory (~/.agents) instead of local repository
-                       -y, --yes     Bypass interactive menu and use auto-detection
-                       --symlink     Force linking every platform's skill dir to one canonical
-                                     copy (junction on Windows, symlink elsewhere) - errors
-                                     instead of falling back if a link can't be created
-                       --copy        Force an independent physical copy per platform (skip the
-                                     canonical store entirely) - use when links aren't supported
-                                     (default: try a link automatically, fall back to --copy
-                                     behavior silently on failure)
-  add/skills/skill   Add/install modular skills into the local workspace
-                     Usage:
-                       npx harness-everything add [skill-names...]
-                       Options:
-                         -g, --global      Install skills to home directory (~/.agents/skills)
-                         --symlink/--copy  See 'install' above
-                       (Runs interactively if no skill names are specified)
-  uninstall          Remove Harness Everything hooks, advisory files & skills
-                     Options:
-                       --local       Remove from local workspace
-                       -g, --global  Also remove from home directory (~/.agents, etc.)
-                       --skills      Remove installed skills
-                       -y, --yes     Bypass interactive menu (local + skills only,
-                                     unless --global is also passed)
-                     Passing ANY of the above flags (even with -y omitted) always runs
-                     non-interactively against exactly what you passed - e.g.
-                     'uninstall --local --global --skills' removes both scopes and all
-                     skills in one run, with no menu. Only a bare 'uninstall' with no
-                     flags goes interactive, and only when run in a real terminal; with
-                     no flags and no interactive terminal available, it exits with an
-                     error instead of silently doing nothing.
-  self-regression    Run syntax and routing checks before committing changes (alias: test)
-  next "<prompt>"    Print the Harness Kernel routing recommendation for a prompt:
-                     tier/rationale + mandatory invariants + normalized knowledge signals.
-                     Hookless platforms can call this explicitly at the start of software
-                     work; hosts with UserPromptSubmit hooks receive it automatically.
-  doctor             Check this machine for old names, missing hook files and
-                     version gaps. Reports only; names the command that fixes each.
-  verify-install     Compare installed Harness manifests and skill trees with
-                     this package source; stale versions or missing files fail.
-  codex-hooks        Explicit Codex user-hook compatibility fallback for hosts
-                     that fail to mount enabled plugin-bundled hooks.
-                     Usage: harness codex-hooks <install|status|uninstall>
-                     [--codex-home <path>] [--allow-unreleased-source]
-                     Install option: --remove-legacy-tier-router
-                     Does not trust hooks or modify Codex config.toml.
-  plugin-sync        Install or update the native Harness plugin on Claude Code
-                     and Codex. Existing installations always take the update
-                     path. Supports --host, --dry-run, and --json.
-  worktree <branch>  Create a linked worktree from the default branch and set it up: the package
-                     script worktree:setup, or the locked install. Options: --from, --path
-  push               Run the package script push:gate, push the current branch, and check
-                     that the remote has the same commit. Never forces.
-  pr-wait <number>   Wait for the checks of a pull request on its current commit. Starts jobs
-                     again that never got a runner, stops at a real failure or a conflict.
-                     Options: --repo owner/name, --minutes 90, --interval 60
-  ps <text>          Find processes by a text in their command line. Prints number, age and
-                     program name only, because command lines can hold keys.
-  verify             Run the pre-delivery verification gate (lint/test from the
-                     nearest package.json). Exits non-zero if checks fail. This is
-                     the explicit stand-in for a hard stop gate on platforms where
-                     no equivalent hook is active - call it before declaring a task complete.
-                       verify -- <command>  Run one command and record its result
-                       verify --item <id>   Run a card's accept command and record it
-  board              Work board for this repository, kept in ~/.harness, not in the repo
-                     Usage: harness board <init|add|show|view|next|confirm|done|count>
-                       init [--overview "<text>"] [--force]
-                       add <id> --json <file|->   show [--json]   view <id>   done <id>
-  sense              Print the environment and the lessons that apply here [--json]
-  exp                Review stored lessons
-                     Usage: harness exp <list|approve|reject|stale>
-
-  version            Show the CLI version
-
-Options:
-  --help, -h         Show this help text
-  --version, -v      Show the CLI version
-`);
+  console.log(require('../scripts/lib/cli-help').overview());
 }
 
 function runInstaller(installArgs) {

@@ -733,6 +733,8 @@ for (const wrapper of ['scripts/plugin-sync.sh', 'scripts/plugin-sync.ps1']) {
 
 const cli = fs.readFileSync(path.join(ROOT, 'bin', 'cli.js'), 'utf8');
 assert.match(cli, /case 'plugin-sync'/);
-assert.match(cli, /Existing installations always take the update/);
+const syncHelp = require('node:child_process').spawnSync(process.execPath, [path.join(ROOT, 'bin', 'cli.js'), 'plugin-sync', '--help'], { encoding: 'utf8' });
+assert.equal(syncHelp.status, 0);
+assert.match(syncHelp.stdout, /Existing installations take the explicit update/);
 
 console.log('Native plugin sync verified: absent plugins install, installed plugins update, and unknown state fails closed.');

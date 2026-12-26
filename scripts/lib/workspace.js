@@ -274,7 +274,15 @@ function isHarnessRepo(workspaceRoot) {
   }
 }
 
+// A path as a person reads it: from the project, or from the home folder.
+function displayPath(target, root = process.cwd()) {
+  const inside = base => { const rel = path.relative(base, target); return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.replace(/\\/g, '/') : null; };
+  const project = inside(root), home = inside(os.homedir());
+  return project || (home ? `~/${home}` : target);
+}
+
 module.exports = {
+  displayPath,
   getWorkspaceRoot,
   resolveWorkspaceIdentity,
   bindWorkspaceSession,

@@ -325,7 +325,7 @@ function cmdBoard() {
   if (sub === 'show') {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     if (argv.includes('--json')) {
@@ -345,7 +345,7 @@ function cmdBoard() {
     if (!id || id.startsWith('-')) dieUsage();
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     const out = board.view(boardDir, id, { cwd });
@@ -362,7 +362,7 @@ function cmdBoard() {
     if (!id || id.startsWith('-')) dieUsage();
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     const card = board.loadCard(boardDir, id);
@@ -378,7 +378,7 @@ function cmdBoard() {
   if (sub === 'confirm' || sub === 'count' || sub === 'next') {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     if (sub === 'next') {
@@ -416,7 +416,7 @@ function cmdVerify() {
   if (itemId) {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found\n');
+      process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
     const card = board.loadCard(boardDir, itemId);

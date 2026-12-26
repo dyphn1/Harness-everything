@@ -4,6 +4,7 @@ const Module = require('module');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const manifest = require('./manifest');
+const { displayPath } = require('./workspace');
 const { isPackagingNoise } = require('./packaging-noise');
 
 const FAMILIES = Object.freeze([
@@ -496,6 +497,7 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
     }
 
     const targetIsCanonical = useCanonical && path.resolve(target.path) === path.resolve(canonicalDir);
+    let linked = 0;
     for (const skillName of chosenSkills) {
       const dest = path.join(target.path, skillName);
       let result;
@@ -509,9 +511,10 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
         result = linkOrCopySkill({ dest, canonicalSkillDir: canonicalSkillDirs[skillName], harnessSourceDir, skillName, linkMode });
       }
       manifest.recordSkillInstall(target.manifestPath, packageVersion, skillName, dest, result);
-      const suffix = result.kind === 'copy' ? '' : ` (${result.kind} -> ${path.relative(path.dirname(dest), result.canonicalPath)})`;
-      console.log(`  ✅ Installed skill: ${target.label}${skillName}/${suffix}`);
+      if (result.kind !== 'copy') linked++;
     }
+    const where = linked ? ` (${linked === chosenSkills.length ? 'links' : `${linked} links`} to ${displayPath(canonicalDir, workspaceRoot)}/)` : '';
+    console.log(`  ✅ ${chosenSkills.length} ${chosenSkills.length === 1 ? 'skill' : 'skills'}: ${target.label}${where}`);
   }
 }
 
@@ -527,6 +530,7 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
   if (!fs.existsSync(sourceDir) || !target || !target.path || !target.manifestPath) return;
 
   fs.mkdirSync(target.path, { recursive: true });
+  let added = 0;
   const trackedPaths = new Set((manifest.readManifest(target.manifestPath).agents || []).map(agent => agent.filePath));
   for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
@@ -536,21 +540,23 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
       const source = fs.readFileSync(sourcePath, 'utf8');
       const existing = fs.readFileSync(destPath, 'utf8');
       if (source !== existing) {
-        console.warn(`  ⚠️ Preserved existing agent without overwrite: ${destPath}`);
+        console.warn(`  ⚠️ Preserved existing agent without overwrite: ${displayPath(destPath)}`);
         continue;
       }
       if (!trackedPaths.has(destPath)) {
-        console.warn(`  ⚠️ Preserved pre-existing identical agent without claiming ownership: ${destPath}`);
+        console.warn(`  ⚠️ Preserved pre-existing identical agent without claiming ownership: ${displayPath(destPath)}`);
         continue;
       }
     } else {
       fs.copyFileSync(sourcePath, destPath);
-      console.log(`  ✅ Installed agent: ${target.label}${entry.name}`);
+      added++;
     }
     const agentInfo = parseFrontmatter(sourcePath);
     const agentName = (agentInfo && agentInfo.name) || entry.name.replace(/\.md$/i, '');
     manifest.recordAgentInstall(target.manifestPath, packageVersion, agentName, destPath);
   }
+
+  if (added) console.log(`  ✅ ${added} agents: ${target.label}`);
 
   // Only agents this installer recorded are touched. The old file may hold user edits, so it is
   // set aside under a name no host loads instead of being deleted.
@@ -560,7 +566,7 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
     if (!next || path.dirname(filePath) !== path.resolve(target.path) || !fs.existsSync(path.join(sourceDir, `${next}.md`))) continue;
     if (fs.existsSync(filePath)) {
       fs.renameSync(filePath, `${filePath}.replaced`);
-      console.log(`  ✅ Replaced agent ${path.basename(filePath)} with ${next}.md (old copy: ${filePath}.replaced)`);
+      console.log(`  ✅ Replaced agent ${path.basename(filePath)} with ${next}.md (old copy: ${displayPath(filePath)}.replaced)`);
     }
     manifest.removeAgentFromManifest(target.manifestPath, filePath);
   }
