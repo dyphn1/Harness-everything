@@ -7,6 +7,7 @@ const path = require('path');
 const core = require('./prompt-route-core');
 const { resolveSkillRoot } = require('./lib/skill-root');
 const { isTeamWorkflow } = require('./lib/stored-names');
+const { memoryRequest } = require('./lib/memory-request');
 
 function coreArtifact() {
   const location = resolveSkillRoot(__filename);
@@ -27,18 +28,23 @@ function loadRuntime() {
   throw new Error(`workflow runtime unavailable from Core artifact root ${root}`);
 }
 
-// What the user said, as salted hashes of each message, sentence and part of a sentence. An agent that
-// wants to write a lasting lesson quotes the request, and the writer looks the quotation up here (#771).
+// What the user said: for each message the salted hashes of the whole, its sentences and their parts. Who
+// writes a lasting lesson quotes the request, and persist-memory.js looks the quotation up here (#771).
 function rememberWords(context, prompt) {
   const file = path.join(context.sessionDir, 'memory-requests.json');
   let store = null;
   try { store = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* the first message */ }
-  if (store?.schemaVersion !== 1) store = { schemaVersion: 1, salt: crypto.randomBytes(16).toString('hex'), entries: [] };
+  if (store?.schemaVersion !== 1) store = { schemaVersion: 1, salt: crypto.randomBytes(16).toString('hex'), messages: [] };
   const at = new Date().toISOString();
   const text = String(prompt || '');
-  const parts = [text, ...text.split(/[.;!?\n。；！？]+/), ...text.split(/[.,;:!?\n，。；：！？、]+/)].map(normalWords).filter(Boolean).slice(0, 400);
-  const hashes = [...new Set(parts)].map(words => crypto.createHash('sha256').update(store.salt + words).digest('hex'));
-  store.entries = [...store.entries.filter(entry => !hashes.includes(entry.hash)), ...hashes.map(hash => ({ hash, at }))].slice(-2000);
+  const parts = new Set([text, ...text.split(/[.;!?\n。；！？]+/), ...text.split(/[.,;:!?\n，。；：！？、]+/)].map(normalWords).filter(Boolean));
+  const hashes = [...parts].map(words => crypto.createHash('sha256').update(store.salt + words).digest('hex').slice(0, 32));
+  // "Do not save it" takes back every request before it. The user can ask again.
+  const refused = memoryRequest(text) === 'refuse';
+  if (refused) for (const message of store.messages) message.usedAt ??= at;
+  store.messages.push({ at, hashes, usedAt: refused ? at : null });
+  let total = store.messages.reduce((sum, message) => sum + message.hashes.length, 0);
+  while (total > 20000 && store.messages.length > 1) total -= store.messages.shift().hashes.length;
   const temporary = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temporary, JSON.stringify(store));
   fs.renameSync(temporary, file);
@@ -149,9 +155,7 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   }
   if (replaced) fs.rmSync(require(path.join(hooksRoot, 'lib/workflow-obligations')).obligationPath(context.sessionDir), { force: true });
   const selected = plan.strategySelection === 'selected' && Boolean(plan.strategy);
-  // Permission that was given and not used yet goes along to the next stage.
   const undecided = context.workflow?.state === 'deferred';
-  const permission = (replaced || undecided) && context.workflow.memoryAuthorization && !context.workflow.memoryAuthorization.usedAt ? context.workflow : null;
   const repeated = !selected && undecided && (context.workflow.stage || null) === (stage?.id || null);
   const now = Date.now();
   context.workflow = {
@@ -186,10 +190,6 @@ function persistWorkflow(contract, payload, prompt, stage = null) {
   if (selected && ['tier2', 'tier3'].includes(plan.tier)) {
     const { initializePlanningContract } = require(path.join(hooksRoot, 'lib/workflow-obligations'));
     initializePlanningContract(context, plan);
-  }
-  if (permission) {
-    plan.memory = permission.workflowPlan.memory;
-    context.workflow.memoryAuthorization = { ...permission.memoryAuthorization, workflowId: context.workflow.workflowId };
   }
   runtime.saveWorkflow(context);
   return { ...context, hooksRoot, retained: false, repeated };
@@ -342,7 +342,7 @@ function run(raw) {
     const controller = path.join(persisted.hooksRoot, 'workflow-control.js');
     console.log('   - Workflow id: ' + persisted.workflow.workflowId);
     console.log('   - Memory write disposition: ' + (persisted.workflow.workflowPlan.memory?.write || 'none'));
-    if (plan.memory?.write && plan.memory.write !== 'none') console.log('   - A lasting lesson needs the words of the user: persist-memory.js authorize --request "<their exact words>" (skill experience-review).');
+    if (plan.memory?.write && plan.memory.write !== 'none') console.log('   - A lasting lesson needs the words of the user: persist-memory.js "<rule>" --authorization "<their exact words>" (skill experience-review).');
     console.log('   - Stage specification: ' + path.join(persisted.sessionDir, 'workflow-stages.json'));
     if (plan.strategySelection === 'selected' && ['tier2', 'tier3'].includes(plan.tier)) {
       console.log('   - Planning contract: ' + path.join(persisted.sessionDir, 'workflow-obligations.json'));

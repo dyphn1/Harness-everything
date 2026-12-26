@@ -1170,6 +1170,12 @@ try {
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   });
 
+  check('a report that rests before its status line is not cut off', () => {
+    const tc = makeCase('codex slow report');
+    jsonResponse(cli([...argsFor(tc), '--json'], tc, { execution: 'slow-report', testTimeoutMs: 12000, extraEnv: { DISPATCH_TEST_REPORT_REST_MS: '200' } }), 0, 'DONE');
+    assert.equal(fs.readFileSync(tc.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
+  });
+
   check('497 Codex raw output with a blank line before the host label is accepted', () => {
     const testCase = makeCase('Codex host label after blank');
     jsonResponse(cli([...argsFor(testCase), '--json'], testCase, { execution: 'raw-label-blank' }), 0, 'DONE');

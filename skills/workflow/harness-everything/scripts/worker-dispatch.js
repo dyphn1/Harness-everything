@@ -475,16 +475,18 @@ function childTimeout(timeout) {
     : timeout;
 }
 
-// Codex sometimes writes its last message and then never exits. A report that is there and does not
-// change any more is the end of the work.
+// Codex sometimes writes its last message and then never exits. A report that ends with its status line
+// and does not change any more is the end of the work.
 function whenReportRests(reportFile, onRest) {
   if (!reportFile) return () => {};
   const testRest = Number(process.env.DISPATCH_TEST_REPORT_REST_MS);
   const rest = process.env.NODE_ENV === 'test' && testRest > 0 ? testRest : 60000;
   const timer = setInterval(() => {
-    let file;
-    try { file = fs.statSync(reportFile); } catch { return; }
-    if (file.size > 0 && Date.now() - file.mtimeMs >= rest) onRest();
+    try {
+      if (Date.now() - fs.statSync(reportFile).mtimeMs < rest) return;
+      const text = fs.readFileSync(reportFile, 'utf8').replace(/^<!-- harness-label \{.*\} -->$/gm, '').trimEnd();
+      if (/(?:^|\n)\*{0,2}STATUS: (?:DONE|BLOCKED: [^\r\n]*[^\s*])\*{0,2}$/.test(text)) onRest();
+    } catch { /* not there yet */ }
   }, Math.min(rest, 5000));
   timer.unref();
   return () => clearInterval(timer);

@@ -53,7 +53,7 @@ function look({ pr, repo, except = [] }, run = gh) {
   const slug = repo || new URL(view.url).pathname.split('/').slice(1, 3).join('/');
   const head = view.headRefOid;
   const checks = newest((view.statusCheckRollup || []).map(normal)).filter(c => !except.includes(c.name));
-  if (!checks.length) return { state: 'waiting', head, detail: 'no checks yet' };
+  if (!checks.length && !view.statusCheckRollup?.length) return { state: 'waiting', head, detail: 'no checks yet' };
   const pending = checks.filter(c => c.result === 'PENDING');
   let bad = checks.filter(c => c.result !== 'PENDING' && !PASSED.has(c.result));
   const lost = bad.filter(c => {

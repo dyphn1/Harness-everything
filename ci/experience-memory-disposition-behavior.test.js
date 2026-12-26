@@ -27,14 +27,14 @@ function check(ok, label, detail = '') {
 function run(args, cwd = workspace) {
   return spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env });
 }
-function route(session, prompt = 'Persist this lesson as memory after resolving the checkout regression.') {
+function route(session, prompt = `Persist this lesson as memory after resolving the checkout regression, for ${session}.`) {
   const result = spawnSync(process.execPath, [kernel], {
     cwd: workspace, input: JSON.stringify({ session_id: session, cwd: workspace, prompt }),
     encoding: 'utf8', env,
   });
-  const match = run([writer, 'authorize', '--request', prompt]).stdout.match(/Memory capability \(single-use\): ([A-Za-z0-9_-]+)/);
-  return { result, capability: match && match[1] };
+  return { result, capability: prompt }; // the words of the user are the authorization
 }
+function lastRequest(file) { return JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'memory-requests.json'), 'utf8')).messages.at(-1); }
 function workflowFile(session) { return path.join(workspaceState, 'state/sessions', session, 'workflow-run.json'); }
 function persist(text, session, source = session, scopeTask = 'checkout regression') {
   const { capability, result } = route(session);
@@ -80,7 +80,7 @@ try {
   const unknown = disposition(first.record, 'disposition-authorized', 'stale', capability, ['--id', 'mem-00000000000000000000']);
   check(unknown.status === 4 && unknown.stderr.includes('record-not-found') &&
     fs.readFileSync(first.indexFile, 'utf8') === bytesBeforeRefusal &&
-    !JSON.parse(fs.readFileSync(workflowFile('disposition-authorized'), 'utf8')).memoryAuthorization.usedAt,
+    !lastRequest(workflowFile('disposition-authorized')).usedAt,
     'unknown record fails closed, leaves bytes unchanged and keeps capability unused');
   const mismatchedHash = disposition(first.record, 'disposition-authorized', 'stale', capability, ['--expect-hash', '0'.repeat(64)]);
   check(mismatchedHash.status === 4 && mismatchedHash.stderr.includes('precondition-failed') &&
@@ -100,7 +100,7 @@ try {
     ['--source', 'manual-unspecified']);
   check(explicitDefaultSource.status === 4 && explicitDefaultSource.stderr.includes('precondition-failed') &&
     !explicitDefaultSource.stdout.includes('[Success]') && fs.readFileSync(sentinel.indexFile, 'utf8') === sentinelBytesBefore &&
-    !JSON.parse(fs.readFileSync(workflowFile('disposition-explicit-sentinel'), 'utf8')).memoryAuthorization.usedAt,
+    !lastRequest(workflowFile('disposition-explicit-sentinel')).usedAt,
     'explicit manual-unspecified source is an asserted provenance value, not an omitted source');
   bytesBeforeRefusal = fs.readFileSync(first.indexFile, 'utf8');
   fs.writeFileSync(`${first.indexFile}.lock`, 'held by test\n');
@@ -112,7 +112,7 @@ try {
   const applied = disposition(first.record, 'disposition-authorized', 'stale', capability);
   check(applied.status === 0 && applied.stdout.includes('[Success] Memory disposition applied'),
     'authorized active→stale disposition reports success only after publication', applied.stderr || applied.stdout);
-  check(JSON.parse(fs.readFileSync(workflowFile('disposition-authorized'), 'utf8')).memoryAuthorization.resultDisposition === 'disposition-stale',
+  check(lastRequest(workflowFile('disposition-authorized')).result === 'disposition-stale',
     'authorization records the applied outcome only after the index commit');
   const index = JSON.parse(fs.readFileSync(first.indexFile, 'utf8'));
   const retired = index.records.find(record => record.id === first.record.id);
@@ -136,9 +136,8 @@ try {
   const forged = disposition(second.record, 'forged', 'superseded', 'forged-capability');
   check(forged.status === 3 && fs.readFileSync(first.indexFile, 'utf8') === bytesAtForged && !forged.stdout.includes('[Success]'),
     'forged capability refuses without changing index or reporting success');
-  const unsaid = run([writer, 'authorize', '--request', 'The user never said this.']);
-  const noneRefusal = disposition(second.record, 'disposition-memory-none', 'stale', 'none');
-  check(unsaid.status === 3 && !unsaid.stdout && noneRefusal.status === 3 && fs.readFileSync(first.indexFile, 'utf8') === bytesAtForged,
+  const noneRefusal = disposition(second.record, 'disposition-memory-none', 'stale', 'The user never said this.');
+  check(noneRefusal.status === 3 && fs.readFileSync(first.indexFile, 'utf8') === bytesAtForged,
     'words that the user did not say give no capability and cannot change durable status');
   const { capability: invalidTargetCap } = route('disposition-active-refused');
   const activeRequest = disposition(retired, 'disposition-active-refused', 'active', invalidTargetCap);
@@ -185,7 +184,7 @@ try {
   const ambiguous = disposition(newIncarnation, 'disposition-ambiguous-id', 'stale', ambiguousCapability);
   check(retireOldResult.status === 0 && oldIncarnation.id === newIncarnation.id && ambiguous.status === 4 &&
     ambiguous.stderr.includes('record-ambiguous') && fs.readFileSync(first.indexFile, 'utf8') === duplicateBytes &&
-    !JSON.parse(fs.readFileSync(workflowFile('disposition-ambiguous-id'), 'utf8')).memoryAuthorization.usedAt,
+    !lastRequest(workflowFile('disposition-ambiguous-id')).usedAt,
     'real re-persist path can create duplicate IDs after supersession; disposition refuses both without consuming authority');
 
   const proposal = route('disposition-propose', 'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.');
@@ -204,16 +203,16 @@ try {
   const { capability: crashCapability } = route('disposition-crash-window');
   const crashWorkflow = workflowFile('disposition-crash-window');
   const crashPreload = path.join(temp, 'crash-after-consumption.js');
-  fs.writeFileSync(crashPreload, `const fs = require('fs'); const rename = fs.renameSync; fs.renameSync = function(from,to) { const result=rename.call(this,from,to); if (String(to).endsWith('workflow-run.json')) { const data=JSON.parse(fs.readFileSync(to,'utf8')); if (data.memoryAuthorization?.usedAt && data.memoryAuthorization.resultDisposition === 'publishing') process.exit(99); } return result; };`);
+  fs.writeFileSync(crashPreload, `const fs = require('fs'); const rename = fs.renameSync; fs.renameSync = function(from,to) { const result=rename.call(this,from,to); if (String(to).endsWith('memory-requests.json') && fs.readFileSync(to,'utf8').includes('"publishing"')) process.exit(99); return result; };`);
   const crashBefore = fs.readFileSync(failureIndexFile, 'utf8');
   const crash = spawnSync(process.execPath, ['--require', crashPreload, writer, '--disposition', 'stale', '--authorization', crashCapability,
     '--id', failureRecord.id, '--expect-hash', failureRecord.contentSha256, '--expect-status', 'active', '--reason-code', 'crash-control',
     '--reason', 'Crash injection after authorization consumption.', '--evidence-ref', 'evidence/crash-window.json', '--source', failureRecord.source],
   { cwd: workspace, encoding: 'utf8', env });
-  const crashAuth = JSON.parse(fs.readFileSync(crashWorkflow, 'utf8')).memoryAuthorization;
+  const crashAuth = lastRequest(crashWorkflow);
   fs.rmSync(`${failureIndexFile}.lock`, { force: true });
   check(crash.status === 99 && fs.readFileSync(failureIndexFile, 'utf8') === crashBefore &&
-    crashAuth.usedAt && crashAuth.resultDisposition === 'publishing' && !crash.stdout.includes('[Success]'),
+    crashAuth.usedAt && crashAuth.result === 'publishing' && !crash.stdout.includes('[Success]'),
     'crash after consumption but before index rename leaves an explicit pending result, not an applied disposition');
 
   const { capability: failureCapability } = route('disposition-publish-failure');
@@ -225,9 +224,9 @@ try {
     '--id', failureRecord.id, '--expect-hash', failureRecord.contentSha256, '--expect-status', 'active', '--reason-code', 'test-failure',
     '--reason', 'Injected publication failure.', '--evidence-ref', 'evidence/failure.json', '--source', failureRecord.source],
   { cwd: workspace, encoding: 'utf8', env });
-  const failedAuth = JSON.parse(fs.readFileSync(failureWorkflow, 'utf8')).memoryAuthorization;
+  const failedAuth = lastRequest(failureWorkflow);
   check(publishFailure.status !== 0 && publishFailure.stderr.includes('write-failed') && !publishFailure.stdout.includes('[Success]') &&
-    fs.readFileSync(failureIndexFile, 'utf8') === failureBefore && failedAuth.usedAt && failedAuth.resultDisposition === 'failed',
+    fs.readFileSync(failureIndexFile, 'utf8') === failureBefore && failedAuth.usedAt && failedAuth.result === 'failed',
     'post-consumption publication failure fails closed with fresh authorization required and no applied report');
 
   const appendFailureRule = 'Check append-rollback.test.js after validating recovery from an interrupted index commit';
@@ -238,11 +237,11 @@ try {
   const appendFailure = spawnSync(process.execPath, ['--require', failurePreload, writer, appendFailureRule, '--source', 'append-failure',
     '--authorization', appendFailureCapability, '--scope-task', 'checkout recovery', '--scope-role', 'coordinator'],
   { cwd: workspace, encoding: 'utf8', env });
-  const appendFailureAuth = JSON.parse(fs.readFileSync(appendFailureWorkflow, 'utf8')).memoryAuthorization;
+  const appendFailureAuth = lastRequest(appendFailureWorkflow);
   check(appendFailure.status !== 0 && !appendFailure.stdout.includes('[Success]') &&
     fs.readFileSync(failureIndexFile, 'utf8') === appendBeforeFailureIndex &&
     fs.readFileSync(path.join(workspace, 'memories/repo/RULES.md'), 'utf8') === rulesBeforeAppendFailure &&
-    appendFailureAuth.resultDisposition === 'failed',
+    appendFailureAuth.result === 'failed',
     'append index failure rolls RULES.md back, marks consumed authorization failed and reports no success');
 
   const rollbackRule = 'Always verify rollback-fixture-two.test.js after tracing database transaction boundaries and retry recovery';
@@ -255,12 +254,12 @@ try {
   const rollbackFailure = spawnSync(process.execPath, ['--require', rollbackPreload, writer, rollbackRule, '--source', 'rollback-failure',
     '--authorization', rollbackCapability, '--scope-task', 'checkout regression', '--scope-role', 'coordinator'],
   { cwd: workspace, encoding: 'utf8', env });
-  const rollbackAuth = JSON.parse(fs.readFileSync(rollbackWorkflow, 'utf8')).memoryAuthorization;
+  const rollbackAuth = lastRequest(rollbackWorkflow);
   check(rollbackFailure.status !== 0 && rollbackFailure.stderr.includes('rollback failed') && !rollbackFailure.stdout.includes('[Success]') &&
     fs.readFileSync(failureIndexFile, 'utf8') === rollbackBeforeIndex && fs.readFileSync(path.join(workspace, 'memories/repo/RULES.md'), 'utf8') !== rollbackBeforeRules &&
-    rollbackAuth.resultDisposition === 'failed',
+    rollbackAuth.result === 'failed',
     'append reports index publication plus failed RULES rollback, consumes before publish and never claims success',
-    `exit=${rollbackFailure.status}; stdout=${rollbackFailure.stdout}; stderr=${rollbackFailure.stderr}; used=${rollbackAuth.usedAt}; result=${rollbackAuth.resultDisposition}`);
+    `exit=${rollbackFailure.status}; stdout=${rollbackFailure.stdout}; stderr=${rollbackFailure.stderr}; used=${rollbackAuth.usedAt}; result=${rollbackAuth.result}`);
 
   const raceA = route('disposition-append-race-a');
   const raceB = route('disposition-append-race-b');

@@ -40,7 +40,7 @@ function setup(t) {
     },
     add: (id, title) => fs.writeFileSync(path.join(board, 'items', `${id}.json`), JSON.stringify({ id, title, owner: 'test', worktree: '.', write_set: ['src/'], check: 'x' })),
     close: (id) => { fs.mkdirSync(path.join(board, 'witness'), { recursive: true }); return spawnSync(process.execPath, [path.join(ROOT, 'v2/bin/harness.js'), 'board', 'confirm', id, '--what', 'done', '--evidence', 'done', '--by', 'test'], { cwd: repo, env, encoding: 'utf8' }); },
-    quote: (words) => spawnSync(process.execPath, [WRITER, 'authorize', '--request', words], { cwd: repo, env, encoding: 'utf8' }),
+    save: (words, rule = 'Always verify Checkout.test.js before the merge of a discount change') => spawnSync(process.execPath, [WRITER, rule, '--authorization', words], { cwd: repo, env, encoding: 'utf8' }),
     control: (...args) => spawnSync(process.execPath, [CONTROL, ...args, '--session-id', 'stage'], { cwd: repo, env, encoding: 'utf8' }),
   };
 }
@@ -121,34 +121,48 @@ test('an action that needs approval stays visible, in the same stage and in the 
   assert.match(other.send('ok').out, /ACTION GATE REQUIRED/);
 });
 
-test('only words of the user give permission to write memory, once', (t) => {
+const RULES = ['Always verify Checkout.test.js before the merge of a discount change', 'Never deploy on Friday without a rollback script in deploy.sh', 'Check the Error log of worker.js after a restart'];
+const saved = (r) => { assert.equal(r.status, 0, r.stdout + r.stderr); return /\[Success\]/.test(r.stdout); };
+
+test('only words of the user permit a lasting lesson, and one message gives one', (t) => {
   const s = setup(t);
   s.card('lesson', 'Persist this lesson as memory');
   s.send('修好登入，然後記住這個教訓。 Thanks!');
-  for (const words of ['Persist this lesson as memory', 'remember everything', '', 'x'.repeat(501)]) assert.notEqual(s.quote(words).status, 0, words.slice(0, 40));
-  const granted = s.quote('「然後記住這個教訓」');
-  assert.equal(granted.status, 0, granted.stderr);
-  assert.match(granted.stdout, /Memory capability \(single-use\): \S+/);
-  assert.match(s.quote('然後記住這個教訓').stderr, /used already/);
+  for (const words of ['Persist this lesson as memory', 'remember everything', '', 'x'.repeat(501)]) assert.equal(s.save(words).status, 3, words.slice(0, 40));
+  assert.ok(saved(s.save('「然後記住這個教訓」', RULES[0])));
+  for (const words of ['然後記住這個教訓', '修好登入，然後記住這個教訓。 Thanks!', 'Thanks']) assert.match(s.save(words, RULES[1]).stderr, /used already/, words);
   s.send('然後記住這個教訓');
-  assert.equal(s.quote('然後記住這個教訓').status, 0, 'said again, so it counts again');
+  assert.ok(saved(s.save('然後記住這個教訓', RULES[1])), 'said again, so it counts again');
 });
 
-test('permission stays valid over messages that no workflow fits', (t) => {
+test('a request waits as long as needed, beside others and over other work, until it is taken back', (t) => {
   const s = setup(t);
-  s.card('words', 'Talk about names');
-  assert.equal(s.send('ok').state, 'deferred');
-  assert.equal(s.quote('ok').status, 0);
-  const next = s.send('go on');
-  assert.equal(next.memoryAuthorization.workflowId, next.workflowId);
-  assert.equal(next.workflowPlan.memory.write, 'persist-via-experience-review');
+  s.send('Please save this rule for later.');
+  s.send('Please remember this lesson too.');
+  s.card('design', BIG);
+  s.send('go on');
+  assert.ok(saved(s.save('Please remember this lesson too', RULES[0])));
+  assert.ok(saved(s.save('Please save this rule for later', RULES[1])));
+  s.send('Please save this lesson as well.');
+  s.send('Actually, do not save it.');
+  for (const words of ['Please save this lesson as well', 'Actually, do not save it']) assert.match(s.save(words, RULES[2]).stderr, /taken back/);
 });
 
-test('the words of the user are not stored in clear', (t) => {
+test('a plan that may only propose gives a proposal, also for an older request', (t) => {
   const s = setup(t);
-  const { file } = s.send('the launch code is zebra seven');
-  const stored = fs.readFileSync(path.join(path.dirname(file), 'memory-requests.json'), 'utf8');
-  assert.doesNotMatch(stored, /zebra|launch/);
+  s.send('Please save this lesson for later.');
+  s.card('audit', 'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.');
+  assert.equal(s.send('start').workflowPlan.memory.write, 'propose');
+  const r = s.save('Please save this lesson for later');
+  assert.ok(!saved(r));
+  assert.match(r.stdout, /\[Candidate\]/);
+});
+
+test('a request at the end of a long message is found, and no words are stored in clear', (t) => {
+  const s = setup(t);
+  const { file } = s.send(`${Array.from({ length: 3000 }, (_, i) => `Case ${i} zebra.`).join(' ')} Please save this lesson for future sessions.`);
+  assert.doesNotMatch(fs.readFileSync(path.join(path.dirname(file), 'memory-requests.json'), 'utf8') + fs.readFileSync(file, 'utf8'), /zebra|lesson for future/);
+  assert.ok(saved(s.save('Please save this lesson for future sessions')));
 });
 
 test('a second open card is no new stage, and a closed card is no stage', (t) => {
@@ -207,19 +221,6 @@ test('a started workflow accepts a request to remember', (t) => {
   ]), '--strategy', first.strategy, '--evidence', 'fits').status, 0);
   assert.equal(started.control('start').status, 0);
   assert.equal(started.send('Remember this lesson').workflowId, first.workflowId);
-  assert.equal(started.quote('Remember this lesson').status, 0);
-  assert.equal(started.send('ok').workflowPlan.memory.write, 'persist-via-experience-review');
+  assert.ok(saved(started.save('Remember this lesson')));
 });
 
-test('permission to write memory that was not used goes along to the next stage', (t) => {
-  const s = setup(t);
-  s.card('fix', SMALL);
-  const { file } = s.send('Persist this lesson as memory after the fix');
-  assert.equal(s.quote('Persist this lesson as memory after the fix').status, 0);
-  const token = JSON.parse(fs.readFileSync(file, 'utf8')).memoryAuthorization;
-  s.card('design', BIG);
-  const next = s.send('go on');
-  assert.equal(next.stage, 'design');
-  assert.equal(next.memoryAuthorization.capabilityHash, token.capabilityHash);
-  assert.equal(next.memoryAuthorization.workflowId, next.workflowId);
-});

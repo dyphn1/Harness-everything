@@ -487,21 +487,39 @@ function classify(payload, rules, sessionDir) {
   return waitsForItself(exact, text) ? SELF_WAIT : null;
 }
 
-// Owner, 2026-12-27: not dangerous, but it never does what it says, and a reminder came too late three
-// times. `pgrep -f` reads whole command lines, so a waiting shell that holds the pattern is a match.
+// Owner, 2026-12-27: not dangerous, but the wait can last for ever, and a reminder came too late three
+// times. `pgrep -f` reads whole command lines, and the shell that waits holds the pattern in its own. On
+// Linux one wait finds itself; macOS leaves out the own shell, but two waits for the same thing find each other.
 const SELF_WAIT = { id: 'wait-finds-itself', broken: true, scope: 'always',
-  reason: 'This loop waits with pgrep -f for a text that its own command line holds, so it can find itself and never end. Use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.' };
+  reason: 'This loop waits with pgrep -f for a text that its own command line holds, so it finds itself (Linux) or a second wait of the same kind (macOS) and may never end. Use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.' };
+
+const PGREP_F = /\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s+(?:--\s+)?(?:"([^"$`]+)"|'([^']+)'|([^\s"'$`;|&<>()]+))/g;
+
+// The loops of a script as text, inner ones included. Quoted text is masked, so a `done` in it ends nothing.
+function shellLoops(script) {
+  const masked = script.replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'/g, quoted => 'x'.repeat(quoted.length));
+  const open = [];
+  const loops = [];
+  for (const word of masked.matchAll(/(?<=^|[;\n&|({!]|\b(?:then|do|else)\s)[^\S\n]*(while|until|for)\b|(?<=[;\n&})])[^\S\n]*(done)\b/g)) {
+    if (word[1]) open.push({ kind: word[1], start: word.index });
+    else if (open.length) {
+      const { kind, start } = open.pop();
+      const end = word.index + word[0].length;
+      const head = masked.slice(start, end).search(/[;\n]\s*do\b/);
+      loops.push({ text: script.slice(start, end), head: kind === 'for' || head < 0 ? '' : script.slice(start, start + head), leaves: /\bbreak\b/.test(masked.slice(start, end)) });
+    }
+  }
+  const inner = [...script.matchAll(/(?:\s-\w*c|\beval)\s+(?:"((?:[^"\\]|\\[\s\S])*)"|'([^']*)')/g)];
+  return [...loops, ...inner.flatMap(match => shellLoops(match[1] ?? match[2]))];
+}
 
 function waitsForItself(exact, text) {
-  if (!exact.includes('pgrep')) return false;
-  // The prepared text drops quoted examples and here-documents, but also the words `while` and `do`.
-  // So it says whether such a loop really runs, and the exact text says whether pgrep stands inside it.
-  if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f(?:(?!\bdone\b)[\s\S])*\bdone\b/.test(text)) return false;
-  const loops = exact.match(/\b(?:while|until|for)\b(?:(?!\bdone\b)[\s\S])*\bdone\b/g) || [];
-  if (!loops.some(loop => /\bpgrep\s+(?:-\w+\s+)*-\w*f/.test(loop) && /\bsleep\b/.test(loop))) return false;
-  return [...exact.matchAll(/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s+(?:--\s+)?(?:"([^"$`]+)"|'([^']+)'|([^\s"'$`;|&<>()]+))/g)].some(match => {
+  // The prepared text has no quoted examples and no here-documents: no pgrep in it means that none runs.
+  if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f/.test(text)) return false;
+  // A loop waits when pgrep decides about its end: in the head of while and until, or with a break.
+  return shellLoops(exact).some(loop => [...(loop.leaves ? loop.text : loop.head).matchAll(PGREP_F)].some(match => {
     try { return new RegExp(match[1] ?? match[2] ?? match[3]).test(exact); } catch { return false; }
-  });
+  }));
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };

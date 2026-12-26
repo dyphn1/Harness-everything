@@ -266,11 +266,7 @@ check(gitInit.status === 0, 'memory screening fixture initializes a git workspac
 
 function memoryCapability(sessionId, prompt) {
   const routed = runKernel(prompt, { session_id: sessionId, cwd: memoryWorkspace }, { HARNESS_STATE_HOME: memoryStateHome });
-  const asked = spawnSync(process.execPath, [persistMemoryScript, 'authorize', '--request', prompt], {
-    cwd: memoryWorkspace, encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: memoryStateHome },
-  });
-  const match = asked.stdout.match(/Memory capability \(single-use\): ([A-Za-z0-9_-]+)/);
-  return { routed, capability: match ? match[1] : null };
+  return { routed, capability: prompt }; // the words of the user are the authorization
 }
 
 function runMemory(rule, source, authorization, extra = []) {
@@ -375,11 +371,11 @@ try {
 
   const concurrentA = memoryCapability(
     'memory-concurrent-a',
-    'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.',
+    'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture, part one.',
   );
   const concurrentB = memoryCapability(
     'memory-concurrent-b',
-    'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.',
+    'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture, part two.',
   );
   const candidateA = runMemory('Always verify alpha-worker.test.js before handoff', 'concurrent-a', concurrentA.capability);
   const candidateB = runMemory('Always verify beta-worker.test.js before handoff', 'concurrent-b', concurrentB.capability);

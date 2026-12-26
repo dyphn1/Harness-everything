@@ -45,6 +45,7 @@ test('a check that a person has to pass can be left out, and the result says so'
   assert.equal(without.code, 0);
   assert.match(without.text, /not looked at: doc-governance/);
   assert.deepEqual(parse(['7', '--except', 'a', '--except', 'b']).except, ['a', 'b']);
+  assert.equal((await go(github({ checks: [human] }), { except: ['doc-governance'] })).code, 0, 'no other check is left');
 });
 
 // Pull request 770, 2026-12-27: the U5 label started doc-governance again, and the failure before it stayed in the list.

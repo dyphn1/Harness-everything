@@ -209,8 +209,7 @@ try {
   const kernel = skillPath('harness-everything', 'scripts/prompt-route.js');
   const persistMemoryScript = skillPath('experience-review', 'scripts/persist-memory.js');
   const promotionSession = 'lesson-promotion-session';
-  const quoteRequest = () => spawnSync(process.execPath, [persistMemoryScript, 'authorize', '--request', 'Persist this lesson as memory after resolving the verifier recovery.'],
-    { cwd: workspace, encoding: 'utf8', env: { ...process.env, HARNESS_STATE_HOME: stateHome } }).stdout.match(/Memory capability \(single-use\): ([A-Za-z0-9_-]+)/);
+  const quoteRequest = () => [null, 'Persist this lesson as memory after resolving the verifier recovery.'];
   const routed = spawnSync(process.execPath, [kernel], {
     cwd: workspace,
     input: JSON.stringify({

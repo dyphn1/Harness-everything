@@ -26,7 +26,7 @@ Deep dive: <this-skill-dir>/references/memory-resolution.md
 
 1. List candidates with `node "<this-skill-dir>/scripts/experience-candidate.js" list --workspace <workspace> --session-id <session>`.
 2. Evaluate with `experience-candidate.js evaluate ... --rule "<generalized rule>"`. Non-replayable recovery stays inconclusive.
-3. Only when the user asked to keep the lesson: `persist-memory.js authorize --request "<their exact words>"` prints a capability. Promote `accepted` candidates with `experience-candidate.js promote ... --authorization "<capability>"`.
+3. Only when the user asked to keep the lesson, promote `accepted` candidates with `experience-candidate.js promote ... --authorization "<their exact words>"`.
 4. Reusable procedures use `<skills-repo-root>/skill-write/SKILL.md`. Never append durable memory directly.
 
 ## USE FOR:
