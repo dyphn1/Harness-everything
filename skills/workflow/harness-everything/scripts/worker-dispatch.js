@@ -475,10 +475,26 @@ function childTimeout(timeout) {
     : timeout;
 }
 
-function runChild(command, args, worktree, scratch, logPath, timeout, appendLog = false, reservation = null) {
+// Codex sometimes writes its last message and then never exits. A report that is there and does not
+// change any more is the end of the work.
+function whenReportRests(reportFile, onRest) {
+  if (!reportFile) return () => {};
+  const testRest = Number(process.env.DISPATCH_TEST_REPORT_REST_MS);
+  const rest = process.env.NODE_ENV === 'test' && testRest > 0 ? testRest : 60000;
+  const timer = setInterval(() => {
+    let file;
+    try { file = fs.statSync(reportFile); } catch { return; }
+    if (file.size > 0 && Date.now() - file.mtimeMs >= rest) onRest();
+  }, Math.min(rest, 5000));
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+function runChild(command, args, worktree, scratch, logPath, timeout, appendLog = false, reservation = null, reportFile = null) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let timedOut = false;
+    let rested = false;
     let childError;
     const stdoutChunks = [];
     const stderrChunks = [];
@@ -498,32 +514,39 @@ function runChild(command, args, worktree, scratch, logPath, timeout, appendLog 
 
     const limit = childTimeout(timeout);
     let killTimer = null;
-    const timer = setTimeout(() => {
-      timedOut = true;
+    const stop = () => {
       try { child.kill('SIGTERM'); } catch {}
       killTimer = setTimeout(() => {
         try { child.kill('SIGKILL'); } catch {}
       }, 100);
       killTimer.unref();
-    }, limit);
+    };
+    const timer = setTimeout(() => { timedOut = true; stop(); }, limit);
     timer.unref();
+    const stopWatching = whenReportRests(reportFile, () => {
+      if (rested || timedOut) return;
+      rested = true;
+      stop();
+    });
 
     function finish(status, signal) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      stopWatching();
       if (killTimer) clearTimeout(killTimer);
       if (reservation) updateReservationChild(reservation, null);
       try {
         const stdout = Buffer.concat(stdoutChunks).toString('utf8');
         const stderr = Buffer.concat(stderrChunks).toString('utf8');
-        const log = `${stdout}${stderr ? `${stdout ? '\n' : ''}[stderr]\n${stderr}` : ''}`;
+        const note = rested ? '\n[dispatch] the runner had written its report and did not exit; it was stopped\n' : '';
+        const log = `${stdout}${stderr ? `${stdout ? '\n' : ''}[stderr]\n${stderr}` : ''}${note}`;
         if (appendLog) fs.appendFileSync(logPath, log);
         else fs.writeFileSync(logPath, log);
         const error = timedOut
           ? Object.assign(new Error(`spawn ${command} ETIMEDOUT`), { code: 'ETIMEDOUT' })
           : childError;
-        resolve({ status: timedOut ? null : status, signal, error, stdout, stderr });
+        resolve({ status: timedOut ? null : rested ? 0 : status, signal: rested ? null : signal, error, stdout, stderr });
       } catch (cause) {
         reject(cause);
       }
@@ -746,18 +769,22 @@ async function reportWriter(input, paths, command, args) {
   return result;
 }
 
+// Only this repository explains the report in its AGENTS.md; every other project gets it from here.
+const REPORT_CONTRACT = 'End the report with one line of its own, without bold and outside a code fence: STATUS: DONE when the work is done and its check passed, or STATUS: BLOCKED: <reason>.';
+const CARD_CONTRACT = 'You have no network. If a work card asks for `harness verify --item` or `npx harness-everything`, run the check itself and report its result: whoever sent you closes the card, so this is no reason for BLOCKED.';
+
 function executionPrompt(input) {
   if (input.runner === 'codex') {
-    const prompt = `Execute the packet at ${input.packet} and return the complete report body.`;
+    const prompt = `Execute the packet at ${input.packet} and return the complete report body.\n${REPORT_CONTRACT}\n${CARD_CONTRACT}`;
     if (!input.ledgerDelivery) return prompt;
     const { manifestPath, snapshotDir, pages } = input.ledgerDelivery;
     const commands = pages.map(page => `- node "${DISPATCH_LEDGER}" page "${snapshotDir}" "${page.id}"`);
     return `${prompt}\n\n## Generated error-ledger delivery\nIndex: ${manifestPath}\nRead every page before the packet work, in this order:\n${commands.join('\n')}\nA page without its end marker means re-read that page; if it still has no end marker, report BLOCKED naming it. Record the E-ids applied.`;
   }
   if (input.runner === 'agy') {
-    return `Execute the packet at ${input.packetRelative} and write the complete report to ${input.reportRelative}. Use only paths relative to the current directory.`;
+    return `Execute the packet at ${input.packetRelative} and write the complete report to ${input.reportRelative}. Use only paths relative to the current directory.\n${REPORT_CONTRACT}`;
   }
-  return `Execute the packet at ${input.packet} and write the complete report to ${input.report}.`;
+  return `Execute the packet at ${input.packet} and write the complete report to ${input.report}.\n${REPORT_CONTRACT}`;
 }
 
 function prepareLedgerDelivery(input, paths) {
@@ -859,7 +886,7 @@ async function execute(input, options) {
     if (existsOrSymlink(input.report)) fail(16, 'REPORT_INVALID', 'report', 'report path was populated before execution; refusing stale delivery');
     const prompt = executionPrompt(input);
     const outputPath = input.runner === 'codex' ? paths.rawOutput : null;
-    const run = await runChild(input.runner, runnerArgs(input, prompt, outputPath, EXECUTION_TIMEOUT_MS, true), input.worktree, input.scratch, paths.runLog, EXECUTION_TIMEOUT_MS, false, reservation);
+    const run = await runChild(input.runner, runnerArgs(input, prompt, outputPath, EXECUTION_TIMEOUT_MS, true), input.worktree, input.scratch, paths.runLog, EXECUTION_TIMEOUT_MS, false, reservation, outputPath);
     if (run.status !== 0) {
       if (input.runner === 'agy' && !existsOrSymlink(input.report)) {
         const diagnostic = agyQuotaDiagnostic(run);

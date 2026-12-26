@@ -94,6 +94,7 @@ function executionOutput() {
     if (report !== null) fs.writeFileSync(process.env.DISPATCH_FIXTURE_REPORT_PATH, report);
   }
   process.stdout.write('fixture child output\n');
+  if (scenario === 'done-then-hang') hang();
 }
 
 if (phase === 'readiness') {

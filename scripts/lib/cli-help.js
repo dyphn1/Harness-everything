@@ -73,8 +73,12 @@ Options:
 
 Options:
   --repo <owner/name>  Another repository
+  --except <check>     Do not wait for a check that a person has to pass; can be repeated
   --minutes <n>        Give up after this time (90)
   --interval <n>       Seconds between two looks (60)`],
+    ['dispatch', '[explain|lint] ...', 'Hand a task to Codex, OpenCode or Antigravity and collect the report', null],
+    ['report', 'write|check ...', 'Write or check the report of a worker', `  write --output <file> --status <DONE|BLOCKED|exit code> --body-file <file> [--reason <text>]
+  check --file <file>`],
     ['ps', '<text>', 'Find processes without showing their command line', 'Prints number, age and program name only, because command lines can hold keys.'],
   ]],
   ['Harness itself', [

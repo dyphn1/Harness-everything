@@ -38,6 +38,15 @@ const go = async (fake, options = {}) => {
   return { code, text: lines.join('\n'), clock };
 };
 
+test('a check that a person has to pass can be left out, and the result says so', async () => {
+  const human = check('doc-governance', 'FAILURE', 8);
+  assert.equal((await go(github({ checks: [ok, human] }))).code, 1);
+  const without = await go(github({ checks: [ok, human] }), { except: ['doc-governance'] });
+  assert.equal(without.code, 0);
+  assert.match(without.text, /not looked at: doc-governance/);
+  assert.deepEqual(parse(['7', '--except', 'a', '--except', 'b']).except, ['a', 'b']);
+});
+
 test('green only when every check passed, also those of other apps', async () => {
   const status = state => ({ __typename: 'StatusContext', context: 'other/ci', state, targetUrl: 'https://ci.example/1' });
   assert.equal((await go(github({ checks: [ok, check('docs', 'SKIPPED', 5), status('SUCCESS')] }))).code, 0);

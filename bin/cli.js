@@ -78,6 +78,12 @@ switch (command) {
   case 'push':
     runScript('branch-push.js', args.slice(1));
     break;
+  case 'dispatch':
+    runScript('worker-dispatch.js', args.slice(1));
+    break;
+  case 'report':
+    runScript('report-write.js', args.slice(1));
+    break;
   case 'ps':
     runScript('process-list.js', args.slice(1));
     break;
