@@ -172,6 +172,16 @@ The [workflow runtime contract](workflow-runtime.md) defines the executable boun
 - `workflow-stop-gate.js` reports unresolved stage/verification evidence. The opt-in Codex compact profile can request one host continuation when its correlated objective verification is missing; full workflows retain reminder-only behavior.
 - `workflow-control.js` starts/replans the run, resolves active step/stage bindings, records a scoped stage escape, or reports `blocked`.
 
+**The router decides once per large stage.** The parts of a big feature do not weigh the same, so one decision for the whole session is wrong.
+
+| Situation | What happens |
+| --- | --- |
+| The current card on the work board changes | New decision, from the title of the card and the request |
+| Another message inside the same card | The decision stays |
+| No cards, and the request is clear enough to select a workflow other than the current one | New decision |
+| No cards, and a short reply such as "ok" | The decision stays |
+| A plan was recorded or the workflow was started | It is always kept |
+
 Follow-up prompts retain useful evidence, but unresolved cognitive workflow state does not lock mutation or completion.
 
 Direct/iterative verification milestones are checked, while semantic check quality and iteration budgeting remain executor obligations. Shell inspection does not contain arbitrary script side effects. Package/mechanism tests do not prove host loading or behavioral compliance; #82 owns retained live evidence.
