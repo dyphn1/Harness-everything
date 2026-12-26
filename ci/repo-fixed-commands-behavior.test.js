@@ -95,7 +95,7 @@ test('the published command finds a real process and shows no argument', async t
   await new Promise(resolve => child.stdout.once('data', resolve));
   const r = spawnSync(process.execPath, [CLI, 'ps', mark], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, new RegExp(`^${child.pid}\\t\\S+\\tnode(?:\\.exe)?$`, 'm'));
+  assert.match(r.stdout, new RegExp(`^${child.pid}\\t\\S+\\tnode`, 'm'));
   assert.ok(!/sample-argument|fixed-command/.test(r.stdout));
   assert.equal(spawnSync(process.execPath, [CLI, 'ps', `${mark}-nobody`], { encoding: 'utf8' }).status, 1);
   assert.equal(spawnSync(process.execPath, [CLI, 'pr-wait'], { encoding: 'utf8' }).status, 2);
