@@ -4,9 +4,16 @@ const path = require('path');
 const fs = require('fs');
 const { loadWorkflow, saveWorkflow, isMajorWorkflow, matchingRun, readHookInput, WORKFLOW_CONTROLLER_COMMANDS } = require('./lib/workflow-runtime');
 const { key, classifyShell, cwdOf, commandOf, mutationPaths, directMutationInWorkspace, linkedWorktree, assertTargets, assertShellScope } = require('./lib/workflow-isolation');
+const { claude, remind } = require('./lib/claude-reminder');
 const { isTeamWorkflow } = require('./lib/stored-names');
 const DIRECT = new Set(['Edit', 'Write', 'apply_patch']);
 const SHELL = new Set(['Bash', 'PowerShell', 'exec_command']);
+const spoken = new Map();
+// The model hears about isolation and scope, once for each workflow; the rest is for the log.
+function speak(kind, message) { warn(message); spoken.set(kind, message); }
+function tell(context) {
+  if (claude && spoken.size) remind('PreToolUse', 'Harness: ' + [...spoken.values()].join('\n'), { sessionDir: context.sessionDir, key: context.workflow.workflowId + [...spoken.keys()].join() });
+}
 function warn(message) { console.error('[Workflow Reminder] ' + message); }
 function isController(command, cwd) {
   if (/[;&|\x60\r\n<>$(){}]/.test(command)) return false;
@@ -36,11 +43,12 @@ function decide(payload) {
     if (isTeamWorkflow(workflow.strategy) && !matchingRun(context)) warn('Selected team workflow has no correlated run; consider creating/updating the stage map before broad changes.');
     if (isMajorWorkflow(workflow)) {
       const isolatedRoot = linkedWorktree(cwd, root);
-      if (!isolatedRoot) warn('Tier-3/team isolation disposition is a semantic MUST before broad mutation: enter a linked Git worktree or record an explicit degraded fallback. This reminder does not hard-block.');
+      if (!isolatedRoot) speak('isolation', 'Tier-3/team isolation disposition is a semantic MUST before broad mutation: enter a linked Git worktree or record an explicit degraded fallback. This reminder does not hard-block.');
       else {
         try { if (DIRECT.has(tool)) assertTargets(payload, cwd, isolatedRoot); else assertShellScope(command, cwd, isolatedRoot); }
-        catch (error) { warn(error.message); }
+        catch (error) { speak('scope', error.message); }
       }
+      tell(context);
     }
     if (DIRECT.has(tool) && directMutationInWorkspace(payload, cwd, root)) {
       workflow.lastMutationAt = Date.now();

@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { claude, remind } = require('./lib/claude-reminder');
 const { getSessionId, getWorkspaceRoot, getStateRoot } = require('./lib/harness-state');
 const {
   atomicWriteJson,
@@ -120,6 +121,12 @@ function resolveLegacyContract(stateRoot, command, result) {
   return { legacy: true, failed, contract: match.manifest };
 }
 
+// Evidence that was not accepted looks like a pass to the model, so it hears why, once for each run, stage and reason.
+function reject(payload, id, lines) {
+  lines.forEach(line => console.error(line));
+  if (claude) remind(payload.hook_event_name, `Harness: ${lines.join(' ')}`, { sessionDir: loadWorkflow(payload).sessionDir, key: `stage:${id}` });
+}
+
 let inputData = '';
 process.stdin.on('data', chunk => { inputData += chunk; });
 process.stdin.on('end', () => {
@@ -145,23 +152,26 @@ process.stdin.on('end', () => {
     if (runMatches.length > 0) {
       const resolution = chooseCorrelatedContract(runMatches, payload, sessionId);
       if (resolution.ambiguous || !resolution.match) {
-        console.error(`[Contract Test] Ambiguous team check command matched ${runMatches.length} active run contract(s): ${command}`);
-        console.error('No contract was mutated. Correlate the worker/session to one run before accepting this check.');
+        reject(payload, `ambiguous:${command}`, [
+          `[Contract Test] Ambiguous team check command matched ${runMatches.length} active run contract(s): ${command}`,
+          'No contract was mutated. Correlate the worker/session to one run before accepting this check.',
+        ]);
         process.exit(0);
       }
 
       const entry = resolution.match;
+      const stage = `${entry.contract.runId}:${entry.contract.stageId}`;
       if (entry.contract.workflowId) {
         const worker = getWorkerId(payload);
         if (!worker || (entry.contract.workerId && worker !== entry.contract.workerId)) {
-          console.error('[Contract Test] Active workflow check lacks a matching observed worker identity.');
+          reject(payload, `${stage}:worker`, ['[Contract Test] Active workflow check lacks a matching observed worker identity.', 'The result was not recorded.']);
           process.exit(0);
         }
         for (const id of entry.contract.dependsOn || []) {
           const dependency = JSON.parse(fs.readFileSync(path.join(entry.runRoot, 'contracts', `${id}.json`), 'utf8'));
           const escaped = workflowContext.workflow.escapes?.some(item => item.stageId === id && item.runId === entry.contract.runId);
           if (dependency.status !== 'pass' && !escaped) {
-            console.error('[Contract Test] Dependency has not passed: ' + id);
+            reject(payload, `${stage}:depends:${id}`, ['[Contract Test] Dependency has not passed: ' + id, 'The result was not recorded.']);
             process.exit(0);
           }
         }
@@ -192,7 +202,7 @@ process.stdin.on('end', () => {
       }
       console.log(`[Contract Test] ${contract.planId}/${contract.runId}/${contract.stageId}: ${contract.status.toUpperCase()} ${contract.checkCommand}`);
       if (contract.status === 'binding-unresolved') {
-        console.error(`Resolve declared stage bindings before this stage can pass: ${contract.unresolvedBindings.join(', ')}`);
+        reject(payload, `${stage}:bindings:${contract.unresolvedBindings.join()}`, [`Resolve declared stage bindings before this stage can pass: ${contract.unresolvedBindings.join(', ')}`]);
       }
       const activeStages = activeFableStages(entry.runRoot);
       if (activeStages.length) console.log('[Contract Test] Active stage bindings: ' + JSON.stringify(activeStages));

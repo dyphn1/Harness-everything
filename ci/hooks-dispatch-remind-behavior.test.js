@@ -88,9 +88,9 @@ function runManifest(manifest, fixture, command) {
   return entries.map(entry => {
     const definition = entry.hooks[0];
     const resolved = definition.command.replaceAll('${CLAUDE_PLUGIN_ROOT}', ROOT);
-    const match = /^node "([^"]+)"$/.exec(resolved);
+    const match = /^node "([^"]+)"((?: --\w+)*)$/.exec(resolved);
     assert.ok(match, `${entry.id} is a direct Node hook: ${resolved}`);
-    const result = spawnSync(process.execPath, [match[1]], {
+    const result = spawnSync(process.execPath, [match[1], ...match[2].split(' ').filter(Boolean)], {
       cwd: fixture.workspace,
       input: JSON.stringify(input),
       encoding: 'utf8',

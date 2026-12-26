@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/workflow-remind.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/workflow-remind.js\" --claude"
           }
         ],
         "description": "Emit advisory workflow/worktree reminders before mutation",
@@ -236,7 +236,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/stage-contract-check.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/stage-contract-check.js\" --claude"
           }
         ],
         "description": "Contract testing between sub-agents",
@@ -247,7 +247,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-check.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-check.js\" --claude"
           }
         ],
         "description": "Diff the whole repo after a subagent burst finishes - catches scope creep past what the task briefed",

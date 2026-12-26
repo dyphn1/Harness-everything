@@ -27,6 +27,10 @@ A structured change that can be undone is left to the host; a merge, an overwrit
 
 `verification-remind.js --claude` returns `hookSpecificOutput.additionalContext` at `Stop`, which Claude Code gives to the model and which continues the turn ([hook reference](https://code.claude.com/docs/en/hooks#stop)). Text on stderr at exit 0 stays in the transcript, so `workflow-stop-gate.js` does not reach the model on this host. One live check on macOS (2026-12-25, Claude Code with Haiku, three sessions): an edit without a check gave one reminder and the session then ended; an edit followed by `npm test`, and a question without edits, gave none. Windows is mechanism-tested only.
 
+### Claude Code multi-agent warnings
+
+Three hooks also speak to the model on Claude Code (#760): a team or tier-3 workflow that writes outside a linked worktree (once for each workflow), stage evidence that was not accepted (once for each stage and reason), and files outside the declared write set after a subagent call. They use `PreToolUse` and `PostToolUse` only: a live trace (2026-12-26, macOS, 2.1.358) showed that text at `SubagentStop` sends the subagent back to work, nine times in one call. The trace also showed that a matcher `Task` still matches the tool now named `Agent`. A subagent in the background is compared when it starts, not when it ends, so its later changes are not checked. Delivery of the three texts is mechanism-tested.
+
 ### Secrets in tool output
 
 `secret-mask.js` replaces a secret in tool output with `[harness-hidden:NAME]` before the model reads it. It looks at the output, not at the command: the leaks that led to it came from a process list and a dumped object. It runs after every tool and hides what it recognises: values of secret-named environment variables, random-looking values assigned to upper-case names such as `X_API_KEY`, common key formats, and private key blocks. Short or word-like passwords that are not in an environment variable are missed.
