@@ -4,8 +4,10 @@ const Module = require('module');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const manifest = require('./manifest');
-const { displayPath } = require('./workspace');
 const { isPackagingNoise } = require('./packaging-noise');
+
+// Only the installer prints paths; the router hook loads this file at every prompt and must not load more.
+const displayPath = (...args) => require('./workspace').displayPath(...args);
 
 const FAMILIES = Object.freeze([
   'workflow', 'documentation', 'development', 'design',
