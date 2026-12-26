@@ -843,7 +843,7 @@ function sync(options, dependencies = {}) {
       const result = syncCodex(context);
       const home = process.env.CODEX_HOME;
       // Codex answers every command with a long internal error when CODEX_HOME names a missing folder.
-      if (result.status === 'failed' && home && !fs.existsSync(home)) result.error = `CODEX_HOME points to a folder that does not exist: ${home}. Create it, or unset CODEX_HOME.`;
+      if (result.status === 'failed' && /CODEX_HOME points to/.test(result.error) && !fs.existsSync(home)) result.error = `CODEX_HOME points to a folder that does not exist: ${home}. Create it, or unset CODEX_HOME.`;
       return result;
     }
     if (host === 'agy') return syncAgy(context);
