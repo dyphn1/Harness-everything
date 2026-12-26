@@ -61,16 +61,40 @@ test('a private key block goes', () => {
   assert.ok(!JSON.stringify(run(bash(block))).includes(hex(4)));
 });
 
+test('a secret is found wherever it stands in the result', () => {
+  let deep = OPENROUTER;
+  for (let i = 0; i < 6000; i++) deep = [deep];
+  const places = [{ data: OPENROUTER }, { [OPENROUTER]: 1 }, `x${OPENROUTER}`, [{ type: 'text', text: OPENROUTER }], { deep }];
+  for (const [i, place] of places.entries()) for (const args of [[], ['--codex']]) {
+    const out = run({ hook_event_name: 'PostToolUse', tool_name: 'mcp__a__b', tool_input: {}, tool_response: place }, { args });
+    assert.ok(out && !JSON.stringify(out).includes(OPENROUTER), `place ${i} ${args}`);
+  }
+  const named = run(bash(UNKNOWN_SHAPE), { env: { [`TOKEN_${OPENROUTER}`]: UNKNOWN_SHAPE } });
+  assert.ok(named && !JSON.stringify(named).includes(OPENROUTER), 'the label itself holds no secret');
+});
+
+test('the whole value goes, with its punctuation', () => {
+  const [a, b] = [hex(8).slice(0, 20), hex(9).slice(0, 20)];
+  for (const line of [`DB_PASSWORD=${a.slice(0, 10)}!${b.slice(0, 10)}`, `DB_PASSWORD=${a}!${b}`, `DB_PASSWORD="${a} $${b}"`,
+    `DB_PASSWORD='${a}"${b}'`, `{"DB_PASSWORD":"${a}#${b}"}`, `APP_PAT=${a}`, `MY_TOKEN=${a.slice(0, 15)}`]) {
+    const out = JSON.stringify(run(bash(line)));
+    assert.ok(out !== 'null' && !out.includes(a.slice(0, 10)) && !out.includes(b.slice(0, 10)), line.replace(/[0-9a-f]{8,}/g, 'H'));
+  }
+  const env = { MY_TOKEN: 'k3v9x2m7q1z', OTHER_TOKEN: 'correcthorsebatterystaple' };
+  assert.ok(!/k3v9x2m7q1z|correcthorse/.test(JSON.stringify(run(bash('a k3v9x2m7q1z b correcthorsebatterystaple c'), { env }))));
+});
+
 test('ordinary output is left alone', () => {
   const ordinary = [
     'const key = process.env.OPENAI_API_KEY;', 'OPENAI_API_KEY=$OPENAI_API_KEY', 'API_KEY=<your-api-key-goes-here>',
     'API_KEY=your-api-key-goes-here', `commit ${hex(5).slice(0, 40)}`, `"integrity": "sha512-${Buffer.from(hex(6)).toString('base64')}"`,
     `key: node-cache-macOS-arm64-npm-${hex(7).slice(0, 64)}`, 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'ghp_' + 'x'.repeat(36),
+    'API_KEY=example-token-1234567890', `const header = '${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}';`, 'return true;', 'task-implement-the-second-part-of-plan-2026',
     'npm_config_user_agent_and_more_words', 'max_tokens=200000', 'GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}',
   ].join('\n');
   assert.equal(run(bash(ordinary), { env: { SSH_KEY_PATH: '/Users/someone/.ssh/id_ed25519', TOKEN_LIMIT: '200000' } }), null);
   assert.equal(run({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: {},
-    tool_response: { type: 'image', file: { base64: OPENROUTER, type: 'image/png' } } }), null, 'an image is never rewritten');
+    tool_response: { type: 'image', file: { base64: OPENROUTER, content: OPENROUTER, type: 'image/png' } } }), null, 'an image is never rewritten');
 });
 
 test('a failed command cannot be rewritten on Claude Code, so the model is told', () => {
@@ -100,8 +124,11 @@ test('a placeholder is never written over the real value', t => {
   assert.equal(write('B=1\n'), null);
   assert.equal(run({ hook_event_name: 'PreToolUse', tool_name: 'Edit', cwd: dir,
     tool_input: { file_path: file, old_string: 'B=1', new_string: 'B=[harness-hidden:B_KEY]' } }).hookSpecificOutput.permissionDecision, 'deny');
-  fs.writeFileSync(file, 'text about [harness-hidden:NAME]\n');
-  assert.equal(write('more text about [harness-hidden:NAME]\n'), null, 'the file already talks about the placeholder');
+  fs.writeFileSync(file, `NOTE=[harness-hidden:NAME]\nA_TOKEN=${UNKNOWN_SHAPE}\n`);
+  assert.equal(write('NOTE=[harness-hidden:NAME]\nA_TOKEN=[harness-hidden:A_TOKEN]\n').hookSpecificOutput.permissionDecision, 'deny',
+    'an old placeholder elsewhere does not open the file');
+  fs.writeFileSync(file, 'intro\n');
+  assert.equal(write('intro\ntext about [harness-hidden:NAME]\n'), null, 'a file without a secret may talk about the placeholder');
 });
 
 test('broken, empty and very large input stays silent and fast', () => {
@@ -111,16 +138,15 @@ test('broken, empty and very large input stays silent and fast', () => {
   assert.ok(Date.now() - started < 5000);
 });
 
-test('it is registered for the tools that show output, on both hosts', () => {
+test('it is registered for every tool, on both hosts', () => {
   const claude = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
   const codex = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'hooks.json'), 'utf8')).hooks;
   const matchers = (hooks, event) => (hooks[event] || []).filter(g => g.hooks.some(h => h.command.includes('secret-mask.js'))).map(g => g.matcher);
-  for (const tool of ['Bash', 'PowerShell', 'Read', 'Grep', 'mcp__x__y']) {
-    assert.ok(matchers(claude, 'PostToolUse').some(m => new RegExp(`^(?:${m})$`).test(tool)), tool);
-  }
-  assert.equal(matchers(claude, 'PostToolUseFailure').length, 1);
+  // No matcher means every tool: a list of names always misses one.
+  assert.deepEqual(matchers(claude, 'PostToolUse'), [undefined]);
+  assert.deepEqual(matchers(claude, 'PostToolUseFailure'), [undefined]);
   assert.deepEqual(matchers(claude, 'PreToolUse'), ['Edit|Write|MultiEdit']);
-  assert.ok(matchers(codex, 'PostToolUse').some(m => new RegExp(`^(?:${m})$`).test('Bash')));
+  assert.deepEqual(matchers(codex, 'PostToolUse'), [undefined]);
 });
 
 test('a v2 hook event does not carry the environment', () => {

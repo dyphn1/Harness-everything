@@ -160,7 +160,6 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|mcp__.*",
         "hooks": [
           {
             "type": "command",

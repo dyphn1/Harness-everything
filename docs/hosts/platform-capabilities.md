@@ -29,7 +29,7 @@ A structured change that can be undone is left to the host; a merge, an overwrit
 
 ### Secrets in tool output
 
-`secret-mask.js` replaces a secret in tool output with `[harness-hidden:NAME]` before the model reads it. It looks at the output, not at the command: the leaks that led to it came from a process list and a dumped object. It hides the values of secret-named environment variables, values assigned to upper-case names such as `X_API_KEY`, known key formats and private key blocks.
+`secret-mask.js` replaces a secret in tool output with `[harness-hidden:NAME]` before the model reads it. It looks at the output, not at the command: the leaks that led to it came from a process list and a dumped object. It runs after every tool and hides what it recognises: values of secret-named environment variables, random-looking values assigned to upper-case names such as `X_API_KEY`, common key formats, and private key blocks. Short or word-like passwords that are not in an environment variable are missed.
 
 | Host | What happens | Evidence |
 |---|---|---|
@@ -38,7 +38,7 @@ A structured change that can be undone is left to the host; a merge, an overwrit
 | Codex | result replaced through `decision: block` | mechanism test only |
 | OpenCode, Antigravity | not covered | none |
 
-A write that would put the placeholder over the real value in an existing file is refused on Claude Code. The original output still reaches the user's screen and host telemetry. A secret without a known format, a secret name or an environment variable is not found. This is a safety net, not a permission boundary.
+On Claude Code, a new line with a placeholder is refused when the file holds a recognised secret. The original output still reaches the user's screen and host telemetry. This is a safety net, not a permission boundary.
 
 ### Codex CLI compact profile and Stop continuation
 

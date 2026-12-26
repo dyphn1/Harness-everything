@@ -10,20 +10,24 @@ const { createMasker, PLACEHOLDER } = require('./lib/secret-mask');
 
 const plural = n => `${n} secret value${n === 1 ? '' : 's'}`;
 
-function guardWrite(payload) {
+// Refuses a new line with a placeholder when the file holds a secret that the model saw as one.
+function guardWrite(payload, env) {
   const input = payload.tool_input || {};
-  const added = [input.content, input.new_string, ...(Array.isArray(input.edits) ? input.edits.map(e => e?.new_string) : [])];
-  if (!input.file_path || !added.some(text => typeof text === 'string' && PLACEHOLDER.test(text))) return null;
+  const added = [input.content, input.new_string, ...(Array.isArray(input.edits) ? input.edits.map(e => e?.new_string) : [])]
+    .filter(text => typeof text === 'string').flatMap(text => text.split(/\r?\n/)).filter(line => PLACEHOLDER.test(line));
+  if (!input.file_path || !added.length) return null;
   let current = '';
   try { current = fs.readFileSync(path.resolve(payload.cwd || '.', input.file_path), 'utf8'); } catch { return null; }
-  if (PLACEHOLDER.test(current)) return null;
+  const masker = createMasker(env);
+  masker.value(current);
+  if (!masker.count() || added.every(line => current.includes(line))) return null;
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny',
     permissionDecisionReason: 'This text holds a [harness-hidden:…] placeholder. Writing it would replace the real secret in the file. Edit only the other lines.' } };
 }
 
 function handle(payload, { codex = false, env = process.env } = {}) {
   const event = payload?.hook_event_name;
-  if (event === 'PreToolUse') return guardWrite(payload);
+  if (event === 'PreToolUse') return guardWrite(payload, env);
   const masker = createMasker(env);
   if (event === 'PostToolUseFailure') {
     masker.value(payload.error);
