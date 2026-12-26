@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 'use strict';
-// Waits for the checks of a pull request, always on its current head commit. A job that never got a
+// Waits for all checks of a pull request, always on its current head commit. A job that never got a
 // runner is started again; a real failure ends the wait at once.
-// Exit: 0 green, 1 a check failed, 2 the wait cannot go on (conflict, closed, gh error), 3 time is up.
+// Exit: 0 green, 1 a check failed, 2 the wait cannot go on (conflict, closed, gh errors), 3 time is up.
 
 const { spawnSync } = require('node:child_process');
 
 const USAGE = 'Usage: harness pr-wait <number> [--repo owner/name] [--minutes 90] [--interval 60]';
-const MAX_RERUNS = 8;
-const BAD = new Set(['failure', 'timed_out', 'startup_failure', 'action_required']);
-const neverStarted = job => job.conclusion === 'cancelled' && !(job.steps || []).length;
+const MAX_ATTEMPTS = 9;
+const PASSED = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);
 
 function parse(args) {
   const out = { minutes: 90, interval: 60 };
@@ -28,32 +27,35 @@ function gh(args) {
   return r.stdout;
 }
 
+// Actions jobs, commit statuses and checks of other apps in one form.
+const normal = c => ({ name: c.name || c.context, url: c.detailsUrl || c.targetUrl || '', started: c.startedAt, completed: c.completedAt,
+  result: c.status && c.status !== 'COMPLETED' ? 'PENDING' : c.conclusion || (c.state === 'EXPECTED' ? 'PENDING' : c.state) || 'PENDING' });
+
 // One look at the pull request: { state, detail, rerun } with state green | failed | stop | waiting.
 function look({ pr, repo }, run = gh) {
-  const view = JSON.parse(run(['pr', 'view', pr, ...(repo ? ['--repo', repo] : []), '--json', 'headRefOid,mergeable,state,url']));
+  const view = JSON.parse(run(['pr', 'view', pr, ...(repo ? ['--repo', repo] : []), '--json', 'headRefOid,mergeable,state,url,statusCheckRollup']));
   if (view.state !== 'OPEN') return { state: 'stop', detail: `the pull request is ${view.state.toLowerCase()}` };
   if (view.mergeable === 'CONFLICTING') return { state: 'stop', detail: 'it conflicts with the base branch, so its checks do not start' };
   const slug = repo || new URL(view.url).pathname.split('/').slice(1, 3).join('/');
   const head = view.headRefOid;
-  const runs = JSON.parse(run(['api', `repos/${slug}/actions/runs?head_sha=${head}&event=pull_request&per_page=100`])).workflow_runs;
-  if (!runs.length) return { state: 'waiting', head, detail: 'no checks yet' };
-  const open = [], failed = [], rerun = [];
-  for (const r of runs) {
-    if (r.status === 'completed' && ['success', 'skipped', 'neutral'].includes(r.conclusion)) continue;
-    const { jobs } = JSON.parse(run(['api', `repos/${slug}/actions/runs/${r.id}/jobs?per_page=100`]));
-    const lost = jobs.filter(neverStarted);
-    // With a lost job, a gate job that only sums up the others fails too: judge it after the new run.
-    const bad = jobs.filter(j => (BAD.has(j.conclusion) || (j.conclusion === 'cancelled' && !neverStarted(j)))
-      && !(lost.length && /gate$/.test(j.name)));
-    if (bad.length) failed.push(...bad.map(j => `${j.name}: ${j.conclusion} ${j.html_url}`));
-    else if (r.status !== 'completed') open.push(...jobs.filter(j => j.status !== 'completed').map(j => j.name));
-    else if (lost.length) rerun.push({ id: r.id, attempt: r.run_attempt, names: lost.map(j => j.name) });
-    else failed.push(`${r.name}: ${r.conclusion} ${r.html_url}`);
+  const checks = (view.statusCheckRollup || []).map(normal);
+  if (!checks.length) return { state: 'waiting', head, detail: 'no checks yet' };
+  const pending = checks.filter(c => c.result === 'PENDING');
+  let bad = checks.filter(c => c.result !== 'PENDING' && !PASSED.has(c.result));
+  const lost = bad.filter(c => {
+    const id = c.result === 'CANCELLED' && /\/job\/(\d+)/.exec(c.url);
+    return id && !(JSON.parse(run(['api', `repos/${slug}/actions/jobs/${id[1]}`])).steps || []).length;
+  });
+  // A gate job that started after the lost jobs ended only reports their loss: judge it after the new run.
+  const lostEnd = lost.map(c => c.completed).sort().at(-1);
+  bad = bad.filter(c => !lost.includes(c) && !(lostEnd && /gate$/.test(c.name) && c.started >= lostEnd));
+  if (bad.length) return { state: 'failed', head, detail: bad.map(c => `${c.name}: ${c.result.toLowerCase()} ${c.url}`).join('\n') };
+  if (pending.length) return { state: 'waiting', head, detail: `${pending.length} of ${checks.length} checks running` };
+  if (lost.length) {
+    const runs = [...new Set(lost.map(c => /\/runs\/(\d+)/.exec(c.url)[1]))];
+    return { state: 'waiting', head, slug, rerun: runs, detail: `no runner for ${lost.map(c => c.name).join(', ')}` };
   }
-  if (failed.length) return { state: 'failed', head, detail: failed.join('\n') };
-  if (rerun.length) return { state: 'waiting', head, slug, rerun, detail: 'jobs without a runner' };
-  if (open.length || runs.some(r => r.status !== 'completed')) return { state: 'waiting', head, detail: `${open.length || 'some'} jobs running` };
-  return { state: 'green', head, detail: `${runs.length} workflow runs passed` };
+  return { state: 'green', head, detail: `${checks.length} checks passed` };
 }
 
 async function wait(options, { run = gh, log = console.log, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) {
@@ -61,7 +63,16 @@ async function wait(options, { run = gh, log = console.log, sleep = ms => new Pr
   let last = '', errors = 0, greenHead;
   for (;;) {
     let seen;
-    try { seen = look(options, run); errors = 0; } catch (error) {
+    try {
+      seen = look(options, run);
+      for (const id of seen.rerun || []) {
+        const attempt = JSON.parse(run(['api', `repos/${seen.slug}/actions/runs/${id}`])).run_attempt;
+        if (attempt >= MAX_ATTEMPTS) { log(`stopped after ${attempt} attempts: ${seen.detail}`); return 2; }
+        run(['run', 'rerun', id, '--repo', seen.slug, '--failed']);
+        seen.detail += `; run ${id} started again, attempt ${attempt + 1}`;
+      }
+      errors = 0;
+    } catch (error) {
       if (++errors >= 3) { log(`stopped: ${error.message}`); return 2; }
       seen = { state: 'waiting', detail: `gh: ${error.message}` };
     }
@@ -73,13 +84,9 @@ async function wait(options, { run = gh, log = console.log, sleep = ms => new Pr
     // A workflow can register a moment after the others passed, so green must hold for two looks.
     if (seen.state === 'green' && greenHead === seen.head) return 0;
     greenHead = seen.state === 'green' ? seen.head : undefined;
-    for (const { id, attempt, names } of seen.rerun || []) {
-      if (attempt > MAX_RERUNS) { log(`stopped: no runner after ${attempt} attempts: ${names.join(', ')}`); return 2; }
-      log(`starting again, no runner: ${names.join(', ')}`);
-      try { run(['run', 'rerun', String(id), '--repo', seen.slug, '--failed']); } catch (error) { log(`gh: ${error.message}`); }
-    }
-    if (now() >= end) { log('time is up'); return 3; }
-    await sleep((seen.state === 'green' ? Math.min(15, options.interval) : options.interval) * 1000);
+    const left = end - now();
+    if (left <= 0) { log('time is up'); return 3; }
+    await sleep(Math.min(left, (greenHead ? Math.min(15, options.interval) : options.interval) * 1000));
   }
 }
 

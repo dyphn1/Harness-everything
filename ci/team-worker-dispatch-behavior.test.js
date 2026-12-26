@@ -1159,6 +1159,11 @@ try {
       expectedReport: 'Fixture completed the packet.\nSTATUS: DONE\n',
     },
     {
+      label: 'bold DONE with host label',
+      raw: 'Fixture completed the packet.\n\n**STATUS: DONE**\n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier3","intents":["review"],"workflow":"team-staged","skills":[]} -->\n',
+      expectedReport: 'Fixture completed the packet.\n\nSTATUS: DONE\n',
+    },
+    {
       label: 'padded DONE tab with blank line and host label',
       raw: 'Fixture completed the packet.\nSTATUS: DONE\t\n\n<!-- harness-label {"v":1,"validity":"actionable","tier":"tier2","intents":["fix"],"workflow":"solo-iterate","skills":[]} -->\n',
       expectedReport: 'Fixture completed the packet.\nSTATUS: DONE\n',

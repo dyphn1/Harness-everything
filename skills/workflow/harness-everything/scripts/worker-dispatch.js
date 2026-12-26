@@ -737,7 +737,7 @@ function reportedStatus(raw) {
   if (line === 'STATUS: DONE') return { status: 'DONE' };
   const blocked = /^STATUS: BLOCKED: (.+)$/.exec(line);
   if (blocked && blocked[1] === blocked[1].trim() && blocked[1]) return { status: 'BLOCKED', reason: blocked[1] };
-  fail(16, 'REPORT_INVALID', 'report', 'Codex output must end with STATUS: DONE or STATUS: BLOCKED: <reason>');
+  fail(16, 'REPORT_INVALID', 'report', `Codex output must end with STATUS: DONE or STATUS: BLOCKED: <reason>. The full text is kept at ${evidencePaths.rawOutput}`);
 }
 
 async function reportWriter(input, paths, command, args) {
@@ -873,8 +873,13 @@ async function execute(input, options) {
 
     if (input.runner === 'codex') {
       if (!fs.existsSync(paths.rawOutput) || existsOrSymlink(input.report)) fail(16, 'REPORT_INVALID', 'report', 'fresh Codex output or report path is missing');
-      const status = reportedStatus(fs.readFileSync(paths.rawOutput, 'utf8'));
-      const writeArgs = ['write', '--from-codex-output', paths.rawOutput, '--output', input.report, '--status', status.status];
+      const raw = fs.readFileSync(paths.rawOutput, 'utf8');
+      // Some models write the last line in bold. Only that form is unwrapped, in a copy; the raw file stays.
+      const plain = raw.replace(/^\*\*(STATUS: (?:DONE|BLOCKED: [^\r\n]*[^\s*]))\*\*(?=[ \t]*\r?$)/gm, '$1');
+      const source = plain === raw ? paths.rawOutput : `${paths.rawOutput}.plain.txt`;
+      if (plain !== raw) fs.writeFileSync(source, plain);
+      const status = reportedStatus(plain);
+      const writeArgs = ['write', '--from-codex-output', source, '--output', input.report, '--status', status.status];
       if (status.reason) writeArgs.push('--reason', status.reason);
       await reportWriter(input, paths, 'write', writeArgs);
     } else if (!existsOrSymlink(input.report) || !fs.lstatSync(input.report).isFile()) {

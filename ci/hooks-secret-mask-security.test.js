@@ -47,7 +47,7 @@ test('a dumped env object: every value goes, also one whose shape is unknown', (
 });
 
 test('an env or shell file: the assigned value goes although this process does not have it', () => {
-  const file = `export PATH=/usr/bin\nexport ACME_API_KEY="${UNKNOWN_SHAPE}"\nDB_PASSWORD=${UNKNOWN_SHAPE}\nDEBUG=true\n`;
+  const file = `export PATH=/usr/bin\nexport ACME_API_KEY="${UNKNOWN_SHAPE}"\nDB_PASSWORD=${hex(10).slice(0, 40)}\nDEBUG=true\n`;
   const read = { hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: '/x/.env' },
     tool_response: { type: 'text', file: { filePath: '/x/.env', content: file, numLines: 4, startLine: 1, totalLines: 4 } } };
   const { updatedToolOutput } = run(read).hookSpecificOutput;
@@ -64,7 +64,7 @@ test('a private key block goes', () => {
 test('a secret is found wherever it stands in the result', () => {
   let deep = OPENROUTER;
   for (let i = 0; i < 6000; i++) deep = [deep];
-  const places = [{ data: OPENROUTER }, { [OPENROUTER]: 1 }, `x${OPENROUTER}`, [{ type: 'text', text: OPENROUTER }], { deep }];
+  const places = [{ data: OPENROUTER }, { [OPENROUTER]: 1 }, `x${OPENROUTER}`, [{ type: 'text', text: OPENROUTER }], { deep }, { first: OPENROUTER, deep }, { [OPENROUTER]: 1, [`${OPENROUTER}x`]: 2 }];
   for (const [i, place] of places.entries()) for (const args of [[], ['--codex']]) {
     const out = run({ hook_event_name: 'PostToolUse', tool_name: 'mcp__a__b', tool_input: {}, tool_response: place }, { args });
     assert.ok(out && !JSON.stringify(out).includes(OPENROUTER), `place ${i} ${args}`);
@@ -73,12 +73,25 @@ test('a secret is found wherever it stands in the result', () => {
   assert.ok(named && !JSON.stringify(named).includes(OPENROUTER), 'the label itself holds no secret');
 });
 
+test('nested results keep their shape, and two secrets keep two names', () => {
+  let deep = [OPENROUTER, 'x'];
+  for (let i = 0; i < 150; i++) deep = [deep];
+  let out = run({ ...bash(''), tool_response: { first: OPENROUTER, deep } }).hookSpecificOutput.updatedToolOutput.deep;
+  for (let i = 0; i < 150; i++) out = out[0];
+  assert.deepEqual(out, ['[harness-hidden:api-key]', 'x']);
+  const keys = run({ ...bash(''), tool_response: { [OPENROUTER]: 1, [`${OPENROUTER}x`]: 2 } }).hookSpecificOutput.updatedToolOutput;
+  assert.deepEqual(Object.values(keys), [1, 2]);
+});
+
 test('the whole value goes, with its punctuation', () => {
   const [a, b] = [hex(8).slice(0, 20), hex(9).slice(0, 20)];
   for (const line of [`DB_PASSWORD=${a.slice(0, 10)}!${b.slice(0, 10)}`, `DB_PASSWORD=${a}!${b}`, `DB_PASSWORD="${a} $${b}"`,
-    `DB_PASSWORD='${a}"${b}'`, `{"DB_PASSWORD":"${a}#${b}"}`, `APP_PAT=${a}`, `MY_TOKEN=${a.slice(0, 15)}`]) {
+    `DB_PASSWORD='${a}"${b}'`, `{"DB_PASSWORD":"${a}#${b}"}`, `APP_PAT=${a}`, `API_KEY=${a}$abc`, `API_KEY=${a}sample`, `DB_PASSWORD="${a}\\${b}"`, `MY_TOKEN=${a.slice(0, 15)}`]) { // portability-lint: allow shell text, not a path
     const out = JSON.stringify(run(bash(line)));
     assert.ok(out !== 'null' && !out.includes(a.slice(0, 10)) && !out.includes(b.slice(0, 10)), line.replace(/[0-9a-f]{8,}/g, 'H'));
+  }
+  for (const value of [`${a} a`, `/${a}`, `https://user:${a}@host.example/x`]) {
+    assert.ok(!JSON.stringify(run(bash(`got ${value}`), { env: { SOME_API_KEY: value } })).includes(a), 'a value of the environment, whatever it looks like');
   }
   const env = { MY_TOKEN: 'k3v9x2m7q1z', OTHER_TOKEN: 'correcthorsebatterystaple' };
   assert.ok(!/k3v9x2m7q1z|correcthorse/.test(JSON.stringify(run(bash('a k3v9x2m7q1z b correcthorsebatterystaple c'), { env }))));
@@ -90,11 +103,15 @@ test('ordinary output is left alone', () => {
     'API_KEY=your-api-key-goes-here', `commit ${hex(5).slice(0, 40)}`, `"integrity": "sha512-${Buffer.from(hex(6)).toString('base64')}"`,
     `key: node-cache-macOS-arm64-npm-${hex(7).slice(0, 64)}`, 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'ghp_' + 'x'.repeat(36),
     'API_KEY=example-token-1234567890', `const header = '${['-----BEGIN', 'PRIVATE KEY-----'].join(' ')}';`, 'return true;', 'task-implement-the-second-part-of-plan-2026',
-    'npm_config_user_agent_and_more_words', 'max_tokens=200000', 'GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}',
+    ROOT, 'npm_config_user_agent_and_more_words', 'max_tokens=200000', 'TOKEN_LIMIT=2026-12-25T10:30:00Z', 'ACCESS_TOKEN_EXPIRES=2026-12-25T10:30:00Z', 'GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }}',
   ].join('\n');
-  assert.equal(run(bash(ordinary), { env: { SSH_KEY_PATH: '/Users/someone/.ssh/id_ed25519', TOKEN_LIMIT: '200000' } }), null);
+  assert.equal(run(bash(ordinary), { env: { SSH_KEY_PATH: '/Users/someone/.ssh/id_ed25519', SIGNING_KEY: ROOT, TOKEN_LIMIT: '200000' } }), null);
   assert.equal(run({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: {},
     tool_response: { type: 'image', file: { base64: OPENROUTER, content: OPENROUTER, type: 'image/png' } } }), null, 'an image is never rewritten');
+});
+
+test('an image from a command is left alone', () => {
+  assert.equal(run({ ...bash(''), tool_response: { stdout: OPENROUTER, stderr: '', interrupted: false, isImage: true } }), null);
 });
 
 test('a failed command cannot be rewritten on Claude Code, so the model is told', () => {
@@ -122,11 +139,11 @@ test('a placeholder is never written over the real value', t => {
   const write = content => run({ hook_event_name: 'PreToolUse', tool_name: 'Write', cwd: dir, tool_input: { file_path: file, content } });
   assert.equal(write('A_TOKEN=[harness-hidden:A_TOKEN]\nB=1\n').hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(write('B=1\n'), null);
-  assert.equal(run({ hook_event_name: 'PreToolUse', tool_name: 'Edit', cwd: dir,
-    tool_input: { file_path: file, old_string: 'B=1', new_string: 'B=[harness-hidden:B_KEY]' } }).hookSpecificOutput.permissionDecision, 'deny');
-  fs.writeFileSync(file, `NOTE=[harness-hidden:NAME]\nA_TOKEN=${UNKNOWN_SHAPE}\n`);
-  assert.equal(write('NOTE=[harness-hidden:NAME]\nA_TOKEN=[harness-hidden:A_TOKEN]\n').hookSpecificOutput.permissionDecision, 'deny',
-    'an old placeholder elsewhere does not open the file');
+  const edit = (old_string, new_string) => run({ hook_event_name: 'PreToolUse', tool_name: 'Edit', cwd: dir, tool_input: { file_path: file, old_string, new_string } });
+  assert.equal(edit(`A_TOKEN=${UNKNOWN_SHAPE}`, 'A_TOKEN=[harness-hidden:A_TOKEN]').hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(edit('A_TOKEN=', '# shown as [harness-hidden:A_TOKEN]\nA_TOKEN='), null, 'the value stays, so the text is fine');
+  fs.writeFileSync(file, `# A_TOKEN=[harness-hidden:A_TOKEN]\nA_TOKEN=${UNKNOWN_SHAPE}\n`);
+  assert.equal(write('A_TOKEN=[harness-hidden:A_TOKEN]\n').hookSpecificOutput.permissionDecision, 'deny', 'a comment with the placeholder does not open the file');
   fs.writeFileSync(file, 'intro\n');
   assert.equal(write('intro\ntext about [harness-hidden:NAME]\n'), null, 'a file without a secret may talk about the placeholder');
 });

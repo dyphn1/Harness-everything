@@ -223,7 +223,7 @@ function canonicalPath(value) {
 
 function isTemporary(target) {
   const roots = process.platform === 'win32' ? [os.tmpdir()] : [os.tmpdir(), '/tmp', '/var/tmp'];
-  return roots.some(root => canonicalPath(target).startsWith(canonicalPath(root) + path.sep));
+  return roots.some(root => (canonicalPath(target) + path.sep).startsWith(canonicalPath(root) + path.sep));
 }
 
 // Tests and probes work in a temporary folder. Their planned failures would bury the real ones in the

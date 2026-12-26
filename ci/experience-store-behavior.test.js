@@ -921,6 +921,7 @@ test('a planned failure in a temporary folder stays out of the real store', () =
       { env: { ...s.env, HARNESS_OBSERVATIONS_DIR: store } }).status;
     assert.strictEqual(run(s.repoA, real), 'temporary-workspace');
     assert.ok(!fs.existsSync(path.join(real, 'errors-index.json')));
+    assert.strictEqual(run(os.tmpdir(), real), 'temporary-workspace', 'the temporary folder itself');
     assert.strictEqual(run(ROOT, real), 'appended', 'a real workspace is recorded');
     assert.strictEqual(run(s.repoA, s.store), 'appended', 'a temporary store belongs to the test');
   } finally {
