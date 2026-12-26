@@ -29,8 +29,21 @@ function gh(args) {
 }
 
 // Actions jobs, commit statuses and checks of other apps in one form.
-const normal = c => ({ name: c.name || c.context, url: c.detailsUrl || c.targetUrl || '', started: c.startedAt, completed: c.completedAt,
+const normal = c => ({ name: c.name || c.context, workflow: c.workflowName || '', url: c.detailsUrl || c.targetUrl || '', started: c.startedAt, completed: c.completedAt,
   result: c.status && c.status !== 'COMPLETED' ? 'PENDING' : c.conclusion || (c.state === 'EXPECTED' ? 'PENDING' : c.state) || 'PENDING' });
+
+// A label or a new start of a workflow leaves the older run in the list. Only the newest one counts, and
+// one that has not ended is newer than one that has.
+function newest(checks) {
+  const latest = new Map();
+  for (const check of checks) {
+    const key = `${check.workflow}\n${check.name}`;
+    const other = latest.get(key);
+    const pending = c => c.result === 'PENDING';
+    if (!other || (pending(check) === pending(other) ? (check.started || '') >= (other.started || '') : pending(check))) latest.set(key, check);
+  }
+  return [...latest.values()];
+}
 
 // One look at the pull request: { state, detail, rerun } with state green | failed | stop | waiting.
 function look({ pr, repo, except = [] }, run = gh) {
@@ -39,7 +52,7 @@ function look({ pr, repo, except = [] }, run = gh) {
   if (view.mergeable === 'CONFLICTING') return { state: 'stop', detail: 'it conflicts with the base branch, so its checks do not start' };
   const slug = repo || new URL(view.url).pathname.split('/').slice(1, 3).join('/');
   const head = view.headRefOid;
-  const checks = (view.statusCheckRollup || []).map(normal).filter(c => !except.includes(c.name));
+  const checks = newest((view.statusCheckRollup || []).map(normal)).filter(c => !except.includes(c.name));
   if (!checks.length) return { state: 'waiting', head, detail: 'no checks yet' };
   const pending = checks.filter(c => c.result === 'PENDING');
   let bad = checks.filter(c => c.result !== 'PENDING' && !PASSED.has(c.result));

@@ -47,6 +47,17 @@ test('a check that a person has to pass can be left out, and the result says so'
   assert.deepEqual(parse(['7', '--except', 'a', '--except', 'b']).except, ['a', 'b']);
 });
 
+// Pull request 770, 2026-12-27: the U5 label started doc-governance again, and the failure before it stayed in the list.
+test('only the newest run of a check counts', async () => {
+  const before = check('doc-governance', 'FAILURE', 8, '2026-12-26T17:31:42Z');
+  const after = check('doc-governance', 'SUCCESS', 9, '2026-12-26T17:32:39Z');
+  assert.equal((await go(github({ checks: [before, after, ok] }))).code, 0);
+  assert.equal((await go(github({ checks: [after, before, ok] }))).code, 0);
+  assert.equal((await go(github({ checks: [check('doc-governance', 'SUCCESS', 8, '2026-12-26T17:31:42Z'), check('doc-governance', 'FAILURE', 9, '2026-12-26T17:32:39Z')] }))).code, 1);
+  assert.equal(look({ pr: '7' }, github({ checks: [before, check('doc-governance', '', 9, null)] }).run).state, 'waiting');
+  assert.equal((await go(github({ checks: [{ ...before, workflowName: 'Other' }, after] }))).code, 1, 'the same name in another workflow is another check');
+});
+
 test('green only when every check passed, also those of other apps', async () => {
   const status = state => ({ __typename: 'StatusContext', context: 'other/ci', state, targetUrl: 'https://ci.example/1' });
   assert.equal((await go(github({ checks: [ok, check('docs', 'SKIPPED', 5), status('SUCCESS')] }))).code, 0);
