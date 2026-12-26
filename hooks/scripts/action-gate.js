@@ -529,6 +529,7 @@ function waitsForItself(exact, text) {
 function goesOnWhileFound({ text, kind, head }, match) {
   const before = text.slice(0, match.index);
   const after = text.slice(match.index + match[0].length);
+  if (/^[^;\n|]*\|\s*grep\s+-\w*v/.test(after)) return false; // it leaves out its own number
   const negated = /!\s*$|-z\s*"?\$\(\s*$/.test(before);
   if (match.index < head) return (kind === 'while') !== negated && !/^[;\n]\s*do\s+(?:break|exit|return)\b/.test(text.slice(head));
   return negated ? /\bif\s+!\s*$/.test(before) && /^[^;\n]*[;\n]\s*then\s+(?:break|exit|return)\b/.test(after)
