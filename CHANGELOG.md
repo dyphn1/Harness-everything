@@ -2,6 +2,37 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.30.0](https://github.com/dyphn1/Harness-everything/compare/v1.29.0...v1.30.0) (2026-12-27)
+
+### Features
+
+* **cli:** hand out work with one command in every project ([ea73159](https://github.com/dyphn1/Harness-everything/commit/ea73159bf42eb2c3ff05fb0dc59a022dc73bd705))
+* **gate:** stop a wait loop that finds itself, and offer harness wait ([f6b4e21](https://github.com/dyphn1/Harness-everything/commit/f6b4e2194f1cb1d22db9c070136fb23e7d59f101))
+* **gate:** stop a wait that can go on for ever ([37033ec](https://github.com/dyphn1/Harness-everything/commit/37033ec1938e98e5cbc5e49cb425a78fe8664518))
+* **memory:** let the words of the user permit a lasting lesson ([79efc1b](https://github.com/dyphn1/Harness-everything/commit/79efc1b344980c103acb9d8fc10460fdbfe72f28)), closes [#771](https://github.com/dyphn1/Harness-everything/issues/771)
+
+### Bug Fixes
+
+* **board:** let a card lead to its work, and name a broken one ([aa38f4a](https://github.com/dyphn1/Harness-everything/commit/aa38f4ad4d94f578f2ff00cd62421e89c2bb1e08))
+* check what is pushed, and keep a real secret on codex ([66a33e9](https://github.com/dyphn1/Harness-everything/commit/66a33e9be9c189c2a908023f8509fefcfb9f9493))
+* **cli:** judge a resting report like a finished one ([3899836](https://github.com/dyphn1/Harness-everything/commit/3899836e0c72d0d9199b905b590b098aeb1cdb29)), closes [#771](https://github.com/dyphn1/Harness-everything/issues/771)
+* **gate:** count exit and done only where a command can start ([ef7fffb](https://github.com/dyphn1/Harness-everything/commit/ef7fffb3d9264fde6eabe9b36c10ebfc9adbbb39))
+* **gate:** let a wait pass that filters out its own process ([72c1eb8](https://github.com/dyphn1/Harness-everything/commit/72c1eb81dd660b022b8e73b65ebbafcb5a71acdd))
+* **gate:** read no quoted words as commands in a wait loop ([c341be5](https://github.com/dyphn1/Harness-everything/commit/c341be576e05ab5070a51957902296191176d7f9))
+* **gate:** stop only a wait that is certain to go on ([4637adc](https://github.com/dyphn1/Harness-everything/commit/4637adc02d70c97013a8ad428dd1493960664dfa))
+* **hooks:** give a child a large input as a file on macos ([a112957](https://github.com/dyphn1/Harness-everything/commit/a112957fc58b01bfcafde5bf6cf0c6aa5dda0e03)), closes [#392](https://github.com/dyphn1/Harness-everything/issues/392)
+* **installer:** say what was done, and leave the rest to the user ([c44e6a8](https://github.com/dyphn1/Harness-everything/commit/c44e6a88028b49d7657851bfacb5939e2c63dfbf))
+* let push pass with ignored files, and remind of waits that may hang ([eb6db33](https://github.com/dyphn1/Harness-everything/commit/eb6db3310d8097fd3cfa63a693513f34fb0407ee))
+* **memory:** count a message that is delivered twice as one ([fd060d0](https://github.com/dyphn1/Harness-everything/commit/fd060d0fff63c2a6f9347eeb86d34d2f3b8653f0)), closes [#771](https://github.com/dyphn1/Harness-everything/issues/771)
+* **memory:** find a quoted sentence that holds a file name ([c631cf1](https://github.com/dyphn1/Harness-everything/commit/c631cf1485e97232f38df15e426e22b7b0661739)), closes [#771](https://github.com/dyphn1/Harness-everything/issues/771)
+* **memory:** keep what was said and what was used in separate files ([dc1788a](https://github.com/dyphn1/Harness-everything/commit/dc1788a0e57f1bc7e79eeb25291a47bd692e3dc4)), closes [#771](https://github.com/dyphn1/Harness-everything/issues/771)
+* **memory:** leave the meaning of a request to the agent ([c358733](https://github.com/dyphn1/Harness-everything/commit/c3587334aa2f8e0f80d897b89d32de033fcb3dd3)), closes [#771](https://github.com/dyphn1/Harness-everything/issues/771)
+* **memory:** use the words of the user at the write itself ([349a38b](https://github.com/dyphn1/Harness-everything/commit/349a38bf94faff602ebccd78082863d8a333c07c)), closes [#771](https://github.com/dyphn1/Harness-everything/issues/771)
+* **pr-wait:** count only the newest run of a check ([1d6ecc8](https://github.com/dyphn1/Harness-everything/commit/1d6ecc81407835a150c01a0dd7a5d757c738e5ef))
+* **pr-wait:** refuse a name that fits more than one check ([0b5298e](https://github.com/dyphn1/Harness-everything/commit/0b5298ebd5e9ed1cdab86d5a2dd62c8b0becc5e5)), closes [#771](https://github.com/dyphn1/Harness-everything/issues/771)
+* **pr-wait:** tell runs apart by their number ([1a0b26e](https://github.com/dyphn1/Harness-everything/commit/1a0b26e455ae68891bbfef051551b1beb1936cb5))
+* reach the shipped hooks with the open cards ([2ae9b81](https://github.com/dyphn1/Harness-everything/commit/2ae9b812d872ac53e1090ac1c566220a2efab10b))
+
 ## [1.29.0](https://github.com/dyphn1/Harness-everything/compare/v1.28.0...v1.29.0) (2026-12-27)
 
 ### Features
