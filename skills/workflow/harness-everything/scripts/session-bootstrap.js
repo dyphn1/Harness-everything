@@ -10,8 +10,6 @@ const {
   pruneStaleSessions,
 } = requireHarnessState();
 
-console.log("Starting Harness...");
-
 // SessionStart hooks receive a payload with session_id via stdin, same as
 // every other hook. Read it synchronously up front - bootstrap has no
 // tool-call latency to protect, so there's no fast-path tradeoff here - but
@@ -49,7 +47,7 @@ function installedFor(wsRoot, host) {
 }
 
 function isManagedWorkspace(wsRoot) {
-  if (!fs.existsSync(path.join(wsRoot, '.git'))) return false;
+  if (!wsRoot || !fs.existsSync(path.join(wsRoot, '.git'))) return false; // null outside a repository
   if (fs.existsSync(path.join(wsRoot, 'harness-everything', 'scripts', 'session-bootstrap.js'))) return true;
   const markers = [
     path.join(wsRoot, '.claude', 'settings.json'),
@@ -67,6 +65,7 @@ if (!isManagedWorkspace(root)) {
   // or output in workspaces Harness was never installed into.
   process.exit(0);
 }
+console.log("Starting Harness...");
 
 // Nothing purges old session directories the way an OS temp dir would -
 // drop ones untouched for a while so .claude/harness-everything/state/sessions/ doesn't
@@ -103,7 +102,7 @@ try {
     try { return fs.readFileSync(p, 'utf8').includes(needle); } catch (e) { return false; }
   };
 
-  const isClaudeEnv = process.env.CLAUDE_CODE === 'true' || process.env.SHELL?.includes('claude-code') || false;
+  const isClaudeEnv = process.env.CLAUDECODE === '1' || process.env.CLAUDE_CODE === 'true' || process.env.SHELL?.includes('claude-code') || false;
   const isCursorEnv = process.env.TERM_PROGRAM === 'cursor' || process.env.CURSOR_SANDBOX !== undefined || false;
   const isCopilotEnv = process.env.GITHUB_COPILOT_CHAT === 'true' || process.env.COPILOT_AGENT === '1' || process.env.AI_AGENT?.includes('copilot') || process.env.TERM_PROGRAM === 'vscode' || process.env.VSCODE_PID !== undefined || false;
 

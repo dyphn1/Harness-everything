@@ -84,6 +84,8 @@ test('a hook that speaks uses a channel that reaches the model', async t => {
     address: { phase: ['pre-action'], action: ['Bash'], command: 'delivery-probe' },
   }));
   const git = (...args) => assert.equal(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo }).status, 0);
+  fs.mkdirSync(path.join(repo, '.claude'));
+  fs.writeFileSync(path.join(repo, '.claude', 'settings.json'), '{}');
   git('init', '-q');
   git('commit', '-q', '--allow-empty', '-m', 'init');
   const env = { ...process.env, HOME: base, USERPROFILE: base, HARNESS_STATE_HOME: path.join(base, 'state'), CLAUDE_PLUGIN_ROOT: ROOT, CLAUDE_PROJECT_DIR: repo };
