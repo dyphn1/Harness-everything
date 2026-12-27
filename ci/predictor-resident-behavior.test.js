@@ -103,10 +103,20 @@ test('S1-RS01 manifest transport fields and digest-bound file names', () => {
       assert.throws(() => provider.validateManifest({ ...f.manifest, ...change }));
     }
     const files = resident.stateFiles(f.manifest, f.manifestPath);
-    const digest = createHash('sha256').update(JSON.stringify(f.manifest)).digest('hex').slice(0, 16);
+    const digest = createHash('sha256').update(`${JSON.stringify(f.manifest)}\0${resident.program()}`).digest('hex').slice(0, 16);
     assert.equal(files.state, path.join(f.dir, `system-one-resident-${digest}.json`));
     assert.equal(files.lock, path.join(f.dir, `system-one-resident-${digest}.starting`));
     assert.notEqual(resident.stateFiles({ ...f.manifest, revision: 'v2' }, f.manifestPath).state, files.state);
+    // Changed Python code is another server, so an update does not leave the old one in use.
+    const code = path.join(f.dir, 'code');
+    fs.mkdirSync(code);
+    fs.writeFileSync(path.join(code, 'a.py'), 'x = 1\n');
+    const before = resident.program(code);
+    fs.writeFileSync(path.join(code, 'a.py'), 'x = 2\n');
+    assert.notEqual(resident.program(code), before);
+    const active = { pointerPath: path.join(f.dir, 'active.json'), fingerprint: 'f' };
+    assert.notEqual(resident.activeStateFiles(active, before).state, resident.activeStateFiles(active, resident.program(code)).state);
+    assert.equal(resident.activeStateFiles(active).state, resident.activeStateFiles(active, resident.program()).state);
   } finally { cleanup(f); }
 });
 

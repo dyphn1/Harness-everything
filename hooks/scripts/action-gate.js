@@ -396,7 +396,8 @@ function pushedSecretsFiles(text, cwd) {
   walkCommands(text, cwd, (verb, rest, folders) => {
     const call = verb === 'git' ? gitCall(rest) : { inside: '.', command: '', args: [] };
     if (call.command === 'commit') commits = true;
-    if (call.command === 'mv' && secret.test(call.args.at(-1) || '')) renamed.push(call.args.at(-1));
+    const to = call.command === 'mv' && !call.args.some(word => /^(?:--dry-run|-[a-z]*n[a-z]*)$/.test(word)) && call.args.filter(word => !word.startsWith('-')).at(-1);
+    if (to && secret.test(to)) renamed.push(to);
     const own = [verb, ...rest].join(' ');
     const other = /^(?:npx\s+(?:-\S+\s+)*)?(?:harness|harness-everything(?:@\S+)?)\s+push\b|^node\s+\S*(?:cli|branch-push)\.js(?:\s+push\b|$)|^gh\s+repo\s+create\b.*\s--push\b/.test(own);
     // After any other step, such as a switch or a merge, nobody can tell from the text what a push sends.
@@ -442,12 +443,12 @@ function pushedSecretsFiles(text, cwd) {
       const files = known || sent(anything) || git('ls-files', '-z') || [];
       // An earlier part of the command commits. That stays here only when another name is sent, for certain.
       const present = !known || every || refs.some(ref => ['HEAD', '@', branch, branch?.replace('refs/heads/', '')].includes(ref));
-      if (commits && present) sendsNew = true;
+      if (commits && present) { sendsNew = true; renamed.forEach(file => found.add(file)); }
       if (commits && present) files.push(...(git('diff', '-z', '--cached', '--name-only', '--no-renames', '--diff-filter=A') || []));
       for (const file of files) if (secret.test(file)) found.add(file);
     }
   });
-  if (sendsNew) for (const file of [...renamed, ...newSecretsFiles(text, cwd)]) found.add(file);
+  if (sendsNew) for (const file of newSecretsFiles(text, cwd)) found.add(file);
   return Object.assign([...found].sort(), { unclear });
 }
 
@@ -558,9 +559,10 @@ function classify(payload, rules, sessionDir) {
   const text = SHELLS.includes(tool) ? readCommand(exact, tool) + (/\bTMPDIR=/.test(exact) ? '\n#TMPDIR=' : '') : exact;
   // Before the other rules: a forced push that sends a secret is about the secret.
   const sent = SHELLS.includes(tool) ? pushedSecretsFiles(text, (payload && payload.cwd) || process.cwd()) : [];
-  if (sent.length) return { id: 'secrets-file-push', reason: sent.unclear
+  const forced = sent.length && rules.some(rule => rule.id === 'git-force-push' && new RegExp(rule.pattern, rule.flags || '').test(text)) ? ' It also overwrites the history of the remote.' : '';
+  if (sent.length) return { id: 'secrets-file-push', reason: (sent.unclear
     ? 'This repository has a file that usually holds secrets and that the remote does not have. A step before the push can change what is sent, so run the push as a command of its own: then it is only stopped when it sends such a file.'
-    : 'This push would send a file that usually holds secrets, for the first time. What was pushed cannot be taken back.', scope: 'always', tellUser: true, file: sent.join(', '), subject: hashExact(sent.join('\0')) };
+    : 'This push would send a file that usually holds secrets, for the first time. What was pushed cannot be taken back.') + forced, scope: 'always', tellUser: true, file: sent.join(', '), subject: hashExact(sent.join('\0')) };
   for (const rule of rules) {
     if (!rule.tools.includes(tool)) continue;
     if (!new RegExp(rule.pattern, rule.flags || '').test(text)) continue;

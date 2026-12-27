@@ -138,3 +138,16 @@ test('one broken card is named and hides nothing, and a missing id runs no gate'
   assert.equal(missing.status, 2);
   assert.match(missing.stderr, /usage/);
 });
+
+test('outside a clone the tests of Harness are not started, and the right command is named', (t) => {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-packed-')));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  fs.cpSync(path.join(ROOT, 'bin'), path.join(dir, 'bin'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'scripts', 'lib'), path.join(dir, 'scripts', 'lib'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(dir, 'package.json'));
+  for (const command of ['self-regression', 'test']) {
+    const r = spawnSync(process.execPath, [path.join(dir, 'bin', 'cli.js'), command], { encoding: 'utf8', timeout: 30000 });
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /harness verify-install/);
+  }
+});

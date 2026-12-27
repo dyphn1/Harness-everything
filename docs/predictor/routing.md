@@ -192,7 +192,8 @@ lingers as an orphan. It deletes only a state file that still names it.
 **Files.** State and lock live beside the manifest as
 `system-one-resident-<digest>.json` / `.starting`, where `<digest>` is the first
 16 hex digits of SHA-256 of the parsed manifest re-serialized with `JSON.stringify`
-(file key order). Editing the manifest
+(file key order), a NUL and the SHA-256 of the Python files of the predictor. So an
+update of Harness starts a new server, and the old one exits when idle. Editing the manifest
 therefore selects a new server; the old one exits when idle. The state file has
 exactly `schemaVersion: 1`, `pid`, `port`, `token` (64 hex), and `startedAt`, and
 is created with mode 0600; on Windows the file instead receives an explicit
