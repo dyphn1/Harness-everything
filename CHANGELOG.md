@@ -2,6 +2,34 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.29.0](https://github.com/dyphn1/Harness-everything/compare/v1.28.0...v1.29.0) (2026-12-27)
+
+### Features
+
+* **router:** decide again at each large stage of the work ([971ee6f](https://github.com/dyphn1/Harness-everything/commit/971ee6fe90cfebf9a2a4c2911b3e293e419318e4))
+* **workflow:** give each worker its place and boundary from the start ([8b8db24](https://github.com/dyphn1/Harness-everything/commit/8b8db241a9145318283a97c2512966ed941ee561))
+
+### Bug Fixes
+
+* answer empty states, read negations and correct outdated documents ([ff9ee36](https://github.com/dyphn1/Harness-everything/commit/ff9ee36d44e81651eabbf29bbcc12983e94348bd))
+* decide memory permission in one place and keep every saved copy ([1489c36](https://github.com/dyphn1/Harness-everything/commit/1489c361b1bdac3d5ea71e503887cc2322287858))
+* decide ownership by what was shipped, not by a name ([dc93afd](https://github.com/dyphn1/Harness-everything/commit/dc93afd03329866420bc12315fc85b2944998e82))
+* **installer:** keep the project's lessons when harness is removed ([c0a2011](https://github.com/dyphn1/Harness-everything/commit/c0a201115cd1d338152990a76fa9e9748141c1a2))
+* **installer:** let only the options say where uninstall works ([82045d5](https://github.com/dyphn1/Harness-everything/commit/82045d560cff9597d7c36df7f9d57509b8e90a47))
+* **installer:** load the path helper only when a path is printed ([c57e1ce](https://github.com/dyphn1/Harness-everything/commit/c57e1ceb9a3b4fef285a6af2d8c45ecc11481fd1))
+* **installer:** mark the files that the installer makes ([49daa73](https://github.com/dyphn1/Harness-everything/commit/49daa73c4ed081e023f3d36232f3efc5d3322aeb))
+* **installer:** redraw the menus in place and explain every command ([5f7fe5d](https://github.com/dyphn1/Harness-everything/commit/5f7fe5d8b261fdbd80974739e1726031476e4f18))
+* keep a started workflow valid and global changes out of the project ([be36dc1](https://github.com/dyphn1/Harness-everything/commit/be36dc1973e677a29b4c247353431f33d3e02816))
+* keep the frozen state format and the evidence text of the readme ([7e35852](https://github.com/dyphn1/Harness-everything/commit/7e358527025be144c5dcde25ca71089818aed624))
+* match the whole hook command and take permission only from a request ([70a39d9](https://github.com/dyphn1/Harness-everything/commit/70a39d92f3fc3adda0ba23006eb5ce95e805f29f))
+* **plugin-sync:** name a missing codex home only when codex complains about it ([7211879](https://github.com/dyphn1/Harness-everything/commit/7211879dad8c61c34b5069c7d4cb234c1c6809da))
+* remove only what harness wrote, and keep approvals across stages ([ec8081c](https://github.com/dyphn1/Harness-everything/commit/ec8081c51cc7782e16c6ad6d500d18e94f31a59d))
+* **router:** understand a report, a how-to and a short refusal ([dc223ce](https://github.com/dyphn1/Harness-everything/commit/dc223ce39693cd63260bf3370545969acc05aa19))
+
+### Performance Improvements
+
+* **predictor:** keep the lesson index in packed arrays ([a919cc8](https://github.com/dyphn1/Harness-everything/commit/a919cc88958f06d872b7c47b4c846bf49ab4f891))
+
 ## [1.28.0](https://github.com/dyphn1/Harness-everything/compare/v1.27.0...v1.28.0) (2026-12-26)
 
 ### Features
