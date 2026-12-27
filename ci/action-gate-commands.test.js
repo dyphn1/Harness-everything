@@ -231,7 +231,7 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   assert.strictEqual(at('git push origin'), 'secrets-file-push', 'the push setting of the remote');
   git('config', '--unset', 'remote.origin.push'); git('config', 'push.default', 'matching');
   for (const command of ['git push', 'git push origin']) assert.strictEqual(at(command), null, `the remote has no such branch: ${command}`);
-  git('push', '-q', 'origin', 'main:refs/heads/hidden');
+  git('push', '-q', 'origin', 'main:refs/heads/hidden'); // portability-lint: allow a refspec, no file name
   for (const command of ['git push', 'git push origin', 'git push origin :']) assert.strictEqual(at(command), 'secrets-file-push', `a matching branch: ${command}`);
   git('push', '-q', 'origin', '--delete', 'hidden');
   git('config', '--unset', 'push.default'); git('tag', 'v1', 'hidden');
