@@ -103,7 +103,7 @@ Let the job write the file as its last step:  <command>; echo "exit $?" > done.t
     ['ps', '<text>', 'Find processes without showing their command line', 'Prints number, age and program name only, because command lines can hold keys.'],
   ]],
   ['Harness itself', [
-    ['self-regression', '', 'Run the tests of Harness (also: test)', 'Takes several minutes.'],
+    ['self-regression', '', 'Run the tests of Harness, in a clone of its repository (also: test)', 'Takes several minutes.'],
     ['version', '', 'Show the version', ''],
   ]],
 ];
