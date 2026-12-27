@@ -9,12 +9,12 @@ Harness deliberately separates **semantic obligation strength** from **mechanica
 | Workflow routing / selected topology | **MUST** resolve required obligations | Observe/remind about unresolved lifecycle evidence | No |
 | Active required skill/reference binding | **MUST** load/resolve before its step passes; applicable skill core contract **MUST** be followed | Step/stage contract records declared binding dispositions; active paths only | No |
 | Iteration/revision/replan/worker numbers | **MAY** guide planning | Planning hints only | No |
-| Verification before claim | **MUST** | Stop/hooks remind when evidence is missing | No |
+| Verification before claim | **MUST** | Stop reminds once for each unverified edit when evidence is missing; on Claude Code and Codex the turn goes on once for it | No |
 | Boundary guard / huge-noisy context | **SHOULD** narrow reads/searches | Warn | No |
 | Destructive overwrite target inspection | **MUST** establish current state | Depth guard reminds/fails open on mechanism errors | No |
 | Tier-3/team isolation disposition | **MUST** resolve worktree or degraded fallback | Warn when unresolved | No |
 | Subagent declared scope / unexpected writes | **MUST** respect and reconcile | Report ambiguous/out-of-scope changes | No |
-| Commit scope | Staged diff review **MUST**; split unrelated concerns **SHOULD** | Atomic-commit reminder | No |
+| Commit scope | Staged diff review **MUST**; split unrelated concerns **SHOULD** | Reminder about large uncommitted changes | No |
 | Team stage/check/synthesis/verifier | **MUST** when selected | Record pass/fail/ambiguity/dependency evidence and remind | No |
 | Zoom-out reassessment | **MAY** reassess at the first meaningful signal or later; productive iteration may continue when attempts add evidence or narrow the cause | Agent-directed guidance | No |
 | Action/permission gate | Approval **MUST** precede governed side effects | Host/user authorization | **Yes — trust boundary** |
@@ -37,7 +37,7 @@ check. Neither a failure count nor review history forces a pause.
 
 A workflow may be marked `blocked`, `failed`, or carry legacy `budget-exhausted` evidence. Those states are useful diagnostics but no longer cause `workflow-remind.js` to reject mutation.
 
-Missing verification at Stop similarly produces a reminder rather than a bounce.
+Missing verification at Stop also produces a reminder and no lock. On Claude Code and Codex the text only reaches the agent when the turn goes on, so the turn continues once for each edited version of a file, and never twice in a row. On Codex this needs a transcript that shows the unchecked change; without one this hook stays silent. The compact profile (`HARNESS_CODEX_PROFILE=compact`) has its own Stop hook, which asks once for a requested change without evidence of a check, also when the transcript is missing or too large.
 
 ## Why #190 removed hard workflow enforcement
 

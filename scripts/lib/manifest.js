@@ -2,12 +2,26 @@
 // precisely those paths instead of sweeping shared directories that may also
 // hold content from other tools, the user's own manual additions, or
 // experience-review's locally-generated skills.
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
 const PACKAGE_NAME = 'harness-everything';
 const HARNESS_AUTHOR = 'Miya Daniel';
 const HARNESS_DIR_NAME = 'harness-everything';
+// Every file that any version copied into references/. The folder itself may also hold files of the user.
+const REFERENCE_FILES = ['definition-of-done.md', 'performance-checklist.md', 'platform-advisory-template.md', 'security-checklist.md'];
+// SHA-256 of every version of the files that install copied into references/, with LF line ends.
+// They are here because this file is also packaged on its own, without its neighbours.
+const REFERENCES = new Set([
+  'd1c75d2ae65d2c7a9cd01f93fa8de63e00e75f2fe5d08be224d576157054dcee',
+  '628539583b7f515f84d0b8e4f4210ccdc0449afd31901149a078209f0769e654',
+  '3d2b5cb13108ff4c4d8ac9f6fd1708c8b8fe9e7a811fbb96477912fb4fef04da',
+  '5e3a1d89c228a8218a1017442577809a650e6e87e3a31faa1fccc1bba1e19848',
+  '6e59ac0b94624b57a0365105cf92058b92ee3a588ab8afc5054723ef8e4d18ca',
+  'a8bbff3b1ac9122985e98fbe9a8fa09cd8ad53b190bac7f8f0f63687900f7d7a',
+]);
+const isShippedReference = text => REFERENCES.has(crypto.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex'));
 
 function getHarnessDir(homeDir) {
   return path.join(homeDir, HARNESS_DIR_NAME);
@@ -40,16 +54,30 @@ function isManifestEmpty(data) {
     (data.agents || []).length === 0;
 }
 
+// Removes the reference files we shipped and nothing else. The content decides, not the path: the folder can
+// lead somewhere else, and a file with one of our names can be changed or a link. With `replace` something of
+// the user that is in the way gets another name; otherwise it stays.
+function removeReferences(harnessDir, { replace = false } = {}) {
+  const dir = path.join(harnessDir, 'references');
+  const clear = (file, ours) => {
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!stat) return;
+    if (stat.isFile() && ours && isShippedReference(fs.readFileSync(file, 'utf8'))) fs.unlinkSync(file);
+    else if (replace) console.log(`  Kept your own file under another name: ${require('./workspace').setAside(file)}`);
+  };
+  if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) { clear(dir, false); return; }
+  for (const file of REFERENCE_FILES) clear(path.join(dir, file), true);
+  if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+}
+
 // `references/` is copied by the installer into the same Harness-owned
 // bookkeeping directory as manifest.json. Once the manifest contains no
-// owned artifacts, both are package-owned leftovers and can be removed as a
-// unit without touching the platform home around them.
+// owned artifacts, the manifest and the reference files we shipped can go.
 function removeManifestArtifactsIfEmpty(manifestPath, data) {
   if (!isManifestEmpty(data)) return false;
   if (fs.existsSync(manifestPath)) fs.unlinkSync(manifestPath);
   const harnessDir = path.dirname(manifestPath);
-  const referencesDir = path.join(harnessDir, 'references');
-  if (fs.existsSync(referencesDir)) fs.rmSync(referencesDir, { recursive: true, force: true });
+  removeReferences(harnessDir);
   try {
     if (fs.existsSync(harnessDir) && fs.readdirSync(harnessDir).length === 0) fs.rmdirSync(harnessDir);
   } catch (e) {
@@ -129,6 +157,9 @@ module.exports = {
   PACKAGE_NAME,
   HARNESS_AUTHOR,
   HARNESS_DIR_NAME,
+  REFERENCE_FILES,
+  removeReferences,
+  isShippedReference,
   getHarnessDir,
   getManifestPath,
   readManifest,

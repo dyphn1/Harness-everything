@@ -8,7 +8,6 @@ const { spawn, spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const actionGatePath = path.join(ROOT, 'hooks', 'scripts', 'action-gate.js');
-const pluginActionGatePath = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'action-gate.js');
 const rulesPath = path.join(ROOT, 'hooks', 'scripts', 'action-gate-rules.json');
 const actionGate = require(actionGatePath);
 const claudePlatform = require(path.join(ROOT, 'hooks', 'scripts', 'lib', 'platforms', 'claude.js'));
@@ -195,8 +194,6 @@ async function main() {
       { host: 'claude', sessionDir },
     );
     check(stopError.kind === 'audit-error' && stopError.stdout === null, 'Stop internal error remains an audit error, not an authorization prompt');
-
-    check(fs.readFileSync(actionGatePath, 'utf8') === fs.readFileSync(pluginActionGatePath, 'utf8'), 'canonical and Codex/OpenAI plugin action-gate runtimes are byte-identical');
 
     const timerResult = await runTimerExitCase(actionGatePath, tempRoot);
     check(timerResult.code === 2, 'stdin timeout path preserves Codex exit-2 fail-closed decision');

@@ -19,7 +19,7 @@ jobs:
       - name: Generate host plugin package
         run: node scripts/host-plugin-generate.js
       - name: Install Harness for eval
-        run: node scripts/harness-install.js install --force
+        run: node scripts/harness-install.js install --claude -y
       - name: Run behavioral evals
         run: |
           # Run evals if claude CLI is available; skip gracefully otherwise

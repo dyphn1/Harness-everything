@@ -196,3 +196,56 @@ for (const args of [['--hermes'], ['--codex'], ['--claude', '--no-skills']]) {
     assert.equal(result.status, 0, result.stderr + result.stdout);
   });
 }
+
+// Runs the installer as if a person sat at a terminal and pressed Enter in every menu.
+function atTerminal(t, args, { key = "undefined, { name: 'return' }", status = 0 } = {}) {
+  const { repo, home, base } = project(t);
+  const preload = path.join(base, 'terminal.js');
+  fs.writeFileSync(preload, `
+    const { EventEmitter } = require('node:events');
+    const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {} });
+    Object.defineProperty(process, 'stdin', { value: stdin });
+    Object.defineProperty(process.stdout, 'isTTY', { value: true });
+    let idle = 0; // a second without a menu ends it
+    const keys = setInterval(() => { idle = stdin.listenerCount('keypress') ? 0 : idle + 1; if (idle > 50) clearInterval(keys); stdin.emit('keypress', ${key}); }, 20);`);
+  const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData'), HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, 'state') };
+  const run = spawnSync(process.execPath, ['-r', preload, path.join(ROOT, 'scripts', 'harness-install.js'), ...args], { cwd: repo, env, encoding: 'utf8' });
+  assert.equal(run.status, status, run.stderr);
+  return { repo, out: run.stdout };
+}
+
+test('--no-skills also holds in the menus', t => {
+  const { repo, out } = atTerminal(t, ['install', '--no-skills']);
+  assert.match(out, /which hosts/);
+  assert.doesNotMatch(out, /which skills/);
+  assert.ok(fs.existsSync(path.join(repo, '.claude', 'settings.json')));
+  assert.ok(!fs.existsSync(path.join(repo, '.claude', 'skills')) && !fs.existsSync(path.join(repo, '.agents')));
+  assert.ok(fs.existsSync(path.join(atTerminal(t, ['install']).repo, '.claude', 'skills', 'tdd')), 'control: without the option the menu installs them');
+});
+
+test('add without a name lists the skills, also at a terminal', t => {
+  const { repo, out } = atTerminal(t, ['add']);
+  assert.match(out, /^tdd: /m);
+  assert.match(out, /Nothing was installed/);
+  assert.deepEqual(fs.readdirSync(repo), ['.git']);
+});
+
+test('verify names an option it does not know and runs no test', t => {
+  const { repo, run } = project(t);
+  fs.writeFileSync(path.join(repo, 'package.json'), '{"scripts":{"test":"echo TESTS-RAN"}}');
+  const wrong = run(['verify', '--bogus']);
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /unknown option --bogus/);
+  assert.doesNotMatch(wrong.stdout, /TESTS-RAN/);
+  fs.writeFileSync(path.join(repo, 'ran.js'), 'console.log("RAN")');
+  const wrapped = run(['verify', '--bogus', '--', 'node', 'ran.js']);
+  assert.equal(wrapped.status, 1);
+  assert.doesNotMatch(wrapped.stdout, /RAN/);
+  assert.match(run(['verify', '--', 'node', 'ran.js', '--bogus']).stdout, /RAN/, 'control: behind -- it belongs to the command');
+  assert.match(run(['verify']).stdout, /TESTS-RAN/, 'control: without it the test runs');
+});
+
+test('Ctrl+C in a menu ends it and installs nothing', t => {
+  const { repo } = atTerminal(t, ['install'], { key: "undefined, { name: 'c', ctrl: true }", status: 130 });
+  assert.deepEqual(fs.readdirSync(repo), ['.git']);
+});

@@ -241,6 +241,7 @@ function hostDuration(payload) {
 }
 
 function recordSkillHook(payload) {
+  if (!telemetryEnabled()) return { ok: true, disabled: true }; // off also means no state file
   try {
     const hookEvent = String(payload?.hook_event_name || payload?.hookEventName || '');
     const toolName = String(payload?.tool_name || payload?.toolName || '');

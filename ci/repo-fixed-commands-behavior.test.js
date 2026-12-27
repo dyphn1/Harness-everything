@@ -23,7 +23,7 @@ function github({ view = {}, checks = [ok], attempt = 1, rerun = () => '' }) {
   const run = args => {
     calls.push(args.join(' '));
     if (args[0] === 'pr') return JSON.stringify({ headRefOid: HEAD, mergeable: 'MERGEABLE', state: 'OPEN', url: 'https://github.com/o/r/pull/7',
-      statusCheckRollup: typeof checks === 'function' ? checks() : checks, ...view });
+      statusCheckRollup: typeof checks === 'function' ? checks() : checks, ...(typeof view === 'function' ? view() : view) });
     if (args[0] === 'run') return rerun();
     if (/\/jobs\/90$/.test(args[1])) return JSON.stringify({ steps: [], runner_id: 0 });
     return JSON.stringify(/\/jobs\//.test(args[1]) ? { steps: [1] } : { run_attempt: attempt });
@@ -79,6 +79,9 @@ test('green only when every check passed, also those of other apps', async () =>
 test('a workflow that registers late is not missed, and a new commit starts over', async () => {
   let n = 0;
   assert.equal((await go(github({ checks: () => (n++ ? [ok, broken] : [ok]) }))).code, 1);
+  let looks = 0;
+  const pushed = await go(github({ view: () => ({ headRefOid: (looks++ ? 'b' : 'a').repeat(40) }) }));
+  assert.deepEqual([pushed.code, looks], [0, 3], 'green counts when the same commit was green twice');
 });
 
 test('a real failure ends the wait and starts nothing again', async () => {

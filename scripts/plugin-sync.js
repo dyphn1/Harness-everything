@@ -864,7 +864,7 @@ function sync(options, dependencies = {}) {
   return summary;
 }
 
-function main(argv = process.argv.slice(2)) {
+function main(argv = process.argv.slice(2), dependencies = {}) {
   let options;
   try {
     options = parseArgs(argv);
@@ -878,7 +878,7 @@ function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
-  const summary = sync(options);
+  const summary = sync(options, dependencies);
   if (options.json) console.log(JSON.stringify(summary, null, 2));
   else {
     for (const result of summary.results) {

@@ -504,7 +504,7 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
     const refSrc = path.join(harnessSourceDir, 'references');
     if (fs.existsSync(refSrc)) {
       const refDest = path.join(path.dirname(target.manifestPath), 'references');
-      if (fs.existsSync(refDest)) fs.rmSync(refDest, { recursive: true, force: true });
+      manifest.removeReferences(path.dirname(target.manifestPath), { replace: true });
       copyDir(refSrc, refDest);
     }
 

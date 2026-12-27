@@ -35,11 +35,14 @@ for (const entries of Object.values(hooks)) {
     for (const command of entry.hooks || []) {
       assert.strictEqual(command.type, 'command');
       assert.ok(command.commandWindows, 'every packaged command hook needs a Windows override');
-      const match = command.command.match(/\$PLUGIN_ROOT\/([^"']+)/);
-      if (match) commandPaths.push(path.join(PLUGIN, match[1]));
+      const match = /^node "\$\{PLUGIN_ROOT\}\/([^"]+)"((?: --[\w-]+)*)$/.exec(command.command);
+      assert.ok(match, `unknown form of command: ${command.command}`);
+      assert.strictEqual(command.commandWindows, `node "\${PLUGIN_ROOT}\\${match[1].replaceAll('/', '\\')}"${match[2]}`);
+      commandPaths.push(path.join(PLUGIN, match[1]));
     }
   }
 }
+assert.ok(commandPaths.length > 0);
 for (const commandPath of commandPaths) {
   assert.ok(fs.existsSync(commandPath), `packaged hook command is missing: ${path.relative(PLUGIN, commandPath)}`);
 }

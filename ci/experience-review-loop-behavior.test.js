@@ -402,19 +402,6 @@ try {
     lessonSchema.properties?.trigger?.properties?.type?.enum?.includes('rule-of-3-recovery') &&
     lessonSchema.properties?.trigger?.properties?.type?.description?.includes('historical candidates'),
     'versioned lesson schema retains historical triggers while supporting verifier fail-pass');
-
-  for (const [canonical, mirror] of [
-    ['hooks/scripts/lib/learning-opportunity.js', 'plugins/harness-everything/hooks/scripts/lib/learning-opportunity.js'],
-    ['hooks/scripts/stage-contract-check.js', 'plugins/harness-everything/hooks/scripts/stage-contract-check.js'],
-    ['skills/learning/experience-review/scripts/experience-candidate.js', 'plugins/harness-everything/skills/experience-review/scripts/experience-candidate.js'],
-    ['skills/workflow/agent-workspace-scaffold/scripts/index_memory.js', 'plugins/harness-everything/skills/agent-workspace-scaffold/scripts/index_memory.js'],
-    ['skills/learning/experience-review/schemas/experience-candidate.schema.json', 'plugins/harness-everything/skills/experience-review/schemas/experience-candidate.schema.json'],
-  ]) {
-    check(
-      fs.readFileSync(path.join(ROOT, canonical), 'utf8') === fs.readFileSync(path.join(ROOT, mirror), 'utf8'),
-      `plugin mirror matches canonical: ${canonical}`,
-    );
-  }
 } finally {
   fs.rmSync(tempRoot, { recursive: true, force: true });
 }

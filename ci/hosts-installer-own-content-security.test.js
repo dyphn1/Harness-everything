@@ -209,9 +209,9 @@ test('verify-install does not believe a label', (t) => {
   }
   const s = setup(t);
   ok(s.run('install', '--claude', '-y'));
-  assert.doesNotMatch(s.run('verify-install').stdout, /no hooks of Harness/);
+  assert.doesNotMatch(s.run('verify-install').stderr, /no hooks of Harness/);
   s.put('.claude/settings.json', '{}');
-  assert.match(s.run('verify-install').stdout, /no hooks of Harness/);
+  assert.match(s.run('verify-install').stderr, /no hooks of Harness/);
 });
 
 test('a command that only names our script is not ours', (t) => {
@@ -385,4 +385,139 @@ test('uninstall fails when the hooks could not be taken out', (t) => {
   assert.doesNotMatch(r.stdout, /\nDone\./);
   assert.match(r.stdout + r.stderr, /settings\.json/);
   assert.equal(s.read('.claude/settings.json'), '{ broken');
+});
+
+test('own files beside our references survive an update and an uninstall', (t) => {
+  const s = setup(t);
+  const refs = '.claude/harness-everything/references';
+  ok(s.run('install', '--claude', '-y'));
+  assert.ok(s.has(`${refs}/security-checklist.md`));
+  s.put(`${refs}/my-notes.md`, 'mine');
+  s.put(`${refs}/team/deep.md`, 'mine too');
+  ok(s.run('install', '--claude', '-y'));
+  assert.equal(s.read(`${refs}/my-notes.md`), 'mine');
+  ok(s.run('uninstall', '--local', '--skills', '-y'));
+  assert.equal(s.read(`${refs}/my-notes.md`), 'mine');
+  assert.equal(s.read(`${refs}/team/deep.md`), 'mine too');
+  assert.ok(!s.has(`${refs}/security-checklist.md`), 'ours go');
+  const { REFERENCE_FILES, isShippedReference } = require('../scripts/lib/manifest');
+  const shipped = path.join(__dirname, '..', 'references');
+  for (const file of fs.readdirSync(shipped)) assert.ok(REFERENCE_FILES.includes(file) && isShippedReference(fs.readFileSync(path.join(shipped, file), 'utf8')), `${file} would stay after an uninstall; add it and its hash to manifest.js`);
+});
+
+test('verify-install fails for a broken record and for missing hooks', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '-y'));
+  ok(s.run('verify-install'));
+  const settings = s.read('.claude/settings.json');
+  fs.rmSync(path.join(s.repo, '.claude/settings.json'));
+  const noHooks = s.run('verify-install');
+  assert.equal(noHooks.status, 1, noHooks.stdout);
+  assert.match(noHooks.stderr, /no hooks of Harness.*harness install --claude/);
+  s.put('.claude/settings.json', settings);
+  ok(s.run('verify-install'));
+  for (const text of ['{broken', 'null', '[]', '{}', '{"skills":"oops"}']) {
+    s.put('.claude/harness-everything/manifest.json', text);
+    const broken = s.run('verify-install');
+    assert.equal(broken.status, 1, `${text}: ${broken.stdout}`);
+    assert.match(broken.stderr, /cannot be read/, text);
+  }
+  for (const mode of [['--copy'], []]) {
+    const lost = setup(t);
+    ok(lost.run('install', '--claude', '-y', ...mode));
+    lost.put('.claude/harness-everything/manifest.json', '{"package":"harness-everything","skills":[]}');
+    assert.equal(lost.run('verify-install').status, 1, `skills that the record does not know ${mode}`);
+  }
+});
+
+test('one skill for the home folder is there, passes the check and can be removed', (t) => {
+  for (const mode of [['--copy'], []]) {
+    const s = setup(t);
+    const skill = path.join(s.dir, '.agents/skills/tdd/SKILL.md');
+    ok(s.run('add', 'tdd', '--global', ...mode));
+    assert.ok(fs.existsSync(skill));
+    ok(s.run('verify-install', '--global'));
+    ok(s.run('uninstall', '--global', '--skills', '-y'));
+    assert.ok(!fs.existsSync(skill));
+  }
+});
+
+test('a file of the user with the name of one of ours is kept, whatever leads to it', (t) => {
+  const name = 'security-checklist.md';
+  for (const kind of ['changed file', 'linked installation folder', 'file in place of the folder']) {
+    const s = setup(t);
+    const home = path.join(s.repo, '.claude/harness-everything');
+    ok(s.run('install', '--claude', '-y'));
+    if (kind === 'linked installation folder') {
+      fs.renameSync(home, path.join(s.dir, 'elsewhere'));
+      fs.symlinkSync(path.join(s.dir, 'elsewhere'), home, process.platform === 'win32' ? 'junction' : 'dir');
+    }
+    const mine = path.join(home, 'references', ...(kind === 'file in place of the folder' ? [] : [name]));
+    const write = () => { fs.rmSync(mine, { recursive: true, force: true }); fs.writeFileSync(mine, 'mine'); };
+    write();
+    const update = s.run('install', '--claude', '-y');
+    ok(update);
+    assert.match(update.stdout, /Kept your own file under another name/, kind);
+    assert.equal(fs.readFileSync(`${mine}.replaced`, 'utf8'), 'mine', `${kind}: update`);
+    assert.match(fs.readFileSync(path.join(home, 'references', name), 'utf8'), /Security/, `${kind}: ours is there again`);
+    write();
+    ok(s.run('uninstall', '--local', '--skills', '-y'));
+    assert.equal(fs.readFileSync(mine, 'utf8'), 'mine', `${kind}: uninstall`);
+  }
+});
+
+test('an update and an uninstall never write or delete through a link', (t) => {
+  for (const kind of ['file', 'folder']) {
+    const s = setup(t);
+    const refs = path.join(s.repo, '.claude/harness-everything/references');
+    const mine = path.join(s.dir, 'mine');
+    const file = path.join(mine, 'security-checklist.md');
+    fs.mkdirSync(mine);
+    fs.writeFileSync(file, 'mine');
+    const link = () => {
+      if (kind === 'file') { fs.rmSync(path.join(refs, 'security-checklist.md'), { force: true }); fs.symlinkSync(file, path.join(refs, 'security-checklist.md')); }
+      else { fs.rmSync(refs, { recursive: true }); fs.symlinkSync(mine, refs, process.platform === 'win32' ? 'junction' : 'dir'); }
+    };
+    ok(s.run('install', '--claude', '-y'));
+    try { link(); } catch (error) { if (error.code === 'EPERM') continue; throw error; } // Windows without the right to link files
+    ok(s.run('install', '--claude', '-y'));
+    assert.equal(fs.readFileSync(file, 'utf8'), 'mine', `${kind}: update`);
+    assert.match(fs.readFileSync(path.join(refs, 'security-checklist.md'), 'utf8'), /Security/, `${kind}: ours is there again`);
+    const own = kind === 'file' ? path.join(refs, 'security-checklist.md') : refs;
+    assert.ok(fs.lstatSync(`${own}.replaced`).isSymbolicLink(), `${kind}: the link has another name`);
+    link();
+    ok(s.run('uninstall', '--local', '--skills', '-y'));
+    assert.equal(fs.readFileSync(file, 'utf8'), 'mine', `${kind}: uninstall`);
+    assert.ok(fs.lstatSync(own).isSymbolicLink(), `${kind}: the link stays`);
+  }
+});
+
+test('git sees none of our skills after an install, for every host', (t) => {
+  for (const host of ['--claude', '--cursor', '--copilot', '--codex', '--continue', '--hermes']) {
+    const s = setup(t);
+    ok(s.run('install', host, '-y'));
+    const seen = spawnSync('git', ['status', '--short', '-uall'], { cwd: s.repo, encoding: 'utf8' }).stdout;
+    assert.doesNotMatch(seen, /skills/, `${host}: ${seen.slice(0, 300)}`);
+  }
+});
+
+test('where links are not possible the skills are copied, and --symlink says why it cannot', (t) => {
+  const preload = path.join(os.tmpdir(), `no-links-${process.pid}.js`);
+  fs.writeFileSync(preload, "require('fs').symlinkSync = () => { throw Object.assign(new Error('EPERM: links are off'), { code: 'EPERM' }); };");
+  t.after(() => fs.rmSync(preload, { force: true }));
+  const before = process.env.NODE_OPTIONS;
+  process.env.NODE_OPTIONS = `--require "${preload.replace(/\\/g, '/')}"`;
+  try {
+    const s = setup(t);
+    ok(s.run('install', '--claude', '-y'));
+    assert.ok(!fs.lstatSync(path.join(s.repo, '.claude/skills/tdd')).isSymbolicLink());
+    ok(s.run('verify-install', '--root', s.repo));
+    ok(s.run('verify-install', '--manifest', path.join(s.repo, '.claude/harness-everything/manifest.json')));
+    assert.equal(s.run('verify-install', '--root', s.dir).status, 1);
+    const strict = setup(t).run('install', '--claude', '--symlink', '-y');
+    assert.equal(strict.status, 1);
+    assert.match(strict.stderr, /links are off/);
+  } finally {
+    if (before === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = before;
+  }
 });

@@ -114,7 +114,7 @@ Package and mechanism tests must not be promoted to `Live verified` in the compa
 
 ## Tool coverage
 
-Current Harness PreToolUse enforcement remains wired to the tool set explicitly covered by the package (`Bash|apply_patch`). Codex hooks can cover additional local function/MCP tools, but those tools must not be claimed as action-gated until Harness has a safe classifier/rule representation for their structured inputs. Hosted tools do not use the local function-tool hook path, and specialized tool paths may opt out; Codex documents tool hooks as a useful guardrail rather than a complete enforcement boundary.
+Current Harness PreToolUse enforcement is wired to `Bash`, `apply_patch` and MCP tools (`mcp__.*`). Codex hooks can cover additional local function tools, but those must not be claimed as action-gated until Harness has a safe classifier/rule representation for their structured inputs. Hosted tools do not use the local function-tool hook path, and specialized tool paths may opt out; Codex documents tool hooks as a useful guardrail rather than a complete enforcement boundary.
 
 ## References
 

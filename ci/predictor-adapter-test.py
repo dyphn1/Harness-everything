@@ -512,9 +512,11 @@ class ResidentServerTests(unittest.TestCase):
                                   kwargs={'scorer_factory': stub_factory, 'idle_timeout_s': idle}, daemon=True)
         thread.start()
         deadline = time.time() + 10
-        while not self.state.exists() and time.time() < deadline:
+        # The lock goes after the state file is there, so that a caller always finds one of them.
+        while (self.lock.exists() or not self.state.exists()) and time.time() < deadline:
             time.sleep(0.02)
         self.assertTrue(self.state.exists())
+        self.assertFalse(self.lock.exists())
         return thread, json.loads(self.state.read_text(encoding='utf-8'))
 
     def request(self, context='fix', options=('a', 'b')):

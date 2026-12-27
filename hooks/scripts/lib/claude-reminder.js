@@ -1,13 +1,14 @@
 'use strict';
-// Claude Code shows the model only additionalContext; stderr at exit 0 stays in the log (#758, #760).
+// Claude Code and Codex show the model only additionalContext; stderr at exit 0 stays in the log (#758, #760).
+// Codex knows that field before and after a tool, not at Stop: https://learn.chatgpt.com/docs/hooks
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The host reads stdout as one JSON text, so with --claude everything meant for the log goes to stderr.
-const claude = process.argv.includes('--claude');
-if (claude) console.log = console.error;
+// The host reads stdout as one JSON text, so with a host flag everything meant for the log goes to stderr.
+const reachesModel = ['--claude', '--codex'].some(flag => process.argv.includes(flag));
+if (reachesModel) console.log = console.error;
 
 // Says a text once for each key in a session. Without a key it always speaks.
 function remind(event, text, { sessionDir, key } = {}) {
@@ -20,4 +21,4 @@ function remind(event, text, { sessionDir, key } = {}) {
   process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } })}\n`);
 }
 
-module.exports = { claude, remind };
+module.exports = { reachesModel, remind };

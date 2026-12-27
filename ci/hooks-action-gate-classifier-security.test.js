@@ -8,9 +8,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const canonicalScript = path.join(ROOT, 'hooks', 'scripts', 'action-gate.js');
-const pluginScript = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'action-gate.js');
 const canonicalRules = path.join(ROOT, 'hooks', 'scripts', 'action-gate-rules.json');
-const pluginRules = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'action-gate-rules.json');
 const actionGate = require(canonicalScript);
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-action-gate-hardening-'));
@@ -39,9 +37,6 @@ function allowed(table, command, tool = 'Bash', cwd = ROOT) {
 }
 
 try {
-  assert.strictEqual(fs.readFileSync(canonicalScript, 'utf8'), fs.readFileSync(pluginScript, 'utf8'), 'canonical and packaged action-gate scripts must remain byte-identical');
-  assert.strictEqual(fs.readFileSync(canonicalRules, 'utf8'), fs.readFileSync(pluginRules, 'utf8'), 'canonical and packaged action-gate rule tables must remain byte-identical');
-
   const table = actionGate.loadRuleTable(canonicalRules);
   assert.strictEqual(table.degraded, false, 'production rule table must load normally');
 

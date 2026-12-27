@@ -1,0 +1,12 @@
+[
+  "eval-fixture-entrypoints-consistency.test.js",
+  "eval-paired-benchmark-behavior.test.js",
+  "eval-yaml-checks-behavior.test.js",
+  "experience-store-behavior.test.js",
+  "hooks-context-read-remind-behavior.test.js",
+  "hooks-subagent-scope-check-behavior.test.js",
+  "hooks-verification-remind-behavior.test.js",
+  "predictor-cycle-run-behavior.test.js",
+  "skills-core-standalone-packaging.test.js",
+  "skills-shared-guides-packaging.test.js"
+]

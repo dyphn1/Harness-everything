@@ -151,3 +151,20 @@ test('outside a clone the tests of Harness are not started, and the right comman
     assert.match(r.stderr, /harness verify-install/);
   }
 });
+
+test('the start is silent in a folder without Harness, and Claude Code in the VS Code terminal is not Copilot', (t) => {
+  const start = 'skills/workflow/harness-everything/scripts/session-bootstrap.js';
+  const nowhere = run(t, start, [], { input: '{}' });
+  assert.equal(nowhere.stdout + nowhere.stderr, '');
+  assert.equal(nowhere.status, 0);
+  const repo = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-vscode-')));
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true, maxRetries: 5 }));
+  assert.equal(spawnSync('git', ['init', '-q', repo]).status, 0);
+  fs.mkdirSync(path.join(repo, '.claude'));
+  fs.writeFileSync(path.join(repo, '.claude', 'settings.json'), '{"id":"harness:pre:session-bootstrap"}');
+  const input = JSON.stringify({ session_id: 's', cwd: repo });
+  const inCode = (env) => run(t, start, [], { input, env: { TERM_PROGRAM: 'vscode', ...env } }).stdout;
+  assert.match(inCode({}), /Starting Harness[\s\S]*copilot/i, 'control: VS Code alone counts as Copilot');
+  assert.match(inCode({ CLAUDECODE: '1' }), /Starting Harness/);
+  assert.doesNotMatch(inCode({ CLAUDECODE: '1' }), /copilot/i);
+});

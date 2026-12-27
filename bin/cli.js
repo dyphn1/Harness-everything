@@ -17,8 +17,8 @@ if (!command || command === '--help' || command === '-h') {
 }
 
 if (command === '--version' || command === '-v' || command === 'version') {
-  if (args.slice(1).some(arg => arg === '--help' || arg === '-h')) console.log('Usage: harness version   (also --version, -v)\nPrints the version of the installed package.\n');
-  showVersion();
+  if (args.slice(1).some(arg => arg === '--help' || arg === '-h')) console.log('Usage: harness version   (also --version, -v)\nPrints the version of the installed package.');
+  else showVersion();
   process.exit(0);
 }
 
@@ -51,6 +51,15 @@ switch (command) {
     break;
   case 'verify':
     // Bare `verify` is the project gate; these two forms record a witness (DIST-008).
+    {
+      // An option that is not known must not quietly start anything. What follows -- belongs to the command.
+      const own = args.slice(1, args.includes('--') ? args.indexOf('--') : undefined);
+      const unknown = own.find((arg, i) => arg !== '--item' && own[i - 1] !== '--item');
+      if (unknown) {
+        console.error(`Verification failed: unknown ${unknown.startsWith('-') ? 'option' : 'argument'} ${unknown}; see harness verify --help`);
+        process.exit(1);
+      }
+    }
     if (recordsWitness(args)) runCore(args);
     else runVerify();
     break;
@@ -127,7 +136,7 @@ function runSelfRegression() {
   }
   const regressionPath = path.resolve(__dirname, '..', 'skills', 'learning', 'experience-review', 'scripts', 'self-regression.js');
   if (fs.existsSync(regressionPath)) {
-    const result = spawnSync('node', [regressionPath], { stdio: 'inherit' });
+    const result = spawnSync(process.execPath, [regressionPath], { stdio: 'inherit' });
     process.exit(result.status);
   } else {
     console.error("[Error] Self-regression script not found.");
@@ -146,7 +155,7 @@ function runNext(nextArgs) {
     process.exit(1);
   }
   const prompt = nextArgs.join(' ');
-  const result = spawnSync('node', [routerPath, prompt], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [routerPath, prompt], { stdio: 'inherit' });
   process.exit(result.status === null ? 1 : result.status);
 }
 
@@ -156,7 +165,7 @@ function runVerify() {
     console.error("[Error] Verify gate script not found at skills/workflow/harness-everything/scripts/project-verify.js");
     process.exit(1);
   }
-  const result = spawnSync('node', [gatePath], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [gatePath], { stdio: 'inherit' });
   process.exit(result.status === null ? 1 : result.status);
 }
 
@@ -181,7 +190,7 @@ function runInstallVerification(verifyArgs) {
     console.error('[Error] Install verification script not found.');
     process.exit(1);
   }
-  const result = spawnSync('node', [script, ...verifyArgs], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [script, ...verifyArgs], { stdio: 'inherit' });
   process.exit(result.status === null ? 1 : result.status);
 }
 
@@ -191,7 +200,7 @@ function runCodexHooksCompat(compatArgs) {
     console.error('[Error] Codex hooks compatibility script not found.');
     process.exit(1);
   }
-  const result = spawnSync('node', [script, ...compatArgs], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [script, ...compatArgs], { stdio: 'inherit' });
   process.exit(result.status === null ? 1 : result.status);
 }
 
@@ -206,6 +215,6 @@ function runPluginSync(pluginArgs) {
     console.error('[Error] Native plugin synchronization script not found.');
     process.exit(1);
   }
-  const result = spawnSync('node', [script, ...pluginArgs], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [script, ...pluginArgs], { stdio: 'inherit' });
   process.exit(result.status === null ? 1 : result.status);
 }

@@ -71,8 +71,13 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
     }
     return { checked: true, failures };
   }
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { /* reported below */ }
+  if (!Array.isArray(raw?.skills)) {
+    failures.push('the record of the installation cannot be read. Write it again: harness install');
+    return { checked: true, failures };
+  }
   const data = manifest.readManifest(manifestPath);
-  if (!data.skills.length) return { checked: false, failures }; // agents alone are no installation
   if (data.package !== manifest.PACKAGE_NAME) failures.push(`manifest package is ${data.package || '(missing)'}`);
   if (data.version !== packageVersion) failures.push(`STALE version: installed ${data.version || '(missing)'}, source ${packageVersion}`);
   const known = availableSkills();
@@ -95,11 +100,13 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
   if (expectedSkillRoot && fs.existsSync(expectedSkillRoot)) {
     for (const entry of fs.readdirSync(expectedSkillRoot, { withFileTypes: true })) {
       const dir = path.join(expectedSkillRoot, entry.name);
-      if (entry.isDirectory() && isHarnessSkill(dir) && !linked.has(path.resolve(dir)) && !recordedPaths.has(path.resolve(dir))) {
+      // Beside other records a link can be the user's own; with an empty record nobody knows it.
+      if ((entry.isDirectory() || (!data.skills.length && entry.isSymbolicLink())) && isHarnessSkill(dir) && !linked.has(path.resolve(dir)) && !recordedPaths.has(path.resolve(dir))) {
         failures.push(`untracked Harness skill copy: ${entry.name}`);
       }
     }
   }
+  if (!data.skills.length && !failures.some(text => text.startsWith('untracked'))) return { checked: false, failures: [] }; // agents alone are no installation
   return { checked: true, failures };
 }
 
@@ -186,7 +193,8 @@ function main() {
   }
   const claude = path.join(options.global ? userHome : options.root || '', '.claude');
   if (!options.manifestPath && fs.existsSync(manifest.getManifestPath(claude)) && !configuredFiles(path.dirname(claude)).includes('.claude/settings.json')) {
-    console.log('Note: Claude Code has the skills but no hooks of Harness. To add them: harness install --claude');
+    console.error(`  FAIL Claude Code has the skills but no hooks of Harness. To add them: harness install --claude${options.global ? ' --global' : ''}`);
+    failures++;
   }
   if (!checked) {
     console.error('No Harness installation manifest found. Install Harness before verifying it.');

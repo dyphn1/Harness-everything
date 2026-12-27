@@ -13,7 +13,8 @@ function git(dir, args) { const r = spawnSync('git', args, { cwd: dir, encoding:
 function init(dir) { fs.mkdirSync(dir, { recursive: true }); git(dir, ['init']); }
 test('paths resolve repository, state directory, and non-repository', () => {
   const { dir, env } = fixture(); const repo = path.join(dir, 'repo'); init(repo);
-  assert.equal(fs.realpathSync.native(repoRoot(repo)), fs.realpathSync.native(repo)); // macOS /var alias, Windows 8.3 (E-0011) assert.match(stateDir(repo, env), /state/);
+  assert.equal(fs.realpathSync.native(repoRoot(repo)), fs.realpathSync.native(repo)); // macOS /var alias, Windows 8.3 (E-0011)
+  assert.match(stateDir(repo, env), /state/);
   assert.equal(repoRoot(dir), null); assert.equal(path.basename(stateDir(dir, env)), 'no-repo');
 });
 test('sense detects package managers, host override, linked worktrees and summarizes', () => {

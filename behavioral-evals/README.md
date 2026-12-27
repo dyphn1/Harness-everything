@@ -68,7 +68,7 @@ node behavioral-evals/run.js validate
 
 # Validate fixture boundaries and execution-evidence assertions
 node behavioral-evals/case-validator.js validate
-node ci/test-behavioral-case-validation.js
+node ci/eval-case-validation-behavior.test.js
 
 # Archive sanitized historical evidence and regenerate the triage matrix
 node behavioral-evals/evidence-tool.js triage --out behavioral-evals/evidence/2026-09-07

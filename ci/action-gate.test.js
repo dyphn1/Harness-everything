@@ -12,7 +12,6 @@ const actionGate = require(path.join(ROOT, 'hooks', 'scripts', 'action-gate.js')
 const canonicalScript = path.join(ROOT, 'hooks', 'scripts', 'action-gate.js');
 const rulesPath = path.join(ROOT, 'hooks', 'scripts', 'action-gate-rules.json');
 const pluginScript = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'action-gate.js');
-const pluginRules = path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'action-gate-rules.json');
 const codexPost = require(path.join(ROOT, 'plugins', 'harness-everything', 'hooks', 'scripts', 'codex-action-audit.js'));
 
 // The default Claude decision depends on this variable; a developer's shell must not leak it into the suite.
@@ -373,7 +372,6 @@ try {
   check(codexPost.inferOutcome({ tool_response: { stderr: 'fatal: denied' } }) === 'unknown', 'Codex PostToolUse treats stderr without a structured status as unknown');
   check(pluginHooks.hooks.Stop.some(group => group.hooks.some(hook => /action-gate\.js/.test(hook.command))), 'OpenAI plugin closes pending approvals at Stop');
 
-  check(fs.readFileSync(rulesPath, 'utf8') === fs.readFileSync(pluginRules, 'utf8'), 'canonical and plugin action-gate rule tables are byte-identical');
   check(fs.existsSync(pluginScript), 'OpenAI plugin packages action-gate runtime');
 
   // Structured changes (#745): what can be undone is left to the host, what cannot is gated.

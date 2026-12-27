@@ -100,7 +100,7 @@ When isolating a Claude hook manually on Windows, prefer `child_process.spawnSyn
 
 The former `hooks/scripts/rule-of-3*.js`, `reset-circuit-breaker.js`, forced-reflection, and OpenCode hard-lock paths are retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394). The old blocking-path command is not a current verification target. Zoom-out remains an agent-initiated reassessment that can start on the first meaningful signal; productive iteration may continue when the next check is justified by new evidence.
 
-Use the dedicated `ci/mechanism-2*.test.js` suites as the normative expected-output definitions rather than copying historical shell snippets into new docs.
+Use the suites `ci/hooks-*.test.js` and `ci/hosts-*.test.js` as the normative expected-output definitions rather than copying historical shell snippets into new docs.
 
 ### 2c. Codex / local OpenAI plugin mechanism
 
@@ -216,7 +216,7 @@ For a task run, check these instead:
 Useful routing checks:
 
 ```bash
-node harness-everything/scripts/prompt-route.js "<Task Prompt>"
+node skills/workflow/harness-everything/scripts/prompt-route.js "<Task Prompt>"
 npm run test:routing:invariants
 npm run test:routing:skills
 ```
@@ -233,7 +233,7 @@ Fill in one row **per installation surface**, not merely per brand name.
 |---|---|---|---|---|---|---|
 | Package/artifact present | | | | | | |
 | Deterministic mechanism tests | | | N/A/explicit CLI only | | N/A (skill bundle) | N/A |
-| Live host loaded mechanism | | **loading verified; lifecycle evidence partial** (project scope, OpenCode 1.18.31, macOS, `.js`) — [evidence](benchmarks/results/live-host/opencode-2026-09-16/README.md) | N/A | | N/A | N/A |
+| Live host loaded mechanism | | **partial, V2 only** (2.1.4 and 2.4.1, macOS) — [lifecycle](benchmarks/results/live-host/opencode-2026-11-24-v2-lifecycle/README.md), [turn export](benchmarks/results/live-host/opencode-2026-11-28-397-turn-export/README.md) | N/A | | N/A | N/A |
 | Routing/invariant behavior | | | | | | |
 | Objective verification discipline | | | | | | |
 | Failure recovery discipline | | | | | | |

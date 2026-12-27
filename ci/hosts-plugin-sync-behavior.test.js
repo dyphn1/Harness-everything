@@ -731,6 +731,28 @@ for (const wrapper of ['scripts/plugin-sync.sh', 'scripts/plugin-sync.ps1']) {
   assert.doesNotMatch(text, /\.codex\/plugins\/cache|config\.toml/);
 }
 
+// What a person reads at the end: the version of Claude Code, and that Codex waits for trust.
+{
+  const said = [];
+  const { log, warn, error } = console;
+  Object.assign(console, { log: text => said.push(text), warn() {}, error: text => said.push(text) });
+  let codes;
+  try {
+    codes = [['--host', 'codex'], ['--host', 'claude', '--dry-run'], ['--host', 'codex', '--json', '--repository', 'me/fork', '--ref', 'next']].map(argv => {
+      const fake = fakeHost({ codexInstalled: true, codexMarketplace: argv.length < 4 });
+      const code = require('../scripts/plugin-sync').main(argv, { ...fake });
+      if (argv.includes('--ref')) said.push(fake.calls.map(call => call.args.join(' ')).join('\n'));
+      return code;
+    });
+  } finally { Object.assign(console, { log, warn, error }); }
+  const text = said.join('\n');
+  assert.deepStrictEqual(codes, [0, 0, 0], text);
+  assert.match(text, /^\[ok\] codex: \w+.*; Codex hooks updated$/m);
+  assert.match(text, /open \/hooks in Codex/);
+  assert.match(text, /^\[dry-run\] claude: \w+/m);
+  assert.match(text, /marketplace add .*me\/fork.*next|marketplace add .*next.*me\/fork/, 'the chosen source reaches the host');
+}
+
 const cli = fs.readFileSync(path.join(ROOT, 'bin', 'cli.js'), 'utf8');
 assert.match(cli, /case 'plugin-sync'/);
 const syncHelp = require('node:child_process').spawnSync(process.execPath, [path.join(ROOT, 'bin', 'cli.js'), 'plugin-sync', '--help'], { encoding: 'utf8' });

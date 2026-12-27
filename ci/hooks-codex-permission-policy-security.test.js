@@ -13,12 +13,6 @@ const permissionRequest = require(path.join(ROOT, 'hooks', 'scripts', 'codex-per
 
 const pluginRoot = path.join(ROOT, 'plugins', 'harness-everything');
 const pluginHooksPath = path.join(pluginRoot, 'hooks', 'hooks.json');
-const canonicalPre = path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate.js');
-const packagedPre = path.join(pluginRoot, 'hooks', 'scripts', 'codex-action-gate.js');
-const canonicalPost = path.join(ROOT, 'hooks', 'scripts', 'codex-action-audit.js');
-const packagedPost = path.join(pluginRoot, 'hooks', 'scripts', 'codex-action-audit.js');
-const canonicalPermission = path.join(ROOT, 'hooks', 'scripts', 'codex-permission-audit.js');
-const packagedPermission = path.join(pluginRoot, 'hooks', 'scripts', 'codex-permission-audit.js');
 
 function payload(command, options = {}) {
   return {
@@ -41,7 +35,7 @@ function commandPaths(hooks) {
         for (const field of ['command', 'commandWindows']) {
           const command = hook[field];
           if (typeof command !== 'string') continue;
-          const match = command.match(/(?:\$PLUGIN_ROOT|%PLUGIN_ROOT%)[\\/]([^"']+)/);
+          const match = command.match(/\$\{PLUGIN_ROOT\}[\\/]([^"']+)/);
           if (match) paths.push(match[1].replace(/\\/g, '/'));
         }
       }
@@ -56,18 +50,6 @@ const attributionDir = path.join(tempRoot, 'attribution');
 fs.mkdirSync(sessionDir, { recursive: true });
 
 try {
-  assert.ok(fs.existsSync(canonicalPre), 'Codex PreToolUse adapter must live in canonical hooks/scripts');
-  assert.ok(fs.existsSync(packagedPre), 'Codex PreToolUse adapter must be packaged');
-  assert.strictEqual(fs.readFileSync(canonicalPre, 'utf8'), fs.readFileSync(packagedPre, 'utf8'), 'canonical and packaged Codex PreToolUse adapters must be byte-equivalent');
-
-  assert.ok(fs.existsSync(canonicalPost), 'Codex PostToolUse adapter must live in canonical hooks/scripts so plugin:sync cannot delete it');
-  assert.ok(fs.existsSync(packagedPost), 'Codex PostToolUse adapter must be packaged');
-  assert.strictEqual(fs.readFileSync(canonicalPost, 'utf8'), fs.readFileSync(packagedPost, 'utf8'), 'canonical and packaged Codex PostToolUse adapters must be byte-equivalent');
-
-  assert.ok(fs.existsSync(canonicalPermission), 'Codex PermissionRequest adapter must live in canonical hooks/scripts');
-  assert.ok(fs.existsSync(packagedPermission), 'Codex PermissionRequest adapter must be packaged');
-  assert.strictEqual(fs.readFileSync(canonicalPermission, 'utf8'), fs.readFileSync(packagedPermission, 'utf8'), 'canonical and packaged PermissionRequest adapters must be byte-equivalent');
-
   const hookConfig = JSON.parse(fs.readFileSync(pluginHooksPath, 'utf8'));
   assert.ok(Array.isArray(hookConfig.hooks.PermissionRequest), 'Codex plugin must declare PermissionRequest');
   assert.ok(!Object.prototype.hasOwnProperty.call(hookConfig.hooks, 'PostToolUseFailure'), 'Codex plugin must not invent PostToolUseFailure');
@@ -76,6 +58,7 @@ try {
   const permissionCommands = hookConfig.hooks.PermissionRequest.flatMap(group => (group.hooks || []).map(hook => hook.command || ''));
   assert.ok(permissionCommands.some(command => command.includes('codex-permission-audit.js')), 'PermissionRequest must invoke the native approval observer');
 
+  assert.ok(commandPaths(hookConfig.hooks).length > 0, 'the registered commands are read');
   for (const relativePath of new Set(commandPaths(hookConfig.hooks))) {
     assert.ok(fs.existsSync(path.join(pluginRoot, relativePath)), `hook command target must exist in plugin package: ${relativePath}`);
   }

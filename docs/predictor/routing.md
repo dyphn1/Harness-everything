@@ -91,14 +91,14 @@ dedicated Python 3.11–3.13 virtual environment, installs CPU-only torch and th
 pinned `cua_s1` source. `--python` selects the interpreter, `--dir` selects an
 absolute install directory, and `--dry-run` prints the plan without changes.
 The default directory is `~/.agents/harness-everything/system-one`; set
-`HARNESS_SYSTEM_ONE_HOME` to override it.
+`HARNESS_PREDICTOR_HOME` to override it.
 
 Installation does not activate a checkpoint. Run
 `node harness-everything/scripts/predictor/install.js activate <id>` to switch
 the atomic `active.json` pointer; it records the prior version for
 `rollback`. `status` reports active and previous versions, verifies their
-checkpoint hashes, and prints the `HARNESS_SYSTEM_ONE_MODE=live` opt-in hint.
-The router remains off by default; set `HARNESS_SYSTEM_ONE_MODE=live` only on
+checkpoint hashes, and prints the `HARNESS_PREDICTOR_MODE=live` opt-in hint.
+The router remains off by default; set `HARNESS_PREDICTOR_MODE=live` only on
 machines where the predictor is opted in. The public plugin contains the installer
 code but no private weights.
 
@@ -247,15 +247,15 @@ quality. Those require retained evidence.
 
 ## Phase 2: compatibility modes and staged live routing
 
-`HARNESS_SYSTEM_ONE_MODE=off` remains the default. Off starts no provider, emits
+`HARNESS_PREDICTOR_MODE=off` remains the default. Off starts no provider, emits
 no predictor text or workflow field, and preserves the lexical route byte for
 byte. The older `shadow` and `prefer` single-tier modes remain for compatibility
-and use an absolute `HARNESS_SYSTEM_ONE_CONFIG` manifest path. `live` reads the
+and use an absolute `HARNESS_PREDICTOR_CONFIG` manifest path. `live` reads the
 active version pointer described below; it does not use that legacy manifest.
 Set the mode back to `off` to roll back. Unknown modes keep the lexical result.
 
 Live reads `~/.agents/harness-everything/system-one/active.json`; tests can point
-`HARNESS_SYSTEM_ONE_HOME` at another predictor home. The pointer has exactly
+`HARNESS_PREDICTOR_HOME` at another predictor home. The pointer has exactly
 `schemaVersion`, `version`, `dir`, `previous`, and `activatedAt`. Its version
 directory contains `manifest.json` with `schemaVersion`, `version`, `createdAt`,
 `stages`, and `evaluation`. `stages` contains `validity`, `intent`, and `tier`;

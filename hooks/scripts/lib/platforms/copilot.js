@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const { harnessSkillPatterns } = require('../skill-patterns');
 
 // Copilot's own skills location (.github/skills/) is unchanged - it already
 // has an established home. Only bookkeeping that never had a home (runtime
@@ -11,30 +12,14 @@ module.exports = {
   getStateDir(workspaceRoot) { return path.join(this.getHarnessDir(workspaceRoot), 'state'); },
   getSkillsDir(workspaceRoot) { return path.join(workspaceRoot, '.github', 'skills'); },
   getIgnorePatterns(workspaceRoot) {
-    const patterns = ['.github/harness-everything/'];
-    const skillsDir = path.join(workspaceRoot, '.github', 'skills');
-    if (fs.existsSync(skillsDir)) {
-      try {
-        for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
-          if (!entry.isDirectory()) continue;
-          const skillMdPath = path.join(skillsDir, entry.name, 'SKILL.md');
-          if (!fs.existsSync(skillMdPath)) continue;
-          const content = fs.readFileSync(skillMdPath, 'utf8');
-          const authorLine = content.split('\n').find(line => line.trim().startsWith('author:'));
-          if (authorLine && authorLine.includes('Miya Daniel')) patterns.push(`.github/skills/${entry.name}/`);
-        }
-      } catch (e) {
-        // Fallback or ignore to prevent breaking execution
-      }
-    }
-    return patterns;
+    return ['.github/harness-everything/', ...harnessSkillPatterns(path.join(workspaceRoot, '.github', 'skills'), '.github/skills')];
   },
   isMatch(pattern, trimmedLine) {
     if (trimmedLine === '.github/' || trimmedLine === '.github') return true;
     if (pattern === '.github/harness-everything/') {
       return trimmedLine === '.github/harness-everything' || trimmedLine === '.github/harness-everything/';
     }
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     if (isGlobal) return false;

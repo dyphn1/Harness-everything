@@ -365,3 +365,15 @@ test('S1-L07 a different intent id set stays null and invalid validity still sto
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }
 });
+
+test('a contract path from outside does not make the router write a file', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-router-path-'));
+  try {
+    const mine = path.join(temp, 'mine.json');
+    fs.writeFileSync(mine, 'mine');
+    const run = require('node:child_process').spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/prompt-route-core.js'), 'fix the parser bug'],
+      { encoding: 'utf8', env: { ...process.env, HARNESS_ROUTER_CONTRACT_PATH: mine } });
+    assert.match(run.stdout, /ROUTER WORKFLOW PLAN/, run.stderr);
+    assert.equal(fs.readFileSync(mine, 'utf8'), 'mine');
+  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+});
