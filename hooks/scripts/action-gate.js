@@ -496,7 +496,8 @@ const SELF_WAIT = { id: 'wait-finds-itself', broken: true, scope: 'always',
 const PGREP_F = String.raw`\bpgrep\s+((?:-\w+\s+)*-\w*f\w*(?:\s+-\w+)*)\s+(?:--\s+)?("[^"]+"|'[^']+'|[^\s"'$\x60;|&<>()]+)(?:\s*(?:\d|&)?>\s*(?:&\d|[^\s;|&]+))*\s*`;
 // A word is a command only where a command can start; `job.done` and `echo to exit` are none.
 const LOOP_END = String.raw`((?:(?!(?<=[;\n&})]\s*)done\b)[\s\S])*)(?<=[;\n&})]\s*)done\b`;
-const LEAVES = /(?:^|[;\n&|({]|\b(?:then|else|do)\s)\s*(?:break|exit|return|kill)\b/;
+// Only a body of simple commands is certain. With an exit, another loop, a condition or a subshell it is not.
+const UNCERTAIN = /(?:^|[;\n&|({]|\b(?:then|else|do)\s)\s*(?:break|exit|return|kill|while|until|for|if|case|select)\b|(?<!\$)\(/;
 // The forms whose only end is a pgrep that finds nothing. Everything else has, or may have, another end.
 const ENDLESS = [
   new RegExp(String.raw`\b(?:while\s+|until\s+!\s*)${PGREP_F}[;\n]\s*do\b${LOOP_END}`, 'dg'),
@@ -521,7 +522,7 @@ function waitsForItself(exact, text) {
     return ENDLESS.some(form => [...code.matchAll(form)].some(match => {
       const pattern = script.slice(...match.indices[2]).replace(/^(["'])([\s\S]*)\1$/, '$2');
       // -x wants the whole command line to match, which a longer command never does.
-      if (/x/.test(match[1]) || LEAVES.test(match[3])) return false;
+      if (/x/.test(match[1]) || UNCERTAIN.test(match[3])) return false;
       if (script[match.indices[2][0]] === '"' && /`|\$[\w{(]/.test(pattern)) return false; // unknown here
       try { return new RegExp(pattern).test(exact); } catch { return false; }
     }));
