@@ -5,7 +5,7 @@ const path = require('path');
 const { fileURLToPath } = require('url');
 const { atomicWriteJson, readJson } = require('./team-contracts');
 const { loadWorkflow, OPEN_STATES } = require('./workflow-runtime');
-const { classifyShell, isVerificationShell, workspaceFingerprint } = require('./workflow-isolation');
+const { isVerificationShell, workspaceFingerprint } = require('./workflow-isolation');
 
 const TURN_FILE = 'codex-compact-turn.json';
 // Unclear, test-only and review requests retain the full router contract.
@@ -70,9 +70,9 @@ function transcriptVerified(context, payload, turn) {
         const inScope = !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
         if (inScope && isVerificationShell(args[2], { cwd, root })) {
           verified = item.status === 'completed' && item.exit_code === 0;
-        } else if (verified && classifyShell(args[2]) !== 'read-only') {
-          verified = null; // it may have changed something, or only read, such as git grep
         }
+        // Any other command leaves the result as it is: whether it changed something cannot be told from
+        // its text (git grep, a script), and both stop hooks would ask again after a check that passed.
       } else if (!['AgentMessage', 'UserMessage', 'Reasoning', 'Plan', 'HookPrompt', 'WebSearch', 'ImageView'].includes(item?.type)) {
         verified = false;
       }

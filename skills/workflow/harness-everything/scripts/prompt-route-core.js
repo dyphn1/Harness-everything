@@ -216,11 +216,17 @@ async function route(prompt, stdinPayload) {
   const written = { log: [], error: [] };
   const { log, error } = console;
   let contract = null;
+  // The contract is returned here; a path from outside must not make the classifier write a file.
+  const outside = process.env.HARNESS_ROUTER_CONTRACT_PATH;
+  delete process.env.HARNESS_ROUTER_CONTRACT_PATH;
   console.log = (...parts) => written.log.push(format(...parts));
   console.error = (...parts) => written.error.push(format(...parts));
   try { contract = JSON.parse(JSON.stringify(await require('./tier-classify').main(text, context))); }
   catch (failure) { written.error.push(`[Harness Kernel] tier-classify failed: ${failure.message}`); }
-  finally { Object.assign(console, { log, error }); }
+  finally {
+    Object.assign(console, { log, error });
+    if (outside !== undefined) process.env.HARNESS_ROUTER_CONTRACT_PATH = outside;
+  }
   contract = checkedContract(contract);
   applyEnsemblePolicy(contract, text);
   return { contract, sanitized: sanitizeClassifierOutput(written.log.join('\n')), stderr: written.error.map(line => `${line}\n`).join('') };

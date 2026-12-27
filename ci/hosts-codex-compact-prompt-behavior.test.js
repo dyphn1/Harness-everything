@@ -55,6 +55,8 @@ function fixture(layout, session) {
   fs.writeFileSync(path.join(repo, session + '-transcript-edit.js'), 'module.exports = 2;\n');
   fs.appendFileSync(transcript, event(verification));
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', traceStop, ['--codex']), {}, 'host transcript zero exit is sufficient');
+  fs.appendFileSync(transcript, event({ ...verification, command: ['/bin/zsh', '-lc', 'git grep -q x -- a.js'] }));
+  assert.deepEqual(hook(layout, 'workflow-stop-gate.js', traceStop, ['--codex']), {}, 'a later command does not undo a check that passed');
   fs.appendFileSync(transcript, event({ type: 'FileChange', status: 'completed' }));
   assert.equal(hook(layout, 'workflow-stop-gate.js', traceStop, ['--codex']).decision, 'block', 'a later edit invalidates transcript evidence');
   const testOnly = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-test-only', prompt: 'Run the test suite and report failures.' }).hookSpecificOutput.additionalContext;

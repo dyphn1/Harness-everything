@@ -503,9 +503,8 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
     fs.mkdirSync(target.path, { recursive: true });
     const refSrc = path.join(harnessSourceDir, 'references');
     if (fs.existsSync(refSrc)) {
-      // Ours are written new: a link with the name of one of them can lead to a file of the user.
       const refDest = path.join(path.dirname(target.manifestPath), 'references');
-      manifest.removeReferences(path.dirname(target.manifestPath));
+      manifest.removeReferences(path.dirname(target.manifestPath), { replace: true });
       copyDir(refSrc, refDest);
     }
 

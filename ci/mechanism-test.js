@@ -52,8 +52,9 @@ async function runSuite(file) {
   process.stdout.write(`\n▶️  Running test suite: ${file}\n`);
   process.stdout.write(run.output);
   if (run.timedOut) console.error(`⏱ Stopped after ${SUITE_LIMIT_MS / 1000} seconds: ${file}`);
-  if (run.status !== 0) console.error(`❌ Test suite failed: ${file}`);
-  results.push({ name: file, status: run.status === 0 ? 'PASSED' : 'FAILED', seconds });
+  const passed = run.status === 0 && !run.timedOut;
+  if (!passed) console.error(`❌ Test suite failed: ${file}`);
+  results.push({ name: file, status: passed ? 'PASSED' : 'FAILED', seconds });
 }
 
 async function runAll(suites, jobs) {

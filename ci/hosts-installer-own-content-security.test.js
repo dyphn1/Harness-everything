@@ -400,8 +400,9 @@ test('own files beside our references survive an update and an uninstall', (t) =
   assert.equal(s.read(`${refs}/my-notes.md`), 'mine');
   assert.equal(s.read(`${refs}/team/deep.md`), 'mine too');
   assert.ok(!s.has(`${refs}/security-checklist.md`), 'ours go');
-  const { REFERENCE_FILES } = require('../scripts/lib/manifest');
-  for (const file of fs.readdirSync(path.join(__dirname, '..', 'references'))) assert.ok(REFERENCE_FILES.includes(file), `${file} would stay after an uninstall`);
+  const { REFERENCE_FILES, isShippedReference } = require('../scripts/lib/manifest');
+  const shipped = path.join(__dirname, '..', 'references');
+  for (const file of fs.readdirSync(shipped)) assert.ok(REFERENCE_FILES.includes(file) && isShippedReference(fs.readFileSync(path.join(shipped, file), 'utf8')), `${file} would stay after an uninstall; add it and its hash to manifest.js`);
 });
 
 test('verify-install fails for a broken record and for missing hooks', (t) => {
@@ -436,6 +437,30 @@ test('one skill for the home folder is there, passes the check and can be remove
     ok(s.run('verify-install', '--global'));
     ok(s.run('uninstall', '--global', '--skills', '-y'));
     assert.ok(!fs.existsSync(skill));
+  }
+});
+
+test('a file of the user with the name of one of ours is kept, whatever leads to it', (t) => {
+  const name = 'security-checklist.md';
+  for (const kind of ['changed file', 'linked installation folder', 'file in place of the folder']) {
+    const s = setup(t);
+    const home = path.join(s.repo, '.claude/harness-everything');
+    ok(s.run('install', '--claude', '-y'));
+    if (kind === 'linked installation folder') {
+      fs.renameSync(home, path.join(s.dir, 'elsewhere'));
+      fs.symlinkSync(path.join(s.dir, 'elsewhere'), home, process.platform === 'win32' ? 'junction' : 'dir');
+    }
+    const mine = path.join(home, 'references', ...(kind === 'file in place of the folder' ? [] : [name]));
+    const write = () => { fs.rmSync(mine, { recursive: true, force: true }); fs.writeFileSync(mine, 'mine'); };
+    write();
+    const update = s.run('install', '--claude', '-y');
+    ok(update);
+    assert.match(update.stdout, /Kept your own file under another name/, kind);
+    assert.equal(fs.readFileSync(`${mine}.replaced`, 'utf8'), 'mine', `${kind}: update`);
+    assert.match(fs.readFileSync(path.join(home, 'references', name), 'utf8'), /Security/, `${kind}: ours is there again`);
+    write();
+    ok(s.run('uninstall', '--local', '--skills', '-y'));
+    assert.equal(fs.readFileSync(mine, 'utf8'), 'mine', `${kind}: uninstall`);
   }
 });
 

@@ -65,7 +65,7 @@ function runTestNode(args, { timeout, ...options } = {}) {
     child.on('error', error => { output.push(Buffer.from(`${error.stack}\n`)); end(null); });
     child.on('close', status => end(status));
     // A process that a test left behind can hold the pipes open; the test itself is over.
-    child.on('exit', status => { if (!ended) grace = setTimeout(end, 5000, status); });
+    child.on('exit', status => { if (!ended) grace = setTimeout(() => { killTree(child); end(status); }, 5000); });
   });
 }
 

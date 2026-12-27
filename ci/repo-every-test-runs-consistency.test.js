@@ -40,12 +40,15 @@ test('a test that hangs is stopped and named, and one that writes into the repos
   put('ci/writer.test.js', busy('writer'));
   const late = path.join(dir, 'late');
   put('ci/hangs.test.js', `require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(`setTimeout(() => require('fs').writeFileSync(${JSON.stringify(late)}, ''), 6000)`)}], { stdio: 'ignore' }); setInterval(() => {}, 1000);`);
+  // Ends well itself, but a child holds its output open past the limit.
+  put('ci/leaves.test.js', "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'], { stdio: 'inherit' }).unref();");
   put('ci/lib/tests-run-alone.json', '["writer.test.js"]');
   const run = spawnSync(process.execPath, ['ci/mechanism-test.js'], { cwd: dir, encoding: 'utf8', env: { ...process.env, HARNESS_TEST_LIMIT_MS: '4000', HARNESS_TEST_JOBS: '3' } });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /Stopped after 4 seconds: hangs\.test\.js/);
-  assert.match(run.stdout, /Discovered 4 /);
-  assert.match(run.stdout, /1 mechanism|❌ {2}hangs/);
+  assert.match(run.stderr, /Stopped after 4 seconds: leaves\.test\.js/);
+  assert.match(run.stdout, /Discovered 5 /);
+  assert.equal(run.stdout.match(/\[FAILED\]/g).length, 2);
   assert.equal(run.stdout.match(/\[PASSED\]/g).length, 3);
   const steps = fs.readFileSync(path.join(dir, 'log'), 'utf8').trim().split('\n');
   assert.ok(steps.slice(0, 2).every(step => step.startsWith('start')), `two run side by side: ${steps}`);
