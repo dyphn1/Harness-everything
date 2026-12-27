@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.31.0](https://github.com/dyphn1/Harness-everything/compare/v1.30.0...v1.31.0) (2026-12-27)
+
+### Features
+
+* **gate:** ask when a secrets file is pushed, not when it is added ([9886c28](https://github.com/dyphn1/Harness-everything/commit/9886c282050faa2436b0b9c49890a26d1084632d))
+
+### Bug Fixes
+
+* **gate:** do not guess what a push sends after a merge or a switch ([d2336c2](https://github.com/dyphn1/Harness-everything/commit/d2336c2c58ef393747e05281720c32353c9922b7))
+* **gate:** follow a change of the branch inside one command ([98b2613](https://github.com/dyphn1/Harness-everything/commit/98b26136d145e0beb3900321ad5d51045683023c))
+* **gate:** follow harness push, matching branches and new commits ([5fd7648](https://github.com/dyphn1/Harness-everything/commit/5fd76480d3d8f637101cb347db43d1e14fa8dd53))
+* **gate:** read from git what a push sends ([5c807ba](https://github.com/dyphn1/Harness-everything/commit/5c807baa756b80cf9795ccb2adc7baf27babab1c))
+* **gate:** see a rename to a secrets file, and name every file ([c18c0ee](https://github.com/dyphn1/Harness-everything/commit/c18c0eec103c67337abcefd90ef8fa3aad9d4016)), closes [#745](https://github.com/dyphn1/Harness-everything/issues/745)
+* show rules on the same subject, and close small gaps ([7230942](https://github.com/dyphn1/Harness-everything/commit/723094218bb26a8be2b0d1601ced47d7b0fd593a))
+
 ## [1.30.0](https://github.com/dyphn1/Harness-everything/compare/v1.29.0...v1.30.0) (2026-12-27)
 
 ### Features
