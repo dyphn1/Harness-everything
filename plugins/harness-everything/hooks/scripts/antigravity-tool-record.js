@@ -10,7 +10,7 @@
  */
 
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawnWithInput } = require('./lib/child-input');
 const {
   readJsonStdin,
   getAgySessionId,
@@ -163,7 +163,7 @@ async function main() {
   try {
     const mapped = mapAgyPayloadToStatePersist(payload);
     const statePersistScript = path.join(__dirname, 'session-state-save.js');
-    spawnSync(process.execPath, [statePersistScript, '--agy'], {
+    spawnWithInput(process.execPath, [statePersistScript, '--agy'], {
       input: JSON.stringify(mapped),
       encoding: 'utf8',
       env: process.env,

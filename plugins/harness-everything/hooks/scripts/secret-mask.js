@@ -55,4 +55,14 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { handle };
+// The same for a patch of Codex. It shows no whole new file, so a placeholder that is added to a file with a
+// real secret is enough.
+function patchHidesSecret(patch, cwd, env = process.env) {
+  return String(patch || '').split(/^\*\*\* (?:Update|Add) File: /m).slice(1).some(part => {
+    if (!/^\+.*\[harness-hidden:/m.test(part)) return false;
+    const file = part.slice(0, part.search(/\r?\n/)).trim();
+    try { return findSecrets(fs.readFileSync(path.resolve(cwd || '.', file), 'utf8'), env).size > 0; } catch { return false; }
+  });
+}
+
+module.exports = { handle, patchHidesSecret };

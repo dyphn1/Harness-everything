@@ -96,7 +96,8 @@ function removeHarnessHooks(claudeSettingsFile) {
       return true;
     }
   } catch (e) {
-    console.warn(`  ⚠️ Error cleaning Claude settings file ${displayPath(claudeSettingsFile)}: ${e.message}`);
+    console.warn(`  ⚠️ The hooks are still in ${displayPath(claudeSettingsFile)}: ${e.message}`);
+    process.exitCode = 1;
   }
   return false;
 }

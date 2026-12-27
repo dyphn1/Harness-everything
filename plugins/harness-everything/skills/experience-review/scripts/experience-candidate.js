@@ -190,7 +190,7 @@ function promoteCandidate(input) {
     throw new Error('only accepted lesson candidates may be promoted');
   }
   if (!candidate.generalizedRule) throw new Error('accepted candidate has no generalized rule');
-  if (!input.authorization) throw new Error('promotion requires --authorization from the current #134 workflow contract');
+  if (!input.authorization) throw new Error('promotion requires --authorization with the exact words of the user who asked to keep the lesson');
 
   const args = [
     path.join(__dirname, 'persist-memory.js'),
@@ -236,7 +236,7 @@ function promoteCandidate(input) {
   }
   candidate.persistence = {
     disposition: persisted ? 'persisted' : 'proposed',
-    authorizedBy: 'workflow-memory-capability',
+    authorizedBy: 'quoted-user-request',
     promotionWriter,
     observedAt: new Date().toISOString(),
   };

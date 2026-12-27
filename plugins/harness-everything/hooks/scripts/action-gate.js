@@ -484,7 +484,70 @@ function classify(payload, rules, sessionDir) {
   const file = newSecretsFile(text, (payload && payload.cwd) || process.cwd());
   if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: path.basename(file) };
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) return KEY_SEND;
-  return null;
+  return waitsForItself(exact, text) ? SELF_WAIT : null;
+}
+
+// Owner, 2026-12-27: a wait that can go on for ever is stopped, any other wait only gets a reminder.
+// `pgrep -f` reads whole command lines, and the shell that waits holds the pattern in its own. On Linux one
+// wait finds itself; macOS leaves out the own shell, but two waits for the same thing find each other.
+const SELF_WAIT = { id: 'wait-finds-itself', broken: true, scope: 'always',
+  reason: 'This loop has no end but pgrep -f, and its own command line holds the text that it looks for. So it finds itself (Linux) or a second wait of the same kind (macOS), and waits for ever. Use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.' };
+
+const PGREP_F = String.raw`\bpgrep\s+((?:-\w+\s+)*-\w*f\w*(?:\s+-\w+)*)\s+(?:--\s+)?("[^"]+"|'[^']+'|[^\s"'$\x60;|&<>()]+)(?:\s*(?:\d|&)?>\s*(?:&\d|[^\s;|&]+))*\s*`;
+// A word is a command only where a command can start; `job.done` and `echo to exit` are none.
+const LOOP_END = String.raw`((?:(?!(?<=[;\n&})]\s*)done\b)[\s\S])*)(?<=[;\n&})]\s*)done\b`;
+// Certain is only a body of commands that never end a loop. Any other command could, so the list names the few that cannot.
+const HARMLESS = /^(?:sleep|echo|printf|date|uptime|true|:)(?=\s|$)/;
+const onlyWaits = (body, raw) => !/\$\(|`|\$\{[^}]*\?/.test(raw) // a substitution or ${name:?} can end the shell
+  && body.replace(/&?>+\s*&?\s*[^\s;|&]+/g, '').split(/[;\n]|&&|\|\|/).map(command => command.trim()).filter(Boolean)
+    .every(command => HARMLESS.test(command) && !/[&|()<>]/.test(command));
+// Something around the loop that can end it or give a word another meaning.
+const OUTER_END = /\b(?:kill|pkill|killall|trap|alias|function|ulimit|set|setopt|shopt|enable|source)\b|\(\)\s*\{|\bdone\s*&(?!&)|\b(?:ba|z|k|da)?sh\s+-\w*e/;
+// The forms whose only end is a pgrep that finds nothing. Everything else has, or may have, another end.
+const ENDLESS = [
+  new RegExp(String.raw`\b(?:while\s+|until\s+!\s*)${PGREP_F}[;\n]\s*do\b${LOOP_END}`, 'dg'),
+  new RegExp(String.raw`\bwhile\s+(?:true|:)\s*[;\n]\s*do\s+${PGREP_F}\|\|\s*break\b${LOOP_END}`, 'dg'),
+];
+const QUOTED = /"(?:[^"\\]|\\[\s\S])*"|'[^']*'/g;
+
+// The command itself, and the script of each `bash -c "…"` that no timeout ends.
+function scriptsIn(command, all = false) {
+  return [command, ...[...command.matchAll(QUOTED)].filter(({ index }) => {
+    const before = command.slice(0, index).split(/[;\n|&]/).at(-1);
+    return /(?:\s-\w*c|\beval)\s+$/.test(before) && (all || !/\btimeout\s/.test(before));
+  }).map(([quoted]) => quoted.slice(1, -1))];
+}
+
+function waitsForItself(exact, text) {
+  // In the prepared text a quoted example is one word and a here-document is gone, so this says that a loop runs.
+  if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s[\s\S]*\bdone\b/.test(text)) return false;
+  if (OUTER_END.test(exact)) return false;
+  return scriptsIn(exact).some(script => {
+    // Quoted words are no commands: a message with "done" or "exit" in it changes nothing.
+    const code = script.replace(QUOTED, quoted => quoted[0] + 'x'.repeat(quoted.length - 2) + quoted[0]);
+    return ENDLESS.some(form => [...code.matchAll(form)].some(match => {
+      const pattern = script.slice(...match.indices[2]).replace(/^(["'])([\s\S]*)\1$/, '$2');
+      // -x wants the whole command line to match, which a longer command never does.
+      if (/x/.test(match[1]) || !onlyWaits(match[3], script.slice(...match.indices[3]))) return false;
+      if (script[match.indices[2][0]] === '"' && /`|\$[\w{(]/.test(pattern)) return false; // unknown here
+      try { return new RegExp(pattern).test(exact); } catch { return false; }
+    }));
+  });
+}
+
+// A loop with such a pgrep that is not certain to hang: allowed, with a word to the model.
+const WAIT_HINT = 'Harness: this loop asks pgrep -f for a text that its own command line holds, so it can take its own shell or another wait for the job. If you wait for a program, use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.';
+function waitHint(payload, host) {
+  const tool = toolNameOf(payload);
+  if (!['claude', 'codex'].includes(host) || !SHELLS.includes(tool)) return null;
+  const exact = exactPayloadText(payload);
+  if (!exact || !exact.includes('pgrep') || !/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s[\s\S]*\bdone\b/.test(readCommand(exact, tool))) return null;
+  const found = scriptsIn(exact, true).some(script => /\b(?:while|until|for)\b/.test(script) && [...script.matchAll(new RegExp(PGREP_F, 'g'))].some(([, flags, quoted]) => {
+    const pattern = quoted.replace(/^(["'])([\s\S]*)\1$/, '$2');
+    if (/x/.test(flags) || (quoted[0] === '"' && /`|\$[\w{(]/.test(pattern))) return false;
+    try { return new RegExp(pattern).test(exact); } catch { return false; }
+  }));
+  return found ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: WAIT_HINT } } : null;
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };
@@ -663,7 +726,7 @@ function evaluatePreToolUse(payload, options = {}) {
     return {
       kind: 'allow',
       exitCode: 0,
-      stdout: null,
+      stdout: waitHint(payload, host),
       stderr: table.degraded ? `[Harness actionGate] ${table.degradationReason}; built-in defaults active.` : null,
       rule: null,
       table,
@@ -673,6 +736,12 @@ function evaluatePreToolUse(payload, options = {}) {
   }
 
   const reason = decisionReason(rule, table);
+  if (rule.broken) {
+    const record = recordDecision(payload, rule, table, host, 'rejected', { ...options, sessionDir: context.sessionDir }, { rejectionReason: 'command-cannot-work' });
+    return hostSupportsAsk(host)
+      ? { kind: 'deny', exitCode: 0, stdout: denyOutput(reason), stderr: null, rule, table, record }
+      : { kind: 'block', exitCode: 2, stdout: null, stderr: reason, rule, table, record };
+  }
   const leaving = LEAVING.has(rule.id) ? leavingSetting() : { value: 'ask' };
   const risk = hostSupportsAsk(host) ? [highRisk(payload, rule), leaving.problem].filter(Boolean).join(' ') || null : null;
   if (leaving.value === 'deny' && hostSupportsAsk(host)) {

@@ -37,6 +37,17 @@ const root = getWorkspaceRoot(payload);
 // managed when it is a git repo AND carries at least one Harness install
 // marker - or IS the harness-everything source repo itself (so manual
 // VERIFICATION.md runs keep working after a fresh clone).
+// A file of the same name is common; only our text in it, or our manifest, shows an installation.
+const HOST_FILES = {
+  claude: ['.claude', '.claude/settings.json'], cursor: ['.cursor', '.cursorrules'], copilot: ['.github', '.github/copilot-instructions.md'],
+  codex: ['.codex', 'AGENTS.md'], continue: ['.continue', '.continue/rules/harness.md'], hermes: ['.hermes', '.hermes.md'],
+};
+function installedFor(wsRoot, host) {
+  const [home, file] = HOST_FILES[host];
+  if (fs.existsSync(path.join(wsRoot, home, 'harness-everything', 'manifest.json'))) return true;
+  try { return /Harness OS|harness:/.test(fs.readFileSync(path.join(wsRoot, file), 'utf8')); } catch { return false; }
+}
+
 function isManagedWorkspace(wsRoot) {
   if (!fs.existsSync(path.join(wsRoot, '.git'))) return false;
   if (fs.existsSync(path.join(wsRoot, 'harness-everything', 'scripts', 'session-bootstrap.js'))) return true;
@@ -48,7 +59,7 @@ function isManagedWorkspace(wsRoot) {
     path.join(wsRoot, '.continue', 'rules', 'harness.md'),
     path.join(wsRoot, '.hermes.md'),
   ];
-  return markers.some(m => fs.existsSync(m));
+  return markers.some(m => fs.existsSync(m)) || Object.keys(HOST_FILES).some(host => installedFor(wsRoot, host));
 }
 
 if (!isManagedWorkspace(root)) {
@@ -96,10 +107,10 @@ try {
   const isCursorEnv = process.env.TERM_PROGRAM === 'cursor' || process.env.CURSOR_SANDBOX !== undefined || false;
   const isCopilotEnv = process.env.GITHUB_COPILOT_CHAT === 'true' || process.env.COPILOT_AGENT === '1' || process.env.AI_AGENT?.includes('copilot') || process.env.TERM_PROGRAM === 'vscode' || process.env.VSCODE_PID !== undefined || false;
 
-  const hasClaude = fs.existsSync(path.join(workspaceRoot, '.claude'));
-  const hasCursor = fs.existsSync(path.join(workspaceRoot, '.cursorrules')) || fs.existsSync(path.join(workspaceRoot, '.cursor'));
-  const hasCopilot = fs.existsSync(path.join(workspaceRoot, '.github', 'copilot-instructions.md'));
-  const hasCodex = fs.existsSync(path.join(workspaceRoot, 'AGENTS.md'));
+  const hasClaude = installedFor(workspaceRoot, 'claude');
+  const hasCursor = installedFor(workspaceRoot, 'cursor');
+  const hasCopilot = installedFor(workspaceRoot, 'copilot');
+  const hasCodex = installedFor(workspaceRoot, 'codex');
 
   const activePlatforms = {
     claude: isClaudeEnv || hasClaude,
@@ -147,7 +158,8 @@ try {
   const fromPlugin = Boolean(pluginRoot)
     && fs.realpathSync.native(pluginRoot) === fs.realpathSync.native(getHarnessRoot());
 
-  if (missing.length > 0 && !auditingSelf && !fromPlugin) {
+  const installedHere = Object.keys(HOST_FILES).some(host => installedFor(workspaceRoot, host));
+  if (missing.length > 0 && installedHere && !auditingSelf && !fromPlugin) {
     console.log(`\n[Self-Heal] Missing integration touchpoints: ${missing.join(', ')}`);
     console.log(`[Self-Heal] Repair (idempotent): node "${path.join(__dirname, 'install-repair.js')}"`);
   }

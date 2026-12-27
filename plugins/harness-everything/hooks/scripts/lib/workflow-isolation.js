@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { spawnWithInput } = require('./child-input');
 const { isVerificationCommand } = require('../../../scripts/lib/verification-contract');
 
 function gitRaw(cwd, args, options = {}) {
@@ -67,7 +68,7 @@ function hashWorktreePaths(root, relatives) {
   }
 
   if (batch.length > 0) {
-    const hashed = spawnSync('git', ['hash-object', '--stdin-paths'], {
+    const hashed = spawnWithInput('git', ['hash-object', '--stdin-paths'], {
       cwd: root,
       input: batch.map(item => item.relative).join('\n') + '\n',
       encoding: 'utf8',

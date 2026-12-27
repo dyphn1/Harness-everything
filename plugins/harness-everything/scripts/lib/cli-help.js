@@ -73,8 +73,33 @@ Options:
 
 Options:
   --repo <owner/name>  Another repository
+  --except <check>     Do not wait for a check that a person has to pass; can be repeated. With
+                       the same name in two workflows: "<workflow> / <check>". A name
+                       that fits more than one check is refused
   --minutes <n>        Give up after this time (90)
   --interval <n>       Seconds between two looks (60)`],
+    ['dispatch', '--runner <codex|opencode|agy> ...', 'Hand a task to Codex, OpenCode or Antigravity and collect the report', `Needed:
+  --runner <codex|opencode|agy>
+  --model <id>
+  --card <file>        The task as Markdown: what, which files, which check
+  --worktree <folder>  Where the worker changes files: a Git project or one of its worktrees
+  --scratch <folder>   Absolute path for its temporary files, outside every repository
+  --report <file>      Where the report goes
+
+Options:
+  --effort <low|medium|high|xhigh>
+  --dry-run            Check everything and start nothing
+  --json
+
+  harness dispatch lint --runner <runner> --card <file>    Check a task file
+  harness dispatch explain <runner>                        What this runner can and cannot do`],
+    ['report', 'write|check ...', 'Write or check the report of a worker', `  write --output <file> --status <DONE|BLOCKED|exit code> --body-file <file> [--reason <text>]
+  check --file <file>`],
+    ['wait', '--pid <n> | --file <path>', 'Wait until a process has ended or a file is there', `Options:
+  --contains <text>  The file must hold this text
+  --minutes <n>      Give up after this time (60)
+
+Let the job write the file as its last step:  <command>; echo "exit $?" > done.txt`],
     ['ps', '<text>', 'Find processes without showing their command line', 'Prints number, age and program name only, because command lines can hold keys.'],
   ]],
   ['Harness itself', [
