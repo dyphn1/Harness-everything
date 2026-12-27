@@ -389,12 +389,20 @@ function pushedSecretsFiles(text, cwd) {
   const secret = new RegExp(`${SECRETS_FILE}$`);
   const found = new Set();
   let commits = false;
-  let tags = false;
+  let moved = false;
+  let on = null; // the branch that an earlier step changes to, and the commits it starts from
+  const certain = !/[;\n|]/.test(text.trim()); // along && a push only runs when the change worked
   let sendsNew = false;
   walkCommands(text, cwd, (verb, rest, folders) => {
     const call = verb === 'git' ? gitCall(rest) : { inside: '.', command: '', args: [] };
     if (call.command === 'commit') commits = true;
-    if (call.command === 'tag' && commits) tags = true;
+    if (/^(?:switch|checkout)$/.test(call.command) && !call.args.includes('--')) {
+      const made = call.args.some(word => /^(?:-[cCbB]|--create|--force-create)$/.test(word));
+      const [name, from] = call.args.filter(word => !word.startsWith('-'));
+      if (name) on = made ? { name, from: from || on?.from || 'HEAD' } : { name, from: name, check: true };
+    }
+    // Any other step, such as a switch, a merge or a tag, can bring the new commit to another name.
+    if (verb === 'gh' || (call.command && !/^(?:add|stage|commit|push|status|diff|log|show|fetch|rm|mv|restore|rev-parse|config)$/.test(call.command))) moved = true;
     const own = [verb, ...rest].join(' ');
     const other = /^(?:npx\s+(?:-\S+\s+)*)?(?:harness|harness-everything(?:@\S+)?)\s+push\b|^node\s+\S*(?:cli|branch-push)\.js(?:\s+push\b|$)|^gh\s+repo\s+create\b.*\s--push\b/.test(own);
     if (call.command !== 'push' && !other) return;
@@ -409,7 +417,10 @@ function pushedSecretsFiles(text, cwd) {
       };
       const config = key => git('config', '-z', '--get-all', key) || [];
       // Where a plain push goes, and what it sends, stands in the settings of the repository.
-      const branch = git('symbolic-ref', '-q', 'HEAD')?.[0];
+      // `git checkout file` changes no branch.
+      const now = on && (!on.check || git('rev-parse', '-q', '--verify', `refs/heads/${on.name}`)) ? on : null;
+      const branch = now ? `refs/heads/${now.name}` : git('symbolic-ref', '-q', 'HEAD')?.[0];
+      const heads = !now ? ['HEAD'] : certain ? [now.from] : [now.from, 'HEAD'];
       const option = args.find((word, at) => word.startsWith('--repo=') || args[at - 1] === '--repo');
       const target = (other && 'origin') || named[0] || option?.replace('--repo=', '') || (branch && git('for-each-ref', '--format=%(push:remotename)', branch)?.[0]) || config('remote.pushDefault')[0] || 'origin';
       const plain = /^[\w.-]+$/.test(target);
@@ -430,12 +441,13 @@ function pushedSecretsFiles(text, cwd) {
       const refs = [...(every ? ['--branches'] : sources.length ? sources : allTags ? [] : ['HEAD']), ...(allTags ? ['--tags'] : [])];
       // What the remote has is known from its tracking branches. Without any, every remote counts.
       const remote = plain && git('for-each-ref', '--count=1', '--format=%(refname)', `refs/remotes/${target}/`)?.length ? `--remotes=${target}` : '--remotes';
+      const real = from => from.flatMap(ref => /^(?:HEAD|@)$/.test(ref) || (now && (ref === now.name || ref === branch)) ? heads : [ref]);
       const sent = from => git('log', '-z', '--format=', '--name-only', '--no-renames', '--diff-filter=A', '-c', ...from, '--not', remote, '--');
       // A name that is not known, such as $BRANCH, can be any branch. Too slow: the files of the present commit.
-      const known = sent(refs);
+      const known = sent(real(refs));
       const files = known || sent(['HEAD', '--branches', '--tags']) || git('ls-files', '-z') || [];
-      // An earlier part of the command commits; that goes along only when the present branch is sent.
-      const present = !known || every || (allTags && tags) || refs.some(ref => ['HEAD', '@', branch, branch?.replace('refs/heads/', '')].includes(ref));
+      // An earlier part of the command commits. That stays here only when another name is sent, for certain.
+      const present = !known || every || moved || refs.some(ref => ['HEAD', '@', branch, branch?.replace('refs/heads/', '')].includes(ref));
       if (commits && present) sendsNew = true;
       if (commits && present) files.push(...(git('diff', '-z', '--cached', '--name-only', '--no-renames', '--diff-filter=A') || []));
       for (const file of files) if (secret.test(file)) found.add(file);
