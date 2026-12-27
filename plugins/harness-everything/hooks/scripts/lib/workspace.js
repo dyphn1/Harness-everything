@@ -243,6 +243,14 @@ function resolveWorkspaceIdentity(context) {
   };
 }
 
+// Renames a file of the user to a free name that no host loads, and returns that name.
+function setAside(file) {
+  let aside = `${file}.replaced`;
+  for (let n = 2; fs.existsSync(aside); n++) aside = `${file}.replaced-${n}`;
+  fs.renameSync(file, aside);
+  return aside;
+}
+
 function getUserPromptsDir() {
   if (process.env.VSCODE_USER_PROMPTS_FOLDER) {
     return process.env.VSCODE_USER_PROMPTS_FOLDER;
@@ -274,7 +282,16 @@ function isHarnessRepo(workspaceRoot) {
   }
 }
 
+// A path as a person reads it: from the project, or from the home folder.
+function displayPath(target, root = process.cwd()) {
+  const inside = base => { const rel = path.relative(base, target); return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel.replace(/\\/g, '/') : null; };
+  const project = inside(root), home = inside(os.homedir());
+  return project || (home ? `~/${home}` : target);
+}
+
 module.exports = {
+  setAside,
+  displayPath,
   getWorkspaceRoot,
   resolveWorkspaceIdentity,
   bindWorkspaceSession,

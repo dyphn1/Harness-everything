@@ -6,6 +6,9 @@ const { execFileSync } = require('child_process');
 const manifest = require('./manifest');
 const { isPackagingNoise } = require('./packaging-noise');
 
+// Only the installer prints paths; the router hook loads this file at every prompt and must not load more.
+const displayPath = (...args) => require('./workspace').displayPath(...args);
+
 const FAMILIES = Object.freeze([
   'workflow', 'documentation', 'development', 'design',
   'verification', 'git', 'learning', 'skill-authoring',
@@ -479,6 +482,16 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
     }
   }
   const useCanonical = !!canonicalDir && linkMode !== 'copy';
+  // A folder with the name of our skill that we did not write is the user's own skill.
+  const places = [...(useCanonical ? [canonicalDir] : []), ...targetDirs.map(target => target.path)];
+  const tracked = new Map(targetDirs.flatMap(target => (manifest.readManifest(target.manifestPath).skills || []).map(entry => [entry.dirPath, entry.canonicalPath])));
+  chosenSkills = chosenSkills.filter(skillName => {
+    const own = places.map(place => path.join(place, skillName)).find(dir => pathPresent(dir) && (isLinkPath(dir)
+      ? ![tracked.get(dir), canonicalDir && path.join(canonicalDir, skillName)].some(ours => ours && path.resolve(ours) === path.resolve(path.dirname(dir), fs.readlinkSync(dir)))
+      : !isHarnessSkillDir(dir)));
+    if (own) console.warn(`  ⚠️ Kept your own skill, and did not install ours with the same name: ${displayPath(own, workspaceRoot)}`);
+    return !own;
+  });
   const canonicalSkillDirs = {};
   if (useCanonical) {
     for (const skillName of chosenSkills) {
@@ -496,6 +509,7 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
     }
 
     const targetIsCanonical = useCanonical && path.resolve(target.path) === path.resolve(canonicalDir);
+    let linked = 0;
     for (const skillName of chosenSkills) {
       const dest = path.join(target.path, skillName);
       let result;
@@ -509,9 +523,10 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
         result = linkOrCopySkill({ dest, canonicalSkillDir: canonicalSkillDirs[skillName], harnessSourceDir, skillName, linkMode });
       }
       manifest.recordSkillInstall(target.manifestPath, packageVersion, skillName, dest, result);
-      const suffix = result.kind === 'copy' ? '' : ` (${result.kind} -> ${path.relative(path.dirname(dest), result.canonicalPath)})`;
-      console.log(`  ✅ Installed skill: ${target.label}${skillName}/${suffix}`);
+      if (result.kind !== 'copy') linked++;
     }
+    const where = linked ? ` (${linked === chosenSkills.length ? 'links' : `${linked} links`} to ${displayPath(canonicalDir, workspaceRoot)}/)` : '';
+    console.log(`  ✅ ${chosenSkills.length} ${chosenSkills.length === 1 ? 'skill' : 'skills'}: ${target.label}${where}`);
   }
 }
 
@@ -527,6 +542,7 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
   if (!fs.existsSync(sourceDir) || !target || !target.path || !target.manifestPath) return;
 
   fs.mkdirSync(target.path, { recursive: true });
+  let added = 0;
   const trackedPaths = new Set((manifest.readManifest(target.manifestPath).agents || []).map(agent => agent.filePath));
   for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
@@ -536,21 +552,23 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
       const source = fs.readFileSync(sourcePath, 'utf8');
       const existing = fs.readFileSync(destPath, 'utf8');
       if (source !== existing) {
-        console.warn(`  ⚠️ Preserved existing agent without overwrite: ${destPath}`);
+        console.warn(`  ⚠️ Preserved existing agent without overwrite: ${displayPath(destPath)}`);
         continue;
       }
       if (!trackedPaths.has(destPath)) {
-        console.warn(`  ⚠️ Preserved pre-existing identical agent without claiming ownership: ${destPath}`);
+        console.warn(`  ⚠️ Preserved pre-existing identical agent without claiming ownership: ${displayPath(destPath)}`);
         continue;
       }
     } else {
       fs.copyFileSync(sourcePath, destPath);
-      console.log(`  ✅ Installed agent: ${target.label}${entry.name}`);
+      added++;
     }
     const agentInfo = parseFrontmatter(sourcePath);
     const agentName = (agentInfo && agentInfo.name) || entry.name.replace(/\.md$/i, '');
     manifest.recordAgentInstall(target.manifestPath, packageVersion, agentName, destPath);
   }
+
+  if (added) console.log(`  ✅ ${added} agents: ${target.label}`);
 
   // Only agents this installer recorded are touched. The old file may hold user edits, so it is
   // set aside under a name no host loads instead of being deleted.
@@ -559,8 +577,7 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
     const next = renamedAgents[path.basename(filePath, '.md')];
     if (!next || path.dirname(filePath) !== path.resolve(target.path) || !fs.existsSync(path.join(sourceDir, `${next}.md`))) continue;
     if (fs.existsSync(filePath)) {
-      fs.renameSync(filePath, `${filePath}.replaced`);
-      console.log(`  ✅ Replaced agent ${path.basename(filePath)} with ${next}.md (old copy: ${filePath}.replaced)`);
+      console.log(`  ✅ Replaced agent ${path.basename(filePath)} with ${next}.md (old copy: ${displayPath(require('./workspace').setAside(filePath))})`);
     }
     manifest.removeAgentFromManifest(target.manifestPath, filePath);
   }
@@ -582,6 +599,13 @@ function manifestTrackedSkills(manifestPath, scopeLabel) {
     });
   }
   return results;
+}
+
+// A name that ships now or shipped before it was renamed.
+let shippedNames;
+function isShippedSkillName(name) {
+  shippedNames ??= new Set([...getAvailableSkills(path.resolve(__dirname, '..', '..')), ...Object.keys(require('./rename-map').loadRenameMap().skills || {})]);
+  return shippedNames.has(name);
 }
 
 function getInstalledSkills(workspaceRoot, userHome, opts = {}) {
@@ -621,12 +645,13 @@ function getInstalledSkills(workspaceRoot, userHome, opts = {}) {
   ];
 
   const known = new Set(results.flatMap(r => r.canonicalPath ? [r.dirPath, r.canonicalPath] : [r.dirPath]));
+  // Without a manifest entry the author alone proves nothing: the same author writes other skills too.
   for (const item of legacyDirs) {
-    if (!fs.existsSync(item.path)) continue;
+    if (!fs.existsSync(item.path) || fs.lstatSync(path.dirname(item.path)).isSymbolicLink()) continue;
     try {
       const entries = fs.readdirSync(item.path, { withFileTypes: true });
       for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
+        if (!entry.isDirectory() || !isShippedSkillName(entry.name)) continue;
         const dirPath = path.join(item.path, entry.name);
         if (known.has(dirPath)) continue;
         if (isHarnessSkillDir(dirPath)) {
@@ -659,6 +684,11 @@ function getInstalledAgents(workspaceRoot, userHome) {
 
 function removeSkill(entry, ctx = {}) {
   const wasLink = isLinkPath(entry.dirPath);
+  // A link that leads somewhere else by now belongs to the user.
+  if (wasLink && entry.canonicalPath && path.resolve(path.dirname(entry.dirPath), fs.readlinkSync(entry.dirPath)) !== path.resolve(entry.canonicalPath)) {
+    if (entry.manifestPath) manifest.removeSkillFromManifest(entry.manifestPath, entry.dirPath);
+    return;
+  }
   removePathSafely(entry.dirPath);
   if (entry.manifestPath) manifest.removeSkillFromManifest(entry.manifestPath, entry.dirPath);
 
@@ -668,7 +698,8 @@ function removeSkill(entry, ctx = {}) {
     const stillInUse = getInstalledSkills(ctx.workspaceRoot, ctx.userHome, { includeLegacy: false }).some(
       s => s.dirPath === entry.canonicalPath || s.canonicalPath === entry.canonicalPath
     );
-    if (!stillInUse) removePathSafely(entry.canonicalPath);
+    // The folder behind our link can hold a skill of the user by now.
+    if (!stillInUse && isHarnessSkillDir(entry.canonicalPath)) removePathSafely(entry.canonicalPath);
   } else if (!wasLink) {
     const dependents = getInstalledSkills(ctx.workspaceRoot, ctx.userHome, { includeLegacy: false }).filter(
       s => s.canonicalPath === entry.dirPath
@@ -681,7 +712,13 @@ function removeSkill(entry, ctx = {}) {
 }
 
 function removeAgent(entry) {
-  if (entry.filePath && fs.existsSync(entry.filePath)) fs.unlinkSync(entry.filePath);
+  if (entry.filePath && fs.existsSync(entry.filePath)) {
+    const source = path.join(getSkillSourceDir(path.resolve(__dirname, '..', '..'), 'team-run'), 'agents', path.basename(entry.filePath));
+    if (fs.existsSync(source) && fs.readFileSync(source, 'utf8') === fs.readFileSync(entry.filePath, 'utf8')) fs.unlinkSync(entry.filePath);
+    else {
+      console.log(`  Kept a changed or older agent under another name: ${displayPath(require('./workspace').setAside(entry.filePath))}`);
+    }
+  }
   if (entry.manifestPath) manifest.removeAgentFromManifest(entry.manifestPath, entry.filePath);
 }
 
@@ -696,6 +733,7 @@ module.exports = {
   validateReleaseInventory,
   getSkillInfo,
   isHarnessSkillDir,
+  isShippedSkillName,
   isLinkPath,
   pathPresent,
   getCanonicalSkillsDir,

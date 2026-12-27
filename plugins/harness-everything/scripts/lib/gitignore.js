@@ -104,18 +104,13 @@ function ensureWorkspaceGitignorePatterns(wsRoot, patterns) {
     if (fs.existsSync(gitignorePath)) {
       const content = fs.readFileSync(gitignorePath, 'utf8');
       if (content.includes(LEGACY_GITIGNORE_BANNER)) {
-        const lines = content.split(/\r?\n/);
+        // Lines keep their own ends. In the old block only rules that name Harness are ours.
+        const lines = content.split(/(?<=\n)/);
         const start = lines.findIndex(l => l.trim() === LEGACY_GITIGNORE_BANNER);
-        let end = start;
-        // The legacy block ran until the first non-pattern line (blank/comment/other rule).
-        for (let i = start + 1; i < lines.length; i++) {
-          const t = lines[i].trim();
-          if (t === '' || t.startsWith('#')) break;
-          end = i;
-        }
-        lines.splice(start, end - start + 1);
-        while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
-        fs.writeFileSync(gitignorePath, lines.join('\n') + '\n', 'utf8');
+        let end = start + 1;
+        while (end < lines.length && lines[end].trim() && !lines[end].trim().startsWith('#')) end++;
+        lines.splice(start, end - start, ...lines.slice(start + 1, end).filter(line => !/(?:^|\/)\.?harness(?:-everything|-state|-skills|-os)?\/?(?:\*{1,2})?$/i.test(line.trim())));
+        fs.writeFileSync(gitignorePath, lines.join(''), 'utf8');
       }
     }
   } catch (err) {
@@ -147,7 +142,7 @@ function ensureWorkspaceGitignorePatterns(wsRoot, patterns) {
     if (missing.length === 0 && sameSet) return;
 
     writeExcludeSection(gitDir, wanted);
-    console.log(`  ✅ Recorded local-only ignore rules in .git/info/exclude: ${wanted.join(', ')}`);
+    console.log(`  ✅ Kept out of git on this machine: ${wanted.length} entries in .git/info/exclude`);
   } catch (err) {
     console.warn(`  ⚠️ Failed to update .git/info/exclude: ${err.message}`);
   }
@@ -188,7 +183,6 @@ function cleanEmptyDirs(dir, stopDirs) {
     const files = fs.readdirSync(dir);
     if (files.length === 0) {
       fs.rmdirSync(dir);
-      console.log(`  ✅ Cleaned up empty directory: ${dir}`);
       cleanEmptyDirs(path.dirname(dir), stopDirs);
     }
   } catch (e) {

@@ -10,7 +10,7 @@ const {
   pruneStaleSessions,
 } = requireHarnessState();
 
-console.log("Bootstrapping Harness Skills OS...");
+console.log("Starting Harness...");
 
 // SessionStart hooks receive a payload with session_id via stdin, same as
 // every other hook. Read it synchronously up front - bootstrap has no
@@ -190,4 +190,4 @@ if (fs.existsSync(handoffFile)) {
   }
 }
 
-console.log("Harness OS initialized. Ready for user prompt.");
+console.log("Harness is ready.");

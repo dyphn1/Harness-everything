@@ -36,7 +36,7 @@ async function main() {
     injectSteps: [
       {
         systemMessage: {
-          systemMessage: 'Harness Skills OS active. Operating under AGENTS.md invariant-first routing.'
+          systemMessage: 'Harness is active. Operating under AGENTS.md invariant-first routing.'
         }
       }
     ]

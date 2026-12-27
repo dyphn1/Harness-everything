@@ -65,8 +65,7 @@ module.exports = {
     const promptsDir = getUserPromptsDir();
     if (!fs.existsSync(promptsDir)) fs.mkdirSync(promptsDir, { recursive: true });
     const vscodeInstFile = path.join(promptsDir, 'harness.instructions.md');
-    advisory.assertHarnessOwnedOrAbsent(vscodeInstFile, 'global Copilot instructions');
-    fs.writeFileSync(vscodeInstFile, advisory.buildCopilotGlobalContent(), 'utf8');
+    advisory.writeOwnFile(vscodeInstFile, advisory.buildCopilotGlobalContent(), 'global Copilot instructions');
     console.log(`  ✅ Installed global Copilot instructions to VS Code: ${vscodeInstFile}`);
   },
   uninstall({ removeLocal, removeGlobal, workspaceRoot, userHome, getUserPromptsDir, cleanEmptyDirs }) {
@@ -75,10 +74,7 @@ module.exports = {
     if (removeGlobal) {
       const promptsDir = getUserPromptsDir();
       const vscodeInstFile = path.join(promptsDir, 'harness.instructions.md');
-      if (fs.existsSync(vscodeInstFile) && advisory.hasHarnessMarker(fs.readFileSync(vscodeInstFile, 'utf8'))) {
-        fs.unlinkSync(vscodeInstFile);
-        console.log(`  ✅ Removed global Copilot instructions: ${vscodeInstFile}`);
-      }
+      advisory.removeOwnFile(vscodeInstFile, advisory.buildCopilotGlobalContent(), 'global Copilot instructions');
       cleanEmptyDirs(promptsDir, [userHome]);
     }
   }
