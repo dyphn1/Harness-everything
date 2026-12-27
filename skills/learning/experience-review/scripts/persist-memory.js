@@ -369,16 +369,17 @@ function normalizeTerms(value) {
   return [...new Set(matches.filter(term => !stop.has(term)))].slice(0, 48);
 }
 
-// Rules on the same subject. The program cannot see that two rules contradict; it shows them to the one who can.
+// Rules that may be about the same subject: they share a word, or two pairs of Chinese characters. The program
+// cannot see that two rules contradict; it shows them to the one who can.
 function relatedRules(ruleText, records) {
-  const terms = text => new Set([...normalizeTerms(text),
-    ...(text.match(/\p{Script=Han}{2,}/gu) || []).flatMap(run => [...run].slice(1).map((char, i) => [...run][i] + char))]);
+  const terms = text => new Map([...normalizeTerms(text).filter(term => !/\p{Script=Han}/u.test(term)).map(term => [term, 2]),
+    ...(text.match(/\p{Script=Han}{2,}/gu) || []).flatMap(run => [...run].slice(1).map((char, i) => [[...run][i] + char, 1]))]);
   const mine = terms(ruleText);
-  return records.filter(record => record.status === 'active').map(record => {
+  const live = record => record.status === 'active' && !(record.validUntil && Date.parse(record.validUntil) <= Date.now());
+  return records.filter(live).map(record => {
     const theirs = terms(record.ruleText);
-    const shared = [...mine].filter(term => theirs.has(term)).length;
-    return { record, shared, part: shared / Math.max(1, Math.min(mine.size, theirs.size)) };
-  }).filter(({ shared, part }) => shared >= 4 || (shared >= 2 && part >= 0.4)).sort((a, b) => b.part - a.part).slice(0, 5).map(({ record }) => record);
+    return { record, shared: [...mine].reduce((sum, [term, weight]) => sum + (theirs.has(term) ? weight : 0), 0) };
+  }).filter(({ shared }) => shared >= 2).sort((a, b) => b.shared - a.shared).slice(0, 5).map(({ record }) => record);
 }
 
 function normalizeRoles(value) {
@@ -702,7 +703,7 @@ if (require.main === module) {
     }
     if (result.persisted) {
       console.log(`[Success] Memory persisted to ${result.rulesFile} (Quality: ${result.qualityScore}/10, Source: ${result.source})`);
-      if (result.related.length) console.log(`Active rules on the same subject:\n${result.related.map(item => `- ${item.id}: ${item.ruleText}`).join('\n')}\nIf one conflicts with the new rule, tell the user and ask which one holds; retire the other with --disposition superseded.`);
+      if (result.related.length) console.log(`Active rules that may be about the same subject:\n${result.related.map(item => `- ${item.id}: ${item.ruleText}`).join('\n')}\nIf one conflicts with the new rule, tell the user and ask which one holds; retire the other with --disposition superseded.`);
     } else console.log(`[Candidate] Memory proposal written to ${result.candidateFile} (${(result.reasonCodes || []).join(', ') || 'proposal-only'})`);
   } catch (err) {
     console.error(`[Error] Failed to write memory: ${err.message}`);

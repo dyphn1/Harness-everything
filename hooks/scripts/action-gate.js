@@ -365,6 +365,14 @@ function walkCommands(text, cwd, visit) {
   }
 }
 
+// Whether git works in this folder. A look at the folders is quicker than a start of git.
+function inRepository(folder) {
+  for (let at = path.resolve(folder); ; at = path.dirname(at)) {
+    if (fs.existsSync(path.join(at, '.git'))) return true;
+    if (at === path.dirname(at)) return false;
+  }
+}
+
 // Reads `git [-C folder] [-c a=b] <command> …`.
 function gitCall(rest) {
   let i = 0;
@@ -381,6 +389,7 @@ function pushedSecretsFiles(text, cwd) {
   const secret = new RegExp(`${SECRETS_FILE}$`);
   const found = new Set();
   let commits = false;
+  let pushes = false;
   walkCommands(text, cwd, (verb, rest, folders) => {
     const call = verb === 'git' ? gitCall(rest) : { inside: '.', command: '', args: [] };
     if (call.command === 'commit') commits = true;
@@ -388,37 +397,49 @@ function pushedSecretsFiles(text, cwd) {
     const other = /^(?:npx\s+(?:-\S+\s+)*)?(?:harness|harness-everything(?:@\S+)?)\s+push\b|^node\s+\S*(?:cli|branch-push)\.js(?:\s+push\b|$)|^gh\s+repo\s+create\b.*\s--push\b/.test(own);
     if (call.command !== 'push' && !other) return;
     const { args } = call;
-    if (args.some(word => /^(?:--dry-run|--delete|-[a-z]*[nd][a-z]*)$/.test(word))) return;
+    if (args.some(word => /^(?:--dry-run|--delete|--help|-[46fquv]*[ndh][46fquvndh]*)$/.test(word))) return;
+    pushes = true;
     const named = args.filter((word, at) => !word.startsWith('-') && !/^(?:-o|--push-option|--repo|--receive-pack|--exec)$/.test(args[at - 1] || ''));
-    const sources = named.slice(1).map(ref => ref.replace(/^\+/, '').split(':')[0]).filter(Boolean);
-    if (named.length > 1 && !sources.length) return; // only `:branch`, which deletes
-    const refs = args.some(word => /^--(?:all|branches|mirror)$/.test(word)) ? ['--branches', '--tags'] : [...(sources.length ? sources : ['HEAD']), ...(args.includes('--tags') ? ['--tags'] : [])];
-    for (const folder of folders.filter(Boolean)) {
+    const has = name => args.includes(name);
+    for (const folder of folders.filter(one => one && inRepository(path.resolve(one, call.inside)))) {
       const git = (...more) => {
         const r = spawnSync('git', more, { cwd: path.resolve(folder, call.inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024 });
         return r.status === 0 ? r.stdout.split('\0').map(name => name.trim()).filter(Boolean) : null;
       };
+      const config = key => git('config', '-z', '--get-all', key) || [];
+      // Where a plain push goes, and what it sends, stands in the settings of the repository.
+      const branch = git('symbolic-ref', '-q', 'HEAD')?.[0];
+      const option = args.find((word, at) => word.startsWith('--repo=') || args[at - 1] === '--repo');
+      const target = named[0] || option?.replace('--repo=', '') || (branch && git('for-each-ref', '--format=%(push:remotename)', branch)?.[0]) || config('remote.pushDefault')[0] || 'origin';
+      const plain = /^[\w.-]+$/.test(target);
+      let specs = named.slice(1).filter((word, at, all) => !(word === 'tag' && all[at + 1])); // `git push origin tag v1`
+      if (!specs.length && !has('--tags') && plain) specs = config(`remote.${target}.push`);
+      const every = has('--all') || has('--branches') || has('--mirror') || specs.some(ref => /\*|^\+?:$/.test(ref))
+        || (!specs.length && !has('--tags') && (config('push.default')[0] === 'matching' || config(`remote.${target}.mirror`)[0] === 'true'));
+      const sources = specs.map(ref => ref.replace(/^\+/, '').split(':')[0]).filter(Boolean);
+      if (specs.length && !sources.length && !every && !has('--tags')) continue; // only `:branch`, which deletes
+      const refs = [...(every ? ['--branches'] : sources.length ? sources : has('--tags') ? [] : ['HEAD']), ...(has('--tags') || has('--mirror') ? ['--tags'] : [])];
       // What the remote has is known from its tracking branches. Without any, every remote counts.
-      const remote = /^[\w.-]+$/.test(named[0] || '') && git('for-each-ref', '--count=1', '--format=%(refname)', `refs/remotes/${named[0]}/`)?.length ? `--remotes=${named[0]}` : '--remotes';
-      const sent = from => git('log', '-z', '--format=', '--name-only', '--no-renames', '--diff-filter=A', ...from, '--not', remote, '--');
-      // Too slow or an unknown name: look at the files of the present commit.
-      const files = sent(refs) || sent(['HEAD']) || git('ls-files', '-z') || [];
+      const remote = plain && git('for-each-ref', '--count=1', '--format=%(refname)', `refs/remotes/${target}/`)?.length ? `--remotes=${target}` : '--remotes';
+      const sent = from => git('log', '-z', '--format=', '--name-only', '--no-renames', '--diff-filter=A', '-c', ...from, '--not', remote, '--');
+      // A name that is not known, such as $BRANCH, can be any branch. Too slow: the files of the present commit.
+      const files = sent(refs) || sent(['HEAD', '--branches', '--tags']) || git('ls-files', '-z') || [];
       if (commits) files.push(...(git('diff', '-z', '--cached', '--name-only', '--no-renames', '--diff-filter=A') || []));
       for (const file of files) if (secret.test(file)) found.add(file);
     }
   });
-  if (commits && found.size === 0) { const file = newSecretsFile(text, cwd); if (file) found.add(file); }
+  if (commits && pushes) for (const file of newSecretsFiles(text, cwd)) found.add(file);
   return [...found].sort();
 }
 
-// A path that `git add` would put into the index for the first time and that usually holds secrets, or null.
+// The files that `git add` would put into the index for the first time and that usually hold secrets.
 // Owner, 2026-12-26: a file that is in the index already is left alone.
-function newSecretsFile(text, cwd) {
-  if (!/\bgit\b[^\n]*\s(?:add|stage)\b/.test(text)) return null;
+function newSecretsFiles(text, cwd) {
+  if (!/\bgit\b[^\n]*\s(?:add|stage)\b/.test(text)) return [];
   const secret = new RegExp(`${SECRETS_FILE}$`);
-  let found = null;
+  const found = new Set();
   walkCommands(text, cwd, (verb, rest, folders) => {
-    if (verb !== 'git' || found) return;
+    if (verb !== 'git') return;
     const { inside, command, args } = gitCall(rest);
     if (!/^(?:add|stage)$/.test(command)) return;
     const end = args.indexOf('--');
@@ -427,21 +448,20 @@ function newSecretsFile(text, cwd) {
     if (has('--dry-run', 'n') || has('--update', 'u')) return;
     const paths = args.filter((word, at) => (end >= 0 && at > end) || !word.startsWith('-'));
     if (!paths.length) { if (!has('--all', 'A')) return; paths.push(':/'); }
-    for (const folder of folders.filter(Boolean)) {
+    for (const folder of folders.filter(one => one && inRepository(path.resolve(one, inside)))) {
       const git = (which, ...more) => {
         const r = spawnSync('git', ['ls-files', '-z', ...more, '--', ...which], { cwd: path.resolve(folder, inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });
         return r.status === 0 ? r.stdout.split('\0') : null; // no repository, or too slow: git and the host decide
       };
       const fresh = git(paths, '--others', ...(has('--force', 'f') ? [] : ['--exclude-standard']));
       if (!fresh) continue;
-      found = fresh.find(file => secret.test(file)) || null;
+      for (const file of fresh) if (secret.test(file)) found.add(file);
       // Written by an earlier part of the same command, so not on disk yet.
-      const named = found ? [] : paths.filter(file => secret.test(file) && text.split(file).length > 2 && !fs.existsSync(path.resolve(folder, inside, file)));
-      found = found || named.find(file => !(git([file]) || []).some(Boolean)) || null;
-      if (found) return;
+      const named = paths.filter(file => secret.test(file) && text.split(file).length > 2 && !fs.existsSync(path.resolve(folder, inside, file)));
+      for (const file of named) if (!(git([file]) || []).some(Boolean)) found.add(file);
     }
   });
-  return found;
+  return [...found];
 }
 
 // $TMPDIR is known when the command does not set it.
@@ -599,7 +619,7 @@ function addHint(payload, host) {
   const tool = toolNameOf(payload);
   const exact = exactPayloadText(payload);
   if (!['claude', 'codex'].includes(host) || !SHELLS.includes(tool) || !/\bgit\b/.test(exact || '')) return null;
-  const file = newSecretsFile(readCommand(exact, tool), payload.cwd || process.cwd());
+  const [file] = newSecretsFiles(readCommand(exact, tool), payload.cwd || process.cwd());
   return file ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `Harness: this adds ${path.basename(file)}, which usually holds secrets, to git for the first time. Nothing has left the machine. If it holds a real secret, take it out with "git rm --cached" and name it in .gitignore before a commit: a push of it is stopped, also when a later commit deletes it.` } } : null;
 }
 

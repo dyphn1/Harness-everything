@@ -206,6 +206,47 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   assert.strictEqual(at('git commit -m x && git push'), 'secrets-file-push');
   assert.strictEqual(at('git push'), null, 'only in the index');
   assert.strictEqual(at('git push', temp), null, 'no repository');
+  assert.strictEqual(at('git add . && git commit -m x && git push --dry-run origin work'), null, 'a dry run sends nothing');
+  git('commit', '-qm', 'npmrc'); git('push', '-q', 'origin', 'work');
+  // The yes covers every file that the question named, and no other.
+  const chain = id => gate.evaluatePreToolUse({ ...payload('git add . && git commit -m x && git push'), tool_use_id: id, cwd: repo }, { host: 'claude', sessionDir });
+  for (const file of ['.env.one', '.env.two']) fs.writeFileSync(path.join(repo, file), 'x');
+  const first = chain('c1');
+  assert.strictEqual(first.kind, 'ask');
+  assert.match(JSON.stringify(first.stdout), /\.env\.one, \.env\.two/);
+  gate.finalizeExecution({ ...payload('git add . && git commit -m x && git push'), tool_use_id: 'c1', cwd: repo }, 'success', { sessionDir });
+  fs.writeFileSync(path.join(repo, '.env.three'), 'x');
+  assert.strictEqual(chain('c2').kind, 'ask', 'a third file');
+  for (const file of ['.env.one', '.env.two', '.env.three']) fs.rmSync(path.join(repo, file));
+  // Another branch is sent, not the present one.
+  git('switch', '-qc', 'hidden'); commit('server.key'); git('switch', '-q', 'work');
+  assert.strictEqual(at('git push'), null);
+  assert.strictEqual(at('git push origin --tags'), null, 'only tags are sent');
+  for (const command of ['git push origin refs/heads/*:refs/heads/*', 'git push origin :', 'git push origin hidden', 'git push origin --mirror']) assert.strictEqual(at(command), 'secrets-file-push', command);
+  git('config', 'remote.origin.push', 'refs/heads/hidden');
+  assert.strictEqual(at('git push origin'), 'secrets-file-push', 'the push setting of the remote');
+  git('config', '--unset', 'remote.origin.push'); git('config', 'push.default', 'matching');
+  assert.strictEqual(at('git push'), 'secrets-file-push', 'matching branches');
+  git('config', '--unset', 'push.default'); git('tag', 'v1', 'hidden');
+  assert.strictEqual(at('git push --tags'), 'secrets-file-push', 'a tag on it');
+  assert.strictEqual(at('git push origin tag v1'), 'secrets-file-push', 'the long form for a tag');
+  assert.strictEqual(at('B=hidden; git push origin $B'), 'secrets-file-push', 'a name that is not known');
+  git('switch', '-q', 'hidden'); git('tag', 'clean', 'work');
+  assert.strictEqual(at('git push origin tag clean'), null, 'a clean tag, whatever the present branch holds');
+  assert.strictEqual(at('git push -odraft origin hidden'), 'secrets-file-push', 'an option with its value');
+  assert.strictEqual(at('git push --help'), null);
+  git('switch', '-q', 'work'); git('tag', '-d', 'clean');
+  git('tag', '-d', 'v1');
+  // A file that only the merge itself adds.
+  git('switch', '-qc', 'merge', 'main'); git('merge', '-q', '--no-ff', '--no-commit', 'work'); fs.writeFileSync(path.join(repo, '.pgpass'), 'x'); git('add', '-f', '.pgpass'); git('commit', '-qm', 'merge');
+  assert.strictEqual(at('git push origin merge'), 'secrets-file-push', 'added in a merge');
+  git('switch', '-q', 'work'); git('branch', '-qD', 'merge');
+  // A second remote has the file, the one that is pushed to does not.
+  spawnSync('git', ['init', '-q', '--bare', path.join(base, 'backup.git')]);
+  git('remote', 'add', 'backup', path.join(base, 'backup.git')); git('switch', '-q', 'hidden'); git('push', '-q', '-u', 'backup', 'hidden');
+  assert.strictEqual(at('git push'), null, 'its own remote has it');
+  git('config', 'remote.pushDefault', 'origin');
+  assert.strictEqual(at('git push'), 'secrets-file-push', 'the setting names another remote');
 });
 
 test('a key in a message is not sent without a question', () => {
