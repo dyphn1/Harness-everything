@@ -8,6 +8,8 @@ const path = require('path');
 const PACKAGE_NAME = 'harness-everything';
 const HARNESS_AUTHOR = 'Miya Daniel';
 const HARNESS_DIR_NAME = 'harness-everything';
+// Every file that any version copied into references/. The folder itself may also hold files of the user.
+const REFERENCE_FILES = ['definition-of-done.md', 'performance-checklist.md', 'platform-advisory-template.md', 'security-checklist.md'];
 
 function getHarnessDir(homeDir) {
   return path.join(homeDir, HARNESS_DIR_NAME);
@@ -42,15 +44,15 @@ function isManifestEmpty(data) {
 
 // `references/` is copied by the installer into the same Harness-owned
 // bookkeeping directory as manifest.json. Once the manifest contains no
-// owned artifacts, both are package-owned leftovers and can be removed as a
-// unit without touching the platform home around them.
+// owned artifacts, the manifest and the reference files we shipped can go.
 function removeManifestArtifactsIfEmpty(manifestPath, data) {
   if (!isManifestEmpty(data)) return false;
   if (fs.existsSync(manifestPath)) fs.unlinkSync(manifestPath);
   const harnessDir = path.dirname(manifestPath);
   const referencesDir = path.join(harnessDir, 'references');
-  if (fs.existsSync(referencesDir)) fs.rmSync(referencesDir, { recursive: true, force: true });
+  for (const file of REFERENCE_FILES) fs.rmSync(path.join(referencesDir, file), { force: true });
   try {
+    if (fs.existsSync(referencesDir) && fs.readdirSync(referencesDir).length === 0) fs.rmdirSync(referencesDir);
     if (fs.existsSync(harnessDir) && fs.readdirSync(harnessDir).length === 0) fs.rmdirSync(harnessDir);
   } catch (e) {
     // Another owned runtime artifact may still live here; leave it intact.
@@ -129,6 +131,7 @@ module.exports = {
   PACKAGE_NAME,
   HARNESS_AUTHOR,
   HARNESS_DIR_NAME,
+  REFERENCE_FILES,
   getHarnessDir,
   getManifestPath,
   readManifest,

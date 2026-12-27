@@ -71,6 +71,12 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
     }
     return { checked: true, failures };
   }
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { /* reported below */ }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    failures.push('the record of the installation cannot be read. Write it again: harness install');
+    return { checked: true, failures };
+  }
   const data = manifest.readManifest(manifestPath);
   if (!data.skills.length) return { checked: false, failures }; // agents alone are no installation
   if (data.package !== manifest.PACKAGE_NAME) failures.push(`manifest package is ${data.package || '(missing)'}`);
@@ -186,7 +192,8 @@ function main() {
   }
   const claude = path.join(options.global ? userHome : options.root || '', '.claude');
   if (!options.manifestPath && fs.existsSync(manifest.getManifestPath(claude)) && !configuredFiles(path.dirname(claude)).includes('.claude/settings.json')) {
-    console.log('Note: Claude Code has the skills but no hooks of Harness. To add them: harness install --claude');
+    console.error(`  FAIL Claude Code has the skills but no hooks of Harness. To add them: harness install --claude${options.global ? ' --global' : ''}`);
+    failures++;
   }
   if (!checked) {
     console.error('No Harness installation manifest found. Install Harness before verifying it.');

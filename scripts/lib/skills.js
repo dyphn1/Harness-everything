@@ -502,11 +502,7 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
   for (const target of targetDirs) {
     fs.mkdirSync(target.path, { recursive: true });
     const refSrc = path.join(harnessSourceDir, 'references');
-    if (fs.existsSync(refSrc)) {
-      const refDest = path.join(path.dirname(target.manifestPath), 'references');
-      if (fs.existsSync(refDest)) fs.rmSync(refDest, { recursive: true, force: true });
-      copyDir(refSrc, refDest);
-    }
+    if (fs.existsSync(refSrc)) copyDir(refSrc, path.join(path.dirname(target.manifestPath), 'references'));
 
     const targetIsCanonical = useCanonical && path.resolve(target.path) === path.resolve(canonicalDir);
     let linked = 0;

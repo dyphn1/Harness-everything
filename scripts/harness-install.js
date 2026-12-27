@@ -135,13 +135,14 @@ async function main() {
   let chosenSkills = [];
   let isGlobal = hasGlobalFlag;
 
-  const runInteractively = isInteractive && !hasYesFlag && !hasAnyPlatformFlag && (['install', 'add', 'skill', 'skills'].includes(command) && requestedSkills.length === 0);
+  const runInteractively = isInteractive && !hasYesFlag && !hasAnyPlatformFlag && (['install', 'skill', 'skills'].includes(command) && requestedSkills.length === 0);
 
   if (runInteractively) {
     console.log('Harness Everything: setup');
 
     // Step 1: Choose platforms
-    console.log('\nStep 1 of 3: which hosts do you use?');
+    const steps = hasNoSkillsFlag ? 2 : 3;
+    console.log(`\nStep 1 of ${steps}: which hosts do you use?`);
     const platformItems = [
       { id: 'claude', name: `Claude Code (hooks)${claudeExists ? ' - found here' : ''}`, checked: claudeExists || !detectedAny },
       { id: 'cursor', name: `Cursor (.cursorrules)${cursorExists ? ' - found here' : ''}`, checked: cursorExists },
@@ -160,25 +161,27 @@ async function main() {
     }
 
     // Step 2: Choose skills
-    const availableSkills = skills.getAvailableSkills(harnessSourceDir);
-    console.log('\nStep 2 of 3: which skills?');
-    const skillItems = availableSkills.map(s => {
-      const info = skills.getSkillInfo(harnessSourceDir, s);
-      // Pre-check all skills (install all by default)
-      const required = skills.REQUIRED_CORE_SKILLS.includes(s);
-      return {
-        id: s,
-        name: required ? `${s} (required)` : s,
-        description: info ? info.description : '',
-        required,
-        checked: true
-      };
-    });
-    const selectedSkills = await interactiveSelect(skillItems, 12);
-    chosenSkills = selectedSkills.filter(s => s.checked).map(s => s.id);
+    if (!hasNoSkillsFlag) {
+      const availableSkills = skills.getAvailableSkills(harnessSourceDir);
+      console.log('\nStep 2 of 3: which skills?');
+      const skillItems = availableSkills.map(s => {
+        const info = skills.getSkillInfo(harnessSourceDir, s);
+        // Pre-check all skills (install all by default)
+        const required = skills.REQUIRED_CORE_SKILLS.includes(s);
+        return {
+          id: s,
+          name: required ? `${s} (required)` : s,
+          description: info ? info.description : '',
+          required,
+          checked: true
+        };
+      });
+      const selectedSkills = await interactiveSelect(skillItems, 12);
+      chosenSkills = selectedSkills.filter(s => s.checked).map(s => s.id);
+    }
 
     // Step 3: Choose global vs local location
-    console.log('\nStep 3 of 3: where?');
+    console.log(`\nStep ${steps} of ${steps}: where?`);
     const locationItems = [
       { id: 'local', name: 'This project', checked: true },
       { id: 'global', name: 'Your home folder, for all projects', checked: false }
@@ -308,7 +311,8 @@ async function main() {
     }
 
     const canonicalDir = skills.getCanonicalSkillsDir({ isGlobal, workspaceRoot, userHome });
-    skills.installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode, workspaceRoot, userHome });
+    // Without a host there is nothing to copy to: the one copy in the shared folder is the installation.
+    skills.installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode: targetDirs.length ? linkMode : 'auto', workspaceRoot, userHome });
 
     // Claude Code discovers named agents from .claude/agents/, not from a
     // nested skill directory. Keep the source copies in team-run for plugin

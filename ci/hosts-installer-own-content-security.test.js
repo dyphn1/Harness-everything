@@ -209,9 +209,9 @@ test('verify-install does not believe a label', (t) => {
   }
   const s = setup(t);
   ok(s.run('install', '--claude', '-y'));
-  assert.doesNotMatch(s.run('verify-install').stdout, /no hooks of Harness/);
+  assert.doesNotMatch(s.run('verify-install').stderr, /no hooks of Harness/);
   s.put('.claude/settings.json', '{}');
-  assert.match(s.run('verify-install').stdout, /no hooks of Harness/);
+  assert.match(s.run('verify-install').stderr, /no hooks of Harness/);
 });
 
 test('a command that only names our script is not ours', (t) => {
@@ -385,4 +385,46 @@ test('uninstall fails when the hooks could not be taken out', (t) => {
   assert.doesNotMatch(r.stdout, /\nDone\./);
   assert.match(r.stdout + r.stderr, /settings\.json/);
   assert.equal(s.read('.claude/settings.json'), '{ broken');
+});
+
+test('own files beside our references survive an update and an uninstall', (t) => {
+  const s = setup(t);
+  const refs = '.claude/harness-everything/references';
+  ok(s.run('install', '--claude', '-y'));
+  assert.ok(s.has(`${refs}/security-checklist.md`));
+  s.put(`${refs}/my-notes.md`, 'mine');
+  s.put(`${refs}/team/deep.md`, 'mine too');
+  ok(s.run('install', '--claude', '-y'));
+  assert.equal(s.read(`${refs}/my-notes.md`), 'mine');
+  ok(s.run('uninstall', '--local', '--skills', '-y'));
+  assert.equal(s.read(`${refs}/my-notes.md`), 'mine');
+  assert.equal(s.read(`${refs}/team/deep.md`), 'mine too');
+  assert.ok(!s.has(`${refs}/security-checklist.md`), 'ours go');
+  const { REFERENCE_FILES } = require('../scripts/lib/manifest');
+  for (const file of fs.readdirSync(path.join(__dirname, '..', 'references'))) assert.ok(REFERENCE_FILES.includes(file), `${file} would stay after an uninstall`);
+});
+
+test('verify-install fails for a broken record and for missing hooks', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '-y'));
+  ok(s.run('verify-install'));
+  const settings = s.read('.claude/settings.json');
+  fs.rmSync(path.join(s.repo, '.claude/settings.json'));
+  const noHooks = s.run('verify-install');
+  assert.equal(noHooks.status, 1, noHooks.stdout);
+  assert.match(noHooks.stderr, /no hooks of Harness.*harness install --claude/);
+  s.put('.claude/settings.json', settings);
+  ok(s.run('verify-install'));
+  for (const text of ['{broken', 'null', '[]']) {
+    s.put('.claude/harness-everything/manifest.json', text);
+    const broken = s.run('verify-install');
+    assert.equal(broken.status, 1, `${text}: ${broken.stdout}`);
+    assert.match(broken.stderr, /cannot be read/, text);
+  }
+});
+
+test('a global copy of one skill is really there', (t) => {
+  const s = setup(t);
+  ok(s.run('add', 'tdd', '--global', '--copy'));
+  assert.ok(fs.existsSync(path.join(s.dir, '.agents/skills/tdd/SKILL.md')));
 });
