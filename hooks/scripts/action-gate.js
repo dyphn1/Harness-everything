@@ -389,16 +389,17 @@ function pushedSecretsFiles(text, cwd) {
   const secret = new RegExp(`${SECRETS_FILE}$`);
   const found = new Set();
   let commits = false;
-  let pushes = false;
+  let tags = false;
+  let sendsNew = false;
   walkCommands(text, cwd, (verb, rest, folders) => {
     const call = verb === 'git' ? gitCall(rest) : { inside: '.', command: '', args: [] };
     if (call.command === 'commit') commits = true;
+    if (call.command === 'tag' && commits) tags = true;
     const own = [verb, ...rest].join(' ');
     const other = /^(?:npx\s+(?:-\S+\s+)*)?(?:harness|harness-everything(?:@\S+)?)\s+push\b|^node\s+\S*(?:cli|branch-push)\.js(?:\s+push\b|$)|^gh\s+repo\s+create\b.*\s--push\b/.test(own);
     if (call.command !== 'push' && !other) return;
     const { args } = call;
     if (args.some(word => /^(?:--dry-run|--delete|--help|-[46fquv]*[ndh][46fquvndh]*)$/.test(word))) return;
-    pushes = true;
     const named = args.filter((word, at) => !word.startsWith('-') && !/^(?:-o|--push-option|--repo|--receive-pack|--exec)$/.test(args[at - 1] || ''));
     const has = name => args.includes(name);
     for (const folder of folders.filter(one => one && inRepository(path.resolve(one, call.inside)))) {
@@ -410,25 +411,37 @@ function pushedSecretsFiles(text, cwd) {
       // Where a plain push goes, and what it sends, stands in the settings of the repository.
       const branch = git('symbolic-ref', '-q', 'HEAD')?.[0];
       const option = args.find((word, at) => word.startsWith('--repo=') || args[at - 1] === '--repo');
-      const target = named[0] || option?.replace('--repo=', '') || (branch && git('for-each-ref', '--format=%(push:remotename)', branch)?.[0]) || config('remote.pushDefault')[0] || 'origin';
+      const target = (other && 'origin') || named[0] || option?.replace('--repo=', '') || (branch && git('for-each-ref', '--format=%(push:remotename)', branch)?.[0]) || config('remote.pushDefault')[0] || 'origin';
       const plain = /^[\w.-]+$/.test(target);
       let specs = named.slice(1).filter((word, at, all) => !(word === 'tag' && all[at + 1])); // `git push origin tag v1`
-      if (!specs.length && !has('--tags') && plain) specs = config(`remote.${target}.push`);
-      const every = has('--all') || has('--branches') || has('--mirror') || specs.some(ref => /\*|^\+?:$/.test(ref))
-        || (!specs.length && !has('--tags') && (config('push.default')[0] === 'matching' || config(`remote.${target}.mirror`)[0] === 'true'));
-      const sources = specs.map(ref => ref.replace(/^\+/, '').split(':')[0]).filter(Boolean);
-      if (specs.length && !sources.length && !every && !has('--tags')) continue; // only `:branch`, which deletes
-      const refs = [...(every ? ['--branches'] : sources.length ? sources : has('--tags') ? [] : ['HEAD']), ...(has('--tags') || has('--mirror') ? ['--tags'] : [])];
+      if (!specs.length && !has('--tags') && !other && plain) specs = config(`remote.${target}.push`);
+      const mirror = has('--mirror') || (!specs.length && !other && config(`remote.${target}.mirror`)[0] === 'true');
+      const every = mirror || has('--all') || has('--branches') || specs.some(ref => /^[^:]*\*/.test(ref) && !/^\+?refs\/tags\//.test(ref));
+      // Matching: only a branch that the remote has as well.
+      if (!every && !other && (specs.some(ref => /^\+?:$/.test(ref)) || (!specs.length && !has('--tags') && config('push.default')[0] === 'matching'))) {
+        const names = kind => (git('for-each-ref', '--format=%(refname)%00', `refs/${kind}/`) || []).map(ref => ref.slice(kind.length + 6));
+        const there = new Set(names(`remotes/${target}`));
+        specs = [...specs.filter(ref => !/^\+?:$/.test(ref)), ...names('heads').filter(name => there.has(name)).map(name => `refs/heads/${name}`)];
+        if (!specs.length) continue;
+      }
+      const allTags = mirror || has('--tags') || specs.some(ref => /^\+?refs\/tags\/[^:]*\*/.test(ref));
+      const sources = specs.map(ref => ref.replace(/^\+/, '').split(':')[0]).filter(ref => ref && !ref.includes('*'));
+      if (specs.length && !sources.length && !every && !allTags) continue; // only `:branch`, which deletes
+      const refs = [...(every ? ['--branches'] : sources.length ? sources : allTags ? [] : ['HEAD']), ...(allTags ? ['--tags'] : [])];
       // What the remote has is known from its tracking branches. Without any, every remote counts.
       const remote = plain && git('for-each-ref', '--count=1', '--format=%(refname)', `refs/remotes/${target}/`)?.length ? `--remotes=${target}` : '--remotes';
       const sent = from => git('log', '-z', '--format=', '--name-only', '--no-renames', '--diff-filter=A', '-c', ...from, '--not', remote, '--');
       // A name that is not known, such as $BRANCH, can be any branch. Too slow: the files of the present commit.
-      const files = sent(refs) || sent(['HEAD', '--branches', '--tags']) || git('ls-files', '-z') || [];
-      if (commits) files.push(...(git('diff', '-z', '--cached', '--name-only', '--no-renames', '--diff-filter=A') || []));
+      const known = sent(refs);
+      const files = known || sent(['HEAD', '--branches', '--tags']) || git('ls-files', '-z') || [];
+      // An earlier part of the command commits; that goes along only when the present branch is sent.
+      const present = !known || every || (allTags && tags) || refs.some(ref => ['HEAD', '@', branch, branch?.replace('refs/heads/', '')].includes(ref));
+      if (commits && present) sendsNew = true;
+      if (commits && present) files.push(...(git('diff', '-z', '--cached', '--name-only', '--no-renames', '--diff-filter=A') || []));
       for (const file of files) if (secret.test(file)) found.add(file);
     }
   });
-  if (commits && pushes) for (const file of newSecretsFiles(text, cwd)) found.add(file);
+  if (sendsNew) for (const file of newSecretsFiles(text, cwd)) found.add(file);
   return [...found].sort();
 }
 

@@ -208,6 +208,10 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   assert.strictEqual(at('git push', temp), null, 'no repository');
   assert.strictEqual(at('git add . && git commit -m x && git push --dry-run origin work'), null, 'a dry run sends nothing');
   git('commit', '-qm', 'npmrc'); git('push', '-q', 'origin', 'work');
+  fs.writeFileSync(path.join(repo, '.env.later'), 'x');
+  for (const command of ['git add . && git commit -m x && git push origin --tags', 'git push && git add . && git commit -m x', 'git add . && git commit -m x && git push origin main']) assert.strictEqual(at(command), null, `the new commit is not sent: ${command}`);
+  for (const command of ['git add . && git commit -m x && git tag v2 && git push --tags', 'git add . && git commit -m x && git push origin work', 'git switch -c new && git add . && git commit -m x && git push -u origin new']) assert.strictEqual(at(command), 'secrets-file-push', `it is sent: ${command}`);
+  fs.rmSync(path.join(repo, '.env.later'));
   // The yes covers every file that the question named, and no other.
   const chain = id => gate.evaluatePreToolUse({ ...payload('git add . && git commit -m x && git push'), tool_use_id: id, cwd: repo }, { host: 'claude', sessionDir });
   for (const file of ['.env.one', '.env.two']) fs.writeFileSync(path.join(repo, file), 'x');
@@ -222,14 +226,18 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   git('switch', '-qc', 'hidden'); commit('server.key'); git('switch', '-q', 'work');
   assert.strictEqual(at('git push'), null);
   assert.strictEqual(at('git push origin --tags'), null, 'only tags are sent');
-  for (const command of ['git push origin refs/heads/*:refs/heads/*', 'git push origin :', 'git push origin hidden', 'git push origin --mirror']) assert.strictEqual(at(command), 'secrets-file-push', command);
+  for (const command of ['git push origin refs/heads/*:refs/heads/*', 'git push origin hidden', 'git push origin --mirror']) assert.strictEqual(at(command), 'secrets-file-push', command);
   git('config', 'remote.origin.push', 'refs/heads/hidden');
   assert.strictEqual(at('git push origin'), 'secrets-file-push', 'the push setting of the remote');
   git('config', '--unset', 'remote.origin.push'); git('config', 'push.default', 'matching');
-  assert.strictEqual(at('git push'), 'secrets-file-push', 'matching branches');
+  for (const command of ['git push', 'git push origin']) assert.strictEqual(at(command), null, `the remote has no such branch: ${command}`);
+  git('push', '-q', 'origin', 'main:refs/heads/hidden');
+  for (const command of ['git push', 'git push origin', 'git push origin :']) assert.strictEqual(at(command), 'secrets-file-push', `a matching branch: ${command}`);
+  git('push', '-q', 'origin', '--delete', 'hidden');
   git('config', '--unset', 'push.default'); git('tag', 'v1', 'hidden');
   assert.strictEqual(at('git push --tags'), 'secrets-file-push', 'a tag on it');
   assert.strictEqual(at('git push origin tag v1'), 'secrets-file-push', 'the long form for a tag');
+  assert.strictEqual(at('git push origin refs/tags/*:refs/tags/*'), 'secrets-file-push', 'all tags as a pattern');
   assert.strictEqual(at('B=hidden; git push origin $B'), 'secrets-file-push', 'a name that is not known');
   git('switch', '-q', 'hidden'); git('tag', 'clean', 'work');
   assert.strictEqual(at('git push origin tag clean'), null, 'a clean tag, whatever the present branch holds');
@@ -245,6 +253,7 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   spawnSync('git', ['init', '-q', '--bare', path.join(base, 'backup.git')]);
   git('remote', 'add', 'backup', path.join(base, 'backup.git')); git('switch', '-q', 'hidden'); git('push', '-q', '-u', 'backup', 'hidden');
   assert.strictEqual(at('git push'), null, 'its own remote has it');
+  for (const command of ['harness push', 'node bin/cli.js push']) assert.strictEqual(at(command), 'secrets-file-push', `goes to origin, not to backup: ${command}`);
   git('config', 'remote.pushDefault', 'origin');
   assert.strictEqual(at('git push'), 'secrets-file-push', 'the setting names another remote');
 });
