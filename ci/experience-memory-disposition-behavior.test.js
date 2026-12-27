@@ -97,6 +97,27 @@ try {
   check(mismatchedSource.status === 4 && mismatchedSource.stderr.includes('precondition-failed') &&
     fs.readFileSync(first.indexFile, 'utf8') === bytesBeforeRefusal,
     'asserted source provenance must match exactly');
+  // A rule can be taken back, so it is written at once; the rules on the same subject are shown after it.
+  const ask = (text, session) => run([writer, text, '--authorization', route(session).capability]);
+  const plain = ask('Always run release.test.js on the staging server before each deployment of the billing service', 'related-one');
+  check(plain.stdout.includes('[Success]') && !plain.stdout.includes('same subject'), 'an unrelated rule is written without a list', plain.stderr + plain.stdout);
+  const against = ask('Never touch the staging server; verify billing release.test.js in the local container and nowhere else, because shared machines are slow', 'related-two');
+  check(against.stdout.includes('[Success]') && /same subject:\n- mem-\w+: Always run release/.test(against.stdout), 'a rule on the same subject is written and shows the other', against.stderr + against.stdout);
+  ask('Always use pnpm for dependency installation on this project', 'related-five');
+  const never = ask('Never use pnpm. The lockfile is incompatible with the build server', 'related-six');
+  check(never.stdout.includes('Always use pnpm for dependency'), 'one shared word is enough', never.stderr + never.stdout);
+  const han = ask('總是使用 pnpm 安裝相依套件，再執行 build 測試檢查結果', 'related-three');
+  const hanAgainst = ask('不要用 pnpm 安裝相依套件，團隊的鎖定檔案是另一種格式，會造成錯誤', 'related-four');
+  {
+    const file = path.join(workspace, 'memories/repo/memory-index.json');
+    const before = fs.readFileSync(file, 'utf8');
+    const index = JSON.parse(before);
+    index.records.find(item => item.ruleText.startsWith('Always use pnpm')).validUntil = '2020-01-01T00:00:00.000Z';
+    fs.writeFileSync(file, JSON.stringify(index));
+    const late = ask('Never call pnpm from a release script, because the runner has another version', 'related-seven');
+    check(late.stdout.includes('Never use pnpm. The') && !late.stdout.includes('Always use pnpm'), 'an expired rule is not shown', late.stderr + late.stdout);
+  }
+  check(han.stdout.includes('[Success]') && hanAgainst.stdout.includes('same subject:') && hanAgainst.stdout.includes('總是使用 pnpm'), 'the same in Chinese', han.stderr + hanAgainst.stderr + hanAgainst.stdout);
   const { capability: sentinelCapability } = route('disposition-explicit-sentinel');
   const sentinelBytesBefore = fs.readFileSync(sentinel.indexFile, 'utf8');
   const explicitDefaultSource = disposition(sentinel.record, 'disposition-explicit-sentinel', 'stale', sentinelCapability,

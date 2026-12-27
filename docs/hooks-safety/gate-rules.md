@@ -75,7 +75,7 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `production-deploy` | `kubectl apply` or `delete`, `terraform apply` or `destroy`, `helm upgrade`, `install` or `uninstall`, other deploy commands | `--dry-run=client`, `npm run deploy:docs` |
 | `secrets-file-send` | A secrets file uploaded or piped by `curl`, `wget`, `scp`, `rsync`, `nc`, `ssh`, a cloud copy, `gh gist create` or `gh release upload`; its content in a GitHub issue, pull request or comment (`--body-file .env`, `"$(cat .env)"`, `cat .env \| gh …`) | `cat .env`, a text that only names the file, `curl --key client.key`, `scp host:.env .`, `.env.example`, `id_rsa.pub` |
 | `environment-send` | `env \| curl -d @- …`, `printenv \| nc …`, `curl -d "$(env)" …`, the same into GitHub | `env \| grep PATH`, `env A=1 node a.js \| curl …` |
-| `secrets-file-commit` | `git add` that puts a secrets file into the index for the first time, also through `.`, `-A` or a folder | A file that is in the index already, an ignored file, `git add -u`, `git commit -a` |
+| `secrets-file-push` | A push that sends a secrets file for the first time: `git push`, `harness push`, `gh repo create --push`, also when a later commit deletes the file, and `git add .env && git commit … && git push` | A file that this remote has already, `--dry-run`, `--tags` without such a tag, `git add` and `git commit` alone |
 | `secret-value-send` | A key or another secret value in the text of a `gh` post | `curl -H "Authorization: Bearer $KEY"` |
 | `remote-script-run` | `curl … \| sh`, `bash <(curl …)`, `sh -c "$(curl …)"`, a download that the same command runs | `curl … \| python3 -m json.tool`, `curl -o file` |
 | `github-make-public` | `gh repo edit --visibility public` | `--visibility private` |
@@ -89,12 +89,14 @@ The audit record still holds the hash of the exact command, not of the prepared 
 { "secretsLeaving": "deny" }
 ```
 
-| Value | `secrets-file-send`, `environment-send`, `secret-value-send` |
+| Value | `secrets-file-send`, `secrets-file-push`, `environment-send`, `secret-value-send` |
 | --- | --- |
 | `"ask"` (default) | asks the first time; a host that cannot ask, such as Codex, stops the call |
 | `"deny"` | always stopped, also after an earlier yes |
 
-There is no value that lets them pass without a question. Any other value, or a file that cannot be read, counts as `"ask"`, and the question says so. `secrets-file-commit` always asks, because a commit alone sends nothing.
+There is no value that lets them pass without a question. Any other value, or a file that cannot be read, counts as `"ask"`, and the question says so.
+
+**Adding is free, pushing is asked** (owner, 2026-12-27). `git add` of a secrets file can be undone, so on Claude Code and Codex it only gives the model a reminder. The push cannot be undone. A yes holds for the files that the question was about; another secrets file behind the same command asks again. What a push sends is read from the settings of git (`push.default`, `remote.<name>.push`, `remote.pushDefault`); a name that is not known, such as `$BRANCH`, counts as any branch or tag. When the same command switches, merges or does another step before the push that can change what is sent, the gate does not guess: any secrets file in the repository that the remote does not have is asked about, and the message says to run the push on its own, which is read exactly. Limits: only the file name counts, not the content; the remote is known from its tracking branches, and one without any counts as if it had what every other remote has. A search that takes longer than three seconds looks at the files of the present commit only.
 
 **Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
 
@@ -127,7 +129,7 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 
 - One call is read at a time. A script that is downloaded in one call and run in the next passes.
 - Not read: `ssh host "rm -rf …"`, code inside `python -c` or `node -e`, scripts in files, `echo "DROP TABLE x" | psql`, and a command built from variables.
-- A secrets file under another name passes, and so does one that is in the index already. `git add` with a variable as its path is not read.
+- A secrets file under another name passes. The reminder at `git add` leaves out a file that is in the index already, and does not read a variable as a path.
 - A long text in `"$(cat <<'EOF' … EOF)"` is read as text only when its brackets and quotes have partners. One that has an apostrophe, double quotes and `` `env` `` or `` `cat .env` `` together asks without need. Put the text in a file and use `--body-file`.
 - A copy made first (`env > a.txt`, then `curl -d @a.txt`) passes.
 - `git branch -D`, `git stash drop` and restoring one named file pass on purpose: the loss is small or git can still recover it.

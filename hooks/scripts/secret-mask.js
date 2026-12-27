@@ -60,8 +60,10 @@ if (require.main === module) main();
 function patchHidesSecret(patch, cwd, env = process.env) {
   return String(patch || '').split(/^\*\*\* (?:Update|Add) File: /m).slice(1).some(part => {
     if (!/^\+.*\[harness-hidden:/m.test(part)) return false;
-    const file = part.slice(0, part.search(/\r?\n/)).trim();
-    try { return findSecrets(fs.readFileSync(path.resolve(cwd || '.', file), 'utf8'), env).size > 0; } catch { return false; }
+    // A patch can also move its result over another file.
+    return [part.slice(0, part.search(/\r?\n/)), /^\*\*\* Move to: (.*)$/m.exec(part)?.[1]].filter(Boolean).some(file => {
+      try { return findSecrets(fs.readFileSync(path.resolve(cwd || '.', file.trim()), 'utf8'), env).size > 0; } catch { return false; }
+    });
   });
 }
 

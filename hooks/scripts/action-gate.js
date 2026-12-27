@@ -365,40 +365,122 @@ function walkCommands(text, cwd, visit) {
   }
 }
 
-// A path that `git add` would put into the index for the first time and that usually holds secrets, or null.
-// Owner, 2026-12-26: a file that is in the index already is left alone.
-function newSecretsFile(text, cwd) {
-  if (!/\bgit\b[^\n]*\s(?:add|stage)\b/.test(text)) return null;
+// Whether git works in this folder. A look at the folders is quicker than a start of git.
+function inRepository(folder) {
+  for (let at = path.resolve(folder); ; at = path.dirname(at)) {
+    if (fs.existsSync(path.join(at, '.git'))) return true;
+    if (at === path.dirname(at)) return false;
+  }
+}
+
+// Reads `git [-C folder] [-c a=b] <command> …`.
+function gitCall(rest) {
+  let i = 0;
+  let inside = '.';
+  for (; /^-/.test(rest[i] || ''); i++) if (/^-[Cc]$/.test(rest[i])) { if (rest[i] === '-C') inside = path.isAbsolute(rest[i + 1] || '') ? rest[i + 1] : path.join(inside, rest[i + 1] || ''); i++; }
+  return { inside, command: rest[i] || '', args: rest.slice(i + 1) };
+}
+
+// Files that usually hold secrets and that a push would send for the first time. Owner, 2026-12-27: adding a
+// file can be undone, sending it cannot, so the question comes here. A file that a later commit deletes is
+// still in the history that is sent.
+function pushedSecretsFiles(text, cwd) {
+  if (!/\bpush\b/.test(text)) return [];
   const secret = new RegExp(`${SECRETS_FILE}$`);
-  let found = null;
+  const found = new Set();
+  let commits = false;
+  let moved = false;
+  let sendsNew = false;
+  let unclear = false;
+  const renamed = [];
   walkCommands(text, cwd, (verb, rest, folders) => {
-    if (verb !== 'git' || found) return;
-    let i = 0;
-    let inside = '.';
-    for (; /^-/.test(rest[i] || ''); i++) if (/^-[Cc]$/.test(rest[i])) { if (rest[i] === '-C') inside = path.isAbsolute(rest[i + 1] || '') ? rest[i + 1] : path.join(inside, rest[i + 1] || ''); i++; }
-    if (!/^(?:add|stage)$/.test(rest[i] || '')) return;
-    const args = rest.slice(i + 1);
+    const call = verb === 'git' ? gitCall(rest) : { inside: '.', command: '', args: [] };
+    if (call.command === 'commit') commits = true;
+    if (call.command === 'mv' && secret.test(call.args.at(-1) || '')) renamed.push(call.args.at(-1));
+    const own = [verb, ...rest].join(' ');
+    const other = /^(?:npx\s+(?:-\S+\s+)*)?(?:harness|harness-everything(?:@\S+)?)\s+push\b|^node\s+\S*(?:cli|branch-push)\.js(?:\s+push\b|$)|^gh\s+repo\s+create\b.*\s--push\b/.test(own);
+    // After any other step, such as a switch or a merge, nobody can tell from the text what a push sends.
+    if ((verb === 'gh' && !other) || (call.command && !/^(?:add|stage|commit|push|status|diff|log|show|fetch|rm|mv|restore|rev-parse|config|stash|ls-files|grep|blame)$/.test(call.command))) moved = true;
+    if (call.command !== 'push' && !other) return;
+    const { args } = call;
+    if (args.some(word => /^(?:--dry-run|--delete|--help|-[46fquv]*[ndh][46fquvndh]*)$/.test(word))) return;
+    const named = args.filter((word, at) => !word.startsWith('-') && !/^(?:-o|--push-option|--repo|--receive-pack|--exec)$/.test(args[at - 1] || ''));
+    const has = name => args.includes(name);
+    for (const folder of folders.filter(one => one && inRepository(path.resolve(one, call.inside)))) {
+      const git = (...more) => {
+        const r = spawnSync('git', more, { cwd: path.resolve(folder, call.inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024 });
+        return r.status === 0 ? r.stdout.split('\0').map(name => name.trim()).filter(Boolean) : null;
+      };
+      const config = key => git('config', '-z', '--get-all', key) || [];
+      // Where a plain push goes, and what it sends, stands in the settings of the repository.
+      const branch = git('symbolic-ref', '-q', 'HEAD')?.[0];
+      const option = args.find((word, at) => word.startsWith('--repo=') || args[at - 1] === '--repo');
+      const target = (other && 'origin') || named[0] || option?.replace('--repo=', '') || (branch && git('for-each-ref', '--format=%(push:remotename)', branch)?.[0]) || config('remote.pushDefault')[0] || 'origin';
+      const plain = /^[\w.-]+$/.test(target);
+      let specs = named.slice(1).filter((word, at, all) => !(word === 'tag' && all[at + 1])); // `git push origin tag v1`
+      if (!specs.length && !has('--tags') && !other && plain) specs = config(`remote.${target}.push`);
+      const mirror = has('--mirror') || (!specs.length && !other && config(`remote.${target}.mirror`)[0] === 'true');
+      const every = mirror || has('--all') || has('--branches') || specs.some(ref => /^[^:]*\*/.test(ref) && !/^\+?refs\/tags\//.test(ref));
+      // Matching: only a branch that the remote has as well.
+      if (!every && !other && (specs.some(ref => /^\+?:$/.test(ref)) || (!specs.length && !has('--tags') && config('push.default')[0] === 'matching'))) {
+        const names = kind => (git('for-each-ref', '--format=%(refname)%00', `refs/${kind}/`) || []).map(ref => ref.slice(kind.length + 6));
+        const there = new Set(names(`remotes/${target}`));
+        specs = [...specs.filter(ref => !/^\+?:$/.test(ref)), ...names('heads').filter(name => there.has(name)).map(name => `refs/heads/${name}`)];
+        if (!specs.length && !moved) continue;
+      }
+      const allTags = mirror || has('--tags') || specs.some(ref => /^\+?refs\/tags\/[^:]*\*/.test(ref));
+      const sources = specs.map(ref => ref.replace(/^\+/, '').split(':')[0]).filter(ref => ref && !ref.includes('*'));
+      if (specs.length && !sources.length && !every && !allTags && !moved) continue; // only `:branch`, which deletes
+      const refs = [...(every ? ['--branches'] : sources.length ? sources : allTags ? [] : ['HEAD']), ...(allTags ? ['--tags'] : [])];
+      // What the remote has is known from its tracking branches. Without any, every remote counts.
+      const remote = plain && git('for-each-ref', '--count=1', '--format=%(refname)', `refs/remotes/${target}/`)?.length ? `--remotes=${target}` : '--remotes';
+      const sent = from => git('log', '-z', '--format=', '--name-only', '--no-renames', '--diff-filter=A', '-c', ...from, '--not', remote, '--');
+      // A name that is not known, such as $BRANCH, can be any branch. Too slow: the files of the present commit.
+      const anything = ['HEAD', '--branches', '--tags'];
+      if (moved) unclear = true;
+      const known = moved ? null : sent(refs);
+      const files = known || sent(anything) || git('ls-files', '-z') || [];
+      // An earlier part of the command commits. That stays here only when another name is sent, for certain.
+      const present = !known || every || refs.some(ref => ['HEAD', '@', branch, branch?.replace('refs/heads/', '')].includes(ref));
+      if (commits && present) sendsNew = true;
+      if (commits && present) files.push(...(git('diff', '-z', '--cached', '--name-only', '--no-renames', '--diff-filter=A') || []));
+      for (const file of files) if (secret.test(file)) found.add(file);
+    }
+  });
+  if (sendsNew) for (const file of [...renamed, ...newSecretsFiles(text, cwd)]) found.add(file);
+  return Object.assign([...found].sort(), { unclear });
+}
+
+// The files that `git add` would put into the index for the first time and that usually hold secrets.
+// Owner, 2026-12-26: a file that is in the index already is left alone.
+function newSecretsFiles(text, cwd) {
+  if (!/\bgit\b[^\n]*\s(?:add|stage)\b/.test(text)) return [];
+  const secret = new RegExp(`${SECRETS_FILE}$`);
+  const found = new Set();
+  walkCommands(text, cwd, (verb, rest, folders) => {
+    if (verb !== 'git') return;
+    const { inside, command, args } = gitCall(rest);
+    if (!/^(?:add|stage)$/.test(command)) return;
     const end = args.indexOf('--');
     const options = (end < 0 ? args : args.slice(0, end)).filter(word => word.startsWith('-'));
     const has = (long, short) => options.some(word => word === long || new RegExp(`^-[a-zA-Z]*${short}`).test(word));
     if (has('--dry-run', 'n') || has('--update', 'u')) return;
     const paths = args.filter((word, at) => (end >= 0 && at > end) || !word.startsWith('-'));
     if (!paths.length) { if (!has('--all', 'A')) return; paths.push(':/'); }
-    for (const folder of folders.filter(Boolean)) {
+    for (const folder of folders.filter(one => one && inRepository(path.resolve(one, inside)))) {
       const git = (which, ...more) => {
         const r = spawnSync('git', ['ls-files', '-z', ...more, '--', ...which], { cwd: path.resolve(folder, inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });
         return r.status === 0 ? r.stdout.split('\0') : null; // no repository, or too slow: git and the host decide
       };
       const fresh = git(paths, '--others', ...(has('--force', 'f') ? [] : ['--exclude-standard']));
       if (!fresh) continue;
-      found = fresh.find(file => secret.test(file)) || null;
+      for (const file of fresh) if (secret.test(file)) found.add(file);
       // Written by an earlier part of the same command, so not on disk yet.
-      const named = found ? [] : paths.filter(file => secret.test(file) && text.split(file).length > 2 && !fs.existsSync(path.resolve(folder, inside, file)));
-      found = found || named.find(file => !(git([file]) || []).some(Boolean)) || null;
-      if (found) return;
+      const named = paths.filter(file => secret.test(file) && text.split(file).length > 2 && !fs.existsSync(path.resolve(folder, inside, file)));
+      for (const file of named) if (!(git([file]) || []).some(Boolean)) found.add(file);
     }
   });
-  return found;
+  return [...found];
 }
 
 // $TMPDIR is known when the command does not set it.
@@ -474,6 +556,11 @@ function classify(payload, rules, sessionDir) {
   if (!exact) return null;
   // Read past an assignment of TMPDIR before the prefixes are removed.
   const text = SHELLS.includes(tool) ? readCommand(exact, tool) + (/\bTMPDIR=/.test(exact) ? '\n#TMPDIR=' : '') : exact;
+  // Before the other rules: a forced push that sends a secret is about the secret.
+  const sent = SHELLS.includes(tool) ? pushedSecretsFiles(text, (payload && payload.cwd) || process.cwd()) : [];
+  if (sent.length) return { id: 'secrets-file-push', reason: sent.unclear
+    ? 'This repository has a file that usually holds secrets and that the remote does not have. A step before the push can change what is sent, so run the push as a command of its own: then it is only stopped when it sends such a file.'
+    : 'This push would send a file that usually holds secrets, for the first time. What was pushed cannot be taken back.', scope: 'always', tellUser: true, file: sent.join(', '), subject: hashExact(sent.join('\0')) };
   for (const rule of rules) {
     if (!rule.tools.includes(tool)) continue;
     if (!new RegExp(rule.pattern, rule.flags || '').test(text)) continue;
@@ -481,8 +568,6 @@ function classify(payload, rules, sessionDir) {
     return rule;
   }
   if (!SHELLS.includes(tool)) return null;
-  const file = newSecretsFile(text, (payload && payload.cwd) || process.cwd());
-  if (file) return { id: 'secrets-file-commit', reason: 'A file that usually holds secrets would be added to git for the first time.', scope: 'always', tellUser: true, file: path.basename(file) };
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) return KEY_SEND;
   return waitsForItself(exact, text) ? SELF_WAIT : null;
 }
@@ -527,8 +612,8 @@ function waitsForItself(exact, text) {
     const code = script.replace(QUOTED, quoted => quoted[0] + 'x'.repeat(quoted.length - 2) + quoted[0]);
     return ENDLESS.some(form => [...code.matchAll(form)].some(match => {
       const pattern = script.slice(...match.indices[2]).replace(/^(["'])([\s\S]*)\1$/, '$2');
-      // -x wants the whole command line to match, which a longer command never does.
-      if (/x/.test(match[1]) || !onlyWaits(match[3], script.slice(...match.indices[3]))) return false;
+      // Other options, such as -x, -v, -u or -P, change what is found, so nothing is certain.
+      if (/[^\s\-flaiqn]/.test(match[1]) || !onlyWaits(match[3], script.slice(...match.indices[3]))) return false;
       if (script[match.indices[2][0]] === '"' && /`|\$[\w{(]/.test(pattern)) return false; // unknown here
       try { return new RegExp(pattern).test(exact); } catch { return false; }
     }));
@@ -548,6 +633,15 @@ function waitHint(payload, host) {
     try { return new RegExp(pattern).test(exact); } catch { return false; }
   }));
   return found ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: WAIT_HINT } } : null;
+}
+
+// Adding a secrets file can be undone, so it is allowed, with a word to the model.
+function addHint(payload, host) {
+  const tool = toolNameOf(payload);
+  const exact = exactPayloadText(payload);
+  if (!['claude', 'codex'].includes(host) || !SHELLS.includes(tool) || !/\bgit\b/.test(exact || '')) return null;
+  const [file] = newSecretsFiles(readCommand(exact, tool), payload.cwd || process.cwd());
+  return file ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `Harness: this adds ${path.basename(file)}, which usually holds secrets, to git for the first time. Nothing has left the machine. If it holds a real secret, take it out with "git rm --cached" and name it in .gitignore before a commit: a push of it is stopped, also when a later commit deletes it.` } } : null;
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };
@@ -608,7 +702,7 @@ function safeRecordId(payload, commandHash) {
 const sessionKey = payload => hashExact((payload && (payload.session_id || payload.sessionId)) || '');
 
 // finalizeExecution writes `approved`. It holds for exactly this call, in this folder and this session.
-function approvedBefore(payload, options) {
+function approvedBefore(payload, options, subject = null) {
   const hash = hashExact(exactPayloadText(payload));
   try {
     const dir = auditDirectory(payload, options);
@@ -616,7 +710,7 @@ function approvedBefore(payload, options) {
       try {
         const record = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
         return record.approved === true && record.commandHash === hash && record.toolName === toolNameOf(payload)
-          && record.session === sessionKey(payload) && record.cwd === (payload.cwd || null);
+          && record.session === sessionKey(payload) && record.cwd === (payload.cwd || null) && (record.subject || null) === subject;
       } catch (_) { return false; }
     });
   } catch (_) { return false; } // unknown means ask
@@ -646,7 +740,7 @@ function readAuditRecord(payload, commandHash, options = {}) {
 // Owner, 2026-12-26: the user decides in ~/.harness/config.json what happens when secrets would leave the
 // machine: "ask" (default) or "deny". There is no "allow", so an agent that edits the file gains nothing
 // beyond the question. A value that cannot be read counts as "ask" and is named in the question.
-const LEAVING = new Set(['secrets-file-send', 'environment-send', 'secret-value-send']);
+const LEAVING = new Set(['secrets-file-send', 'secrets-file-push', 'environment-send', 'secret-value-send']);
 function leavingSetting() {
   const file = path.join(process.env.HARNESS_HOME || path.join(os.homedir(), '.harness'), 'config.json');
   let value;
@@ -726,7 +820,7 @@ function evaluatePreToolUse(payload, options = {}) {
     return {
       kind: 'allow',
       exitCode: 0,
-      stdout: waitHint(payload, host),
+      stdout: waitHint(payload, host) || addHint(payload, host),
       stderr: table.degraded ? `[Harness actionGate] ${table.degradationReason}; built-in defaults active.` : null,
       rule: null,
       table,
@@ -749,8 +843,8 @@ function evaluatePreToolUse(payload, options = {}) {
     return { kind: 'deny', exitCode: 0, stdout: denyOutput(`${risk} The user's Harness config refuses this. Do not send it another way.`), stderr: null, rule, table, record };
   }
   // Owner, 2026-12-25 (#745): a high-risk action needs an explicit yes the first time, in every mode.
-  if (hostSupportsAsk(host) && (gatePolicy(options) === ALWAYS_ASK_POLICY || (risk && !approvedBefore(payload, { ...options, sessionDir: context.sessionDir })))) {
-    const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir }, { session: sessionKey(payload), cwd: payload.cwd || null });
+  if (hostSupportsAsk(host) && (gatePolicy(options) === ALWAYS_ASK_POLICY || (risk && !approvedBefore(payload, { ...options, sessionDir: context.sessionDir }, rule.subject || null)))) {
+    const record = recordDecision(payload, rule, table, host, 'pending-approval', { ...options, sessionDir: context.sessionDir }, { session: sessionKey(payload), cwd: payload.cwd || null, ...(rule.subject ? { subject: rule.subject } : {}) });
     return { kind: 'ask', exitCode: 0, stdout: askOutput(table.degraded ? reason : risk || reason), stderr: null, rule, table, record };
   }
   if (hostSupportsAsk(host)) {

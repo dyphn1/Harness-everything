@@ -200,4 +200,6 @@ test('Codex refuses a patch that writes a placeholder into a file with a real se
   assert.equal(gate(patch('*** Update File: sub/conf.txt', '-DEBUG=true', '+DEBUG=false')).status, 0, 'another line can be edited');
   assert.equal(gate(patch('*** Update File: plain.md', ' text', '+Harness shows [harness-hidden:NAME] here')).status, 0, 'a file without a secret');
   assert.equal(gate(`${patch('*** Update File: plain.md', ' text', '+a [harness-hidden:NAME]').replace('*** End Patch', '')}*** Update File: sub/conf.txt\n@@\n-DEBUG=true\n+DEBUG=false\n*** End Patch`).status, 0, 'each file for itself');
+  assert.equal(gate(patch('*** Update File: plain.md\n*** Move to: sub/conf.txt', ' text', hidden)).status, 2, 'a file moved over the one with the secret');
+  assert.equal(gate(patch('*** Update File: plain.md\n*** Move to: other.md', ' text', hidden)).status, 0, 'moved to a new file');
 });

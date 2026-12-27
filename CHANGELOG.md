@@ -980,6 +980,8 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **action gate:** adding a file that usually holds secrets to git only gives a reminder now, because it can be undone. A push that would send such a file for the first time is asked instead, also when a later commit deletes the file
+* **memory:** after a rule is written, the active rules on the same subject are shown, so that two rules do not contradict each other
 * **submodules:** the header now says to record the new commit of a submodule in the superproject when the work is complete, not after every commit
 * **submodules:** in a superproject, its rules in `.harness/experiences` now also reach its submodules. The start-of-work header names the submodule and its superproject, says that `git status` outside does not list files changed inside, and is shown once for each part instead of at every move between them
 * **verification reminder:** `go vet`, `go build`, `cargo clippy`, `cargo build` and `cargo nextest run` count as checks

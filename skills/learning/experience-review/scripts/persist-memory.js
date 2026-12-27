@@ -369,6 +369,19 @@ function normalizeTerms(value) {
   return [...new Set(matches.filter(term => !stop.has(term)))].slice(0, 48);
 }
 
+// Rules that may be about the same subject: they share a word, or two pairs of Chinese characters. The program
+// cannot see that two rules contradict; it shows them to the one who can.
+function relatedRules(ruleText, records) {
+  const terms = text => new Map([...normalizeTerms(text).map(term => term.replace(/[._-]+$/, '')).filter(term => !/\p{Script=Han}|^(?:in|on|to|of|is|it|or|an|as|at|by|be|we|do|no|not|if|because)$/u.test(term)).map(term => [term, 2]),
+    ...(text.match(/\p{Script=Han}{2,}/gu) || []).flatMap(run => [...run].slice(1).map((char, i) => [[...run][i] + char, 1]))]);
+  const mine = terms(ruleText);
+  const live = record => record.status === 'active' && !(record.validUntil && Date.parse(record.validUntil) <= Date.now());
+  return records.filter(live).map(record => {
+    const theirs = terms(record.ruleText);
+    return { record, shared: [...mine].reduce((sum, [term, weight]) => sum + (theirs.has(term) ? weight : 0), 0) };
+  }).filter(({ shared }) => shared >= 2).sort((a, b) => b.shared - a.shared).slice(0, 5).map(({ record }) => record);
+}
+
 function normalizeRoles(value) {
   return [...new Set(String(value || '').split(',').map(item => item.trim().toLowerCase()).filter(Boolean))].slice(0, 16);
 }
@@ -608,6 +621,7 @@ function persistMemory({
     rulesFile,
     indexFile,
     memoryId: record.id,
+    related: relatedRules(ruleText, index.records),
     qualityScore,
     source: provenance,
     contentSha256: hash,
@@ -687,8 +701,10 @@ if (require.main === module) {
       }
       process.exit(result.exitCode);
     }
-    if (result.persisted) console.log(`[Success] Memory persisted to ${result.rulesFile} (Quality: ${result.qualityScore}/10, Source: ${result.source})`);
-    else console.log(`[Candidate] Memory proposal written to ${result.candidateFile} (${(result.reasonCodes || []).join(', ') || 'proposal-only'})`);
+    if (result.persisted) {
+      console.log(`[Success] Memory persisted to ${result.rulesFile} (Quality: ${result.qualityScore}/10, Source: ${result.source})`);
+      if (result.related.length) console.log(`Active rules that may be about the same subject:\n${result.related.map(item => `- ${item.id}: ${item.ruleText}`).join('\n')}\nIf one conflicts with the new rule, tell the user and ask which one holds; retire the other with --disposition superseded.`);
+    } else console.log(`[Candidate] Memory proposal written to ${result.candidateFile} (${(result.reasonCodes || []).join(', ') || 'proposal-only'})`);
   } catch (err) {
     console.error(`[Error] Failed to write memory: ${err.message}`);
     process.exit(1);

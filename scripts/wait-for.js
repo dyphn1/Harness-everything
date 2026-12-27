@@ -20,7 +20,7 @@ function parse(args) {
     if (name === '--pid' && /^[1-9]\d*$/.test(value)) out.pid = Number(value);
     else if (name === '--file') out.file = value;
     else if (name === '--contains') out.contains = value;
-    else if (name === '--minutes' && Number(value) > 0) out.minutes = Number(value);
+    else if (name === '--minutes' && Number(value) > 0 && Number.isFinite(Number(value))) out.minutes = Number(value);
     else return null;
   }
   return Boolean(out.pid) !== Boolean(out.file) && !(out.pid && out.contains) ? out : null;
