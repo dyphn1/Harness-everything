@@ -142,29 +142,70 @@ test('text that looks like a here-document hides no command', () => {
   assert.strictEqual(ruleFor(`gh pr create --body "$(cat <<'EOF'\nit's "fine" \`env\`\nEOF\n)"`), 'environment-send');
 });
 
-test('git add asks only for a secrets file that is not in the index yet', () => {
+test('git add of a secrets file that is not in the index yet passes with a word to the model', () => {
   const repo = path.join(temp, 'repo');
   fs.mkdirSync(path.join(repo, 'sub'), { recursive: true });
   const git = (...args) => assert.strictEqual(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo }).status, 0, args.join(' '));
   const write = (file, text = 'x') => fs.writeFileSync(path.join(repo, file), text);
-  const at = (command, cwd = repo) => ruleFor(command, { cwd });
+  const at = (command, cwd = repo) => {
+    assert.strictEqual(ruleFor(command, { cwd }), null, `never stopped: ${command}`);
+    return gate.evaluatePreToolUse({ ...payload(command), cwd }, { host: 'claude', sessionDir }).stdout?.hookSpecificOutput?.additionalContext ? 'hint' : null;
+  };
   git('init', '-q');
   write('a.js'); write('.gitignore', '*.pem\n'); write('sub/.env');
   for (const command of ['git add sub/.env', 'git add .', 'git add -A', 'git add --all', 'git add sub', 'cd sub && git add .env', 'git -C sub add .', 'git add "sub/.env" && git commit -m x', 'git add a.js sub/*', 'git stage sub/.env', 'echo A=1 > .env.local && git add .env.local', 'echo A=1 > .env.local && git add .gitignore .env.local']) {
-    assert.strictEqual(at(command), 'secrets-file-commit', command);
+    assert.strictEqual(at(command), 'hint', command);
   }
-  assert.strictEqual(at(`git -C "${path.join(repo, 'sub').replace(/\\/g, '/')}" add .`, temp), 'secrets-file-commit', 'an absolute folder');
+  assert.strictEqual(at(`git -C "${path.join(repo, 'sub').replace(/\\/g, '/')}" add .`, temp), 'hint', 'an absolute folder');
   for (const command of ['git add a.js', 'git add missing.pem', 'git add -u', 'git add -n .', 'git add --dry-run -A', 'git commit -am x', 'git status', 'git add sub/.env.example', 'echo "git add .env"', 'git commit -m "git add .env"']) assert.strictEqual(at(command), null, command);
   git('add', '.gitignore');
-  assert.strictEqual(at('echo A=1 > .env.local && git add .gitignore .env.local'), 'secrets-file-commit', 'beside a file of the index');
+  assert.strictEqual(at('echo A=1 > .env.local && git add .gitignore .env.local'), 'hint', 'beside a file of the index');
   git('add', 'sub/.env');
   write('sub/.env', 'changed');
   for (const command of ['git add sub/.env', 'git add .', 'git add -A', 'git commit -am x']) assert.strictEqual(at(command), null, `in the index: ${command}`);
   write('server.pem');
   assert.strictEqual(at('git add .'), null, 'git leaves an ignored file out');
-  assert.strictEqual(at('git add -f server.pem'), 'secrets-file-commit');
-  assert.strictEqual(at('git add -f .'), 'secrets-file-commit');
+  assert.strictEqual(at('git add -f server.pem'), 'hint');
+  assert.strictEqual(at('git add -f .'), 'hint');
   assert.strictEqual(at('git add .env', temp), null, 'no repository, nothing to add to');
+});
+
+test('a push that sends a secrets file for the first time is asked, for exactly these files', () => {
+  const base = path.join(temp, 'push');
+  const repo = path.join(base, 'work');
+  fs.mkdirSync(repo, { recursive: true });
+  const git = (...args) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, encoding: 'utf8' }); assert.strictEqual(r.status, 0, args.join(' ') + r.stderr); };
+  const commit = (file, message = file) => { fs.writeFileSync(path.join(repo, file), 'x'); git('add', '-f', file); git('commit', '-qm', message); };
+  const at = (command, cwd = repo) => ruleFor(command, { cwd });
+  spawnSync('git', ['init', '-q', '--bare', path.join(base, 'remote.git')]);
+  git('init', '-q', '-b', 'main'); git('remote', 'add', 'origin', path.join(base, 'remote.git'));
+  commit('a.js'); git('push', '-q', '-u', 'origin', 'main');
+  assert.strictEqual(at('git push'), null, 'nothing new');
+  git('switch', '-qc', 'work'); commit('b.js');
+  assert.strictEqual(at('git push -u origin work'), null, 'ordinary files');
+  git('switch', '-qc', 'secret'); commit('.env');
+  const asked = ['git push', 'git push origin secret', 'git push -u origin HEAD:refs/heads/x', 'git push origin +secret', 'git push --force', 'git push --all', 'npm test && git push', `git -C "${repo.replace(/\\/g, '/')}" push`, 'harness push', 'npx harness-everything push', 'node bin/cli.js push', 'gh repo create x --private --source . --push'];
+  for (const command of asked) assert.strictEqual(at(command), 'secrets-file-push', command);
+  for (const command of ['git push origin work', 'git push --dry-run', 'git push -n', 'git push origin --delete old', 'git push origin :old', 'echo "git push"', 'git commit -m "git push"', 'git stash push', 'git status']) assert.strictEqual(at(command), command === 'git push origin --delete old' || command === 'git push origin :old' ? 'git-remote-delete' : null, command);
+  git('rm', '-q', '.env'); git('commit', '-qm', 'gone');
+  assert.strictEqual(at('git push'), 'secrets-file-push', 'a deleted file is still in the history');
+  // A yes holds for these files, not for the next secret behind the same command.
+  const decide = id => gate.evaluatePreToolUse({ ...payload('git push'), tool_use_id: id, cwd: repo }, { host: 'claude', sessionDir });
+  assert.strictEqual(decide('p1').kind, 'ask');
+  gate.finalizeExecution({ ...payload('git push'), tool_use_id: 'p1', cwd: repo }, 'success', { sessionDir });
+  assert.strictEqual(decide('p2').kind, 'defer', 'the same files');
+  commit('id_rsa');
+  assert.strictEqual(decide('p3').kind, 'ask', 'one more file');
+  assert.strictEqual(gate.evaluatePreToolUse({ ...payload('git push'), cwd: repo }, { host: 'codex', sessionDir }).kind, 'block');
+  git('push', '-q', 'origin', 'secret');
+  assert.strictEqual(at('git push'), null, 'the remote has it already');
+  // Everything in one command: nothing is committed yet when the gate looks.
+  git('switch', '-q', 'work'); fs.writeFileSync(path.join(repo, '.npmrc'), 'x');
+  assert.strictEqual(at('git add .npmrc && git commit -m x && git push'), 'secrets-file-push');
+  git('add', '.npmrc');
+  assert.strictEqual(at('git commit -m x && git push'), 'secrets-file-push');
+  assert.strictEqual(at('git push'), null, 'only in the index');
+  assert.strictEqual(at('git push', temp), null, 'no repository');
 });
 
 test('a key in a message is not sent without a question', () => {
