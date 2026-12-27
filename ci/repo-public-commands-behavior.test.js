@@ -183,3 +183,15 @@ test('plugin-sync refuses what it does not know, and says when no host is there'
   assert.equal(none.status, 1);
   assert.match(none.stdout + none.stderr, /\[skip\] claude: [\s\S]*No supported host CLI was found/);
 });
+
+test('with telemetry off a skill leaves no file behind', t => {
+  const { repo, env } = project(t);
+  const skill = telemetry => {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'scripts', 'skill-telemetry-record.js')], { cwd: repo, encoding: 'utf8', env: { ...env, HARNESS_TELEMETRY: telemetry },
+      input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Skill', tool_input: { skill: 'tdd' }, tool_use_id: 'u', session_id: 's', cwd: repo }) });
+    assert.equal(r.status, 0);
+    return fs.existsSync(env.HARNESS_STATE_HOME) ? fs.readdirSync(env.HARNESS_STATE_HOME, { recursive: true }).filter(name => /telemetry/.test(name)) : [];
+  };
+  assert.deepEqual(skill('off'), []);
+  assert.ok(skill('local').length > 0, 'control: it writes when it is on');
+});
