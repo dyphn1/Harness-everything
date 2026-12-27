@@ -2,9 +2,8 @@
 /**
  * Harness Mechanism Test Suite Runner (Claude Code hook contract)
  *
- * Dynamically discovers and executes all isolated mechanism test files under `ci/`: names that end with
- * a purpose (`<topic>-<component>-<purpose>.test.js`), and the older `mechanism-*.test.js` names. This allows clean tracking of which mechanism tests are implemented,
- * keeps the test code highly decoupled, and simplifies debugging and adding new test suites.
+ * Runs every test file in `ci/`, whatever its name, except those that `ci/lib/tests-run-elsewhere.json`
+ * lists with the file that starts them. `repo-every-test-runs-consistency.test.js` checks that list.
  */
 
 const { spawnTestNode } = require('./lib/isolated-test-process');
@@ -19,9 +18,10 @@ console.log('=== 🔧 Harness Mechanism Test Suite (VERIFICATION.md §2) ===');
 console.log('=================================================');
 
 // 1. Discover all mechanism test files
-const PURPOSE_NAME = /^(?:state|routing|skills|hooks|verify|experience|predictor|team|docs|hosts|eval|usage|repo)-.+-(?:behavior|security|portability|packaging|consistency)\.test\.js$/;
+const listFile = path.join(evalDir, 'lib', 'tests-run-elsewhere.json');
+const elsewhere = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')) : {};
 const files = fs.readdirSync(evalDir)
-  .filter(file => PURPOSE_NAME.test(file) || (file.startsWith('mechanism-') && file.endsWith('.test.js')))
+  .filter(file => /\.test\.m?js$/.test(file) && !Object.hasOwn(elsewhere, file))
   .sort(); // Run them in sorting order (2a, 2b, 2c, etc.)
 
 console.log(`\nDiscovered ${files.length} mechanism test suite(s):`);
