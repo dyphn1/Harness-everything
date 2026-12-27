@@ -17,7 +17,7 @@ function spawnWithInput(command, args, { input, ...options }) {
     const file = path.join(dir, 'input');
     fs.writeFileSync(file, input, { mode: 0o600 });
     fd = fs.openSync(file, 'r');
-    fs.rmSync(dir, { recursive: true, force: true }); // the open file stays readable, and a killed hook leaves nothing
+    fs.rmSync(dir, { recursive: true, force: true }); // the open file stays readable. Only a kill before this line leaves the copy
     return spawnSync(command, args, { ...options, stdio: [fd, 'pipe', 'pipe'] });
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
