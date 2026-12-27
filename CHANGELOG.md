@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.31.1](https://github.com/dyphn1/Harness-everything/compare/v1.31.0...v1.31.1) (2026-12-27)
+
+### Bug Fixes
+
+* **gate:** count a rename only when a commit follows it ([1532f6c](https://github.com/dyphn1/Harness-everything/commit/1532f6c8ba47ee125a8af94459802f32410c656e))
+* let an update reach the running predictor, and close small gaps ([53ec953](https://github.com/dyphn1/Harness-everything/commit/53ec9531c76d1afc883ee7aa44fe2f393f17462d))
+* **memory:** read a word before a quote or bracket as the word ([5acffe4](https://github.com/dyphn1/Harness-everything/commit/5acffe4dae7c23fd832d23a5977649fcb2e190dc))
+
 ## [1.31.0](https://github.com/dyphn1/Harness-everything/compare/v1.30.0...v1.31.0) (2026-12-27)
 
 ### Features
