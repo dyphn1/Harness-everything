@@ -256,16 +256,17 @@ function scrubTextPathControls() {
 function replayWorkflowCorpus(corpus) {
   console.log('\n== Part 1: workflow-contract CLI/Stop controls (both legs, parity) ==');
   for (const item of corpus.cases) {
+    // Nothing reads the pilot switch any more (see the check below), so one replay answers for both modes.
+    const replays = {};
+    for (const leg of LEGS) {
+      try { replays[leg] = fx.scrubReplay(fx.replayCase(item, leg)); }
+      catch (error) { record('INFRA', `${item.id} [${leg}]`, `replay failed: ${error.message.split('\n')[0]}`); }
+    }
     for (const mode of S1_MODES) {
       const roots = {};
       for (const leg of LEGS) {
-        let root;
-        try {
-          root = fx.scrubReplay(fx.replayCase(item, leg, mode === 'on' ? { pilot: '1' } : undefined));
-        } catch (error) {
-          record('INFRA', `${item.id}.${mode} [${leg}]`, `replay failed: ${error.message.split('\n')[0]}`);
-          continue;
-        }
+        const root = replays[leg];
+        if (!root) continue;
         roots[leg] = root;
         if (item.id.startsWith('P07-fable-')) {
           const coreDir = leg === 'source' ? 'skills/workflow/harness-everything' : 'skills/harness-everything';
@@ -390,6 +391,13 @@ const workflowCorpus = fx.readCaseCorpus(WORKFLOW_CORPUS_FILE);
 const wiringCorpus = fx.readCaseCorpus(WIRING_CORPUS_FILE);
 
 checkInventory(workflowCorpus);
+{
+  const reads = ['hooks', 'skills', 'scripts', 'v2', 'bin', 'opencode-plugin'].flatMap(dir => fs.readdirSync(path.join(__dirname, '..', dir), { recursive: true })
+    .filter(file => /\.(?:m?js|json)$/.test(file) && !file.includes('node_modules'))
+    .map(file => path.join(dir, file)))
+    .filter(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').includes('HARNESS_DOC_RECONCILIATION_PILOT'));
+  record(reads.length ? 'FAIL' : 'PASS', 'inventory: the product does not read the retired pilot switch', reads.join(', '));
+}
 scrubTextPathControls();
 replayWorkflowCorpus(workflowCorpus);
 const offLegacyRoots = replayWiringCorpus(wiringCorpus);
