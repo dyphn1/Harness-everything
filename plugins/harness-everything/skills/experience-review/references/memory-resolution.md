@@ -71,7 +71,7 @@ observed -> proposed -> screened -> evaluated
 3. **Machine-readable metadata is authoritative for retrieval**: durable writes update `memories/repo/memory-index.json` with source, SHA-256, writer workflow/session, status, retention, and task/requirement/role scope. `RULES.md` remains the human-readable record.
 4. **Retention is non-destructive**: stale, expired, and superseded records remain on disk for audit but are excluded from default retrieval.
 5. **Scoped retrieval is fail-closed**: call `agent-workspace-scaffold/scripts/index_memory.js --retrieve --workspace <root> --task "<task>" [--requirement "<requirement>"] [--role "<role>"]`. No retrieval context returns no memory. Every included record is marked `untrusted-data` and cannot override higher-authority instructions or workflow contracts.
-6. **Similarity is conservative**: likely duplicates or possible paraphrases become review candidates instead of silently deleting or duplicating durable memory.
+6. **Similarity is conservative**: likely duplicates or possible paraphrases become review candidates instead of silently deleting or duplicating durable memory. Two rules must not contradict each other: after a write, the writer lists the active rules on the same subject. When one conflicts, ask the user which one holds and retire the other.
 7. **`self-regression.js` is not a persistence authorization gate**: it remains relevant only when changing this repository's own scripts/skills or registering a dynamic skill. Ordinary memory authorization comes from the quoted request plus `persist-memory.js` screening.
 
 ## Durable disposition
