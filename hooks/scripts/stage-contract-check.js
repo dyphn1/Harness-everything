@@ -14,7 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { claude, remind } = require('./lib/claude-reminder');
+const { reachesModel, remind } = require('./lib/claude-reminder');
 const { getSessionId, getWorkspaceRoot, getStateRoot } = require('./lib/harness-state');
 const {
   atomicWriteJson,
@@ -93,8 +93,9 @@ function updateRunContract(entry, payload, command, sessionId, result) {
 }
 
 function activeFableStages(runRoot) {
-  const file = path.resolve(__dirname, '../../skills/workflow/team-run/scripts/workflow-plan-consumer.js');
-  if (!fs.existsSync(file)) throw new Error(`Team workflow consumer unavailable: ${file}`);
+  // The skills are sorted by family in the source and lie side by side in a host package.
+  const file = ['workflow/team-run', 'team-run'].map(dir => path.resolve(__dirname, '../../skills', dir, 'scripts/workflow-plan-consumer.js')).find(name => fs.existsSync(name));
+  if (!file) throw new Error('Team workflow consumer unavailable');
   return require(file).activeStageBindings(runRoot);
 }
 
@@ -124,7 +125,7 @@ function resolveLegacyContract(stateRoot, command, result) {
 // Evidence that was not accepted looks like a pass to the model, so it hears why, once for each run, stage and reason.
 function reject(payload, id, lines) {
   lines.forEach(line => console.error(line));
-  if (claude) remind(payload.hook_event_name, `Harness: ${lines.join(' ')}`, { sessionDir: loadWorkflow(payload).sessionDir, key: `stage:${id}` });
+  if (reachesModel) remind(payload.hook_event_name, `Harness: ${lines.join(' ')}`, { sessionDir: loadWorkflow(payload).sessionDir, key: `stage:${id}` });
 }
 
 let inputData = '';

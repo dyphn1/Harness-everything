@@ -1,6 +1,6 @@
 'use strict';
-// #760: three multi-agent warnings reach the model on Claude Code. Runs the commands as hooks.json registers
-// them, on a run made by the real planner.
+// #760: three multi-agent warnings reach the model on Claude Code, and in the package of Codex. Runs the commands
+// as each hooks.json registers them, on a run made by the real planner. The last test starts this file for Codex.
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -9,7 +9,8 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { skillPath } = require('./lib/skill-paths');
 
-const ROOT = path.resolve(__dirname, '..');
+const CODEX = process.env.REMINDERS_HOST === 'codex';
+const ROOT = path.join(__dirname, '..', CODEX ? 'plugins/harness-everything' : '.');
 const { hooks } = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8'));
 const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'multi-agent-reminders-')));
 const repo = path.join(base, 'repo');
@@ -36,13 +37,16 @@ fs.writeFileSync(path.join(getSessionDir(repo, session), 'workflow-run.json'), J
 }));
 
 function fire(id, payload, flags = true) {
-  const event = Object.keys(hooks).find(name => hooks[name].some(group => group.id === id));
-  const [, script, rest] = /\/([^"]+)"(.*)$/.exec(hooks[event].find(group => group.id === id).hooks[0].command);
+  const [, phase, name] = id.split(':');
+  const event = phase === 'pre' ? 'PreToolUse' : 'PostToolUse';
+  const { command } = hooks[event].flatMap(group => group.hooks).find(hook => hook.command.includes(`/${name}.js"`));
+  const [, script, rest] = /\}\/([^"]+)"(.*)$/.exec(command);
   const r = spawnSync(process.execPath, [path.join(ROOT, script), ...(flags ? rest.trim().split(/\s+/).filter(Boolean) : [])],
     { cwd: repo, encoding: 'utf8', input: JSON.stringify({ session_id: session, cwd: repo, hook_event_name: event, ...payload }) });
   assert.equal(r.status, 0, r.stderr);
+  fire.log = r.stderr;
   const line = r.stdout.split('\n').find(text => text.startsWith('{"hookSpecificOutput"'));
-  if (flags && r.stdout.trim()) assert.ok(line === r.stdout.trim(), `Claude Code reads the whole output as one JSON text: ${r.stdout}`);
+  if (flags && r.stdout.trim()) assert.ok(line === r.stdout.trim(), `the host reads the whole output as one JSON text: ${r.stdout}`);
   if (!line) return '';
   const { hookSpecificOutput } = JSON.parse(line);
   assert.equal(hookSpecificOutput.hookEventName, event);
@@ -50,8 +54,9 @@ function fire(id, payload, flags = true) {
 }
 
 test('a write outside a linked worktree is named once for a workflow', () => {
-  const write = { tool_name: 'Write', tool_input: { file_path: path.join(repo, 'src', 'change.js'), content: 'x' } };
-  assert.equal(fire('harness:pre:workflow-remind', write, false), '', 'without the Claude flag nothing goes to stdout');
+  const write = CODEX ? { tool_name: 'apply_patch', tool_input: { command: '*** Begin Patch\n*** Add File: src/change.js\n+x\n*** End Patch' } }
+    : { tool_name: 'Write', tool_input: { file_path: path.join(repo, 'src', 'change.js'), content: 'x' } };
+  assert.equal(fire('harness:pre:workflow-remind', write, false), '', 'without the flag of the host nothing goes to stdout');
   assert.match(fire('harness:pre:workflow-remind', write), /linked Git worktree/);
   assert.equal(fire('harness:pre:workflow-remind', write), '');
 });
@@ -62,6 +67,7 @@ test('evidence that is not accepted is explained once for a stage and reason', (
   assert.match(check('build', { worker_id: undefined }), /worker identity/);
   assert.match(check('check'), /Dependency has not passed: build/);
   assert.match(check('build'), /bindings before this stage can pass: tdd/);
+  assert.match(fire.log, /Active stage bindings/, 'the skill of the team is found in this layout');
   assert.equal(check('build'), '');
 });
 
@@ -80,5 +86,12 @@ test('files outside the declared write set are listed for each subagent', () => 
 });
 
 test('it is not registered where text sends a subagent back to work', () => {
-  assert.equal(hooks.SubagentStop, undefined);
+  const atStop = (hooks.SubagentStop || []).flatMap(group => group.hooks).map(hook => hook.command);
+  assert.ok(atStop.every(command => CODEX && command.includes('codex-subagent-stop.js')), 'Codex only shows the user a message there');
+});
+
+if (!CODEX) test('the same holds for the package of Codex', () => {
+  const r = spawnSync(process.execPath, [__filename], { env: { ...process.env, REMINDERS_HOST: 'codex', NODE_TEST_CONTEXT: '' }, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /pass 4/);
 });

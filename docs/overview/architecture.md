@@ -110,7 +110,7 @@ Two kernel mechanisms annotate plans without creating hard workflow enforcement:
 
 On the Claude hook path, `change-size-remind.js` sits alongside the workflow and action gates. It estimates working-tree context pressure from `git status` and `git diff --numstat`, so that later stages can compact or halt early. It is advisory and fails open. The mechanism that performs real blocking on this hook is `action-gate.js` (see "Claude Code" below).
 
-Two more reminders, for large reads and for overwriting an unread file, are no longer registered since [#758](https://github.com/dyphn1/Harness-everything/issues/758): on Claude Code their text never reached the model, and their signals were unreliable. Their scripts stay, because the settings of older installs still name them. `commit-atomic-remind.js` stays registered on Codex only.
+Two more reminders, for large reads and for overwriting an unread file, are no longer registered since [#758](https://github.com/dyphn1/Harness-everything/issues/758): on Claude Code their text never reached the model, and their signals were unreliable. Their scripts stay, because the settings of older installs still name them. `commit-atomic-remind.js` is no longer registered on Codex either: its text only reached the log, and `change-size-remind.js` already covers large uncommitted changes there.
 
 Shell mutation observation is best-effort evidence for reminders. [#190](https://github.com/dyphn1/Harness-everything/issues/190) made every Harness-owned *cognitive* workflow gate (`verification-remind.js`, `subagent-scope-check.js`, `commit-atomic-remind.js`, `workflow-remind.js`) a non-blocking reminder. It kept user and host permissions and the approval of dangerous actions, i.e. `action-gate.js`, enforced.
 

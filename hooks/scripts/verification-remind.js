@@ -8,6 +8,9 @@
  * --claude: Claude Code shows the model nothing from stderr at exit 0 (#758), so the
  * reminder goes out as additionalContext, which continues the turn. It is therefore
  * sent once for each edited version of a file, and never while a stop hook already continues.
+ *
+ * --codex: the same, but Codex continues a turn only through decision "block" with a reason. Its hooks
+ * often get no exit code, so the reminder is sent only when the transcript shows an unchecked change.
  */
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +19,8 @@ const { execSync, execFileSync } = require('child_process');
 const { getWorkspaceRoot, getSessionDir } = require('./lib/harness-state');
 
 const claude = process.argv.includes('--claude');
+const codex = process.argv.includes('--codex');
+const TEXT = 'Harness: files were edited, and no successful check was recorded since. Run the check that covers them, or say in one line why none applies or that it already ran elsewhere.';
 
 const SCAN_MS = 5000;
 const REMINDED = 'verification-reminded-';
@@ -54,7 +59,14 @@ function editedAfter(root, since, deadline) {
 
 const readText = file => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return ''; } };
 
-function remindClaude(payload, root, sessionDir, { lastEditAt, lastVerifyAt }) {
+// null when this turn belongs to the compact profile, whose own stop hook asks for the check.
+function codexVerified(payload) {
+  const { compactTurn, transcriptVerified } = require('./lib/codex-compact');
+  const context = require('./lib/workflow-runtime').loadWorkflow(payload);
+  return compactTurn(context, payload) ? null : transcriptVerified(context, payload, { turnId: payload.turn_id, startedAt: 0 });
+}
+
+function remindModel(payload, root, sessionDir, { lastEditAt, lastVerifyAt }) {
   if (!payload || payload.stop_hook_active !== false) return;
   // At most one scan for each recorded edit, also when it fails: a missed reminder costs less
   // than a slow stop every time in a large repository.
@@ -71,10 +83,9 @@ function remindClaude(payload, root, sessionDir, { lastEditAt, lastVerifyAt }) {
     const key = crypto.createHash('sha256').update(fresh.join('\n')).digest('hex').slice(0, 16);
     // Only one of several stops at the same time can create the file.
     try { fs.writeFileSync(path.join(sessionDir, REMINDED + key), fresh.join('\n'), { flag: 'wx' }); } catch (_) { return; }
-    process.stdout.write(`${JSON.stringify({ hookSpecificOutput: {
-      hookEventName: 'Stop',
-      additionalContext: 'Harness: files were edited, and no successful check was recorded since. Run the check that covers them, or say in one line why none applies or that it already ran elsewhere.'
-    } })}\n`);
+    if (codex && codexVerified(payload) !== false) return;
+    process.stdout.write(`${JSON.stringify(codex ? { decision: 'block', reason: TEXT }
+      : { hookSpecificOutput: { hookEventName: 'Stop', additionalContext: TEXT } })}\n`);
   }
 }
 
@@ -90,7 +101,7 @@ function decide(payload) {
     const lastVerifyAt = handoff.lastVerifyAt || 0;
     if (!lastEditAt || lastVerifyAt >= lastEditAt) return;
 
-    if (claude) { remindClaude(payload, root, sessionDir, { lastEditAt, lastVerifyAt }); return; }
+    if (claude || codex) { remindModel(payload, root, sessionDir, { lastEditAt, lastVerifyAt }); return; }
 
     const dirty = execSync('git status --porcelain', {
       cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']

@@ -18,7 +18,7 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { claude, remind } = require('./lib/claude-reminder');
+const { reachesModel, remind } = require('./lib/claude-reminder');
 const {
   getSessionDir,
   getSessionId,
@@ -181,7 +181,7 @@ function inspectScope(inputData, { info, warn }) {
       const unclear = [...classified.outOfScope.map(e => `outside: ${e.statusLine}`), ...classified.ambiguous.map(e => `several stages claim: ${e.statusLine}`)];
       // Without a declared write set there is nothing to compare with, so the model hears nothing.
       // Never at SubagentStop: text there sends the subagent back to work.
-      if (claude && event === 'PostToolUse' && declaredContracts.length && unclear.length) {
+      if (reachesModel && event === 'PostToolUse' && declaredContracts.length && unclear.length) {
         remind(event, `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${unclear.slice(0, 10).join('\n')}${unclear.length > 10 ? `\nand ${unclear.length - 10} more` : ''}`);
       }
 
