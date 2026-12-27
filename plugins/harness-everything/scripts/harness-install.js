@@ -60,6 +60,7 @@ try {
 
 const OPTIONS = {
   install: ['--claude', '--cursor', '--copilot', '--codex', '--continue', '--hermes', '--all', '--global', '-g', '--yes', '-y', '--no-skills', '--symlink', '--copy', '--skill', '--skills'],
+  add: ['--global', '-g', '--yes', '-y', '--symlink', '--copy', '--skill', '--skills'],
   uninstall: ['--local', '--global', '-g', '--skills', '--yes', '-y'],
 };
 
@@ -67,7 +68,7 @@ async function main() {
   const args = process.argv;
   const command = args[2] || 'install'; // 'install', 'add', 'skills', etc.
   // A mistyped option must not start a different install than the one that was meant.
-  const unknown = args.slice(3).find(arg => arg.startsWith('-') && !(OPTIONS[command] || OPTIONS.install).includes(arg));
+  const unknown = args.slice(3).find(arg => arg.startsWith('-') && !(OPTIONS[['skill', 'skills'].includes(command) ? 'add' : command] || OPTIONS.install).includes(arg));
   if (unknown) throw new Error(`unknown option ${unknown}; see harness ${command} --help`);
 
   // Reject an invalid source registration before platform files, manifests or
@@ -106,10 +107,12 @@ async function main() {
     ? args.slice(3).filter(arg => !arg.startsWith('-'))
     : [];
 
-  const skillFlagIdx = args.indexOf('--skill') !== -1 ? args.indexOf('--skill') : args.indexOf('--skills');
-  if (skillFlagIdx !== -1 && args[skillFlagIdx + 1] && !args[skillFlagIdx + 1].startsWith('-')) {
-    requestedSkills.push(args[skillFlagIdx + 1]);
-  }
+  args.forEach((arg, i) => {
+    if (!['--skill', '--skills'].includes(arg) || command === 'uninstall') return;
+    const name = args[i + 1];
+    if (name && !name.startsWith('-')) requestedSkills.push(name);
+    else throw new Error(`${arg} needs a name; see harness ${command} --help`);
+  });
 
   const claudeExists = fs.existsSync(path.join(workspaceRoot, '.claude'));
   const cursorExists = fs.existsSync(path.join(workspaceRoot, '.cursorrules'));
@@ -134,6 +137,20 @@ async function main() {
   };
   let chosenSkills = [];
   let isGlobal = hasGlobalFlag;
+
+  const chooseRequested = () => {
+    const availableSkills = skills.getAvailableSkills(harnessSourceDir);
+    for (const skillName of requestedSkills) {
+      const id = skills.currentSkillId(harnessSourceDir, skillName);
+      if (id && availableSkills.includes(id)) {
+        if (id !== skillName) console.log(`Skill "${skillName}" is now "${id}".`);
+        if (!chosenSkills.includes(id)) chosenSkills.push(id);
+      } else {
+        console.error(`⚠️ Skill "${skillName}" not found. Skipping.`);
+      }
+    }
+    if (chosenSkills.length === 0) throw new Error('none of these skills exists; "harness add" without a name shows them');
+  };
 
   const runInteractively = isInteractive && !hasYesFlag && !hasAnyPlatformFlag && (['install', 'skill', 'skills'].includes(command) && requestedSkills.length === 0);
 
@@ -194,17 +211,7 @@ async function main() {
 
     if (['add', 'skill', 'skills'].includes(command)) {
       if (requestedSkills.length > 0) {
-        const availableSkills = skills.getAvailableSkills(harnessSourceDir);
-        for (const skillName of requestedSkills) {
-          const id = skills.currentSkillId(harnessSourceDir, skillName);
-          if (id && availableSkills.includes(id)) {
-            if (id !== skillName) console.log(`Skill "${skillName}" is now "${id}".`);
-            if (!chosenSkills.includes(id)) chosenSkills.push(id);
-          } else {
-            console.error(`⚠️ Skill "${skillName}" not found. Skipping.`);
-          }
-        }
-        if (chosenSkills.length === 0) throw new Error('none of these skills exists; "harness add" without a name shows them');
+        chooseRequested();
       } else if (command === 'add') {
         for (const id of skills.getAvailableSkills(harnessSourceDir)) console.log(`${id}: ${skills.getSkillInfo(harnessSourceDir, id)?.description || ''}`.slice(0, 110));
         console.log('\nNothing was installed. Add some with "harness add <name>", or all with "harness install".');
@@ -253,7 +260,9 @@ async function main() {
           targets.claude = true;
         }
       }
-      chosenSkills = hasNoSkillsFlag ? [] : skills.getAvailableSkills(harnessSourceDir);
+      if (hasNoSkillsFlag) chosenSkills = [];
+      else if (requestedSkills.length > 0) chooseRequested();
+      else chosenSkills = skills.getAvailableSkills(harnessSourceDir);
     }
   }
 

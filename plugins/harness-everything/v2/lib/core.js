@@ -31,7 +31,7 @@ function handle(event) {
   const boardDir = board.findBoard(cwd, env);
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
   let card = null, brokenCard = null;
-  try { card = item && board.loadCard(boardDir, item); } catch (error) { if (hook !== 'session-start') throw error; brokenCard = `Harness: ${error.message}`; }
+  try { card = item && board.loadCard(boardDir, item); } catch (error) { if (!['session-start', 'subagent-start'].includes(hook)) throw error; brokenCard = `Harness: ${error.message}`; }
   const accept = card && (card.accept || 'none, this card closes with harness board confirm');
   // The shipped v1 hooks stay silent without a usable lesson or card, and leave the tree witness to v2.
   // Open cards are worth a word at a start: they say what there is to do, and which files belong to others.
@@ -87,6 +87,7 @@ function handle(event) {
     return { stopReason: null, context: [
       summary(fp, exps, { accept, found: card ? null : affected(cwd, fp) }),
       card && `The work here is card ${item}: ${card.title}\nChange only: ${card.write_set.join(', ')}\nDone when: ${card.accept || card.check}`,
+      brokenCard,
       others.length && `Other open cards own these files; leave them alone unless your task names them: ${others.slice(0, 8).map(other => `${other.id} (${other.write_set.join(', ')})`).join('; ')}${others.length > 8 ? `; and ${others.length - 8} more: harness board show` : ''}`,
       'You do not see the conversation. If your task leaves open what to change or how to check it, say so in your report, and list every file you changed.',
     ].filter(Boolean).join('\n') };
