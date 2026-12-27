@@ -422,10 +422,12 @@ test('verify-install fails for a broken record and for missing hooks', (t) => {
     assert.equal(broken.status, 1, `${text}: ${broken.stdout}`);
     assert.match(broken.stderr, /cannot be read/, text);
   }
-  const copied = setup(t);
-  ok(copied.run('install', '--claude', '--copy', '-y'));
-  copied.put('.claude/harness-everything/manifest.json', '{"package":"harness-everything","skills":[]}');
-  assert.equal(copied.run('verify-install').status, 1, 'copies that the record does not know');
+  for (const mode of [['--copy'], []]) {
+    const lost = setup(t);
+    ok(lost.run('install', '--claude', '-y', ...mode));
+    lost.put('.claude/harness-everything/manifest.json', '{"package":"harness-everything","skills":[]}');
+    assert.equal(lost.run('verify-install').status, 1, `skills that the record does not know ${mode}`);
+  }
 });
 
 test('one skill for the home folder is there, passes the check and can be removed', (t) => {
@@ -481,9 +483,12 @@ test('an update and an uninstall never write or delete through a link', (t) => {
     ok(s.run('install', '--claude', '-y'));
     assert.equal(fs.readFileSync(file, 'utf8'), 'mine', `${kind}: update`);
     assert.match(fs.readFileSync(path.join(refs, 'security-checklist.md'), 'utf8'), /Security/, `${kind}: ours is there again`);
+    const own = kind === 'file' ? path.join(refs, 'security-checklist.md') : refs;
+    assert.ok(fs.lstatSync(`${own}.replaced`).isSymbolicLink(), `${kind}: the link has another name`);
     link();
     ok(s.run('uninstall', '--local', '--skills', '-y'));
     assert.equal(fs.readFileSync(file, 'utf8'), 'mine', `${kind}: uninstall`);
+    assert.ok(fs.lstatSync(own).isSymbolicLink(), `${kind}: the link stays`);
   }
 });
 

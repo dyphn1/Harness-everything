@@ -264,7 +264,7 @@ Test files use `<topic>-<component>-<purpose>.test.js`.
 
 Example: `mechanism-2f-stop-gate.test.js` becomes `hooks-verification-remind-behavior.test.js`. The issue number moves into a comment at the top of the file.
 
-The topic is one of `state`, `routing`, `skills`, `hooks`, `verify`, `experience`, `predictor`, `team`, `docs`, `hosts`, `eval`, `usage` and `repo`. `ci/mechanism-test.js` runs every test file in `ci/`, whatever its name. Only the files listed in `ci/lib/tests-run-elsewhere.json` are left to the command named there. Test files that were already readable, or that another command starts, keep a shorter name.
+The topic is one of `state`, `routing`, `skills`, `hooks`, `verify`, `experience`, `predictor`, `team`, `docs`, `hosts`, `eval`, `usage` and `repo`. `ci/mechanism-test.js` runs every `*.test.js` and `*.test.mjs` directly in `ci/`, whatever the rest of its name; other endings and subfolders are not tests for it. Only the files listed in `ci/lib/tests-run-elsewhere.json` are left to the command named there. Test files that were already readable, or that another command starts, keep a shorter name.
 
 ## 9. Aliases and rollout
 

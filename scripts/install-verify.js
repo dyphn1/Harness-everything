@@ -100,7 +100,8 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
   if (expectedSkillRoot && fs.existsSync(expectedSkillRoot)) {
     for (const entry of fs.readdirSync(expectedSkillRoot, { withFileTypes: true })) {
       const dir = path.join(expectedSkillRoot, entry.name);
-      if (entry.isDirectory() && isHarnessSkill(dir) && !linked.has(path.resolve(dir)) && !recordedPaths.has(path.resolve(dir))) {
+      // Beside other records a link can be the user's own; with an empty record nobody knows it.
+      if ((entry.isDirectory() || (!data.skills.length && entry.isSymbolicLink())) && isHarnessSkill(dir) && !linked.has(path.resolve(dir)) && !recordedPaths.has(path.resolve(dir))) {
         failures.push(`untracked Harness skill copy: ${entry.name}`);
       }
     }

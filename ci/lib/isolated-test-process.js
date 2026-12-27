@@ -9,11 +9,14 @@ const path = require('path');
 // accidentally invokes a real installer must inherit a disposable user home.
 const newHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'harness-test-home-'));
 const removeHome = home => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+// A variable of ours can lead to a folder outside that home (HARNESS_STATE_HOME, HARNESS_USAGE_DIR), which
+// tests that run side by side would then share. A test sets what it needs itself. Only the guard that keeps
+// a project check from starting itself again is passed on: without it self-regression never ends.
+const withoutOurs = env => Object.fromEntries(Object.entries(env).filter(([name]) => !/^(?:HARNESS_(?!SKIP_PROJECT_CHECKS$)|HERMES_HOME$)/i.test(name)));
 const withHome = (options, home) => ({
   ...options,
   env: {
-    ...process.env,
-    ...options.env,
+    ...withoutOurs({ ...process.env, ...options.env }),
     HOME: home,
     USERPROFILE: home,
     CODEX_HOME: path.join(home, '.codex'),
@@ -53,6 +56,7 @@ function runTestNode(args, { timeout, ...options } = {}) {
       if (ended) return;
       ended = true;
       running.delete(child);
+      if (!windows) killTree(child); // what the test left behind; Windows cannot find it without its parent
       clearTimeout(timer);
       clearTimeout(grace);
       child.stdout.destroy();

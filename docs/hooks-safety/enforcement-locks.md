@@ -37,7 +37,7 @@ check. Neither a failure count nor review history forces a pause.
 
 A workflow may be marked `blocked`, `failed`, or carry legacy `budget-exhausted` evidence. Those states are useful diagnostics but no longer cause `workflow-remind.js` to reject mutation.
 
-Missing verification at Stop also produces a reminder and no lock. On Claude Code and Codex the text only reaches the agent when the turn goes on, so the turn continues once for each edited version of a file, and never twice in a row. On Codex this needs a transcript that shows the unchecked change; without one the hook stays silent.
+Missing verification at Stop also produces a reminder and no lock. On Claude Code and Codex the text only reaches the agent when the turn goes on, so the turn continues once for each edited version of a file, and never twice in a row. On Codex this needs a transcript that shows the unchecked change; without one this hook stays silent. The compact profile (`HARNESS_CODEX_PROFILE=compact`) has its own Stop hook, which asks once for a requested change without evidence of a check, also when the transcript is missing or too large.
 
 ## Why #190 removed hard workflow enforcement
 

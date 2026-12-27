@@ -55,14 +55,14 @@ function isManifestEmpty(data) {
 }
 
 // Removes the reference files we shipped and nothing else. The content decides, not the path: the folder can
-// lead somewhere else, and a file with one of our names can be changed. A link is removed itself, never what
-// it leads to. With `replace` a file of the user that is in the way gets another name; otherwise it stays.
+// lead somewhere else, and a file with one of our names can be changed or a link. With `replace` something of
+// the user that is in the way gets another name; otherwise it stays.
 function removeReferences(harnessDir, { replace = false } = {}) {
   const dir = path.join(harnessDir, 'references');
   const clear = (file, ours) => {
     const stat = fs.lstatSync(file, { throwIfNoEntry: false });
     if (!stat) return;
-    if (stat.isSymbolicLink() || (stat.isFile() && ours && isShippedReference(fs.readFileSync(file, 'utf8')))) fs.unlinkSync(file);
+    if (stat.isFile() && ours && isShippedReference(fs.readFileSync(file, 'utf8'))) fs.unlinkSync(file);
     else if (replace) console.log(`  Kept your own file under another name: ${require('./workspace').setAside(file)}`);
   };
   if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) { clear(dir, false); return; }

@@ -23,6 +23,7 @@ try {
     assert.notStrictEqual(process.env.HOME, process.env.PARENT_HOME);
     assert.strictEqual(process.env.CODEX_HOME, path.join(process.env.HOME, '.codex'));
     assert.strictEqual(os.homedir(), process.env.HOME);
+    assert.deepStrictEqual(Object.keys(process.env).filter(name => /^HARNESS_/.test(name)), ['HARNESS_SKIP_PROJECT_CHECKS'], 'only the guard against recursion');
     fs.mkdirSync(process.env.CODEX_HOME, { recursive: true });
     fs.writeFileSync(path.join(process.env.CODEX_HOME, 'child-proof'), 'isolated');
     fs.writeFileSync(process.env.ISOLATION_REPORT, JSON.stringify({home: process.env.HOME}));
@@ -32,6 +33,7 @@ try {
   const result = spawnSync(process.execPath, [path.join(ci, 'mechanism-test.js')], {
     encoding: 'utf8', env: { ...process.env, HOME: parentHome, USERPROFILE: parentHome,
       CODEX_HOME: parentCodex, PARENT_HOME: parentHome, PARENT_CODEX_HOME: parentCodex,
+      HARNESS_SKIP_PROJECT_CHECKS: '1', HARNESS_STATE_HOME: parentHome, HARNESS_USAGE_DIR: parentHome,
       ISOLATION_REPORT: report },
   });
   assert.strictEqual(result.status, 0, result.stdout + result.stderr);
