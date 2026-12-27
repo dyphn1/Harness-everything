@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { spawnWithInput } = require('../hooks/scripts/lib/child-input');
 
 const ROOT = path.resolve(__dirname, '..');
 const HOOK = path.join(ROOT, 'hooks', 'scripts', 'secret-mask.js');
@@ -19,7 +20,7 @@ const UNKNOWN_SHAPE = hex(3).slice(0, 40);
 
 function run(payload, { args = [], env = {} } = {}) {
   const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/KEY|TOKEN|SECRET|PASS/i.test(name)));
-  const r = spawnSync(process.execPath, [HOOK, ...args], {
+  const r = spawnWithInput(process.execPath, [HOOK, ...args], {
     input: typeof payload === 'string' ? payload : JSON.stringify(payload), env: { ...clean, ...env }, encoding: 'utf8',
   });
   assert.equal(r.status, 0, r.stderr);
@@ -177,4 +178,26 @@ test('a v2 hook event does not carry the environment', () => {
   for (const host of ['claude-code', 'codex']) {
     for (const event of require(`../v2/hooks/${host}.js`).events(payload)) assert.ok(!('env' in event), host);
   }
+});
+
+test('Codex refuses a patch that writes a placeholder into a file with a real secret', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-mask-patch-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'sub'));
+  fs.writeFileSync(path.join(dir, 'sub', 'conf.txt'), `API_TOKEN=${OPENROUTER}\nDEBUG=true\n`);
+  fs.writeFileSync(path.join(dir, 'plain.md'), 'text\n');
+  const patch = (head, ...lines) => ['*** Begin Patch', head, '@@', ...lines, '*** End Patch'].join('\n');
+  const gate = (command, key = 'command') => spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate.js')], { encoding: 'utf8', cwd: dir,
+    env: { ...process.env, HARNESS_STATE_HOME: path.join(dir, 'state') },
+    input: JSON.stringify({ session_id: 'mask', hook_event_name: 'PreToolUse', tool_name: 'apply_patch', tool_input: { [key]: command }, cwd: dir }) });
+  const hidden = '+API_TOKEN=[harness-hidden:API_TOKEN]';
+  for (const head of ['*** Update File: sub/conf.txt', '*** Add File: sub/conf.txt']) {
+    const r = gate(patch(head, ' DEBUG=true', hidden));
+    assert.equal(r.status, 2, head);
+    assert.match(r.stderr, /placeholder/);
+    assert.ok(!r.stderr.includes(OPENROUTER));
+  }
+  assert.equal(gate(patch('*** Update File: sub/conf.txt', '-DEBUG=true', '+DEBUG=false')).status, 0, 'another line can be edited');
+  assert.equal(gate(patch('*** Update File: plain.md', ' text', '+Harness shows [harness-hidden:NAME] here')).status, 0, 'a file without a secret');
+  assert.equal(gate(`${patch('*** Update File: plain.md', ' text', '+a [harness-hidden:NAME]').replace('*** End Patch', '')}*** Update File: sub/conf.txt\n@@\n-DEBUG=true\n+DEBUG=false\n*** End Patch`).status, 0, 'each file for itself');
 });

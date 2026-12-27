@@ -354,3 +354,35 @@ test('a hook that the user added to our group keeps its matcher after an update'
   assert.deepEqual(groups.filter((one) => JSON.stringify(one).includes('my-check')), [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node my-check.js' }] }]);
   assert.match(groups.find((one) => one.id === group.id).matcher, /PowerShell/);
 });
+
+// Checklist of 2026-12-27.
+test('add without a name installs nothing and shows the names', (t) => {
+  const s = setup(t);
+  const r = s.run('add');
+  ok(r);
+  assert.match(r.stdout, /^tdd: /m);
+  assert.match(r.stdout, /Nothing was installed/);
+  assert.ok(!s.has('.claude') && !s.has('.agents'));
+});
+
+test('git sees no skill of a default install, linked or copied', (t) => {
+  for (const mode of [[], ['--copy']]) {
+    const s = setup(t);
+    ok(s.run('install', '--claude', '-y', ...mode));
+    const seen = spawnSync('git', ['status', '--porcelain', '-uall'], { cwd: s.repo, encoding: 'utf8' }).stdout;
+    assert.equal(seen.trim(), '?? .claude/settings.json', `${mode}`);
+    ok(s.run('uninstall', '--local', '--skills'));
+    assert.ok(!/claude\/skills/.test(s.read('.git/info/exclude')));
+  }
+});
+
+test('uninstall fails when the hooks could not be taken out', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  s.put('.claude/settings.json', '{ broken');
+  const r = s.run('uninstall', '--local');
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stdout, /\nDone\./);
+  assert.match(r.stdout + r.stderr, /settings\.json/);
+  assert.equal(s.read('.claude/settings.json'), '{ broken');
+});

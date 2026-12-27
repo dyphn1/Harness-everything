@@ -134,12 +134,16 @@ test('verify keeps its published forms apart', (t) => {
   fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'x', scripts: { test: 'node gate.js' } }));
   fs.writeFileSync(path.join(repo, 'gate.js'), "require('fs').writeFileSync('gate-ran.txt', '1'); process.exit(1);\n");
   // A form without its operand was accepted before the recording forms existed.
-  for (const args of [['verify'], ['verify', '--'], ['verify', '--item']]) {
+  for (const args of [['verify'], ['verify', '--']]) {
     fs.rmSync(path.join(repo, 'gate-ran.txt'), { force: true });
     const gate = run(args);
     assert.notEqual(gate.status, 0);
     assert.ok(fs.existsSync(path.join(repo, 'gate-ran.txt')), `${args.join(' ')} ran the gate\n${gate.stdout}${gate.stderr}`);
   }
+  // `--item` without an id is a slip: a green gate would look like a card that passed (checklist HF-21).
+  fs.rmSync(path.join(repo, 'gate-ran.txt'), { force: true });
+  assert.equal(run(['verify', '--item']).status, 2);
+  assert.ok(!fs.existsSync(path.join(repo, 'gate-ran.txt')));
   assert.equal(runs().length, 1, 'the gate records nothing');
 });
 

@@ -6,7 +6,7 @@
 
 const { spawnSync } = require('node:child_process');
 
-const USAGE = 'Usage: harness pr-wait <number> [--repo owner/name] [--minutes 90] [--interval 60]';
+const USAGE = 'Usage: harness pr-wait <number> [--repo owner/name] [--except <check>] [--minutes 90] [--interval 60]';
 const MAX_ATTEMPTS = 9;
 const PASSED = new Set(['SUCCESS', 'SKIPPED', 'NEUTRAL']);
 
@@ -15,6 +15,7 @@ function parse(args) {
   for (let i = 0; i < args.length; i++) {
     if (/^\d+$/.test(args[i]) && !out.pr) out.pr = args[i];
     else if (args[i] === '--repo' && /^[\w.-]+\/[\w.-]+$/.test(args[i + 1] || '')) out.repo = args[++i];
+    else if (args[i] === '--except' && args[i + 1]) (out.except ??= []).push(args[++i]);
     else if (['--minutes', '--interval'].includes(args[i]) && Number(args[i + 1]) > 0) out[args[i].slice(2)] = Number(args[++i]);
     else return null;
   }
@@ -28,18 +29,32 @@ function gh(args) {
 }
 
 // Actions jobs, commit statuses and checks of other apps in one form.
-const normal = c => ({ name: c.name || c.context, url: c.detailsUrl || c.targetUrl || '', started: c.startedAt, completed: c.completedAt,
+const normal = c => ({ name: c.name || c.context, workflow: c.workflowName || '', url: c.detailsUrl || c.targetUrl || '', started: c.startedAt, completed: c.completedAt,
   result: c.status && c.status !== 'COMPLETED' ? 'PENDING' : c.conclusion || (c.state === 'EXPECTED' ? 'PENDING' : c.state) || 'PENDING' });
 
+// A label or a new start of a workflow leaves the older run in the list. Of each check only the newest run
+// counts, with all its jobs of that name. Checks without a run come from other apps and all count.
+function newest(checks) {
+  const runOf = check => Number(/\/actions\/runs\/(\d+)/.exec(check.url)?.[1] || 0);
+  const last = new Map();
+  const key = check => `${check.workflow}\n${check.name}`;
+  for (const check of checks) last.set(key(check), Math.max(last.get(key(check)) || 0, runOf(check)));
+  return checks.filter(check => !runOf(check) || runOf(check) === last.get(key(check)));
+}
+
 // One look at the pull request: { state, detail, rerun } with state green | failed | stop | waiting.
-function look({ pr, repo }, run = gh) {
+function look({ pr, repo, except = [] }, run = gh) {
   const view = JSON.parse(run(['pr', 'view', pr, ...(repo ? ['--repo', repo] : []), '--json', 'headRefOid,mergeable,state,url,statusCheckRollup']));
   if (view.state !== 'OPEN') return { state: 'stop', detail: `the pull request is ${view.state.toLowerCase()}` };
   if (view.mergeable === 'CONFLICTING') return { state: 'stop', detail: 'it conflicts with the base branch, so its checks do not start' };
   const slug = repo || new URL(view.url).pathname.split('/').slice(1, 3).join('/');
   const head = view.headRefOid;
-  const checks = (view.statusCheckRollup || []).map(normal);
-  if (!checks.length) return { state: 'waiting', head, detail: 'no checks yet' };
+  const all = newest((view.statusCheckRollup || []).map(normal));
+  const named = (c, name) => c.name === name || `${c.workflow} / ${c.name}` === name;
+  const unclear = except.find(name => all.filter(c => named(c, name)).length > 1);
+  if (unclear) return { state: 'stop', detail: `"${unclear}" names more than one check, so a failure could be hidden; use "<workflow> / <check>", or wait without --except` };
+  const checks = all.filter(c => !except.some(name => named(c, name)));
+  if (!checks.length && !view.statusCheckRollup?.length) return { state: 'waiting', head, detail: 'no checks yet' };
   const pending = checks.filter(c => c.result === 'PENDING');
   let bad = checks.filter(c => c.result !== 'PENDING' && !PASSED.has(c.result));
   const lost = bad.filter(c => {
@@ -56,7 +71,7 @@ function look({ pr, repo }, run = gh) {
     const runs = [...new Set(lost.map(c => /\/runs\/(\d+)/.exec(c.url)[1]))];
     return { state: 'waiting', head, slug, rerun: runs, detail: `no runner for ${lost.map(c => c.name).join(', ')}` };
   }
-  return { state: 'green', head, detail: `${checks.length} checks passed` };
+  return { state: 'green', head, detail: `${checks.length} checks passed${except.length ? `; not looked at: ${except.join(', ')}` : ''}` };
 }
 
 async function wait(options, { run = gh, log = console.log, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) {

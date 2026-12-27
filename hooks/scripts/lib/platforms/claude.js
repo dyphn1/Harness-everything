@@ -61,12 +61,12 @@ module.exports = {
       try {
         const entries = fs.readdirSync(skillsDir, { withFileTypes: true });
         for (const entry of entries) {
-          if (!entry.isDirectory()) continue;
+          if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
           const skillMdPath = path.join(skillsDir, entry.name, 'SKILL.md');
           if (!fs.existsSync(skillMdPath)) continue;
           const content = fs.readFileSync(skillMdPath, 'utf8');
           const authorLine = content.split('\n').find(line => line.trim().startsWith('author:'));
-          if (authorLine && authorLine.includes('Miya Daniel')) patterns.push(`.claude/skills/${entry.name}/`);
+          if (authorLine && authorLine.includes('Miya Daniel')) patterns.push(`.claude/skills/${entry.name}${entry.isSymbolicLink() ? '' : '/'}`); // git takes a link for a file
         }
       } catch (e) {
         // Fallback or ignore to prevent breaking execution

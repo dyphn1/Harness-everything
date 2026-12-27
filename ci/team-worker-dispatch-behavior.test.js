@@ -310,6 +310,10 @@ function assertRealLedgerMatches(reconstructed, expected) {
   }
 }
 
+// Written out here on purpose: a worker in another project knows the end of the report only from this text.
+const REPORT_CONTRACT = 'End the report with one line of its own, without bold and outside a code fence: STATUS: DONE when the work is done and its check passed, or STATUS: BLOCKED: <reason>.';
+const CARD_CONTRACT = 'You have no network. If a work card asks for `harness verify --item` or `npx harness-everything`, run the check itself and report its result: whoever sent you closes the card, so this is no reason for BLOCKED.';
+
 function makeCase(label) {
   caseNumber += 1;
   return {
@@ -427,7 +431,7 @@ function assertEvent(event, testCase, runner, phase, model = runner === 'codex' 
   assert.equal(event.args[event.args.indexOf('-m') + 1], model);
   assert.equal(event.args.at(-1), phase === 'readiness'
     ? 'Reply with the single word READY'
-    : `Execute the packet at ${packet} and ${runner === 'codex' ? 'return the complete report body.' : `write the complete report to ${testCase.report}.`}`);
+    : `Execute the packet at ${packet} and ${runner === 'codex' ? `return the complete report body.\n${REPORT_CONTRACT}\n${CARD_CONTRACT}` : `write the complete report to ${testCase.report}.\n${REPORT_CONTRACT}`}`);
 }
 
 function assertProcessExited(pid) {
@@ -695,7 +699,7 @@ try {
     agyArgs[agyArgs.indexOf('--packet') + 1] = 'packet with spaces.md';
     agyArgs[agyArgs.indexOf('--report') + 1] = '.w/ledger-compatibility.md';
     const agyResult = jsonResponse(cli([...agyArgs, '--json'], agyCase), 0, 'DONE');
-    assert.equal(events(agyCase)[1].args[events(agyCase)[1].args.indexOf('-p') + 1], 'Execute the packet at packet with spaces.md and write the complete report to .w/ledger-compatibility.md. Use only paths relative to the current directory.');
+    assert.equal(events(agyCase)[1].args[events(agyCase)[1].args.indexOf('-p') + 1], 'Execute the packet at packet with spaces.md and write the complete report to .w/ledger-compatibility.md. Use only paths relative to the current directory.\n' + REPORT_CONTRACT);
     assert.equal(agyResult.evidence.ledgerManifest, undefined);
     } finally {
       fs.rmSync(ledgerDir, { recursive: true, force: true });
@@ -1144,6 +1148,32 @@ try {
     const response = jsonResponse(cli([...argsFor(testCase), '--json'], testCase, { execution: 'raw-label' }), 0, 'DONE');
     assert.equal(fs.readFileSync(testCase.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
     assert.match(fs.readFileSync(response.evidence.reportWriterLog, 'utf8'), /stripped the terminal host label/);
+  });
+
+  check('every runner is told how the report ends, and Codex that it does not close the card', () => {
+    for (const runner of ['codex', 'opencode']) {
+      const tc = makeCase(`contract ${runner}`);
+      jsonResponse(cli([...argsFor(tc, runner), '--json'], tc), 0, 'DONE');
+      const prompt = events(tc).at(-1).args.at(-1);
+      assert.match(prompt, /one line of its own.*STATUS: DONE.*STATUS: BLOCKED: <reason>/);
+      assert.equal(/whoever sent you closes the card/.test(prompt), runner === 'codex');
+    }
+  });
+
+  check('Codex that wrote its report and does not exit is ended, and the report counts', () => {
+    const tc = makeCase('codex rests');
+    const started = Date.now();
+    jsonResponse(cli([...argsFor(tc), '--json'], tc, { execution: 'done-then-hang', testTimeoutMs: 12000, extraEnv: { DISPATCH_TEST_REPORT_REST_MS: '400' } }), 0, 'DONE');
+    assert.ok(Date.now() - started < 11000, 'it does not wait for the time limit');
+    assert.match(fs.readFileSync(tc.report, 'utf8'), /STATUS: DONE/);
+    const pid = events(tc).at(-1).pid;
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  });
+
+  for (const execution of ['slow-report', 'slow-report-fence', 'slow-report-twice']) check(`a report that rests before its own status line is not cut off: ${execution}`, () => {
+    const tc = makeCase(`codex ${execution}`);
+    jsonResponse(cli([...argsFor(tc), '--json'], tc, { execution, testTimeoutMs: 12000, extraEnv: { DISPATCH_TEST_REPORT_REST_MS: '200' } }), 0, 'DONE');
+    assert.equal(fs.readFileSync(tc.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
   });
 
   check('497 Codex raw output with a blank line before the host label is accepted', () => {
@@ -1766,7 +1796,7 @@ try {
     assert.equal(event.stdinIsCharacterDevice, true);
     const expectedPrompt = phase === 'readiness'
       ? 'Reply with the single word READY'
-      : `Execute the packet at ${testCase.packetRel} and write the complete report to ${testCase.reportRel}. Use only paths relative to the current directory.`;
+      : `Execute the packet at ${testCase.packetRel} and write the complete report to ${testCase.reportRel}. Use only paths relative to the current directory.\n${REPORT_CONTRACT}`;
     assertAgyArgv(event.args, model, expectedPrompt, phase === 'readiness' ? 120 : 2700, phase === 'execution');
     if (phase === 'execution') {
       assert.equal(expectedPrompt.includes(worktree), false, 'agy prompt must use cwd-relative paths');
@@ -1782,7 +1812,7 @@ try {
     assert.equal(dryRun.sandbox, 'requested');
     assertSameCanonicalPath(dryRun.cwd, worktree);
     assert.equal(dryRun.argv[0], 'agy');
-    const expectedPrompt = `Execute the packet at ${testCase.packetRel} and write the complete report to ${testCase.reportRel}. Use only paths relative to the current directory.`;
+    const expectedPrompt = `Execute the packet at ${testCase.packetRel} and write the complete report to ${testCase.reportRel}. Use only paths relative to the current directory.\n${REPORT_CONTRACT}`;
     assertAgyArgv(dryRun.argv.slice(1), 'gemini-4-neon-medium', expectedPrompt, 2700, true);
     assertNoRunner(testCase);
     assertNoScratchOrReport(testCase);

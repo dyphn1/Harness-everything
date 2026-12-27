@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const actionGate = require('./action-gate');
+const { patchHidesSecret } = require('./secret-mask');
 
 const ATTRIBUTION_DIR_ENV = 'HARNESS_ACTION_GATE_ATTRIBUTION_DIR';
 const ATTRIBUTION_NONCE_ENV = 'HARNESS_ACTION_GATE_RUN_NONCE';
@@ -81,6 +82,9 @@ function processPayload(payload, given = {}) {
   let result;
   try {
     result = actionGate.processEvent(payload, options);
+    if (!result.exitCode && actionGate.hookEventOf(payload) === 'PreToolUse' && payload.tool_name === 'apply_patch' && patchHidesSecret(actionGate.exactPayloadText(payload), payload.cwd)) {
+      result = { kind: 'block', exitCode: 2, stdout: null, stderr: '[Harness secret-mask] This patch would put a [harness-hidden:…] placeholder into a file that holds the real secret. Edit only the other lines.' };
+    }
   } catch (err) {
     result = actionGate.internalErrorDecision(payload, err, options);
   }

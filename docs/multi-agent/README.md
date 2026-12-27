@@ -12,7 +12,7 @@ A good card gives five things: **limits, the finish line, references, where to l
 | [Hand-off files](../routing-workflow/workflow-runtime.md#agent-hand-off-files) | The generated header that carries a task to another agent |
 | [agent-workspace-scaffold.md](../skills/catalog/agent-workspace-scaffold.md), [worktree-isolate.md](../skills/catalog/worktree-isolate.md) | Setting up a workspace and isolating changes |
 
-`npm run dispatch` starts a worker with its limits, `npm run report` writes and checks its report, and `dispatch explain <runner>` lists what a runner can and cannot do.
+`harness dispatch` starts a worker with its limits in any Git project, and tells it how the report ends. `harness report` writes and checks a report, and `harness dispatch explain <runner>` lists what a runner can and cannot do. Codex sometimes writes its report and never exits; the dispatcher ends it when the report has its status line and has not changed for a minute. A worker in a sandbox cannot close a card, so the sender runs `harness verify --item <id>` afterwards.
 
 **Matching work to a worker.** These are the author's observations. Models change quickly, so the table describes traits, not names.
 

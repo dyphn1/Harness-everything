@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { spawnWithInput } = require('../hooks/scripts/lib/child-input');
 const helper = require('./test-helper');
 
 const modulePath = path.join(__dirname, '..', 'skills', 'documentation', 'spec-write', 'scripts', 'doc-lifecycle.js');
@@ -279,7 +280,7 @@ function rawWorktreeIdentity(root, pathBytes, stageEntry) {
     mode = stat.mode & 0o111 ? '100755' : '100644';
     bytes = fs.readFileSync(absolute);
   } else return null;
-  const result = spawnSync('git', ['-C', root, 'hash-object', '--stdin'], {
+  const result = spawnWithInput('git', ['-C', root, 'hash-object', '--stdin'], {
     input: bytes,
     encoding: 'buffer',
     env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' }

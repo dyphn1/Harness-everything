@@ -202,6 +202,10 @@ async function main() {
           }
         }
         if (chosenSkills.length === 0) throw new Error('none of these skills exists; "harness add" without a name shows them');
+      } else if (command === 'add') {
+        for (const id of skills.getAvailableSkills(harnessSourceDir)) console.log(`${id}: ${skills.getSkillInfo(harnessSourceDir, id)?.description || ''}`.slice(0, 110));
+        console.log('\nNothing was installed. Add some with "harness add <name>", or all with "harness install".');
+        return;
       } else {
         chosenSkills = skills.getAvailableSkills(harnessSourceDir);
       }
@@ -622,7 +626,7 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     cleanEmptyDirs(skills.getCanonicalSkillsDir({ isGlobal: true, workspaceRoot, userHome }), [userHome]);
   }
 
-  console.log('\nDone. Your own content was left as it is.');
+  console.log(process.exitCode ? '\nNot everything could be removed: repair the file that is named above, then run this again.' : '\nDone. Your own content was left as it is.');
 }
 
 main().catch(err => {

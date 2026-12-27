@@ -90,7 +90,20 @@ function validateReport(text) {
   if (controls.length !== 1) error(`expected exactly one STATUS line; found ${controls.length}`);
   const last = lines[lines.length - 1];
   if (!last || !last.value.startsWith('STATUS:')) error('STATUS line must be terminal with nothing after it');
+  if (inOpenFence(lines.map(line => line.value))) error('STATUS line is inside a code fence that is still open');
   return statusLineStatus(last.value);
+}
+
+// An example in a report can hold a status line; it says nothing about the report.
+function inOpenFence(lines) {
+  let open = null;
+  for (const line of lines) {
+    const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (!fence) continue;
+    if (!open) open = fence[1];
+    else if (fence[1][0] === open[0] && fence[1].length >= open.length && !fence[2].trim()) open = null;
+  }
+  return open !== null;
 }
 
 function validateBody(body) {
@@ -263,4 +276,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { main };
+module.exports = { main, validateReport };

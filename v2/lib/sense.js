@@ -71,6 +71,8 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
   const key = crypto.createHash('sha256').update([osName, shell, hostId, root, worktree, node].join('\0')).digest('hex').slice(0, 16);
   const fingerprint = { os: osName, shell, host: hostId, repo_root: root, repo_name, worktree, cwd_rel: root ? (path.relative(root, absCwd).split(path.sep).join('/') || '.') : '.', pkg_manager: null, test_cmd: null, node, key };
   if (!root) return fingerprint;
+  // Not part of the key: the branch changes in the same place.
+  fingerprint.branch = runGit(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']) || 'none (detached HEAD)';
   const outer = superproject(root);
   // `root` is the outermost superproject: nested submodules are all parts of it.
   let top = outer;
@@ -108,7 +110,7 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
 // known, else a hint that keeps the full suite as a choice rather than the default.
 function summary(fp, exps = [], { accept, found } = {}) {
   const { testLine } = require('./affected');
-  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}${fp.submodule_of ? ` (submodule ${fp.submodule_of.path} of ${fp.submodule_of.name})` : ''}`, `cwd ${fp.cwd_rel}; worktree ${fp.worktree}; test ${accept || testLine(fp, found)}`];
+  const lines = [`OS ${fp.os}; host ${fp.host}; repo ${fp.repo_name || 'none'}${fp.submodule_of ? ` (submodule ${fp.submodule_of.path} of ${fp.submodule_of.name})` : ''}`, `cwd ${fp.cwd_rel}; ${fp.branch ? `branch ${fp.branch}; ` : ''}worktree ${fp.worktree}; test ${accept || testLine(fp, found)}`];
   if (fp.submodule_of) lines.push(`commits here do not change ${fp.submodule_of.name}: it keeps the recorded commit of ${fp.submodule_of.path} until someone updates it there. Do that when the work is complete, not after every commit`);
   const submodules = submodulePaths(fp.repo_root);
   if (submodules.length) lines.push('by default git status, diff and log here do not list the files changed inside submodules. Run git and tests in the submodule. Record its new commit here when the work is complete, not after every commit');

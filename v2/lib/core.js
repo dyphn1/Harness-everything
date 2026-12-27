@@ -33,7 +33,9 @@ function handle(event) {
   const card = item && board.loadCard(boardDir, item);
   const accept = card && (card.accept || 'none, this card closes with harness board confirm');
   // The shipped v1 hooks stay silent without a usable lesson or card, and leave the tree witness to v2.
-  if (event.quiet && !exps.length && !card) return { context: null, stopReason: null };
+  // Open cards are worth a word at a start: they say what there is to do, and which files belong to others.
+  const cardsAtStart = ['session-start', 'subagent-start'].includes(hook) && boardDir && board.openCards(boardDir).length > 0;
+  if (event.quiet && !exps.length && !card && !cardsAtStart) return { context: null, stopReason: null };
   const fp = sense({ cwd, host });
   const dir = stateDir(cwd);
   const sensedFile = path.join(harnessHome(env), 'sessions', `${session}.json`);
@@ -70,7 +72,10 @@ function handle(event) {
     const checks = fp.host === 'claude-code'
       ? require('./probes').problemLines({ home: env.HOME || env.USERPROFILE || undefined })
       : [];
-    return { context: [summary(fp, exps, { accept, found }), ...checks, render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
+    // Which card this session works on is not guessed; it is said how to choose one.
+    const open = card || !boardDir ? [] : board.openCards(boardDir);
+    const choose = open.length ? `${open.length} open card${open.length === 1 ? '' : 's'} on the work board, none chosen for this session: ${open.slice(0, 3).map(one => `${one.id} (${one.title.slice(0, 60)})`).join(', ')}${open.length > 3 ? ', …' : ''}. If your task is one of them, read it with \`harness board view <id>\`.` : null;
+    return { context: [summary(fp, exps, { accept, found }), ...checks, render(entries), itemView, choose].filter(Boolean).join('\n'), stopReason: null };
   }
   // A subagent starts without the conversation: it gets the place, its boundary and the areas of others.
   if (hook === 'subagent-start') {

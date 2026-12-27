@@ -442,3 +442,17 @@ test('a published read-back failure is nonzero and keeps raw evidence intact', t
   assert.deepEqual(fs.readFileSync(raw), rawBytes);
   assert.equal(fs.readFileSync(output, 'utf8'), 'Summary\nSTATUS: DONE\n');
 });
+
+test('a status line in a code fence that is still open does not end a report', t => {
+  const file = path.join(tempDir(t), 'report.md');
+  for (const [text, valid] of [
+    ['Example:\n~~~\nSTATUS: DONE\n', false],
+    ['```js\ncode\n~~~\nSTATUS: DONE\n', false],
+    ['```js\n~~~\n```\n\nSTATUS: DONE\n', true],
+    ['~~~~\n~~~\n~~~~\nSTATUS: DONE\n', true],
+  ]) {
+    fs.writeFileSync(file, text);
+    const result = run(['check', '--file', file]);
+    assert.equal(result.status === 0, valid, `${JSON.stringify(text)}: ${result.stdout}${result.stderr}`);
+  }
+});

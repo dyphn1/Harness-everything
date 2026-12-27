@@ -40,7 +40,7 @@ plugins/harness-everything/
 │   ├── hooks.json
 │   ├── session-start.js
 │   └── scripts/                # shared runtime hook dependencies
-└── skills/                     # 26 synchronized canonical skills
+└── skills/                     # the synchronized canonical skills
 ```
 
 The portable manifest follows the Agent Plugins schema and uses a root `skills/` directory. OpenAI-specific hook and interface metadata lives under `extensions.com.openai`; the compatibility manifest keeps the legacy `.codex-plugin` shape for clients that still expect it. These are two distribution manifests for the same package, not two different products.

@@ -68,3 +68,69 @@ test('the second prompt of a stage gets a short text that still asks for the lab
   assert.match(second, /suggested and not started/);
   assert.match(second, /harness-label \{"v":1/);
 });
+
+// Checklist of 2026-12-27: what somebody needs to take over a piece of work, and what a broken card does.
+function project(t) {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-handoff-')));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  const repo = path.join(dir, 'repo');
+  fs.mkdirSync(repo);
+  spawnSync('git', ['init', '-q', '-b', 'topic/login'], { cwd: repo });
+  const env = { ...process.env, HOME: dir, USERPROFILE: dir, HARNESS_HOME: path.join(dir, 'home'), HARNESS_STATE_HOME: path.join(dir, 'state'), HARNESS_BOARD: path.join(dir, 'board') };
+  for (const key of ['HARNESS_ITEM', 'CODEX_HOME']) delete env[key];
+  const cli = (args, input) => spawnSync(process.execPath, [path.join(ROOT, 'bin/cli.js'), ...args], { cwd: repo, env, encoding: 'utf8', input });
+  const card = (id, owner, files) => cli(['board', 'add', id, '--json', '-'], JSON.stringify({ title: `Work ${id}`, owner, write_set: files, accept: 'node --test' }));
+  cli(['board', 'init']);
+  return { dir, repo, env, cli, card };
+}
+
+test('sense names the branch', (t) => {
+  const p = project(t);
+  assert.match(p.cli(['sense']).stdout, /branch topic\/login; worktree main/);
+  assert.equal(JSON.parse(p.cli(['sense', '--json']).stdout).branch, 'topic/login');
+});
+
+test('a card leads to the work: how to take it, how to hand it out, who has it and what it shares', (t) => {
+  const p = project(t);
+  const added = p.card('api', 'Alice', ['src/api/']);
+  assert.match(added.stdout, /harness board view api/);
+  assert.match(added.stdout, /harness dispatch/);
+  p.card('login', 'Bob', ['src/api/login.js']);
+  const next = p.cli(['board', 'next']).stdout;
+  assert.match(next, /- api: Work api\n  owner Alice; files src\/api\/; may change the same files as login/);
+  assert.deepEqual(JSON.parse(p.cli(['board', 'next', '--json']).stdout).ready.map(({ owner, overlaps }) => [owner, overlaps]), [['Alice', ['login']], ['Bob', ['api']]]);
+  const start = spawnSync(process.execPath, [path.join(ROOT, 'v2/hooks/claude-code.js')], { cwd: p.repo, env: p.env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: 's', cwd: p.repo }) });
+  assert.match(start.stdout, /2 open cards on the work board, none chosen/);
+  // The hooks that are shipped, with no lesson on the machine.
+  for (const [file, event] of [['experience-deliver.js', 'SessionStart'], ['codex-experience-deliver.js', 'SessionStart'], ['subagent-context.js', 'SubagentStart'], ['codex-subagent-start.js', 'SubagentStart']]) {
+    const shipped = spawnSync(process.execPath, [path.join(ROOT, 'hooks/scripts', file)], { cwd: p.repo, env: p.env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: event, source: 'startup', session_id: `s-${file}`, agent_id: 'a', agent_type: 'x', cwd: p.repo }) });
+    assert.match(shipped.stdout, /api \(/, `${file}: ${shipped.stdout}${shipped.stderr}`);
+  }
+});
+
+test('one broken card is named and hides nothing, and a missing id runs no gate', (t) => {
+  const p = project(t);
+  p.card('good', 'Alice', ['src/']);
+  fs.writeFileSync(path.join(p.dir, 'board', 'items', 'bad.json'), '{');
+  for (const args of [['board', 'show'], ['board', 'view', 'good'], ['board', 'next']]) {
+    const r = p.cli(args);
+    assert.equal(r.status, 0, args.join(' ') + r.stderr);
+    assert.match(r.stdout, /good/);
+    assert.match(r.stderr, /cannot be read and is left out.*bad\.json/);
+  }
+  const whole = { id: 'bad', title: 'Bad', owner: 'Bob', write_set: ['x/'], accept: 'node --test' };
+  for (const wrong of [{ depends_on: {} }, { title: null }, { write_set: 'x/' }, { notes: 'x' }, { slots: [null] }, { slots: [{ name: 'a', level: 'L1' }] }, { skill: { id: 'tdd' } }, { skill: { id: 'tdd', first: '' } }, { slots: [{ name: 'a', value: 'b' }] }, { id: 'good' }]) {
+    fs.writeFileSync(path.join(p.dir, 'board', 'items', 'bad.json'), JSON.stringify({ ...whole, ...wrong }));
+    for (const args of [['board', 'show'], ['board', 'view', 'good'], ['board', 'next']]) {
+      const r = p.cli(args);
+      assert.equal(r.status, 0, JSON.stringify(wrong) + r.stderr);
+      assert.match(r.stderr, /left out.*bad\.json/);
+    }
+  }
+  const view = p.cli(['board', 'view', 'bad']);
+  assert.equal(view.status, 1);
+  assert.doesNotMatch(view.stderr, /\n\s+at /, 'no stack');
+  const missing = p.cli(['verify', '--item']);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /usage/);
+});

@@ -78,6 +78,15 @@ switch (command) {
   case 'push':
     runScript('branch-push.js', args.slice(1));
     break;
+  case 'dispatch':
+    runScript('worker-dispatch.js', args.slice(1));
+    break;
+  case 'report':
+    runScript('report-write.js', args.slice(1));
+    break;
+  case 'wait':
+    runScript('wait-for.js', args.slice(1));
+    break;
   case 'ps':
     runScript('process-list.js', args.slice(1));
     break;
@@ -150,8 +159,8 @@ function runVerify() {
 function recordsWitness(verifyArgs) {
   const sep = verifyArgs.indexOf('--');
   const own = sep < 0 ? verifyArgs : verifyArgs.slice(0, sep);
-  const item = own.indexOf('--item');
-  return (sep >= 0 && sep + 1 < verifyArgs.length) || (item >= 0 && item + 1 < own.length);
+  // --item without an id goes there too, and is refused there; it must not run the gate of the project.
+  return (sep >= 0 && sep + 1 < verifyArgs.length) || own.includes('--item');
 }
 
 // The code behind these commands lives in v2/; the commands themselves are the public surface (DIST-008).

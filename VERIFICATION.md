@@ -63,7 +63,7 @@ npm run plugin:sync
 npm run test:plugin:openai
 ```
 
-The package test validates the local marketplace/package layout, all 26 packaged skills, manifest/version alignment, hook definitions, publication-facing metadata, and deterministic routing expectations.
+The package test validates the local marketplace/package layout, all packaged skills, manifest/version alignment, hook definitions, publication-facing metadata, and deterministic routing expectations.
 
 Artifact success proves the package is internally coherent. It does **not** by itself prove a local ChatGPT/Codex host loaded the plugin; use a fresh host session for that claim.
 

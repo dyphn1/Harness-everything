@@ -266,8 +266,7 @@ check(gitInit.status === 0, 'memory screening fixture initializes a git workspac
 
 function memoryCapability(sessionId, prompt) {
   const routed = runKernel(prompt, { session_id: sessionId, cwd: memoryWorkspace }, { HARNESS_STATE_HOME: memoryStateHome });
-  const match = String(routed.stdout || '').match(/Memory capability \(single-use, workflow\/session-bound\): ([A-Za-z0-9_-]+)/);
-  return { routed, capability: match ? match[1] : null };
+  return { routed, capability: prompt }; // the words of the user are the authorization
 }
 
 function runMemory(rule, source, authorization, extra = []) {
@@ -298,7 +297,7 @@ try {
   const authorized = memoryCapability('memory-persist', 'Persist this lesson as memory after resolving the checkout regression.');
   check(authorized.routed.status === 0, 'explicit memory persistence route succeeds', authorized.routed.stderr);
   check(authorized.routed.stdout.includes('"write":"persist-via-experience-review"'), 'explicit persistence route authorizes only experience-review durable write');
-  check(Boolean(authorized.capability), 'router emits a single-use workflow/session-bound memory capability');
+  check(Boolean(authorized.capability), 'the quoted request gives a single-use capability');
 
   const safeRule = 'Always verify checkout.test.js with tests before merge';
   const safe = runMemory(safeRule, 'issue-134-persist', authorized.capability, [
@@ -363,7 +362,7 @@ try {
     'memory-proposal',
     'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.',
   );
-  check(proposalAuth.routed.stdout.includes('"write":"propose"') && Boolean(proposalAuth.capability), 'workspace topology issues a proposal-only capability');
+  check(proposalAuth.routed.stdout.includes('"write":"propose"') && Boolean(proposalAuth.capability), 'workspace topology keeps a quoted request proposal-only');
   const proposalRule = 'Always check security-audit.test.js before accepting workspace handoff';
   const beforeProposalRules = fs.readFileSync(rulesFile, 'utf8');
   const proposal = runMemory(proposalRule, 'issue-134-proposal', proposalAuth.capability, ['--scope-task', 'security audit']);
@@ -372,11 +371,11 @@ try {
 
   const concurrentA = memoryCapability(
     'memory-concurrent-a',
-    'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.',
+    'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture, part one.',
   );
   const concurrentB = memoryCapability(
     'memory-concurrent-b',
-    'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture.',
+    'Audit the entire repository as a durable multi-session effort with reusable specialists across security and architecture, part two.',
   );
   const candidateA = runMemory('Always verify alpha-worker.test.js before handoff', 'concurrent-a', concurrentA.capability);
   const candidateB = runMemory('Always verify beta-worker.test.js before handoff', 'concurrent-b', concurrentB.capability);

@@ -38,6 +38,36 @@ const go = async (fake, options = {}) => {
   return { code, text: lines.join('\n'), clock };
 };
 
+test('a check that a person has to pass can be left out, and the result says so', async () => {
+  const human = check('doc-governance', 'FAILURE', 8);
+  assert.equal((await go(github({ checks: [ok, human] }))).code, 1);
+  const without = await go(github({ checks: [ok, human] }), { except: ['doc-governance'] });
+  assert.equal(without.code, 0);
+  assert.match(without.text, /not looked at: doc-governance/);
+  assert.deepEqual(parse(['7', '--except', 'a', '--except', 'b']).except, ['a', 'b']);
+  assert.equal((await go(github({ checks: [human] }), { except: ['doc-governance'] })).code, 0, 'no other check is left');
+  const other = { ...human, workflowName: 'Other' };
+  const unclear = await go(github({ checks: [human, other] }), { except: ['doc-governance'] });
+  assert.equal(unclear.code, 2);
+  assert.match(unclear.text, /more than one check/);
+  for (const name of ['doc-governance', 'CI / doc-governance']) assert.equal((await go(github({ checks: [ok, human, check('doc-governance', '', 9)] }), { except: [name] })).code, 2, 'two jobs of one workflow');
+  assert.equal((await go(github({ checks: [human, other] }), { except: ['CI / doc-governance'] })).code, 1);
+});
+
+// Pull request 770, 2026-12-27: the U5 label started doc-governance again, and the failure before it stayed in the list.
+test('only the newest run of a check counts, with all its jobs', async () => {
+  const job = (run, conclusion, workflowName = 'CI') => ({ ...check('doc-governance', conclusion, run), workflowName, detailsUrl: `https://github.com/o/r/actions/runs/${run}/job/${run}1` });
+  const code = async (...checks) => (await go(github({ checks: [ok, ...checks] }))).code;
+  assert.equal(await code(job(41, 'FAILURE'), job(42, 'SUCCESS')), 0);
+  assert.equal(await code(job(42, 'SUCCESS'), job(41, 'FAILURE')), 0);
+  assert.equal(await code(job(41, 'SUCCESS'), job(42, 'FAILURE')), 1);
+  assert.equal(await code(job(42, 'FAILURE'), job(42, 'SUCCESS')), 1, 'two jobs of one run can share a name');
+  assert.equal(await code(job(41, 'FAILURE', 'Other'), job(42, 'SUCCESS')), 1, 'the same name in another workflow is another check');
+  const app = conclusion => ({ ...check('build', conclusion, 5), workflowName: '', detailsUrl: 'https://ci.example/5' });
+  assert.equal(await code(app('FAILURE'), app('SUCCESS')), 1, 'two apps can use one name');
+  assert.equal(look({ pr: '7' }, github({ checks: [job(41, 'FAILURE'), job(42, '')] }).run).state, 'waiting');
+});
+
 test('green only when every check passed, also those of other apps', async () => {
   const status = state => ({ __typename: 'StatusContext', context: 'other/ci', state, targetUrl: 'https://ci.example/1' });
   assert.equal((await go(github({ checks: [ok, check('docs', 'SKIPPED', 5), status('SUCCESS')] }))).code, 0);
@@ -105,4 +135,28 @@ test('the published command finds a real process and shows no argument', async t
   assert.ok(!/sample-argument|fixed-command/.test(r.stdout));
   assert.equal(spawnSync(process.execPath, [CLI, 'ps', `${mark}-nobody`], { encoding: 'utf8' }).status, 1);
   assert.equal(spawnSync(process.execPath, [CLI, 'pr-wait'], { encoding: 'utf8' }).status, 2);
+});
+
+test('wait ends with the process or the file, and says when time is up', async () => {
+  const { spawn } = require('node:child_process');
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-wait-'));
+  const file = path.join(dir, 'done.txt');
+  const cli = args => new Promise(resolve => {
+    const child = spawn(process.execPath, [CLI, 'wait', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let text = '';
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { text += chunk; });
+    child.on('close', code => resolve({ code, text }));
+  });
+  try {
+    const job = spawn(process.execPath, ['-e', `setTimeout(() => require('node:fs').writeFileSync(${JSON.stringify(file)}, 'exit 0'), 300)`]);
+    const [byPid, byFile] = await Promise.all([cli(['--pid', String(job.pid)]), cli(['--file', file, '--contains', 'exit 0'])]);
+    assert.equal(byPid.code, 0, byPid.text);
+    assert.equal(byFile.code, 0, byFile.text);
+    const late = await cli(['--file', path.join(dir, 'never'), '--minutes', '0.005']);
+    assert.equal(late.code, 3);
+    assert.match(late.text, /Time is up/);
+    for (const args of [[], ['--pid', 'x'], ['--pid', '1', '--file', 'a']]) assert.equal((await cli(args)).code, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
