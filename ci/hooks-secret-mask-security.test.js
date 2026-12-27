@@ -178,3 +178,25 @@ test('a v2 hook event does not carry the environment', () => {
     for (const event of require(`../v2/hooks/${host}.js`).events(payload)) assert.ok(!('env' in event), host);
   }
 });
+
+test('Codex refuses a patch that writes a placeholder into a file with a real secret', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-mask-patch-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'sub'));
+  fs.writeFileSync(path.join(dir, 'sub', 'conf.txt'), `API_TOKEN=${OPENROUTER}\nDEBUG=true\n`);
+  fs.writeFileSync(path.join(dir, 'plain.md'), 'text\n');
+  const patch = (head, ...lines) => ['*** Begin Patch', head, '@@', ...lines, '*** End Patch'].join('\n');
+  const gate = (command, key = 'command') => spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'scripts', 'codex-action-gate.js')], { encoding: 'utf8', cwd: dir,
+    env: { ...process.env, HARNESS_STATE_HOME: path.join(dir, 'state') },
+    input: JSON.stringify({ session_id: 'mask', hook_event_name: 'PreToolUse', tool_name: 'apply_patch', tool_input: { [key]: command }, cwd: dir }) });
+  const hidden = '+API_TOKEN=[harness-hidden:API_TOKEN]';
+  for (const head of ['*** Update File: sub/conf.txt', '*** Add File: sub/conf.txt']) {
+    const r = gate(patch(head, ' DEBUG=true', hidden));
+    assert.equal(r.status, 2, head);
+    assert.match(r.stderr, /placeholder/);
+    assert.ok(!r.stderr.includes(OPENROUTER));
+  }
+  assert.equal(gate(patch('*** Update File: sub/conf.txt', '-DEBUG=true', '+DEBUG=false')).status, 0, 'another line can be edited');
+  assert.equal(gate(patch('*** Update File: plain.md', ' text', '+Harness shows [harness-hidden:NAME] here')).status, 0, 'a file without a secret');
+  assert.equal(gate(`${patch('*** Update File: plain.md', ' text', '+a [harness-hidden:NAME]').replace('*** End Patch', '')}*** Update File: sub/conf.txt\n@@\n-DEBUG=true\n+DEBUG=false\n*** End Patch`).status, 0, 'each file for itself');
+});
