@@ -311,8 +311,9 @@ async function main() {
     }
 
     const canonicalDir = skills.getCanonicalSkillsDir({ isGlobal, workspaceRoot, userHome });
-    // Without a host there is nothing to copy to: the one copy in the shared folder is the installation.
-    skills.installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode: targetDirs.length ? linkMode : 'auto', workspaceRoot, userHome });
+    // Without a host the copy in the shared folder is the installation, with a record of its own.
+    if (!targetDirs.length) targetDirs.push({ path: canonicalDir, label: '~/.agents/skills/', manifestPath: manifest.getManifestPath(path.join(userHome, '.agents')) });
+    skills.installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, packageVersion, canonicalDir, linkMode, workspaceRoot, userHome });
 
     // Claude Code discovers named agents from .claude/agents/, not from a
     // nested skill directory. Keep the source copies in team-run for plugin

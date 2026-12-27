@@ -66,7 +66,7 @@ class KnnIndex:
         # A gram is one number: the codes of its characters side by side. More than 64 bits stay whole Python numbers.
         packed = self._bits * max(self.ngrams, default=0) <= 64
         row_type = 'H' if len(rows) <= 0xffff else 'I'
-        count_type = 'H' if self.max_chars + 2 <= 0xffff else 'I'
+        count_type = 'H' if (self.max_chars + 2) * len(self.ngrams) <= 0xffff else 'I'
         # Sorting the millions of postings themselves left about 150 MB of dead numbers behind, so only the
         # different grams are sorted, and each posting is then put in its place.
         slots, sizes = {}, array('I')

@@ -73,12 +73,11 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
   }
   let raw = null;
   try { raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { /* reported below */ }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+  if (!Array.isArray(raw?.skills)) {
     failures.push('the record of the installation cannot be read. Write it again: harness install');
     return { checked: true, failures };
   }
   const data = manifest.readManifest(manifestPath);
-  if (!data.skills.length) return { checked: false, failures }; // agents alone are no installation
   if (data.package !== manifest.PACKAGE_NAME) failures.push(`manifest package is ${data.package || '(missing)'}`);
   if (data.version !== packageVersion) failures.push(`STALE version: installed ${data.version || '(missing)'}, source ${packageVersion}`);
   const known = availableSkills();
@@ -106,6 +105,7 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
       }
     }
   }
+  if (!data.skills.length && !failures.some(text => text.startsWith('untracked'))) return { checked: false, failures: [] }; // agents alone are no installation
   return { checked: true, failures };
 }
 

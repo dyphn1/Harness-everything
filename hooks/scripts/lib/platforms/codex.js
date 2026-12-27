@@ -22,7 +22,7 @@ module.exports = {
     if (pattern === '.codex/harness-everything/') {
       return trimmedLine === '.codex/harness-everything' || trimmedLine === '.codex/harness-everything/';
     }
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     if (isGlobal) return false;

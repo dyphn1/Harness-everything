@@ -415,18 +415,51 @@ test('verify-install fails for a broken record and for missing hooks', (t) => {
   assert.match(noHooks.stderr, /no hooks of Harness.*harness install --claude/);
   s.put('.claude/settings.json', settings);
   ok(s.run('verify-install'));
-  for (const text of ['{broken', 'null', '[]']) {
+  for (const text of ['{broken', 'null', '[]', '{}', '{"skills":"oops"}']) {
     s.put('.claude/harness-everything/manifest.json', text);
     const broken = s.run('verify-install');
     assert.equal(broken.status, 1, `${text}: ${broken.stdout}`);
     assert.match(broken.stderr, /cannot be read/, text);
   }
+  const copied = setup(t);
+  ok(copied.run('install', '--claude', '--copy', '-y'));
+  copied.put('.claude/harness-everything/manifest.json', '{"package":"harness-everything","skills":[]}');
+  assert.equal(copied.run('verify-install').status, 1, 'copies that the record does not know');
 });
 
-test('a global copy of one skill is really there', (t) => {
-  const s = setup(t);
-  ok(s.run('add', 'tdd', '--global', '--copy'));
-  assert.ok(fs.existsSync(path.join(s.dir, '.agents/skills/tdd/SKILL.md')));
+test('one skill for the home folder is there, passes the check and can be removed', (t) => {
+  for (const mode of [['--copy'], []]) {
+    const s = setup(t);
+    const skill = path.join(s.dir, '.agents/skills/tdd/SKILL.md');
+    ok(s.run('add', 'tdd', '--global', ...mode));
+    assert.ok(fs.existsSync(skill));
+    ok(s.run('verify-install', '--global'));
+    ok(s.run('uninstall', '--global', '--skills', '-y'));
+    assert.ok(!fs.existsSync(skill));
+  }
+});
+
+test('an update and an uninstall never write or delete through a link', (t) => {
+  for (const kind of ['file', 'folder']) {
+    const s = setup(t);
+    const refs = path.join(s.repo, '.claude/harness-everything/references');
+    const mine = path.join(s.dir, 'mine');
+    const file = path.join(mine, 'security-checklist.md');
+    fs.mkdirSync(mine);
+    fs.writeFileSync(file, 'mine');
+    const link = () => {
+      if (kind === 'file') { fs.rmSync(path.join(refs, 'security-checklist.md'), { force: true }); fs.symlinkSync(file, path.join(refs, 'security-checklist.md')); }
+      else { fs.rmSync(refs, { recursive: true }); fs.symlinkSync(mine, refs, process.platform === 'win32' ? 'junction' : 'dir'); }
+    };
+    ok(s.run('install', '--claude', '-y'));
+    try { link(); } catch (error) { if (error.code === 'EPERM') continue; throw error; } // Windows without the right to link files
+    ok(s.run('install', '--claude', '-y'));
+    assert.equal(fs.readFileSync(file, 'utf8'), 'mine', `${kind}: update`);
+    assert.match(fs.readFileSync(path.join(refs, 'security-checklist.md'), 'utf8'), /Security/, `${kind}: ours is there again`);
+    link();
+    ok(s.run('uninstall', '--local', '--skills', '-y'));
+    assert.equal(fs.readFileSync(file, 'utf8'), 'mine', `${kind}: uninstall`);
+  }
 });
 
 test('git sees none of our skills after an install, for every host', (t) => {

@@ -237,6 +237,11 @@ test('verify names an option it does not know and runs no test', t => {
   assert.equal(wrong.status, 1);
   assert.match(wrong.stderr, /unknown option --bogus/);
   assert.doesNotMatch(wrong.stdout, /TESTS-RAN/);
+  fs.writeFileSync(path.join(repo, 'ran.js'), 'console.log("RAN")');
+  const wrapped = run(['verify', '--bogus', '--', 'node', 'ran.js']);
+  assert.equal(wrapped.status, 1);
+  assert.doesNotMatch(wrapped.stdout, /RAN/);
+  assert.match(run(['verify', '--', 'node', 'ran.js', '--bogus']).stdout, /RAN/, 'control: behind -- it belongs to the command');
   assert.match(run(['verify']).stdout, /TESTS-RAN/, 'control: without it the test runs');
 });
 

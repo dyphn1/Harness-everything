@@ -74,7 +74,7 @@ module.exports = {
     if (pattern === '.claude/harness-everything/') {
       return trimmedLine === '.claude/harness-everything' || trimmedLine === '.claude/harness-everything/';
     }
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     return fs.existsSync(path.join(isGlobal ? userHome : workspaceRoot, '.claude', 'settings.json'));

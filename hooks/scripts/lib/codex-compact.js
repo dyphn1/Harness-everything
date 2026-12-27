@@ -70,8 +70,8 @@ function transcriptVerified(context, payload, turn) {
         const inScope = !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
         if (inScope && isVerificationShell(args[2], { cwd, root })) {
           verified = item.status === 'completed' && item.exit_code === 0;
-        } else if (classifyShell(args[2]) !== 'read-only') {
-          verified = false;
+        } else if (verified && classifyShell(args[2]) !== 'read-only') {
+          verified = null; // it may have changed something, or only read, such as git grep
         }
       } else if (!['AgentMessage', 'UserMessage', 'Reasoning', 'Plan', 'HookPrompt', 'WebSearch', 'ImageView'].includes(item?.type)) {
         verified = false;

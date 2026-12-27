@@ -51,16 +51,17 @@ switch (command) {
     break;
   case 'verify':
     // Bare `verify` is the project gate; these two forms record a witness (DIST-008).
-    if (recordsWitness(args)) runCore(args);
-    else {
-      // An option that is not known must not quietly start the tests.
-      const unknown = args.slice(1).find(arg => arg !== '--');
+    {
+      // An option that is not known must not quietly start anything. What follows -- belongs to the command.
+      const own = args.slice(1, args.includes('--') ? args.indexOf('--') : undefined);
+      const unknown = own.find((arg, i) => arg !== '--item' && own[i - 1] !== '--item');
       if (unknown) {
         console.error(`Verification failed: unknown ${unknown.startsWith('-') ? 'option' : 'argument'} ${unknown}; see harness verify --help`);
         process.exit(1);
       }
-      runVerify();
     }
+    if (recordsWitness(args)) runCore(args);
+    else runVerify();
     break;
   case 'doctor':
   case 'sense':

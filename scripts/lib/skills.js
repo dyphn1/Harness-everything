@@ -502,7 +502,12 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
   for (const target of targetDirs) {
     fs.mkdirSync(target.path, { recursive: true });
     const refSrc = path.join(harnessSourceDir, 'references');
-    if (fs.existsSync(refSrc)) copyDir(refSrc, path.join(path.dirname(target.manifestPath), 'references'));
+    if (fs.existsSync(refSrc)) {
+      // Ours are written new: a link with the name of one of them can lead to a file of the user.
+      const refDest = path.join(path.dirname(target.manifestPath), 'references');
+      manifest.removeReferences(path.dirname(target.manifestPath));
+      copyDir(refSrc, refDest);
+    }
 
     const targetIsCanonical = useCanonical && path.resolve(target.path) === path.resolve(canonicalDir);
     let linked = 0;

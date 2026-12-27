@@ -30,11 +30,11 @@ module.exports = {
     if (pattern === '.hermes/harness-state/' || pattern === '.hermes/harness-everything/') {
       return trimmedLine === '.hermes/' ||
              trimmedLine === '.hermes' ||
-             trimmedLine === pattern.slice(0, -1) ||
+             trimmedLine === pattern.replace(/\/$/, '') ||
              trimmedLine === pattern;
     }
     if ((trimmedLine === '.agents/' || trimmedLine === '.agents') && pattern.startsWith('.agents/skills/')) return true;
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     if (isGlobal) {

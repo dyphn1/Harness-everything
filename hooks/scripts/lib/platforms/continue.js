@@ -28,7 +28,7 @@ module.exports = {
       return trimmedLine === '.continue/harness-everything' ||
              trimmedLine === '.continue/harness-everything/';
     }
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     if (isGlobal) {

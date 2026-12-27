@@ -19,7 +19,7 @@ module.exports = {
     if (pattern === '.github/harness-everything/') {
       return trimmedLine === '.github/harness-everything' || trimmedLine === '.github/harness-everything/';
     }
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     if (isGlobal) return false;

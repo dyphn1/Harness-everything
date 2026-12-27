@@ -42,6 +42,16 @@ function isManifestEmpty(data) {
     (data.agents || []).length === 0;
 }
 
+// Removes the reference files we shipped and nothing else. A link is removed itself, never what it leads to.
+function removeReferences(harnessDir) {
+  const dir = path.join(harnessDir, 'references');
+  const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+  if (!stat) return;
+  if (!stat.isDirectory()) { fs.unlinkSync(dir); return; }
+  for (const file of REFERENCE_FILES) fs.rmSync(path.join(dir, file), { force: true });
+  if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+}
+
 // `references/` is copied by the installer into the same Harness-owned
 // bookkeeping directory as manifest.json. Once the manifest contains no
 // owned artifacts, the manifest and the reference files we shipped can go.
@@ -49,10 +59,8 @@ function removeManifestArtifactsIfEmpty(manifestPath, data) {
   if (!isManifestEmpty(data)) return false;
   if (fs.existsSync(manifestPath)) fs.unlinkSync(manifestPath);
   const harnessDir = path.dirname(manifestPath);
-  const referencesDir = path.join(harnessDir, 'references');
-  for (const file of REFERENCE_FILES) fs.rmSync(path.join(referencesDir, file), { force: true });
+  removeReferences(harnessDir);
   try {
-    if (fs.existsSync(referencesDir) && fs.readdirSync(referencesDir).length === 0) fs.rmdirSync(referencesDir);
     if (fs.existsSync(harnessDir) && fs.readdirSync(harnessDir).length === 0) fs.rmdirSync(harnessDir);
   } catch (e) {
     // Another owned runtime artifact may still live here; leave it intact.
@@ -132,6 +140,7 @@ module.exports = {
   HARNESS_AUTHOR,
   HARNESS_DIR_NAME,
   REFERENCE_FILES,
+  removeReferences,
   getHarnessDir,
   getManifestPath,
   readManifest,

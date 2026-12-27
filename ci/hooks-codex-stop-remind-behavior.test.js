@@ -79,6 +79,18 @@ test('a check in the transcript keeps it silent, also in the next turn; a failed
   asked(f.stop());
 });
 
+test('a command of unknown effect neither starts a reminder after a check nor hides a missing check', t => {
+  const f = fixture(t);
+  f.edit();
+  f.shell('npm test');
+  f.shell('git grep -q x -- a.js');
+  assert.equal(f.stop(), null, 'the check counts');
+  const g = fixture(t);
+  g.edit();
+  g.shell('git grep -q x -- a.js');
+  asked(g.stop());
+});
+
 test('without a readable transcript it does not guess', t => {
   const f = fixture(t);
   f.edit();
