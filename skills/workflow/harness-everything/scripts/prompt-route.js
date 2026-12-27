@@ -233,7 +233,7 @@ function printLabelContract(short = false) {
   console.log('   - It is invisible in rendered Markdown and records local training data; it never gates routing.');
 }
 
-function run(raw) {
+async function run(raw) {
   const promptArg = process.argv.slice(2).join(' ');
   let payload = null;
   if (raw.trim()) {
@@ -250,7 +250,7 @@ function run(raw) {
   // The weight belongs to the stage, so its card title is read together with the request.
   const stage = hostNotification ? null : currentStage(payload);
   const routed = stage && !promptArg ? JSON.stringify({ ...payload, prompt: `${stage.title}\n${prompt}` }) : raw;
-  const result = hostNotification ? null : core.route(promptArg, routed || null);
+  const result = hostNotification ? null : await core.route(promptArg, routed || null);
   let plan = result?.contract?.workflowPlan || null;
   let persisted = null;
   let failure = null;
@@ -364,7 +364,6 @@ function run(raw) {
   printPendingGate(persisted?.workflow, plan.actionGate);
   printLabelContract();
   if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
-  if (result && result.status !== 0) console.error('[Workflow Reminder] router returned status ' + result.status + '; contract observation is degraded, not blocking.');
 }
 
 if (typeof module !== 'undefined') module.exports = { isHostNotificationPrompt, activeExecutionFor };

@@ -670,7 +670,7 @@ async function main(prompt, context) {
   if (readVariable('HARNESS_PREDICTOR_MODE') === 'live') {
     try { predictorResult = await require('./predictor/router').prescoreLive(prompt); } catch (_) { /* lexical route remains available */ }
   }
-  run(prompt, context, { predictorScorer, predictorResult });
+  return run(prompt, context, { predictorScorer, predictorResult });
 }
 
 if (require.main === module) {
@@ -699,4 +699,4 @@ if (process.argv[2]) {
   });
 }
 }
-module.exports = { run, splitProfileLookupClauses, isFableProfileLookup, containsOnlyLookupTerms, detectFableModel };
+module.exports = { main, run, splitProfileLookupClauses, isFableProfileLookup, containsOnlyLookupTerms, detectFableModel };
