@@ -36,20 +36,22 @@ The design is **minimal rails, maximum freedom**: what must be done is explicit 
 | You use | Do this |
 | --- | --- |
 | Claude Code, for all your projects | `/plugin marketplace add dyphn1/Harness-everything`, then `/plugin install harness-everything` |
-| Any host, in one project | `npx harness-everything install` in that project |
-| Codex, for all your projects | `npx harness-everything plugin-sync --host codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both |
+| Claude Code, Codex, Cursor, Copilot, Continue or Hermes, in one project | `npx harness-everything install --codex` in that project, with the name of your host. In a terminal, `install` alone shows a menu; elsewhere it takes the hosts that the project already uses, or Claude Code |
+| Codex, for all your projects | `npx harness-everything plugin-sync --host codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both. After an update that changes the hooks, trust them again |
+| Antigravity | `npx harness-everything plugin-sync --host agy` |
+| OpenCode V2 | See [OpenCode](docs/hosts/opencode.md) |
 
 Use only one way for each host. With two, every hook runs twice. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
 
 ```bash
 # macOS, Linux, Git Bash
-npx harness-everything install
+npx harness-everything install --claude
 npx harness-everything verify-install
 ```
 
 ```powershell
 # Windows PowerShell: use npx.cmd
-npx.cmd harness-everything install
+npx.cmd harness-everything install --claude
 npx.cmd harness-everything verify-install
 ```
 

@@ -332,7 +332,7 @@ cat .claude/settings.json | grep -A 20 "hooks" >> harness-diagnostic.txt 2>/dev/
 
 ### "Routing-keywords.json missing/invalid"
 - **Cause:** Configuration file corrupted
-- **Solution:** Will fail open to Tier 1 - reinstall to restore
+- **Solution:** The request stays `Unclassified`; nothing is blocked. If `HARNESS_ROUTING_CONFIG_PATH` is set, correct or remove it. Otherwise reinstall
 
 ### "Session state not found"
 - **Cause:** First run, state cleared, or the selected platform surface does not create that runtime state

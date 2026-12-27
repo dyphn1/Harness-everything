@@ -525,7 +525,7 @@ function syncClaude(context) {
 
   const verification = verifyPlugin(context, 'Claude', queryClaudePlugin);
   if (!verification.ok) return { host: 'claude', status: 'failed', error: verification.error };
-  return { host: 'claude', status: 'synchronized', action };
+  return { host: 'claude', status: context.dryRun ? 'dry-run' : 'synchronized', action, version: verification.state?.plugin?.version };
 }
 
 function refreshCodexCompatibilityHooks(context, sourcePluginRoot) {
@@ -676,7 +676,7 @@ function syncCodex(context) {
     if (localSource.cleanup) localSource.cleanup();
   }
   if (!compatHooks.ok) return { host: 'codex', status: 'failed', action, error: 'Codex plugin ' + action + ' succeeded but compatibility hooks could not be refreshed: ' + compatHooks.error };
-  return { host: 'codex', status: 'synchronized', action, compatHooks: compatHooks.result };
+  return { host: 'codex', status: context.dryRun ? 'dry-run' : 'synchronized', action, version: verification.state?.plugin?.version, compatHooks: compatHooks.result };
 }
 
 function syncAgy(context) {
@@ -881,10 +881,12 @@ function main(argv = process.argv.slice(2)) {
   if (options.json) console.log(JSON.stringify(summary, null, 2));
   else {
     for (const result of summary.results) {
-      if (result.status === 'synchronized') console.log('[ok] ' + result.host + ': ' + result.action + (result.compatHooks ? '; Codex hooks ' + result.compatHooks.status : ''));
-      else if (result.status === 'dry-run') console.log(`[dry-run] ${result.host}: ${result.action}${result.target ? ' -> ' + result.target : ''}`);
+const what = `${result.host}: ${result.action}${result.version ? ' ' + result.version : ''}${result.target ? ' -> ' + result.target : ''}`;
+      if (result.status === 'synchronized') console.log(`[ok] ${what}${result.compatHooks ? '; Codex hooks ' + result.compatHooks.status : ''}`);
+      else if (result.status === 'dry-run') console.log(`[dry-run] ${what}`);
       else if (result.status === 'skipped') console.log(`[skip] ${result.host}: ${result.reason}`);
       else console.error(`[fail] ${result.host}: ${result.error}`);
+      if (result.host === 'codex' && ['synchronized', 'dry-run'].includes(result.status)) console.log('     Codex runs changed hooks only after you trust them: open /hooks in Codex.');
     }
     const completed = summary.synchronized + summary.planned;
     if (completed === 0 && summary.failed === 0) {

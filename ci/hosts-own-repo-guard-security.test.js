@@ -49,6 +49,11 @@ helper.check(
   selfOut
 );
 
+const plainOut = run(bootstrap, otherRepo);
+helper.check('2m. a project that only has files of these names gets no advice', !plainOut.includes(ADVICE), plainOut);
+// The manifest of the installer shows that Harness was installed here, also when the settings are gone.
+fs.mkdirSync(path.join(otherRepo, '.claude', 'harness-everything'), { recursive: true });
+fs.writeFileSync(path.join(otherRepo, '.claude', 'harness-everything', 'manifest.json'), '{"skills":[]}');
 const otherOut = run(bootstrap, otherRepo);
 helper.check(
   '2m. bootstrap still advises repair for an unrelated project (guard is not blanket suppression)',
