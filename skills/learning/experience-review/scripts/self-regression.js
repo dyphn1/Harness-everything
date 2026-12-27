@@ -8,6 +8,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { compileFunction } = require('vm');
 
 let hasErrors = false;
 const repoRequired = process.argv.includes('--repo-required');
@@ -100,7 +101,14 @@ function walkDir(dir) {
   }
 }
 for (const folder of foldersToScan) walkDir(path.join(projectRoot, folder));
+// Compiled in this process, because a new one for each file is slow. What does not compile as
+// CommonJS, such as an ES module, goes to node --check, which has the last word.
+function compiles(file) {
+  try { compileFunction(fs.readFileSync(file, 'utf8').replace(/^#!.*/, ''), ['exports', 'require', 'module', '__filename', '__dirname']); return true; }
+  catch (_) { return false; }
+}
 for (const file of jsFiles) {
+  if (compiles(file)) continue;
   const check = spawnTestNode(['--check', file]);
   if (check.status !== 0) {
     console.error(`  FAIL syntax: ${path.relative(projectRoot, file)}`);

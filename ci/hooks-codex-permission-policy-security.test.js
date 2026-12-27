@@ -41,7 +41,7 @@ function commandPaths(hooks) {
         for (const field of ['command', 'commandWindows']) {
           const command = hook[field];
           if (typeof command !== 'string') continue;
-          const match = command.match(/(?:\$PLUGIN_ROOT|%PLUGIN_ROOT%)[\\/]([^"']+)/);
+          const match = command.match(/\$\{PLUGIN_ROOT\}[\\/]([^"']+)/);
           if (match) paths.push(match[1].replace(/\\/g, '/'));
         }
       }
@@ -76,6 +76,7 @@ try {
   const permissionCommands = hookConfig.hooks.PermissionRequest.flatMap(group => (group.hooks || []).map(hook => hook.command || ''));
   assert.ok(permissionCommands.some(command => command.includes('codex-permission-audit.js')), 'PermissionRequest must invoke the native approval observer');
 
+  assert.ok(commandPaths(hookConfig.hooks).length > 0, 'the registered commands are read');
   for (const relativePath of new Set(commandPaths(hookConfig.hooks))) {
     assert.ok(fs.existsSync(path.join(pluginRoot, relativePath)), `hook command target must exist in plugin package: ${relativePath}`);
   }

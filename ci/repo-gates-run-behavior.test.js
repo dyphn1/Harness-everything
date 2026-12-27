@@ -73,28 +73,43 @@ assert.deepStrictEqual(
   'selected affected suites become focused verifier rows',
 );
 
-function runVerifier(args) {
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-affected-test-'));
+
+function runVerifier(args, node = []) {
   return childProcess.spawnSync(process.execPath, [
+    ...node,
     path.join(__dirname, '..', 'scripts', 'gates-run.js'),
     ...args,
   ], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
 }
 
-// Public command on the complete candidate: canonical helper and packaged resolver alias.
+// The public command with the real selection. npm test runs the selected suites already, so an empty
+// stand-in with the same name takes their place here; running them again took 50 seconds.
+const standIns = path.join(scratch, 'stand-ins.js');
+fs.writeFileSync(standIns, `
+  const fs = require('fs'), path = require('path');
+  const selector = require(${JSON.stringify(path.join(__dirname, '..', 'scripts', 'suite-select.js'))});
+  const select = selector.selectAffectedSuites;
+  selector.selectAffectedSuites = paths => select(paths).map(suite => {
+    const file = path.join(${JSON.stringify(scratch)}, path.basename(suite));
+    fs.writeFileSync(file, '');
+    return file;
+  });
+`);
 for (const input of [
   'scripts/lib/skill-root.js',
   'plugins/harness-everything/hooks/scripts/lib/binding-resolver.js',
 ]) {
   const expectedRows = affectedSuites.selectAffectedSuites([input]);
-  const result = runVerifier(['--affected', '--', input]);
-  assert.strictEqual(result.status, 0, `complete candidate passes affected command for ${input}: ${result.stderr}`);
+  assert.ok(expectedRows.length > 0 && expectedRows.every(suite => fs.existsSync(path.join(__dirname, '..', suite))), `${input}: the selected suites exist`);
+  const result = runVerifier(['--affected', '--', input], ['-r', standIns]);
+  assert.strictEqual(result.status, 0, `affected command for ${input}: ${result.stderr}`);
   for (const suite of expectedRows) {
-    assert.ok(result.stdout.includes(`| ${suite} | PASS |`), `public verifier reports ${suite} for ${input}`);
+    assert.ok(result.stdout.includes(`| ${path.join(scratch, path.basename(suite))} | PASS |`), `public verifier reports ${suite} for ${input}`);
   }
 }
 
 // Test-owned consumer seam: a selected failing suite produces a named FAIL and nonzero result.
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-affected-test-'));
 try {
   const failingSuite = path.join(scratch, 'consumer-fails.js');
   fs.writeFileSync(failingSuite, "process.stderr.write('controlled consumer failure\\n'); process.exit(7);\n");

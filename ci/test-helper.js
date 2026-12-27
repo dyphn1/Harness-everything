@@ -66,8 +66,8 @@ function tempFile(name) {
 }
 
 function tempDir(name) {
-  const p = path.join(root, name);
-  tempDirs.push(p);
+  const p = path.join(fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-test-'))), name);
+  tempDirs.push(path.dirname(p));
   return p;
 }
 
