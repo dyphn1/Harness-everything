@@ -392,9 +392,11 @@ function pushedSecretsFiles(text, cwd) {
   let moved = false;
   let sendsNew = false;
   let unclear = false;
+  const renamed = [];
   walkCommands(text, cwd, (verb, rest, folders) => {
     const call = verb === 'git' ? gitCall(rest) : { inside: '.', command: '', args: [] };
     if (call.command === 'commit') commits = true;
+    if (call.command === 'mv' && secret.test(call.args.at(-1) || '')) renamed.push(call.args.at(-1));
     const own = [verb, ...rest].join(' ');
     const other = /^(?:npx\s+(?:-\S+\s+)*)?(?:harness|harness-everything(?:@\S+)?)\s+push\b|^node\s+\S*(?:cli|branch-push)\.js(?:\s+push\b|$)|^gh\s+repo\s+create\b.*\s--push\b/.test(own);
     // After any other step, such as a switch or a merge, nobody can tell from the text what a push sends.
@@ -445,7 +447,7 @@ function pushedSecretsFiles(text, cwd) {
       for (const file of files) if (secret.test(file)) found.add(file);
     }
   });
-  if (sendsNew) for (const file of newSecretsFiles(text, cwd)) found.add(file);
+  if (sendsNew) for (const file of [...renamed, ...newSecretsFiles(text, cwd)]) found.add(file);
   return Object.assign([...found].sort(), { unclear });
 }
 
@@ -558,7 +560,7 @@ function classify(payload, rules, sessionDir) {
   const sent = SHELLS.includes(tool) ? pushedSecretsFiles(text, (payload && payload.cwd) || process.cwd()) : [];
   if (sent.length) return { id: 'secrets-file-push', reason: sent.unclear
     ? 'This repository has a file that usually holds secrets and that the remote does not have. A step before the push can change what is sent, so run the push as a command of its own: then it is only stopped when it sends such a file.'
-    : 'This push would send a file that usually holds secrets, for the first time. What was pushed cannot be taken back.', scope: 'always', tellUser: true, file: sent.slice(0, 3).join(', ') + (sent.length > 3 ? ` and ${sent.length - 3} more` : ''), subject: hashExact(sent.join('\0')) };
+    : 'This push would send a file that usually holds secrets, for the first time. What was pushed cannot be taken back.', scope: 'always', tellUser: true, file: sent.join(', '), subject: hashExact(sent.join('\0')) };
   for (const rule of rules) {
     if (!rule.tools.includes(tool)) continue;
     if (!new RegExp(rule.pattern, rule.flags || '').test(text)) continue;

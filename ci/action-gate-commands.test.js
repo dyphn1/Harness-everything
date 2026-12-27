@@ -222,6 +222,8 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   assert.strictEqual(at('git push'), null, 'on its own the clean branch passes');
   git('switch', '-q', 'work'); git('branch', '-qD', 'kept');
   assert.strictEqual(at('git switch main && git merge work && git push'), null, 'no secrets file anywhere');
+  for (const command of ['git mv a.js .env && git commit -m x && git push', 'git mv a.js conf/.env.prod && git commit -m x && git push -u origin HEAD']) assert.strictEqual(at(command), 'secrets-file-push', command);
+  assert.strictEqual(at('git mv a.js c.js && git commit -m x && git push'), null, 'an ordinary new name');
   // The yes covers every file that the question named, and no other.
   const chain = id => gate.evaluatePreToolUse({ ...payload('git add . && git commit -m x && git push'), tool_use_id: id, cwd: repo }, { host: 'claude', sessionDir });
   for (const file of ['.env.one', '.env.two']) fs.writeFileSync(path.join(repo, file), 'x');
