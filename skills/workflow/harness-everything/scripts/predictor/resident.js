@@ -27,8 +27,19 @@ const exact = (value, keys) => value && typeof value === 'object' && !Array.isAr
   && Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k));
 const defaultCommand = manifest => [manifest.python, [adapterPath(manifest), '--serve']];
 
+// The program is part of the name: after an update a new server starts, and the old one ends when it is idle.
+// Without this a server that is always in use would keep the old code for days.
+let programHash = null;
+function program(dir = __dirname) {
+  if (dir === __dirname && programHash) return programHash;
+  const hash = createHash('sha256');
+  for (const name of fs.readdirSync(dir).filter(file => file.endsWith('.py')).sort()) hash.update(`${name}\0`).update(fs.readFileSync(path.join(dir, name)));
+  const digest = hash.digest('hex');
+  if (dir === __dirname) programHash = digest;
+  return digest;
+}
 function stateFiles(manifest, manifestPath) {
-  const digest = createHash('sha256').update(JSON.stringify(manifest)).digest('hex').slice(0, 16);
+  const digest = createHash('sha256').update(`${JSON.stringify(manifest)}\0${program()}`).digest('hex').slice(0, 16);
   const base = path.join(path.dirname(manifestPath), `system-one-resident-${digest}`);
   return { state: `${base}.json`, lock: `${base}.starting` };
 }
@@ -125,8 +136,8 @@ function start(manifest, files, deps) {
   }
   return unavailable('provider-starting');
 }
-function activeStateFiles(active) {
-  const base = path.join(path.dirname(active.pointerPath), `system-one-active-resident-${active.fingerprint.slice(0, 16)}`);
+function activeStateFiles(active, code = program()) {
+  const base = path.join(path.dirname(active.pointerPath), `system-one-active-resident-${createHash('sha256').update(`${active.fingerprint}\0${code}`).digest('hex').slice(0, 16)}`);
   return { state: `${base}.json`, lock: `${base}.starting` };
 }
 function defaultActiveCommand(active) {
@@ -249,5 +260,5 @@ if (require.main === module) {
   if (op === 'stop') stop(manifest, manifestPath);
   process.stdout.write(`${JSON.stringify(status(manifest, manifestPath))}\n`);
 }
-module.exports = { stateFiles, readState, callSync, callAsync, score, scoreAsync, scoreActiveStage,
+module.exports = { program, stateFiles, readState, callSync, callAsync, score, scoreAsync, scoreActiveStage,
   activeStateFiles, defaultActiveCommand, ensureReady, status, stop, defaultCommand, LOCK_TTL_MS, CALL_TIMEOUT_MS };

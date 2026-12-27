@@ -372,7 +372,7 @@ function normalizeTerms(value) {
 // Rules that may be about the same subject: they share a word, or two pairs of Chinese characters. The program
 // cannot see that two rules contradict; it shows them to the one who can.
 function relatedRules(ruleText, records) {
-  const terms = text => new Map([...normalizeTerms(text).map(term => term.replace(/[._-]+$/, '')).filter(term => !/\p{Script=Han}|^(?:in|on|to|of|is|it|or|an|as|at|by|be|we|do|no|not|if|because)$/u.test(term)).map(term => [term, 2]),
+  const terms = text => new Map([...normalizeTerms(text.replace(/[._-]+(?=[\s"')\]]|$)/g, '')).filter(term => !/\p{Script=Han}|^(?:in|on|to|of|is|it|or|an|as|at|by|be|we|do|no|not|if|because)$/u.test(term)).map(term => [term, 2]),
     ...(text.match(/\p{Script=Han}{2,}/gu) || []).flatMap(run => [...run].slice(1).map((char, i) => [[...run][i] + char, 1]))]);
   const mine = terms(ruleText);
   const live = record => record.status === 'active' && !(record.validUntil && Date.parse(record.validUntil) <= Date.now());

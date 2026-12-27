@@ -120,6 +120,11 @@ function runInstaller(installArgs) {
 }
 
 function runSelfRegression() {
+  // The tests need the repository and its development packages; from npm they would fail after minutes.
+  if (!fs.existsSync(path.resolve(__dirname, '..', '.git'))) {
+    console.error('This runs the tests of Harness itself and needs a clone of its repository, with "npm ci".\nTo check this installation: harness verify-install. To check hooks and lessons: harness doctor.');
+    process.exit(2);
+  }
   const regressionPath = path.resolve(__dirname, '..', 'skills', 'learning', 'experience-review', 'scripts', 'self-regression.js');
   if (fs.existsSync(regressionPath)) {
     const result = spawnSync('node', [regressionPath], { stdio: 'inherit' });
