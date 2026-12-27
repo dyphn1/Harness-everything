@@ -118,6 +118,10 @@ test('one broken card is named and hides nothing, and a missing id runs no gate'
     assert.match(r.stdout, /good/);
     assert.match(r.stderr, /cannot be read and is left out.*bad\.json/);
   }
+  // The broken card is the chosen one: the start text still names it, and the healthy one.
+  const start = spawnSync(process.execPath, [path.join(ROOT, 'hooks/scripts/experience-deliver.js')], { cwd: p.repo, env: { ...p.env, HARNESS_ITEM: 'bad' }, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: 'broken', cwd: p.repo }) });
+  assert.match(start.stdout, /card bad cannot be read/, start.stderr);
+  assert.match(start.stdout, /good \(/);
   const whole = { id: 'bad', title: 'Bad', owner: 'Bob', write_set: ['x/'], accept: 'node --test' };
   for (const wrong of [{ depends_on: {} }, { title: null }, { write_set: 'x/' }, { notes: 'x' }, { slots: [null] }, { slots: [{ name: 'a', level: 'L1' }] }, { skill: { id: 'tdd' } }, { skill: { id: 'tdd', first: '' } }, { slots: [{ name: 'a', value: 'b' }] }, { id: 'good' }]) {
     fs.writeFileSync(path.join(p.dir, 'board', 'items', 'bad.json'), JSON.stringify({ ...whole, ...wrong }));

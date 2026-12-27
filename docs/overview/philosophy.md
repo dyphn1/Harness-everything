@@ -20,6 +20,15 @@ This principle can be summarized as:
 
 The principle serves the goal above and does not make the model less capable. It keeps the picture complete when the model feels sure: confidence must not silently delete engineering obligations such as verification, bounded re-planning, stage checks, documentation checks, or safety gates when those obligations are applicable.
 
+## One-Way and Two-Way Doors
+
+| Door | Examples | What Harness does |
+|---|---|---|
+| **One-way:** cannot be taken back | delete without a copy, send a secret, publish, change who has access | stops and asks; a yes holds for that action in that session |
+| **Two-way:** can be taken back | a memory rule, a draft, a local commit, a label | lets it happen, shows what matters, and repairs later |
+
+A stop in front of a two-way door costs time and protects nothing. Principles and memory rules are two-way doors: they are not bound to a session. They are reviewed once a month, and two of them must not contradict each other.
+
 ## Contract Strength: MUST / SHOULD / MAY
 
 Harness uses three semantic strengths. Recommendation-style language is the last choice, not the default for important behavior.

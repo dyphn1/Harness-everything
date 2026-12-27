@@ -16,7 +16,7 @@ function parse(args) {
     if (/^\d+$/.test(args[i]) && !out.pr) out.pr = args[i];
     else if (args[i] === '--repo' && /^[\w.-]+\/[\w.-]+$/.test(args[i + 1] || '')) out.repo = args[++i];
     else if (args[i] === '--except' && args[i + 1]) (out.except ??= []).push(args[++i]);
-    else if (['--minutes', '--interval'].includes(args[i]) && Number(args[i + 1]) > 0) out[args[i].slice(2)] = Number(args[++i]);
+    else if (['--minutes', '--interval'].includes(args[i]) && Number(args[i + 1]) > 0 && Number.isFinite(Number(args[i + 1]))) out[args[i].slice(2)] = Number(args[++i]);
     else return null;
   }
   return out.pr ? out : null;

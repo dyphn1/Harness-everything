@@ -50,6 +50,14 @@ Add up the rows for the month. Keep the two columns apart: `passed a command` co
 
 Then answer three questions in a sentence each: what changed, what else changed in that month (a new model, other projects, holidays), and what will be tried next.
 
+## Review the rules in the same sitting
+
+Read the active rules once a month: `memories/repo/memory-index.json` of the project, the lessons from `harness exp list`, and your own memory files.
+
+1. **Conflict:** do two rules ask for opposite things? Ask the owner which one holds, and retire the other.
+2. **Out of date:** does a rule name a file, command or version that is gone? Correct or retire it.
+3. **Too strict:** does a rule stop something that can be taken back? See [one-way and two-way doors](../overview/philosophy.md#one-way-and-two-way-doors).
+
 ## What the numbers cannot show
 
 - **Why something changed.** New models, different tasks and Harness itself change at the same time. A claim about a cause needs [paired runs](../../BENCHMARK_SOP.md).

@@ -527,8 +527,8 @@ function waitsForItself(exact, text) {
     const code = script.replace(QUOTED, quoted => quoted[0] + 'x'.repeat(quoted.length - 2) + quoted[0]);
     return ENDLESS.some(form => [...code.matchAll(form)].some(match => {
       const pattern = script.slice(...match.indices[2]).replace(/^(["'])([\s\S]*)\1$/, '$2');
-      // -x wants the whole command line to match, which a longer command never does.
-      if (/x/.test(match[1]) || !onlyWaits(match[3], script.slice(...match.indices[3]))) return false;
+      // Other options, such as -x, -v, -u or -P, change what is found, so nothing is certain.
+      if (/[^\s\-flaiqn]/.test(match[1]) || !onlyWaits(match[3], script.slice(...match.indices[3]))) return false;
       if (script[match.indices[2][0]] === '"' && /`|\$[\w{(]/.test(pattern)) return false; // unknown here
       try { return new RegExp(pattern).test(exact); } catch { return false; }
     }));

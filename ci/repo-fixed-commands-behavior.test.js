@@ -113,6 +113,7 @@ test('a conflict, a closed pull request, no checks and gh errors each end the wa
 });
 
 test('arguments', () => {
+  assert.equal(parse(['7', '--minutes', 'Infinity']), null);
   assert.deepEqual(parse(['7', '--repo', 'o/r', '--minutes', '5']), { pr: '7', repo: 'o/r', minutes: 5, interval: 60 });
   for (const wrong of [[], ['--repo', 'o/r'], ['7', '--repo', 'o'], ['7', '--other']]) assert.equal(parse(wrong), null);
 });

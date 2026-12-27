@@ -882,7 +882,7 @@ function main(argv = process.argv.slice(2)) {
   if (options.json) console.log(JSON.stringify(summary, null, 2));
   else {
     for (const result of summary.results) {
-const what = `${result.host}: ${result.action}${result.version ? ' ' + result.version : ''}${result.target ? ' -> ' + result.target : ''}`;
+      const what = `${result.host}: ${result.action}${result.version ? ' ' + result.version : ''}${result.target ? ' -> ' + result.target : ''}`;
       if (result.status === 'synchronized') console.log(`[ok] ${what}${result.compatHooks ? '; Codex hooks ' + result.compatHooks.status : ''}`);
       else if (result.status === 'dry-run') console.log(`[dry-run] ${what}`);
       else if (result.status === 'skipped') console.log(`[skip] ${result.host}: ${result.reason}`);
