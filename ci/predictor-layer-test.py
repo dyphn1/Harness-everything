@@ -76,10 +76,11 @@ class LayerTest(unittest.TestCase):
             return ' '.join(random.choice(words) for _ in range(random.randint(0, 25)))
         # More characters than 64 bits can pack for five of them: the index keeps whole numbers instead.
         wide = ''.join(chr(0x4e00 + i) for i in range(9000))
-        for extra, max_chars in (([], 2000), ([], 20), ([{'text': wide, 'target': [0, 1]}], 9500)):
+        many = {'text': 'a' * 70000, 'target': [0, 1]}  # one gram more often than 16 bits can count
+        for extra, max_chars in (([], 2000), ([], 20), ([{'text': wide, 'target': [0, 1]}], 9500), ([many], 80000)):
             rows = [{'text': text(), 'target': random.choice([[1, 0], [0, 1], [0.5, 0.5]])} for _ in range(60)] + extra
             index = layer.KnnIndex(rows, 'tier', max_chars=max_chars)
-            for query in [text() for _ in range(40)] + ['', 'a', 'never seen Ж', wide[100:200], rows[0]['text']]:
+            for query in [text() for _ in range(40)] + ['', 'a', 'never seen Ж', wide[100:200], rows[0]['text'], 'aaaa b']:
                 self.assertEqual(index.dist(query, 2), self.reference(rows, 'tier', query, 2, max_chars=max_chars))
         self.assertEqual(layer.KnnIndex([], 'tier').dist('anything', 2), [0.5, 0.5])
 
@@ -90,11 +91,12 @@ class LayerTest(unittest.TestCase):
         tracemalloc.start()
         try:
             index = layer.KnnIndex(rows, 'tier')
-            size = tracemalloc.get_traced_memory()[0]
+            size, peak = tracemalloc.get_traced_memory()
         finally:
             tracemalloc.stop()
         self.assertIsNotNone(index)
-        self.assertLess(size / postings, 25, 'bytes for each gram of a row')
+        self.assertLess(size / postings, 8, 'bytes for each gram of a row')
+        self.assertLess(peak / postings, 50, 'bytes for each gram of a row while it is built')
 
     def test_apply_matches_temperature_bias_and_neighbor_blend(self):
         data = self.valid(alpha=0.6, k=1, ngrams=[3], maxChars=2000,
@@ -126,6 +128,7 @@ class LayerTest(unittest.TestCase):
             payload = json.dumps(self.valid(alpha=0.5, index=index)).encode()
             file.write_bytes(payload)
             loaded = layer.load_layer(file, hashlib.sha256(payload).hexdigest(), 'tier', ['a', 'b'])
+        self.assertIsNone(loaded['index'], 'the training texts are not kept')
         built = loaded['_knn']
         reference = layer.apply_layer(dict(self.valid(alpha=0.5, index=index)), [0.2, -0.1], 'fix the login')
         self.assertEqual(layer.apply_layer(loaded, [0.2, -0.1], 'fix the login'), reference)

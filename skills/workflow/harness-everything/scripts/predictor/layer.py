@@ -60,29 +60,45 @@ class KnnIndex:
     def __init__(self, rows, stage, k=15, ngrams=(3, 4, 5), max_chars=2000):
         self.stage, self.k = stage, k
         self.ngrams, self.max_chars = tuple(ngrams), max_chars
-        self.rows = rows
-        counted = (_gram_counts(row['text'], self.ngrams, self.max_chars) for row in rows)
+        # Scoring needs only the labels; the texts are free to go once they are counted.
+        self.targets = [row['target'] for row in rows]
         self._codes, self._bits = self._alphabet(rows)
         # A gram is one number: the codes of its characters side by side. More than 64 bits stay whole Python numbers.
         packed = self._bits * max(self.ngrams, default=0) <= 64
-        new_keys = (lambda: array('Q')) if packed else list
-        keys, row_ids, counts, self._norms = new_keys(), array('I'), array('I'), array('d')
-        for row_id, vector in enumerate(counted):
+        row_type = 'H' if len(rows) <= 0xffff else 'I'
+        count_type = 'H' if self.max_chars + 2 <= 0xffff else 'I'
+        # Sorting the millions of postings themselves left about 150 MB of dead numbers behind, so only the
+        # different grams are sorted, and each posting is then put in its place.
+        slots, sizes = {}, array('I')
+        posting_slots, row_ids, counts, self._norms = array('I'), array(row_type), array(count_type), array('d')
+        for row_id, row in enumerate(rows):
+            vector = _gram_counts(row['text'], self.ngrams, self.max_chars)
             self._norms.append(_norm(vector))
             for gram, count in vector.items():
-                keys.append(self._key(gram))
+                slot = slots.setdefault(self._key(gram), len(slots))
+                if slot == len(sizes):
+                    sizes.append(0)
+                sizes[slot] += 1
+                posting_slots.append(slot)
                 row_ids.append(row_id)
                 counts.append(count)
-        # A stable sort keeps the rows of a gram in their order, which decides ties.
-        order = array('I', sorted(range(len(keys)), key=keys.__getitem__))
-        self._row_ids = array('I', (row_ids[i] for i in order))
-        self._counts = array('I', (counts[i] for i in order))
-        self._keys, self._starts = new_keys(), array('I')
-        for position, i in enumerate(order):
-            if not self._keys or self._keys[-1] != keys[i]:
-                self._keys.append(keys[i])
-                self._starts.append(position)
-        self._starts.append(len(order))
+        self._keys, self._starts = array('Q') if packed else [], array('I')
+        places, position = array('I', bytes(4 * len(sizes))), 0
+        for key in sorted(slots):
+            self._keys.append(key)
+            self._starts.append(position)
+            places[slots[key]] = position
+            position += sizes[slots[key]]
+        self._starts.append(position)
+        del slots
+        # Postings go in by row, so the rows of a gram keep their order, which decides ties.
+        self._row_ids = array(row_type, bytes(row_ids.itemsize * position))
+        self._counts = array(count_type, bytes(counts.itemsize * position))
+        for slot, row_id, count in zip(posting_slots, row_ids, counts):
+            place = places[slot]
+            places[slot] = place + 1
+            self._row_ids[place] = row_id
+            self._counts[place] = count
 
     def _alphabet(self, rows):
         characters = {' '}
@@ -122,7 +138,7 @@ class KnnIndex:
             _format_error()
         result = [0.0] * width
         for row_id, similarity in self._similarities(text).most_common(self.k):
-            target = self.rows[row_id]['target']
+            target = self.targets[row_id]
             vector = [1 - target[0], target[0]] if self.stage == 'validity' else target
             total = sum(vector) or 1.0
             for i in range(width):
@@ -219,9 +235,11 @@ def load_layer(path, expected_sha256, stage, options):
         layer = json.loads(raw.decode('utf-8'))
     except (UnicodeDecodeError, json.JSONDecodeError):
         _format_error()
+    del raw
     layer = _validate_layer(layer, stage, options)
     if layer['alpha'] > 0:  # index at load time (resident startup), never inside a request deadline
         layer['_knn'] = KnnIndex(layer['index'], stage, layer['k'], layer['ngrams'], layer['maxChars'])
+        layer['index'] = None  # its texts are about as large as the index itself
     return layer
 
 
