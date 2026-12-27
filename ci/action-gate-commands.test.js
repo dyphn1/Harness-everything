@@ -212,13 +212,16 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   for (const command of ['git add . && git commit -m x && git push origin --tags', 'git push && git add . && git commit -m x', 'git add . && git commit -m x && git push origin main']) assert.strictEqual(at(command), null, `the new commit is not sent: ${command}`);
   for (const command of ['git add . && git commit -m x && git tag v2 && git push --tags', 'git add . && git commit -m x && git push origin work', 'git switch -c new && git add . && git commit -m x && git push -u origin new', 'git switch main && git add . && git commit -m x && git push origin main', 'git checkout main && git add . && git commit -m x && git push origin main', 'git add . && git commit -m x && git tag -f v9 && git push origin main']) assert.strictEqual(at(command), 'secrets-file-push', `it is sent: ${command}`);
   fs.rmSync(path.join(repo, '.env.later'));
-  // A step before the push changes the branch.
-  git('switch', '-qc', 'kept', 'secret'); commit('kept.pem');
-  for (const command of ['git switch main && git push origin HEAD', 'git checkout main && git push', 'git switch -c fresh main && git push -u origin fresh', 'git switch -c fresh main && git push -u origin HEAD']) assert.strictEqual(at(command), null, `the clean branch is sent: ${command}`);
-  for (const command of ['git checkout a.js && git push', 'git switch -c copy && git push -u origin copy', 'git switch main; git push origin HEAD', 'git push && git switch main']) assert.strictEqual(at(command), 'secrets-file-push', `the secret is sent: ${command}`);
-  git('switch', '-q', 'main');
-  for (const command of ['git switch kept && git push', 'git checkout kept && git push origin HEAD']) assert.strictEqual(at(command), 'secrets-file-push', `changes to the branch with the secret: ${command}`);
+  // After a step that can change what is sent, any secrets file that is not on the remote counts, and the way out is named.
+  git('switch', '-qc', 'kept', 'main'); commit('kept.pem'); git('switch', '-q', 'main');
+  for (const step of ['git switch kept', 'git checkout -', 'git merge kept', 'git merge --ff-only kept', 'git rebase kept', 'git cherry-pick kept', 'git reset --soft kept', 'git pull . kept', 'git branch -f main kept']) {
+    assert.strictEqual(at(`${step} && git push`), 'secrets-file-push', step);
+    assert.strictEqual(at(`git push origin main && ${step}`), null, `after the push: ${step}`);
+  }
+  assert.match(gate.evaluatePreToolUse({ ...payload('git merge kept && git push'), cwd: repo }, { host: 'codex', sessionDir }).stderr, /run the push as a command of its own/);
+  assert.strictEqual(at('git push'), null, 'on its own the clean branch passes');
   git('switch', '-q', 'work'); git('branch', '-qD', 'kept');
+  assert.strictEqual(at('git switch main && git merge work && git push'), null, 'no secrets file anywhere');
   // The yes covers every file that the question named, and no other.
   const chain = id => gate.evaluatePreToolUse({ ...payload('git add . && git commit -m x && git push'), tool_use_id: id, cwd: repo }, { host: 'claude', sessionDir });
   for (const file of ['.env.one', '.env.two']) fs.writeFileSync(path.join(repo, file), 'x');
