@@ -40,6 +40,7 @@ function loadCard(boardDir, id) {
   try {
     const card = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!usable(card)) throw new Error(validateCard(card).join('; ') || 'a field has the wrong type');
+    if (card.id !== id) throw new Error(`the file holds the id ${card.id}`);
     return card;
   } catch (error) { throw new Error(`card ${id} cannot be read, repair or delete it: ${file} (${error.message})`); }
 }
@@ -136,7 +137,7 @@ function usable(card) {
   const strings = (list) => Array.isArray(list) && list.every((one) => typeof one === 'string');
   return Boolean(card) && typeof card === 'object' && [card.id, card.title, card.owner, card.accept ?? card.check].every((text) => typeof text === 'string')
     && strings(card.write_set) && ['depends_on', 'notes', 'words'].every((key) => card[key] == null || strings(card[key]))
-    && (card.slots == null || (Array.isArray(card.slots) && card.slots.every((slot) => slot && typeof slot === 'object'))) && (card.skill == null || typeof card.skill.id === 'string');
+    && (card.slots == null || (Array.isArray(card.slots) && card.slots.every((slot) => slot && [slot.name, slot.value].every((text) => typeof text === 'string')))) && (card.skill == null || [card.skill.id, card.skill.first].every((text) => typeof text === 'string'));
 }
 
 // One broken file must not hide the other cards: it is named, and the rest goes on.
@@ -147,6 +148,7 @@ function readCards(boardDir) {
     try {
       const card = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
       if (!usable(card)) throw new Error(validateCard(card).join('; ') || 'a field has the wrong type');
+      if (`${card.id}.json` !== name) throw new Error(`the file holds the id ${card.id}`);
       cards.push(card);
     } catch (error) { broken.push({ file: path.join(dir, name), message: error.message }); }
   }

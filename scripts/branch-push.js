@@ -28,7 +28,7 @@ function push() {
   const manifest = path.join(root, 'package.json');
   if (fs.existsSync(manifest)) scripts = JSON.parse(fs.readFileSync(manifest, 'utf8')).scripts || {};
   if (scripts['push:gate']) {
-    const unknown = git('ls-files', '--others', '--exclude-standard', '--directory', root).split('\n').filter(Boolean);
+    const unknown = git('ls-files', '--others', '--exclude-standard', '--directory', '--no-empty-directory', root).split('\n').filter(Boolean);
     if (unknown.length) throw new Error(`the gate could pass because of files that are not in the commit: ${unknown.slice(0, 5).join(', ')}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ''}\nCommit them, or name them in .gitignore or .git/info/exclude. Nothing was pushed`);
     const manager = fs.existsSync(path.join(root, 'pnpm-lock.yaml')) ? 'pnpm' : fs.existsSync(path.join(root, 'yarn.lock')) ? 'yarn' : 'npm';
     if (spawnSync(`${manager} run push:gate`, { cwd: root, shell: true, stdio: ['ignore', 'inherit', 'inherit'] }).status !== 0) throw new Error('the gate failed; nothing was pushed');

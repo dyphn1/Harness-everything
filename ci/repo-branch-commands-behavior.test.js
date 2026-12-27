@@ -92,6 +92,10 @@ test('push: a gate must not pass with the help of a file that is not pushed', t 
   assert.notEqual(spawnSync('git', ['rev-parse', '--verify', 'topic'], { cwd: remote }).status, 0, 'nothing was pushed');
   fs.appendFileSync(path.join(repo, '.git', 'info', 'exclude'), '\nneed.js\n');
   assert.equal(cli(['push']).status, 0, 'an ignored file is the choice of the user');
+  fs.mkdirSync(path.join(repo, 'build'));
+  fs.writeFileSync(path.join(repo, 'build', '.cache'), '');
+  fs.appendFileSync(path.join(repo, '.git', 'info', 'exclude'), 'build/.cache\n');
+  assert.equal(cli(['push']).status, 0, 'a folder with ignored files only');
 });
 
 test('push: a failed gate or a rejected push is a failure', t => {

@@ -61,7 +61,7 @@ const STOPS = {
 
 const PASSES = [
   // Waits that end in any case, that cannot find themselves, or that are not simple enough to be certain.
-  'while pgrep -f job; do sleep 1; for f in *.log; do tail -1 "$f"; done; break; done', 'while pgrep -f job; do sleep 1; for f in *.log; do tail -1 "$f"; break; done; done', 'while pgrep -f job; do sleep 1; (echo waiting; exit 0); done', 'set -e; while pgrep -f job; do sleep 1; false; done', "bash -ec 'while pgrep -f job; do sleep 1; ./check; done'",
+  'while pgrep -f job; do sleep 1; for f in *.log; do tail -1 "$f"; done; break; done', 'while pgrep -f job; do sleep 1; for f in *.log; do tail -1 "$f"; break; done; done', 'while pgrep -f job; do sleep 1; (echo waiting; exit 0); done', 'set -e; while pgrep -f job; do sleep 1; false; done', 'while pgrep -f job; do sleep 1; command break; done', 'while pgrep -f job; do sleep 1; exec true; done', 'while pgrep -f job; do sleep 1; ./check.sh; done', "bash -ec 'while pgrep -f job; do sleep 1; ./check; done'",
   'while pgrep -f job; do sleep 1; [ -f /tmp/job.done ] && break; done', 'while pgrep -f job; do sleep 1; if [ -f job.done ]; then exit 0; fi; done', 'while pgrep -f job\ndo\n  break\ndone',
   'while pgrep -f job; do echo "not done yet"; break; done', "timeout -k 5 60 bash -lc 'while pgrep -f job; do sleep 1; done'",
   "for i in $(seq 60); do pgrep -f 'docuvia.* analyze' >/dev/null || break; sleep 2; done", 'while pgrep -f job && [ ! -f done.txt ]; do sleep 1; done', 'while kill -0 $P 2>/dev/null || pgrep -f job; do sleep 1; done',
@@ -350,4 +350,12 @@ test('a wait loop that finds itself is refused on every host, with the way out',
   const codex = gate.evaluatePreToolUse(payload(command), { host: 'codex', sessionDir });
   assert.strictEqual(codex.exitCode, 2);
   assert.match(codex.stderr, /harness wait --file/);
+});
+
+test('a wait that is allowed but could hang gets a word, on Claude Code and Codex', () => {
+  const hint = (command, host) => gate.evaluatePreToolUse(payload(command), { host, sessionDir }).stdout?.hookSpecificOutput?.additionalContext || '';
+  for (const host of ['claude', 'codex']) {
+    for (const command of ['set -e; while pgrep -f job; do sleep 1; false; done', 'for i in $(seq 9); do pgrep -f job || break; sleep 1; done', 'while pgrep -f job; do sleep 1; if test -f a; then break; fi; done']) assert.match(hint(command, host), /harness wait --pid/, command);
+    for (const command of ["while pgrep -f '[j]ob'; do sleep 1; done", 'while pgrep -x job; do sleep 1; done', 'pgrep -f job', "echo 'while pgrep -f job; do sleep 1; done'", 'for f in a b; do echo $f; done']) assert.equal(hint(command, host), '', command);
+  }
 });

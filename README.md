@@ -78,7 +78,7 @@ To type `harness` instead of `npx harness-everything`, run `npm install -g harne
 | `board` | Work cards with a boundary and a check for each part of a task |
 | `verify -- <command>` | Run a check and record its result |
 | `worktree`, `dispatch`, `report` | Give a part of the work to another agent and collect its report |
-| `push`, `pr-wait`, `wait`, `ps` | Push the branch, wait for the checks or a job, find a process. `push` first runs the package script `push:gate`; **without that script nothing is checked** |
+| `push`, `pr-wait`, `wait`, `ps` | Push the branch, wait for the checks or a job, find a process. `push` first runs the package script `push:gate`; **without that script it pushes without running any test**. Changes without a commit always stop it |
 
 ### Uninstall
 
