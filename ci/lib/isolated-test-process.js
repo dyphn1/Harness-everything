@@ -22,6 +22,19 @@ const withHome = (options, home) => ({
   },
 });
 
+// A test that hangs can have children that go on writing, so the whole tree ends with it. On Windows
+// taskkill walks the tree; elsewhere the test leads a process group of its own.
+const windows = process.platform === 'win32';
+const running = new Set();
+function killTree(child) {
+  try {
+    if (windows) spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore' });
+    else process.kill(-child.pid, 'SIGKILL');
+  } catch { /* it is gone */ }
+}
+process.on('exit', () => running.forEach(killTree));
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { if (running.size) process.exit(1); process.kill(process.pid, signal); });
+
 function spawnTestNode(args, options = {}) {
   const home = newHome();
   try { return spawnSync(process.execPath, args, withHome(options, home)); }
@@ -32,12 +45,14 @@ function spawnTestNode(args, options = {}) {
 function runTestNode(args, { timeout, ...options } = {}) {
   const home = newHome();
   return new Promise(resolve => {
-    const child = spawn(process.execPath, args, withHome({ ...options, stdio: ['ignore', 'pipe', 'pipe'] }, home));
+    const child = spawn(process.execPath, args, withHome({ ...options, detached: !windows, stdio: ['ignore', 'pipe', 'pipe'] }, home));
+    running.add(child);
     const output = [];
     let timedOut = false, ended = false, grace;
     const end = status => {
       if (ended) return;
       ended = true;
+      running.delete(child);
       clearTimeout(timer);
       clearTimeout(grace);
       child.stdout.destroy();
@@ -45,7 +60,7 @@ function runTestNode(args, { timeout, ...options } = {}) {
       try { removeHome(home); } catch (error) { output.push(Buffer.from(`could not remove ${home}: ${error.message}\n`)); }
       resolve({ status, output: Buffer.concat(output), timedOut });
     };
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeout);
+    const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeout);
     for (const stream of [child.stdout, child.stderr]) stream.on('data', piece => output.push(piece));
     child.on('error', error => { output.push(Buffer.from(`${error.stack}\n`)); end(null); });
     child.on('close', status => end(status));
