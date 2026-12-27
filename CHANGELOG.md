@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.31.2](https://github.com/dyphn1/Harness-everything/compare/v1.31.1...v1.31.2) (2026-12-27)
+
+### Bug Fixes
+
+* **cli:** start every command with the running node, and test what a person types ([aca5667](https://github.com/dyphn1/Harness-everything/commit/aca5667963151ffe7af47f9a06f519a9d441679d))
+* **hooks:** let the reminders reach the model on codex ([81b2cf4](https://github.com/dyphn1/Harness-everything/commit/81b2cf4085ddc7519f958ebc39f73cb0930467ab))
+* **install:** hide linked skills from git for every host ([1dec81e](https://github.com/dyphn1/Harness-everything/commit/1dec81e0e9a9421f23bf4b4aac1f586d935f22c7))
+* **install:** keep the files of the user and say what really happened ([2bcf7d5](https://github.com/dyphn1/Harness-everything/commit/2bcf7d5b66cbdf391e18ea6f23863f61781406a9))
+* judge our reference files by content, and fail a suite that ran out of time ([7b041f8](https://github.com/dyphn1/Harness-everything/commit/7b041f8e8e15532529d99cfce52883cfb32b33f5))
+* never write through a link, keep records honest, and count a check before a read ([2844d22](https://github.com/dyphn1/Harness-everything/commit/2844d22ca3f4e1c7c68e62d0e40fa8e38541d568))
+* **predictor:** start no second server when the first gets ready in between ([92d493f](https://github.com/dyphn1/Harness-everything/commit/92d493f738f4025a1e28388c402108b4a9037953))
+* **session:** do not crash outside a git repository, and stay silent without harness ([eb1bc98](https://github.com/dyphn1/Harness-everything/commit/eb1bc98aa3dab9d7c4f695cfd4e8f1bd6a2a9cd2))
+* **telemetry:** write no state file when it is off ([c11b152](https://github.com/dyphn1/Harness-everything/commit/c11b152ba6e4e16904528abb052f49e152d48da8))
+
+### Performance Improvements
+
+* **predictor:** halve the memory of the scorer and read model files in pieces ([37e9e95](https://github.com/dyphn1/Harness-everything/commit/37e9e955894047e85f1c7b864c633636c453e847))
+* **routing:** classify a prompt in the hook process instead of a second one ([331225b](https://github.com/dyphn1/Harness-everything/commit/331225b87ac12778b8cea35f03eb43a2aecf49d9))
+
 ## [1.31.1](https://github.com/dyphn1/Harness-everything/compare/v1.31.0...v1.31.1) (2026-12-27)
 
 ### Bug Fixes
