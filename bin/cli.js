@@ -89,7 +89,7 @@ switch (command) {
     runScript('branch-push.js', args.slice(1));
     break;
   case 'dispatch':
-    runScript('worker-dispatch.js', args.slice(1));
+    runScript('worker-dispatch.js', args.slice(1).map(arg => arg === '-h' ? '--help' : arg));
     break;
   case 'report':
     runScript('report-write.js', args.slice(1));

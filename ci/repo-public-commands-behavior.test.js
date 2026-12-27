@@ -128,7 +128,7 @@ test('report and dispatch reach their scripts', t => {
   const refused = run(['dispatch', '--runner', 'codex', '--worktree', repo]);
   assert.notEqual(refused.status, 0);
   assert.match(refused.stdout + refused.stderr, /--(?:packet|card|model)/);
-  assert.match(ok(run(['dispatch', 'lint', '--help'])), /dispatch lint/);
+  for (const help of ['--help', '-h']) for (const part of ['lint', 'explain']) assert.match(ok(run(['dispatch', part, help])), new RegExp(`dispatch ${part}`));
   assert.match(ok(run(['dispatch', '--help'])), /--scratch/);
 });
 
@@ -147,11 +147,17 @@ test('install takes one host, finds the hosts of the project, and falls back to 
   assert.equal(host.status, 1, 'a host that would be ignored is refused');
   assert.match(host.stderr, /unknown option --cursor/);
   const one = project(t);
-  ok(one.run(['install', '--cursor', '--skill', 'tdd']));
-  assert.deepEqual(fs.readdirSync(path.join(one.repo, '.cursor', 'skills')).sort(), ['harness-everything', 'tdd'], 'the way that the help names');
-  const nameless = one.run(['install', '--cursor', '--skill']);
-  assert.equal(nameless.status, 1);
-  assert.match(nameless.stderr, /--skill needs a name/);
+  ok(one.run(['install', '--cursor', '--skill', 'tdd', '--skill', 'diagnose']));
+  assert.deepEqual(fs.readdirSync(path.join(one.repo, '.cursor', 'skills')).sort(), ['failure-diagnose', 'harness-everything', 'tdd'], 'the way that the help names');
+  for (const flag of ['--skill', '--skills']) {
+    const nameless = one.run(['install', '--cursor', flag]);
+    assert.equal(nameless.status, 1);
+    assert.match(nameless.stderr, new RegExp(`${flag} needs a name`));
+  }
+  const hermes = project(t);
+  assert.equal(hermes.run(['verify-install', '--global']).status, 1, 'control: nothing is installed');
+  ok(hermes.run(['install', '--hermes', '--global', '--no-skills', '-y']));
+  assert.match(ok(hermes.run(['verify-install', '--global'])), /Hermes/);
 });
 
 test('doctor names lessons that no hook reads, and old Codex hooks', t => {

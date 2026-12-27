@@ -7,7 +7,7 @@ const INSTALL_OPTIONS = `Options:
   --all           Every host above
   -g, --global    Install in your home folder instead of this project
   -y, --yes       Ask nothing
-  --skill <name>  Only this skill and the core (also: --skills)
+  --skill <name>  Only this skill and the core; can be repeated
   --no-skills     Set up the hosts without copying skills
   --symlink       Link every host to one copy of the skills; stop when a link fails
   --copy          Give every host its own copy

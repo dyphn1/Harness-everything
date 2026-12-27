@@ -183,6 +183,8 @@ function main() {
   // An install with --no-skills has no manifest: its hooks and rules are what can be seen.
   const configured = checked || options.manifestPath ? [] : configuredFiles(options.global ? userHome : options.root);
   if (options.global && !checked) {
+    // Hermes has no global rules file; its installation is only noted.
+    if (fs.existsSync(path.join(userHome, '.agents', 'harness-everything', 'hermes-global.json'))) configured.push('Hermes (noted only, it has no global rules)');
     // Codex and Copilot get their global rules through the prompts folder of VS Code.
     for (const [name, text] of [['harness.agent.md', advisory.buildCodexGlobalContent()], ['harness.instructions.md', advisory.buildCopilotGlobalContent()]]) {
       const file = path.join(getUserPromptsDir(), name);

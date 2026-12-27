@@ -107,12 +107,12 @@ async function main() {
     ? args.slice(3).filter(arg => !arg.startsWith('-'))
     : [];
 
-  const skillFlagIdx = args.indexOf('--skill') !== -1 ? args.indexOf('--skill') : args.indexOf('--skills');
-  if (skillFlagIdx !== -1 && args[skillFlagIdx + 1] && !args[skillFlagIdx + 1].startsWith('-')) {
-    requestedSkills.push(args[skillFlagIdx + 1]);
-  } else if (args[skillFlagIdx] === '--skill') {
-    throw new Error(`--skill needs a name; see harness ${command} --help`);
-  }
+  args.forEach((arg, i) => {
+    if (!['--skill', '--skills'].includes(arg) || command === 'uninstall') return;
+    const name = args[i + 1];
+    if (name && !name.startsWith('-')) requestedSkills.push(name);
+    else throw new Error(`${arg} needs a name; see harness ${command} --help`);
+  });
 
   const claudeExists = fs.existsSync(path.join(workspaceRoot, '.claude'));
   const cursorExists = fs.existsSync(path.join(workspaceRoot, '.cursorrules'));
