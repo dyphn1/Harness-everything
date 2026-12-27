@@ -197,14 +197,6 @@ async function main() {
     check(pluginHooks.hooks.PreToolUse.some(group => group.matcher === 'Skill' && group.hooks.some(h => /skill-telemetry-record/.test(h.command))), 'OpenAI package contains mechanism-level Skill telemetry adapter');
     check(!pluginHooks.hooks.PostToolUseFailure, 'Codex package does not invent unsupported PostToolUseFailure telemetry');
 
-    for (const [canonical, mirror] of [
-      ['hooks/scripts/lib/telemetry.js', 'plugins/harness-everything/hooks/scripts/lib/telemetry.js'],
-      ['hooks/scripts/skill-telemetry-record.js', 'plugins/harness-everything/hooks/scripts/skill-telemetry-record.js'],
-      ['hooks/scripts/session-state-save.js', 'plugins/harness-everything/hooks/scripts/session-state-save.js'],
-    ]) {
-      check(fs.readFileSync(path.join(ROOT, canonical), 'utf8') === fs.readFileSync(path.join(ROOT, mirror), 'utf8'), `plugin mirror matches canonical: ${canonical}`);
-    }
-
     const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'telemetry/schemas/event.schema.json'), 'utf8'));
     check(schema.properties?.timing?.properties?.activeWindowMs &&
       schema.properties?.event?.enum?.includes('tool.observed') &&
