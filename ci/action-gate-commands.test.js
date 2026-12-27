@@ -61,7 +61,7 @@ const STOPS = {
 
 const PASSES = [
   // Waits that end in any case, that cannot find themselves, or that are not simple enough to be certain.
-  'while pgrep -f job; do sleep 1; for f in *.log; do tail -1 "$f"; done; break; done', 'while pgrep -f job; do sleep 1; for f in *.log; do tail -1 "$f"; break; done; done', 'while pgrep -f job; do sleep 1; (echo waiting; exit 0); done',
+  'while pgrep -f job; do sleep 1; for f in *.log; do tail -1 "$f"; done; break; done', 'while pgrep -f job; do sleep 1; for f in *.log; do tail -1 "$f"; break; done; done', 'while pgrep -f job; do sleep 1; (echo waiting; exit 0); done', 'set -e; while pgrep -f job; do sleep 1; false; done', "bash -ec 'while pgrep -f job; do sleep 1; ./check; done'",
   'while pgrep -f job; do sleep 1; [ -f /tmp/job.done ] && break; done', 'while pgrep -f job; do sleep 1; if [ -f job.done ]; then exit 0; fi; done', 'while pgrep -f job\ndo\n  break\ndone',
   'while pgrep -f job; do echo "not done yet"; break; done', "timeout -k 5 60 bash -lc 'while pgrep -f job; do sleep 1; done'",
   "for i in $(seq 60); do pgrep -f 'docuvia.* analyze' >/dev/null || break; sleep 2; done", 'while pgrep -f job && [ ! -f done.txt ]; do sleep 1; done', 'while kill -0 $P 2>/dev/null || pgrep -f job; do sleep 1; done',

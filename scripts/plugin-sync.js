@@ -364,7 +364,7 @@ function listState(context, { command, jsonArgs, plainArgs, detectJson, detectTe
   const jsonResult = query(context, command, jsonArgs);
   if (jsonResult.status === 0) {
     const payload = parseJsonOutput(jsonResult.stdout);
-    if (payload !== null) return { known: true, value: detectJson(payload), result: jsonResult };
+    if (payload !== null) return { known: true, value: detectJson(payload), payload, result: jsonResult };
   }
 
   const plainResult = query(context, command, plainArgs);
@@ -391,13 +391,14 @@ function queryClaudeMarketplace(context) {
 }
 
 function queryClaudePlugin(context) {
-  return listState(context, {
+  const state = listState(context, {
     command: 'claude',
     jsonArgs: ['plugin', 'list', '--json'],
     plainArgs: ['plugin', 'list'],
     detectJson: payload => findPlugin(payload, context.plugin, context.marketplace),
     detectText: output => textHasPlugin(output, context.plugin, context.marketplace)
   });
+  return { ...state, plugin: state.payload ? findPluginEntry(state.payload, context.plugin, context.marketplace) : null };
 }
 
 function queryCodexMarketplace(context) {

@@ -37,7 +37,11 @@ function cardPath(boardDir, id) { return path.join(boardDir, 'items', `${id}.jso
 function loadCard(boardDir, id) {
   const file = cardPath(boardDir, id);
   if (!fs.existsSync(file)) return null;
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { throw new Error(`card ${id} cannot be read, repair or delete it: ${file} (${error.message})`); }
+  try {
+    const card = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!usable(card)) throw new Error(validateCard(card).join('; ') || 'a field has the wrong type');
+    return card;
+  } catch (error) { throw new Error(`card ${id} cannot be read, repair or delete it: ${file} (${error.message})`); }
 }
 
 function resolveItem(boardDir, cwd = process.cwd(), env = process.env) {
@@ -127,6 +131,14 @@ function listCards(boardDir) {
   return readCards(boardDir).cards;
 }
 
+// The types that show, next and the hooks rely on. A text that is too long is no reason to hide a card.
+function usable(card) {
+  const strings = (list) => Array.isArray(list) && list.every((one) => typeof one === 'string');
+  return Boolean(card) && typeof card === 'object' && [card.id, card.title, card.owner, card.accept ?? card.check].every((text) => typeof text === 'string')
+    && strings(card.write_set) && ['depends_on', 'notes', 'words'].every((key) => card[key] == null || strings(card[key]))
+    && (card.slots == null || (Array.isArray(card.slots) && card.slots.every((slot) => slot && typeof slot === 'object'))) && (card.skill == null || typeof card.skill.id === 'string');
+}
+
 // One broken file must not hide the other cards: it is named, and the rest goes on.
 function readCards(boardDir) {
   const dir = path.join(boardDir, 'items');
@@ -134,7 +146,7 @@ function readCards(boardDir) {
   for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).filter((file) => file.endsWith('.json')).sort() : []) {
     try {
       const card = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-      if (validateCard(card).some((problem) => /^(?:card must|id must|write_set must)/.test(problem))) throw new Error(validateCard(card)[0]);
+      if (!usable(card)) throw new Error(validateCard(card).join('; ') || 'a field has the wrong type');
       cards.push(card);
     } catch (error) { broken.push({ file: path.join(dir, name), message: error.message }); }
   }

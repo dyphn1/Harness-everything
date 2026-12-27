@@ -101,6 +101,11 @@ test('a card leads to the work: how to take it, how to hand it out, who has it a
   assert.deepEqual(JSON.parse(p.cli(['board', 'next', '--json']).stdout).ready.map(({ owner, overlaps }) => [owner, overlaps]), [['Alice', ['login']], ['Bob', ['api']]]);
   const start = spawnSync(process.execPath, [path.join(ROOT, 'v2/hooks/claude-code.js')], { cwd: p.repo, env: p.env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: 's', cwd: p.repo }) });
   assert.match(start.stdout, /2 open cards on the work board, none chosen/);
+  // The hooks that are shipped, with no lesson on the machine.
+  for (const [file, event] of [['experience-deliver.js', 'SessionStart'], ['codex-experience-deliver.js', 'SessionStart'], ['subagent-context.js', 'SubagentStart'], ['codex-subagent-start.js', 'SubagentStart']]) {
+    const shipped = spawnSync(process.execPath, [path.join(ROOT, 'hooks/scripts', file)], { cwd: p.repo, env: p.env, encoding: 'utf8', input: JSON.stringify({ hook_event_name: event, source: 'startup', session_id: `s-${file}`, agent_id: 'a', agent_type: 'x', cwd: p.repo }) });
+    assert.match(shipped.stdout, /api \(/, `${file}: ${shipped.stdout}${shipped.stderr}`);
+  }
 });
 
 test('one broken card is named and hides nothing, and a missing id runs no gate', (t) => {
@@ -112,6 +117,15 @@ test('one broken card is named and hides nothing, and a missing id runs no gate'
     assert.equal(r.status, 0, args.join(' ') + r.stderr);
     assert.match(r.stdout, /good/);
     assert.match(r.stderr, /cannot be read and is left out.*bad\.json/);
+  }
+  const whole = { id: 'bad', title: 'Bad', owner: 'Bob', write_set: ['x/'], accept: 'node --test' };
+  for (const wrong of [{ depends_on: {} }, { title: null }, { write_set: 'x/' }, { notes: 'x' }, { slots: [null] }]) {
+    fs.writeFileSync(path.join(p.dir, 'board', 'items', 'bad.json'), JSON.stringify({ ...whole, ...wrong }));
+    for (const args of [['board', 'show'], ['board', 'view', 'good'], ['board', 'next']]) {
+      const r = p.cli(args);
+      assert.equal(r.status, 0, JSON.stringify(wrong) + r.stderr);
+      assert.match(r.stderr, /left out.*bad\.json/);
+    }
   }
   const view = p.cli(['board', 'view', 'bad']);
   assert.equal(view.status, 1);

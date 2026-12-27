@@ -516,6 +516,7 @@ function scriptsIn(command) {
 function waitsForItself(exact, text) {
   // In the prepared text a quoted example is one word and a here-document is gone, so this says that a loop runs.
   if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s[\s\S]*\bdone\b/.test(text)) return false;
+  if (/\bset\s+-\w*(?:e|o\s+errexit)|\b(?:ba|z|k|da)?sh\s+-\w*e/.test(exact)) return false; // any command that fails ends it
   return scriptsIn(exact).some(script => {
     // Quoted words are no commands: a message with "done" or "exit" in it changes nothing.
     const code = script.replace(QUOTED, quoted => quoted[0] + 'x'.repeat(quoted.length - 2) + quoted[0]);
