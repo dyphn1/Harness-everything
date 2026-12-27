@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.31.3](https://github.com/dyphn1/Harness-everything/compare/v1.31.2...v1.31.3) (2026-12-27)
+
+### Bug Fixes
+
+* **cli:** take -h for the parts of dispatch, and more than one --skill ([b99f3f7](https://github.com/dyphn1/Harness-everything/commit/b99f3f766484a0b6a5b708a412f8ef1acae0d1c6))
+* close the small findings of the reviews and the checklist ([12efc6e](https://github.com/dyphn1/Harness-everything/commit/12efc6e14c2c3044a995747aad06df51c95aa441))
+
 ## [1.31.2](https://github.com/dyphn1/Harness-everything/compare/v1.31.1...v1.31.2) (2026-12-27)
 
 ### Bug Fixes
