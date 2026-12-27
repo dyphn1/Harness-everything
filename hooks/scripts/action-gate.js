@@ -493,21 +493,36 @@ function classify(payload, rules, sessionDir) {
 const SELF_WAIT = { id: 'wait-finds-itself', broken: true, scope: 'always',
   reason: 'This loop has no end but pgrep -f, and its own command line holds the text that it looks for. So it finds itself (Linux) or a second wait of the same kind (macOS), and waits for ever. Use: harness wait --pid <number>, or harness wait --file <path> with a file that the job writes last.' };
 
-const PGREP_F = String.raw`\bpgrep\s+((?:-\w+\s+)*-\w*f\w*(?:\s+-\w+)*)\s+(?:--\s+)?(?:"((?:[^"$\x60]|\$(?![\w{(]))+)"|'([^']+)'|([^\s"'$\x60;|&<>()]+))(?:\s*(?:\d|&)?>\s*(?:&\d|[^\s;|&]+))*\s*`;
-// The two forms whose only end is a pgrep that finds nothing. Everything else has, or may have, another end.
+const PGREP_F = String.raw`\bpgrep\s+((?:-\w+\s+)*-\w*f\w*(?:\s+-\w+)*)\s+(?:--\s+)?("[^"]+"|'[^']+'|[^\s"'$\x60;|&<>()]+)(?:\s*(?:\d|&)?>\s*(?:&\d|[^\s;|&]+))*\s*`;
+// The forms whose only end is a pgrep that finds nothing. Everything else has, or may have, another end.
 const ENDLESS = [
-  new RegExp(String.raw`\b(?:while\s+|until\s+!\s*)${PGREP_F}[;\n]\s*do\b((?:(?!\bdone\b)[\s\S])*)\bdone\b`, 'g'),
-  new RegExp(String.raw`\bwhile\s+(?:true|:)\s*[;\n]\s*do\s+${PGREP_F}\|\|\s*break\b((?:(?!\bdone\b)[\s\S])*)\bdone\b`, 'g'),
+  new RegExp(String.raw`\b(?:while\s+|until\s+!\s*)${PGREP_F}[;\n]\s*do\b((?:(?!\bdone\b)[\s\S])*)\bdone\b`, 'dg'),
+  new RegExp(String.raw`\bwhile\s+(?:true|:)\s*[;\n]\s*do\s+${PGREP_F}\|\|\s*break\b((?:(?!\bdone\b)[\s\S])*)\bdone\b`, 'dg'),
 ];
+const QUOTED = /"(?:[^"\\]|\\[\s\S])*"|'[^']*'/g;
+
+// The command itself, and the script of each `bash -c "…"` that no timeout ends.
+function scriptsIn(command) {
+  return [command, ...[...command.matchAll(QUOTED)].filter(({ index }) => {
+    const before = command.slice(0, index).split(/[;\n|&]/).at(-1);
+    return /(?:\s-\w*c|\beval)\s+$/.test(before) && !/\btimeout\s/.test(before);
+  }).map(([quoted]) => quoted.slice(1, -1))];
+}
 
 function waitsForItself(exact, text) {
   // In the prepared text a quoted example is one word and a here-document is gone, so this says that a loop runs.
-  if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s[\s\S]*\bdone\b/.test(text) || /\btimeout\s/.test(exact)) return false;
-  return ENDLESS.some(form => [...exact.matchAll(form)].some(([, flags, double, single, bare, body]) => {
-    // -x wants the whole command line to match, which a longer command never does.
-    if (/x/.test(flags) || /\b(?:break|exit|return|kill)\b/.test(body)) return false;
-    try { return new RegExp(double ?? single ?? bare).test(exact); } catch { return false; }
-  }));
+  if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s[\s\S]*\bdone\b/.test(text)) return false;
+  return scriptsIn(exact).some(script => {
+    // Quoted words are no commands: a message with "done" or "exit" in it changes nothing.
+    const code = script.replace(QUOTED, quoted => quoted[0] + 'x'.repeat(quoted.length - 2) + quoted[0]);
+    return ENDLESS.some(form => [...code.matchAll(form)].some(match => {
+      const pattern = script.slice(...match.indices[2]).replace(/^(["'])([\s\S]*)\1$/, '$2');
+      // -x wants the whole command line to match, which a longer command never does.
+      if (/x/.test(match[1]) || /\b(?:break|exit|return|kill)\b/.test(match[3])) return false;
+      if (script[match.indices[2][0]] === '"' && /`|\$[\w{(]/.test(pattern)) return false; // unknown here
+      try { return new RegExp(pattern).test(exact); } catch { return false; }
+    }));
+  });
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', tellUser: true };
