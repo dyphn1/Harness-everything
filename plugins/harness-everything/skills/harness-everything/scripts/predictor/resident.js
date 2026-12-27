@@ -115,12 +115,24 @@ function callAsync(port, message, timeoutMs = CALL_TIMEOUT_MS) {
   });
 }
 
-function start(manifest, files, deps) {
+// Takes the right to start a server. Returns why not, or null.
+function claimStart(files) {
   const lock = lockInfo(files.lock);
   if (lock && lock.ageMs < LOCK_TTL_MS) return unavailable(lock.failed ? 'provider-unavailable' : 'provider-starting');
   if (lock) { try { fs.unlinkSync(files.lock); } catch (_) { /* another caller replaced it */ } }
   try { fs.writeFileSync(files.lock, JSON.stringify({ createdAt: Date.now() }), { flag: 'wx', mode: 0o600 }); }
   catch (_) { return unavailable('provider-starting'); }
+  // The caller looked for the state before the lock. A server that got ready in between wrote its state and
+  // then removed its lock, so look again: a second server would cost its memory for nothing.
+  if (liveState(files)) {
+    try { fs.unlinkSync(files.lock); } catch (_) { /* gone */ }
+    return unavailable('provider-starting');
+  }
+  return null;
+}
+function start(manifest, files, deps) {
+  const refused = claimStart(files);
+  if (refused) return refused;
   let child = null;
   try {
     const [exe, prefix] = (deps.command || defaultCommand)(manifest);
@@ -144,11 +156,8 @@ function defaultActiveCommand(active) {
   return [active.python, [adapterPath({}), '--serve-active']];
 }
 function startActive(active, files, deps) {
-  const lock = lockInfo(files.lock);
-  if (lock && lock.ageMs < LOCK_TTL_MS) return unavailable(lock.failed ? 'provider-unavailable' : 'provider-starting');
-  if (lock) { try { fs.unlinkSync(files.lock); } catch (_) { /* another caller replaced it */ } }
-  try { fs.writeFileSync(files.lock, JSON.stringify({ createdAt: Date.now() }), { flag: 'wx', mode: 0o600 }); }
-  catch (_) { return unavailable('provider-starting'); }
+  const refused = claimStart(files);
+  if (refused) return refused;
   let child = null;
   try {
     const [exe, prefix] = (deps.command || defaultActiveCommand)(active);

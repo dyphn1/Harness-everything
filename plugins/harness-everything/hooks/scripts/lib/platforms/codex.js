@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const { harnessSkillPatterns } = require('../skill-patterns');
 
 // Codex discovers project Agent Skills from repo-scoped `.agents/skills/`
 // (walking from cwd toward the repository root). Keep project skills at that
@@ -13,23 +14,7 @@ module.exports = {
   getStateDir(workspaceRoot) { return path.join(this.getHarnessDir(workspaceRoot), 'state'); },
   getSkillsDir(workspaceRoot) { return path.join(workspaceRoot, '.agents', 'skills'); },
   getIgnorePatterns(workspaceRoot) {
-    const patterns = ['.codex/harness-everything/'];
-    const skillsDir = path.join(workspaceRoot, '.agents', 'skills');
-    if (fs.existsSync(skillsDir)) {
-      try {
-        for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
-          if (!entry.isDirectory()) continue;
-          const skillMdPath = path.join(skillsDir, entry.name, 'SKILL.md');
-          if (!fs.existsSync(skillMdPath)) continue;
-          const content = fs.readFileSync(skillMdPath, 'utf8');
-          const authorLine = content.split('\n').find(line => line.trim().startsWith('author:'));
-          if (authorLine && authorLine.includes('Miya Daniel')) patterns.push(`.agents/skills/${entry.name}/`);
-        }
-      } catch (e) {
-        // Fallback or ignore to prevent breaking execution
-      }
-    }
-    return patterns;
+    return ['.codex/harness-everything/', ...harnessSkillPatterns(path.join(workspaceRoot, '.agents', 'skills'), '.agents/skills')];
   },
   isMatch(pattern, trimmedLine) {
     if (trimmedLine === '.codex/' || trimmedLine === '.codex') return pattern === '.codex/harness-everything/';
@@ -37,7 +22,7 @@ module.exports = {
     if (pattern === '.codex/harness-everything/') {
       return trimmedLine === '.codex/harness-everything' || trimmedLine === '.codex/harness-everything/';
     }
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     if (isGlobal) return false;

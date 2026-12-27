@@ -1,23 +1,8 @@
 const path = require('path');
 const fs = require('fs');
+const { harnessSkillPatterns } = require('../skill-patterns');
 
 const GLOBAL_MARKER = 'hermes-global.json';
-
-function appendHarnessSkillPatterns(patterns, skillsDir, prefix) {
-  if (!fs.existsSync(skillsDir)) return;
-  try {
-    for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const skillMdPath = path.join(skillsDir, entry.name, 'SKILL.md');
-      if (!fs.existsSync(skillMdPath)) continue;
-      const content = fs.readFileSync(skillMdPath, 'utf8');
-      const authorLine = content.split('\n').find(line => line.trim().startsWith('author:'));
-      if (authorLine && authorLine.includes('Miya Daniel')) patterns.push(`${prefix}/${entry.name}/`);
-    }
-  } catch (e) {
-    // Best effort only; ignore-pattern generation must not break installation.
-  }
-}
 
 module.exports = {
   name: 'hermes',
@@ -38,18 +23,18 @@ module.exports = {
     const patterns = [];
     if (fs.existsSync(path.join(workspaceRoot, '.hermes', 'harness-state'))) patterns.push('.hermes/harness-state/');
     if (fs.existsSync(path.join(workspaceRoot, '.hermes', 'harness-everything'))) patterns.push('.hermes/harness-everything/');
-    appendHarnessSkillPatterns(patterns, path.join(workspaceRoot, '.agents', 'skills'), '.agents/skills');
+    patterns.push(...harnessSkillPatterns(path.join(workspaceRoot, '.agents', 'skills'), '.agents/skills'));
     return patterns;
   },
   isMatch(pattern, trimmedLine) {
     if (pattern === '.hermes/harness-state/' || pattern === '.hermes/harness-everything/') {
       return trimmedLine === '.hermes/' ||
              trimmedLine === '.hermes' ||
-             trimmedLine === pattern.slice(0, -1) ||
+             trimmedLine === pattern.replace(/\/$/, '') ||
              trimmedLine === pattern;
     }
     if ((trimmedLine === '.agents/' || trimmedLine === '.agents') && pattern.startsWith('.agents/skills/')) return true;
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     if (isGlobal) {

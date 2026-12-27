@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const { harnessSkillPatterns } = require('../skill-patterns');
 
 const CLAUDE_PLUGIN_ROOT_TOKEN = '${CLAUDE_PLUGIN_ROOT}';
 
@@ -55,23 +56,7 @@ module.exports = {
   getStateDir(workspaceRoot) { return path.join(this.getHarnessDir(workspaceRoot), 'state'); },
   getSkillsDir(workspaceRoot) { return path.join(workspaceRoot, '.claude', 'skills'); },
   getIgnorePatterns(workspaceRoot) {
-    const patterns = ['.claude/harness-everything/'];
-    const skillsDir = path.join(workspaceRoot, '.claude', 'skills');
-    if (fs.existsSync(skillsDir)) {
-      try {
-        const entries = fs.readdirSync(skillsDir, { withFileTypes: true });
-        for (const entry of entries) {
-          if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-          const skillMdPath = path.join(skillsDir, entry.name, 'SKILL.md');
-          if (!fs.existsSync(skillMdPath)) continue;
-          const content = fs.readFileSync(skillMdPath, 'utf8');
-          const authorLine = content.split('\n').find(line => line.trim().startsWith('author:'));
-          if (authorLine && authorLine.includes('Miya Daniel')) patterns.push(`.claude/skills/${entry.name}${entry.isSymbolicLink() ? '' : '/'}`); // git takes a link for a file
-        }
-      } catch (e) {
-        // Fallback or ignore to prevent breaking execution
-      }
-    }
+    const patterns = ['.claude/harness-everything/', ...harnessSkillPatterns(path.join(workspaceRoot, '.claude', 'skills'), '.claude/skills')];
     // Agent names such as reviewer are common, so only files the installer recorded count as ours.
     const agentsDir = path.join(workspaceRoot, '.claude', 'agents');
     try {
@@ -89,7 +74,7 @@ module.exports = {
     if (pattern === '.claude/harness-everything/') {
       return trimmedLine === '.claude/harness-everything' || trimmedLine === '.claude/harness-everything/';
     }
-    return trimmedLine === pattern || trimmedLine === pattern.slice(0, -1);
+    return trimmedLine === pattern || trimmedLine === pattern.replace(/\/$/, '');
   },
   isInstalled(workspaceRoot, userHome, isGlobal) {
     return fs.existsSync(path.join(isGlobal ? userHome : workspaceRoot, '.claude', 'settings.json'));

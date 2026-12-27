@@ -216,7 +216,9 @@ def load_active_bundle(active_path, expected_fingerprint=None, scorer_loader=Non
         entry = manifest['stages'][stage]
         weights = _active_artifact(directory, entry['weights'], '.safetensors')
         config_path = _active_artifact(directory, entry['config'], '.json')
-        if hashlib.sha256(weights.read_bytes()).hexdigest() != entry['sha256']:
+        with weights.open('rb') as handle:
+            digest = hashlib.file_digest(handle, 'sha256').hexdigest()
+        if digest != entry['sha256']:
             raise ValueError('artifact-hash')
         layer_path = None
         if entry.get('layer') is not None:

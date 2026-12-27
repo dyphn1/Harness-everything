@@ -5,7 +5,7 @@ const path = require('path');
 const { fileURLToPath } = require('url');
 const { atomicWriteJson, readJson } = require('./team-contracts');
 const { loadWorkflow, OPEN_STATES } = require('./workflow-runtime');
-const { classifyShell, isVerificationShell, workspaceFingerprint } = require('./workflow-isolation');
+const { isVerificationShell, workspaceFingerprint } = require('./workflow-isolation');
 
 const TURN_FILE = 'codex-compact-turn.json';
 // Unclear, test-only and review requests retain the full router contract.
@@ -40,15 +40,16 @@ function compactTurn(context, payload) {
 
 // CLI rollout item completions carry structured status even when tool hooks
 // omit it. Only a correlated, successful, standalone check can earn credit.
+// true: the last change was checked. false: it was not. null: the transcript does not say.
 function transcriptVerified(context, payload, turn) {
-  if (typeof payload.transcript_path !== 'string' || !payload.transcript_path) return false;
+  if (typeof payload.transcript_path !== 'string' || !payload.transcript_path) return null;
   try {
     const file = payload.transcript_path;
     // shortcut: bounded tasks use a small rollout; larger or unavailable traces need native hook evidence.
     const stat = fs.statSync(file);
-    if (!stat.isFile() || stat.size > 4 * 1024 * 1024) return false;
+    if (!stat.isFile() || stat.size > 4 * 1024 * 1024) return null;
     const root = fs.realpathSync(context.root);
-    let verified = false;
+    let verified = null;
     for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
       if (!line.trim()) continue;
       const record = JSON.parse(line);
@@ -61,7 +62,7 @@ function transcriptVerified(context, payload, turn) {
         const args = item.command;
         if (!Array.isArray(args) || args.length !== 3 || !/^(?:sh|bash|zsh)$/.test(path.basename(args[0])) ||
             !['-c', '-lc'].includes(args[1]) || typeof args[2] !== 'string' || typeof item.cwd !== 'string') {
-          verified = false;
+          verified = null;
           continue;
         }
         const cwd = fs.realpathSync(item.cwd.startsWith('file:') ? fileURLToPath(item.cwd) : item.cwd);
@@ -69,15 +70,15 @@ function transcriptVerified(context, payload, turn) {
         const inScope = !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
         if (inScope && isVerificationShell(args[2], { cwd, root })) {
           verified = item.status === 'completed' && item.exit_code === 0;
-        } else if (classifyShell(args[2]) !== 'read-only') {
-          verified = false;
         }
+        // Any other command leaves the result as it is: whether it changed something cannot be told from
+        // its text (git grep, a script), and both stop hooks would ask again after a check that passed.
       } else if (!['AgentMessage', 'UserMessage', 'Reasoning', 'Plan', 'HookPrompt', 'WebSearch', 'ImageView'].includes(item?.type)) {
         verified = false;
       }
     }
     return verified;
-  } catch (_) { return false; }
+  } catch (_) { return null; }
 }
 
 function unchangedWorkspace(context, turn) {

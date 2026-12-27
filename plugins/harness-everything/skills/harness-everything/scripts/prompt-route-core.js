@@ -1,9 +1,5 @@
 #!/usr/bin/env node
-const crypto = require('crypto');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { spawnSync } = require('child_process');
+const { format } = require('util');
 const {
   createDegradedRouterContract,
   validateRouterContract,
@@ -15,8 +11,8 @@ const { isTeamWorkflow } = require('./lib/stored-names');
  * Harness Kernel Router
  *
  * tier-classify remains the human-readable classifier/guide detector. The
- * kernel consumes its versioned side-channel JSON contract instead of
- * scraping human-readable stdout. Phase 2 selects an execution topology, but
+ * kernel consumes the versioned contract it returns instead of
+ * scraping its human-readable text. Phase 2 selects an execution topology, but
  * the router still only emits a plan: executors retain responsibility for
  * spawning agents, creating workspaces, running tools, and enforcing gates.
  * Phase 4 attaches ensemble-review only as a post-selection modifier.
@@ -65,34 +61,13 @@ function sanitizeClassifierOutput(stdout) {
   return filtered.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
 }
 
-function readStructuredContract(contractPath) {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(contractPath, 'utf8'));
-    const validation = validateRouterContract(parsed);
-    if (!validation.valid) {
-      return createDegradedRouterContract(
-        'router-contract-invalid',
-        `Structured router contract failed validation: ${validation.errors.join('; ')}`,
-      );
-    }
-    return parsed;
-  } catch (err) {
-    return createDegradedRouterContract(
-      'router-contract-unavailable',
-      `Structured router contract unavailable: ${err.message}`,
-    );
-  }
-}
-
-function resolvePrompt(prompt, stdinPayload) {
-  if (prompt) return prompt;
-  if (!stdinPayload) return '';
-  try {
-    const payload = JSON.parse(stdinPayload);
-    return typeof payload.prompt === 'string' ? payload.prompt : '';
-  } catch (_) {
-    return '';
-  }
+function checkedContract(contract) {
+  if (!contract) return createDegradedRouterContract('router-contract-unavailable', 'Structured router contract unavailable: the classifier gave none');
+  const validation = validateRouterContract(contract);
+  return validation.valid ? contract : createDegradedRouterContract(
+    'router-contract-invalid',
+    `Structured router contract failed validation: ${validation.errors.join('; ')}`,
+  );
 }
 
 function printWorkflowPlan(plan) {
@@ -230,44 +205,40 @@ function printRetainedWorkflow(plan, workflow, activeStep = null, activeStages =
   console.log('   - Explicit user/host permission boundaries remain active.');
 }
 
-function route(prompt, stdinPayload) {
-  const classifierPath = path.join(__dirname, 'tier-classify.js');
-  const contractPath = path.join(os.tmpdir(), `harness-router-${process.pid}-${crypto.randomUUID()}.json`);
-  const args = prompt ? [classifierPath, prompt] : [classifierPath];
-  const result = spawnSync(process.execPath, args, {
-    input: prompt ? undefined : stdinPayload,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      HARNESS_ROUTER_CONTRACT_PATH: contractPath,
-    },
-  });
-
-  if (result.error) {
-    console.error(`[Harness Kernel] Failed to execute tier-classify.js: ${result.error.message}`);
-    process.exit(1);
+// The classifier writes its text with console.log. It runs in this process: a second one for every prompt
+// cost about 45 MB and 60 ms. A failure still ends in the degraded contract.
+async function route(prompt, stdinPayload) {
+  let context = null;
+  if (!prompt && stdinPayload) {
+    try { context = JSON.parse(stdinPayload); } catch (_) { /* not a hook payload; routed as an empty prompt */ }
   }
-
-  const contract = readStructuredContract(contractPath);
-  applyEnsemblePolicy(contract, resolvePrompt(prompt, stdinPayload));
-  try {
-    fs.rmSync(contractPath, { force: true });
-  } catch (err) {
-    // Temporary contract cleanup is best effort only.
+  const text = prompt || (typeof context?.prompt === 'string' ? context.prompt : '');
+  const written = { log: [], error: [] };
+  const { log, error } = console;
+  let contract = null;
+  // The contract is returned here; a path from outside must not make the classifier write a file.
+  const outside = process.env.HARNESS_ROUTER_CONTRACT_PATH;
+  delete process.env.HARNESS_ROUTER_CONTRACT_PATH;
+  console.log = (...parts) => written.log.push(format(...parts));
+  console.error = (...parts) => written.error.push(format(...parts));
+  try { contract = JSON.parse(JSON.stringify(await require('./tier-classify').main(text, context))); }
+  catch (failure) { written.error.push(`[Harness Kernel] tier-classify failed: ${failure.message}`); }
+  finally {
+    Object.assign(console, { log, error });
+    if (outside !== undefined) process.env.HARNESS_ROUTER_CONTRACT_PATH = outside;
   }
-
-  return { contract, sanitized: sanitizeClassifierOutput(result.stdout), stderr: result.stderr, status: result.status };
+  contract = checkedContract(contract);
+  applyEnsemblePolicy(contract, text);
+  return { contract, sanitized: sanitizeClassifierOutput(written.log.join('\n')), stderr: written.error.map(line => `${line}\n`).join('') };
 }
 
-function run(prompt, stdinPayload) {
-  const result = route(prompt, stdinPayload);
+async function run(prompt, stdinPayload) {
+  const result = await route(prompt, stdinPayload);
   if (result.sanitized) console.log(result.sanitized);
   if (result.stderr) process.stderr.write(result.stderr);
   printWorkflowPlan(result.contract.workflowPlan);
   printRoutingCheckpoint(result.contract.workflowPlan);
   printKernelContract(result.contract.workflowPlan);
-
-  if (result.status !== 0) process.exit(result.status === null ? 1 : result.status);
 }
 
 if (require.main === module) {

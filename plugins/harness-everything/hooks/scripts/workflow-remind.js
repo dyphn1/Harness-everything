@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { loadWorkflow, saveWorkflow, isMajorWorkflow, matchingRun, readHookInput, WORKFLOW_CONTROLLER_COMMANDS } = require('./lib/workflow-runtime');
 const { key, classifyShell, cwdOf, commandOf, mutationPaths, directMutationInWorkspace, linkedWorktree, assertTargets, assertShellScope } = require('./lib/workflow-isolation');
-const { claude, remind } = require('./lib/claude-reminder');
+const { reachesModel, remind } = require('./lib/claude-reminder');
 const { isTeamWorkflow } = require('./lib/stored-names');
 const DIRECT = new Set(['Edit', 'Write', 'apply_patch']);
 const SHELL = new Set(['Bash', 'PowerShell', 'exec_command']);
@@ -12,7 +12,7 @@ const spoken = new Map();
 // The model hears about isolation and scope, once for each workflow; the rest is for the log.
 function speak(kind, message) { warn(message); spoken.set(kind, message); }
 function tell(context) {
-  if (claude && spoken.size) remind('PreToolUse', 'Harness: ' + [...spoken.values()].join('\n'), { sessionDir: context.sessionDir, key: context.workflow.workflowId + [...spoken.keys()].join() });
+  if (reachesModel && spoken.size) remind('PreToolUse', 'Harness: ' + [...spoken.values()].join('\n'), { sessionDir: context.sessionDir, key: context.workflow.workflowId + [...spoken.keys()].join() });
 }
 function warn(message) { console.error('[Workflow Reminder] ' + message); }
 function isController(command, cwd) {
