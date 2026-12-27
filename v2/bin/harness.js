@@ -229,12 +229,7 @@ function cmdExp() {
   if (sub === 'reject') {
     const id = argv[2];
     if (!id || id.startsWith('-')) dieUsage();
-    const root = repoRoot(cwd);
-    if (!root) {
-      process.stderr.write('Harness: not in a git repository\n');
-      process.exit(1);
-    }
-    const found = findDraft(id);
+    const found = findDraft(id, repoRoot(cwd));
     if (!found) {
       process.stderr.write(`Harness: cannot reject ${id} (not found)\n`);
       process.exit(1);
@@ -252,11 +247,6 @@ function cmdExp() {
     const id = argv[2];
     const reason = argValue('--reason') || undefined;
     if (!id || id.startsWith('-')) dieUsage();
-    const root = repoRoot(cwd);
-    if (!root) {
-      process.stderr.write('Harness: not in a git repository\n');
-      process.exit(1);
-    }
     const entry = experience.markStaleOnDisk(cwd, id, reason, { env });
     if (!entry) {
       process.stderr.write(`Harness: cannot stale ${id} (not found)\n`);
