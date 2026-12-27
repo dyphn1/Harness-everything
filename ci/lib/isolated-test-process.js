@@ -56,7 +56,7 @@ function runTestNode(args, { timeout, ...options } = {}) {
       if (ended) return;
       ended = true;
       running.delete(child);
-      if (!windows) killTree(child); // what the test left behind; Windows cannot find it without its parent
+      if (!windows) killTree(child); // what the test left behind; on Windows it ends with its parent
       clearTimeout(timer);
       clearTimeout(grace);
       child.stdout.destroy();

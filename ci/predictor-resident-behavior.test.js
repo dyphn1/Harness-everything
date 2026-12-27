@@ -229,6 +229,27 @@ test('S1-RS03 stale state is removed and replaced; a wrong token is rejected wit
   } finally { cleanup(f); }
 });
 
+test('a server that gets ready between the look at its state and at its lock is not started twice', async () => {
+  const f = fixture();
+  const read = fs.readFileSync;
+  try {
+    assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
+    const { state, lock } = resident.stateFiles(f.manifest, f.manifestPath);
+    for (const call of [resident.score, resident.scoreAsync]) {
+      let early = true;
+      fs.readFileSync = (file, ...rest) => {
+        if (early && file === state) { early = false; throw Object.assign(new Error('not there yet'), { code: 'ENOENT' }); }
+        return read(file, ...rest);
+      };
+      assert.deepEqual(await call(request, f.manifest, f.manifestPath, f.deps), { status: 'unavailable', reason: 'provider-starting' });
+      assert.equal(early, false, 'control: the first look came too early');
+      assert.equal(f.spawns.length, 1);
+      assert.equal(fs.existsSync(lock), false);
+      assert.equal((await call(request, f.manifest, f.manifestPath, f.deps)).status, 'scored');
+    }
+  } finally { fs.readFileSync = read; cleanup(f); }
+});
+
 test('S1-RS04 a slow server times out within the deadline and is not respawned', () => {
   const f = fixture('stub-slow');
   try {
