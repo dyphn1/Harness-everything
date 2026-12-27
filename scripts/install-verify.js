@@ -16,6 +16,7 @@ const manifest = require('./lib/manifest');
 const skillTools = require('./lib/skills');
 const advisory = require('./lib/advisory-text');
 const { isShippedCommand } = require('./lib/shipped');
+const { isPackagingNoise } = require('./lib/packaging-noise');
 
 const sourceRoot = path.resolve(__dirname, '..');
 const packageVersion = require(path.join(sourceRoot, 'package.json')).version;
@@ -32,6 +33,7 @@ function fileTreeHash(root) {
   const files = [];
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (isPackagingNoise(entry.name)) continue; // never copied, so no difference
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.isFile()) files.push(path.relative(root, full).replace(/\\/g, '/') + ':' + crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex'));
@@ -59,7 +61,7 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
     const known = availableSkills();
     const legacy = expectedSkillRoot && fs.existsSync(expectedSkillRoot)
       ? fs.readdirSync(expectedSkillRoot, { withFileTypes: true })
-        .filter(entry => entry.isDirectory() && known.has(entry.name) && !linked.has(path.join(expectedSkillRoot, entry.name)) && isHarnessSkill(path.join(expectedSkillRoot, entry.name)))
+        .filter(entry => (entry.isDirectory() || entry.isSymbolicLink()) && known.has(entry.name) && !linked.has(path.join(expectedSkillRoot, entry.name)) && isHarnessSkill(path.join(expectedSkillRoot, entry.name)))
         .map(entry => entry.name)
       : [];
     if (!legacy.length) return { checked: false, failures };
@@ -119,7 +121,8 @@ function configuredFiles(root) {
 // A hook counts when it runs a script of ours that is really there.
 function hasHooks(text) {
   return Object.values(JSON.parse(text).hooks || {}).flat().some(group => (group?.hooks || []).some(hook => {
-    const script = /"([^"]+\.js)"/.exec(hook?.command || '')?.[1];
+    const [, quoted, bare] = /"([^"]+\.js)"|\s([^\s"]+\.js)(?:\s|$)/.exec(hook?.command || '') || [];
+    const script = quoted || bare;
     return isShippedCommand(hook, group) && script && fs.existsSync(script);
   }));
 }
@@ -180,6 +183,8 @@ function main() {
   // An install with --no-skills has no manifest: its hooks and rules are what can be seen.
   const configured = checked || options.manifestPath ? [] : configuredFiles(options.global ? userHome : options.root);
   if (options.global && !checked) {
+    // Hermes has no global rules file; its installation is only noted.
+    if (fs.existsSync(path.join(userHome, '.agents', 'harness-everything', 'hermes-global.json'))) configured.push('Hermes (noted only, it has no global rules)');
     // Codex and Copilot get their global rules through the prompts folder of VS Code.
     for (const [name, text] of [['harness.agent.md', advisory.buildCodexGlobalContent()], ['harness.instructions.md', advisory.buildCopilotGlobalContent()]]) {
       const file = path.join(getUserPromptsDir(), name);

@@ -1,5 +1,7 @@
 # OpenCode (V2 only)
 
+To install the plugin, follow [its README](../../opencode-plugin/README.md).
+
 ## Reads from this repo
 - `AGENTS.md` natively (searched upward; nested ones load on file read); `CLAUDE.md` only as a fallback.
 - `.opencode/agents/*.md` (generated roles, `mode: subagent`), `.opencode/commands/`, `.opencode/plugins/*.{js,ts}`, project `opencode.json(c)`. No path-scoped rules.

@@ -134,6 +134,10 @@ test('edits deliver path lessons on both hosts, and the board hint is not repeat
   f.env.HARNESS_ITEM = 'alpha';
   assert.match(edit('e2'), /outside item alpha's write_set/);
   assert.equal(edit('e2'), '');
+
+  const broken = fs.readdirSync(path.join(f.env.HARNESS_HOME, 'boards'), { recursive: true }).find(file => /alpha\.json$/.test(file));
+  fs.writeFileSync(path.join(f.env.HARNESS_HOME, 'boards', broken), '{');
+  assert.match(f.run(path.join(ROOT, 'hooks/scripts/subagent-context.js'), { hook_event_name: 'SubagentStart', agent_type: 'x', agent_id: 'a1' }), /Harness: .*alpha/, 'a broken card is named to a subagent');
 });
 
 test('a store with only broken files is silent, and beside a valid one it does not matter', t => {

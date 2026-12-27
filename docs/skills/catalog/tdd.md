@@ -14,7 +14,7 @@ graph TD
   DesignInterface --> WriteTest["Write unit/integration tests first"]
   
   WriteTest --> RunRed["Try: Run tests (EXPECT FAILURE)"]
-  RunRed --> AssertRed["Assert: Present terminal logs as evidence (Law 4)"]
+  RunRed --> AssertRed["Assert: Present terminal logs as evidence"]
   AssertRed --> VerifyRed{Gate: Exit Code 1?}
   VerifyRed -->|Exit 0: Fake Test| FixTest["Reflect: Test is broken/fake. Fix it."]
   FixTest --> RunRed
@@ -22,7 +22,7 @@ graph TD
   VerifyRed -->|Exit 1: True Red| WriteCode["Write minimal code to pass test"]
   
   WriteCode --> RunGreen["Try: Run tests (EXPECT SUCCESS)"]
-  RunGreen --> AssertGreen["Assert: Present terminal logs as evidence (Law 4)"]
+  RunGreen --> AssertGreen["Assert: Present terminal logs as evidence"]
   AssertGreen --> VerifyGreen{Gate: project-verify.js}
   
   VerifyGreen -->|Exit 1| DebugCode["Read evidence; fix or choose to reassess"]
@@ -31,10 +31,10 @@ graph TD
   ZoomOut --> ReadFacts["Review goal, acceptance, and evidence"]
   ReadFacts --> RunGreen
   
-  VerifyGreen -->|Exit 0: Green| Refactor["Refactor: Optimize & audit Code-Doc Alignment (Law 6)"]
+  VerifyGreen -->|Exit 0: Green| Refactor["Refactor: Optimize & audit Code-Doc Alignment"]
   
   Refactor --> RunVerify["Try: Run tests again"]
-  RunVerify --> AssertRefactor["Assert: Present terminal logs as evidence (Law 4)"]
+  RunVerify --> AssertRefactor["Assert: Present terminal logs as evidence"]
   AssertRefactor --> VerifyRefactor{Gate: project-verify.js}
   VerifyRefactor -->|Exit 1| Revert["Revert refactor / Fix"]
   Revert --> RunVerify

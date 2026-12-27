@@ -1022,6 +1022,10 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **after the update:** Codex: the hooks changed. Open `/hooks` and trust them again, one copy only. Reminders now reach the agent.
+* **after the update:** Claude Code: start a new session.
+* **after the update:** A project with `harness install`: run it again, then `harness verify-install`. A file of yours with the name of one of ours in `harness-everything/references/` is kept as `*.replaced`.
+* **after the update:** `harness add` no longer accepts the name of a host, which it ignored before: use `harness install --claude --skill <name>`.
 * **action gate:** adding a file that usually holds secrets to git only gives a reminder now, because it can be undone. A push that would send such a file for the first time is asked instead, also when a later commit deletes the file
 * **memory:** after a rule is written, the active rules on the same subject are shown, so that two rules do not contradict each other
 * **submodules:** the header now says to record the new commit of a submodule in the superproject when the work is complete, not after every commit

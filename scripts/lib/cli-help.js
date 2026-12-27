@@ -7,6 +7,7 @@ const INSTALL_OPTIONS = `Options:
   --all           Every host above
   -g, --global    Install in your home folder instead of this project
   -y, --yes       Ask nothing
+  --skill <name>  Only this skill and the core; can be repeated
   --no-skills     Set up the hosts without copying skills
   --symlink       Link every host to one copy of the skills; stop when a link fails
   --copy          Give every host its own copy
@@ -15,8 +16,12 @@ const INSTALL_OPTIONS = `Options:
 const GROUPS = [
   ['Set up', [
     ['install', '[options]', 'Install hooks, rules and skills in this project', `Without options in a terminal, a menu asks for the hosts, skills and place.\n\n${INSTALL_OPTIONS}`],
-    ['add', '[skills...]', 'Install single skills (also: skill, skills)', `Options:
-  -g, --global    Install in your home folder
+    ['add', '[skills...]', 'Install single skills (also: skill, skills)', `Without a name it lists them. A skill goes to the hosts that this project already uses. To choose the
+host: harness install --claude --skill <name>
+
+Options:
+  -g, --global    Install in ~/.agents/skills in your home folder
+  -y, --yes       Ask nothing
   --symlink, --copy
                   As for harness install`],
     ['verify-install', '[options]', 'Check that the installed files are complete and current', `Options:
@@ -43,7 +48,8 @@ Options:
   ['Daily work', [
     ['sense', '[--json]', 'Show the environment and the lessons that apply here', ''],
     ['next', '"<request>"', 'Show how Harness would route a request', 'For hosts without hooks. With hooks, the agent receives this by itself.'],
-    ['verify', '[-- <command>]', 'Run the checks of this project, or record one command', `  harness verify                Run lint and test of the nearest package.json
+    ['verify', '[-- <command>]', 'Run the checks of this project, or record one command', `  harness verify                Run the declared checks, or lint and test of each package
+                                here, also in submodules
   harness verify -- <command>   Run one command and record its result
   harness verify --item <id>    Run the accept command of a card and record it`],
     ['board', '<command>', 'Work board of this repository', `Kept in ~/.harness, not in the repository.

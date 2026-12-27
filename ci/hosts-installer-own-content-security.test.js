@@ -442,6 +442,30 @@ test('one skill for the home folder is there, passes the check and can be remove
   }
 });
 
+test('verify-install ignores Python caches of the source, and sees linked skills without a record', (t) => {
+  const { fileTreeHash } = require('../scripts/install-verify');
+  const s = setup(t);
+  s.put('a/x.py', '1'); s.put('b/x.py', '1'); s.put('b/__pycache__/x.pyc', '2');
+  assert.equal(fileTreeHash(path.join(s.repo, 'a')), fileTreeHash(path.join(s.repo, 'b')));
+  s.put('b/y.py', '1');
+  assert.notEqual(fileTreeHash(path.join(s.repo, 'a')), fileTreeHash(path.join(s.repo, 'b')), 'control');
+  ok(s.run('install', '--claude', '-y'));
+  fs.rmSync(path.join(s.repo, '.claude/harness-everything/manifest.json'));
+  const lost = s.run('verify-install');
+  assert.equal(lost.status, 1, lost.stdout);
+  assert.match(lost.stderr, /no manifest/);
+});
+
+test('a link that leads nowhere is not overwritten by a kept file', (t) => {
+  const { setAside } = require('../scripts/lib/workspace');
+  const s = setup(t);
+  s.put('note', 'mine');
+  const note = path.join(s.repo, 'note');
+  try { fs.symlinkSync(path.join(s.repo, 'nowhere'), `${note}.replaced`); } catch (error) { if (error.code === 'EPERM') return; throw error; }
+  assert.equal(setAside(note), `${note}.replaced-2`);
+  assert.ok(fs.lstatSync(`${note}.replaced`).isSymbolicLink());
+});
+
 test('a file of the user with the name of one of ours is kept, whatever leads to it', (t) => {
   const name = 'security-checklist.md';
   for (const kind of ['changed file', 'linked installation folder', 'file in place of the folder']) {

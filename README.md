@@ -19,7 +19,7 @@ A model fails when its picture differs from reality, and its own checks share th
 - **shows the agent where it is:** the system, the repository, the current task and lessons from earlier mistakes that fit;
 - **suggests a way of working** that fits the size of the request, from a direct answer to a team of agents;
 - **asks for proof:** a task is done when its check has run and passed, not when the agent says so;
-- **asks you first** before a few actions that cannot be undone or that touch security.
+- **stops or asks you first** before a few actions that cannot be undone or that touch security, on the hosts that allow it.
 
 Not every host supports every part; see [what works where](docs/hosts/platform-capabilities.md).
 
@@ -29,7 +29,7 @@ The design is **minimal rails, maximum freedom**: what must be done is explicit 
 
 ## Quick Start
 
-**Requirements:** Node.js `>=22` (Node.js 24 is the primary dev/CI runtime; see [docs/engineering/repository-contract.md](docs/engineering/repository-contract.md) for Windows subprocess runtime notes).
+**Requirements:** Git and Node.js `>=22` (Node.js 24 is the primary dev/CI runtime; see [docs/engineering/repository-contract.md](docs/engineering/repository-contract.md) for Windows subprocess runtime notes).
 
 ### Choose one way to install
 
@@ -41,7 +41,7 @@ The design is **minimal rails, maximum freedom**: what must be done is explicit 
 | Antigravity | `npx harness-everything plugin-sync --host agy` |
 | OpenCode V2 | See [OpenCode](docs/hosts/opencode.md) |
 
-Use only one way for each host. With two, every hook runs twice. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
+Use only one way for each host. With two, every hook runs twice. After an update, do the same step again and start a new session. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
 
 ```bash
 # macOS, Linux, Git Bash
@@ -78,7 +78,7 @@ To type `harness` instead of `npx harness-everything`, run `npm install -g harne
 | `board` | Work cards with a boundary and a check for each part of a task |
 | `verify -- <command>` | Run a check and record its result |
 | `worktree`, `dispatch`, `report` | Give a part of the work to another agent and collect its report |
-| `push`, `pr-wait`, `wait`, `ps` | Push the branch, wait for the checks or a job, find a process. `push` first runs the package script `push:gate`; **without that script it pushes without running any test**. Changes without a commit always stop it |
+| `push`, `pr-wait`, `wait`, `ps` | Push the branch, wait for the checks or a job, find a process. `push` first runs the package script `push:gate`; **without that script it pushes without running any test**. Changes to tracked files without a commit always stop it; with the script, new files that Git does not know stop it too |
 
 ### Uninstall
 

@@ -12,7 +12,7 @@ const removeHome = home => fs.rmSync(home, { recursive: true, force: true, maxRe
 // A variable of ours can lead to a folder outside that home (HARNESS_STATE_HOME, HARNESS_USAGE_DIR), which
 // tests that run side by side would then share. A test sets what it needs itself. Only the guard that keeps
 // a project check from starting itself again is passed on: without it self-regression never ends.
-const withoutOurs = env => Object.fromEntries(Object.entries(env).filter(([name]) => !/^(?:HARNESS_(?!SKIP_PROJECT_CHECKS$)|HERMES_HOME$)/i.test(name)));
+const withoutOurs = env => Object.fromEntries(Object.entries(env).filter(([name]) => !/^(?:HARNESS_(?!SKIP_PROJECT_CHECKS$)|(?:HERMES_HOME|CLAUDE_CONFIG_DIR)$)/i.test(name)));
 const withHome = (options, home) => ({
   ...options,
   env: {
@@ -64,7 +64,7 @@ function runTestNode(args, { timeout, ...options } = {}) {
       try { removeHome(home); } catch (error) { output.push(Buffer.from(`could not remove ${home}: ${error.message}\n`)); }
       resolve({ status, output: Buffer.concat(output), timedOut });
     };
-    const timer = setTimeout(() => { timedOut = true; killTree(child); }, timeout);
+    const timer = timeout && setTimeout(() => { timedOut = true; killTree(child); }, timeout);
     for (const stream of [child.stdout, child.stderr]) stream.on('data', piece => output.push(piece));
     child.on('error', error => { output.push(Buffer.from(`${error.stack}\n`)); end(null); });
     child.on('close', status => end(status));

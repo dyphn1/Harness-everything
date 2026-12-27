@@ -24,7 +24,8 @@ if (command === '--version' || command === '-v' || command === 'version') {
 
 // Asking for help must never start the command. What follows `--` belongs to the wrapped command.
 const ownArgs = args.slice(1, args.includes('--') ? args.indexOf('--') : undefined);
-if (ownArgs.some(arg => arg === '--help' || arg === '-h')) {
+// dispatch lint and dispatch explain have a help of their own.
+if (ownArgs.some(arg => arg === '--help' || arg === '-h') && !(command === 'dispatch' && ['lint', 'explain'].includes(args[1]))) {
   const { knows, commandHelp } = require('../scripts/lib/cli-help');
   if (!knows(command)) unknownCommand();
   const text = commandHelp(command);
@@ -88,7 +89,7 @@ switch (command) {
     runScript('branch-push.js', args.slice(1));
     break;
   case 'dispatch':
-    runScript('worker-dispatch.js', args.slice(1));
+    runScript('worker-dispatch.js', args.slice(1).map(arg => arg === '-h' ? '--help' : arg));
     break;
   case 'report':
     runScript('report-write.js', args.slice(1));
