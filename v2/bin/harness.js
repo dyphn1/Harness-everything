@@ -317,7 +317,9 @@ function cmdBoard() {
     }
     try {
       board.addCard(boardDir, card);
-      process.stdout.write(`added ${id}\n`);
+      process.stdout.write(`added ${id}
+Work on it here: harness board view ${id}   (an agent that starts with HARNESS_ITEM=${id} gets it at once)
+Hand it out: harness board view ${id} > task.md, then harness dispatch --help\n`);
       for (const { id: other, paths } of board.overlaps(boardDir, card)) process.stderr.write(`Harness: ${id} and ${other} may change the same files (${paths.join(', ')}). Split the paths, or let one wait for the other with depends_on.\n`);
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);
@@ -389,8 +391,11 @@ function cmdBoard() {
       const current = board.resolveItem(boardDir, cwd, env);
       const ready = board.readyCards(boardDir, cwd);
       const { line } = board.nextStep(boardDir, current, { cwd, env });
-      if (argv.includes('--json')) process.stdout.write(JSON.stringify({ current, next: line, ready: ready.map(({ id, title, skill }) => ({ id, title, skill: skill || null })) }, null, 2) + '\n');
-      else process.stdout.write(`${line}\n${ready.map((c) => `- ${c.id}: ${c.title}${c.skill ? ` (${c.skill.id})` : ''}\n`).join('')}`);
+      if (argv.includes('--json')) process.stdout.write(JSON.stringify({ current, next: line, ready: ready.map((c) => ({ id: c.id, title: c.title, owner: c.owner, write_set: c.write_set, overlaps: board.overlaps(boardDir, c).map(({ id }) => id), skill: c.skill || null })) }, null, 2) + '\n');
+      else process.stdout.write(`${line}\n${ready.map((c) => {
+        const shared = board.overlaps(boardDir, c).map(({ id }) => id);
+        return `- ${c.id}: ${c.title}${c.skill ? ` (${c.skill.id})` : ''}\n  owner ${c.owner}; files ${c.write_set.join(', ')}${shared.length ? `; may change the same files as ${shared.join(', ')}` : ''}\n`;
+      }).join('')}`);
       return;
     }
     if (sub === 'count') {
@@ -416,7 +421,9 @@ function cmdBoard() {
 
 function cmdVerify() {
   const sep = argv.indexOf('--'); // what follows `--` belongs to the wrapped command
-  const itemId = argValue('--item', sep < 0 ? argv : argv.slice(0, sep));
+  const own = sep < 0 ? argv : argv.slice(0, sep);
+  const itemId = argValue('--item', own);
+  if (own.includes('--item') && (!itemId || itemId.startsWith('-'))) dieUsage();
   if (itemId) {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
@@ -501,4 +508,11 @@ function main() {
   dieUsage();
 }
 
-main();
+if (argv[0] === 'board') {
+  const boardDir = board.findBoard(cwd, env);
+  for (const { file, message } of boardDir ? board.readCards(boardDir).broken : []) process.stderr.write(`Harness: this card cannot be read and is left out, repair or delete it: ${file} (${message})\n`);
+}
+try { main(); } catch (error) {
+  process.stderr.write(`Harness: ${error.message}\n`);
+  process.exit(1);
+}

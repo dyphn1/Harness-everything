@@ -70,7 +70,10 @@ function handle(event) {
     const checks = fp.host === 'claude-code'
       ? require('./probes').problemLines({ home: env.HOME || env.USERPROFILE || undefined })
       : [];
-    return { context: [summary(fp, exps, { accept, found }), ...checks, render(entries), itemView].filter(Boolean).join('\n'), stopReason: null };
+    // Which card this session works on is not guessed; it is said how to choose one.
+    const open = card || !boardDir ? [] : board.openCards(boardDir);
+    const choose = open.length ? `${open.length} open card${open.length === 1 ? '' : 's'} on the work board, none chosen for this session: ${open.slice(0, 3).map(one => `${one.id} (${one.title.slice(0, 60)})`).join(', ')}${open.length > 3 ? ', …' : ''}. If your task is one of them, read it with \`harness board view <id>\`.` : null;
+    return { context: [summary(fp, exps, { accept, found }), ...checks, render(entries), itemView, choose].filter(Boolean).join('\n'), stopReason: null };
   }
   // A subagent starts without the conversation: it gets the place, its boundary and the areas of others.
   if (hook === 'subagent-start') {

@@ -37,7 +37,7 @@ function cardPath(boardDir, id) { return path.join(boardDir, 'items', `${id}.jso
 function loadCard(boardDir, id) {
   const file = cardPath(boardDir, id);
   if (!fs.existsSync(file)) return null;
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { throw new Error(`card ${id} cannot be read, repair or delete it: ${file} (${error.message})`); }
 }
 
 function resolveItem(boardDir, cwd = process.cwd(), env = process.env) {
@@ -124,9 +124,21 @@ function addCard(boardDir, card) {
 }
 
 function listCards(boardDir) {
+  return readCards(boardDir).cards;
+}
+
+// One broken file must not hide the other cards: it is named, and the rest goes on.
+function readCards(boardDir) {
   const dir = path.join(boardDir, 'items');
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort().map((name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+  const cards = [], broken = [];
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).filter((file) => file.endsWith('.json')).sort() : []) {
+    try {
+      const card = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+      if (validateCard(card).some((problem) => /^(?:card must|id must|write_set must)/.test(problem))) throw new Error(validateCard(card)[0]);
+      cards.push(card);
+    } catch (error) { broken.push({ file: path.join(dir, name), message: error.message }); }
+  }
+  return { cards, broken };
 }
 
 const openCards = (boardDir) => listCards(boardDir).filter((card) => !lastPassed(boardDir, card.id));
@@ -319,4 +331,4 @@ function show(boardDir, { cwd = process.cwd() } = {}) {
   return `${overview}${overview ? '\n\n' : ''}| id | status | owner | capability | skill | depends_on | exitCode |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
 }
 
-module.exports = { boardHome, findBoard, resolveItem, atCardRoot, init, validateCard, addCard, loadCard, listCards, openCards, overlaps, deriveStatus, confirm, countCompleted, readyCards, nextStep, recordShown, writeSetDiff, view, show };
+module.exports = { readCards, boardHome, findBoard, resolveItem, atCardRoot, init, validateCard, addCard, loadCard, listCards, openCards, overlaps, deriveStatus, confirm, countCompleted, readyCards, nextStep, recordShown, writeSetDiff, view, show };
