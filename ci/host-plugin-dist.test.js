@@ -84,6 +84,8 @@ try {
   }
   const remote = path.join(work, 'remote.git');
   run('git', ['init', '--quiet', '--bare', remote]);
+  // After a push git tidies the repository in the background, and a clone at that moment misses files.
+  for (const key of ['gc.auto=0', 'receive.autogc=false', 'maintenance.auto=false']) run('git', ['--git-dir', remote, 'config', ...key.split('=')]);
   git(repo, 'init', '--quiet', '--initial-branch=main');
   git(repo, 'add', '--all');
   git(repo, 'commit', '--quiet', '-m', 'fixture release');

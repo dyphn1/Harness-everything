@@ -246,7 +246,7 @@ function resolveWorkspaceIdentity(context) {
 // Renames a file of the user to a free name that no host loads, and returns that name.
 function setAside(file) {
   let aside = `${file}.replaced`;
-  for (let n = 2; fs.existsSync(aside); n++) aside = `${file}.replaced-${n}`;
+  for (let n = 2; fs.lstatSync(aside, { throwIfNoEntry: false }); n++) aside = `${file}.replaced-${n}`;
   fs.renameSync(file, aside);
   return aside;
 }

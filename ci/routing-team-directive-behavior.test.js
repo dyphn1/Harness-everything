@@ -18,7 +18,7 @@ function routeInNewProcess(prompt, router = ROUTER) {
     cwd: ROOT,
     encoding: 'utf8',
     input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt }),
-    env: { ...process.env, HARNESS_SYSTEM_ONE_MODE: 'off' },
+    env: { ...process.env, HARNESS_PREDICTOR_MODE: 'off' },
   });
   assert.equal(result.status, 0, `${prompt}: router exits successfully\n${result.stderr}`);
   const match = result.stdout.match(/ROUTER WORKFLOW PLAN \(JSON\): (\{[^\r\n]+\})/);
@@ -28,7 +28,7 @@ function routeInNewProcess(prompt, router = ROUTER) {
 
 // The prompts below go to the router in this process; a new process for each of the 260 took 40 seconds.
 // The loop at the end shows for each kind of answer that the real entry prints the same plan.
-process.env.HARNESS_SYSTEM_ONE_MODE = 'off';
+process.env.HARNESS_PREDICTOR_MODE = 'off';
 async function route(prompt, router = ROUTER) {
   const core = require(path.join(path.dirname(router), 'prompt-route-core.js'));
   const result = await core.route('', JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt }));

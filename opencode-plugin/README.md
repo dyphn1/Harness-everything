@@ -98,7 +98,8 @@ The installed entry and runtime bundle have a fixed layout. OpenCode discovers
 the single plugin entry at `plugins/harness-enforcement.js`; the complete flat
 Harness bundle sits beside that `plugins/` directory as `harness-everything/`.
 The bundle is copied from `plugins/harness-everything/` in this checkout and
-includes its hidden package markers. Keep the entry's `.js` filename.
+includes its hidden package markers. Git holds only a part of that folder: run
+`npm ci` and `npm run plugin:sync` in the checkout first. Keep the entry's `.js` filename.
 
 At entry load, the plugin checks symbolic links once in the selected skill
 scripts, `hooks/scripts/`, and `scripts/lib/` runtime trees. Broken, cyclic, or

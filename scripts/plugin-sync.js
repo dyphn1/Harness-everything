@@ -677,7 +677,7 @@ function syncCodex(context) {
     if (localSource.cleanup) localSource.cleanup();
   }
   if (!compatHooks.ok) return { host: 'codex', status: 'failed', action, error: 'Codex plugin ' + action + ' succeeded but compatibility hooks could not be refreshed: ' + compatHooks.error };
-  return { host: 'codex', status: context.dryRun ? 'dry-run' : 'synchronized', action, version: verification.state?.plugin?.version, compatHooks: compatHooks.result };
+  return { host: 'codex', status: context.dryRun ? 'dry-run' : 'synchronized', action, version: verification.state?.plugin?.version, target: localSource.cleanup ? undefined : sourcePluginRoot || undefined, compatHooks: compatHooks.result };
 }
 
 function syncAgy(context) {
@@ -887,7 +887,7 @@ function main(argv = process.argv.slice(2), dependencies = {}) {
       else if (result.status === 'dry-run') console.log(`[dry-run] ${what}`);
       else if (result.status === 'skipped') console.log(`[skip] ${result.host}: ${result.reason}`);
       else console.error(`[fail] ${result.host}: ${result.error}`);
-      if (result.host === 'codex' && ['synchronized', 'dry-run'].includes(result.status)) console.log('     Codex runs changed hooks only after you trust them: open /hooks in Codex.');
+      if (result.host === 'codex' && ['synchronized', 'dry-run'].includes(result.status)) console.log('     Codex runs changed hooks only after you trust them: open /hooks in Codex. Trust one copy, not both: with two, every hook runs twice.');
     }
     const completed = summary.synchronized + summary.planned;
     if (completed === 0 && summary.failed === 0) {

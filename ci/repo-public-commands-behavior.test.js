@@ -128,6 +128,8 @@ test('report and dispatch reach their scripts', t => {
   const refused = run(['dispatch', '--runner', 'codex', '--worktree', repo]);
   assert.notEqual(refused.status, 0);
   assert.match(refused.stdout + refused.stderr, /--(?:packet|card|model)/);
+  assert.match(ok(run(['dispatch', 'lint', '--help'])), /dispatch lint/);
+  assert.match(ok(run(['dispatch', '--help'])), /--scratch/);
 });
 
 test('install takes one host, finds the hosts of the project, and falls back to copies', t => {
@@ -141,6 +143,15 @@ test('install takes one host, finds the hosts of the project, and falls back to 
   const added = project(t);
   assert.match(ok(added.run(['add', 'diagnose'])), /"diagnose" is now "failure-diagnose"/);
   assert.ok(fs.existsSync(path.join(added.repo, '.claude', 'skills', 'failure-diagnose', 'SKILL.md')));
+  const host = added.run(['add', 'tdd', '--cursor']);
+  assert.equal(host.status, 1, 'a host that would be ignored is refused');
+  assert.match(host.stderr, /unknown option --cursor/);
+  const one = project(t);
+  ok(one.run(['install', '--cursor', '--skill', 'tdd']));
+  assert.deepEqual(fs.readdirSync(path.join(one.repo, '.cursor', 'skills')).sort(), ['harness-everything', 'tdd'], 'the way that the help names');
+  const nameless = one.run(['install', '--cursor', '--skill']);
+  assert.equal(nameless.status, 1);
+  assert.match(nameless.stderr, /--skill needs a name/);
 });
 
 test('doctor names lessons that no hook reads, and old Codex hooks', t => {
