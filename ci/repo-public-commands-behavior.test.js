@@ -143,6 +143,37 @@ test('install takes one host, finds the hosts of the project, and falls back to 
   assert.ok(fs.existsSync(path.join(added.repo, '.claude', 'skills', 'failure-diagnose', 'SKILL.md')));
 });
 
+test('doctor names lessons that no hook reads, and old Codex hooks', t => {
+  const { run, home } = project(t);
+  assert.match(ok(run(['doctor'])), /None of the \d+ known problems found/);
+  fs.mkdirSync(path.join(home, '.harness', 'experiences'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.harness', 'experiences', 'a.json'), JSON.stringify({ id: 'a', scope: 'machine', status: 'active', text: 't', witness: 'w', source: 's', address: { phase: ['pre-action'], action: ['Bash'], command: 'x' } }));
+  assert.doesNotMatch(run(['doctor']).stdout, /None of the/, 'a lesson that never arrives is a problem');
+  fs.mkdirSync(path.join(home, '.claude'));
+  const script = path.join(ROOT, 'hooks', 'scripts', 'experience-deliver.js');
+  fs.writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${script}"` }] }] } }));
+  assert.match(ok(run(['doctor'])), /None of the/, 'with the hook it is none');
+});
+
+test('the agents of the team can do what their role needs and no more', () => {
+  const { agents } = require('../.claude-plugin/plugin.json');
+  const tools = Object.fromEntries(agents.map(file => [path.basename(file, '.md'), /^tools: (.*)$/m.exec(fs.readFileSync(path.join(ROOT, file), 'utf8'))[1].split(', ')]));
+  assert.deepEqual(Object.keys(tools).sort(), ['coordinator', 'reviewer', 'worker-light', 'worker-standard']);
+  for (const role of ['coordinator', 'reviewer']) assert.ok(!tools[role].some(tool => ['Write', 'Edit'].includes(tool)), `${role} changes no file itself`);
+  for (const role of ['worker-light', 'worker-standard']) assert.ok(tools[role].includes('Write') && tools[role].includes('Edit') && !tools[role].includes('Task'), `${role} writes and starts no agent`);
+  assert.ok(tools.coordinator.includes('Task'));
+});
+
+test('the telemetry report reads a file as JSON and as a table', t => {
+  const { base } = project(t);
+  const file = path.join(base, 'events.jsonl');
+  fs.writeFileSync(file, 'broken\n');
+  const report = (...args) => spawnSync(process.execPath, [path.join(ROOT, 'telemetry', 'scripts', 'report.js'), ...args], { encoding: 'utf8' });
+  assert.equal(JSON.parse(ok(report('--file', file))).invalidEventCount, 1);
+  assert.match(ok(report('--file', file, '--markdown')), /^# Harness Telemetry Report[\s\S]*invalid lines: 1\./);
+  assert.notEqual(report().status, 0);
+});
+
 test('plugin-sync refuses what it does not know, and says when no host is there', t => {
   const { run, env, empty } = project(t);
   for (const args of [['--host', 'vim'], ['--host'], ['--repository'], ['--ref'], ['--bogus']]) assert.equal(run(['plugin-sync', ...args]).status, 2, args.join(' '));
