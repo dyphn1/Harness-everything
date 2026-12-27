@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const { harnessSkillPatterns } = require('../skill-patterns');
 
 // The reviewed official Continue documentation establishes `.continue/rules/`,
 // not a native `SKILL.md` discovery contract. Keep these paths as explicit
@@ -17,28 +18,7 @@ module.exports = {
     return path.join(workspaceRoot, '.continue', 'skills');
   },
   getIgnorePatterns(workspaceRoot) {
-    const patterns = ['.continue/harness-everything/'];
-    const skillsDir = path.join(workspaceRoot, '.continue', 'skills');
-    if (fs.existsSync(skillsDir)) {
-      try {
-        const entries = fs.readdirSync(skillsDir, { withFileTypes: true });
-        for (const entry of entries) {
-          if (entry.isDirectory()) {
-            const skillMdPath = path.join(skillsDir, entry.name, 'SKILL.md');
-            if (fs.existsSync(skillMdPath)) {
-              const content = fs.readFileSync(skillMdPath, 'utf8');
-              const authorLine = content.split('\n').find(line => line.trim().startsWith('author:'));
-              if (authorLine && (authorLine.includes('Miya Daniel'))) {
-                patterns.push(`.continue/skills/${entry.name}/`);
-              }
-            }
-          }
-        }
-      } catch (e) {
-        // Fallback or ignore to prevent breaking execution
-      }
-    }
-    return patterns;
+    return ['.continue/harness-everything/', ...harnessSkillPatterns(path.join(workspaceRoot, '.continue', 'skills'), '.continue/skills')];
   },
   isMatch(pattern, trimmedLine) {
     if (trimmedLine === '.continue/' || trimmedLine === '.continue') {

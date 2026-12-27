@@ -428,3 +428,12 @@ test('a global copy of one skill is really there', (t) => {
   ok(s.run('add', 'tdd', '--global', '--copy'));
   assert.ok(fs.existsSync(path.join(s.dir, '.agents/skills/tdd/SKILL.md')));
 });
+
+test('git sees none of our skills after an install, for every host', (t) => {
+  for (const host of ['--claude', '--cursor', '--copilot', '--codex', '--continue', '--hermes']) {
+    const s = setup(t);
+    ok(s.run('install', host, '-y'));
+    const seen = spawnSync('git', ['status', '--short', '-uall'], { cwd: s.repo, encoding: 'utf8' }).stdout;
+    assert.doesNotMatch(seen, /skills/, `${host}: ${seen.slice(0, 300)}`);
+  }
+});
