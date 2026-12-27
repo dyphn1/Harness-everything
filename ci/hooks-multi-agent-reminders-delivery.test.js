@@ -39,7 +39,7 @@ fs.writeFileSync(path.join(getSessionDir(repo, session), 'workflow-run.json'), J
 function fire(id, payload, flags = true) {
   const [, phase, name] = id.split(':');
   const event = phase === 'pre' ? 'PreToolUse' : 'PostToolUse';
-  const { command } = hooks[event].flatMap(group => group.hooks).find(hook => hook.command.includes(`/${name}.js"`));
+  const { command } = hooks[event].flatMap(group => group.hooks).find(hook => hook.command.split(/["/]/).includes(`${name}.js`));
   const [, script, rest] = /\}\/([^"]+)"(.*)$/.exec(command);
   const r = spawnSync(process.execPath, [path.join(ROOT, script), ...(flags ? rest.trim().split(/\s+/).filter(Boolean) : [])],
     { cwd: repo, encoding: 'utf8', input: JSON.stringify({ session_id: session, cwd: repo, hook_event_name: event, ...payload }) });

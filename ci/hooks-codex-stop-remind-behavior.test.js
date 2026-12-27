@@ -23,7 +23,7 @@ function fixture(t) {
   const env = { ...process.env, HOME: base, USERPROFILE: base, HARNESS_STATE_HOME: path.join(base, 'state') };
   let turn = 1;
   const run = (event, script, extra) => {
-    const { command } = hooks[event].flatMap(group => group.hooks).find(hook => hook.command.includes(`/${script}"`));
+    const { command } = hooks[event].flatMap(group => group.hooks).find(hook => hook.command.split(/["/]/).includes(script));
     const [, file, rest] = /\}\/([^"]+)"(.*)$/.exec(command);
     const r = spawnSync(process.execPath, [path.join(PACKAGE, file), ...rest.trim().split(/\s+/).filter(Boolean)], { cwd: repo, env, encoding: 'utf8',
       input: JSON.stringify({ hook_event_name: event, session_id: 's', turn_id: `t${turn}`, cwd: repo, transcript_path: transcript, ...extra }) });
