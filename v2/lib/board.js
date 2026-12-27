@@ -39,7 +39,7 @@ function loadCard(boardDir, id) {
   if (!fs.existsSync(file)) return null;
   try {
     const card = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!usable(card)) throw new Error(validateCard(card).join('; ') || 'a field has the wrong type');
+    if (problem(card)) throw new Error(problem(card));
     if (card.id !== id) throw new Error(`the file holds the id ${card.id}`);
     return card;
   } catch (error) { throw new Error(`card ${id} cannot be read, repair or delete it: ${file} (${error.message})`); }
@@ -66,26 +66,28 @@ function atCardRoot(card, cwd) {
   return typeof card.worktree !== 'string' || canonicalExisting(path.resolve(commonRoot(cwd) || root, card.worktree)) === canonicalExisting(root);
 }
 
-function validateCard(card) {
+// A saved card was accepted once: its types count, its lengths and the reach of its check do not.
+function validateCard(card, { saved = false } = {}) {
+  const over = (text, limit) => !saved && text.length > limit;
   const errors = [];
   if (!card || typeof card !== 'object' || Array.isArray(card)) return ['card must be an object'];
   if (typeof card.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(card.id)) errors.push('id must be kebab-case');
-  if (typeof card.title !== 'string' || !card.title.trim() || card.title.length > 100) errors.push('title must be 1–100 characters');
+  if (typeof card.title !== 'string' || !card.title.trim() || over(card.title, 100)) errors.push('title must be 1–100 characters');
   if (typeof card.owner !== 'string' || !card.owner.trim()) errors.push('owner must be a non-empty string');
   if (!Array.isArray(card.write_set) || card.write_set.length === 0 || card.write_set.some((p) => typeof p !== 'string' || !p || path.posix.isAbsolute(p) || p.includes('\\') || p.split('/').includes('..'))) errors.push('write_set must contain repo-relative POSIX paths');
   const text = (value) => typeof value === 'string' && value.trim() !== '';
   if (card.accept !== undefined && card.check !== undefined) errors.push('a card has accept or check, not both');
-  else if (card.check !== undefined) { if (!text(card.check) || card.check.length > 300) errors.push('check must be 1–300 characters'); }
+  else if (card.check !== undefined) { if (!text(card.check) || over(card.check, 300)) errors.push('check must be 1–300 characters'); }
   else if (!text(card.accept)) errors.push('accept must be a non-empty command, or use check for something no command can test');
   if (Object.hasOwn(card, 'status')) errors.push('status is derived and must not be stored');
   if (card.capability !== undefined && !['deep', 'standard', 'light'].includes(card.capability)) errors.push('capability must be deep, standard, or light');
   if (card.worktree !== undefined && card.worktree !== null && typeof card.worktree !== 'string') errors.push('worktree must be a string or null');
   if (card.depends_on !== undefined && (!Array.isArray(card.depends_on) || card.depends_on.some((id) => typeof id !== 'string'))) errors.push('depends_on must be an array of ids');
-  if (card.skill !== undefined && (!card.skill || typeof card.skill !== 'object' || typeof card.skill.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:_.-]{0,79}$/.test(card.skill.id) || !text(card.skill.first) || card.skill.first.length > 160)) errors.push('skill needs an id and a first action of 1–160 characters');
-  if (card.slots !== undefined && (!Array.isArray(card.slots) || card.slots.some((s) => !s || typeof s.name !== 'string' || !['L1', 'L2', 'L3'].includes(s.level) || typeof s.value !== 'string' || s.value.length > 300))) errors.push('slots require name, valid level, and value up to 300 characters');
-  if (card.notes !== undefined && (!Array.isArray(card.notes) || card.notes.some((n) => typeof n !== 'string' || n.length > 200))) errors.push('notes must be strings up to 200 characters');
-  if (card.words !== undefined && (!Array.isArray(card.words) || card.words.some((w) => typeof w !== 'string' || !w.trim() || w.length > 500))) errors.push('words must be strings of 1–500 characters: what the owner said, unchanged');
-  if (Array.isArray(card.write_set) && typeof card.accept === 'string') {
+  if (card.skill !== undefined && (!card.skill || typeof card.skill !== 'object' || typeof card.skill.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:_.-]{0,79}$/.test(card.skill.id) || !text(card.skill.first) || over(card.skill.first, 160))) errors.push('skill needs an id and a first action of 1–160 characters');
+  if (card.slots !== undefined && (!Array.isArray(card.slots) || card.slots.some((s) => !s || typeof s.name !== 'string' || !['L1', 'L2', 'L3'].includes(s.level) || typeof s.value !== 'string' || over(s.value, 300)))) errors.push('slots require name, valid level, and value up to 300 characters');
+  if (card.notes !== undefined && (!Array.isArray(card.notes) || card.notes.some((n) => typeof n !== 'string' || over(n, 200)))) errors.push('notes must be strings up to 200 characters');
+  if (card.words !== undefined && (!Array.isArray(card.words) || card.words.some((w) => typeof w !== 'string' || !w.trim() || over(w, 500)))) errors.push('words must be strings of 1–500 characters: what the owner said, unchanged');
+  if (!saved && Array.isArray(card.write_set) && typeof card.accept === 'string') {
     const tokens = card.accept.match(/(?:[A-Za-z]:)?[A-Za-z0-9_./\\*+-]+/g) || [];
     const normalize = (p) => path.posix.normalize(p.replace(/\\/g, '/').replace(/^\.\//, '')).replace(/\/$/, '');
     const paths = tokens.filter((t) => t.includes('/') || /\.(?:js|cjs|mjs|ts|py|sh)$/i.test(t) || t === '.');
@@ -132,13 +134,8 @@ function listCards(boardDir) {
   return readCards(boardDir).cards;
 }
 
-// The types that show, next and the hooks rely on. A text that is too long is no reason to hide a card.
-function usable(card) {
-  const strings = (list) => Array.isArray(list) && list.every((one) => typeof one === 'string');
-  return Boolean(card) && typeof card === 'object' && [card.id, card.title, card.owner, card.accept ?? card.check].every((text) => typeof text === 'string')
-    && strings(card.write_set) && ['depends_on', 'notes', 'words'].every((key) => card[key] == null || strings(card[key]))
-    && (card.slots == null || (Array.isArray(card.slots) && card.slots.every((slot) => slot && [slot.name, slot.value].every((text) => typeof text === 'string')))) && (card.skill == null || [card.skill.id, card.skill.first].every((text) => typeof text === 'string'));
-}
+// Everything that show, next and the hooks rely on. A text that is too long is no reason to hide a card.
+const problem = (card) => validateCard(card, { saved: true }).join('; ');
 
 // One broken file must not hide the other cards: it is named, and the rest goes on.
 function readCards(boardDir) {
@@ -147,7 +144,7 @@ function readCards(boardDir) {
   for (const name of fs.existsSync(dir) ? fs.readdirSync(dir).filter((file) => file.endsWith('.json')).sort() : []) {
     try {
       const card = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-      if (!usable(card)) throw new Error(validateCard(card).join('; ') || 'a field has the wrong type');
+      if (problem(card)) throw new Error(problem(card));
       if (`${card.id}.json` !== name) throw new Error(`the file holds the id ${card.id}`);
       cards.push(card);
     } catch (error) { broken.push({ file: path.join(dir, name), message: error.message }); }

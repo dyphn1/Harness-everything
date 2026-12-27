@@ -119,7 +119,7 @@ test('one broken card is named and hides nothing, and a missing id runs no gate'
     assert.match(r.stderr, /cannot be read and is left out.*bad\.json/);
   }
   const whole = { id: 'bad', title: 'Bad', owner: 'Bob', write_set: ['x/'], accept: 'node --test' };
-  for (const wrong of [{ depends_on: {} }, { title: null }, { write_set: 'x/' }, { notes: 'x' }, { slots: [null] }, { slots: [{ name: 'a', level: 'L1' }] }, { skill: { id: 'tdd' } }, { id: 'good' }]) {
+  for (const wrong of [{ depends_on: {} }, { title: null }, { write_set: 'x/' }, { notes: 'x' }, { slots: [null] }, { slots: [{ name: 'a', level: 'L1' }] }, { skill: { id: 'tdd' } }, { skill: { id: 'tdd', first: '' } }, { slots: [{ name: 'a', value: 'b' }] }, { id: 'good' }]) {
     fs.writeFileSync(path.join(p.dir, 'board', 'items', 'bad.json'), JSON.stringify({ ...whole, ...wrong }));
     for (const args of [['board', 'show'], ['board', 'view', 'good'], ['board', 'next']]) {
       const r = p.cli(args);

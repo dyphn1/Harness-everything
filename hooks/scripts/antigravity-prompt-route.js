@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawnWithInput } = require('./lib/child-input');
 const {
   readJsonStdin,
   resolveKernelRouter,
@@ -138,7 +138,7 @@ async function main() {
       ...(payload.workspacePaths ? { workspacePaths: payload.workspacePaths } : {})
     };
 
-    const run = spawnSync(process.execPath, [routerScript], {
+    const run = spawnWithInput(process.execPath, [routerScript], {
       input: JSON.stringify(routerInput),
       encoding: 'utf8',
       env: process.env,

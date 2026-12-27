@@ -50,6 +50,7 @@ function makeFixture(layout, withRouter = true, name = layout) {
   fs.writeFileSync(path.join(coreDir, 'SKILL.md'), '---\nname: harness-everything\n---\nCore fixture.\n');
   fs.copyFileSync(SOURCE_HOOK, fixtureHook);
   fs.copyFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'binding-resolver.js'), path.join(hookDir, 'lib', 'binding-resolver.js'));
+  fs.copyFileSync(path.join(ROOT, 'hooks', 'scripts', 'lib', 'child-input.js'), path.join(hookDir, 'lib', 'child-input.js'));
   for (const file of ['skills.js', 'manifest.js', 'packaging-noise.js', 'skill-root.js']) {
     fs.copyFileSync(path.join(SOURCE_SKILLS_LIB, file), path.join(fixtureRoot, 'scripts', 'lib', file));
   }

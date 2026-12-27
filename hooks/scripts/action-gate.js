@@ -498,7 +498,11 @@ const PGREP_F = String.raw`\bpgrep\s+((?:-\w+\s+)*-\w*f\w*(?:\s+-\w+)*)\s+(?:--\
 const LOOP_END = String.raw`((?:(?!(?<=[;\n&})]\s*)done\b)[\s\S])*)(?<=[;\n&})]\s*)done\b`;
 // Certain is only a body of commands that never end a loop. Any other command could, so the list names the few that cannot.
 const HARMLESS = /^(?:sleep|echo|printf|date|uptime|true|:)(?=\s|$)/;
-const onlyWaits = body => body.split(/[;\n]|&&|\|\|/).map(command => command.trim()).filter(Boolean).every(command => HARMLESS.test(command));
+const onlyWaits = (body, raw) => !/\$\(|`|\$\{[^}]*\?/.test(raw) // a substitution or ${name:?} can end the shell
+  && body.replace(/&?>+\s*&?\s*[^\s;|&]+/g, '').split(/[;\n]|&&|\|\|/).map(command => command.trim()).filter(Boolean)
+    .every(command => HARMLESS.test(command) && !/[&|()<>]/.test(command));
+// Something around the loop that can end it or give a word another meaning.
+const OUTER_END = /\b(?:kill|pkill|killall|trap|alias|function|ulimit|set|setopt|shopt|enable|source)\b|\(\)\s*\{|\bdone\s*&(?!&)|\b(?:ba|z|k|da)?sh\s+-\w*e/;
 // The forms whose only end is a pgrep that finds nothing. Everything else has, or may have, another end.
 const ENDLESS = [
   new RegExp(String.raw`\b(?:while\s+|until\s+!\s*)${PGREP_F}[;\n]\s*do\b${LOOP_END}`, 'dg'),
@@ -517,14 +521,14 @@ function scriptsIn(command, all = false) {
 function waitsForItself(exact, text) {
   // In the prepared text a quoted example is one word and a here-document is gone, so this says that a loop runs.
   if (!/\bpgrep\s+(?:-\w+\s+)*-\w*f\w*\s[\s\S]*\bdone\b/.test(text)) return false;
-  if (/\bset\s+-\w*(?:e|o\s+errexit)|\b(?:ba|z|k|da)?sh\s+-\w*e/.test(exact)) return false; // any command that fails ends it
+  if (OUTER_END.test(exact)) return false;
   return scriptsIn(exact).some(script => {
     // Quoted words are no commands: a message with "done" or "exit" in it changes nothing.
     const code = script.replace(QUOTED, quoted => quoted[0] + 'x'.repeat(quoted.length - 2) + quoted[0]);
     return ENDLESS.some(form => [...code.matchAll(form)].some(match => {
       const pattern = script.slice(...match.indices[2]).replace(/^(["'])([\s\S]*)\1$/, '$2');
       // -x wants the whole command line to match, which a longer command never does.
-      if (/x/.test(match[1]) || !onlyWaits(match[3])) return false;
+      if (/x/.test(match[1]) || !onlyWaits(match[3], script.slice(...match.indices[3]))) return false;
       if (script[match.indices[2][0]] === '"' && /`|\$[\w{(]/.test(pattern)) return false; // unknown here
       try { return new RegExp(pattern).test(exact); } catch { return false; }
     }));

@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { spawnWithInput } = require('../hooks/scripts/lib/child-input');
 
 const ROOT = path.resolve(__dirname, '..');
 const HOOK = path.join(ROOT, 'hooks', 'scripts', 'secret-mask.js');
@@ -19,7 +20,7 @@ const UNKNOWN_SHAPE = hex(3).slice(0, 40);
 
 function run(payload, { args = [], env = {} } = {}) {
   const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/KEY|TOKEN|SECRET|PASS/i.test(name)));
-  const r = spawnSync(process.execPath, [HOOK, ...args], {
+  const r = spawnWithInput(process.execPath, [HOOK, ...args], {
     input: typeof payload === 'string' ? payload : JSON.stringify(payload), env: { ...clean, ...env }, encoding: 'utf8',
   });
   assert.equal(r.status, 0, r.stderr);

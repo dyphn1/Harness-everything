@@ -4,7 +4,7 @@
 // Wrap router output in JSON hookSpecificOutput.additionalContext. Codex
 // treats stdout beginning with "[" (including routing banners) as JSON-like.
 
-const { spawnSync } = require('child_process');
+const { spawnWithInput } = require('./lib/child-input');
 const { resolveCoreScript } = require('./lib/binding-resolver');
 const ROUTER = resolveCoreScript('prompt-route.js');
 
@@ -24,7 +24,7 @@ function finish() {
   // syntax in user prompts; native agent/task scope and native permissions
   // remain authoritative.
   if (!ROUTER) process.exit(0);
-  const result = spawnSync(process.execPath, [ROUTER], { input, encoding: 'utf8', env: { ...process.env, HARNESS_CODEX_COMPACT_ROUTER: process.env.HARNESS_CODEX_PROFILE === 'compact' ? '1' : '' }, timeout: 25000 });
+  const result = spawnWithInput(process.execPath, [ROUTER], { input, encoding: 'utf8', env: { ...process.env, HARNESS_CODEX_COMPACT_ROUTER: process.env.HARNESS_CODEX_PROFILE === 'compact' ? '1' : '' }, timeout: 25000 });
   const stderr = String(result.stderr || '');
   if (stderr) process.stderr.write(stderr);
   const registryDiagnostics = stderr.split(/\r?\n/)
