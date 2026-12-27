@@ -198,7 +198,7 @@ for (const args of [['--hermes'], ['--codex'], ['--claude', '--no-skills']]) {
 }
 
 // Runs the installer as if a person sat at a terminal and pressed Enter in every menu.
-function atTerminal(t, args) {
+function atTerminal(t, args, { key = "undefined, { name: 'return' }", status = 0 } = {}) {
   const { repo, home, base } = project(t);
   const preload = path.join(base, 'terminal.js');
   fs.writeFileSync(preload, `
@@ -207,10 +207,10 @@ function atTerminal(t, args) {
     Object.defineProperty(process, 'stdin', { value: stdin });
     Object.defineProperty(process.stdout, 'isTTY', { value: true });
     let idle = 0; // a second without a menu ends it
-    const keys = setInterval(() => { idle = stdin.listenerCount('keypress') ? 0 : idle + 1; if (idle > 50) clearInterval(keys); stdin.emit('keypress', undefined, { name: 'return' }); }, 20);`);
+    const keys = setInterval(() => { idle = stdin.listenerCount('keypress') ? 0 : idle + 1; if (idle > 50) clearInterval(keys); stdin.emit('keypress', ${key}); }, 20);`);
   const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData'), HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, 'state') };
   const run = spawnSync(process.execPath, ['-r', preload, path.join(ROOT, 'scripts', 'harness-install.js'), ...args], { cwd: repo, env, encoding: 'utf8' });
-  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.status, status, run.stderr);
   return { repo, out: run.stdout };
 }
 
@@ -238,4 +238,9 @@ test('verify names an option it does not know and runs no test', t => {
   assert.match(wrong.stderr, /unknown option --bogus/);
   assert.doesNotMatch(wrong.stdout, /TESTS-RAN/);
   assert.match(run(['verify']).stdout, /TESTS-RAN/, 'control: without it the test runs');
+});
+
+test('Ctrl+C in a menu ends it and installs nothing', t => {
+  const { repo } = atTerminal(t, ['install'], { key: "undefined, { name: 'c', ctrl: true }", status: 130 });
+  assert.deepEqual(fs.readdirSync(repo), ['.git']);
 });

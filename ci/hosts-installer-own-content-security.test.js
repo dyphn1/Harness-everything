@@ -437,3 +437,24 @@ test('git sees none of our skills after an install, for every host', (t) => {
     assert.doesNotMatch(seen, /skills/, `${host}: ${seen.slice(0, 300)}`);
   }
 });
+
+test('where links are not possible the skills are copied, and --symlink says why it cannot', (t) => {
+  const preload = path.join(os.tmpdir(), `no-links-${process.pid}.js`);
+  fs.writeFileSync(preload, "require('fs').symlinkSync = () => { throw Object.assign(new Error('EPERM: links are off'), { code: 'EPERM' }); };");
+  t.after(() => fs.rmSync(preload, { force: true }));
+  const before = process.env.NODE_OPTIONS;
+  process.env.NODE_OPTIONS = `--require "${preload.replace(/\\/g, '/')}"`;
+  try {
+    const s = setup(t);
+    ok(s.run('install', '--claude', '-y'));
+    assert.ok(!fs.lstatSync(path.join(s.repo, '.claude/skills/tdd')).isSymbolicLink());
+    ok(s.run('verify-install', '--root', s.repo));
+    ok(s.run('verify-install', '--manifest', path.join(s.repo, '.claude/harness-everything/manifest.json')));
+    assert.equal(s.run('verify-install', '--root', s.dir).status, 1);
+    const strict = setup(t).run('install', '--claude', '--symlink', '-y');
+    assert.equal(strict.status, 1);
+    assert.match(strict.stderr, /links are off/);
+  } finally {
+    if (before === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = before;
+  }
+});
