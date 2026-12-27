@@ -191,7 +191,8 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   assert.strictEqual(at('git push'), 'secrets-file-push', 'a deleted file is still in the history');
   const why = command => gate.classify({ ...payload(command), cwd: repo }, table.rules, sessionDir).reason;
   assert.match(why('git push --force'), /overwrites the history/);
-  assert.doesNotMatch(why('git push'), /overwrites the history/);
+  for (const command of ['git push', 'git push -n -f && git push']) assert.doesNotMatch(why(command), /overwrites the history/, command);
+  assert.match(why('git push origin +secret'), /overwrites the history/);
   // A yes holds for these files, not for the next secret behind the same command.
   const decide = id => gate.evaluatePreToolUse({ ...payload('git push'), tool_use_id: id, cwd: repo }, { host: 'claude', sessionDir });
   assert.strictEqual(decide('p1').kind, 'ask');
@@ -226,8 +227,8 @@ test('a push that sends a secrets file for the first time is asked, for exactly 
   git('switch', '-q', 'work'); git('branch', '-qD', 'kept');
   assert.strictEqual(at('git switch main && git merge work && git push'), null, 'no secrets file anywhere');
   for (const command of ['git mv a.js .env && git commit -m x && git push', 'git mv a.js conf/.env.prod && git commit -m x && git push -u origin HEAD']) assert.strictEqual(at(command), 'secrets-file-push', command);
-  assert.strictEqual(at('git mv a.js .env -f && git commit -m x && git push'), 'secrets-file-push', 'an option at the end');
-  for (const command of ['git mv a.js c.js && git commit -m x && git push', 'git commit -m x && git push && git mv a.js .env', 'git mv -n a.js .env && git commit -m x && git push']) assert.strictEqual(at(command), null, command);
+  for (const command of ['git mv a.js .env -f && git commit -m x && git push', 'git mv -- -n .env && git commit -m x && git push']) assert.strictEqual(at(command), 'secrets-file-push', command);
+  for (const command of ['git mv a.js c.js && git commit -m x && git push', 'git commit -m x && git push && git mv a.js .env', 'git commit -m x && git mv a.js .env && git push', 'git mv -n a.js .env && git commit -m x && git push']) assert.strictEqual(at(command), null, command);
   // The yes covers every file that the question named, and no other.
   const chain = id => gate.evaluatePreToolUse({ ...payload('git add . && git commit -m x && git push'), tool_use_id: id, cwd: repo }, { host: 'claude', sessionDir });
   for (const file of ['.env.one', '.env.two']) fs.writeFileSync(path.join(repo, file), 'x');
