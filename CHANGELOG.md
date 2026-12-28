@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.33.0](https://github.com/dyphn1/Harness-everything/compare/v1.32.0...v1.33.0) (2026-12-28)
+
+### Features
+
+* **action-gate:** let the user name scratch folders, and count bin as a cache ([d8bf491](https://github.com/dyphn1/Harness-everything/commit/d8bf491c9199b3d28fd635e6c20865dfd08ce8b9))
+* **action-gate:** record built-in subagents of codex and antigravity as workers ([2e26f1a](https://github.com/dyphn1/Harness-everything/commit/2e26f1a5d1ee2be8746b20207f9913db2e158243))
+* **action-gate:** record what can be repaired on codex and antigravity ([5accc3e](https://github.com/dyphn1/Harness-everything/commit/5accc3e8ed5b543a950fa92b5f8b456da4691d3b))
+* **action-gate:** stop workers, and ask only for what cannot be repaired ([6dce7ac](https://github.com/dyphn1/Harness-everything/commit/6dce7ac158722d6fbb2620035efa41e699eaab89))
+
+### Bug Fixes
+
+* **action-gate:** count a windows path on another system as uncertain ([357f2eb](https://github.com/dyphn1/Harness-everything/commit/357f2eb1a295e4af623595786b974a7e6044f236))
+
 ## [1.32.0](https://github.com/dyphn1/Harness-everything/compare/v1.31.3...v1.32.0) (2026-12-28)
 
 ### Features
