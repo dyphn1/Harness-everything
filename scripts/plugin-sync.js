@@ -911,6 +911,7 @@ module.exports = {
   parseArgs,
   parseJsonOutput,
   resolveOnPath,
+  queryClaudePlugin,
   sync,
   textHasMarketplace,
   textHasPlugin

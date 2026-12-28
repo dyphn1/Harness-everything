@@ -1,0 +1,180 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawnSync } = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const id = 'harness-everything@harness-everything';
+const version = require('../package.json').version;
+const registration = require('../hooks/hooks.json');
+const { referencedScripts } = require('../scripts/lib/host-package');
+const legacy = { type: 'command', command: 'node "/old/skills/harness-everything/scripts/tier-router.js"' };
+const custom = { type: 'command', command: 'echo mine' };
+
+function fixture(t) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-update-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const cwd = path.join(home, 'project');
+  const bin = path.join(home, 'bin');
+  const file = path.join(cwd, '.claude', 'settings.json');
+  const installPath = path.join(home, 'plugin');
+  const state = path.join(home, 'plugin.json');
+  const calls = path.join(home, 'calls');
+  for (const dir of [bin, path.dirname(file), path.join(home, '.claude'), path.join(installPath, '.claude-plugin'), path.join(installPath, 'hooks', 'scripts')]) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const manifest = { name: 'harness-everything', version };
+  const plugin = { id, version, scope: 'user', enabled: true, projectEnabled: false, installPath };
+  const scripts = referencedScripts(registration).map(file => path.join(installPath, file));
+  fs.writeFileSync(path.join(installPath, '.claude-plugin', 'plugin.json'), JSON.stringify(manifest));
+  const hooks = path.join(installPath, 'hooks', 'hooks.json');
+  fs.writeFileSync(hooks, JSON.stringify(registration));
+  for (const script of scripts) {
+    fs.mkdirSync(path.dirname(script), { recursive: true });
+    fs.writeFileSync(script, '');
+  }
+  fs.writeFileSync(calls, '');
+  const mock = path.join(bin, 'mock.js');
+  fs.writeFileSync(mock, [
+    "const fs = require('fs');",
+    'const args = process.argv.slice(2).join(" ");',
+    'const { STATE, CALLS, PLUGIN, FILE, FAIL, CHANGE } = process.env;',
+    'if (args === "--version") console.log("2.1.358");',
+    'else if (args === "plugin list --json") console.log(fs.readFileSync(STATE, "utf8"));',
+    'else if (args === "plugin marketplace list --json") console.log(JSON.stringify([{name:"harness-everything"}]));',
+    'else {',
+    '  fs.appendFileSync(CALLS, args + "\\n");',
+    '  if (args.startsWith("plugin marketplace update ")) process.exit(0);',
+    '  if (!/^plugin (install|update) .* --scope user/.test(args) || FAIL) process.exit(1);',
+    '  if (CHANGE) fs.appendFileSync(FILE, " ");',
+    '  fs.writeFileSync(STATE, JSON.stringify([JSON.parse(PLUGIN)]));',
+    '}'
+  ].join('\n'));
+  const shim = path.join(bin, process.platform === 'win32' ? 'claude.cmd' : 'claude');
+  const command = process.platform === 'win32'
+    ? '@"' + process.execPath + '" "' + mock + '" %*\r\n'
+    : '#!/bin/sh\nexec "' + process.execPath + '" "' + mock + '" "$@"\n';
+  fs.writeFileSync(shim, command, { mode: 0o755 });
+  const env = {
+    HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, CODEX_HOME: path.join(home, '.codex'),
+    PATH: bin, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec,
+    CALLS: calls, FILE: file, STATE: state, PLUGIN: JSON.stringify(plugin)
+  };
+  const run = (args = [], extra = {}, cli = path.join(root, 'bin', 'cli.js')) =>
+    spawnSync(process.execPath, [cli, 'update', '--json', ...args], { cwd, env: { ...env, ...extra }, encoding: 'utf8' });
+  const set = entries => fs.writeFileSync(state, JSON.stringify(entries));
+  set([]);
+  const settings = { hooks: { UserPromptSubmit: [{ hooks: [legacy] }] } };
+  fs.writeFileSync(file, JSON.stringify(settings));
+  return { home, file, hooks, script: scripts[0], plugin, set, run, shim, calls: () => fs.readFileSync(calls, 'utf8') };
+}
+
+test('preview and declined migration leave both plugin and settings alone', t => {
+  const { file, run, calls } = fixture(t);
+  const before = fs.readFileSync(file, 'utf8');
+  const preview = run(['--dry-run']);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.deepEqual(JSON.parse(preview.stdout).changes[0].commands, [legacy.command]);
+  assert.notEqual(run().status, 0);
+  assert.equal(calls(), '');
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+});
+
+test('migrate only Harness commands after activation, then leave the second run untouched', t => {
+  const { home, file, run, calls } = fixture(t);
+  const foreignScript = path.join(home, 'harness-everything', 'scripts', 'tier-router.js');
+  fs.mkdirSync(path.dirname(foreignScript), { recursive: true });
+  fs.writeFileSync(foreignScript, '');
+  const foreign = { id: 'foreign', hooks: [{ type: 'command', command: 'node "' + foreignScript + '"' }] };
+  const mixed = { matcher: 'mine', hooks: [legacy, custom] };
+  const tagged = { id: 'harness:pre:router', hooks: [legacy, custom], matcher: 'Bash' };
+  const groups = [mixed, { hooks: [legacy] }, tagged, tagged, foreign];
+  const config = { theme: 'dark', hooks: { UserPromptSubmit: groups } };
+  fs.writeFileSync(file, JSON.stringify(config, null, 2).replace(/\n/g, '\r\n') + '\r\n');
+  const local = path.join(home, '.claude', 'settings.local.json');
+  fs.writeFileSync(local, JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [legacy] }] } }));
+  const result = run(['--yes']);
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.equal(JSON.parse(result.stdout).status, 'current');
+  assert.match(JSON.parse(result.stdout).doctor, /missing-hook-files/);
+  assert.match(calls(), /plugin install .* --scope user/);
+  const content = fs.readFileSync(file, 'utf8');
+  assert.match(content, /\r\n$/);
+  assert.deepEqual(JSON.parse(content).hooks.UserPromptSubmit, [
+    { matcher: 'mine', hooks: [custom] }, { matcher: 'Bash', hooks: [custom] },
+    { matcher: 'Bash', hooks: [custom] }, foreign
+  ]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(local)), {});
+  const before = [calls(), fs.statSync(file).mtimeMs, fs.statSync(local).mtimeMs];
+  assert.equal(run().status, 0);
+  assert.deepEqual([calls(), fs.statSync(file).mtimeMs, fs.statSync(local).mtimeMs], before);
+});
+
+test('failed sync, disabled plugin, missing CLI and changed settings stop cleanup', t => {
+  const { file, run, plugin, set, shim, calls } = fixture(t);
+  const before = fs.readFileSync(file, 'utf8');
+  assert.notEqual(run(['--yes'], { FAIL: '1' }).status, 0);
+  set([{ ...plugin, enabled: false }]);
+  assert.notEqual(run(['--yes']).status, 0);
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(before), enabledPlugins: { [id]: false } }));
+  set([plugin]);
+  assert.notEqual(run(['--yes']).status, 0);
+  fs.writeFileSync(file, before);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  set([]);
+  assert.notEqual(run(['--yes'], { CHANGE: '1' }).status, 0);
+  assert.equal(fs.readFileSync(file, 'utf8'), before + ' ');
+  fs.unlinkSync(shim);
+  const previous = calls();
+  assert.notEqual(run(['--yes']).status, 0);
+  assert.equal(calls(), previous);
+  assert.equal(fs.readFileSync(file, 'utf8'), before + ' ');
+});
+
+test('invalid settings and incomplete installations cannot authorize removal', t => {
+  const { file, run, set, plugin, script, hooks, calls } = fixture(t);
+  for (const invalid of ['{', '{"theme":"dark","the\\u006de":"light"}']) {
+    fs.writeFileSync(file, invalid);
+    assert.notEqual(run(['--yes']).status, 0);
+    assert.equal(fs.readFileSync(file, 'utf8'), invalid);
+  }
+  assert.equal(calls(), '');
+  const before = JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [legacy] }] } });
+  fs.writeFileSync(file, before);
+  fs.linkSync(file, file + '.linked');
+  assert.notEqual(run(['--yes']).status, 0);
+  assert.equal(calls(), '');
+  fs.unlinkSync(file + '.linked');
+  set([plugin]);
+  const { UserPromptSubmit } = registration.hooks;
+  fs.writeFileSync(hooks, JSON.stringify({ hooks: { UserPromptSubmit } }));
+  assert.notEqual(run(['--yes']).status, 0);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  fs.writeFileSync(hooks, JSON.stringify(registration));
+  fs.unlinkSync(script);
+  assert.notEqual(run(['--yes']).status, 0);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+});
+
+test('a clean update from an npm cache remains usable after the cache disappears', t => {
+  const { home, file, run, calls } = fixture(t);
+  fs.unlinkSync(file);
+  const cache = path.join(home, '_npx', 'abc', 'node_modules', 'harness-everything');
+  fs.mkdirSync(cache, { recursive: true });
+  for (const entry of ['package.json', 'bin', 'scripts', 'v2', 'hooks/hooks.json', 'hooks/scripts/lib/command-name.js']) {
+    fs.cpSync(path.join(root, entry), path.join(cache, entry), { recursive: true });
+  }
+  const result = run([], {}, path.join(cache, 'bin', 'cli.js'));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(JSON.parse(result.stdout).status, 'current');
+  const before = calls();
+  assert.match(before, /plugin install .* --scope user/);
+  assert.doesNotMatch(before, /_npx/);
+  fs.rmSync(cache, { recursive: true });
+  assert.equal(run().status, 0);
+  assert.equal(calls(), before);
+  assert.equal(fs.existsSync(file), false);
+});

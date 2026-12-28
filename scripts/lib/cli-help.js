@@ -35,6 +35,11 @@ Options:
   --skills        Skills
   -g, --global    Hooks and rules in your home folder; with --skills, its skills and not those here
   -y, --yes       Ask nothing: this project and its skills; your home folder only with --global`],
+    ['update', '[options]', 'Update the Claude Code plugin and migrate its old hooks', `Checks the user plugin and the settings of your home and this project.
+  --dry-run       Show the plan without making changes
+  -y, --yes       Approve the listed hook removals
+  --json          Print the plan and result as JSON
+Without --yes, removal needs a terminal and an explicit yes.`],
     ['plugin-sync', '[options]', 'Install or update the plugin on Claude Code, Codex, Antigravity', null],
     ['codex-hooks', '<install|status|uninstall>', 'Hooks in the Codex user settings, when the plugin hooks do not run', `Trust the hooks in Codex with /hooks afterwards. Trust one set only: these or the ones of
 the plugin. With both, every hook runs twice.
