@@ -45,8 +45,8 @@ try {
     const fallback = builtinById.get(rule.id);
     assert.ok(fallback, `built-in fallback must contain ${rule.id}`);
     assert.deepStrictEqual(
-      { tools: fallback.tools, pattern: fallback.pattern, flags: fallback.flags, reason: fallback.reason, scope: fallback.scope },
-      { tools: rule.tools, pattern: rule.pattern, flags: rule.flags, reason: rule.reason, scope: rule.scope },
+      { tools: fallback.tools, pattern: fallback.pattern, flags: fallback.flags, reason: fallback.reason, scope: fallback.scope, class: fallback.class },
+      { tools: rule.tools, pattern: rule.pattern, flags: rule.flags, reason: rule.reason, scope: rule.scope, class: rule.class },
       `built-in fallback must stay aligned with configured rule ${rule.id}`,
     );
   }
@@ -57,8 +57,8 @@ try {
   matched(table, 'git push -uf origin main', 'git-force-push');
   matched(table, 'git reset -q --hard HEAD~1', 'git-reset-hard');
   matched(table, 'git -c key=value reset --hard', 'git-reset-hard');
-  matched(table, 'sudo rm -rf /opt/app', 'recursive-delete');
-  matched(table, 'bash -c "rm -rf C:/important"', 'recursive-delete');
+  matched(table, 'sudo rm -rf /opt/x/app', 'recursive-delete');
+  matched(table, 'bash -c "rm -rf C:/x/important"', 'recursive-delete');
   matched(table, 'ri -Recurse -Force C:\\repo\\x', 'powershell-recursive-force-delete', 'PowerShell');
   matched(table, 'rm -r -fo C:\\repo\\x', 'powershell-recursive-force-delete', 'PowerShell');
 

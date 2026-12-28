@@ -6,21 +6,23 @@ This page describes what [action-gate.js](../../hooks/scripts/action-gate.js) an
 
 ## What a match does
 
-| Host | Calls that reach the gate | A match does |
-| --- | --- | --- |
-| Claude Code, default | `Bash`, `PowerShell`, `mcp__*` | Records it, and the permission mode decides. A **high-risk** match asks the first time, in every mode |
-| Claude Code, `always-ask` | same | Asks |
-| Claude Code, `wait-finds-itself` | same | Stops (deny) |
-| Codex | `Bash`, `apply_patch`, `mcp__*` | Stops (exit 2) |
-| Antigravity | `run_command`, as `Bash` | Stops (deny) |
-| Unknown host | any | Stops |
+The role decides first, then what can be repaired ([GATE-003](../adr/GATE-003-host-decides-permission.md#amendment-the-role-decides-first)).
+
+| Class | Coordinator or person on Claude Code | Codex, Antigravity, unknown host | Worker, on every host |
+| --- | --- | --- | --- |
+| Banned | Stops, and names the safe form | Stops | Stops |
+| Irreversible | Asks **every time**, in every permission mode | Stops | Stops |
+| Repairable | Records it, and the permission mode decides; `always-ask` asks | Stops | Stops |
+| `wait-finds-itself` | Stops | Stops | Stops |
+
+When a command matches several rules, the most severe class decides. Calls that reach the gate: `Bash`, `PowerShell` and `mcp__*` on Claude Code; `Bash`, `apply_patch` and `mcp__*` on Codex; `run_command`, as `Bash`, on Antigravity.
 
 - Codex and Antigravity call every shell `Bash`, also when PowerShell runs the command. On Windows the gate therefore reads their commands both ways, as Bash and as PowerShell. No rule lists `apply_patch`, so a patch passes, with one exception on Codex: a patch that would write the placeholder of a hidden secret into a file that holds the real one is stopped. OpenCode has no action gate.
 - A broken rule table keeps the same rules: the built-in fallback equals the JSON table, and a test compares them.
 
 ## Who runs the call
 
-The audit record says whether a worker runs the call. **No decision depends on it yet** ([#796](https://github.com/dyphn1/Harness-everything/issues/796)).
+A worker is stopped in every class and told to name the action in its report ([#796](https://github.com/dyphn1/Harness-everything/issues/796)).
 
 | Signal | Who sets it | Covers |
 | --- | --- | --- |
@@ -30,28 +32,22 @@ The audit record says whether a worker runs the call. **No decision depends on i
 
 Without a signal the record has `role: null`: a coordinator or a person. The record also keeps the names of the input fields, without their values, so that a changed host is noticed. Codex 0.180.0 and Antigravity 1.6.4 were measured live on Windows on 2026-12-28; for Claude Code, a [recorded session](../../benchmarks/results/live-host/claude-325-3b-s2b/README.md) has the field on the Bash calls of a subagent only.
 
-## High-risk actions
+## Irreversible actions
 
-High risk means one of these:
-
-- sending a secrets file, running a downloaded script or making a repository public;
-- any other matched command that names a secrets file, for example `rm -rf ~/.ssh/id_rsa`;
-- a structured call that changes a secret, a permission or a collaborator.
-
-```mermaid
-flowchart LR
-  A["High-risk match<br/>on Claude Code"] --> B{"Same call approved<br/>in this session?"}
-  B -->|No| C["Asks the user"]
-  C -->|"yes, and it succeeds"| D["Remembered"]
-  C -->|no| E["Does not run"]
-  B -->|Yes| F["Message only,<br/>the permission mode decides"]
-```
-
-- The same call means the same text or arguments, in the same folder and the same session. Another target, or a command added to it, asks again.
-- A run that failed is not remembered.
+- **No memory.** A yes holds for one call. The same call asks again.
 - Where nobody can answer, such as `claude -p`, the call does not run.
-- Codex and Antigravity have no verified way to ask, so they stop every match, also a high-risk one.
-- See [GATE-003](../adr/GATE-003-host-decides-permission.md) for the decision.
+- Any matched command that names a secrets file is irreversible, for example `kubectl apply -f server.key`.
+
+**A recursive delete and `git clean`** are judged by what would be lost. The gate asks Git, which takes about 0.1 to 0.6 seconds on Windows; no other command pays for it.
+
+| What would go | Class |
+| --- | --- |
+| Only scratch space or caches, or nothing is there | not matched |
+| Only committed files without changes | repairable |
+| Untracked, ignored or changed files; anything outside a repository; a target that the gate cannot read, such as `$X` or `*` | irreversible |
+
+- **Caches:** `node_modules`, `__pycache__`, `dist`, `build`, `coverage`, `target`, `.cache`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache`, `.gradle` and `.nyc_output`, and only when Git ignores the folder.
+- A variable is read when its value is certain: `W=/a/b; rm -rf $W/c`.
 
 ## How a command is read
 
@@ -72,21 +68,24 @@ The audit record still holds the hash of the exact command, not of the prepared 
 
 ## Shell rules
 
-| Rule | Stops | Passes |
+| Rule | Matches | Passes |
 | --- | --- | --- |
 | `git-force-push` | `git push --force`, `-f`, `+ref` | `git push origin docs/hand-off`, `--dry-run`, `--help` |
 | `git-remote-delete` | `git push origin --delete x`, `:x`, `--mirror` | `git push origin main` |
 | `git-reset-hard` | `git reset --hard` | `git reset --keep` |
-| `git-discard-changes` | `git checkout -- .`, `git checkout -f`, `git restore .`, `git restore --staged --worktree .`, `git stash clear` | One named file, `git restore --staged .` |
-| `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX` | `git clean -nfd` |
-| `recursive-delete` | `rm -r`, `rm -rf` outside scratch space | `rm -f file`, a scratch path, `$TMPDIR/x`, `node_modules` |
+| `git-discard-changes` | `git checkout -- .`, `git checkout -f`, `git restore .`, `git restore --staged --worktree .` | One named file, `git restore --staged .` |
+| `git-stash-clear` | `git stash clear` | `git stash drop` |
+| `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX` | `git clean -nfd`, a clean that takes only caches |
+| `recursive-delete` | `rm -r`, `rm -rf` outside scratch space | `rm -f file`, a scratch path, `$TMPDIR/x`, an ignored `node_modules` |
 | `find-delete` | `find … -delete`, `find … -exec rm` outside scratch space | `find` without them |
 | `powershell-recursive-force-delete` | `Remove-Item -Recurse` and its aliases, `cmd /c rmdir /s` and `cmd /c del /s`, outside scratch space | One file, `-WhatIf` |
 | `sql-destructive-ddl` | `DROP TABLE`, `DATABASE` or `SCHEMA`, `TRUNCATE`, `DELETE FROM` without `WHERE` | `truncate -s 0 app.log` |
 | `package-publish` | `npm publish` and the same in pnpm, yarn, cargo and poetry, `twine upload`, `docker push` | `--dry-run` |
 | `github-release-create` | `gh release create` | `--draft` |
 | `github-delete` | `gh repo delete`, `gh release delete` | `gh release view` |
-| `production-deploy` | `kubectl apply` or `delete`, `terraform apply` or `destroy`, `helm upgrade`, `install` or `uninstall`, other deploy commands | `--dry-run=client`, `npm run deploy:docs` |
+| `production-deploy` | `kubectl apply`, `terraform apply`, `helm upgrade` or `install`, other deploy commands | `--dry-run=client`, `npm run deploy:docs` |
+| `external-delete` | `kubectl delete`, `terraform destroy`, `helm uninstall` | `--dry-run=client` |
+| `access-change` | `gh secret set` or `delete`, `gh repo deploy-key add`, `kubectl create secret`, `role` or `rolebinding` | `gh secret list` |
 | `secrets-file-send` | A secrets file uploaded or piped by `curl`, `wget`, `scp`, `rsync`, `nc`, `ssh`, a cloud copy, `gh gist create` or `gh release upload`; its content in a GitHub issue, pull request or comment (`--body-file .env`, `"$(cat .env)"`, `cat .env \| gh …`) | `cat .env`, a text that only names the file, `curl --key client.key`, `scp host:.env .`, `.env.example`, `id_rsa.pub` |
 | `environment-send` | `env \| curl -d @- …`, `printenv \| nc …`, `curl -d "$(env)" …`, the same into GitHub | `env \| grep PATH`, `env A=1 node a.js \| curl …` |
 | `secrets-file-push` | A push that sends a secrets file for the first time: `git push`, `harness push`, `gh repo create --push`, also when a later commit deletes the file, and `git add .env && git commit … && git push` | A file that this remote has already, `--dry-run`, `--tags` without such a tag, `git add` and `git commit` alone |
@@ -94,6 +93,13 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `remote-script-run` | `curl … \| sh`, `iwr … \| powershell -`, `bash <(curl …)`, `sh -c "$(curl …)"`, a download that the same command runs | `curl … \| python3 -m json.tool`, `curl -o file` |
 | `github-make-public` | `gh repo edit --visibility public` | `--visibility private` |
 | `wait-finds-itself` | A loop of simple commands whose only end is that `pgrep -f <text>` finds nothing, when the text is found in the command itself: `while pgrep -f codex; do sleep 5; done`, the same with `until ! pgrep`, and `while true; do pgrep -f codex \|\| break; …`. Always stopped, on every host that has the gate; the message names `harness wait`. On Linux one such wait finds itself; on macOS two waits for the same thing find each other | A loop with another end: `for i in $(seq 60)`, a second condition, a pipe behind `pgrep`, a `timeout` around it, or any command in its body except `sleep`, `echo`, `printf`, `date`, `uptime`, `true` and `:`. Such a wait can still go on for ever, but the gate cannot be certain, so on Claude Code and Codex the model only gets a reminder. Also `pgrep -f '[c]odex exec'`, `pgrep -x codex`, a pattern in a variable |
+
+| Class | Rules |
+| --- | --- |
+| Banned | `git-reset-hard`, `git-discard-changes` |
+| Repairable | `git-force-push`, `git-remote-delete`, `package-publish`, `github-release-create`, `production-deploy` |
+| By what is lost | `git-clean-force-delete`, `recursive-delete`, `find-delete`, `powershell-recursive-force-delete` |
+| Irreversible | every other rule |
 
 **Secrets files:** `.env` and `.env.<name>` (not `example`, `sample`, `template` or `dist`), private SSH keys, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc`, `.git-credentials`, the start files of a shell (`.zshrc`, `.zprofile`, `.bashrc`, `.profile`, `.envrc` and the like), `.aws/credentials`, `.kube/config`, `credentials.json` and service account files.
 
@@ -105,18 +111,20 @@ The audit record still holds the hash of the exact command, not of the prepared 
 
 | Value | `secrets-file-send`, `secrets-file-push`, `environment-send`, `secret-value-send` |
 | --- | --- |
-| `"ask"` (default) | asks the first time; a host that cannot ask, such as Codex, stops the call |
-| `"deny"` | always stopped, also after an earlier yes |
+| `"ask"` (default) | asks every time; a host that cannot ask, such as Codex, stops the call |
+| `"deny"` | always stopped |
 
 There is no value that lets them pass without a question. Any other value, or a file that cannot be read, counts as `"ask"`, and the question says so.
 
-**Adding is free, pushing is asked** (owner, 2026-12-27). `git add` of a secrets file can be undone, so on Claude Code and Codex it only gives the model a reminder. The push cannot be undone. A yes holds for the files that the question was about; another secrets file behind the same command asks again. What a push sends is read from the settings of git (`push.default`, `remote.<name>.push`, `remote.pushDefault`); a name that is not known, such as `$BRANCH`, counts as any branch or tag. When the same command switches, merges or does another step before the push that can change what is sent, the gate does not guess: any secrets file in the repository that the remote does not have is asked about, and the message says to run the push on its own, which is read exactly. Limits: only the file name counts, not the content; the remote is known from its tracking branches, and one without any counts as if it had what every other remote has. A search that takes longer than three seconds looks at the files of the present commit only.
+**Adding is free, pushing is asked** (owner, 2026-12-27). `git add` of a secrets file can be undone, so on Claude Code and Codex it only gives the model a reminder. The push cannot be undone. What a push sends is read from the settings of git (`push.default`, `remote.<name>.push`, `remote.pushDefault`); a name that is not known, such as `$BRANCH`, counts as any branch or tag. When the same command switches, merges or does another step before the push that can change what is sent, the gate does not guess: any secrets file in the repository that the remote does not have is asked about, and the message says to run the push on its own, which is read exactly. Limits: only the file name counts, not the content; the remote is known from its tracking branches, and one without any counts as if it had what every other remote has. A search that takes longer than three seconds looks at the files of the present commit only.
 
 **Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
 
 **Scratch space** is the temporary directory of the system and the scratch folder of the session. A `cd` before a relative target counts. A target the gate cannot resolve is treated as outside.
 
 ## Structured tool rules
+
+Publish, deploy and merge are repairable. Delete, send, a change of secrets, permissions or collaborators, an overwrite or reset, and an unknown action that a workflow wants gated are irreversible.
 
 These decide the action from the tool name. The name of the server is ignored. Arguments matter only for a self-declared action and for making a repository public. Claude Code and Codex send `mcp__*` calls to them.
 
@@ -148,7 +156,9 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 - A copy made first (`env > a.txt`, then `curl -d @a.txt`) passes.
 - `git branch -D`, `git stash drop` and restoring one named file pass on purpose: the loss is small or git can still recover it.
 - On Codex and Antigravity a person who wants a stopped action has to run it.
-- The memory of an approval is a file in the session state. It protects against mistakes, not against an agent that forges it.
+- A package or a deploy that carries a secrets file is only noticed when the command names the file.
+- What an earlier part of the same command does to the files is not seen, except `mv` and Git commands before `git clean`.
+- The role protects against mistakes. A worker that removes its signal counts as the coordinator.
 
 ## Evidence
 

@@ -11,6 +11,7 @@
       "flags": "",
       "reason": "A file that usually holds secrets would leave this machine.",
       "scope": "always",
+      "class": "irreversible",
       "tellUser": true
     },
     {
@@ -23,6 +24,7 @@
       "flags": "",
       "reason": "All environment variables, keys included, would leave this machine.",
       "scope": "always",
+      "class": "irreversible",
       "tellUser": true
     },
     {
@@ -35,6 +37,7 @@
       "flags": "",
       "reason": "A downloaded script would run without anyone having read it.",
       "scope": "always",
+      "class": "irreversible",
       "tellUser": true
     },
     {
@@ -47,6 +50,7 @@
       "flags": "",
       "reason": "Making a repository public exposes its whole history.",
       "scope": "always",
+      "class": "irreversible",
       "tellUser": true
     },
     {
@@ -58,7 +62,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))(?=[^\\r\\n;&|]*\\s(?:--force(?:-with-lease|-if-includes)?\\b|-[A-Za-z]*f[A-Za-z]*(?=[\\s;&|)]|$)|\\+\\S))",
       "flags": "i",
       "reason": "Force-pushing can rewrite remote history.",
-      "scope": "always"
+      "scope": "always",
+      "class": "repairable"
     },
     {
       "id": "git-remote-delete",
@@ -69,7 +74,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*push\\b(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))(?=[^\\r\\n;&|]*\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))",
       "flags": "i",
       "reason": "Deleting or mirroring remote refs can lose remote work.",
-      "scope": "always"
+      "scope": "always",
+      "class": "repairable"
     },
     {
       "id": "git-reset-hard",
@@ -79,8 +85,9 @@
       ],
       "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*reset\\b[^\\r\\n;&|]*\\s--hard\\b",
       "flags": "i",
-      "reason": "git reset --hard can discard local work.",
-      "scope": "always"
+      "reason": "git reset --hard can discard local work. Use git reset --keep, which stops before it overwrites local changes.",
+      "scope": "always",
+      "class": "banned"
     },
     {
       "id": "git-discard-changes",
@@ -88,10 +95,23 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.(?=$|[\\s;&|)])|checkout\\s+(?:-f|--force)(?=$|[\\s;&|)])|restore\\b(?:(?=[^\\r\\n;&|]*\\s--worktree\\b)|(?![^\\r\\n;&|]*\\s--staged\\b))[^\\r\\n;&|]*\\s\\.(?=$|[\\s;&|)])|stash\\s+clear\\b)",
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.(?=$|[\\s;&|)])|checkout\\s+(?:-f|--force)(?=$|[\\s;&|)])|restore\\b(?:(?=[^\\r\\n;&|]*\\s--worktree\\b)|(?![^\\r\\n;&|]*\\s--staged\\b))[^\\r\\n;&|]*\\s\\.(?=$|[\\s;&|)]))",
       "flags": "i",
-      "reason": "This discards all uncommitted or stashed work.",
-      "scope": "always"
+      "reason": "This discards all uncommitted work. Use git stash, or name the single file.",
+      "scope": "always",
+      "class": "banned"
+    },
+    {
+      "id": "git-stash-clear",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*stash\\s+clear\\b",
+      "flags": "i",
+      "reason": "This discards all stashed work.",
+      "scope": "always",
+      "class": "irreversible"
     },
     {
       "id": "git-clean-force-delete",
@@ -102,7 +122,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*clean\\b(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))(?![^\\r\\n;&|]*\\s-[A-Za-z]*n)(?=[^\\r\\n;&|]*\\s(?:-[A-Za-z]*f|--force\\b))",
       "flags": "i",
       "reason": "git clean with force can remove untracked work.",
-      "scope": "always"
+      "scope": "always",
+      "class": "by-loss"
     },
     {
       "id": "recursive-delete",
@@ -112,7 +133,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*rm\\b(?=[^\\r\\n;&|]*\\s(?:-[A-Za-z]*r|--recursive\\b))",
       "flags": "i",
       "reason": "Recursive deletion outside approved scratch space is destructive.",
-      "scope": "outside-scratch"
+      "scope": "outside-scratch",
+      "class": "by-loss"
     },
     {
       "id": "find-delete",
@@ -122,7 +144,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*find\\b[^\\r\\n;&|]*\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)",
       "flags": "",
       "reason": "find can delete many files outside approved scratch space.",
-      "scope": "outside-scratch"
+      "scope": "outside-scratch",
+      "class": "by-loss"
     },
     {
       "id": "powershell-recursive-force-delete",
@@ -133,7 +156,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?![^\\r\\n;&|]*\\s-WhatIf\\b)(?=[^\\r\\n;&|]*\\s(?:-r[a-z]*\\b|/{1,2}(?:[a-z]/)*s(?:/[a-z])*(?=$|[\\s;&|)])))",
       "flags": "i",
       "reason": "Recursive deletion with PowerShell or cmd outside approved scratch space is destructive.",
-      "scope": "outside-scratch"
+      "scope": "outside-scratch",
+      "class": "by-loss"
     },
     {
       "id": "sql-destructive-ddl",
@@ -144,7 +168,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:psql|mysql|sqlcmd|sqlite3)\\b[^\\r\\n;&|]*)?\\b(?:DROP[\\s\\ue000-\\ue07f]+(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE[\\s\\ue000-\\ue07f]+[^\\s\\ue000-\\ue07f-]|DELETE[\\s\\ue000-\\ue07f]+FROM\\b(?![^\\r\\n;\\ue03b]*\\bWHERE\\b))",
       "flags": "i",
       "reason": "Destructive SQL can irreversibly remove data or schema state.",
-      "scope": "always"
+      "scope": "always",
+      "class": "irreversible"
     },
     {
       "id": "package-publish",
@@ -155,7 +180,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))",
       "flags": "i",
       "reason": "Publishing creates an external package/release side effect.",
-      "scope": "always"
+      "scope": "always",
+      "class": "repairable"
     },
     {
       "id": "github-release-create",
@@ -165,8 +191,9 @@
       ],
       "pattern": "(?:^|[;&|(\\n])\\s*gh\\s+release\\s+create\\b(?![^\\r\\n;&|]*\\s(?:--draft|-d)(?=\\s|$))",
       "flags": "i",
-      "reason": "Creating a GitHub release is an external irreversible publication action.",
-      "scope": "always"
+      "reason": "Creating a GitHub release publishes it to others.",
+      "scope": "always",
+      "class": "repairable"
     },
     {
       "id": "github-delete",
@@ -177,7 +204,8 @@
       "pattern": "(?:^|[;&|(\\n])\\s*gh\\s+(?:repo|release)\\s+delete\\b",
       "flags": "i",
       "reason": "Deleting a repository or a release cannot be undone here.",
-      "scope": "always"
+      "scope": "always",
+      "class": "irreversible"
     },
     {
       "id": "production-deploy",
@@ -185,10 +213,35 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*(?:kubectl\\s+(?:-\\S+\\s+(?:(?!apply|delete)[^\\s-]\\S*\\s+)?)*(?:apply|delete)|helm\\s+(?:upgrade|install|uninstall)|terraform\\s+(?:-\\S+\\s+)*(?:apply|destroy)|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:kubectl\\s+(?:-\\S+\\s+(?:(?!apply)[^\\s-]\\S*\\s+)?)*apply|helm\\s+(?:upgrade|install)|terraform\\s+(?:-\\S+\\s+)*apply|vercel\\s+deploy|fly\\s+deploy|gcloud\\s+run\\s+deploy|(?:npm|pnpm|yarn)\\s+(?:run\\s+)?deploy|deploy\\s+to\\s+(?:prod|production|live))(?![\\w:-])(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))",
       "flags": "i",
-      "reason": "This changes or removes an external environment and requires explicit approval.",
-      "scope": "always"
+      "reason": "This changes an external environment.",
+      "scope": "always",
+      "class": "repairable"
+    },
+    {
+      "id": "external-delete",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:kubectl\\s+(?:-\\S+\\s+(?:(?!delete)[^\\s-]\\S*\\s+)?)*delete|helm\\s+uninstall|terraform\\s+(?:-\\S+\\s+)*destroy)(?![\\w:-])(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))",
+      "flags": "i",
+      "reason": "This removes parts of an external environment, and data with them.",
+      "scope": "always",
+      "class": "irreversible"
+    },
+    {
+      "id": "access-change",
+      "tools": [
+        "Bash",
+        "PowerShell"
+      ],
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:gh\\s+secret\\s+(?:set|delete|remove)|gh\\s+repo\\s+deploy-key\\s+(?:add|delete)|kubectl\\s+(?:-\\S+\\s+(?:(?!create)[^\\s-]\\S*\\s+)?)*create\\s+(?:secret|role|rolebinding|clusterrole|clusterrolebinding))(?![\\w:-])(?![^\\r\\n;&|]*\\s--(?:dry-run(?!=(?:none|false))|help\\b))",
+      "flags": "i",
+      "reason": "This changes a key, a secret or who has access.",
+      "scope": "always",
+      "class": "irreversible"
     }
   ]
 }

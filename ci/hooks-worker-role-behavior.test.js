@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// The audit record of the gate says who runs a call, and no decision depends on it (#796).
+// The gate tells a worker from a coordinator on every host, and stops the worker (#796, GATE-003).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -32,12 +32,13 @@ const HOSTS = [
 ];
 
 for (const [host, script, input] of HOSTS) {
-  test(`${host}: a launched worker is recorded and gets the same answer`, (t) => {
+  test(`${host}: a launched worker is stopped`, (t) => {
     const person = gate(t, script, input);
     const worker = gate(t, script, input, 'worker');
     assert.deepEqual([person.record.role, person.record.roleSignal], [null, null]);
     assert.deepEqual([worker.record.role, worker.record.roleSignal], ['worker', 'HARNESS_ROLE']);
-    assert.deepEqual(worker.answer, person.answer);
+    assert.match(worker.answer.join(' '), /A worker does not run this/);
+    assert.doesNotMatch(person.answer.join(' '), /A worker/);
     assert.equal(gate(t, script, input, 'boss').record.role, null, 'another value is no signal');
   });
 }
@@ -46,7 +47,7 @@ for (const [host, script, input] of HOSTS.slice(0, 2)) {
   test(`${host}: a subagent is a worker, and agent_type alone is not`, (t) => {
     const { record, answer } = gate(t, script, { ...input, agent_id: 'a1', agent_type: 'x' });
     assert.deepEqual([record.role, record.roleSignal], ['worker', 'agent_id']);
-    assert.deepEqual(answer, gate(t, script, input).answer);
+    assert.match(answer.join(' '), /A worker does not run this/);
     assert.equal(gate(t, script, { ...input, agent_type: 'x' }).record.role, null);
   });
 }
@@ -54,7 +55,7 @@ for (const [host, script, input] of HOSTS.slice(0, 2)) {
 test('agy: a conversation below the root one is a worker', (t) => {
   const { record, answer } = gate(t, HOSTS[2][1], { ...agy, conversationId: 'two' });
   assert.deepEqual([record.role, record.roleSignal], ['worker', 'rootConversationId']);
-  assert.deepEqual(answer, gate(t, HOSTS[2][1], agy).answer);
+  assert.match(answer.join(' '), /A worker does not run this/);
 });
 
 test('the record names the input fields of the host and keeps no value', (t) => {
