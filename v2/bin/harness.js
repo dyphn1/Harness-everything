@@ -25,6 +25,12 @@ function dieUsage() {
   process.exit(2);
 }
 
+// Name what is missing and show this command only; the usage of all commands hides it.
+function dieMissing(what, form) {
+  process.stderr.write(`Harness: ${what} is missing. Usage: harness ${form}\n`);
+  process.exit(2);
+}
+
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
@@ -126,6 +132,11 @@ function cmdExp() {
   if (sub === 'list') {
     const drafts = argv.includes('--drafts');
     const all = argv.includes('--all');
+    const unknown = argv.slice(2).find((arg) => !['--drafts', '--all'].includes(arg));
+    if (unknown) {
+      process.stderr.write(`Harness: unknown option ${unknown}. Usage: harness exp list [--drafts] [--all]\n`);
+      process.exit(2);
+    }
     if (drafts) {
       const entries = listDrafts();
       let warned = false;
@@ -168,7 +179,7 @@ function cmdExp() {
     const repo = argv.includes('--repo');
     const witnessArg = argValue('--witness');
     const textArg = argValue('--text');
-    if (!id || id.startsWith('-')) dieUsage();
+    if (!id || id.startsWith('-')) dieMissing('the id of the draft', 'exp approve <id> [--machine|--repo] [--witness "<text>"] [--text "<text>"]');
     if (machine && repo) {
       process.stderr.write('Harness: cannot combine --machine and --repo\n');
       process.exit(1);
@@ -228,7 +239,7 @@ function cmdExp() {
   }
   if (sub === 'reject') {
     const id = argv[2];
-    if (!id || id.startsWith('-')) dieUsage();
+    if (!id || id.startsWith('-')) dieMissing('the id of the draft', 'exp reject <id>');
     const found = findDraft(id, repoRoot(cwd));
     if (!found) {
       process.stderr.write(`Harness: cannot reject ${id} (not found)\n`);
@@ -246,7 +257,7 @@ function cmdExp() {
   if (sub === 'stale') {
     const id = argv[2];
     const reason = argValue('--reason') || undefined;
-    if (!id || id.startsWith('-')) dieUsage();
+    if (!id || id.startsWith('-')) dieMissing('the id of the lesson', 'exp stale <id> [--reason "<text>"]');
     const entry = experience.markStaleOnDisk(cwd, id, reason, { env });
     if (!entry) {
       process.stderr.write(`Harness: cannot stale ${id} (not found)\n`);
@@ -286,7 +297,8 @@ function cmdBoard() {
   if (sub === 'add') {
     const id = argv[2];
     const jsonArg = argValue('--json');
-    if (!id || id.startsWith('-') || !jsonArg) dieUsage();
+    if (!id || id.startsWith('-')) dieMissing('the id of the card', 'board add <id> --json <file|->');
+    if (!jsonArg) dieMissing('--json', 'board add <id> --json <file|->');
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
       process.stderr.write('Harness: no board found (run `harness board init`)\n');
@@ -338,7 +350,7 @@ Hand it out: harness board view ${id} > task.md, then harness dispatch --help\n`
 
   if (sub === 'view') {
     const id = argv[2];
-    if (!id || id.startsWith('-')) dieUsage();
+    if (!id || id.startsWith('-')) dieMissing('the id of the card', 'board view <id>');
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
       process.stderr.write('Harness: no board found (run `harness board init`)\n');
@@ -355,7 +367,7 @@ Hand it out: harness board view ${id} > task.md, then harness dispatch --help\n`
 
   if (sub === 'done') {
     const id = argv[2];
-    if (!id || id.startsWith('-')) dieUsage();
+    if (!id || id.startsWith('-')) dieMissing('the id of the card', 'board done <id>');
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
       process.stderr.write('Harness: no board found (run `harness board init`)\n');
@@ -395,7 +407,7 @@ Hand it out: harness board view ${id} > task.md, then harness dispatch --help\n`
       return;
     }
     const id = argv[2];
-    if (!id || id.startsWith('-')) dieUsage();
+    if (!id || id.startsWith('-')) dieMissing('the id of the card', 'board confirm <id> --what "<text>" --evidence "<text>" --by "<name>"');
     try {
       board.confirm(boardDir, id, { what: argValue('--what'), evidence: argValue('--evidence'), by: argValue('--by'), session: env.HARNESS_SESSION_ID || 'cli' });
     } catch (error) {
@@ -413,7 +425,7 @@ function cmdVerify() {
   const sep = argv.indexOf('--'); // what follows `--` belongs to the wrapped command
   const own = sep < 0 ? argv : argv.slice(0, sep);
   const itemId = argValue('--item', own);
-  if (own.includes('--item') && (!itemId || itemId.startsWith('-'))) dieUsage();
+  if (own.includes('--item') && (!itemId || itemId.startsWith('-'))) dieMissing('the id of the card', 'verify --item <id>');
   if (itemId) {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {

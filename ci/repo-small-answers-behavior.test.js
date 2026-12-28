@@ -136,7 +136,7 @@ test('one broken card is named and hides nothing, and a missing id runs no gate'
   assert.doesNotMatch(view.stderr, /\n\s+at /, 'no stack');
   const missing = p.cli(['verify', '--item']);
   assert.equal(missing.status, 2);
-  assert.match(missing.stderr, /usage/);
+  assert.match(missing.stderr, /Usage: harness verify --item/);
 });
 
 test('outside a clone the tests of Harness are not started, and the right command is named', (t) => {
@@ -167,4 +167,59 @@ test('the start is silent in a folder without Harness, and Claude Code in the VS
   assert.match(inCode({}), /Starting Harness[\s\S]*copilot/i, 'control: VS Code alone counts as Copilot');
   assert.match(inCode({ CLAUDECODE: '1' }), /Starting Harness/);
   assert.doesNotMatch(inCode({ CLAUDECODE: '1' }), /copilot/i);
+});
+
+test('a missing id is named, with the usage of this command only', (t) => {
+  for (const [args, form] of [
+    [['board', 'view'], 'board view <id>'], [['board', 'done'], 'board done <id>'], [['board', 'add'], 'board add <id>'],
+    [['verify', '--item'], 'verify --item <id>'], [['exp', 'approve'], 'exp approve <id>'], [['exp', 'reject'], 'exp reject <id>'], [['exp', 'stale'], 'exp stale <id>'],
+  ]) {
+    const r = run(t, CORE, args);
+    assert.equal(r.status, 2, form);
+    assert.ok(r.stderr.includes('is missing. Usage: harness ' + form), r.stderr);
+    assert.equal(r.stderr.trim().split('\n').length, 1);
+  }
+  assert.match(run(t, CORE, ['board', 'add', 'x']).stderr, /--json is missing/);
+});
+
+test('board confirm without an id names it', (t) => {
+  const board = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-board-'));
+  t.after(() => fs.rmSync(board, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(board, 'items'));
+  assert.match(run(t, CORE, ['board', 'confirm'], { env: { HARNESS_BOARD: board } }).stderr, /the id of the card is missing/);
+});
+
+test('adding a card twice says that it exists and leaves it alone', (t) => {
+  const board = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-board-'));
+  t.after(() => fs.rmSync(board, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(board, 'items'));
+  const add = (title) => run(t, CORE, ['board', 'add', 'k', '--json', '-'], { env: { HARNESS_BOARD: board }, input: JSON.stringify({ title, owner: 'o', write_set: ['a'], check: 'c' }) });
+  assert.equal(add('first').status, 0);
+  const again = add('second');
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /card k exists already/);
+  assert.doesNotMatch(again.stderr, /EEXIST/);
+  assert.match(fs.readFileSync(path.join(board, 'items', 'k.json'), 'utf8'), /first/);
+});
+
+test('exp list names an unknown option', (t) => {
+  const r = run(t, CORE, ['exp', 'list', '--bogus']);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /unknown option --bogus/);
+});
+
+test('the report script explains itself with exit 0', (t) => {
+  const r = run(t, 'scripts/report-write.js', ['--help']);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /usage: report-write/);
+});
+
+test('next answers first and then gives the text for an agent unchanged', (t) => {
+  const request = 'Fix this checkout bug and add a regression test.';
+  const r = run(t, 'bin/cli.js', ['next', request]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^Tier: Tier 2.*\nWorkflow: solo-iterate\nReason: .+\n\nThe full text for an agent:\n/);
+  const agent = run(t, 'skills/workflow/harness-everything/scripts/prompt-route.js', [request]).stdout;
+  assert.doesNotMatch(agent, /^Tier: /m);
+  assert.match(agent, /RECOMMENDED TIER/);
 });

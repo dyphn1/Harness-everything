@@ -30,29 +30,44 @@ const ALLOWED_DISPOSITIONS = Object.freeze({
 });
 
 function parseArgs(argv) {
-  const args = { command: argv[0] };
+  const args = { command: argv[0], requirements: [] };
   const flags = new Map([
     ['--reason-code', 'reasonCode'], ['--scope', 'scope'], ['--evidence', 'evidence'],
     ['--session-id', 'sessionId'], ['--stage-id', 'stageId'],
     ['--obligation-id', 'obligationId'], ['--disposition', 'disposition'],
     ['--step-id', 'stepId'], ['--binding-id', 'bindingId'],
-    ['--requirements-json', 'requirementsJson'], ['--strategy', 'strategy'],
+    ['--requirements-json', 'requirementsJson'], ['--requirement', 'requirements'], ['--strategy', 'strategy'],
   ]);
   for (let i = 1; i < argv.length; i++) {
     const key = flags.get(argv[i]);
     if (!key || argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw new Error('unknown or incomplete argument: ' + argv[i]);
-    args[key] = argv[++i];
+    if (key === 'requirements') args.requirements.push(argv[++i]);
+    else args[key] = argv[++i];
   }
   return args;
+}
+
+// JSON on a command line does not survive Windows PowerShell 5.1, so a requirement can also be written as plain text.
+function requirementsOf(args) {
+  if (!args.requirements.length) return args.requirementsJson;
+  if (args.requirementsJson !== undefined) throw new Error('use --requirement or --requirements-json, not both');
+  return JSON.stringify(args.requirements.map(text => {
+    const parts = text.split(/\s+::\s+/).map(part => part.trim());
+    if (parts.length !== 4 || parts.some(part => !part)) {
+      throw new Error(`--requirement needs four parts, "<id> :: <step-type> :: <summary> :: <acceptance>"; got ${parts.length}: ${text}`);
+    }
+    const [id, stepType, summary, acceptance] = parts;
+    return { id, stepType, summary, acceptance };
+  }));
 }
 
 const SELECTABLE_STRATEGIES = new Set(['solo-direct', 'solo-iterate', 'team-staged', 'team-parallel', 'team-workspace']);
 
 const COMMAND_HELP = {
   plan: {
-    usage: 'plan --requirements-json <json> --strategy <strategy> --evidence <text> [--session-id <id>]',
-    required: '--requirements-json, --strategy, --evidence',
-    example: `plan --session-id <session-id> --requirements-json '[{"id":"req-fix","stepType":"behavior-change","summary":"Fix behavior","acceptance":"behavior is fixed"},{"id":"req-verify","stepType":"verification","summary":"Verify behavior","acceptance":"verification passes"}]' --strategy solo-iterate --evidence "requirements and workflow choice are explicit"`,
+    usage: 'plan --requirement "<id> :: <step-type> :: <summary> :: <acceptance>" [--requirement ...] --strategy <strategy> --evidence <text> [--session-id <id>]',
+    required: '--requirement, --strategy, --evidence',
+    example: 'plan --session-id <session-id> --requirement "req-fix :: behavior-change :: Fix behavior :: behavior is fixed" --requirement "req-verify :: verification :: Verify behavior :: verification passes" --strategy solo-iterate --evidence "requirements and workflow choice are explicit"',
   },
   start: {
     usage: 'start [--session-id <id>]', required: 'none',
@@ -107,7 +122,10 @@ function commandUsage(command) {
   ];
   const dispositions = dispositionText(command);
   if (dispositions) lines.push(`Allowed --disposition: ${dispositions}`);
-  if (command === 'plan') lines.push(`Allowed --strategy: ${[...SELECTABLE_STRATEGIES].join('|')}`);
+  if (command === 'plan') {
+    lines.push(`Allowed --strategy: ${[...SELECTABLE_STRATEGIES].join('|')}`);
+    lines.push('With bindings of your own: --requirements-json <json array> in place of --requirement (not from Windows PowerShell 5.1, which changes the quotes)');
+  }
   for (const requirement of workflowObligations().conditionalDispositionRequirements(command)) {
     lines.push(`When --disposition ${requirement.disposition}: required ${requirement.flags.join(', ')}`);
   }
@@ -288,7 +306,7 @@ function main() {
     if (!workflow.workflowId || !workflow.workflowPlan) throw new Error('legacy workflow lacks a correlated plan; cannot plan it implicitly');
     if (!['pending', 'active'].includes(workflow.state)) throw new Error('requirements/workflow composition belongs before execution starts');
     const selectedPlan = recomposePlan(workflow, args.strategy);
-    const result = recordPlanning(context, args.requirementsJson, selectedPlan, args.strategy, args.evidence);
+    const result = recordPlanning(context, requirementsOf(args), selectedPlan, args.strategy, args.evidence);
     saveWorkflow(context);
     process.stdout.write(JSON.stringify({
       state: workflow.state,
