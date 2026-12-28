@@ -15,6 +15,8 @@ const { findSecrets } = require('./lib/secret-mask');
 const { lostByClean, lostByDelete } = require('./lib/lost-files');
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
+// Hosts that cannot ask, but whose workers can be told apart: what can be repaired is only recorded there (GATE-003).
+const RECORDING_HOSTS = new Set(['codex', 'agy', 'antigravity']);
 const VALID_SCOPES = new Set(['always', 'outside-scratch']);
 // GATE-003: the more severe class decides when a command matches several rules. 'by-loss' asks Git.
 const SEVERITY = { repairable: 1, irreversible: 2, banned: 3 };
@@ -226,9 +228,13 @@ function isHardToUndo(payload) {
 }
 
 // Owner, 2026-12-28 (#796): publish, deploy and merge can be repaired; delete, send and a change of access cannot.
-function structuredClass(payload, action) {
-  if (changesAccess(payload)) return 'irreversible';
-  return ['publish', 'deploy'].includes(action) || (action === 'mutate' && /merge/.test(operationOf(toolNameOf(payload)))) ? 'repairable' : 'irreversible';
+// The name of the tool counts beside the declared action, because the model can write that one. A gate that the
+// workflow requires is never loosened.
+function structuredClass(payload, action, required) {
+  const operation = operationOf(toolNameOf(payload));
+  const strict = [action, inferStructuredAction(toolNameOf(payload), null)].some(name => ['delete', 'send'].includes(name));
+  if (required || strict || changesAccess(payload) || /overwrite|reset/.test(operation)) return 'irreversible';
+  return ['publish', 'deploy'].includes(action) || /merge/.test(operation) ? 'repairable' : 'irreversible';
 }
 
 function structuredRule(payload, options = {}) {
@@ -244,7 +250,7 @@ function structuredRule(payload, options = {}) {
       rule: {
         id: `structured-${descriptor.action}`,
         reason: `Structured ${descriptor.action} action requires pre-action authorization.`,
-        class: structuredClass(payload, descriptor.action),
+        class: structuredClass(payload, descriptor.action, required),
       },
     };
   }
@@ -966,11 +972,11 @@ function evaluatePreToolUse(payload, options = {}) {
     const record = recordDecision(payload, rule, table, host, 'pending-approval', decided);
     return { kind: 'ask', exitCode: 0, stdout: askOutput(risk), stderr: null, rule, table, record };
   }
-  if (asks) {
+  if (asks || (rule.class === 'repairable' && RECORDING_HOSTS.has(String(host).toLowerCase()) && gatePolicy(options) !== ALWAYS_ASK_POLICY)) {
     const record = recordDecision(payload, rule, table, host, 'deferred-to-host', decided);
     // No permissionDecision: the host's mode, rules and classifier decide. A degraded rule table still
     // surfaces to the user as a systemMessage.
-    return { kind: 'defer', exitCode: 0, stdout: table.degraded ? warningOutput(reason) : null, stderr: null, rule, table, record };
+    return { kind: 'defer', exitCode: 0, stdout: asks && table.degraded ? warningOutput(reason) : null, stderr: null, rule, table, record };
   }
   return stop(`${reason} Host '${host}' has no Harness-verified ask-style decision path, so the action is blocked.`, 'host-ask-decision-unverified-or-unsupported');
 }

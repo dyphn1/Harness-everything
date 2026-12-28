@@ -31,7 +31,7 @@ flowchart LR
 
 ## Amendment: the role decides first
 
-> Owner's answers of 2026-12-28 in [#796](https://github.com/dyphn1/Harness-everything/issues/796). It takes effect with the change that builds it. Until then the gate works as described above.
+> Owner's answers of 2026-12-28 in [#796](https://github.com/dyphn1/Harness-everything/issues/796). Built on the same day; where it differs from the list above, this section counts.
 
 A **worker** is an agent that another agent or a launcher started. Everyone else, also a person who works directly on a host, counts as the coordinator. [gate-rules.md](../hooks-safety/gate-rules.md#who-runs-the-call) lists the signals.
 

@@ -267,9 +267,9 @@ try {
     check(result.kind === kind && result.rule.id === expected, `${command} matches ${expected}`);
   }
 
-  const codexDecision = actionGate.evaluatePreToolUse(payload('git push -f origin main', { toolUseId: 'codex-block' }), { host: 'codex', sessionDir, ruleTable: table });
+  const codexDecision = actionGate.evaluatePreToolUse(payload('git stash clear', { toolUseId: 'codex-block' }), { host: 'codex', sessionDir, ruleTable: table });
   check(codexDecision.kind === 'block' && codexDecision.exitCode === 2, 'host without verified ask-style decision blocks with exit 2');
-  check(codexDecision.stderr.includes('git-force-push'), 'non-ask host block reason names the matched rule');
+  check(codexDecision.stderr.includes('git-stash-clear'), 'non-ask host block reason names the matched rule');
   check(readAudit(sessionDir, 'codex-block').disposition === 'rejected', 'non-ask host block is audited as rejected');
 
   const internalDefer = actionGate.internalErrorDecision(payload('git status', { toolUseId: 'internal-defer' }), new Error('synthetic failure'), { host: 'claude', sessionDir });
@@ -400,13 +400,21 @@ try {
     ['mcp__gh__add_collaborator', 'structured-mutate'], ['mcp__gh__create_secret', 'structured-mutate'], ['mcp__drive__update_permission', 'structured-mutate'], ['mcp__ci__deploy_service', 'structured-deploy'],
     ['mcp__demo__create_issue_and_delete', 'structured-delete'], ['mcp__get_db__delete_record', 'structured-delete'], ['mcp__slack__send_message', 'structured-send'],
   ];
-  for (const [tool, rule] of lasting) check(structured(tool).kind === 'block' && structured(tool).rule.id === rule, `${tool} is stopped as ${rule}`);
+  for (const [tool, rule] of lasting) {
+    const repairable = /merge|publish|deploy|release/i.test(tool);
+    check(structured(tool).kind === (repairable ? 'defer' : 'block') && structured(tool).rule.id === rule, `${tool} is ${repairable ? 'recorded' : 'stopped'} as ${rule}`);
+    check(structured(tool, {}, { agent_id: 'a' }).kind === 'block', `${tool} is stopped for a subagent`);
+    check(structured(tool, {}, { actionGate: { required: true } }).kind === 'block', `${tool} is stopped when a gate is required`);
+  }
   for (const input of [{ private: false }, { visibility: 'public' }]) {
     for (const tool of ['mcp__gh__update_repository', 'mcp__gl__update_project', 'mcp__gl__editProject']) check(structured(tool, input).kind === 'block', `${tool} to public is stopped`);
   }
+  for (const tool of ['mcp__fs__overwrite_file', 'mcp__db__delete_record', 'mcp__slack__send_message', 'mcp__gh__add_collaborator']) {
+    for (const action of ['publish', 'deploy']) check(structured(tool, { id: 1, action_descriptor: { action } }).kind === 'block', `${tool} that calls itself ${action} is stopped`);
+  }
   // What the model says in its own input never loosens a stop, and a declared mutation never hides a stricter claim.
   for (const claim of [{ action: 'read' }, { action: 'unknown' }, { action: 'mutate' }, { toolFamily: 'shell', action: 'read' }]) {
-    check(structured('mcp__gh__merge_pull_request', { id: 1, action_descriptor: claim }).kind === 'block', `a merge that calls itself ${claim.action} is stopped`);
+    check(structured('mcp__gh__merge_pull_request', { id: 1, action_descriptor: claim }).rule?.id === 'structured-mutate', `a merge that calls itself ${claim.action} is still seen`);
     check(structured('mcp__gh__update_repository', { private: false, action_descriptor: claim }).kind === 'block', `going public as ${claim.action} is stopped`);
     check(structured('mcp__docs__update_page', { id: 1, action_descriptor: claim }, { actionGate: { required: true } }).kind === 'block', `a required gate holds against ${claim.action}`);
   }

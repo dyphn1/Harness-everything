@@ -110,15 +110,17 @@ test('coordinator, person and worker on every host', () => {
     irreversible: [input('rm -rf local'), input('git stash clear'), input('psql -c "DROP TABLE x"'), input('terraform destroy'), input('gh secret set A'), mcp('delete_record'), mcp('send_message'), mcp('add_collaborator'), mcp('deploy_secret')],
     repairable: [input('git push -f'), input('rm -rf src'), input('npm publish'), input('terraform apply'), mcp('publish_package'), mcp('deploy_service'), mcp('merge_pull_request')],
   };
-  const PERSON = { claude: { banned: 'deny', irreversible: 'ask', repairable: 'defer' }, codex: { banned: 'block', irreversible: 'block', repairable: 'block' } };
+  const PERSON = { claude: { banned: 'deny', irreversible: 'ask', repairable: 'defer' }, codex: { banned: 'block', irreversible: 'block', repairable: 'defer' }, unknown: { banned: 'block', irreversible: 'block', repairable: 'block' } };
   PERSON.agy = PERSON.codex;
-  const WORKER = { claude: { agent_id: 'a' }, codex: { agent_id: 'a' }, agy: { conversationId: 'a', rootConversationId: 'b' } };
+  const WORKER = { claude: { agent_id: 'a' }, codex: { agent_id: 'a' }, agy: { conversationId: 'a', rootConversationId: 'b' }, unknown: { agent_id: 'a' } };
   for (const [host, answers] of Object.entries(PERSON)) {
     for (const [group, inputs] of Object.entries(CLASSES)) {
       for (const one of inputs) {
         const name = `${host} ${group} ${one.tool_name} ${one.tool_input.command || ''}`;
         const person = gate.evaluatePreToolUse(one, { host, sessionDir });
         assert.equal(person.kind, answers[group], name);
+        if (host !== 'claude' && person.kind === 'defer') assert.deepEqual([person.exitCode, person.stdout, person.stderr], [0, null, null], name);
+        if (host === 'codex') assert.equal(gate.evaluatePreToolUse(one, { host, sessionDir, policy: 'always-ask' }).kind, 'block', `always-ask ${name}`);
         assert.equal(person.record.ruleClass, group, name);
         const worker = gate.evaluatePreToolUse({ ...one, ...WORKER[host] }, { host, sessionDir });
         assert.equal(worker.kind, host === 'claude' ? 'deny' : 'block', `worker ${name}`);

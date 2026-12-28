@@ -8,14 +8,14 @@ This page describes what [action-gate.js](../../hooks/scripts/action-gate.js) an
 
 The role decides first, then what can be repaired ([GATE-003](../adr/GATE-003-host-decides-permission.md#amendment-the-role-decides-first)).
 
-| Class | Coordinator or person on Claude Code | Codex, Antigravity, unknown host | Worker, on every host |
+| Class | Coordinator or person on Claude Code | The same on Codex or Antigravity | Worker, on every host |
 | --- | --- | --- | --- |
-| Banned | Stops, and names the safe form | Stops | Stops |
+| Banned | Stops, and names the safe form | The same | Stops |
 | Irreversible | Asks **every time**, in every permission mode | Stops | Stops |
-| Repairable | Records it, and the permission mode decides; `always-ask` asks | Stops | Stops |
+| Repairable | Records it, and the permission mode decides; `always-ask` asks | Records it, and the permissions of the host decide; `always-ask` stops | Stops |
 | `wait-finds-itself` | Stops | Stops | Stops |
 
-When a command matches several rules, the most severe class decides. Calls that reach the gate: `Bash`, `PowerShell` and `mcp__*` on Claude Code; `Bash`, `apply_patch` and `mcp__*` on Codex; `run_command`, as `Bash`, on Antigravity.
+When a command matches several rules, the most severe class decides. A host that Harness does not know stops every match. Calls that reach the gate: `Bash`, `PowerShell` and `mcp__*` on Claude Code; `Bash`, `apply_patch` and `mcp__*` on Codex; `run_command`, as `Bash`, on Antigravity.
 
 - Codex and Antigravity call every shell `Bash`, also when PowerShell runs the command. On Windows the gate therefore reads their commands both ways, as Bash and as PowerShell. No rule lists `apply_patch`, so a patch passes, with one exception on Codex: a patch that would write the placeholder of a hidden secret into a file that holds the real one is stopped. OpenCode has no action gate.
 - A broken rule table keeps the same rules: the built-in fallback equals the JSON table, and a test compares them.

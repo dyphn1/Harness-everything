@@ -12,15 +12,16 @@ For Codex, Harness may safely block a covered local tool call with a supported d
 
 The documented Codex `PreToolUse` payload includes `session_id`, `turn_id`, `tool_name`, `tool_use_id`, `tool_input`, and the current permission mode. Harness uses the stable identifiers only for audit/attribution and never treats them as authorization.
 
-The packaged action gate therefore keeps the existing fail-closed behavior for a destructive rule match:
+The packaged action gate therefore stops what it would ask about on Claude Code. Since 2026-12-28 ([GATE-003](../adr/GATE-003-host-decides-permission.md#amendment-the-role-decides-first)) it only records an action that can be repaired, such as a forced push, unless a worker runs it:
 
 ```text
 covered local tool
     -> codex-action-gate.js
     -> PreToolUse attribution (only when explicitly enabled)
     -> action-gate.js classifier
-    -> Harness destructive rule match
-    -> exit 2 / block
+    -> Harness rule match
+    -> worker, banned or irreversible: exit 2 / block
+    -> repairable: record, and the permissions of Codex decide
 ```
 
 An internal failure in this pre-action path also remains fail-closed.
@@ -138,12 +139,16 @@ A structured call that changes something, such as creating or editing a pull req
 
 ```mermaid
 flowchart LR
-  A["Structured change"] --> B{"Hard to undo, or an<br/>explicit required gate?"}
-  B -->|No| C["Left to the host<br/>no permission decision"]
-  B -->|Yes| D["Stopped on Codex"]
+  A["Structured change"] --> B{"Can it be changed back,<br/>or repaired?"}
+  B -->|"Changed back"| C["Left to the host<br/>no permission decision"]
+  B -->|"Repaired: merge,<br/>publish, deploy"| W{"A worker, or an explicit<br/>required gate?"}
+  W -->|No| C
+  W -->|Yes| D["Stopped on Codex"]
+  B -->|No| D
 ```
 
-- Still stopped: a merge, an overwrite or reset, a change to secrets, permissions or collaborators, making a repository public, and every delete, publish, deploy and send.
+- Always stopped: an overwrite or reset, a change to secrets, permissions or collaborators, making a repository public, and every delete and send.
+- A merge, publish or deploy is recorded. It is stopped for a worker and when the workflow requires a gate.
 - Leaving a call to the host grants nothing. Harness emits no `permissionDecision`; native permissions, task scope and the access of the account decide.
 - The audit records `reversible-mutation`, `deferred-to-host` and the hash of the exact payload, without its text. PostToolUse records the outcome, and Stop closes a call that never ran.
 

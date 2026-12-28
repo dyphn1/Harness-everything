@@ -93,7 +93,7 @@ function runTimerExitCase(scriptPath, cwd) {
     child.on('error', reject);
     child.on('close', code => resolve({ code, stdout, stderr }));
 
-    child.stdin.write(JSON.stringify(makePayload('git push --force origin main', {
+    child.stdin.write(JSON.stringify(makePayload('git stash clear', {
       toolUseId: 'timer-block',
       cwd,
     })));
@@ -197,7 +197,7 @@ async function main() {
 
     const timerResult = await runTimerExitCase(actionGatePath, tempRoot);
     check(timerResult.code === 2, 'stdin timeout path preserves Codex exit-2 fail-closed decision');
-    check(/git-force-push/.test(timerResult.stderr), 'stdin timeout block still reports the matched destructive rule');
+    check(/git-stash-clear/.test(timerResult.stderr), 'stdin timeout block still reports the matched destructive rule');
   } catch (err) {
     console.error(err.stack || err.message);
     failed++;
