@@ -29,6 +29,36 @@ flowchart LR
   H -->|"no verified way"| B["Blocked"]
 ```
 
+## Amendment: the role decides first
+
+> Owner's answers of 2026-12-28 in [#796](https://github.com/dyphn1/Harness-everything/issues/796). It takes effect with the change that builds it. Until then the gate works as described above.
+
+A **worker** is an agent that another agent or a launcher started. Everyone else, also a person who works directly on a host, counts as the coordinator. [gate-rules.md](../hooks-safety/gate-rules.md#who-runs-the-call) lists the signals.
+
+| Class | Meaning | Coordinator, host can ask | Coordinator, host cannot ask | Worker |
+| --- | --- | --- | --- | --- |
+| Banned | A safe form exists | stop, and name the safe form | stop | stop |
+| Irreversible | Nothing can be repaired afterwards | ask every time | stop | stop |
+| Repairable | Can be dealt with afterwards | record | record | stop |
+
+| Class | Actions |
+| --- | --- |
+| Banned | `git reset --hard` (use `--keep`), discarding changes in bulk (use `git stash`) |
+| Irreversible | Deleting untracked or ignored files outside caches and scratch space, also with `git clean`; a recursive delete outside a repository, or when Git gives no answer; `git stash clear`; `DROP`, `TRUNCATE` and `DELETE FROM` without `WHERE`; deleting a repository or making it public; sending a secret; running a downloaded script; deploying or changing keys, certificates or permissions; `terraform destroy`, `kubectl delete`; MCP tools that delete, send, or change secrets, permissions or collaborators |
+| Repairable | Forced push, deleting a remote branch, recursive delete of committed files, publishing a package, a release, any other deploy, MCP tools that publish, deploy or merge |
+
+- **No stored approval counts for an irreversible action.** The rule "after an approved run the same call only shows a message for the rest of the session" ends for this class.
+- **A brief cannot grant an action,** and a worker cannot use an approval of the coordinator.
+- **The content decides, not the command.** A package or a deploy that carries a secret is irreversible.
+- **A cache** is a folder from a fixed list, such as `node_modules/`, `dist/` or `coverage/`, and only when Git ignores it. Untracked files in `.claude/`, `.agents/` and `.harness/` are not caches.
+- **Not matched:** `git reset`, `git checkout <branch>`, discarding one named file, and a `git clean` that hits only caches.
+- **A call without a signal counts as the coordinator.** A host whose built-in subagents cannot be told apart keeps stopping every match. Codex and Antigravity can tell them apart.
+- **Unchanged:** a wait that never ends is stopped for everyone, and `secretsLeaving: "deny"` and `always-ask` still apply.
+
+This replaces "on a host where Harness has no verified way to ask, a matched action is blocked", for repairable actions of the coordinator only.
+
+**Why:** a full block goes too far for work that can be repaired, and most workers do not need these actions at all. **Limit:** the gate protects against mistakes. A worker that removes its signal gets around it.
+
 ## Why
 
 The first gate forced a prompt in every mode, so a person who had chosen auto mode was still interrupted, in several cases by false matches ([#107](https://github.com/dyphn1/Harness-everything/issues/107)). Silence is not approval on Claude Code: the rules of the host still run.
