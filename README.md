@@ -79,8 +79,10 @@ Harness checks the user plugin, lists old Harness hooks in the home and project 
 | `install`, `verify-install`, `uninstall` | Put Harness into a project, check it, take it out |
 | `update` | Update the Claude Code plugin and migrate old hooks |
 | `plugin-sync` | Update the plugin in Claude Code, Codex and Antigravity |
+| `codex-hooks` | Install, check or remove Codex user hooks when plugin hooks do not run. Trust only one set in `/hooks` |
+| `self-regression`, `test` | Run the Harness tests in a clone of this repository |
 | `doctor` | Look for known problems with hooks and versions |
-| `sense` | Show what Harness knows about this place: system, host, repository, lessons |
+| [`sense`](docs/hosts/sense.md) | Show what Harness knows about this place: system, host, repository, lessons |
 | `next "<task>"` | Show the suggested way of working for a task |
 | `exp list` | List the lessons that agents receive here |
 | `board` | Work cards with a boundary and a check for each part of a task |

@@ -1,5 +1,7 @@
 # Workflow: Todo Track
 
+Skill ID `todo-track`
+
 > The fundamental execution loop for Tier 2/3 work. Prefer the host's native
 > TODO tracker; use a Markdown checklist when no native tracker is available.
 
