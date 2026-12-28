@@ -120,10 +120,21 @@ test('the lists of shipped names and texts hold everything that ships now', () =
   }
 });
 
-test('two blocks of guidance go, and changed guidance stays with a warning', (t) => {
+test('project and global guidance give a local route and an offline fallback', () => {
+  const { advisoryInstructions, buildCodexGlobalContent } = require('../scripts/lib/advisory-text');
+  for (const text of [advisoryInstructions, buildCodexGlobalContent()]) {
+    assert.match(text, /MUST .*rout.*before broad mutation/);
+    assert.match(text, /harness next "<summary>".*npx --offline harness-everything next "<summary>"/);
+    assert.match(text, /report .*unavailable.*prompt-route\.js/);
+  }
+});
+
+test('current and previous guidance go, and changed guidance stays with a warning', (t) => {
   const { advisoryInstructions } = require('../scripts/lib/advisory-text');
   const s = setup(t);
-  s.put('AGENTS.md', `own\n${advisoryInstructions}between\n${advisoryInstructions}end\n`);
+  const previous = advisoryInstructions.replace(/^1\. MUST route .*$/m,
+    `1. MUST route before broad mutation; run \`npx harness-everything next "<Brief summary of user's prompt>"\` when terminal execution is available and no equivalent routing state was injected.`);
+  s.put('AGENTS.md', `own\n${previous}between\n${advisoryInstructions}end\n`);
   ok(s.run('uninstall', '--local'));
   assert.equal(s.read('AGENTS.md'), 'own\nbetween\nend\n');
 

@@ -9,13 +9,18 @@ const MARKER = "Harness OS Guidance (Advisory)";
 // Only a file with this line may be deleted. Its content alone never shows who made it.
 const CREATED = '<!-- The Harness installer made this file. Without other content, uninstall removes it. -->';
 
+const route = 'Without injected routing, run `harness next "<summary>"` if available. ' +
+  'Otherwise use `npx harness-everything next "<summary>"` online or `npx --offline harness-everything next "<summary>"` offline ' +
+  '(`npx.cmd` in PowerShell). If the CLI fails, report it as unavailable and use the installed skill’s `scripts/prompt-route.js` with Node. ' +
+  'If no router runs, report the gap and apply the skill’s routing rules before editing.';
+
 const advisoryInstructions = [
   `\n# ${MARKER}`,
   `Harness is an observer/router/reminder layer on this surface. Instruction/advisory delivery describes the mechanism, not semantic optionality; do not treat Harness as a hard scheduler.`,
   ``,
   `## 🚦 ENTRY TRIAGE & SEMANTIC CONTRACT`,
   `For software/project work, load the \`harness-everything\` skill and establish routing context before broad mutation:`,
-  `1. MUST route before broad mutation; run \`npx harness-everything next "<Brief summary of user's prompt>"\` when terminal execution is available and no equivalent routing state was injected.`,
+  `1. MUST route before broad mutation. ${route}`,
   `2. MUST decompose Tier 2/3 work into ordered requirement steps with required/optional knowledge bindings. Load only active-step bindings; required bindings and applicable skill core contracts MUST resolve before the step passes.`,
   `3. Selected-topology required obligations are MUSTs. Implementation tactics MAY adapt; numeric iteration/revision/replan/worker values MAY guide planning but never hard-block.`,
   `4. MUST verify before claiming completion. Tier-3/team broad mutation MUST resolve isolation: linked worktree or explicit degraded fallback.`,
@@ -195,7 +200,7 @@ function buildCodexGlobalContent() {
     `This instruction surface cannot be assumed to provide hard lifecycle blocking.`,
     ``,
     `- MUST establish relevant environment/host facts before relying on environment-sensitive behavior.`,
-    `- For software/project work, MUST establish routing before broad mutation; use \`npx harness-everything next "<summary>"\` when terminal execution is available and routing state was not already injected.`,
+    `- For software/project work, MUST establish routing before broad mutation. ${route}`,
     `- For non-trivial work, MUST render one Markdown \`### 🚦 Harness Status\` with bullet-aligned bold \`Current\`, \`Read / Evidence\`, \`Next\`, and optional \`Risk / Blocked\`; repeat it at major phase/direction boundaries and before final completion.`,
     `- MUST declare required/optional skills and references on ordered steps; load only active bindings and follow applicable skill core contracts before the step passes.`,
     `- Selected-topology required obligations are MUSTs; implementation tactics MAY adapt and numeric planning values MAY guide but never hard-block.`,
