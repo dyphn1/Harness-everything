@@ -38,7 +38,7 @@ flowchart LR
 | `hooks/` | Claude Code lifecycle hooks and shared mechanisms (workflow/action/scope guards, reminders, stop checks). Not every host packages every hook. |
 | `skills/workflow/harness-everything/scripts/` | Runtime: kernel/tier routing, workflow contract, verification, bootstrap, install-repair. |
 | `v2/` | Lessons, work board and witness: `harness sense`, `exp`, `board`, `verify`, `doctor`. The shipped hooks read it too. |
-| `opencode-plugin/` | OpenCode V2 native plugin (OpenCode 1.x / V1 unsupported). Mechanism-tested, with partial live-host evidence (see the boundary below). |
+| `opencode-plugin/` | OpenCode V2 native plugin (OpenCode 1.x / V1 unsupported). Mechanism-tested, with partial live-host evidence (see [OpenCode support](#opencode-support)). |
 | `.agents/plugins/` + `plugins/harness-everything/` | Local OpenAI/Codex marketplace + `.codex-plugin` package with canonical skill copies and packaged session/prompt hooks. |
 | `submission/openai/` | Public OpenAI Skills-only listing/test inputs. The public artifact does not include local `.codex-plugin` lifecycle hooks. |
 | `evals/<skill>/` | Trigger/routing eval per skill (waza format). Required for every canonical routed skill. |
@@ -50,21 +50,6 @@ flowchart LR
 | `docs/engineering/repository-contract.md` | Generated Node/workflow/action/gate contract. Regenerate with `npm run docs:sync`; never hand-edit. |
 | `.nvmrc` | Primary dev/CI Node runtime. `package.json#engines.node` stays the supported minimum. |
 | `docs/<topic>/`, `references/` | Documents by topic; [docs/README.md](docs/README.md) is the map. Put a new document in its topic folder, never at the `docs/` root. |
-
-## OpenCode evidence boundary
-
-- **Support boundary (V2-only, #453):** Harness supports the OpenCode V2 plugin API only; OpenCode 1.x / V1 is unsupported.
-- New features, fixes, tests, and host compatibility work target V2 only. No V1 public entrypoint, V1-only event fallback, V1 hook registration, or compatibility mode may be added.
-- Retain historical V1 artifacts, but never promote them to current V2 capability evidence.
-- Reintroducing V1 support requires an explicit owner-approved support-contract change; it is not a routine compatibility fix.
-- State the V2 API family as the supported boundary. Tested V2 versions are recorded separately (`2.1.3` server-log load-only; `2.1.4` limited session workspace trace; one isolated `2.1.4` macOS 26.6.2 [V2 lifecycle trace](benchmarks/results/live-host/opencode-2026-11-24-v2-lifecycle/README.md) establishing V2 default-export load, V2 tool hooks, V2 event envelope + `session.execution.succeeded`, and completion → verification → reminder delivery on a long-lived server — standalone `opencode run` exits before verification finishes; and two isolated `2.4.1` macOS 26.7.3 long-lived server runs: [turn → export trace](benchmarks/results/live-host/opencode-2026-11-28-397-turn-export/README.md) establishing observation recording + idempotent training export, with router/context injection indirectly observed (model emitted the injected label contract) rather than a full injection trace, and [steering trace](benchmarks/results/live-host/opencode-2026-11-28-450-steering-trace/README.md) establishing mid-turn live steering delivery shape as witness-only for #450; ledger lessons, session create/delete reset, cancellation, global scope, npm install, and other versions/OSes remain unverified); none establishes a validated minimum patch version or coverage of every V2 release.
-
-**Historical / unsupported V1 evidence:** the retained [OpenCode evidence](benchmarks/results/live-host/opencode-2026-09-16/README.md) documents project-scope `.js` loading and edit/verification state on OpenCode 1.18.31 (macOS). It is preserved as historical/unsupported evidence only and does not establish current V2 capability:
-
-- The final snapshot is post-reset (`hardLock: false`, `count: 1`).
-- Hard lock is only an interactive observation with no retained blocked-tool trace.
-- Historical reflection was operator-seeded, then agent-rewritten; agent-controlled state deletion reset the breaker. Rule-of-3 enforcement has since been retired.
-- Global scope, npm-package installation, and other OpenCode versions remain unverified.
 
 ## Change Rules
 
@@ -90,6 +75,10 @@ flowchart LR
 12. **Tier-3/team isolation disposition is mandatory before broad mutation.** Use a verified linked Git worktree, or record an explicit degraded fallback when isolation is unavailable or the user chooses to stay in place. Ordinary isolation SHOULD be used when it materially reduces collision risk. Failure to isolate is a visible gap, not a Harness deadlock. See [workflow-runtime.md](docs/routing-workflow/workflow-runtime.md).
 13. **Use contract strength deliberately** ([philosophy.md](docs/overview/philosophy.md#contract-strength-must--should--may)): MUST = required semantic obligation, SHOULD = default with an evidence-based exception, MAY = optional. Do not use recommend/prefer/advisory/guidance to weaken a MUST.
 14. **The turn label line is mandatory on every turn, trivial ones included.** End each turn's final message with one hidden `<!-- harness-label {...} -->` line giving your post-work judgement ([docs/routing-workflow/routing.md](docs/routing-workflow/routing.md#turn-label-line)). It records data and never gates routing.
+
+## OpenCode support
+
+Harness supports the OpenCode V2 plugin API only (#453). Do not add a V1 entrypoint, event fallback, hook registration or compatibility mode; that needs an explicit owner decision. Tested versions, evidence and the V1 history: [opencode.md](docs/hosts/opencode.md#evidence-boundary).
 
 ## Multi-Agent Work
 

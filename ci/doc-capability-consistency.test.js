@@ -161,7 +161,7 @@ const OPENCODE_EVIDENCE = 'benchmarks/results/live-host/opencode-2026-11-24-v2-l
 const OPENCODE_HISTORICAL_EVIDENCE = 'benchmarks/results/live-host/opencode-2026-09-16/README.md';
 const OPENCODE_SURFACES = [
   'README.md',
-  'AGENTS.md',
+  'docs/hosts/opencode.md',
   'BENCHMARK_SOP.md',
   'VERIFICATION.md',
   'docs/overview/architecture.md',
