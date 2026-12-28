@@ -576,3 +576,56 @@ test('where links are not possible the skills are copied, and --symlink says why
     if (before === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = before;
   }
 });
+
+test('global auto fallback keeps only canonical skills still used by a host', (t) => {
+  const preload = path.join(os.tmpdir(), `global-no-links-${process.pid}.js`);
+  t.after(() => fs.rmSync(preload, { force: true }));
+  const before = process.env.NODE_OPTIONS;
+  process.env.NODE_OPTIONS = `--require "${preload.replace(/\\/g, '/')}"`;
+  try {
+    const fail = "throw Object.assign(new Error('links are off'), { code: 'EPERM' });";
+    fs.writeFileSync(preload, `require('fs').symlinkSync = () => { ${fail} };`);
+    for (const host of ['--claude', '--continue', '--hermes']) {
+      const s = setup(t);
+      const user = path.join(s.dir, '.agents/skills/mine/SKILL.md');
+      fs.mkdirSync(path.dirname(user), { recursive: true });
+      fs.writeFileSync(user, 'mine');
+      for (let run = 0; run < 2; run++) {
+        ok(s.run('install', host, '--global', '-y'));
+        ok(s.run('verify-install', '--global'));
+        assert.deepEqual(fs.readdirSync(path.dirname(path.dirname(user))), ['mine']);
+      }
+      ok(s.run('uninstall', '--global', '--skills', '-y'));
+      assert.equal(fs.readFileSync(user, 'utf8'), 'mine');
+    }
+    const shared = setup(t);
+    ok(shared.run('install', '--codex', '--claude', '--global', '-y'));
+    ok(shared.run('verify-install', '--global'));
+    assert.ok(fs.existsSync(path.join(shared.dir, '.agents/skills/tdd/SKILL.md')));
+
+    const s = setup(t);
+    fs.writeFileSync(preload, `
+      const fs = require('fs');
+      const link = fs.symlinkSync;
+      fs.symlinkSync = (...args) => {
+        if (require('path').basename(args[1]) !== 'tdd') { ${fail} }
+        return link(...args);
+      };
+    `);
+    ok(s.run('install', '--claude', '--global', '-y'));
+    ok(s.run('verify-install', '--global'));
+    const canonical = path.join(s.dir, '.agents/skills/tdd');
+    if (fs.lstatSync(path.join(s.dir, '.claude/skills/tdd')).isSymbolicLink()) {
+      assert.ok(fs.existsSync(canonical));
+      fs.writeFileSync(preload, `require('fs').symlinkSync = () => { ${fail} };`);
+      ok(s.run('install', '--continue', '--global', '-y'));
+      ok(s.run('verify-install', '--global'));
+      assert.ok(fs.existsSync(canonical));
+      ok(s.run('install', '--claude', '--global', '-y'));
+      ok(s.run('verify-install', '--global'));
+      assert.ok(!fs.existsSync(canonical));
+    }
+  } finally {
+    if (before === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = before;
+  }
+});
