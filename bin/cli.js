@@ -156,9 +156,16 @@ function runNext(nextArgs) {
     process.exit(1);
   }
   const prompt = nextArgs.join(' ');
-  const result = spawnSync(process.execPath, [routerPath, prompt], { stdio: 'inherit' });
+  const result = spawnSync(process.execPath, [routerPath, prompt], { stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const text = result.stdout || '';
+  // The text is written for an agent, so a person gets the answer first.
+  const said = label => (text.match(new RegExp(`^=> ${label}: (.+)$`, 'm')) || [])[1];
+  if (said('RECOMMENDED TIER')) {
+    console.log(`Tier: ${said('RECOMMENDED TIER')}\nWorkflow: ${said('WORKFLOW STRATEGY') || 'none'}\nReason: ${said('RATIONALE') || 'not given'}\n\nThe full text for an agent:`);
+  }
+  process.stdout.write(text);
   if (result.error) console.error(`[Error] The router could not be started: ${result.error.message}. Without a second process: node "${routerPath}" "<request>"`);
-  process.exit(result.status === null ? 1 : result.status);
+  process.exitCode = result.status === null ? 1 : result.status; // process.exit could cut the text off in a pipe
 }
 
 function runVerify() {

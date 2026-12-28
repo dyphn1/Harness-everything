@@ -126,7 +126,12 @@ function addCard(boardDir, card) {
   const errors = validateCard(card);
   if (errors.length) throw new Error(errors.join('; '));
   fs.mkdirSync(path.join(boardDir, 'items'), { recursive: true });
-  fs.writeFileSync(cardPath(boardDir, card.id), `${JSON.stringify(card, null, 2)}\n`, { flag: 'wx' });
+  try {
+    fs.writeFileSync(cardPath(boardDir, card.id), `${JSON.stringify(card, null, 2)}\n`, { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`card ${card.id} exists already. Use another id, or change ${cardPath(boardDir, card.id)}`);
+  }
   return card;
 }
 

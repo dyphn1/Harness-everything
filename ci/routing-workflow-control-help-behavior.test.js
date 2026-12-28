@@ -28,9 +28,9 @@ process.env.HARNESS_WORKSPACE_ROOT = ROOT;
 
 const commands = {
   plan: {
-    flags: ['--requirements-json', '--strategy', '--evidence'],
+    flags: ['--requirement', '--strategy', '--evidence'],
     dispositions: [],
-    example: `plan --session-id <session-id> --requirements-json '[{"id":"req-fix","stepType":"behavior-change","summary":"Fix behavior","acceptance":"behavior is fixed"},{"id":"req-verify","stepType":"verification","summary":"Verify behavior","acceptance":"verification passes"}]' --strategy solo-iterate --evidence "requirements and workflow choice are explicit"`,
+    example: 'plan --session-id <session-id> --requirement "req-fix :: behavior-change :: Fix behavior :: behavior is fixed" --requirement "req-verify :: verification :: Verify behavior :: verification passes" --strategy solo-iterate --evidence "requirements and workflow choice are explicit"',
   },
   start: {
     flags: [], dispositions: [],
