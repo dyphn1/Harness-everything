@@ -2,7 +2,7 @@
 // The help of the public command. One entry holds the line in `harness --help` and the text of `harness <command> --help`.
 
 const INSTALL_OPTIONS = `Options:
-  --claude, --codex, --agy
+  --claude, --codex, --agy, --opencode
                   Install the user plugin for all projects
   --cursor, --copilot, --continue, --hermes
                   The hosts to set up. Without one, Harness looks at the project
@@ -39,12 +39,13 @@ Options:
   --skills        Skills
   -g, --global    Hooks and rules in your home folder; with --skills, its skills and not those here
   -y, --yes       Ask nothing: this project and its skills; your home folder only with --global`],
-    ['update', '[options]', 'Update a user plugin and migrate old Claude hooks', `Checks the user plugin and the settings of your home and this project.
-  --host <name>   claude (default), codex or agy
+    ['update', '[options]', 'Update or repair installed hosts', `Checks your home folder and the current project. Select a host to install a missing plugin.
+  --host <name>   claude, codex, agy, opencode, cursor, copilot, continue or hermes
+  --local, --global  Limit a rules host to one scope
   --dry-run       Show the plan without making changes
-  -y, --yes       Approve the listed hook removals
+  -y, --yes       Approve the listed removals and replacements
   --json          Print the plan and result as JSON
-Without --yes, removal needs a terminal and an explicit yes.`],
+Review the plan before using --yes in a script.`],
     ['plugin-sync', '[options]', 'Install or update the plugin on Claude Code, Codex, Antigravity (agy)', null],
     ['codex-hooks', '<install|status|uninstall>', 'Hooks in the Codex user settings, when the plugin hooks do not run', `Trust the hooks in Codex with /hooks afterwards. Trust one set only: these or the ones of
 the plugin. With both, every hook runs twice.

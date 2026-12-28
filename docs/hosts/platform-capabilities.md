@@ -194,7 +194,7 @@ The advisory installer text generated for Codex/Cursor/Copilot/Continue/Hermes c
 
 Codex has two paths that must not be collapsed:
 
-1. The general `--codex` installer writes advisory `AGENTS.md` plus repo-scoped skills under `.agents/skills/`. Its generated instructions require resolving bindings declared for the active step, but this remains instruction-governed.
+1. The general `--codex` installer, selected with `install --codex --local`, writes advisory `AGENTS.md` plus repo-scoped skills under `.agents/skills/`. Its generated instructions require resolving bindings declared for the active step, but this remains instruction-governed.
 2. The local OpenAI plugin at `plugins/harness-everything/` packages the skills plus lifecycle hooks for session start, prompt routing, supported local tool calls, subagent lifecycle, and stop verification. Those hooks are mechanically checked. A separate live run verifies the user-hook compatibility fallback for prompt/stop observation only; native plugin hook mounting remains unverified.
 
 The consistency job also generates a standalone Codex/Antigravity package from canonical sources and host-specific manifest inputs, checks it against the locally generated package, and runs its isolated SessionStart entry. The package is generated, not tracked; the release publishes it to the `host-plugin` branch for the Codex marketplace. See [distribution migration evidence](openai-plugin.md#generated-host-distribution-706) for the CI artifact and marketplace migration boundary.
@@ -203,7 +203,9 @@ The package remains subject to the host’s hook review/trust flow. The retained
 
 ### Native plugin install/update synchronization
 
-The repository also ships a host-facing synchronization command for the native marketplace/plugin surfaces:
+Use `harness update` to inspect installed hosts, or `harness update --dry-run` to preview changes. The CLI supports user plugins for Claude Code, Codex, Antigravity and OpenCode V2. Installer fixtures check package files and migration. Live host evidence is listed above.
+
+For explicit marketplace synchronization on Claude Code, Codex and Antigravity, use the lower-level command below.
 
 ```bash
 # POSIX shells / Git Bash

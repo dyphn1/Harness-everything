@@ -207,7 +207,7 @@ If those checks pass but the host still shows an older copy:
 
 The local plugin mechanically injects the session policy and invariant-first routing contract, and its package includes mechanism-tested supported-tool, subagent, and stop adapters. If those events do not appear in a live session, verify the host loaded the current package and that changed command hooks were reviewed/trusted; package tests alone cannot prove host loading.
 
-For the native host install/update path, run:
+Check installed hosts with `npx harness-everything update --dry-run` or `npx.cmd harness-everything update --dry-run` in PowerShell. Run the same command without `--dry-run` to apply the plan. For explicit marketplace diagnostics, run:
 
 ```bash
 # POSIX shells / Git Bash

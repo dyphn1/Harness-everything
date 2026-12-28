@@ -40,9 +40,9 @@ The design is **minimal rails, maximum freedom**: what must be done is explicit 
 | Codex, Cursor, Copilot, Continue or Hermes, in one project | `npx harness-everything install --codex --local` in that project, with the name of your host. In a terminal, `install` alone shows a menu; elsewhere it takes the hosts that the project already uses, or Claude Code (skills only from `npx`) |
 | Codex, for all your projects | `npx harness-everything install --codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both. After an update that changes the hooks, trust them again |
 | Antigravity | `npx harness-everything install --agy` |
-| OpenCode V2 | See [OpenCode](docs/hosts/opencode.md) |
+| OpenCode V2 | `npx harness-everything install --opencode` ([OpenCode](docs/hosts/opencode.md)) |
 
-Use only one way for each host. With two, every hook runs twice. After an update, do the same step again and start a new session. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
+Use only one way for each host. With two, every hook runs twice. Run `harness update` and start a new session after updating. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
 
 ```bash
 # macOS, Linux, Git Bash (for Claude Code hooks: use the plugin, or npm install -g harness-everything && harness install --claude --local)
@@ -58,11 +58,13 @@ npx.cmd harness-everything verify-install
 
 To type `harness` instead of `npx harness-everything`, run `npm install -g harness-everything`. On Windows, read the Markdown files of Harness as UTF-8: `Get-Content -Encoding UTF8 -Raw <path>`. [Which host supports what](docs/hosts/platform-capabilities.md).
 
-### Update a user plugin
+### Update or repair Harness
 
 Run `harness update` in the project. With npm, use `npx harness-everything update` or `npx.cmd harness-everything update` in Windows PowerShell. Use `--dry-run` to see the plan first.
 
-For Codex or Antigravity, add `--host codex` or `--host agy`. Open `/hooks` in Codex to trust one set of hooks.
+Harness checks installed plugins and rules in your home folder and the current project. Use `--host codex` to select one host. An explicit host can install a missing plugin. Open `/hooks` in Codex to trust one set of hooks.
+
+For Cursor, Copilot, Continue and Hermes, the updater keeps the installed skill selection. It asks for approval before replacing changed skill trees and prints the backup paths. For a specific scope, use `harness update --host cursor --local` or `--global`. Review the plan before passing `--yes` in a script.
 
 For Claude Code, Harness checks the user plugin, lists old Harness hooks in the home and project settings, and asks before removing them. It verifies the enabled plugin and its hook files first. Start a fresh Claude Code session after updating. Repeat in other projects with old hooks.
 
@@ -78,8 +80,8 @@ For Claude Code, Harness checks the user plugin, lists old Harness hooks in the 
 
 | Command | What it is for |
 | --- | --- |
-| `install`, `verify-install`, `uninstall` | Put Harness into a project, check it, take it out |
-| `update` | Update a user plugin and migrate old Claude Code hooks |
+| `install`, `verify-install`, `uninstall` | Install a user plugin or project rules and skills, check files, remove direct installs |
+| `update` | Check and repair installed hosts and migrate old Claude Code hooks |
 | `plugin-sync` | Update the plugin in Claude Code, Codex and Antigravity |
 | `codex-hooks` | Install, check or remove Codex user hooks when plugin hooks do not run. Trust only one set in `/hooks` |
 | `self-regression`, `test` | Run the Harness tests in a clone of this repository |
@@ -93,6 +95,8 @@ For Claude Code, Harness checks the user plugin, lists old Harness hooks in the 
 | `push`, `pr-wait`, `wait`, `ps` | Push the branch, wait for the checks or a job, find a process. `push` first runs the package script `push:gate`; **without that script it pushes without running any test**. Changes to tracked files without a commit always stop it; with the script, new files that Git does not know stop it too |
 
 ### Uninstall
+
+Use the host’s plugin manager for user plugins. The commands below remove direct installs.
 
 ```bash
 npx harness-everything uninstall            # asks what to remove

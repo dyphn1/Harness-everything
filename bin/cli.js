@@ -38,7 +38,7 @@ if (ownArgs.some(arg => arg === '--help' || arg === '-h') && !(command === 'disp
 switch (command) {
   case 'install': {
     const options = args.slice(1);
-    const plugins = ['claude', 'codex', 'agy'].filter(host => options.includes('--' + host));
+    const plugins = ['claude', 'codex', 'agy', 'opencode'].filter(host => options.includes('--' + host));
     const direct = options.some(arg => ['--local', '--global', '-g', '--all', '--copy', '--symlink', '--skill', '--skills', '--no-skills'].includes(arg));
     if (!plugins.length || direct) {
       runInstaller(options);

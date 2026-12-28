@@ -15,7 +15,7 @@ const legacy = { type: 'command', command: 'node "/old/skills/harness-everything
 const custom = { type: 'command', command: 'echo mine' };
 
 function fixture(t) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-update-'));
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-update-')));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const cwd = path.join(home, 'project');
   const bin = path.join(home, 'bin');
@@ -41,7 +41,8 @@ function fixture(t) {
   fs.writeFileSync(mock, [
     "const fs = require('fs');",
     'const args = process.argv.slice(2).join(" ");',
-    'const { STATE, CALLS, PLUGIN, FILE, FAIL, CHANGE } = process.env;',
+    'const { CALLS, PLUGIN, FILE, FAIL, CHANGE } = process.env;',
+    'const STATE = process.env.STATE + (args.includes(" --marketplace ") || args.startsWith("plugin add ") ? ".codex" : "");',
     'if (args === "--version") console.log("2.1.358");',
     'else if (args.startsWith("plugin list --marketplace")) console.log(JSON.stringify({plugins:JSON.parse(fs.readFileSync(STATE, "utf8"))}));',
     'else if (args === "plugin list --json") console.log(fs.readFileSync(STATE, "utf8"));',
@@ -72,6 +73,7 @@ function fixture(t) {
     spawnSync(process.execPath, [cli, ...commandArgs, ...args], { cwd, env: { ...env, ...extra }, encoding: 'utf8' });
   const set = entries => fs.writeFileSync(state, JSON.stringify(entries));
   set([]);
+  fs.writeFileSync(state + '.codex', '[]');
   const settings = { hooks: { UserPromptSubmit: [{ hooks: [legacy] }] } };
   fs.writeFileSync(file, JSON.stringify(settings));
   return { home, file, hooks, script: scripts[0], plugin, set, run, shim, calls: () => fs.readFileSync(calls, 'utf8') };
@@ -81,7 +83,7 @@ test('preview and declined migration leave both plugin and settings alone', t =>
   const { file, run, calls } = fixture(t);
   const before = fs.readFileSync(file, 'utf8');
   const preview = run(['--dry-run']);
-  assert.equal(preview.status, 0, preview.stderr);
+  assert.equal(preview.status, 0, preview.stdout + preview.stderr);
   assert.deepEqual(JSON.parse(preview.stdout).changes[0].commands, [legacy.command]);
   assert.notEqual(run().status, 0);
   assert.equal(calls(), '');
@@ -211,7 +213,8 @@ test('mixed preview validates host selection before running any installer', t =>
 });
 
 test('Codex uses the reported plugin source and ends with trust guidance', t => {
-  const { run, home, plugin, calls } = fixture(t);
+  const { run, home, plugin, calls, file } = fixture(t);
+  fs.unlinkSync(file);
   const source = path.join(home, 'source');
   fs.cpSync(path.join(root, 'plugins', 'harness-everything'), source, { recursive: true });
   const env = { PLUGIN: JSON.stringify({ ...plugin, source: { source: 'local', path: source } }) };
@@ -225,7 +228,8 @@ test('Codex uses the reported plugin source and ends with trust guidance', t => 
 });
 
 test('Antigravity installs a user copy and skips a healthy second run', t => {
-  const { run, home } = fixture(t);
+  const { run, home, file } = fixture(t);
+  fs.unlinkSync(file);
   const target = path.join(home, '.gemini', 'config', 'plugins', 'harness-everything');
   assert.equal(run(['--agy', '--dry-run'], {}, undefined, ['install']).status, 0);
   assert.equal(fs.existsSync(target), false);
@@ -234,4 +238,18 @@ test('Antigravity installs a user copy and skips a healthy second run', t => {
   const before = fs.statSync(target).mtimeMs;
   assert.equal(run(['--host', 'agy']).status, 0);
   assert.equal(fs.statSync(target).mtimeMs, before);
+});
+
+test('automatic update discovers only installed hosts and previews all before any writes', t => {
+  const { run, file, calls, home } = fixture(t);
+  const before = fs.readFileSync(file);
+  const installed = path.join(home, '.gemini', 'config', 'plugins', 'harness-everything');
+  fs.mkdirSync(installed, { recursive: true });
+  assert.notEqual(run(['--yes']).status, 0);
+  assert.deepEqual(fs.readFileSync(file), before);
+  assert.equal(calls(), '');
+  fs.rmdirSync(installed);
+  fs.unlinkSync(file);
+  assert.notEqual(run().status, 0);
+  assert.equal(calls(), '');
 });

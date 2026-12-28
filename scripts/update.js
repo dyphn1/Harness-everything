@@ -12,6 +12,9 @@ const { settingsText, migrateHarnessHooks, isNpxCachePath } = require('./lib/cla
 const { semverLess } = require('../v2/lib/probes');
 const { version } = require('../package.json');
 const expectedHooks = require('../hooks/hooks.json').hooks;
+const rules = require('./lib/update-rules');
+const opencode = require('./lib/update-opencode');
+const pluginHosts = ['claude', 'codex', 'agy', 'opencode'];
 
 const id = 'harness-everything@harness-everything';
 const dirs = new Set([
@@ -113,9 +116,9 @@ function replaceSettings(item) {
   }
 }
 
-function confirm() {
+function confirm(prompt = 'Remove the listed hooks after verifying the user plugin?') {
   if (!process.stdin.isTTY) return false;
-  process.stderr.write('Remove the listed hooks after verifying the user plugin? Type yes to continue: ');
+  process.stderr.write(prompt + ' Type yes to continue: ');
   const answer = Buffer.alloc(64);
   return answer.toString('utf8', 0, fs.readSync(0, answer)).trim() === 'yes';
 }
@@ -138,48 +141,50 @@ function pluginPlan(host, context) {
   if (fs.existsSync(project)) throw new Error('Review the project plugin at ' + project + ' before installing a user copy.');
   const target = context.agyTarget;
   if (!fs.existsSync(target)) return { plugin: null, current: false, changes: [] };
-  const plugin = assertCompleteHostPackage(target);
+  let plugin;
+  try {
+    plugin = assertCompleteHostPackage(target);
+  } catch (error) {
+    const file = path.join(target, '.antigravity-plugin', 'plugin.json');
+    if (!fs.existsSync(file)) throw error;
+    plugin = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (plugin.name !== 'harness-everything') throw error;
+    return { plugin, current: false, changes: [] };
+  }
   return { plugin, current: !semverLess(plugin.version, version), changes: [] };
 }
 
-function main(args) {
-  const index = args.indexOf('--host');
-  const host = index < 0 ? 'claude' : args.splice(index, 2)[1];
+function planPlugin(host, args, result, discover) {
   const json = args.includes('--json');
-  const result = { host, status: 'blocked', changes: [] };
-  const print = () => {
-    if (json) console.log(JSON.stringify(result));
-    else console.log(result.status + (result.message ? ': ' + result.message : ''));
-  };
-  if (!['claude', 'codex', 'agy'].includes(host) || args.some(arg => !['--json', '--dry-run', '--yes', '-y'].includes(arg))) {
-    result.message = 'See harness update --help.';
-    print();
-    return 2;
+  const agyTarget = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'harness-everything');
+  const context = createContext({ host, json, agyTarget });
+  if (discover && host === 'agy' && !fs.existsSync(agyTarget)) return false;
+  if (!context.commandAvailable(host)) {
+    if (discover && host === 'codex' && !require('./codex-hooks-manage').status().installed) return false;
+    if (discover && host === 'claude' && !settings().some(item => item.commands.length)) return false;
+    throw new Error('Install the host CLI and check ' + host + ' --version.');
   }
-  try {
-    const agyTarget = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'harness-everything');
-    const context = createContext({ host, json, agyTarget });
-    if (!context.commandAvailable(host)) throw new Error('Install the host CLI and check ' + host + ' --version.');
-    const { plugin, current, changes } = pluginPlan(host, context);
-    result.version = plugin?.version || null;
-    result.action = current ? 'keep' : plugin ? 'update' : 'install';
-    result.changes = changes.map(({ file, commands }) => ({ file, commands }));
-    if (!json) {
-      console.log(host + ' user plugin: ' + result.action + ' (' + (result.version || 'absent') + ')');
-      for (const { file, commands } of result.changes) console.log(file + ' — remove ' + commands.length + ' hook(s)\n' + commands.join('\n'));
-    }
-    if (host === 'agy') result.target = agyTarget;
-    if (host === 'codex') result.next = 'Open /hooks in Codex and trust one set of hooks.';
-    if (args.includes('--dry-run')) {
-      result.status = 'preview';
-      print();
-      return 0;
-    }
+  const { plugin, current, changes } = pluginPlan(host, context);
+  if (discover && !plugin && !changes.length) return false;
+  result.version = plugin?.version || null;
+  result.action = current ? 'keep' : plugin ? 'update' : 'install';
+  result.changes = changes.map(({ file, commands }) => ({ file, commands }));
+  if (!json) {
+    console.log(host + ' user plugin: ' + result.action + ' (' + (result.version || 'absent') + ')');
+    for (const { file, commands } of result.changes) console.log(file + ' — remove ' + commands.length + ' hook(s)\n' + commands.join('\n'));
+  }
+  if (host === 'agy') {
+    result.target = agyTarget;
+    if (!current) result.changes.push(agyTarget);
+  }
+  if (host === 'codex') result.next = 'Open /hooks in Codex and trust one set of hooks.';
+  return () => {
     if (changes.length && !args.includes('--yes') && !args.includes('-y') && (json || !confirm())) {
       throw new Error('No changes made. Review the plan and run harness update --yes to approve.');
     }
     if (!current) {
-      if (host === 'agy' && plugin && !args.includes('--yes') && !args.includes('-y')) {
+      if (host === 'agy' && plugin && !args.includes('--yes') && !args.includes('-y') &&
+          (json || !confirm('Replace the Antigravity plugin and keep a backup?'))) {
         throw new Error('Review the existing plugin at ' + agyTarget + ' and run harness update --host agy --yes to replace it.');
       }
       const [outcome] = sync({ host, json, agyTarget, preserveBackup: host === 'agy' }).results;
@@ -191,13 +196,76 @@ function main(args) {
     }
     for (const item of changes) checkUnchanged(item);
     for (const item of changes) replaceSettings(item);
+  };
+}
+
+function main(args) {
+  const index = args.indexOf('--host');
+  const aliases = [...pluginHosts.map(name => '--' + name), ...rules.hosts];
+  const alias = args.find(arg => aliases.includes(arg));
+  const host = index < 0 ? alias?.slice(2) : args.splice(index, 2)[1];
+  if (alias && index < 0) args.splice(args.indexOf(alias), 1);
+  const rulesHost = rules.hosts.includes('--' + host);
+  const json = args.includes('--json');
+  const result = { host: host || 'all', status: 'blocked', changes: [] };
+  const print = () => {
+    if (json) console.log(JSON.stringify(result));
+    else console.log(result.status + (result.message ? ': ' + result.message : ''));
+  };
+  if ((index >= 0 && !host) || (host && !pluginHosts.includes(host) && !rulesHost) ||
+      args.some(arg => !['--json', '--dry-run', '--yes', '-y'].includes(arg) && !(rulesHost && ['--local', '--global'].includes(arg)))) {
+    result.message = 'See harness update --help.';
+    print();
+    return 2;
+  }
+  try {
+    const selected = host ? [host] : [...pluginHosts, ...rules.hosts.map(flag => flag.slice(2))];
+    const plans = [];
+    const apply = [];
+    for (const name of selected) {
+      const item = { host: name, changes: [] };
+      let action;
+      if (rules.hosts.includes('--' + name)) {
+        action = rules.run(['--' + name, ...args], item, !host);
+      } else if (name === 'opencode') {
+        if (!host && !opencode.installed()) continue;
+        opencode.update([...args, '--dry-run'], item);
+        action = () => opencode.update(args, item, () => confirm('Replace the listed OpenCode V2 files?'));
+      } else {
+        action = planPlugin(name, args, item, !host);
+      }
+      if (action === false) continue;
+      apply.push(action);
+      plans.push(item);
+    }
+    if (!plans.length) throw new Error('No Harness installation found. Choose a host with harness install --help.');
+    if (plans.length === 1) Object.assign(result, plans[0]);
+    else {
+      result.installs = plans;
+      result.changes = plans.flatMap(item => item.changes);
+      result.next = plans.map(item => item.next).filter(Boolean).join(' ');
+    }
+    if (args.includes('--dry-run')) {
+      result.status = 'preview';
+      print();
+      return 0;
+    }
+    if (plans.length > 1 && !args.includes('--yes') && !args.includes('-y') &&
+        plans.some(item => item.changes.length || item.action === 'update')) {
+      if (json || !confirm('Apply the listed updates and removals?')) {
+        throw new Error('Review the plan and run harness update --yes to approve.');
+      }
+      args.push('--yes');
+    }
+    for (const action of apply) action();
+    if (plans.length === 1) Object.assign(result, plans[0]);
     const doctor = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'doctor'], { encoding: 'utf8' });
     result.doctor = doctor.stdout || doctor.stderr;
     if (!json) process.stdout.write(result.doctor);
     if (doctor.status !== 0) throw new Error('Review the findings from harness doctor.');
-    result.status = 'current';
-    result.message = result.next || host + ' is current. Start a new session to load changes.';
-    if (result.backup) result.message += ' Previous plugin retained at ' + result.backup;
+    result.status = result.next ? 'trust-required' : 'current';
+    result.message = result.next || 'Harness is current. Start a new session to load changes.';
+    for (const item of plans) if (item.backup) result.message += ' Previous plugin retained at ' + item.backup;
     print();
     return 0;
   } catch (error) {
