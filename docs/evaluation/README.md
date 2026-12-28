@@ -11,6 +11,7 @@ A monthly comparison cannot say **why** something changed, because models and ta
 | Does a mechanism keep its contract? | Mechanism test | [VERIFICATION.md](../../VERIFICATION.md) |
 | Did a real host load and run it? | Preserved host session | [platform-capabilities.md](../hosts/platform-capabilities.md) |
 | Does real work get cheaper from month to month? | Monthly comparison | [monthly-comparison.md](monthly-comparison.md) |
+| Where do hosts record cache use? | Local session counters | [Provider usage](provider-usage.md) |
 | Did it cause better behavior? | Paired runs, with and without it | [BENCHMARK_SOP.md](../../BENCHMARK_SOP.md) |
 | What was measured so far? | Recorded results | [benchmarks/README.md](../../benchmarks/README.md) |
 | Does a behavior still hold? | Behavior cases run on demand | `behavioral-evals/` |
