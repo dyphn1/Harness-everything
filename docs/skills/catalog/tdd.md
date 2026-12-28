@@ -1,5 +1,7 @@
 # Workflow: Test-Driven Development (TDD)
 
+Skill ID `tdd`
+
 > Enforces the classic Red-Green-Refactor development cycle. Crucially, this is NOT a linear process. It is a loop driven by terminal exit codes.
 
 ---

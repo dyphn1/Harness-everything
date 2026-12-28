@@ -113,6 +113,9 @@ npx harness-everything install
 
 Windows PowerShell:
 ```powershell
+Get-Command node
+npx.cmd harness-everything verify-install
+npx.cmd harness-everything doctor
 npx.cmd harness-everything uninstall
 npx.cmd harness-everything install
 ```
@@ -278,6 +281,10 @@ Do not troubleshoot a missing `SessionStart` or `UserPromptSubmit` hook in the p
 export HARNESS_DEBUG=1
 ```
 
+```powershell
+$env:HARNESS_DEBUG = '1'
+```
+
 Only two hooks of Antigravity read it: the prompt route and the tool record.
 
 The former Rule-of-3 hook and its state diagnostics are retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394); this flag does not provide a current breaker trace.
@@ -288,6 +295,14 @@ The former Rule-of-3 hook and its state diagnostics are retired under [#394](htt
 # Claude Code hook-path handoff state example
 ls ~/.agents/harness-everything/workspaces/*/state/sessions/
 ```
+
+Windows PowerShell
+
+```powershell
+Get-ChildItem -Path "$HOME/.agents/harness-everything/workspaces/*/state/sessions/" -ErrorAction SilentlyContinue
+```
+
+If the directory is missing, check the [integration surface](platform-capabilities.md) first. Stateful hooks create session state on first use. A skills-only installation can work without that directory.
 
 ### Manual Hook Testing
 
@@ -324,6 +339,24 @@ echo "=== Hook Status ===" >> harness-diagnostic.txt
 cat .claude/settings.json | grep -A 20 "hooks" >> harness-diagnostic.txt 2>/dev/null
 ```
 
+Windows PowerShell
+
+```powershell
+& {
+    node --version
+    npm.cmd --version
+    npx.cmd harness-everything --version
+    npx.cmd harness-everything doctor
+    Get-Item -Force -Path .claude, .cursorrules, .github/copilot-instructions.md, AGENTS.md, .continue/rules, .hermes.md, .agents/plugins, plugins/harness-everything -ErrorAction SilentlyContinue
+    if (Test-Path .claude/settings.json) {
+        $settings = Get-Content -Encoding UTF8 -Raw .claude/settings.json | ConvertFrom-Json
+        $settings.hooks | ConvertTo-Json -Depth 10
+    }
+} | Out-File -Encoding utf8 harness-diagnostic.txt
+```
+
+Review the report for private paths and secrets before sharing it.
+
 ### Contact Support
 
 1. **GitHub Issues:** https://github.com/dyphn1/Harness-everything/issues
@@ -339,10 +372,6 @@ cat .claude/settings.json | grep -A 20 "hooks" >> harness-diagnostic.txt 2>/dev/
 ### "Routing-keywords.json missing/invalid"
 - **Cause:** Configuration file corrupted
 - **Solution:** The request stays `Unclassified`; nothing is blocked. If `HARNESS_ROUTING_CONFIG_PATH` is set, correct or remove it. Otherwise reinstall
-
-### "Session state not found"
-- **Cause:** First run, state cleared, or the selected platform surface does not create that runtime state
-- **Solution:** Confirm the platform/integration surface first; on a supported stateful hook path, state is created on first use
 
 ### "Zoom-out report not found"
 - **Cause:** An old Rule-of-3 integration expected a compulsory report; that path is retired under [#394](https://github.com/dyphn1/Harness-everything/issues/394).

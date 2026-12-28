@@ -1,6 +1,6 @@
 # Claude Code
 
-Tested version, as reported by the owner: 2.1.353, from local session records of 2026-12-19. The records stay on the owner's machine.
+The [platform matrix](platform-capabilities.md) describes the macOS sessions on Claude Code 2.1.358 (2026-12-26), including secret masking and subagent behavior. The owner also reported local sessions on 2.1.353 (2026-12-19).
 
 ## Reads from this repo
 - `AGENTS.md` natively **only while the repo has no `CLAUDE.md`** (2.1.277+). Do not add a root `CLAUDE.md`.

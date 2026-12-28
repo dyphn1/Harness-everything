@@ -45,7 +45,7 @@ Options:
   -y, --yes       Approve the listed hook removals
   --json          Print the plan and result as JSON
 Without --yes, removal needs a terminal and an explicit yes.`],
-    ['plugin-sync', '[options]', 'Install or update the plugin on Claude Code, Codex, Antigravity', null],
+    ['plugin-sync', '[options]', 'Install or update the plugin on Claude Code, Codex, Antigravity (agy)', null],
     ['codex-hooks', '<install|status|uninstall>', 'Hooks in the Codex user settings, when the plugin hooks do not run', `Trust the hooks in Codex with /hooks afterwards. Trust one set only: these or the ones of
 the plugin. With both, every hook runs twice.
 
