@@ -788,17 +788,18 @@ function askOutput(reason) {
 }
 
 // Who runs the call (#796). Only recorded for now: no decision reads it. A launcher marks its workers with
-// HARNESS_ROLE=worker, and Claude Code names a subagent in agent_id. No signal means the coordinator or a person.
+// HARNESS_ROLE=worker, Claude Code and Codex name a subagent in agent_id, and on Antigravity a subagent has a
+// conversation that is not the root one. No signal means the coordinator or a person.
 // `input` is what the host sent, when an adapter changed it. Only the names of its fields are kept.
-function roleOf(payload, host, options = {}) {
+function roleOf(payload, options = {}) {
   const input = options.input || payload || {};
-  const signal = process.env.HARNESS_ROLE === 'worker' ? 'HARNESS_ROLE' : host === 'claude' && input.agent_id ? 'agent_id' : null;
   const { conversationId, rootConversationId } = input;
+  const child = Boolean(conversationId && rootConversationId && conversationId !== rootConversationId);
+  const signal = process.env.HARNESS_ROLE === 'worker' ? 'HARNESS_ROLE' : input.agent_id ? 'agent_id' : child ? 'rootConversationId' : null;
   return {
     role: signal ? 'worker' : null,
     roleSignal: signal,
     inputKeys: Object.keys(input).sort(),
-    ...(conversationId && rootConversationId ? { isRootConversation: conversationId === rootConversationId } : {}),
   };
 }
 
@@ -817,7 +818,7 @@ function recordDecision(payload, rule, table, host, disposition, options = {}, e
     ruleReason: rule.reason,
     disposition,
     host,
-    ...roleOf(payload, host, options),
+    ...roleOf(payload, options),
     permissionMode: (payload && (payload.permission_mode || payload.permissionMode)) || null,
     gatePolicy: gatePolicy(options),
     routerActionGate: routerActionGateHint(payload),

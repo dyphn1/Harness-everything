@@ -25,9 +25,10 @@ The audit record says whether a worker runs the call. **No decision depends on i
 | Signal | Who sets it | Covers |
 | --- | --- | --- |
 | `HARNESS_ROLE=worker` in the environment | `harness dispatch`, or your own launcher | Every program that it starts, on every host |
-| `agent_id` in the hook input | Claude Code | Its subagents |
+| `agent_id` in the hook input | Claude Code, Codex | Their built-in subagents |
+| `conversationId` differs from `rootConversationId` | Antigravity | Its built-in subagents |
 
-Without a signal the record has `role: null`: a coordinator, a person, or a built-in subagent of Codex or Antigravity. To find a signal for those, the record also keeps the names of the input fields, without their values, and on Antigravity whether the conversation is the root one.
+Without a signal the record has `role: null`: a coordinator or a person. The record also keeps the names of the input fields, without their values, so that a changed host is noticed. Codex 0.180.0 and Antigravity 1.6.4 were measured live on Windows on 2026-12-28; for Claude Code, a [recorded session](../../benchmarks/results/live-host/claude-325-3b-s2b/README.md) has the field on the Bash calls of a subagent only.
 
 ## High-risk actions
 

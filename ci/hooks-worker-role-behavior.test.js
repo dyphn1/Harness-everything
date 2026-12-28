@@ -42,16 +42,23 @@ for (const [host, script, input] of HOSTS) {
   });
 }
 
-test('a Claude Code subagent is a worker, and agent_type alone is not', (t) => {
-  const [, script, input] = HOSTS[0];
-  assert.deepEqual([gate(t, script, { ...input, agent_id: 'a1', agent_type: 'x' }).record].map(r => [r.role, r.roleSignal]), [['worker', 'agent_id']]);
-  assert.equal(gate(t, script, { ...input, agent_type: 'x' }).record.role, null);
+for (const [host, script, input] of HOSTS.slice(0, 2)) {
+  test(`${host}: a subagent is a worker, and agent_type alone is not`, (t) => {
+    const { record, answer } = gate(t, script, { ...input, agent_id: 'a1', agent_type: 'x' });
+    assert.deepEqual([record.role, record.roleSignal], ['worker', 'agent_id']);
+    assert.deepEqual(answer, gate(t, script, input).answer);
+    assert.equal(gate(t, script, { ...input, agent_type: 'x' }).record.role, null);
+  });
+}
+
+test('agy: a conversation below the root one is a worker', (t) => {
+  const { record, answer } = gate(t, HOSTS[2][1], { ...agy, conversationId: 'two' });
+  assert.deepEqual([record.role, record.roleSignal], ['worker', 'rootConversationId']);
+  assert.deepEqual(answer, gate(t, HOSTS[2][1], agy).answer);
 });
 
 test('the record names the input fields of the host and keeps no value', (t) => {
   const { record, text } = gate(t, HOSTS[2][1], { ...agy, conversationId: 'SECRETVALUE' });
   assert.deepEqual(record.inputKeys, ['conversationId', 'cwd', 'hookEventName', 'rootConversationId', 'toolCall']);
-  assert.equal(record.isRootConversation, false);
   assert.doesNotMatch(text.replace(/"(?:sessionId|session)": .*/g, ''), /SECRETVALUE/);
-  assert.equal(gate(t, HOSTS[2][1], agy).record.isRootConversation, true);
 });
