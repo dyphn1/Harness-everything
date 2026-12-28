@@ -91,6 +91,20 @@ test('a command of unknown effect neither starts a reminder after a check nor hi
   asked(g.stop());
 });
 
+// `codex exec -o` keeps only the last message, so one more answer would replace the report (#789).
+test('a finished report of a worker is not followed by another answer', t => {
+  for (const end of ['STATUS: DONE', 'STATUS: DONE\n', '**STATUS: DONE**', 'STATUS: BLOCKED: no network', 'STATUS: DONE\n<!-- harness-label {"v":1} -->', '<!-- harness-label {"v":1} -->\n\nSTATUS: DONE']) {
+    const f = fixture(t);
+    f.edit();
+    assert.equal(f.stop({ last_assistant_message: `Changed a.js.\n\n${end}` }), null, end);
+  }
+  for (const text of ['Changed a.js.', 'STATUS: DONE is the last line I will write.', 'STATUS: DONE\nOne more thing.', 'STATUS: BLOCKED:', null]) {
+    const f = fixture(t);
+    f.edit();
+    asked(f.stop({ last_assistant_message: text }));
+  }
+});
+
 test('without a readable transcript it does not guess', t => {
   const f = fixture(t);
   f.edit();

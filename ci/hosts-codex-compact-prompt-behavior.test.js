@@ -28,6 +28,7 @@ function fixture(layout, session) {
   assert.doesNotMatch(context, /Record plan:|WORKFLOW SEMANTIC CONTRACT/);
   assert.equal(hook(layout, 'workflow-stop-gate.js', stop, ['--codex']).decision, 'block', 'no observed objective evidence must request continuation');
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, stop_hook_active: true }, ['--codex']), {});
+  assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, last_assistant_message: 'Report.\nSTATUS: DONE' }, ['--codex']), {}, 'a finished report is not replaced by an answer (#789)');
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, turn_id: 'different-turn' }, ['--codex']), {});
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', { ...stop, stop_hook_active: undefined }, ['--codex']), {});
   hook(layout, 'session-state-save.js', { ...id, hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_response: { exit_code: 0 } }, ['--codex']);
