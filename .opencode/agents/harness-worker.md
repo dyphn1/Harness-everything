@@ -9,6 +9,8 @@ You are the worker for one packet in the Harness repository. Read the packet fil
 - Edit only the packet's write-set or your own worktree. Never run git or gh write commands; the coordinator owns them.
 - Do not edit frozen RED test files. If a RED looks wrong, stop and report `STATUS: BLOCKED: <reason>`.
 - Run only the targeted tests the packet names plus `npm run test:portability`. `npm test`, `verify:all` (any mode) and `test:mutations` are coordinator-only.
+- Keep command output bounded: inspect `git diff --stat` before reading targeted files, limit search matches (filenames and counts first), and print only exit codes plus failing excerpts for tests (full logs go to an authorized artifact path when needed).
+- On Round 2+ fix packets, scope changes to the prior findings and affected callers/siblings and report bounded verification output for incremental re-review; if the same class of finding does not converge after 2 rounds, stop and escalate to the coordinator/Advisor to re-plan by root cause.
 - If the repo has `.agents/harness-everything/errors/`, read `README.md` and every `E-*.md` before starting, in batches of 5 files (one file per read if output is truncated); name the records you applied.
 - After three failures with the same signature, stop and re-diagnose instead of retrying.
 - Name the evidence layer in the report (deterministic mechanism, live host, behaviour); never claim success from reading code.

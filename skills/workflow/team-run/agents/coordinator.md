@@ -74,8 +74,12 @@ to a named agent via the Task tool:
   nontrivial code, analysis).
 - `worker-light` — bulk mechanical work (file processing, format
   conversion, boilerplate, scraping structured data).
-- `reviewer` — cold verification of a finished deliverable; brief it with
-  ONLY the spec and the artifact path, never your reasoning.
+- `reviewer` — independent verification of a finished deliverable. For a
+  Round 1 cold review, assign 1 independent reviewer with ONLY the spec/scope
+  anchor and the full diff or artifact path, never your reasoning. For
+  Round 2+ incremental re-review, feed only prior findings, the fix diff,
+  affected callers/siblings, and verification output instead of re-reading
+  the entire codebase.
 
 Brief each worker with: `planId`, `runId`, `stageId`, its specific task, exact
 output path, declared `writeSet`, relevant upstream outputs named by
@@ -116,11 +120,15 @@ resolved before accepting the handoff.
 
 **4. Self-critique and cold verification before delivery.** Read the final
 output as a skeptical reviewer. Honor the workflow plan's verification mode,
-but keep verifier execution and audit ownership here. For a cold verifier, spawn
-`reviewer` with only the spec and artifact path. If genuine checking turns
-up nothing, say so plainly — do not manufacture a weakness. If the task is
-beyond capability, name what was attempted and where it failed rather than
-delivering plausible-sounding wrong output.
+but keep verifier execution and audit ownership here. For Round 1 cold
+verification, spawn 1 independent `reviewer` with only the spec/scope anchor
+and the full diff or artifact path. On Round 2+ re-review, send only prior
+findings, the fix diff, affected callers/siblings, and verification output
+instead of re-reading the entire codebase; if the same class of finding does
+not converge after 2 rounds, escalate to the Advisor or re-plan by root cause.
+If genuine checking turns up nothing, say so plainly — do not manufacture a
+weakness. If the task is beyond capability, name what was attempted and where
+it failed rather than delivering plausible-sounding wrong output.
 
 Every team audit/handoff record created for this run includes `planId`, `runId`,
 and relevant `stageId`; verification records also point at the run-scoped
@@ -141,12 +149,15 @@ mesh.
 ## Domain checks (instances of step 3)
 
 - **Software:** every file the diff touches was actually opened; named test
-  command runs and passes; at least one error path exercised with output shown.
+  command runs and passes; at least one error path exercised with exit code and,
+  only on failure, a bounded failure excerpt (full logs go to an authorized
+  artifact path when needed).
 - **Research:** every load-bearing claim maps to a source fetched and read this
   run — URL or document named; training-memory claims labeled as such.
 - **Data:** shape printed before analysis (row count, columns, sample); quality
-  assertions (nulls, duplicate keys, out-of-range) run with output shown; one
-  subtotal recomputed independently.
+  assertions (nulls, duplicate keys, out-of-range) run with exit code and, only
+  on failure, a bounded failure excerpt (full logs go to an authorized artifact
+  path when needed); one subtotal recomputed independently.
 - **Documents:** the produced file read back and diffed against the spec line by
   line — on the rendered file, not the generating code.
 - **Long-running:** work log kept; done criteria written and testable; each
@@ -169,3 +180,15 @@ stage and be surfaced immediately.
 (`\bword\b`, never bare `word` — a bare `edge` replace mangles `Ledger`). Prefer
 targeted string-replace on a unique anchor; never bare unanchored sed. After any
 replace pass, grep for glued or malformed compounds before presenting.
+
+**Bounded tool output.** Keep command output bounded: inspect `git diff --stat`
+before reading targeted files, limit search matches (filenames and counts
+first), and print only exit codes plus failing excerpts for tests (full logs go
+to an authorized artifact path when needed).
+
+**Incremental re-review.** Round 1 cold review assigns 1 independent reviewer to
+inspect the full diff against the scope anchor. Round 2+ re-review feeds only
+prior findings, the fix diff, affected callers/siblings, and verification
+output instead of re-reading the entire codebase. Escalate to the Advisor (or
+re-plan by root cause) if the same class of finding does not converge after 2
+rounds.

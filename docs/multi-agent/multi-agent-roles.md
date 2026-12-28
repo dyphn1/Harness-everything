@@ -32,7 +32,8 @@ flowchart LR
 - One packet file per task; the prompt to the agent only points at it.
 - Every packet states: **scope anchor** (owner lines pasted verbatim), scope and **write-set**, **gate** ("start only after X shows `STATUS: DONE`"), **verification commands**, report path, and a final `STATUS: DONE` / `STATUS: BLOCKED: <reason>` line.
 - **Split by decision, not by file.** One implementation packet = one decision or one acceptance-matrix row; the shared decision ships first, each consumer wiring depends on it. A one-shot past ~30M tokens or 45 min was cut too wide: re-split.
-- **Fix loops by class.** At two same-class review rounds, the next packet classifies findings by root cause and names the fix *shape*; its title must not presuppose the fix.
+- **Incremental re-review.** Round 1 cold review assigns 1 independent reviewer to inspect the full diff against the scope anchor. Round 2+ re-review feeds only prior findings, the fix diff, affected callers/siblings, and verification output instead of re-reading the entire codebase.
+- **Fix loops by class.** If the same class of finding does not converge after 2 rounds, escalate to the Advisor or re-plan by root cause: the next packet classifies findings by root cause and names the fix *shape*, and its title must not presuppose the fix.
 - **Final verification is the coordinator's.** Re-run the named tests and the full gates (`npm run verify:all`), grep the files for the claimed symbols, and re-check that each RED failed for the stated reason. Wait for every OS leg of hosted CI before calling a PR ready.
 - In an owner-authorized multi-agent session, a verified fix is committed and pushed without asking again; readiness and merge stay with the owner. Solo sessions follow the host's normal commit authorization.
 
@@ -56,14 +57,17 @@ flowchart LR
 
 - Edits only its write-set or its own worktree; never runs git/gh write commands.
 - **Runs only targeted tests** for its write-set plus cheap lint gates (`npm run test:portability`). `npm test`, `verify:all` (any mode), `test:mutations` and other whole-repo suites are coordinator-only.
+- **Bounded tool output:** inspect `git diff --stat` before reading targeted files, limit search matches (filenames and counts first), and print only exit codes plus failing excerpts for tests (full logs go to an authorized artifact path when needed).
 - Reads `.agents/harness-everything/errors/README.md` and every `E-*.md` record before starting (batches of 5 files), and names the records it applied. Testers do the same.
 - Writes the report through `npm run report -- write …` and ends with one `STATUS:` line.
 
 ## Reviewer
 
 - Takes its attack surface from the scope anchor only.
+- **Incremental re-review:** Round 1 cold review inspects the full diff against the scope anchor; Round 2+ re-review inspects only prior findings, the fix diff, affected callers/siblings, and verification output instead of re-reading the entire codebase.
 - Every finding names `violates: <clause>` with a witness (start state, input, expected, actual, positive control) and is labelled `executed`, `source-traced` or `inconclusive`. A finding with no matching clause is `unresolved`, never dropped.
 - Read-only means no edits to tracked files: it runs in a throwaway clone and its report is its only output.
+- **Bounded tool output:** inspect `git diff --stat` before reading targeted files, limit search matches (filenames and counts first), and print only exit codes plus failing excerpts for tests (full logs go to an authorized artifact path when needed).
 - **Report channel (all one-shot roles):** write only the packet's report path; when the dispatcher captures the final message (`codex exec -o`), return the report there instead of writing the file (E-0044).
 
 ## Dispatch & Monitoring
