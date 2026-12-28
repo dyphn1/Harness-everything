@@ -14,7 +14,7 @@ const { semverLess } = require('../../v2/lib/probes');
 const { version } = require('../../package.json');
 
 const root = path.resolve(__dirname, '../..');
-const userHome = fs.realpathSync.native(os.homedir());
+const userHome = fs.realpathSync(os.homedir());
 const workspaceRoot = getWorkspaceRoot();
 const rulePaths = {
   cursor: '.cursorrules',
@@ -25,13 +25,15 @@ const rulePaths = {
 const hosts = Object.keys(rulePaths).map(name => '--' + name);
 
 function inspect(file) {
+  // Windows may spell the same parent with a short or long name.
+  // Check each component for links instead of comparing path spellings.
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) {
-    const parent = path.dirname(file);
-    if (parent !== file) inspect(parent);
-    return null;
+  for (let part = file; part !== userHome && part !== workspaceRoot; part = path.dirname(part)) {
+    if (fs.lstatSync(part, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new Error('Check linked path ' + part);
+    }
+    if (path.dirname(part) === part) break;
   }
-  if (stat.isSymbolicLink() || fs.realpathSync.native(file) !== path.resolve(file)) throw new Error('Check linked path ' + file);
   return stat;
 }
 
@@ -47,7 +49,7 @@ function rule(host, isGlobal) {
   let file = path.join(base, rulePaths[host]);
   if (isGlobal && host === 'copilot') {
     const appData = process.env.APPDATA;
-    const prompts = getUserPromptsDir(userHome, appData && fs.existsSync(appData) ? fs.realpathSync.native(appData) : appData);
+    const prompts = getUserPromptsDir(userHome, appData && fs.existsSync(appData) ? fs.realpathSync(appData) : appData);
     file = path.join(prompts, 'harness.instructions.md');
   }
   if (isGlobal && host === 'hermes') file = path.join(base, '.agents/harness-everything/hermes-global.json');
@@ -111,8 +113,14 @@ function plan(host, isGlobal, sources, shared) {
         if (entry.canonicalPath !== physical || dest === physical) throw new Error('Check shared skill ' + dest);
         const stat = fs.lstatSync(dest, { throwIfNoEntry: false });
         if (!stat) links.push({ dest, physical, kind: entry.kind });
-        else if (!stat.isSymbolicLink() || fs.realpathSync.native(path.dirname(dest)) !== path.dirname(dest) ||
-            path.resolve(path.dirname(dest), fs.readlinkSync(dest)) !== physical) throw new Error('Check redirected link ' + dest);
+        else {
+          if (!stat.isSymbolicLink()) throw new Error('Check redirected link ' + dest);
+          const link = path.resolve(path.dirname(dest), fs.readlinkSync(dest));
+          if (link !== physical && (!fs.existsSync(physical) ||
+              fs.realpathSync.native(link) !== fs.realpathSync.native(physical))) {
+            throw new Error('Check redirected link ' + dest);
+          }
+        }
       }
       const exists = inspect(physical);
       if (exists) {

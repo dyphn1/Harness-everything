@@ -159,3 +159,23 @@ test('discovery accepts a home reached through a parent alias', t => {
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(JSON.parse(result.stdout).host, 'cursor');
 });
+
+test('a linked rule directory cannot redirect an update', t => {
+  const { cwd, home, ok, run } = fixture(t);
+  ok('install', '--continue', '--copy', '--skill', 'tdd', '-y');
+  const rules = path.join(cwd, '.continue/rules');
+  const outside = path.join(home, 'user-rules');
+  fs.renameSync(rules, outside);
+  try {
+    fs.symlinkSync(outside, rules, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    if (error.code === 'EPERM') return;
+    throw error;
+  }
+  const file = path.join(outside, 'harness.md');
+  const before = fs.readFileSync(file);
+  const result = run('update', '--continue', '--yes');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout + result.stderr, /linked path/);
+  assert.deepEqual(fs.readFileSync(file), before);
+});
