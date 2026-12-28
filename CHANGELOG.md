@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.32.0](https://github.com/dyphn1/Harness-everything/compare/v1.31.3...v1.32.0) (2026-12-28)
+
+### Features
+
+* **action-gate:** record whether a worker runs the call ([8149a95](https://github.com/dyphn1/Harness-everything/commit/8149a952c03ab8b4cdfb2691f3b348620d9e0b2a))
+
+### Bug Fixes
+
+* **codex:** do not let a reminder replace the report of a worker ([d2cca15](https://github.com/dyphn1/Harness-everything/commit/d2cca1503bb28d4d86cc61d591bd67d4b71c1da3)), closes [#789](https://github.com/dyphn1/Harness-everything/issues/789)
+* **dispatch:** start runners that npm installed on windows ([8d7f14b](https://github.com/dyphn1/Harness-everything/commit/8d7f14b8bb706ddc74474bc45040fd39dbdd46f7)), closes [#783](https://github.com/dyphn1/Harness-everything/issues/783)
+* **gate:** read windows command names the same way everywhere ([f79026e](https://github.com/dyphn1/Harness-everything/commit/f79026e6e59eb061d59d3df7d24177b395be899e)), closes [#779](https://github.com/dyphn1/Harness-everything/issues/779) [#780](https://github.com/dyphn1/Harness-everything/issues/780) [#782](https://github.com/dyphn1/Harness-everything/issues/782)
+* **hooks:** say how often a batch of subagents can warn ([68b77d4](https://github.com/dyphn1/Harness-everything/commit/68b77d45fb6593dd3c9bd8b0db34d774ffa003bc))
+* **install:** write no hooks that point into the npx cache ([f428127](https://github.com/dyphn1/Harness-everything/commit/f4281274affaf53d7724d481ac5c9615c055eb57)), closes [#777](https://github.com/dyphn1/Harness-everything/issues/777)
+* **predictor:** score on one thread, so the server stops growing on windows ([0f0a196](https://github.com/dyphn1/Harness-everything/commit/0f0a1966b2cf09a4b4b931580b4e94f02b612276)), closes [#784](https://github.com/dyphn1/Harness-everything/issues/784)
+* **workflow:** record a plan without json, and say what a command is missing ([526330a](https://github.com/dyphn1/Harness-everything/commit/526330a78a7bf599dee911c6a53829edaf42087f)), closes [#785](https://github.com/dyphn1/Harness-everything/issues/785) [#793](https://github.com/dyphn1/Harness-everything/issues/793)
+
 ## [1.31.3](https://github.com/dyphn1/Harness-everything/compare/v1.31.2...v1.31.3) (2026-12-27)
 
 ### Bug Fixes
