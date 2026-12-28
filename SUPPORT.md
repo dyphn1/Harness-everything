@@ -1,6 +1,6 @@
 # Support
 
-**Harness Everything** (npm package `harness-everything`, CLI `harness`) is an open-source AI Agent Behavior and Orchestration Runtime (AI Agent Harness) for software-development workflows across Claude Code, OpenCode V2, Codex, ChatGPT, and compatible coding-agent hosts. Only the public OpenAI Skills-only submission artifact (`submission/openai/`) is distributed as skills-only without local lifecycle hooks.
+**Harness Everything** (npm package `harness-everything`, CLI `harness`) is an open-source AI Agent Behavior and Orchestration Runtime (AI Agent Harness) for software-development workflows across Claude Code, OpenCode V2, Codex, Antigravity, ChatGPT, and compatible coding-agent hosts. Only the public OpenAI Skills-only submission artifact (`submission/openai/`) is distributed as skills-only without local lifecycle hooks.
 
 ## Get help
 

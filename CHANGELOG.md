@@ -1058,6 +1058,9 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **Before uninstalling 1.28.0 or earlier**, back up `.harness/` and update Harness first. Older uninstallers delete that folder, including project lessons and verification settings.
+* **When updating Claude Code**, check `harness doctor` for hook paths under `_npx`. For project hooks, run `npm install -g harness-everything` and then `harness install --claude` in the project. For the plugin, run `harness plugin-sync --host claude` and remove the obsolete project hook entries. Keep your own hooks.
+
 * **after the update:** Codex: the hooks changed. Open `/hooks` and trust them again, one copy only. Reminders now reach the agent.
 * **after the update:** Claude Code: start a new session.
 * **after the update:** A project with `harness install`: run it again, then `harness verify-install`. A file of yours with the name of one of ours in `harness-everything/references/` is kept as `*.replaced`.

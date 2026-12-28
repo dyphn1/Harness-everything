@@ -25,6 +25,7 @@ flowchart LR
 | Install and first run | [README.md](../README.md) |
 | All commands | [README.md](../README.md#commands), `harness --help` |
 | What works on which host | [platform-capabilities.md](hosts/platform-capabilities.md) |
+| Check the current host, worktree and tests | [sense.md](hosts/sense.md) |
 | Something is broken | [troubleshooting.md](hosts/troubleshooting.md), [SUPPORT.md](../SUPPORT.md) |
 | Contribute a change | [CONTRIBUTING.md](../CONTRIBUTING.md), [AGENTS.md](../AGENTS.md) |
 | Verify a claim | [VERIFICATION.md](../VERIFICATION.md) |
