@@ -96,7 +96,7 @@ yarn install
 
 **Solution:**
 
-If the missing path contains `_npx`, the hooks were written by an older `npx` run whose cache folder npm later deleted. Re-running `npx harness-everything install` will not rewrite Claude hooks. Instead, use the Claude Code plugin (`npx harness-everything plugin-sync --host claude`, or `npx.cmd harness-everything plugin-sync --host claude` on Windows PowerShell) or install globally (`npm install -g harness-everything` and then `harness install --claude`), and remove the old `_npx` hook entries from `.claude/settings.json` (or `settings.local.json`).
+Run `npx harness-everything update` or `npx.cmd harness-everything update` in PowerShell to replace old Claude hook paths under `_npx`. Review the listed hooks before approving removal.
 
 ```bash
 # Verify Node.js is in PATH
@@ -167,11 +167,11 @@ The former `hooks/scripts/rule-of-3*.js`, `reset-circuit-breaker.js`, forced rep
 2. Reinstall the advisory Codex target if needed:
    ```bash
    # POSIX shells / Git Bash
-   npx harness-everything install --codex
+   npx harness-everything install --codex --local
    ```
    ```powershell
    # Windows PowerShell
-   npx.cmd harness-everything install --codex
+   npx.cmd harness-everything install --codex --local
    ```
 3. Remember that this is the instruction-oriented installer path. It is different from the **local OpenAI plugin** package described below.
 

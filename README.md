@@ -35,34 +35,36 @@ The design is **minimal rails, maximum freedom**: what must be done is explicit 
 
 | You use | Do this |
 | --- | --- |
-| Claude Code, for all your projects | `/plugin marketplace add dyphn1/Harness-everything`, then `/plugin install harness-everything` |
-| Claude Code, in one project (with hooks) | `npm install -g harness-everything`, then `harness install --claude` in that project (`npx` skips Claude hooks because npm can delete the npx cache) |
-| Codex, Cursor, Copilot, Continue or Hermes, in one project | `npx harness-everything install --codex` in that project, with the name of your host. In a terminal, `install` alone shows a menu; elsewhere it takes the hosts that the project already uses, or Claude Code (skills only from `npx`) |
-| Codex, for all your projects | `npx harness-everything plugin-sync --host codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both. After an update that changes the hooks, trust them again |
-| Antigravity | `npx harness-everything plugin-sync --host agy` |
+| Claude Code, for all your projects | `npx harness-everything install --claude` |
+| Claude Code, in one project (with hooks) | `npm install -g harness-everything`, then `harness install --claude --local` in that project (`npx` skips Claude hooks because npm can delete the npx cache) |
+| Codex, Cursor, Copilot, Continue or Hermes, in one project | `npx harness-everything install --codex --local` in that project, with the name of your host. In a terminal, `install` alone shows a menu; elsewhere it takes the hosts that the project already uses, or Claude Code (skills only from `npx`) |
+| Codex, for all your projects | `npx harness-everything install --codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both. After an update that changes the hooks, trust them again |
+| Antigravity | `npx harness-everything install --agy` |
 | OpenCode V2 | See [OpenCode](docs/hosts/opencode.md) |
 
 Use only one way for each host. With two, every hook runs twice. After an update, do the same step again and start a new session. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
 
 ```bash
-# macOS, Linux, Git Bash (for Claude Code hooks: use the plugin, or npm install -g harness-everything && harness install --claude)
-npx harness-everything install --codex
+# macOS, Linux, Git Bash (for Claude Code hooks: use the plugin, or npm install -g harness-everything && harness install --claude --local)
+npx harness-everything install --codex --local
 npx harness-everything verify-install
 ```
 
 ```powershell
 # Windows PowerShell: use npx.cmd
-npx.cmd harness-everything install --codex
+npx.cmd harness-everything install --codex --local
 npx.cmd harness-everything verify-install
 ```
 
 To type `harness` instead of `npx harness-everything`, run `npm install -g harness-everything`. On Windows, read the Markdown files of Harness as UTF-8: `Get-Content -Encoding UTF8 -Raw <path>`. [Which host supports what](docs/hosts/platform-capabilities.md).
 
-### Update Claude Code
+### Update a user plugin
 
 Run `harness update` in the project. With npm, use `npx harness-everything update` or `npx.cmd harness-everything update` in Windows PowerShell. Use `--dry-run` to see the plan first.
 
-Harness checks the user plugin, lists old Harness hooks in the home and project settings, and asks before removing them. It verifies the enabled plugin and its hook files first. Start a fresh Claude Code session after updating. Repeat in other projects with old hooks.
+For Codex or Antigravity, add `--host codex` or `--host agy`. Open `/hooks` in Codex to trust one set of hooks.
+
+For Claude Code, Harness checks the user plugin, lists old Harness hooks in the home and project settings, and asks before removing them. It verifies the enabled plugin and its hook files first. Start a fresh Claude Code session after updating. Repeat in other projects with old hooks.
 
 ### After install: what next
 
@@ -77,7 +79,7 @@ Harness checks the user plugin, lists old Harness hooks in the home and project 
 | Command | What it is for |
 | --- | --- |
 | `install`, `verify-install`, `uninstall` | Put Harness into a project, check it, take it out |
-| `update` | Update the Claude Code plugin and migrate old hooks |
+| `update` | Update a user plugin and migrate old Claude Code hooks |
 | `plugin-sync` | Update the plugin in Claude Code, Codex and Antigravity |
 | `doctor` | Look for known problems with hooks and versions |
 | `sense` | Show what Harness knows about this place: system, host, repository, lessons |

@@ -95,7 +95,7 @@ test('other skills of the same author stay', (t) => {
 test('install keeps an own skill with the name of ours', (t) => {
   const s = setup(t);
   s.put('.claude/skills/tdd/SKILL.md', 'my own tdd');
-  const r = s.run('install', '--claude', '-y');
+  const r = s.run('install', '--claude', '--local', '-y');
   ok(r);
   assert.equal(s.read('.claude/skills/tdd/SKILL.md'), 'my own tdd');
   assert.match(r.stdout + r.stderr, /Kept your own skill/);
@@ -182,7 +182,7 @@ test('an own skill behind a link of ours, and an own link, stay', (t) => {
   fs.mkdirSync(outside);
   fs.mkdirSync(path.join(other.repo, '.claude/skills'), { recursive: true });
   fs.symlinkSync(outside, path.join(other.repo, '.claude/skills/tdd'), process.platform === 'win32' ? 'junction' : 'dir');
-  ok(other.run('install', '--claude', '-y'));
+  ok(other.run('install', '--claude', '--local', '-y'));
   assert.equal(fs.realpathSync.native(path.join(other.repo, '.claude/skills/tdd')), outside);
 });
 
@@ -208,7 +208,7 @@ test('verify-install does not believe a label', (t) => {
     assert.equal(s.run('verify-install').status, 1, text);
   }
   const s = setup(t);
-  ok(s.run('install', '--claude', '-y'));
+  ok(s.run('install', '--claude', '--local', '-y'));
   assert.doesNotMatch(s.run('verify-install').stderr, /no hooks of Harness/);
   s.put('.claude/settings.json', '{}');
   assert.match(s.run('verify-install').stderr, /no hooks of Harness/);
@@ -255,7 +255,7 @@ test('a redirected link, a changed agent and a changed rule file stay', (t) => {
   ok(s.run('uninstall', '--local', '--skills', '-y'));
   assert.equal(fs.realpathSync.native(link), outside);
   assert.match(s.read(`${agent}.replaced`), /mine\n$/);
-  ok(s.run('install', '--claude', '-y'));
+  ok(s.run('install', '--claude', '--local', '-y'));
   fs.appendFileSync(path.join(s.repo, agent), 'second\n');
   ok(s.run('uninstall', '--local', '--skills', '-y'));
   assert.match(s.read(`${agent}.replaced`), /mine\n$/);
@@ -265,7 +265,7 @@ test('a redirected link, a changed agent and a changed rule file stay', (t) => {
 
 test('an unchanged rule file and agents go', (t) => {
   const s = setup(t);
-  ok(s.run('install', '--claude', '--continue', '-y'));
+  ok(s.run('install', '--claude', '--continue', '--local', '-y'));
   ok(s.run('uninstall', '--local', '--skills', '-y'));
   assert.ok(!s.has('.continue/rules/harness.md') && !s.has('.claude/agents'));
 });
@@ -368,7 +368,7 @@ test('add without a name installs nothing and shows the names', (t) => {
 test('git sees no skill of a default install, linked or copied', (t) => {
   for (const mode of [[], ['--copy']]) {
     const s = setup(t);
-    ok(s.run('install', '--claude', '-y', ...mode));
+    ok(s.run('install', '--claude', '--local', '-y', ...mode));
     const seen = spawnSync('git', ['status', '--porcelain', '-uall'], { cwd: s.repo, encoding: 'utf8' }).stdout;
     assert.equal(seen.trim(), '?? .claude/settings.json', `${mode}`);
     ok(s.run('uninstall', '--local', '--skills'));
@@ -390,11 +390,11 @@ test('uninstall fails when the hooks could not be taken out', (t) => {
 test('own files beside our references survive an update and an uninstall', (t) => {
   const s = setup(t);
   const refs = '.claude/harness-everything/references';
-  ok(s.run('install', '--claude', '-y'));
+  ok(s.run('install', '--claude', '--local', '-y'));
   assert.ok(s.has(`${refs}/security-checklist.md`));
   s.put(`${refs}/my-notes.md`, 'mine');
   s.put(`${refs}/team/deep.md`, 'mine too');
-  ok(s.run('install', '--claude', '-y'));
+  ok(s.run('install', '--claude', '--local', '-y'));
   assert.equal(s.read(`${refs}/my-notes.md`), 'mine');
   ok(s.run('uninstall', '--local', '--skills', '-y'));
   assert.equal(s.read(`${refs}/my-notes.md`), 'mine');
@@ -407,13 +407,13 @@ test('own files beside our references survive an update and an uninstall', (t) =
 
 test('verify-install fails for a broken record and for missing hooks', (t) => {
   const s = setup(t);
-  ok(s.run('install', '--claude', '-y'));
+  ok(s.run('install', '--claude', '--local', '-y'));
   ok(s.run('verify-install'));
   const settings = s.read('.claude/settings.json');
   fs.rmSync(path.join(s.repo, '.claude/settings.json'));
   const noHooks = s.run('verify-install');
   assert.equal(noHooks.status, 1, noHooks.stdout);
-  assert.match(noHooks.stderr, /no hooks of Harness.*harness install --claude/);
+  assert.match(noHooks.stderr, /no hooks of Harness.*harness update/);
   s.put('.claude/settings.json', settings);
   ok(s.run('verify-install'));
   for (const text of ['{broken', 'null', '[]', '{}', '{"skills":"oops"}']) {
@@ -424,7 +424,7 @@ test('verify-install fails for a broken record and for missing hooks', (t) => {
   }
   for (const mode of [['--copy'], []]) {
     const lost = setup(t);
-    ok(lost.run('install', '--claude', '-y', ...mode));
+    ok(lost.run('install', '--claude', '--local', '-y', ...mode));
     lost.put('.claude/harness-everything/manifest.json', '{"package":"harness-everything","skills":[]}');
     assert.equal(lost.run('verify-install').status, 1, `skills that the record does not know ${mode}`);
   }
@@ -449,7 +449,7 @@ test('verify-install ignores Python caches of the source, and sees linked skills
   assert.equal(fileTreeHash(path.join(s.repo, 'a')), fileTreeHash(path.join(s.repo, 'b')));
   s.put('b/y.py', '1');
   assert.notEqual(fileTreeHash(path.join(s.repo, 'a')), fileTreeHash(path.join(s.repo, 'b')), 'control');
-  ok(s.run('install', '--claude', '-y'));
+  ok(s.run('install', '--claude', '--local', '-y'));
   fs.rmSync(path.join(s.repo, '.claude/harness-everything/manifest.json'));
   const lost = s.run('verify-install');
   assert.equal(lost.status, 1, lost.stdout);
@@ -471,7 +471,7 @@ test('a file of the user with the name of one of ours is kept, whatever leads to
   for (const kind of ['changed file', 'linked installation folder', 'file in place of the folder']) {
     const s = setup(t);
     const home = path.join(s.repo, '.claude/harness-everything');
-    ok(s.run('install', '--claude', '-y'));
+    ok(s.run('install', '--claude', '--local', '-y'));
     if (kind === 'linked installation folder') {
       fs.renameSync(home, path.join(s.dir, 'elsewhere'));
       fs.symlinkSync(path.join(s.dir, 'elsewhere'), home, process.platform === 'win32' ? 'junction' : 'dir');
@@ -479,7 +479,7 @@ test('a file of the user with the name of one of ours is kept, whatever leads to
     const mine = path.join(home, 'references', ...(kind === 'file in place of the folder' ? [] : [name]));
     const write = () => { fs.rmSync(mine, { recursive: true, force: true }); fs.writeFileSync(mine, 'mine'); };
     write();
-    const update = s.run('install', '--claude', '-y');
+    const update = s.run('install', '--claude', '--local', '-y');
     ok(update);
     assert.match(update.stdout, /Kept your own file under another name/, kind);
     assert.equal(fs.readFileSync(`${mine}.replaced`, 'utf8'), 'mine', `${kind}: update`);
@@ -502,9 +502,9 @@ test('an update and an uninstall never write or delete through a link', (t) => {
       if (kind === 'file') { fs.rmSync(path.join(refs, 'security-checklist.md'), { force: true }); fs.symlinkSync(file, path.join(refs, 'security-checklist.md')); }
       else { fs.rmSync(refs, { recursive: true }); fs.symlinkSync(mine, refs, process.platform === 'win32' ? 'junction' : 'dir'); }
     };
-    ok(s.run('install', '--claude', '-y'));
+    ok(s.run('install', '--claude', '--local', '-y'));
     try { link(); } catch (error) { if (error.code === 'EPERM') continue; throw error; } // Windows without the right to link files
-    ok(s.run('install', '--claude', '-y'));
+    ok(s.run('install', '--claude', '--local', '-y'));
     assert.equal(fs.readFileSync(file, 'utf8'), 'mine', `${kind}: update`);
     assert.match(fs.readFileSync(path.join(refs, 'security-checklist.md'), 'utf8'), /Security/, `${kind}: ours is there again`);
     const own = kind === 'file' ? path.join(refs, 'security-checklist.md') : refs;
@@ -519,7 +519,7 @@ test('an update and an uninstall never write or delete through a link', (t) => {
 test('git sees none of our skills after an install, for every host', (t) => {
   for (const host of ['--claude', '--cursor', '--copilot', '--codex', '--continue', '--hermes']) {
     const s = setup(t);
-    ok(s.run('install', host, '-y'));
+    ok(s.run('install', host, '--local', '-y'));
     const seen = spawnSync('git', ['status', '--short', '-uall'], { cwd: s.repo, encoding: 'utf8' }).stdout;
     assert.doesNotMatch(seen, /skills/, `${host}: ${seen.slice(0, 300)}`);
   }
@@ -533,7 +533,7 @@ test('where links are not possible the skills are copied, and --symlink says why
   process.env.NODE_OPTIONS = `--require "${preload.replace(/\\/g, '/')}"`;
   try {
     const s = setup(t);
-    ok(s.run('install', '--claude', '-y'));
+    ok(s.run('install', '--claude', '--local', '-y'));
     assert.ok(!fs.lstatSync(path.join(s.repo, '.claude/skills/tdd')).isSymbolicLink());
     ok(s.run('verify-install', '--root', s.repo));
     ok(s.run('verify-install', '--manifest', path.join(s.repo, '.claude/harness-everything/manifest.json')));

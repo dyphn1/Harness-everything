@@ -757,7 +757,7 @@ function syncAgy(context) {
       fs.renameSync(effectiveTarget, backupDir);
       try {
         fs.renameSync(stagingDir, effectiveTarget);
-        fs.rmSync(backupDir, { recursive: true, force: true });
+        if (!context.preserveBackup) fs.rmSync(backupDir, { recursive: true, force: true });
       } catch (swapErr) {
         if (fs.existsSync(backupDir) && !fs.existsSync(effectiveTarget)) {
           fs.renameSync(backupDir, effectiveTarget);
@@ -768,7 +768,8 @@ function syncAgy(context) {
       fs.renameSync(stagingDir, effectiveTarget);
     }
 
-    return { host: 'agy', status: 'synchronized', action, target: effectiveTarget };
+    return { host: 'agy', status: 'synchronized', action, target: effectiveTarget,
+      ...(context.preserveBackup && fs.existsSync(backupDir) ? { backup: backupDir } : {}) };
   } catch (err) {
     if (fs.existsSync(stagingDir)) {
       try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch (_) {}
@@ -912,6 +913,7 @@ module.exports = {
   parseJsonOutput,
   resolveOnPath,
   queryClaudePlugin,
+  queryCodexPlugin,
   sync,
   textHasMarketplace,
   textHasPlugin

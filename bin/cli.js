@@ -36,7 +36,33 @@ if (ownArgs.some(arg => arg === '--help' || arg === '-h') && !(command === 'disp
 }
 
 switch (command) {
-  case 'install':
+  case 'install': {
+    const options = args.slice(1);
+    const plugins = ['claude', 'codex', 'agy'].filter(host => options.includes('--' + host));
+    const direct = options.some(arg => ['--local', '--global', '-g', '--all', '--copy', '--symlink', '--skill', '--skills', '--no-skills'].includes(arg));
+    if (!plugins.length || direct) {
+      runInstaller(options);
+      break;
+    }
+    const flags = options.filter(arg => !plugins.includes(arg.slice(2)) || !arg.startsWith('--'));
+    if (flags.some(arg => !['--dry-run', '--json', '--yes', '-y'].includes(arg))) {
+      console.error('For mixed selections, install plugins separately from project rules. See harness install --help.');
+      process.exit(2);
+    }
+    const script = path.join(__dirname, '..', 'scripts', 'update.js');
+    for (const host of plugins) {
+      const probe = spawnSync(process.execPath, [script, '--host', host, '--dry-run', '--json'], { encoding: 'utf8' });
+      if (probe.status !== 0) {
+        console.error(probe.stdout || probe.stderr);
+        process.exit(1);
+      }
+    }
+    for (const host of plugins) {
+      const result = spawnSync(process.execPath, [script, '--host', host, ...flags], { stdio: 'inherit' });
+      if (result.status !== 0) process.exit(result.status || 1);
+    }
+    break;
+  }
   case 'add':
   case 'skill':
   case 'skills':
