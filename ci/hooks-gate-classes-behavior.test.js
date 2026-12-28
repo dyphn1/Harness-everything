@@ -14,6 +14,7 @@ const gate = require('../hooks/scripts/action-gate.js');
 const base = fs.mkdtempSync(path.join(path.resolve(__dirname, '..', '..'), 'gate-classes-'));
 after(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
 const repo = path.join(base, 'repo');
+process.env.HARNESS_HOME = path.join(base, 'home');
 const table = gate.loadRuleTable();
 const sessionDir = path.join(base, 'session');
 const input = (command, cwd = repo, tool = 'Bash') => ({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: tool, tool_use_id: 'u', tool_input: { command }, cwd });
@@ -61,6 +62,21 @@ test('a variable counts only when its value is certain', () => {
   assert.equal(classOf('W=local; rm -rf $W'), 'irreversible');
   for (const command of ['W=dist; W=local; rm -rf $W', 'false && W=dist; rm -rf $W/src', 'if x; then W=dist; fi; rm -rf $W/src', 'W=$(cat x); rm -rf $W', 'W=dist rm -rf $W', '(W=dist); rm -rf $W/src', 'for W in local; do rm -rf $W; done; W=dist',
     'W=dist; read W; rm -rf $W', 'W=dist; for W in local; do rm -rf $W; done', 'W=dist; bash -c "rm -rf $W/src"', 'f() { W=dist; }; rm -rf $W/src', 'x || { W=dist; }; rm -rf $W/src', 'W=dist; rm -rf $W$X', 'bash -c "W=dist"; rm -rf $W/src', 'W=dist; rm -rf $V']) assert.equal(classOf(command), 'irreversible', command);
+});
+
+test('the user names scratch folders, with exceptions', () => {
+  const work = path.join(base, 'work');
+  for (const name of ['lane', 'KEEP/a', 'lane.txt']) fs.mkdirSync(path.join(work, name), { recursive: true });
+  fs.mkdirSync(process.env.HARNESS_HOME, { recursive: true });
+  const config = value => fs.writeFileSync(path.join(process.env.HARNESS_HOME, 'config.json'), typeof value === 'string' ? value : JSON.stringify({ scratch: value }));
+  const at = command => classOf(command, work);
+  assert.equal(at('rm -rf lane'), 'irreversible', 'nothing is set');
+  config([work, `!${path.join(work, 'KEEP')}`]);
+  for (const command of ['rm -rf lane', 'rm -rf lane lane.txt', `W=${work.replace(/\\/g, '/')}; rm -rf "$W/lane"`]) assert.equal(at(command), null, command);
+  for (const command of ['rm -rf KEEP', 'rm -rf KEEP/a', 'rm -rf lane KEEP', 'rm -rf lane/../KEEP', 'rm -rf *', 'rm -rf ./*', 'rm -rf ../work', 'rm -rf K*']) assert.equal(at(command), 'irreversible', command);
+  assert.equal(classOf('rm -rf local'), 'irreversible', 'another folder');
+  for (const wrong of ['{', [], ['work'], 'null', { a: 1 }, [work, '!KEEP'], [7]]) { config(wrong); assert.equal(at('rm -rf lane'), 'irreversible', JSON.stringify(wrong)); }
+  fs.rmSync(path.join(process.env.HARNESS_HOME, 'config.json'));
 });
 
 test('git clean is judged by the files that it would take', () => {

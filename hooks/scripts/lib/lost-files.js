@@ -6,7 +6,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 // Folders that a build or a package manager makes again. They count only when Git ignores them.
-const CACHES = new Set(['node_modules', '__pycache__', 'dist', 'build', 'coverage', 'target', '.cache', '.pytest_cache', '.mypy_cache',
+const CACHES = new Set(['node_modules', '__pycache__', 'dist', 'build', 'bin', 'coverage', 'target', '.cache', '.build-cache', '.pytest_cache', '.mypy_cache',
   '.ruff_cache', '.tox', '.nox', '.next', '.nuxt', '.turbo', '.parcel-cache', '.gradle', '.nyc_output']);
 
 function git(folder, args) {

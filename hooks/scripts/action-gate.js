@@ -587,10 +587,27 @@ function knownVariables(text, exact) {
   return fill;
 }
 
+// The user's own scratch folders, `"scratch": ["D:/work", "!D:/work/keep"]` in ~/.harness/config.json. What is
+// inside passes, but not the folder itself, nor a folder behind "!" or one that holds it.
+function userScratch() {
+  let list;
+  try { list = readConfig().scratch; } catch { return () => false; }
+  const folders = (Array.isArray(list) ? list : []).filter(entry => typeof entry === 'string');
+  const usable = entry => pathApiFor(windowsDrive(entry)).isAbsolute(windowsDrive(entry));
+  const read = entry => absoluteTarget(entry);
+  const open = folders.filter(entry => !entry.startsWith('!') && usable(entry)).map(read);
+  const kept = folders.filter(entry => entry.startsWith('!')).map(entry => entry.slice(1).trim());
+  if (!kept.every(usable)) return () => false; // an exception that cannot be read must not be lost
+  const keep = kept.map(read);
+  return target => open.some(root => isWithin(target, root) && !isWithin(root, target))
+    && !keep.some(folder => isWithin(target, folder) || isWithin(folder, target));
+}
+
 function classOfDelete(rule, text, cwd, roots, exact) {
   const targets = deleteTargets(text, rule.id, cwd);
   if (targets.length === 0) return 'irreversible'; // uncertain target => gate conservatively
   const value = knownVariables(text, exact);
+  const isUserScratch = userScratch();
   const moves = /(?:^|[;&|(\n]\s*)(?:git\s+(?:\S+\s+)*)?(?:mv|move|Move-Item|mi)\s/i.test(text); // may put a file where none is now
   let found = null;
   for (const { target, folders } of targets) {
@@ -599,7 +616,7 @@ function classOfDelete(rule, text, cwd, roots, exact) {
     for (const folder of folders) {
       if (!folder && !pathApiFor(whole).isAbsolute(whole)) return 'irreversible';
       const absolute = absoluteTarget(whole, folder);
-      if (roots.some(root => isWithin(absolute, root))) continue;
+      if (roots.some(root => isWithin(absolute, root)) || isUserScratch(absolute)) continue;
       const loss = moves && !fs.existsSync(absolute) ? 'lost' : lostByDelete(absolute);
       if (loss === 'lost') return 'irreversible';
       if (loss === 'committed') found = 'repairable';
@@ -815,11 +832,13 @@ function readAuditRecord(payload, commandHash, options = {}) {
 // Owner, 2026-12-26: the user decides in ~/.harness/config.json what happens when secrets would leave the
 // machine: "ask" (default) or "deny". There is no "allow", so an agent that edits the file gains nothing
 // beyond the question. A value that cannot be read counts as "ask" and is named in the question.
+const configFile = () => path.join(process.env.HARNESS_HOME || path.join(os.homedir(), '.harness'), 'config.json');
+const readConfig = () => JSON.parse(fs.readFileSync(configFile(), 'utf8').replace(/^\uFEFF/, ''));
 const LEAVING = new Set(['secrets-file-send', 'secrets-file-push', 'environment-send', 'secret-value-send']);
 function leavingSetting() {
-  const file = path.join(process.env.HARNESS_HOME || path.join(os.homedir(), '.harness'), 'config.json');
+  const file = configFile();
   let value;
-  try { value = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')).secretsLeaving; } catch (err) {
+  try { value = readConfig().secretsLeaving; } catch (err) {
     return err.code === 'ENOENT' ? { value: 'ask' } : { value: 'ask', problem: `${file} cannot be read, so this asks.` };
   }
   if (value === undefined || value === 'ask' || value === 'deny') return { value: value || 'ask' };

@@ -46,7 +46,7 @@ Without a signal the record has `role: null`: a coordinator or a person. The rec
 | Only committed files without changes | repairable |
 | Untracked, ignored or changed files; anything outside a repository; a target that the gate cannot read, such as `$X` or `*` | irreversible |
 
-- **Caches:** `node_modules`, `__pycache__`, `dist`, `build`, `coverage`, `target`, `.cache`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache`, `.gradle` and `.nyc_output`, and only when Git ignores the folder.
+- **Caches:** `node_modules`, `__pycache__`, `dist`, `build`, `bin`, `coverage`, `target`, `.cache`, `.build-cache`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache`, `.gradle` and `.nyc_output`, and only when Git ignores the folder.
 - A variable is read when its value is certain: `W=/a/b; rm -rf $W/c`.
 
 ## How a command is read
@@ -120,7 +120,15 @@ There is no value that lets them pass without a question. Any other value, or a 
 
 **Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
 
-**Scratch space** is the temporary directory of the system and the scratch folder of the session. A `cd` before a relative target counts. A target the gate cannot resolve is treated as outside.
+**Scratch space** is the temporary directory of the system, the scratch folder of the session, and what you name yourself in `~/.harness/config.json`:
+
+```json
+{ "scratch": ["D:/work", "!D:/work/keep"] }
+```
+
+Deletes inside `D:/work` pass without a question. `D:/work` itself, `D:/work/keep` and every folder that holds it still ask. Use full paths; with an exception that is no full path, the whole list does not count. An agent that edits this file can widen it, so the setting protects against mistakes only.
+
+A `cd` before a relative target counts. A target the gate cannot resolve is treated as outside.
 
 ## Structured tool rules
 

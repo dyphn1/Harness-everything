@@ -254,7 +254,7 @@ try {
 
   const ruleCases = [
     ['git reset --hard HEAD', 'git-reset-hard'],
-    ['git clean -fd', 'git-clean-force-delete'],
+    ['git clean -fd "$UNKNOWN"', 'git-clean-force-delete'],
     ['psql -c "DROP TABLE users"', 'sql-destructive-ddl'],
     ['npm publish', 'package-publish'],
     ['gh release create v1.2.3', 'github-release-create'],
