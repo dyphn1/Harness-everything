@@ -1,26 +1,24 @@
 #!/usr/bin/env node
 'use strict';
 
-/**
- * Merge per-device usage snapshots (#676) into one summary and report.
- *
- * Usage:
- *   node telemetry/usage/aggregate.js [--in DIR] [--out DIR] [--today YYYY-MM-DD] [--top 50] [--no-html]
- *
- * --in defaults to $HARNESS_USAGE_DIR, else ~/.agents/harness-everything/usage;
- * it reads every DIR/snapshots/*.json written by collect.js. Writes
- * usage-summary.json and usage-report.md to --out (default: the same DIR).
- *
- * Input tokens are reported as "input (all)" = input + cache write + cache read,
- * because Claude's plain input count is near zero under prompt caching.
- *
- * Only trusted token data is summed: fresh from a successful run, or the last
- * good data a failed run preserved. A device with no trusted data inside a
- * window is listed under that window's coverage.missing, never counted as zero.
- * A device whose trusted data covers only part of a window is listed under
- * coverage.partial: its rows for the days it covers are in the totals.
- * --today defaults to the current date in the snapshots' timezone.
- */
+const HELP = `Merge per-device usage snapshots (#676) into one summary and report.
+
+Usage:
+  node telemetry/usage/aggregate.js [--in DIR] [--out DIR] [--today YYYY-MM-DD] [--top 50] [--no-html]
+
+--in defaults to $HARNESS_USAGE_DIR, else ~/.agents/harness-everything/usage;
+it reads every DIR/snapshots/*.json written by collect.js. Writes
+usage-summary.json and usage-report.md to --out (default: the same DIR).
+
+Input tokens are reported as "input (all)" = input + cache write + cache read,
+because Claude's plain input count is near zero under prompt caching.
+
+Only trusted token data is summed: fresh from a successful run, or the last
+good data a failed run preserved. A device with no trusted data inside a
+window is listed under that window's coverage.missing, never counted as zero.
+A device whose trusted data covers only part of a window is listed under
+coverage.partial: its rows for the days it covers are in the totals.
+--today defaults to the current date in the snapshots' timezone.`;
 
 const fs = require('fs');
 const os = require('os');
@@ -500,7 +498,7 @@ function defaultDir() {
 function main() {
   let args;
   try { args = parseArgs(process.argv.slice(2)); } catch (err) { console.error(err.message); process.exit(2); }
-  if (args.help) { console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0]); return; }
+  if (args.help) { console.log(HELP); return; }
   const inDir = args.in || defaultDir();
   const outDir = args.out || inDir;
   const { snapshots, skipped } = loadSnapshots(inDir);

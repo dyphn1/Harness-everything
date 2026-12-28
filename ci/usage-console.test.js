@@ -543,6 +543,13 @@ function main() {
   check(!/ZQPROJ|ZQAGY|templates/.test(accRaw), 'a SKILL.md outside skills/ never leaks its folder name');
   check(accSkills.includes('bom-skill') && accSnap.sources.sessionScan.hosts.claude.state === 'ok', 'a byte order mark does not lose the first row', JSON.stringify(accSnap.sources.sessionScan.hosts.claude));
 
+  for (const flag of ['--help', '-h']) {
+    const help = node(AGGREGATE, [flag]);
+    check(help.status === 0 && help.stdout.includes('Usage:') &&
+      ['--in', '--out', '--today', '--top', '--no-html'].every(option => help.stdout.includes(option)) &&
+      !/^\s*(?:#!|['"]use strict|\/\*|\*)/m.test(help.stdout), `aggregate ${flag} prints clean usage`);
+  }
+
   // Bad dates, timezones and numbers are bad options (exit 2), not crashes.
   for (const [script, args, what] of [
     [COLLECT, ['--timezone', 'Mars/Phobos'], 'an unknown timezone'], [COLLECT, ['--today', '2026-99-99'], 'an impossible --today'],
