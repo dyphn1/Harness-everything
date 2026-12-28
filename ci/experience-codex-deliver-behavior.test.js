@@ -55,6 +55,7 @@ function stagePlugin() {
   for (const [source, target] of [
     ['hooks/scripts/codex-experience-deliver.js', 'hooks/scripts/codex-experience-deliver.js'],
     ['hooks/scripts/lib/experience-match.js', 'hooks/scripts/lib/experience-match.js'],
+    ['hooks/scripts/lib/command-name.js', 'hooks/scripts/lib/command-name.js'],
     ['hooks/scripts/lib/codex-tool-outcome.js', 'hooks/scripts/lib/codex-tool-outcome.js'],
     ['hooks/scripts/lib/harness-state.js', 'hooks/scripts/lib/harness-state.js'],
     ['scripts/lib/workspace.js', 'scripts/lib/workspace.js'],
