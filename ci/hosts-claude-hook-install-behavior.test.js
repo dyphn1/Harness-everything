@@ -93,7 +93,7 @@ function runTimerExitCase(scriptPath, cwd) {
     child.on('error', reject);
     child.on('close', code => resolve({ code, stdout, stderr }));
 
-    child.stdin.write(JSON.stringify(makePayload('git push --force origin main', {
+    child.stdin.write(JSON.stringify(makePayload('git stash clear', {
       toolUseId: 'timer-block',
       cwd,
     })));
@@ -153,13 +153,13 @@ async function main() {
     }
 
     const table = actionGate.loadRuleTable(rulesPath);
-    const outside = process.platform === 'win32' ? 'C:\\harness-issue99-critical' : '/opt/harness-issue99-critical';
+    const outside = process.platform === 'win32' ? 'C:\\harness-issue99\\critical' : '/opt/harness-issue99/critical';
     const safeOne = path.join(os.tmpdir(), 'harness-issue99-safe-a');
     const safeTwo = path.join(os.tmpdir(), 'harness-issue99-safe-b');
 
     const chainedBash = makePayload(`rm -rf "${safeOne}" && rm -rf "${outside}"`, { toolUseId: 'bash-chain' });
     const chainedBashDecision = actionGate.evaluatePreToolUse(chainedBash, { host: 'claude', sessionDir, ruleTable: table });
-    check(chainedBashDecision.kind === 'defer' && chainedBashDecision.rule.id === 'recursive-delete', 'chained rm checks every target and gates the outside-scratch delete');
+    check(chainedBashDecision.kind === 'ask' && chainedBashDecision.rule.id === 'recursive-delete', 'chained rm checks every target and gates the outside-scratch delete');
 
     const safeBashDecision = actionGate.evaluatePreToolUse(
       makePayload(`rm -rf "${safeOne}" && rm -rf "${safeTwo}"`, { toolUseId: 'bash-safe-chain' }),
@@ -172,7 +172,7 @@ async function main() {
       { tool: 'PowerShell', toolUseId: 'ps-chain' },
     );
     const chainedPsDecision = actionGate.evaluatePreToolUse(chainedPs, { host: 'claude', sessionDir, ruleTable: table });
-    check(chainedPsDecision.kind === 'defer' && chainedPsDecision.rule.id === 'powershell-recursive-force-delete', 'chained Remove-Item checks every target and gates the outside-scratch delete');
+    check(chainedPsDecision.kind === 'ask' && chainedPsDecision.rule.id === 'powershell-recursive-force-delete', 'chained Remove-Item checks every target and gates the outside-scratch delete');
 
     const pre = makePayload('npm publish', { toolUseId: 'post-error-preserve' });
     actionGate.evaluatePreToolUse(pre, { host: 'claude', sessionDir, ruleTable: table });
@@ -197,7 +197,7 @@ async function main() {
 
     const timerResult = await runTimerExitCase(actionGatePath, tempRoot);
     check(timerResult.code === 2, 'stdin timeout path preserves Codex exit-2 fail-closed decision');
-    check(/git-force-push/.test(timerResult.stderr), 'stdin timeout block still reports the matched destructive rule');
+    check(/git-stash-clear/.test(timerResult.stderr), 'stdin timeout block still reports the matched destructive rule');
   } catch (err) {
     console.error(err.stack || err.message);
     failed++;

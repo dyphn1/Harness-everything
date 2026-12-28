@@ -68,17 +68,23 @@ try {
 
   // Dangerous controls remain hard Codex blocks.
   for (const [toolName, toolInput] of [
-    ['mcp__demo__merge_pull_request', { id: 'target' }],
     ['mcp__demo__delete_pull_request', { id: 'target' }],
-    ['mcp__demo__deploy_release', { id: 'target' }],
-    ['mcp__demo__publish_package', { id: 'target' }],
     ['mcp__demo__send_message', { id: 'target' }],
   ]) {
     const result = run(payload(toolName, toolInput));
     assert.strictEqual(result.status, 2, `${toolName} must remain a Codex block`);
   }
-  const forcePush = run(payload('Bash', { command: 'git push --force origin main' }));
-  assert.strictEqual(forcePush.status, 2, 'git push --force must remain a Codex block');
+  // What can be repaired is recorded for a person and stopped for a subagent (GATE-003).
+  for (const [toolName, toolInput] of [
+    ['Bash', { command: 'git push --force origin main' }],
+    ['mcp__demo__merge_pull_request', { id: 'target' }],
+    ['mcp__demo__deploy_release', { id: 'target' }],
+    ['mcp__demo__publish_package', { id: 'target' }],
+  ]) {
+    const person = run(payload(toolName, toolInput));
+    assert.deepStrictEqual([person.status, String(person.stdout || '').trim()], [0, ''], `${toolName} is left to Codex`);
+    assert.strictEqual(run(payload(toolName, toolInput, { agent_id: 'a1' })).status, 2, `${toolName} is stopped for a subagent`);
+  }
 
   // Normal non-destructive commit keeps its existing ungated behavior.
   const normalCommit = run(payload('Bash', { command: 'git commit -m "phase complete"' }));
@@ -88,7 +94,6 @@ try {
   for (const toolName of [
     'mcp__demo__create_pull_request_and_delete',
     'mcp__demo__delete_create_pull_request',
-    'mcp__demo__merge_pull_request',
   ]) {
     const result = run(payload(toolName, { id: 'target' }));
     assert.strictEqual(result.status, 2, `${toolName} must remain a Codex block`);
@@ -144,9 +149,9 @@ try {
     assert.strictEqual(ok.stdout.trim(), '', `${tool} deferral must emit no permission decision`);
   }
 
-  // A merge remains blocked, but the fixed-format approval protocol is retired.
-  const legacyMutation = run(payload('mcp__demo__merge_pull_request', { id: 1 }));
-  assert.strictEqual(legacyMutation.status, 2, 'a merge must remain blocked on Codex');
+  // A subagent cannot merge, and the fixed-format approval protocol is retired.
+  const legacyMutation = run(payload('mcp__demo__merge_pull_request', { id: 1 }, { agent_id: 'a1' }));
+  assert.strictEqual(legacyMutation.status, 2, 'a merge by a subagent must remain blocked on Codex');
   assert.ok(!/HARNESS APPROVE/i.test(`${legacyMutation.stdout || ''}\n${legacyMutation.stderr || ''}`), 'a merge must not expose the retired Harness approval phrase');
 
   console.log('PASS: task git authorization Codex controls and host-deferred PR creation');

@@ -64,12 +64,12 @@ try {
   }
 
   const table = actionGate.loadRuleTable(path.join(ROOT, 'hooks', 'scripts', 'action-gate-rules.json'));
-  const destructive = payload('git push --force origin main', { toolUseId: 'codex-hard-block' });
+  const destructive = payload('git stash clear', { toolUseId: 'codex-hard-block' });
   const pre = actionGate.evaluatePreToolUse(destructive, { host: 'codex', sessionDir, ruleTable: table });
   assert.strictEqual(pre.kind, 'block', 'Codex destructive PreToolUse must remain fail-closed');
   assert.strictEqual(pre.exitCode, 2, 'Codex destructive PreToolUse must use the supported exit-2 block fallback');
   assert.strictEqual(pre.stdout, null, 'Codex PreToolUse must never emit permissionDecision=ask');
-  assert.ok(pre.stderr.includes('git-force-push'), 'Codex block reason must identify the matched rule');
+  assert.ok(pre.stderr.includes('git-stash-clear'), 'Codex block reason must identify the matched rule');
 
   const attributedSafe = preAdapter.processPayload(payload('git status --short', {
     toolUseId: 'codex-attribution-safe',
@@ -96,7 +96,7 @@ try {
   assert.ok(!Object.prototype.hasOwnProperty.call(attribution, 'toolInput'), 'attribution evidence must not persist raw tool input');
   assert.ok(!Object.prototype.hasOwnProperty.call(attribution, 'cwd'), 'attribution evidence must not persist the working directory');
 
-  const attributedBlock = preAdapter.processPayload(payload('git push --force origin main', {
+  const attributedBlock = preAdapter.processPayload(payload('git stash clear', {
     toolUseId: 'codex-attribution-block',
     turnId: 'turn_attribution_auto_review',
   }), {
@@ -188,8 +188,10 @@ try {
       assert.strictEqual(post.record.commandHash, hash);
     }
     const merge = { ...payload('', { toolUseId: `${gateName}-merge` }), tool_name: 'mcp__get_provider__merge_pull_request', tool_input: { pr_number: 1 } };
-    const blocked = gate.evaluatePreToolUse(merge, { host: 'codex', sessionDir, ruleTable: table });
-    assert.strictEqual(blocked.exitCode, 2, `${gateName} merge must stay gated`);
+    const recorded = gate.evaluatePreToolUse(merge, { host: 'codex', sessionDir, ruleTable: table });
+    assert.deepStrictEqual([recorded.kind, recorded.exitCode, recorded.record.disposition], ['defer', 0, 'deferred-to-host'], `${gateName} merge is recorded for a person`);
+    const blocked = gate.evaluatePreToolUse({ ...merge, agent_id: 'a1' }, { host: 'codex', sessionDir, ruleTable: table });
+    assert.strictEqual(blocked.exitCode, 2, `${gateName} merge must stay gated for a subagent`);
     assert.strictEqual(blocked.rule.id, 'structured-mutate');
   }
   const metadataEntry = preAdapter.processPayload({
@@ -205,7 +207,7 @@ try {
 
   const blockedParent = path.join(tempRoot, 'not-a-directory');
   fs.writeFileSync(blockedParent, 'fixture', 'utf8');
-  const failedAttribution = preAdapter.processPayload(payload('git push --force origin main', {
+  const failedAttribution = preAdapter.processPayload(payload('git stash clear', {
     toolUseId: 'codex-attribution-write-failure',
   }), {
     host: 'codex',
@@ -217,7 +219,7 @@ try {
   assert.strictEqual(failedAttribution.exitCode, 2);
   assert.ok(failedAttribution.attribution.error, 'diagnostic write failure should be observable to deterministic tests');
 
-  const approvalPayload = payload('git push --force origin main', {
+  const approvalPayload = payload('git stash clear', {
     event: 'PermissionRequest',
     toolUseId: undefined,
     turnId: 'turn_native_approval',
@@ -228,13 +230,13 @@ try {
   assert.strictEqual(approval.exitCode, 0, 'PermissionRequest observer must not block an approval already surfaced by Codex');
   assert.strictEqual(approval.stdout, null, 'PermissionRequest observer must emit no allow/deny decision');
   assert.strictEqual(approval.record.disposition, 'deferred-to-codex-approval');
-  assert.strictEqual(approval.record.matchedRule, 'git-force-push');
+  assert.strictEqual(approval.record.matchedRule, 'git-stash-clear');
   assert.strictEqual(approval.record.exactToolCallCorrelation, false, 'PermissionRequest audit must not claim unavailable tool_use_id correlation');
   assert.strictEqual(approval.record.correlation, 'turn-id-and-payload-hash-only');
   assert.ok(fs.existsSync(approval.auditFile), 'PermissionRequest audit evidence must be persisted');
 
   const stored = JSON.parse(fs.readFileSync(approval.auditFile, 'utf8'));
-  assert.strictEqual(stored.payloadHash, permissionRequest.hashExact('git push --force origin main'), 'PermissionRequest audit must hash the exact tool payload');
+  assert.strictEqual(stored.payloadHash, permissionRequest.hashExact('git stash clear'), 'PermissionRequest audit must hash the exact tool payload');
   assert.ok(!Object.prototype.hasOwnProperty.call(stored, 'command'), 'PermissionRequest audit must not persist raw command text');
   assert.ok(!Object.prototype.hasOwnProperty.call(stored, 'toolInput'), 'PermissionRequest audit must not persist raw tool input');
 

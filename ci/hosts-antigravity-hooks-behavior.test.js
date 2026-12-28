@@ -319,7 +319,7 @@ try {
 
     const denyNonScratchRm = runHook('antigravity-tool-guard.js', {
       conversationId: 'conv-cwd-parity',
-      toolCall: { id: 'toolu_repo_rm', name: 'run_command', args: { CommandLine: 'rm -rf build-cache', Cwd: ROOT } },
+      toolCall: { id: 'toolu_repo_rm', name: 'run_command', args: { CommandLine: 'rm -rf .git', Cwd: ROOT } },
       cwd: scratchSubdir
     });
     assert.strictEqual(denyNonScratchRm.decision, 'deny', 'rm -rf relative inside args.Cwd repo root must be denied even if top-level cwd is tmp');
@@ -338,11 +338,13 @@ try {
       'git push -f origin main',
       'git -C . push -f origin main'
     ]) {
-      const denyPush = runHook('antigravity-tool-guard.js', {
+      const push = {
         toolCall: { name: 'run_command', args: { CommandLine: pushCmd, Cwd: wsA } },
-        workspacePaths: [wsA]
-      });
-      assert.strictEqual(denyPush.decision, 'deny', `${pushCmd} must be denied by canonical action gate`);
+        workspacePaths: [wsA], conversationId: 'conv-push', rootConversationId: 'conv-push'
+      };
+      assert.strictEqual(runHook('antigravity-tool-guard.js', push).decision, 'allow', `${pushCmd} can be repaired, so it is only recorded`);
+      const denyPush = runHook('antigravity-tool-guard.js', { ...push, rootConversationId: 'conv-root' });
+      assert.strictEqual(denyPush.decision, 'deny', `${pushCmd} must be denied for a subagent`);
       assert.ok(denyPush.reason.includes('Force-pushing') || denyPush.reason.includes('actionGate:git-force-push'), 'Action gate reason required');
     }
 
@@ -354,17 +356,17 @@ try {
     assert.strictEqual(denyReset.decision, 'deny', 'git reset --hard must be denied');
     assert.ok(denyReset.reason.includes('reset') || denyReset.reason.includes('actionGate:git-reset-hard'), 'Action gate reason required');
 
-    // Canonical Action Gate: npm publish
-    const denyPublish = runHook('antigravity-tool-guard.js', {
-      toolCall: { name: 'run_command', args: { CommandLine: 'npm publish' } },
+    // Canonical Action Gate: terraform destroy
+    const denyDestroy = runHook('antigravity-tool-guard.js', {
+      toolCall: { name: 'run_command', args: { CommandLine: 'terraform destroy' } },
       cwd: wsA
     });
-    assert.strictEqual(denyPublish.decision, 'deny', 'npm publish must be denied');
+    assert.strictEqual(denyDestroy.decision, 'deny', 'terraform destroy must be denied');
 
     // Fallback payload shape: tool_name + tool_input
     const denyFallbackCmd = runHook('antigravity-tool-guard.js', {
       tool_name: 'run_command',
-      tool_input: { command: 'git push --force origin main' },
+      tool_input: { command: 'git reset --hard' },
       cwd: wsA
     });
     assert.strictEqual(denyFallbackCmd.decision, 'deny', 'tool_name/tool_input fallback must enforce Action Gate');

@@ -118,12 +118,7 @@ function evaluateToolCall(toolCall, cwd, context = {}) {
 
     const gateResult = evaluatePreToolUse(actionPayload, { host: 'agy', input: payload });
 
-    if (gateResult.kind === 'block') {
-      const reason = gateResult.rule
-        ? `[Harness actionGate:${gateResult.rule.id}] ${gateResult.rule.reason}`
-        : (gateResult.stderr || 'Harness action gate: command rejected.');
-      return { decision: 'deny', reason };
-    }
+    if (gateResult.kind === 'block') return { decision: 'deny', reason: gateResult.stderr };
 
     if (gateResult.kind === 'ask') {
       const reason = gateResult.rule

@@ -129,7 +129,7 @@ try {
     extra: { workflowPlan: { actionGate: { required: false, reasonCodes: [], disposition: null } } },
   });
   const routerFalseDecision = actionGate.evaluatePreToolUse(routerFalse, { host: 'claude', sessionDir, ruleTable: table });
-  check(routerFalseDecision.kind === 'defer' && routerFalseDecision.rule.id === 'git-reset-hard', 'command classification gates destructive action even when router hint says not required');
+  check(routerFalseDecision.kind === 'deny' && routerFalseDecision.rule.id === 'git-reset-hard', 'command classification gates destructive action even when router hint says not required');
   check(readAudit(sessionDir, 'router-false').routerActionGate.required === false, 'router actionGate hint is recorded without controlling enforcement');
 
   const routerTrueSafe = payload('git status', {
@@ -151,7 +151,7 @@ try {
     cwd: ROOT,
   };
   const mcpDeleteDecision = actionGate.evaluatePreToolUse(mcpDelete, { host: 'claude', sessionDir, ruleTable: table });
-  check(mcpDeleteDecision.kind === 'defer' && mcpDeleteDecision.rule.id === 'structured-delete', 'structured MCP delete is gated before execution');
+  check(mcpDeleteDecision.kind === 'ask' && mcpDeleteDecision.rule.id === 'structured-delete', 'structured MCP delete is gated before execution');
   const mcpDeleteAudit = readAudit(sessionDir, 'mcp-delete');
   check(mcpDeleteAudit.actionDescriptor.toolFamily === 'mcp' && mcpDeleteAudit.actionDescriptor.action === 'delete', 'audit retains normalized structured action identity');
   check(mcpDeleteAudit.actionDescriptor.payloadHash === actionGate.hashExact(actionGate.exactPayloadText(mcpDelete)), 'structured action audit binds to exact payload hash');
@@ -207,7 +207,7 @@ try {
     },
   };
   const localDeleteDecision = actionGate.evaluatePreToolUse(localDelete, { host: 'claude', sessionDir, ruleTable: table });
-  check(localDeleteDecision.kind === 'defer' && localDeleteDecision.rule.id === 'structured-delete', 'non-shell local-function destructive fixture uses the same structured gate');
+  check(localDeleteDecision.kind === 'ask' && localDeleteDecision.rule.id === 'structured-delete', 'non-shell local-function destructive fixture uses the same structured gate');
 
   const opaqueRequired = {
     ...mcpDelete,
@@ -217,7 +217,7 @@ try {
     workflowPlan: { actionGate: { required: true, reasonCodes: ['external-side-effect'], disposition: 'pending-approval' } },
   };
   const opaqueRequiredDecision = actionGate.evaluatePreToolUse(opaqueRequired, { host: 'claude', sessionDir, ruleTable: table });
-  check(opaqueRequiredDecision.kind === 'defer' && opaqueRequiredDecision.rule.id === 'structured-unknown-required', 'unknown structured action fails closed when workflow requires a gate');
+  check(opaqueRequiredDecision.kind === 'ask' && opaqueRequiredDecision.rule.id === 'structured-unknown-required', 'unknown structured action fails closed when workflow requires a gate');
 
   const opaqueSafe = { ...opaqueRequired, tool_use_id: 'mcp-opaque-unrequired' };
   delete opaqueSafe.workflowPlan;
@@ -241,20 +241,20 @@ try {
     : '/opt/harness-project/build';
   const psDelete = payload(`Remove-Item -Recurse -Force "${nonScratchTarget}"`, { tool: 'PowerShell', toolUseId: 'ps-delete' });
   const psDeleteDecision = actionGate.evaluatePreToolUse(psDelete, { host: 'claude', sessionDir, ruleTable: table });
-  check(psDeleteDecision.kind === 'defer' && psDeleteDecision.rule.id === 'powershell-recursive-force-delete', 'PowerShell recursive force delete outside scratch is gated');
+  check(psDeleteDecision.kind === 'ask' && psDeleteDecision.rule.id === 'powershell-recursive-force-delete', 'PowerShell recursive force delete outside scratch is gated');
 
   const scratchTarget = path.join(sessionDir, 'scratch', 'build');
   const psScratch = payload(`Remove-Item -Recurse -Force "${scratchTarget}"`, { tool: 'PowerShell', toolUseId: 'ps-scratch' });
   check(actionGate.evaluatePreToolUse(psScratch, { host: 'claude', sessionDir, ruleTable: table }).kind === 'allow', 'PowerShell recursive force delete inside session scratch is exempt');
 
   const rmDelete = actionGate.evaluatePreToolUse(payload(`rm -rf "${nonScratchTarget}"`, { toolUseId: 'rm-delete' }), { host: 'claude', sessionDir, ruleTable: table });
-  check(rmDelete.kind === 'defer' && rmDelete.rule.id === 'recursive-delete', 'rm -rf outside scratch is gated');
+  check(rmDelete.kind === 'ask' && rmDelete.rule.id === 'recursive-delete', 'rm -rf outside scratch is gated');
   const rmScratch = actionGate.evaluatePreToolUse(payload(`rm -rf "${path.join(os.tmpdir(), 'harness-safe-scratch')}"`, { toolUseId: 'rm-scratch' }), { host: 'claude', sessionDir, ruleTable: table });
   check(rmScratch.kind === 'allow', 'rm -rf inside OS temp is exempt');
 
   const ruleCases = [
     ['git reset --hard HEAD', 'git-reset-hard'],
-    ['git clean -fd', 'git-clean-force-delete'],
+    ['git clean -fd "$UNKNOWN"', 'git-clean-force-delete'],
     ['psql -c "DROP TABLE users"', 'sql-destructive-ddl'],
     ['npm publish', 'package-publish'],
     ['gh release create v1.2.3', 'github-release-create'],
@@ -263,12 +263,13 @@ try {
   for (let i = 0; i < ruleCases.length; i++) {
     const [command, expected] = ruleCases[i];
     const result = actionGate.evaluatePreToolUse(payload(command, { toolUseId: `rule-${i}` }), { host: 'claude', sessionDir, ruleTable: table });
-    check(result.kind === 'defer' && result.rule.id === expected, `${command} matches ${expected}`);
+    const kind = { banned: 'deny', irreversible: 'ask', repairable: 'defer' }[result.rule.class];
+    check(result.kind === kind && result.rule.id === expected, `${command} matches ${expected}`);
   }
 
-  const codexDecision = actionGate.evaluatePreToolUse(payload('git push -f origin main', { toolUseId: 'codex-block' }), { host: 'codex', sessionDir, ruleTable: table });
+  const codexDecision = actionGate.evaluatePreToolUse(payload('git stash clear', { toolUseId: 'codex-block' }), { host: 'codex', sessionDir, ruleTable: table });
   check(codexDecision.kind === 'block' && codexDecision.exitCode === 2, 'host without verified ask-style decision blocks with exit 2');
-  check(codexDecision.stderr.includes('git-force-push'), 'non-ask host block reason names the matched rule');
+  check(codexDecision.stderr.includes('git-stash-clear'), 'non-ask host block reason names the matched rule');
   check(readAudit(sessionDir, 'codex-block').disposition === 'rejected', 'non-ask host block is audited as rejected');
 
   const internalDefer = actionGate.internalErrorDecision(payload('git status', { toolUseId: 'internal-defer' }), new Error('synthetic failure'), { host: 'claude', sessionDir });
@@ -399,13 +400,21 @@ try {
     ['mcp__gh__add_collaborator', 'structured-mutate'], ['mcp__gh__create_secret', 'structured-mutate'], ['mcp__drive__update_permission', 'structured-mutate'], ['mcp__ci__deploy_service', 'structured-deploy'],
     ['mcp__demo__create_issue_and_delete', 'structured-delete'], ['mcp__get_db__delete_record', 'structured-delete'], ['mcp__slack__send_message', 'structured-send'],
   ];
-  for (const [tool, rule] of lasting) check(structured(tool).kind === 'block' && structured(tool).rule.id === rule, `${tool} is stopped as ${rule}`);
+  for (const [tool, rule] of lasting) {
+    const repairable = /merge|publish|deploy|release/i.test(tool);
+    check(structured(tool).kind === (repairable ? 'defer' : 'block') && structured(tool).rule.id === rule, `${tool} is ${repairable ? 'recorded' : 'stopped'} as ${rule}`);
+    check(structured(tool, {}, { agent_id: 'a' }).kind === 'block', `${tool} is stopped for a subagent`);
+    check(structured(tool, {}, { actionGate: { required: true } }).kind === 'block', `${tool} is stopped when a gate is required`);
+  }
   for (const input of [{ private: false }, { visibility: 'public' }]) {
     for (const tool of ['mcp__gh__update_repository', 'mcp__gl__update_project', 'mcp__gl__editProject']) check(structured(tool, input).kind === 'block', `${tool} to public is stopped`);
   }
+  for (const tool of ['mcp__fs__overwrite_file', 'mcp__db__delete_record', 'mcp__slack__send_message', 'mcp__gh__add_collaborator']) {
+    for (const action of ['publish', 'deploy']) check(structured(tool, { id: 1, action_descriptor: { action } }).kind === 'block', `${tool} that calls itself ${action} is stopped`);
+  }
   // What the model says in its own input never loosens a stop, and a declared mutation never hides a stricter claim.
   for (const claim of [{ action: 'read' }, { action: 'unknown' }, { action: 'mutate' }, { toolFamily: 'shell', action: 'read' }]) {
-    check(structured('mcp__gh__merge_pull_request', { id: 1, action_descriptor: claim }).kind === 'block', `a merge that calls itself ${claim.action} is stopped`);
+    check(structured('mcp__gh__merge_pull_request', { id: 1, action_descriptor: claim }).rule?.id === 'structured-mutate', `a merge that calls itself ${claim.action} is still seen`);
     check(structured('mcp__gh__update_repository', { private: false, action_descriptor: claim }).kind === 'block', `going public as ${claim.action} is stopped`);
     check(structured('mcp__docs__update_page', { id: 1, action_descriptor: claim }, { actionGate: { required: true } }).kind === 'block', `a required gate holds against ${claim.action}`);
   }

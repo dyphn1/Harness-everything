@@ -21,7 +21,7 @@ Codex, Antigravity (AGY), and OpenCode are `Partial` in `liveHostVerification`. 
 
 ### Structured changes on Codex
 
-A structured change that can be undone is left to the host; a merge, an overwrite, a change of access, making a repository public, and every delete, publish, deploy and send is stopped. An explicit required Gate hint still gates. Mechanism tests cover this; it is not live-host coverage. See [Codex policy](codex-action-gate.md#structured-changes).
+A structured change that can be undone is left to the host. A merge, publish or deploy is recorded and left to the host too, unless a worker runs it. An overwrite, a change of access, making a repository public, and every delete and send is stopped. An explicit required Gate hint still gates. Mechanism tests cover this; it is not live-host coverage. See [Codex policy](codex-action-gate.md#structured-changes).
 
 ### Claude Code closing reminder
 
@@ -260,8 +260,8 @@ Harness does not parse or intercept a fixed approval syntax. Native agent
 task-scope authorization and native permissions remain authoritative. Structured
 changes that can be undone are left to the host at the mechanism level:
 their descriptor remains a mutation (not read/safe), and no Harness consent or
-`permissionDecision` is emitted. All other risky actions remain hard PreToolUse
-blocks; an explicitly required `actionGate` hint still gates. These are
+`permissionDecision` is emitted. What can be repaired is recorded, and stopped only
+for a worker. All other risky actions remain hard PreToolUse blocks; an explicitly required `actionGate` hint still gates. These are
 deterministic mechanism changes, not live-host proof. Codex ask-style decisions
 are not supported.
 
