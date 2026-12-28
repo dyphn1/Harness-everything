@@ -526,7 +526,7 @@ function runChild(command, args, worktree, scratch, logPath, timeout, appendLog 
     const program = programOf(command);
     const child = spawn(program.file, [...program.before, ...args], {
       cwd: worktree,
-      env: { ...process.env, TMPDIR: scratch },
+      env: { ...process.env, TMPDIR: scratch, HARNESS_ROLE: 'worker' }, // the hooks of the worker read the role (#796)
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 

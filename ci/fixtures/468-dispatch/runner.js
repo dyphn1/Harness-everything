@@ -23,6 +23,7 @@ fs.appendFileSync(process.env.DISPATCH_FIXTURE_LOG, `${JSON.stringify({
   args,
   cwd: process.cwd(),
   tmpdir: process.env.TMPDIR,
+  role: process.env.HARNESS_ROLE,
   stdin: input,
   stdinIsCharacterDevice: fs.fstatSync(0).isCharacterDevice(),
   pid: process.pid,

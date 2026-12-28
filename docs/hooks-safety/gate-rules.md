@@ -18,6 +18,17 @@ This page describes what [action-gate.js](../../hooks/scripts/action-gate.js) an
 - Codex and Antigravity call every shell `Bash`, also when PowerShell runs the command. On Windows the gate therefore reads their commands both ways, as Bash and as PowerShell. No rule lists `apply_patch`, so a patch passes, with one exception on Codex: a patch that would write the placeholder of a hidden secret into a file that holds the real one is stopped. OpenCode has no action gate.
 - A broken rule table keeps the same rules: the built-in fallback equals the JSON table, and a test compares them.
 
+## Who runs the call
+
+The audit record says whether a worker runs the call. **No decision depends on it yet** ([#796](https://github.com/dyphn1/Harness-everything/issues/796)).
+
+| Signal | Who sets it | Covers |
+| --- | --- | --- |
+| `HARNESS_ROLE=worker` in the environment | `harness dispatch`, or your own launcher | Every program that it starts, on every host |
+| `agent_id` in the hook input | Claude Code | Its subagents |
+
+Without a signal the record has `role: null`: a coordinator, a person, or a built-in subagent of Codex or Antigravity. To find a signal for those, the record also keeps the names of the input fields, without their values, and on Antigravity whether the conversation is the root one.
+
 ## High-risk actions
 
 High risk means one of these:
