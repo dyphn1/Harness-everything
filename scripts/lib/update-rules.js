@@ -45,7 +45,11 @@ function read(file) {
 function rule(host, isGlobal) {
   const base = isGlobal ? userHome : workspaceRoot;
   let file = path.join(base, rulePaths[host]);
-  if (isGlobal && host === 'copilot') file = path.join(getUserPromptsDir(), 'harness.instructions.md');
+  if (isGlobal && host === 'copilot') {
+    const appData = process.env.APPDATA;
+    const prompts = getUserPromptsDir(userHome, appData && fs.existsSync(appData) ? fs.realpathSync.native(appData) : appData);
+    file = path.join(prompts, 'harness.instructions.md');
+  }
   if (isGlobal && host === 'hermes') file = path.join(base, '.agents/harness-everything/hermes-global.json');
   const text = read(file);
   if (text === null) return null;

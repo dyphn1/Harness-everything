@@ -153,7 +153,9 @@ test('discovery accepts a home reached through a parent alias', t => {
     throw error;
   }
   const viaAlias = path.join(alias, path.basename(home));
-  const result = run('update', '--dry-run', '--json', { HOME: viaAlias, USERPROFILE: viaAlias });
+  const result = run('update', '--dry-run', '--json', {
+    HOME: viaAlias, USERPROFILE: viaAlias, APPDATA: viaAlias, VSCODE_USER_PROMPTS_FOLDER: undefined
+  });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(JSON.parse(result.stdout).host, 'cursor');
 });
