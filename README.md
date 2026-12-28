@@ -58,6 +58,12 @@ npx.cmd harness-everything verify-install
 
 To type `harness` instead of `npx harness-everything`, run `npm install -g harness-everything`. On Windows, read the Markdown files of Harness as UTF-8: `Get-Content -Encoding UTF8 -Raw <path>`. [Which host supports what](docs/hosts/platform-capabilities.md).
 
+### Update Claude Code
+
+Run `harness update` in the project. With npm, use `npx harness-everything update` or `npx.cmd harness-everything update` in Windows PowerShell. Use `--dry-run` to see the plan first.
+
+Harness checks the user plugin, lists old Harness hooks in the home and project settings, and asks before removing them. It verifies the enabled plugin and its hook files first. Start a fresh Claude Code session after updating. Repeat in other projects with old hooks.
+
 ### After install: what next
 
 - On hosts with lifecycle hooks, your next non-trivial prompt should show a `### 🚦 Harness Status` block (`Current`, `Read / Evidence`, `Next`) — no extra command needed.
@@ -71,6 +77,7 @@ To type `harness` instead of `npx harness-everything`, run `npm install -g harne
 | Command | What it is for |
 | --- | --- |
 | `install`, `verify-install`, `uninstall` | Put Harness into a project, check it, take it out |
+| `update` | Update the Claude Code plugin and migrate old hooks |
 | `plugin-sync` | Update the plugin in Claude Code, Codex and Antigravity |
 | `codex-hooks` | Install, check or remove Codex user hooks when plugin hooks do not run. Trust only one set in `/hooks` |
 | `self-regression`, `test` | Run the Harness tests in a clone of this repository |

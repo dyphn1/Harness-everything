@@ -76,6 +76,9 @@ switch (command) {
   case 'codex-hooks':
     runCodexHooksCompat(args.slice(1));
     break;
+  case 'update':
+    runScript('update.js', args.slice(1));
+    break;
   case 'plugin-sync':
     runPluginSync(args.slice(1));
     break;
