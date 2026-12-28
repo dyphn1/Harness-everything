@@ -17,12 +17,13 @@ const top = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dispat
 after(() => fs.rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const folder = name => { const dir = path.join(top, name); fs.mkdirSync(dir, { recursive: true }); return dir; };
+const windows = { skip: process.platform !== 'win32' }; // real folders in the spelling of Windows
 const env = (...dirs) => ({ PATH: dirs.join(';'), PATHEXT: '.COM;.EXE;.BAT;.CMD' });
 // The two forms that npm writes.
 const nodeShim = target => `@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n)\r\nendLocal & "%_prog%"  "%dp0%\\${target}" %*\r\n`;
 const exeShim = target => `@ECHO off\r\n"%dp0%\\${target}"   %*\r\n`;
 
-test('the program behind an npm .cmd is started without a shell', () => {
+test('the program behind an npm .cmd is started without a shell', windows, () => {
   const bin = folder('shims');
   fs.writeFileSync(path.join(bin, 'codex.cmd'), nodeShim('node_modules\\codex\\bin\\codex.js'));
   fs.writeFileSync(path.join(bin, 'opencode.cmd'), exeShim('node_modules\\opencode\\opencode.exe'));
@@ -31,14 +32,17 @@ test('the program behind an npm .cmd is started without a shell', () => {
   assert.deepStrictEqual(programOf('opencode', env(bin), 'win32'), { file: at('node_modules', 'opencode', 'opencode.exe'), before: [] });
 });
 
-test('the first folder on PATH wins, and other systems and unknown files stay as they were', () => {
+test('other systems start the plain name', () => {
+  assert.deepStrictEqual(programOf('codex', env(top), 'linux'), { file: 'codex', before: [] });
+});
+
+test('the first folder on PATH wins, and an unknown file changes nothing', windows, () => {
   const [first, second] = [folder('one'), folder('two')];
   fs.writeFileSync(path.join(first, 'codex.exe'), '');
   fs.writeFileSync(path.join(second, 'codex.cmd'), nodeShim('x.js'));
   assert.strictEqual(programOf('codex', env(first, second), 'win32').file, path.win32.join(first, 'codex.exe'));
   assert.deepStrictEqual(programOf('codex', env(second, first), 'win32').before, [path.win32.join(second, 'x.js')]);
   const bare = { file: 'codex', before: [] };
-  assert.deepStrictEqual(programOf('codex', env(first), 'linux'), bare);
   assert.deepStrictEqual(programOf('codex', env(folder('empty')), 'win32'), bare);
   fs.writeFileSync(path.join(folder('own'), 'codex.cmd'), '@echo off\r\n');
   assert.deepStrictEqual(programOf('codex', env(path.join(top, 'own')), 'win32'), bare);
@@ -66,7 +70,7 @@ test('a runner that is not there is named', () => {
   assert.match(response.message, /PATH/);
 });
 
-test('a runner behind a .cmd gets its text unchanged', { skip: process.platform !== 'win32' }, () => {
+test('a runner behind a .cmd gets its text unchanged', windows, () => {
   const bin = folder('real');
   fs.writeFileSync(path.join(bin, 'codex.cmd'), nodeShim('codex.js'));
   fs.writeFileSync(path.join(bin, 'codex.js'), `const fs = require('fs'), a = process.argv.slice(2);
@@ -79,7 +83,7 @@ fs.writeFileSync(a[a.indexOf('-o') + 1], a.at(-1).startsWith('Reply with') ? 'RE
   assert.ok(calls()[1].at(-1).includes(path.join(work, 'card.md')), 'paths arrive');
 });
 
-test('a runner behind a .cmd is ended together with its children', { skip: process.platform !== 'win32' }, () => {
+test('a runner behind a .cmd is ended together with its children', windows, () => {
   const bin = folder('hangs');
   fs.writeFileSync(path.join(bin, 'codex.cmd'), nodeShim('codex.js'));
   fs.writeFileSync(path.join(bin, 'codex.js'), `const c = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' });
