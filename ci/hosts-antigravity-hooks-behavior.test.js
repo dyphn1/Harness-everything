@@ -319,7 +319,7 @@ try {
 
     const denyNonScratchRm = runHook('antigravity-tool-guard.js', {
       conversationId: 'conv-cwd-parity',
-      toolCall: { id: 'toolu_repo_rm', name: 'run_command', args: { CommandLine: 'rm -rf hooks', Cwd: ROOT } },
+      toolCall: { id: 'toolu_repo_rm', name: 'run_command', args: { CommandLine: 'rm -rf .git', Cwd: ROOT } },
       cwd: scratchSubdir
     });
     assert.strictEqual(denyNonScratchRm.decision, 'deny', 'rm -rf relative inside args.Cwd repo root must be denied even if top-level cwd is tmp');
