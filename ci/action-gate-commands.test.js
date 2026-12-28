@@ -16,7 +16,7 @@ const gate = require(SCRIPT);
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-commands-'));
 after(() => fs.rmSync(temp, { recursive: true, force: true }));
 const sessionDir = path.join(temp, 'session');
-const OUTSIDE = path.resolve(path.parse(ROOT).root, 'home', 'dev');
+const OUTSIDE = path.resolve(path.parse(ROOT).root, 'home', 'dev', 'none', 'here');
 const table = gate.loadRuleTable(path.join(ROOT, 'hooks', 'scripts', 'action-gate-rules.json'));
 
 const payload = (command, { tool = 'Bash', cwd = OUTSIDE } = {}) => ({

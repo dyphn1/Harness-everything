@@ -52,6 +52,7 @@ test('a recursive delete is judged by what Git can bring back', () => {
   assert.equal(classOf('rm -rf node_modules', base), 'irreversible', 'no repository');
   assert.equal(classOf('rm -rf out; mkdir -p out', base), null, 'nothing is there');
   assert.equal(classOf('mv ../keep out; rm -rf out', base), 'irreversible', 'moved there before');
+  assert.equal(require('../hooks/scripts/lib/lost-files.js').lostByDelete(process.platform === 'win32' ? 'data' : 'C:\\x'), 'lost', 'a path of another system');
   assert.equal(classOf('rm -rf gone/out', base), 'irreversible', 'its folder is not there, so the path is not certain');
   if (process.platform === 'win32') assert.equal(classOf(`rm -rf /${repo[0].toLowerCase()}${repo.slice(2).replace(/\\/g, '/')}/dist`), null, 'the spelling of Git Bash');
   if (process.platform === 'win32') assert.equal(classOf(`cd /${repo[0].toLowerCase()}${repo.slice(2).replace(/\\/g, '/')} && rm -rf dist`, base), null);

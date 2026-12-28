@@ -41,6 +41,7 @@ function cacheCheck(root) {
 const slashes = file => file.split(path.sep).join('/');
 
 function lostByDelete(target) {
+  if (!path.isAbsolute(target)) return 'lost'; // C:\\x on macOS or Linux
   const file = path.resolve(target);
   // Nothing is there, as in `rm -rf out; mkdir out`. Without its folder the path may be read wrongly.
   if (!fs.lstatSync(file, { throwIfNoEntry: false }) && fs.existsSync(path.dirname(file))) return 'none';
