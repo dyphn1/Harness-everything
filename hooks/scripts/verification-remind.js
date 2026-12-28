@@ -68,6 +68,7 @@ function codexVerified(payload) {
 
 function remindModel(payload, root, sessionDir, { lastEditAt, lastVerifyAt }) {
   if (!payload || payload.stop_hook_active !== false) return;
+  if (codex && require('./lib/codex-compact').endsWithReport(payload)) return;
   // At most one scan for each recorded edit, also when it fails: a missed reminder costs less
   // than a slow stop every time in a large repository.
   const scanned = path.join(sessionDir, SCANNED);

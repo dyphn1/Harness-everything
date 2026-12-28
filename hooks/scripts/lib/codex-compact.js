@@ -85,4 +85,13 @@ function unchangedWorkspace(context, turn) {
   return Boolean(turn.baselineFingerprint && fingerprint(context.root) === turn.baselineFingerprint);
 }
 
-module.exports = { beginCompactTurn, compactTurn, transcriptVerified, unchangedWorkspace };
+// A one-shot worker ends with a report whose last line is its status. `codex exec -o` keeps only the last
+// message, so a reminder now would replace the report with the answer to it (#789). Whoever started the
+// worker checks its work.
+function endsWithReport(payload) {
+  const lines = String(payload?.last_assistant_message || '').split(/\r?\n/)
+    .filter(line => line.trim() && !/^<!-- harness-label \{.*\} -->\s*$/.test(line));
+  return /^(\*{2})?STATUS: (?:DONE|BLOCKED: [^\s*].*?)\1\s*$/.test(lines.at(-1) || '');
+}
+
+module.exports = { endsWithReport, beginCompactTurn, compactTurn, transcriptVerified, unchangedWorkspace };
