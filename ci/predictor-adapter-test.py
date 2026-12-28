@@ -507,9 +507,9 @@ class ResidentServerTests(unittest.TestCase):
     def tearDown(self):
         self.root.cleanup()
 
-    def start(self, idle=30):
+    def start(self, idle=30, factory=stub_factory):
         thread = threading.Thread(target=adapter.serve, args=(self.manifest, self.state, self.lock),
-                                  kwargs={'scorer_factory': stub_factory, 'idle_timeout_s': idle}, daemon=True)
+                                  kwargs={'scorer_factory': factory, 'idle_timeout_s': idle}, daemon=True)
         thread.start()
         deadline = time.time() + 10
         # The lock goes after the state file is there, so that a caller always finds one of them.
@@ -610,6 +610,42 @@ class ResidentServerTests(unittest.TestCase):
             idle.close()
         call(state['port'], {'token': state['token'], 'op': 'shutdown'})
         thread.join(5)
+
+    def test_every_score_runs_on_the_same_thread(self):
+        # A new thread for each score left its MKL buffers behind on Windows: 6 GB in an hour (#784).
+        used = []
+
+        def factory(weights, manifest):
+            score, config = stub_factory(weights, manifest)
+
+            def recorded(request):
+                used.append(threading.current_thread())  # the object, because a number is used again
+                if request['context'] == 'fail':
+                    raise RuntimeError('score')
+                return score(request)
+            return recorded, config
+
+        thread, state = self.start(factory=factory)
+        token, port = state['token'], state['port']
+
+        def ask(context='fix'):
+            return call(port, {'token': token, 'op': 'score', 'request': self.request(context=context)})
+
+        self.assertEqual(ask('fail'), {'ok': False, 'reason': 'score-failed'})
+        replies = []
+        clients = [threading.Thread(target=lambda: replies.append(ask())) for _ in range(12)]
+        for client in clients:
+            client.start()
+        for client in clients:
+            client.join(10)
+        self.assertEqual([reply['ok'] for reply in replies], [True] * 12)
+        self.assertEqual(len(used), 13)
+        self.assertEqual(len(set(used)), 1)
+        call(port, {'token': token, 'op': 'shutdown'})
+        thread.join(5)
+        self.assertFalse(thread.is_alive())
+        used[0].join(5)
+        self.assertFalse(used[0].is_alive())
 
     def test_server_exits_when_its_state_file_no_longer_names_it(self):
         thread, _ = self.start()
