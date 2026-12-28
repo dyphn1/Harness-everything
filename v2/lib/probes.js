@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadRenameMap, renamedHookId } = require('../../scripts/lib/rename-map');
+const { isNpxCachePath } = require('../../scripts/lib/claude-hooks');
 const { repoRoot } = require('./paths');
 
 const PACKAGE_JSON = path.resolve(__dirname, '..', '..', 'package.json');
@@ -117,7 +118,7 @@ function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.en
 
   const files = [...new Set([home, cwd].flatMap(dir => ['settings.json', 'settings.local.json'].map(name => path.join(dir, '.claude', name))))];
   const settings = files.map(file => ({ file, value: readJson(file) })).filter(s => s.value && typeof s.value === 'object');
-  const found = { variables: [], skills: [], hooks: [], missing: [], agents: [] };
+  const found = { variables: [], skills: [], hooks: [], missing: [], npx: [], agents: [] };
 
   const sources = [{ file: 'the environment', vars: env }, ...settings.map(s => ({ file: s.file, vars: s.value.env || {} }))];
   for (const { file, vars } of sources) {
@@ -137,10 +138,16 @@ function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.en
       if (next && (exists('hooks', 'scripts', `${next.split(':')[2]}.js`))) found.hooks.push(`${hook.id} -> ${next} (${file})`);
     }
   }
-  for (const { file, value } of [...settings, { file: path.join(home, '.codex', 'hooks.json'), value: readJson(path.join(home, '.codex', 'hooks.json')) }]) {
+  const hookSources = [
+    ...settings.map(entry => ({ ...entry, claude: true })),
+    { file: path.join(home, '.codex', 'hooks.json'), value: readJson(path.join(home, '.codex', 'hooks.json')), claude: false },
+  ];
+  for (const { file, value, claude } of hookSources) {
     for (const command of hookCommands(value)) {
       const script = (/"([^"]+\.js)"/.exec(command) || /'([^']+\.js)'/.exec(command) || /(\S+\.js)\b/.exec(command) || [])[1];
-      if (script && /harness/i.test(script) && path.isAbsolute(script) && !fs.existsSync(script)) found.missing.push(`${script} (${file})`);
+      if (!script || !/harness/i.test(script)) continue;
+      if (claude && isNpxCachePath(script)) found.npx.push(`${script} (${file})`);
+      else if (path.isAbsolute(script) && !fs.existsSync(script)) found.missing.push(`${script} (${file})`);
     }
   }
   for (const dir of new Set([home, cwd])) {
@@ -156,6 +163,7 @@ function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.en
     probe('old-skill-names', found.skills, 'Rename them in that file; a host does not apply a rule written for the old name.'),
     probe('old-hook-ids', found.hooks, 'Run harness install --claude again (add -g for the home folder) to replace them.'),
     probe('missing-hook-files', found.missing, 'Run harness plugin-sync, or harness install for hooks the installer wrote.'),
+    probe('npx-cache-hooks', found.npx, 'Run harness plugin-sync --host claude, then remove these hook entries from that file.'),
     probe('old-agent-files', found.agents, 'Run harness install --claude again (add -g for the home folder) to replace them.'),
   ];
 }

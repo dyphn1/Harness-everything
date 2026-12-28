@@ -147,3 +147,57 @@ test('harness doctor is clean on an empty machine and fails on an old variable',
   assert.match(old.stdout, /^WARN old-variable-names: HARNESS_SYSTEM_ONE_MODE -> HARNESS_PREDICTOR_MODE/m);
   assert.deepStrictEqual(fs.readdirSync(home), []);
 });
+
+test('doctor reports Claude _npx hooks whether present or gone, skips foreign _npx commands, and changes nothing', () => {
+  const home = path.join(temp, 'npx-home');
+  const cwd = path.join(temp, 'npx-project');
+  const packageRoot = path.join(temp, 'package');
+  fs.mkdirSync(cwd, { recursive: true });
+
+  const npxPresent = write(path.join(home, '_npx', 'abc', 'node_modules', 'harness-everything', 'hooks', 'scripts', 'action-gate.js'), '');
+  const npxGone = path.join(home, '_npx', 'def', 'node_modules', 'harness-everything', 'hooks', 'scripts', 'stop-gate.js');
+  const normalGone = path.join(home, 'harness', 'gone.js');
+  const foreignNpx = write(path.join(home, '_npx', 'other', 'node_modules', 'some-tool', 'hook.js'), '');
+
+  write(path.join(home, '.claude', 'settings.json'), {
+    hooks: {
+      PreToolUse: [
+        { id: 'harness:pre:action-gate', hooks: [{ type: 'command', command: `node "${npxPresent}"` }] },
+        { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${foreignNpx}"` }] },
+      ],
+    },
+  });
+  write(path.join(cwd, '.claude', 'settings.local.json'), {
+    hooks: {
+      Stop: [{ id: 'harness:stop:stop-gate', hooks: [{ type: 'command', command: `node "${npxGone}"` }] }],
+      PreToolUse: [{ id: 'harness:pre:gone', hooks: [{ type: 'command', command: `node "${normalGone}"` }] }],
+    },
+  });
+
+  const beforeHome = snapshot(home);
+  const beforeCwd = snapshot(cwd);
+  const result = Object.fromEntries(nameProbes({ home, cwd, env: {}, packageRoot, map }).map(probe => [probe.id, probe]));
+
+  assert.ok(result['npx-cache-hooks'], 'npx-cache-hooks probe must exist');
+  assert.strictEqual(result['npx-cache-hooks'].ok, false);
+  assert.ok(result['npx-cache-hooks'].message.includes(npxPresent), result['npx-cache-hooks'].message);
+  assert.ok(result['npx-cache-hooks'].message.includes(npxGone), result['npx-cache-hooks'].message);
+  assert.ok(!result['npx-cache-hooks'].message.includes(normalGone), 'non-_npx gone hook must not be in npx-cache-hooks');
+  assert.ok(!result['npx-cache-hooks'].message.includes(foreignNpx), 'foreign _npx hook without Harness must not be reported');
+  assert.match(result['npx-cache-hooks'].message, /\. Run harness plugin-sync --host claude.*remove/i);
+
+  assert.strictEqual(result['missing-hook-files'].ok, false);
+  assert.ok(result['missing-hook-files'].message.includes(normalGone), result['missing-hook-files'].message);
+  assert.ok(!result['missing-hook-files'].message.includes(npxGone), 'gone Claude _npx hook must not be duplicated in missing-hook-files');
+  assert.ok(!result['missing-hook-files'].message.includes(foreignNpx));
+
+  const doctorRes = spawnSync(process.execPath, [path.join(root, 'bin/cli.js'), 'doctor'], {
+    cwd,
+    env: { ...process.env, HOME: home, USERPROFILE: home },
+    encoding: 'utf8',
+  });
+  assert.strictEqual(doctorRes.status, 1);
+  assert.match(doctorRes.stdout, /^WARN npx-cache-hooks:/m);
+  assert.deepStrictEqual(snapshot(home), beforeHome);
+  assert.deepStrictEqual(snapshot(cwd), beforeCwd);
+});

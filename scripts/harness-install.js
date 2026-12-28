@@ -283,9 +283,10 @@ async function main() {
 
   console.log(`\nInstalling Harness ${packageVersion} in ${isGlobal ? 'your home folder' : 'this project'}`);
 
+  let claudeHooksSkipped = false;
   for (const platform of platformModules) {
     if (targets[platform.name] && typeof platform.install === 'function') {
-      platform.install({
+      const result = platform.install({
         isGlobal,
         targetWorkspaceRoot,
         harnessSourceDir,
@@ -298,6 +299,7 @@ async function main() {
         userHome,
         workspaceRoot
       });
+      if (platform.name === 'claude' && result?.hooksSkipped) claudeHooksSkipped = true;
     }
   }
 
@@ -370,8 +372,21 @@ async function main() {
   }
 
   // Only Claude Code gets hooks from this installer; the other hosts read rules and skills.
-  console.log(`\nDone. ${targets.claude ? 'Start a new Claude Code session: the next larger request shows a Harness Status block.' : 'Start a new session so that the host reads the rules.'}`);
+  console.log(`\nDone. ${targets.claude && !claudeHooksSkipped ? 'Start a new Claude Code session: the next larger request shows a Harness Status block.' : 'Start a new session so that the host reads what was installed.'}`);
   console.log(`Check it: harness verify-install${isGlobal ? ' --global' : ''}    Remove it: harness uninstall`);
+  // Last, so that the list of skills does not push it off the screen.
+  if (claudeHooksSkipped) {
+    const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    console.log(`
+WARN Claude Code hooks were NOT installed: npx runs from a cache that npm can delete.
+     To get the hooks, use one of these:
+       Plugin, for all projects:
+         ${npx} harness-everything plugin-sync --host claude
+       ${isGlobal ? 'Hooks in your home folder' : 'Only this project'}:
+         ${npm} install -g harness-everything
+         harness install --claude${isGlobal ? ' --global' : ''}`);
+  }
 }
 
 async function runUninstall({ hasYesFlag, args, isInteractive }) {
