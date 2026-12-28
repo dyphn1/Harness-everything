@@ -37,10 +37,9 @@ assert.match(agyManifest.homepage, /^https:\/\/github\.com\//, 'homepage must be
 assert.strictEqual(agyManifest.license, 'Apache-2.0', 'license must be Apache-2.0');
 assert.ok(Array.isArray(agyManifest.keywords) && agyManifest.keywords.length > 0, 'keywords must be non-empty array');
 
-// 2. Rules integration (AGENTS.md)
+// 2. Rules boundary: do not bundle repo-specific AGENTS.md as a global AGY plugin rule
 const RULES_PATH = path.join(PLUGIN, 'rules', 'AGENTS.md');
-assert.ok(fs.existsSync(RULES_PATH), 'plugins/harness-everything/rules/AGENTS.md must exist');
-assert.strictEqual(sha256File(RULES_PATH), sha256File(path.join(ROOT, 'AGENTS.md')), 'rules/AGENTS.md must match repository AGENTS.md byte-for-byte');
+assert.ok(!fs.existsSync(RULES_PATH), 'plugins/harness-everything/rules/AGENTS.md must not exist (repo AGENTS.md belongs to workspace, not global plugin)');
 
 // 3. AGY hook runtime parity between hooks/scripts/ and plugins/harness-everything/hooks/scripts/
 const HOOKS_JSON = path.join(PLUGIN, 'hooks.json');

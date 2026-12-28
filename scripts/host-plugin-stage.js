@@ -14,7 +14,7 @@ const PLUGIN = 'plugins/harness-everything';
 const INPUTS = [
   'skills', 'evals', 'hooks/scripts', 'v2/lib', 'v2/hooks', 'scripts/lib', 'scripts/handoff-write.js',
   'scripts/harness-install.js', 'contract-integrity', '.claude-plugin/plugin.json',
-  'package.json', 'AGENTS.md',
+  'package.json',
   ...['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json',
     'hooks.json', 'hooks/hooks.json'].map(file => `${PLUGIN}/${file}`),
 ];
