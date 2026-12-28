@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { plainName } = require('./command-name');
 
 const LIMITS = Object.freeze({
   indexBytes: 512 * 1024,
@@ -348,7 +349,7 @@ function normalizeShellCommand(command) {
   try {
     const tokens = words(command);
     if (!tokens || tokens.length < 2) return null;
-    const executable = tokens[0].replaceAll('\\', '/').split('/').at(-1).toLowerCase().replace(/\.exe$/, '');
+    const executable = plainName(tokens[0].replaceAll('\\', '/').split('/').at(-1).toLowerCase());
     if (!validIdentifier(executable)) return null;
     let index = 1;
     if (executable === 'git') {

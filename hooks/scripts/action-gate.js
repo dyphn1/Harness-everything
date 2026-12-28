@@ -64,7 +64,7 @@ const BUILTIN_RULES = [
     + `|${START}${POSTS}${PIPE}(?:${CARRIES}|${SUBST})${SECRETS_FILE}|${START}(?:(?!(?:echo|printf)\\b)${REST}|${REST}${SUBST})${SECRETS_FILE}${REST}\\|${PIPE}(?<=\\|\\s*)${POSTS}`, '', 'A file that usually holds secrets would leave this machine.', 'always', true],
   ['environment-send', SHELLS, `${START}${DUMP}\\s*\\|${PIPE}(?<=\\|\\s*)${NETWORK}|${START}(?=${NETWORK})${PIPE}${OPEN}${DUMP}[\\s\\ue020]*[)\\ue029|\\ue07c\`\\ue060]`, '', 'All environment variables, keys included, would leave this machine.', 'always', true],
   ['remote-script-run', SHELLS, [
-    `${START}${FETCH}\\b${PIPE}\\|\\s*(?:${SHELL}(?:\\s+-(?![A-Za-z]*c\\b)${REST})?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)`,
+    `${START}${FETCH}\\b${PIPE}\\|\\s*(?:${SHELL}(?:\\s+-(?![A-Za-z]*c\\b)${REST})?|(?:python3?|node|ruby|perl|php)(?:\\s+-)?|(?:pwsh|powershell)(?!${REST}\\s-(?:[Cc](?:ommand)?|[Ff](?:ile)?)\\s+[^-\\s])${REST}|iex|Invoke-Expression)\\s*(?=$|[;&|)\\n>]|\\d>)`,
     `${START}(?:eval\\s+)?(?:\\$\\(|\`)\\s*(?:curl|wget)\\b`,
     `${START}(?:source|\\.|${SHELL})\\s+<\\(\\s*(?:curl|wget)\\b`,
     `${START}(?:iex|Invoke-Expression)\\b${REST}\\b(?:${FETCH}|DownloadString)\\b`,
@@ -79,7 +79,7 @@ const BUILTIN_RULES = [
   ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always'],
   ['recursive-delete', ['Bash'], `${START}rm\\b(?=${REST}\\s(?:-[A-Za-z]*r|--recursive\\b))`, 'i', 'Recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
   ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside approved scratch space.', 'outside-scratch'],
-  ['powershell-recursive-force-delete', ['PowerShell'], `${START}(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?!${REST}\\s-WhatIf\\b)(?=${REST}\\s-r[a-z]*\\b)`, 'i', 'PowerShell recursive deletion outside approved scratch space is destructive.', 'outside-scratch'],
+  ['powershell-recursive-force-delete', SHELLS, `${START}(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?!${REST}\\s-WhatIf\\b)(?=${REST}\\s(?:-r[a-z]*\\b|/{1,2}(?:[a-z]/)*s(?:/[a-z])*${END}))`, 'i', 'Recursive deletion with PowerShell or cmd outside approved scratch space is destructive.', 'outside-scratch'],
   ['sql-destructive-ddl', SHELLS, `${START}(?:(?:psql|mysql|sqlcmd|sqlite3)\\b${REST})?\\b(?:DROP${GAP}(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE${GAP}[^\\s\\ue000-\\ue07f-]|DELETE${GAP}FROM\\b(?![^\\r\\n;\\ue03b]*\\bWHERE\\b))`, 'i', 'Destructive SQL can irreversibly remove data or schema state.', 'always'],
   ['package-publish', SHELLS, `${START}(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)${REAL}`, 'i', 'Publishing creates an external package/release side effect.', 'always'],
   ['github-release-create', SHELLS, `${START}gh\\s+release\\s+create\\b(?!${REST}\\s(?:--draft|-d)(?=\\s|$))`, 'i', 'Creating a GitHub release is an external irreversible publication action.', 'always'],
@@ -338,7 +338,7 @@ function deleteTargets(text, ruleId, cwd) {
   walkCommands(text, cwd, (verb, rest, folders) => {
     if (!name.test(verb || '')) return;
     const option = rest.findIndex(word => /^[-!]/.test(word));
-    const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-'));
+    const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-') && !(ruleId !== 'recursive-delete' && /^\/{1,2}[a-z](?:\/[a-z])*$/i.test(word)));
     for (const target of named) targets.push({ target: expandTemp(target, text), folders });
   });
   return targets;
@@ -556,10 +556,18 @@ function outsideScratchMatchApplies(rule, text, payload, sessionDir) {
   });
 }
 
-function classify(payload, rules, sessionDir) {
+// Codex and Antigravity call every shell Bash. On Windows it is PowerShell unless the user chose another one,
+// so the command is read both ways there. A here-document is none in PowerShell.
+function classify(payload, rules, sessionDir, { host = 'claude', platform = process.platform } = {}) {
   const tool = toolNameOf(payload);
   const exact = exactPayloadText(payload);
   if (!exact) return null;
+  const found = classifyAs(tool, exact, payload, rules, sessionDir);
+  if (found || tool !== 'Bash' || platform !== 'win32' || host === 'claude' || exact.includes('<<')) return found;
+  return classifyAs('PowerShell', exact, payload, rules, sessionDir);
+}
+
+function classifyAs(tool, exact, payload, rules, sessionDir) {
   // Read past an assignment of TMPDIR before the prefixes are removed.
   const text = SHELLS.includes(tool) ? readCommand(exact, tool) + (/\bTMPDIR=/.test(exact) ? '\n#TMPDIR=' : '') : exact;
   // Before the other rules: a forced push that sends a secret is about the secret.
@@ -816,8 +824,8 @@ function evaluatePreToolUse(payload, options = {}) {
   const context = sessionContext(payload, options.sessionDir);
   const table = options.ruleTable || loadRuleTable(options.rulePath || RULES_PATH);
   const structured = structuredRule(payload, options);
-  const rule = structuredSecret(payload, structured.descriptor) || structured.rule || classify(payload, table.rules, context.sessionDir);
   const host = detectHost(payload, options.host);
+  const rule = structuredSecret(payload, structured.descriptor) || structured.rule || classify(payload, table.rules, context.sessionDir, { host });
 
   if (!rule) {
     const record = structured.hostDeferred ? recordDecision(payload, {

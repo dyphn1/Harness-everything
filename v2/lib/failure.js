@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { harnessHome, repoRoot, stateDir } = require('./paths');
 const experience = require('./experience');
+const { plainName } = require('../../hooks/scripts/lib/command-name');
 
 function redact(value) {
   return String(value || '')
@@ -37,10 +38,10 @@ function actionClass(event = {}) {
   const final = cmd.split(/&&|\|\||[;|]/).pop().trim();
   const tokens = final.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
   let executable = (tokens.shift() || '').replace(/^['"]|['"]$/g, '');
-  if (path.basename(executable).toLowerCase() === 'node' && tokens[0] && !tokens[0].startsWith('-')) {
+  if (plainName(path.basename(executable)).toLowerCase() === 'node' && tokens[0] && !tokens[0].startsWith('-')) {
     return `${action}:node-${path.basename(tokens[0]).replace(/\.js$/i, '').toLowerCase()}`;
   }
-  const exe = path.basename(executable).replace(/\.exe$/i, '').toLowerCase();
+  const exe = plainName(path.basename(executable)).toLowerCase();
   const multi = new Set(['git','npm','pnpm','yarn','bun','npx','node','codex','claude','opencode','agy','cargo','go','docker','gh']);
   let sub = '';
   if (multi.has(exe)) {
@@ -103,11 +104,11 @@ function proposeAddress(event = {}, fp = {}, fp3 = fingerprint(event)) {
   const tokens = final.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|\S+)/g) || [];
   let executable = (tokens[0] || '').replace(/^['"]|['"]$/g, '');
   let sub = '';
-  if (path.basename(executable).toLowerCase() === 'node' && tokens[1] && !tokens[1].startsWith('-')) {
+  if (plainName(path.basename(executable)).toLowerCase() === 'node' && tokens[1] && !tokens[1].startsWith('-')) {
     const script = path.basename(tokens[1]);
     address.command = `\\bnode\\b.*\\b${script.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`;
   }
-  const exe = path.basename(executable).replace(/\.exe$/i, '').toLowerCase();
+  const exe = plainName(path.basename(executable)).toLowerCase();
   if (!sub) sub = fp3.action_class.split(':').slice(1).join(':').split('-').slice(1).join('-');
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (shell && exe && !address.command) address.command = sub ? `\\b${esc(exe)}\\b.*\\b${esc(sub)}\\b` : `\\b${esc(exe)}\\b`;

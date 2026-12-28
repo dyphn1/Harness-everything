@@ -106,7 +106,7 @@ for (const entry of inventory) {
     syncTree(path.join(sourceHooksScriptsRoot, 'lib/stored-names.js'), path.join(source, 'scripts/lib/stored-names.js'));
   }
   if (name === 'harness-everything') {
-    syncTree(path.join(sourceHooksScriptsRoot, 'lib/observations.js'), path.join(source, 'scripts/lib/observations.js'));
+    for (const file of ['observations.js', 'command-name.js']) syncTree(path.join(sourceHooksScriptsRoot, 'lib', file), path.join(source, 'scripts/lib', file));
   }
   syncTree(source, destination);
   console.log(`synced ${name}`);

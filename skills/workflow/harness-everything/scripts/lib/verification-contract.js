@@ -251,8 +251,10 @@ function normalizeCommand(command) {
   return String(command || '').trim().replace(/\s+/g, ' ');
 }
 
-function stripWindowsCmdShim(command) {
-  return String(command || '').replace(/^(npm|pnpm|yarn|bun|npx)\.cmd(?=\s|$)/i, '$1');
+// Same rule as hooks/scripts/lib/command-name.js. This file also runs alone, so it keeps its own copy;
+// ci/routing-command-name-behavior.test.js compares them.
+function stripWindowsEnding(command) {
+  return String(command || '').replace(/^([\w+-][\w.+-]*)\.(?:exe|cmd|bat|com)(?=\s|$)/i, (_, name) => name.toLowerCase());
 }
 
 function hasControlOperators(command) {
@@ -263,8 +265,8 @@ function commandMatches(command, expected) {
   const actual = normalizeCommand(command);
   const target = normalizeCommand(expected);
   if (!actual || !target || hasControlOperators(actual)) return false;
-  const normalizedActual = stripWindowsCmdShim(actual);
-  const normalizedTarget = stripWindowsCmdShim(target);
+  const normalizedActual = stripWindowsEnding(actual);
+  const normalizedTarget = stripWindowsEnding(target);
   return normalizedActual === normalizedTarget || normalizedActual.startsWith(normalizedTarget + ' ');
 }
 
@@ -309,7 +311,7 @@ function isVerifierInfoQuery(command) {
 }
 
 function legacyVerificationCommand(command) {
-  const value = stripWindowsCmdShim(normalizeCommand(command));
+  const value = stripWindowsEnding(normalizeCommand(command));
   if (isVerifierInfoQuery(value)) return false;
   if (NODE_TEST_RE.test(value) || DOC_BUILD_RE.test(value)) return true;
   return /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|build|typecheck|check|verify)\b|npx\s+(?:jest|vitest|mocha|tsc|eslint)\b|(?:jest|vitest|mocha|pytest|rspec|phpunit)\b|(?:uv|poetry)\s+run\s+(?:pytest|ruff)\b|(?:make|just)\s+(?:test|check|lint|ci)\b|cargo\s+(?:test|check|clippy|build|nextest\s+run)\b|go\s+(?:test|vet|build)\b|dotnet\s+(?:test|build)\b)/i.test(value);
