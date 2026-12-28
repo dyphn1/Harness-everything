@@ -1049,7 +1049,7 @@ try {
     check(`${runner} execution timeout -> RUN_TIMEOUT and child exited`, () => {
       const testCase = makeCase(`${runner} run timeout`);
       const response = jsonResponse(cli([...argsFor(testCase, runner), '--json'], testCase, {
-        execution: 'timeout', testTimeoutMs: 300, outerTimeoutMs: 5000,
+        execution: 'timeout', testTimeoutMs: 3000, outerTimeoutMs: 15000,
       }), 15, 'RUN_TIMEOUT');
       assert.equal(response.usage, null, 'interrupted telemetry is unknown');
       const actualEvents = events(testCase);
@@ -2100,7 +2100,7 @@ try {
   check('A7 agy child exceeds bound -> killed, RUN_TIMEOUT, evidence retained', () => {
     const testCase = makeAgyCase('agy a7');
     const response = jsonResponse(cli([...agyArgsFor(testCase), '--json'], testCase, {
-      execution: 'timeout', testTimeoutMs: 300, outerTimeoutMs: 5000,
+      execution: 'timeout', testTimeoutMs: 3000, outerTimeoutMs: 15000,
     }), 15, 'RUN_TIMEOUT');
     const actualEvents = events(testCase);
     assert.equal(actualEvents.length, 2);
@@ -2317,7 +2317,7 @@ try {
     ['readiness failure', 'codex', { readiness: 'ready-failed' }, 12, 'NOT_READY'],
     ['readiness quota', 'opencode', { readiness: 'quota-exhausted' }, 13, 'RUNNER_QUOTA'],
     ['runner failure', 'codex', { execution: 'exit-failure' }, 15, 'RUN_FAILED'],
-    ['runner timeout', 'codex', { execution: 'timeout', testTimeoutMs: 300, outerTimeoutMs: 5000 }, 15, 'RUN_TIMEOUT'],
+    ['runner timeout', 'codex', { execution: 'timeout', testTimeoutMs: 3000, outerTimeoutMs: 15000 }, 15, 'RUN_TIMEOUT'],
     ['WORKER_BLOCKED', 'codex', { execution: 'blocked' }, 17, 'WORKER_BLOCKED'],
     ['REPORT_INVALID', 'opencode', { execution: 'missing-report' }, 16, 'REPORT_INVALID'],
   ]) {

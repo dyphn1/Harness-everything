@@ -384,8 +384,8 @@ The matrix records the official documentation reviewed for each platform. Import
 When a platform behavior changes, update this page, `docs/hosts/platform-compatibility.json`, and every affected current-state surface in the same change. `npm run test:docs:capabilities` and the compatibility mechanism suite enforce the repository-side contract; they do not replace manual live-host evidence.
 # Experimental predictor routing
 
-The shared tier router supports opt-in `HARNESS_SYSTEM_ONE_MODE=shadow|prefer`
-with a local CUA-S1 provider manifest (`HARNESS_SYSTEM_ONE_CONFIG`). Default `off`
+The shared tier router supports opt-in `HARNESS_PREDICTOR_MODE=shadow|prefer`
+with a local CUA-S1 provider manifest (`HARNESS_PREDICTOR_CONFIG`). Default `off`
 retains existing behavior; `prefer` never lowers a tier below the deterministic
 structural floor. Canonical and packaged runtime copies use the same
 contract; this establishes no new live-host capability. Python, PyTorch and a

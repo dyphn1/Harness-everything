@@ -16,7 +16,7 @@ Cursor and Copilot have documented support for standalone skills. The installer 
 
 ## Notes per host
 
-One file per host: what it reads from this repo, and known issues found by live runs. Shared rules live in [AGENTS.md](../../AGENTS.md) and [multi-agent-roles.md](../multi-agent/multi-agent-roles.md); a problem that only one host has goes in that host's file, with date, version and evidence label (`executed` / `source-traced` / `inconclusive`).
+One file per host, and one for the four hosts without hooks: what it reads from this repo, and known issues found by live runs. Shared rules live in [AGENTS.md](../../AGENTS.md) and [multi-agent-roles.md](../multi-agent/multi-agent-roles.md); a problem that only one host has goes in that host's file, with date, version and evidence label (`executed` / `source-traced` / `inconclusive`).
 
 | Host | File | Tested version |
 |---|---|---|
@@ -24,6 +24,7 @@ One file per host: what it reads from this repo, and known issues found by live 
 | Codex CLI | [codex.md](codex.md) | 0.178.0 |
 | Antigravity (agy) | [antigravity.md](antigravity.md) | 1.6.1 |
 | OpenCode | [opencode.md](opencode.md) | 2.4.1 (V2 only) |
+| Cursor, GitHub Copilot, Continue, Hermes | [advisory-hosts.md](advisory-hosts.md) | None live |
 
 ## Open work
 
