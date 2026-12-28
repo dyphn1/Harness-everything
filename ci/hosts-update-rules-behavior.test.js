@@ -29,7 +29,8 @@ function fixture(t) {
   }
   env.PATH = home + path.delimiter + env.PATH;
   function run(...args) {
-    return spawnSync(process.execPath, [cli, ...args], { cwd, env, encoding: 'utf8' });
+    const extra = typeof args.at(-1) === 'object' ? args.pop() : {};
+    return spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...env, ...extra }, encoding: 'utf8' });
   }
   function ok(...args) {
     const result = run(...args);
@@ -113,4 +114,46 @@ test('changing installed bytes requires consent and keeps the prior tree', t => 
   assert.deepEqual(fs.readFileSync(path.join(result.backups[0], 'SKILL.md')), before);
   ok('verify-install');
   assert.deepEqual(update('--cursor').changes, []);
+});
+
+test('one update repairs a shared canonical skill once across hosts', t => {
+  const { cwd, ok, update } = fixture(t);
+  ok('install', '--cursor', '--continue', '--skill', 'tdd', '-y');
+  const shared = path.join(cwd, '.agents/skills/tdd/SKILL.md');
+  if (!fs.existsSync(shared)) return; // The installer fell back to independent copies.
+  fs.appendFileSync(shared, '\ncustom\n');
+  const before = fs.readFileSync(shared);
+  const result = update('--yes');
+  const backups = result.installs.flatMap(item => item.backups);
+  assert.equal(backups.length, 1);
+  assert.deepEqual(fs.readFileSync(path.join(backups[0], 'SKILL.md')), before);
+  ok('verify-install');
+  assert.deepEqual(update().changes, []);
+});
+
+test('a CLI without plugin queries does not hide installed rules', t => {
+  const { home, ok, update } = fixture(t);
+  ok('install', '--cursor', '--copy', '--skill', 'tdd', '-y');
+  const windows = process.platform === 'win32';
+  fs.writeFileSync(path.join(home, windows ? 'codex.cmd' : 'codex'),
+    windows ? '@if "%1"=="--version" exit /b 0\r\n@exit /b 1\r\n' :
+      '#!/bin/sh\n[ "$1" = --version ]\n', { mode: 0o755 });
+  assert.equal(update('--dry-run').host, 'cursor');
+  assert.equal(update().status, 'current');
+});
+
+test('discovery accepts a home reached through a parent alias', t => {
+  const { home, ok, run } = fixture(t);
+  ok('install', '--cursor', '--global', '--copy', '--skill', 'tdd', '-y');
+  const alias = path.join(home, 'alias');
+  try {
+    fs.symlinkSync(path.dirname(home), alias, process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    if (error.code === 'EPERM') return;
+    throw error;
+  }
+  const viaAlias = path.join(alias, path.basename(home));
+  const result = run('update', '--dry-run', '--json', { HOME: viaAlias, USERPROFILE: viaAlias });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(JSON.parse(result.stdout).host, 'cursor');
 });

@@ -14,7 +14,7 @@ const { semverLess } = require('../../v2/lib/probes');
 const { version } = require('../../package.json');
 
 const root = path.resolve(__dirname, '../..');
-const userHome = os.homedir();
+const userHome = fs.realpathSync.native(os.homedir());
 const workspaceRoot = getWorkspaceRoot();
 const rulePaths = {
   cursor: '.cursorrules',
@@ -70,14 +70,13 @@ function rule(host, isGlobal) {
   return { file, text, next };
 }
 
-function plan(host, isGlobal, sources) {
+function plan(host, isGlobal, sources, shared) {
   const platform = require('../../hooks/scripts/lib/platforms/' + host);
   const target = platform.getSkillsTarget({ workspaceRoot, userHome, isGlobal, manifest });
   const guidance = rule(host, isGlobal);
   const raw = read(target.manifestPath);
   // The shared store alone cannot distinguish Cursor, Copilot and Codex.
   if (!guidance && (!raw || (isGlobal && ['cursor', 'copilot'].includes(host)))) return null;
-  const { fileTreeHash } = require('../install-verify');
   const record = raw && JSON.parse(raw);
   if (raw && !record) throw new Error('Check installation record ' + target.manifestPath);
   const changes = [];
@@ -85,6 +84,7 @@ function plan(host, isGlobal, sources) {
   const links = [];
   if (guidance?.next && guidance.text !== guidance.next) changes.push(guidance.file);
   if (record) {
+    const { fileTreeHash } = require('../install-verify');
     if (!sources.size) {
       for (const entry of skills.validateReleaseInventory(root)) sources.set(entry.id, path.join(root, entry.dir));
     }
@@ -116,6 +116,9 @@ function plan(host, isGlobal, sources) {
         if (!exists.isDirectory() || !skills.isHarnessSkillDir(physical)) throw new Error('Check user skill ' + physical);
         if (fileTreeHash(source) === fileTreeHash(physical)) continue;
       }
+      // Several manifests can point to the same canonical skill.
+      if (shared.has(physical)) continue;
+      shared.add(physical);
       copies.push({ id: entry.id, source, physical, hash: fileTreeHash(physical) });
     }
     changes.push(...copies.map(item => item.physical), ...links.map(item => item.dest));
@@ -161,20 +164,17 @@ function repair(plan, result) {
   }
 }
 
-function run(args, result, discover = false) {
-  const selected = args.filter(arg => hosts.includes(arg));
-  if (selected.length !== 1 || (args.includes('--local') && args.includes('--global')) ||
-      args.some(arg => ![selected[0], '--local', '--global', '--json', '--dry-run', '--yes', '-y'].includes(arg))) {
-    throw new Error('Choose one host and at most one scope. See harness update --help.');
+function run(args, result, discover, shared) {
+  if (args.includes('--local') && args.includes('--global')) {
+    throw new Error('Choose one scope. See harness update --help.');
   }
-  const host = selected[0].slice(2);
-  result.host = host;
+  const host = result.host;
   result.backups = [];
   const sources = new Map();
   const scopes = [];
   if (workspaceRoot && !args.includes('--global')) scopes.push(false);
   if (!args.includes('--local')) scopes.push(true);
-  const plans = scopes.map(isGlobal => plan(host, isGlobal, sources)).filter(Boolean);
+  const plans = scopes.map(isGlobal => plan(host, isGlobal, sources, shared)).filter(Boolean);
   if (!plans.length && discover) return false;
   if (!plans.length) throw new Error('No existing Harness installation found. See harness install --help.');
   result.installs = plans.map(item => ({ scope: item.scope, version: item.record?.version || null }));
@@ -184,10 +184,8 @@ function run(args, result, discover = false) {
     for (const item of result.installs) console.log(host, item.scope, item.version || 'rules only');
     for (const file of result.changes) console.log('Update ' + file);
   }
+  result.requiresConsent = plans.some(item => item.copies.some(copy => copy.hash));
   return () => {
-    if (plans.some(item => item.copies.some(copy => copy.hash)) && !args.includes('--yes') && !args.includes('-y')) {
-      throw new Error('Review the listed skill paths. Run harness update ' + selected[0] + ' --yes to replace them and keep backups.');
-    }
     for (const item of plans) {
       if (item.changes.length) repair(item, result);
       if (item.record?.skills.length) {

@@ -98,7 +98,7 @@ function install(source, next, before) {
   }
 }
 
-function update(args, result, confirm) {
+function update(args, result) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-opencode-stage-'));
   try {
     const source = {
@@ -115,9 +115,6 @@ function update(args, result, confirm) {
     Object.assign(result, { host: 'opencode', version, action: before.action, changes: before.action === 'keep' ? [] : targets });
     if (!args.includes('--json')) console.log('OpenCode V2 ' + version + ': ' + before.action + '\n' + result.changes.join('\n'));
     if (args.includes('--dry-run')) return;
-    if (before.action === 'update' && !args.includes('--yes') && !args.includes('-y') && (args.includes('--json') || !confirm())) {
-      throw new Error('Review the plan and run harness update --opencode --yes to approve replacement.');
-    }
     if (before.action !== 'keep') install(source, next, before);
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });

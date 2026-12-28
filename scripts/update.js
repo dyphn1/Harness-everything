@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { createInterface } = require('node:readline');
 const { isDeepStrictEqual } = require('node:util');
 const { randomUUID } = require('node:crypto');
 const { createContext, queryClaudePlugin, queryCodexPlugin, sync } = require('./plugin-sync');
@@ -65,8 +66,7 @@ function settings() {
     readSettings(path.join(dir, name)))).filter(Boolean);
 }
 
-function pluginState(context) {
-  const state = queryClaudePlugin(context);
+function pluginState(state) {
   if (!state.known || !state.payload) throw new Error('Claude Code must support claude plugin list --json. Update Claude Code first.');
   if (!state.value) return null;
   const plugin = state.plugin;
@@ -116,24 +116,33 @@ function replaceSettings(item) {
   }
 }
 
-function confirm(prompt = 'Remove the listed hooks after verifying the user plugin?') {
+async function confirm() {
   if (!process.stdin.isTTY) return false;
-  process.stderr.write(prompt + ' Type yes to continue: ');
-  const answer = Buffer.alloc(64);
-  return answer.toString('utf8', 0, fs.readSync(0, answer)).trim() === 'yes';
+  const input = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    process.stderr.write('Apply the listed updates and removals? Type yes to continue: ');
+    for await (const line of input) return line.trim() === 'yes';
+    return false;
+  } finally {
+    input.close();
+  }
 }
 
-function pluginPlan(host, context) {
+function pluginPlan(host, context, discover = false) {
   if (host === 'claude') {
-    const plugin = pluginState(context);
-    return { plugin, current: healthy(plugin), changes: settings().filter(item => item.commands.length) };
+    const state = queryClaudePlugin(context);
+    const changes = settings().filter(item => item.commands.length);
+    if (discover && !state.known && !changes.length) return { changes };
+    const plugin = pluginState(state);
+    return { plugin, current: healthy(plugin), changes };
   }
   if (host === 'codex') {
     const state = queryCodexPlugin(context);
+    const hooks = require('./codex-hooks-manage').status();
+    if (discover && !state.known && !hooks.installed) return { changes: [] };
     if (!state.known || !state.payload) throw new Error('Check codex plugin list --json. Update Codex if the command is unavailable.');
     const plugin = state.plugin;
     if (plugin?.enabled === false) throw new Error('Enable Harness in Codex first.');
-    const hooks = require('./codex-hooks-manage').status();
     const current = plugin && hooks.healthy && hooks.packageVersion === plugin.version && !semverLess(plugin.version, version);
     return { plugin, current, changes: [] };
   }
@@ -164,7 +173,7 @@ function planPlugin(host, args, result, discover) {
     if (discover && host === 'claude' && !settings().some(item => item.commands.length)) return false;
     throw new Error('Install the host CLI and check ' + host + ' --version.');
   }
-  const { plugin, current, changes } = pluginPlan(host, context);
+  const { plugin, current, changes } = pluginPlan(host, context, discover);
   if (discover && !plugin && !changes.length) return false;
   result.version = plugin?.version || null;
   result.action = current ? 'keep' : plugin ? 'update' : 'install';
@@ -177,16 +186,10 @@ function planPlugin(host, args, result, discover) {
     result.target = agyTarget;
     if (!current) result.changes.push(agyTarget);
   }
-  if (host === 'codex') result.next = 'Open /hooks in Codex and trust one set of hooks.';
+  if (host === 'codex' && !current) result.next = 'Open /hooks in Codex and trust one set of hooks.';
+  result.requiresConsent = changes.length > 0 || (host === 'agy' && Boolean(plugin) && !current);
   return () => {
-    if (changes.length && !args.includes('--yes') && !args.includes('-y') && (json || !confirm())) {
-      throw new Error('No changes made. Review the plan and run harness update --yes to approve.');
-    }
     if (!current) {
-      if (host === 'agy' && plugin && !args.includes('--yes') && !args.includes('-y') &&
-          (json || !confirm('Replace the Antigravity plugin and keep a backup?'))) {
-        throw new Error('Review the existing plugin at ' + agyTarget + ' and run harness update --host agy --yes to replace it.');
-      }
       const [outcome] = sync({ host, json, agyTarget, preserveBackup: host === 'agy' }).results;
       if (outcome.status !== 'synchronized') throw new Error(outcome.error || outcome.reason);
       const updated = pluginPlan(host, context);
@@ -199,7 +202,7 @@ function planPlugin(host, args, result, discover) {
   };
 }
 
-function main(args) {
+async function main(args) {
   const index = args.indexOf('--host');
   const aliases = [...pluginHosts.map(name => '--' + name), ...rules.hosts];
   const alias = args.find(arg => aliases.includes(arg));
@@ -221,16 +224,18 @@ function main(args) {
   try {
     const selected = host ? [host] : [...pluginHosts, ...rules.hosts.map(flag => flag.slice(2))];
     const plans = [];
+    const shared = new Set();
     const apply = [];
     for (const name of selected) {
       const item = { host: name, changes: [] };
       let action;
       if (rules.hosts.includes('--' + name)) {
-        action = rules.run(['--' + name, ...args], item, !host);
+        action = rules.run(args, item, !host, shared);
       } else if (name === 'opencode') {
         if (!host && !opencode.installed()) continue;
         opencode.update([...args, '--dry-run'], item);
-        action = () => opencode.update(args, item, () => confirm('Replace the listed OpenCode V2 files?'));
+        item.requiresConsent = item.action === 'update';
+        action = () => opencode.update(args, item);
       } else {
         action = planPlugin(name, args, item, !host);
       }
@@ -250,12 +255,10 @@ function main(args) {
       print();
       return 0;
     }
-    if (plans.length > 1 && !args.includes('--yes') && !args.includes('-y') &&
-        plans.some(item => item.changes.length || item.action === 'update')) {
-      if (json || !confirm('Apply the listed updates and removals?')) {
+    if (!args.includes('--yes') && !args.includes('-y') && plans.some(item => item.requiresConsent)) {
+      if (json || !await confirm()) {
         throw new Error('Review the plan and run harness update --yes to approve.');
       }
-      args.push('--yes');
     }
     for (const action of apply) action();
     if (plans.length === 1) Object.assign(result, plans[0]);
@@ -275,4 +278,4 @@ function main(args) {
   }
 }
 
-process.exitCode = main(process.argv.slice(2));
+main(process.argv.slice(2)).then(status => { process.exitCode = status; });

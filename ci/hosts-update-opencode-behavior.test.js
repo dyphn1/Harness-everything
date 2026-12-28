@@ -43,6 +43,8 @@ test('checkout: preview, install, V2 import and no-op update', async t => {
   fs.writeFileSync(own, 'mine');
   assert.equal(ok(run('install')).status, 'current');
   assertCompleteHostPackage(bundle);
+  // Node 22.0 needs an explicit ESM package boundary for a .js fixture.
+  fs.writeFileSync(path.join(path.dirname(entry), 'package.json'), JSON.stringify({ type: 'module' }));
   const plugin = await import(pathToFileURL(entry).href);
   assert.equal(plugin.default.id, 'harness.enforcement');
   assert.equal(typeof plugin.default.setup, 'function');

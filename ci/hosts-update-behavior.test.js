@@ -223,7 +223,9 @@ test('Codex uses the reported plugin source and ends with trust guidance', t => 
   assert.match(result.stdout, /\/hooks/);
   const before = calls();
   assert.match(before, /plugin add/);
-  assert.equal(run(['--host', 'codex'], env).status, 0);
+  const repeat = run(['--host', 'codex'], env);
+  assert.equal(repeat.status, 0);
+  assert.equal(JSON.parse(repeat.stdout).status, 'current');
   assert.equal(calls(), before);
 });
 
