@@ -247,7 +247,7 @@ function typedStepType(rawStepType) {
 function parseRequirements(requirementsJson, workspaceRoot) {
   let parsed;
   try { parsed = JSON.parse(String(requirementsJson || '')); }
-  catch (_) { throw new Error('--requirements-json must be valid JSON'); }
+  catch (_) { throw new Error('--requirements-json must be valid JSON; a shell may have changed its quotes. Without JSON: --requirement "<id> :: <step-type> :: <summary> :: <acceptance>", once for each'); }
   if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 32) {
     throw new Error('--requirements-json must contain 1..32 requirement fragments');
   }

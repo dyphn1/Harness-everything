@@ -266,7 +266,8 @@ function check(args) {
 function main() {
   try {
     const [command, ...args] = process.argv.slice(2);
-    if (command === 'write') write(args);
+    if (['--help', '-h'].includes(command)) console.log(USAGE);
+    else if (command === 'write') write(args);
     else if (command === 'check') check(args);
     else error(USAGE);
   } catch (cause) {
