@@ -116,7 +116,7 @@ function evaluateToolCall(toolCall, cwd, context = {}) {
       ...(sessionId ? { session_id: sessionId, sessionId } : {})
     };
 
-    const gateResult = evaluatePreToolUse(actionPayload, { host: 'agy' });
+    const gateResult = evaluatePreToolUse(actionPayload, { host: 'agy', input: payload });
 
     if (gateResult.kind === 'block') {
       const reason = gateResult.rule

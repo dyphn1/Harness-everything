@@ -102,4 +102,8 @@ function removeHarnessHooks(claudeSettingsFile) {
   return false;
 }
 
-module.exports = { isHarnessHook, settingsText, mergeHarnessHooks, removeHarnessHooks };
+function isNpxCachePath(filePath) {
+  return /(?:^|[\\/])_npx(?:[\\/]|$)/.test(String(filePath || ''));
+}
+
+module.exports = { isHarnessHook, isNpxCachePath, settingsText, mergeHarnessHooks, removeHarnessHooks };

@@ -102,7 +102,8 @@ if (require.main === module) {
   readHookInput(payload => {
     const reason = decide(payload, codex);
     if (codex) {
-      const continueOnce = typeof reason === 'string' && payload?.session_id && payload?.turn_id && payload.stop_hook_active === false;
+      const continueOnce = typeof reason === 'string' && payload?.session_id && payload?.turn_id && payload.stop_hook_active === false &&
+        !require('./lib/codex-compact').endsWithReport(payload);
       console.log(JSON.stringify(continueOnce ? { decision: 'block', reason } : (typeof reason === 'object' ? reason : {})));
     }
   });

@@ -10,6 +10,11 @@
  * the conservative legacy path: when no stage contract exists, any new
  * change still emits a reminder and requires explicit review.
  *
+ * Subagents that run together share one snapshot, and each one that ends moves
+ * it on. So a batch can warn more than once, but each warning names only the
+ * files that are new since the last one. It does not wait for the whole batch:
+ * a subagent that never reports its end would then hide the warning.
+ *
  * `writeSet: []` means read-only. Worker attribution is used when the host
  * exposes a worker/subagent id and the stage contract records the same id;
  * otherwise the audit remains stage-level. The hook never infers scope from

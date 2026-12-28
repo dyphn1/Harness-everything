@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { repoRoot, stateDir } = require('./paths');
+const { plainWords } = require('../../hooks/scripts/lib/command-name');
 
 const TEST_CMD_RE =
   /\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|verify)[\w:-]*|\bnode(?:\.exe)?\s+\S+\.test\.[cm]?js\b|\bnode\s+--test\b|\bpytest\b|\bgo\s+test\b|\bcargo\s+test\b|\b(jest|vitest|mocha)\b/;
@@ -169,8 +170,9 @@ function matchesAccept(cmd, accept) {
 
 function isTestCommand(cmd, fp) {
   if (typeof cmd !== 'string' || !cmd) return false;
-  if (fp && matchesCommand(cmd, fp.test_cmd)) return true;
-  return TEST_CMD_RE.test(stripQuoted(cmd));
+  const plain = plainWords(stripQuoted(cmd));
+  if (fp && (matchesCommand(cmd, fp.test_cmd) || matchesCommand(plain, fp.test_cmd))) return true;
+  return TEST_CMD_RE.test(plain);
 }
 
 function itemWitnessPath(boardDir, itemId) {

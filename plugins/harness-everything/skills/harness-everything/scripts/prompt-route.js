@@ -348,7 +348,7 @@ async function run(raw) {
       const stepTypeIds = stepTypeIdsFor(persisted.hooksRoot);
       console.log('   - Record ordered step types' + (stepTypeIds ? ' (' + stepTypeIds.join(', ') + ')' : '') + ' and their bindings before execution.');
       console.log('   - Replace <step-type-id> with a registered type you choose explicitly; mixed docs+code work uses separate doc-change and behavior-change steps; keep the verification step.');
-      console.log('   - Record plan: node "' + controller + '" plan --session-id "' + persisted.sessionId + '" --requirements-json "[{\\"id\\":\\"req-1\\",\\"stepType\\":\\"<step-type-id>\\",\\"summary\\":\\"...\\",\\"acceptance\\":\\"...\\"},{\\"id\\":\\"req-verify\\",\\"stepType\\":\\"verification\\",\\"summary\\":\\"...\\",\\"acceptance\\":\\"...\\"}]" --strategy "' + plan.strategy + '" --evidence "<why this workflow fits>"');
+      console.log('   - Record plan: node "' + controller + '" plan --session-id "' + persisted.sessionId + '" --requirement "req-1 :: <step-type-id> :: <summary> :: <acceptance>" --requirement "req-verify :: verification :: <summary> :: <acceptance>" --strategy "' + plan.strategy + '" --evidence "<why this workflow fits>"');
     }
     if (!isTeamWorkflow(plan.strategy)) {
       console.log('   - With the controller above, use IDs from plan/start and pass completed work with evidence:');

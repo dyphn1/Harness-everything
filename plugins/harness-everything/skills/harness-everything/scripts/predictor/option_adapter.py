@@ -1,4 +1,5 @@
 """Optional CPU CUA-S1 bridge. Stdout is protocol-only; never execute UI actions."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import hmac
 import json
@@ -440,16 +441,16 @@ def serve(manifest, state_path, lock_path, scorer_factory=None, idle_timeout_s=N
     token = secrets.token_hex(32)
     pid = os.getpid()
     stop = threading.Event()
-    score_lock = threading.Lock()  # one model, one inference at a time; connections are handled concurrently
+    # One model, one inference at a time, and always on this thread: on Windows the buffers that MKL keeps
+    # for a thread stay when the thread ends, so a thread for each request grew to 6 GB in an hour (#784).
+    model_thread = ThreadPoolExecutor(max_workers=1)
     slots = threading.BoundedSemaphore(MAX_CLIENTS)
 
     def guarded_score(request):
-        with score_lock:
-            return score(request)
+        return model_thread.submit(score, request).result()
 
     def guarded_active_score(request, stage):
-        with score_lock:
-            return active_bundle['scorers'][stage]['score'](request)
+        return model_thread.submit(active_bundle['scorers'][stage]['score'], request).result()
 
     def send(conn, reply):
         try:
@@ -500,6 +501,7 @@ def serve(manifest, state_path, lock_path, scorer_factory=None, idle_timeout_s=N
             threading.Thread(target=worker, args=(conn,), daemon=True).start()
     finally:
         server.close()
+        model_thread.shutdown(wait=False, cancel_futures=True)
         if _owns_state(state_path, pid, token, missing=False):
             try:
                 state_path.unlink()

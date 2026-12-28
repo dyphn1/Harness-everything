@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -494,6 +494,23 @@ function whenReportRests(reportFile, onRest) {
   return () => clearInterval(timer);
 }
 
+// npm installs codex and opencode on Windows as a .cmd, which spawn() does not find. A shell would read the
+// text of the card as commands, so this returns the program that the .cmd starts. Folders are searched in the
+// order of PATH, as in a terminal. Everything else is left to spawn().
+function programOf(command, env = process.env, platform = process.platform) {
+  const bare = { file: command, before: [] };
+  if (platform !== 'win32') return bare;
+  const endings = (env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  const file = (env.PATH || env.Path || '').split(';').filter(Boolean)
+    .flatMap(dir => endings.map(ending => path.win32.join(dir, command + ending.toLowerCase()))).find(name => fs.existsSync(name));
+  if (!file) return bare;
+  if (!/\.(?:cmd|bat)$/.test(file)) return { file, before: [] };
+  const [, target] = [...fs.readFileSync(file, 'utf8').matchAll(/"%(?:dp0%|~dp0)\\*([^"]+\.(?:[cm]?js|exe))"/gi)].findLast(([, name]) => !/^node\.exe$/i.test(name)) || [];
+  if (!target) return bare;
+  const program = path.win32.join(path.win32.dirname(file), target);
+  return /\.exe$/i.test(target) ? { file: program, before: [] } : { file: process.execPath, before: [program] };
+}
+
 function runChild(command, args, worktree, scratch, logPath, timeout, appendLog = false, reservation = null, reportFile = null) {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -506,9 +523,10 @@ function runChild(command, args, worktree, scratch, logPath, timeout, appendLog 
     let stderrBytes = 0;
     const maxBuffer = 16 * 1024 * 1024;
 
-    const child = spawn(command, args, {
+    const program = programOf(command);
+    const child = spawn(program.file, [...program.before, ...args], {
       cwd: worktree,
-      env: { ...process.env, TMPDIR: scratch },
+      env: { ...process.env, TMPDIR: scratch, HARNESS_ROLE: 'worker' }, // the hooks of the worker read the role (#796)
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
@@ -519,6 +537,8 @@ function runChild(command, args, worktree, scratch, logPath, timeout, appendLog 
     const limit = childTimeout(timeout);
     let killTimer = null;
     const stop = () => {
+      // Behind the start file of npm runs a second program, which would live on and keep the output open.
+      if (process.platform === 'win32' && child.pid) spawnSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 10000 });
       try { child.kill('SIGTERM'); } catch {}
       killTimer = setTimeout(() => {
         try { child.kill('SIGKILL'); } catch {}
@@ -744,6 +764,7 @@ async function readiness(input, paths, reservation = null) {
       ? readinessDiagnostic(input.runner, result)
       : null;
     if (diagnostic) fail(13, diagnostic.code, 'readiness', diagnostic.message);
+    if (result.error && result.error.code !== 'ETIMEDOUT') fail(12, 'NOT_READY', 'readiness', `${input.runner} could not be started: ${result.error.message}. Is it installed, and is its folder on PATH?`);
     fail(12, 'NOT_READY', 'readiness', 'Readiness failed. Keep the available child evidence.');
   }
   const answer = input.runner === 'codex'
@@ -1327,4 +1348,4 @@ async function main() {
 }
 
 if (require.main === module) main();
-module.exports = { main };
+module.exports = { main, programOf };

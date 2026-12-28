@@ -102,6 +102,11 @@ module.exports = {
       fs.mkdirSync(claudeDir, { recursive: true });
       console.log(`  Created ${isGlobal ? '~/.claude' : '.claude'} directory`);
     }
+    if (require('../../../../scripts/lib/claude-hooks').isNpxCachePath(harnessRuntimeRoot)) {
+      console.log('  ⚠️ Claude Code hooks: not written, see the end');
+      cleanupLegacySkillsDir(path.join(claudeDir, 'harness-everything', 'skills'));
+      return { hooksSkipped: true };
+    }
     const claudeSettingsFile = path.join(claudeDir, 'settings.json');
     let claudeConfig = {};
     let before = '';

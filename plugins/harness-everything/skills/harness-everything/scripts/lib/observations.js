@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { plainName } = require('./command-name');
 const { currentName } = require('./stored-names');
 
 const INTENTS = ['explain', 'discuss', 'git', 'fix', 'edit', 'feature', 'refactor', 'review', 'test', 'docs', 'plan', 'investigate'];
@@ -115,7 +116,8 @@ function unwrapRunner(tokens) {
   return tokens;
 }
 
-function classifySegment(tokens) {
+function classifySegment([first, ...rest]) {
+  let tokens = [plainName(first), ...rest];
   for (let i = 0; i < 3; i++) {
     const next = unwrapRunner(tokens);
     if (next === tokens) break;
@@ -135,8 +137,9 @@ function classifySegment(tokens) {
     if (sub === 'build') return 'build';
     if (/^(add|get|install|restore)$/.test(sub || '')) return 'package';
   }
-  if (/^(make|msbuild|msbuild\.exe|tsc|gradle|mvn|cmake|ninja)$/i.test(cmd)) return 'build';
+  if (/^(make|msbuild|tsc|gradle|mvn|cmake|ninja)$/i.test(cmd)) return 'build';
   if (/^(pip|pip3|uv|poetry|brew|apt|apt-get|choco|winget|conda)$/.test(cmd)) return 'package';
+  if (cmd === 'node' && sub === '--test') return 'test';
   if (cmd === 'node' && /(^|\/)(ci|test|tests)\//.test(sub || '') && /test/.test(sub || '')) return 'test';
   return 'shell';
 }

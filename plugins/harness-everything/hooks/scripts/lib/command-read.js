@@ -3,6 +3,8 @@
 // Turns a shell command into the text the action gate rules read (#745). Quoted text becomes one word,
 // so it can neither look like a command nor hide one. The common cases, not a shell parser.
 
+const { plainName } = require('./command-name');
+
 // Spaces and separators inside quotes move to a private Unicode range, so \s and [;&|] skip them.
 const HIDDEN = 0xe000;
 const hide = text => text.replace(/[\s;&|()<>#`]/g, ch => String.fromCharCode(HIDDEN + ch.charCodeAt(0)));
@@ -14,7 +16,7 @@ const reveal = text => text.replaceAll(INERT, '').replace(/[\ue000-\ue07f]/g, ch
 
 const START = '(^|[;&|(\\n])[^\\S\\n]*';
 // These run the text they are given, so a heredoc for them is a command.
-const RUNS_HEREDOC = /(?:^|[;&|(\s])(?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:(?:ba|z|da|k)?sh|psql|mysql|sqlite3|sqlcmd|ssh)(?![\w.-])/;
+const RUNS_HEREDOC = /(?:^|[;&|(\s])(?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:(?:ba|z|da|k)?sh|psql|mysql|sqlite3|sqlcmd|ssh)(?:\.exe)?(?![\w.-])/i;
 const PREFIXES = [
   [new RegExp(`${START}(?:then|do|else|if|while|until|command|nohup|nice|time|timeout[^\\S\\n]+[\\d.]+[smhd]?|exec|!|\\{)[^\\S\\n]+`, 'g'), '$1'],
   [new RegExp(`${START}[A-Za-z_]\\w*=[^\\s;&|()]*[^\\S\\n]+`, 'g'), '$1'],
@@ -23,7 +25,20 @@ const PREFIXES = [
   [new RegExp(`${START}xargs(?:[^\\S\\n]+-[nPILdsE][^\\S\\n]+[^\\s;&|()]+|[^\\S\\n]+-[^\\s;&|()]+)*[^\\S\\n]+(rm(?=\\s))?`, 'g'), (_, start, rm) => start + (rm ? 'rm $stdin' : '')],
   [new RegExp(`${START}/(?:usr/)?(?:local/)?s?bin/`, 'g'), '$1'],
 ];
-const INNER = new RegExp(`${START}(?:(?:(?:ba|z|da|k)?sh|pwsh|powershell)(?:\\.exe)?(?:[^\\S\\n]+-\\S+)*?[^\\S\\n]+-(?:[a-z]*c|Command)|eval)[^\\S\\n]+(\\S+)`, 'gi');
+// The programs that the rules and the readers look for. Only these lose their folder and their Windows ending:
+// the name of any other program can also be a file that was just downloaded.
+const KNOWN = /^(?:git|gh|npm|pnpm|yarn|npx|cargo|poetry|twine|docker|kubectl|helm|terraform|vercel|fly|gcloud|gsutil|aws|rclone|curl|wget|scp|rsync|ssh|nc|ncat|psql|mysql|sqlcmd|sqlite3|rm|find|xargs|sudo|env|printenv|(?:ba|z|da|k)?sh|pwsh|powershell|cmd|node|python3?|ruby|perl|php)$/;
+const PROGRAM = new RegExp(`${START}([^\\s;&|()<>=]+)`, 'g');
+function plainProgram(match, start, word, at, text) {
+  const name = plainName(word.replace(/^.*[\\/]/, ''));
+  if (name === word || !KNOWN.test(name) || /^\.{1,2}[\\/]/.test(word)) return match;
+  // `curl -o /x/node.exe … ; /x/node.exe` runs what it loaded, whatever the name says.
+  if (word.includes('/') && text.split(word).length > 2 && /\b(?:curl|wget)\b/.test(text)) return match;
+  return start + name;
+}
+// These hand their text to a shell in which a backslash is an ordinary character. PowerShell takes the rest of the line.
+const WINDOWS_INNER = new RegExp(`${START}(?:cmd(?:[^\\S\\n]+/{1,2}[a-z]\\S*)*?[^\\S\\n]+/{1,2}[ck]|(?:pwsh|powershell)(?:[^\\S\\n]+-\\S+|[^\\S\\n]+[^-\\s]\\S*)*?[^\\S\\n]+-c(?:ommand)?)[^\\S\\n]+([^\\n]+)`, 'gi');
+const INNER = new RegExp(`${START}(?:(?:(?:ba|z|da|k)?sh)(?:[^\\S\\n]+-\\S+)*?[^\\S\\n]+-[a-z]*c|eval)[^\\S\\n]+(\\S+)`, 'gi');
 
 // Reads from a double quote to its partner: { end, text }, or null without a partner. One form is read
 // closely, the usual way to pass a long text: "$(cat <<'E' … E)". The shell expands nothing in it, and a quote
@@ -140,10 +155,13 @@ function readCommand(command, tool = 'Bash', depth = 0) {
   let text = scan(String(command || ''), tool === 'PowerShell' ? '`' : '\\');
   for (let previous = null, round = 0; previous !== text && round < 5; round++) {
     previous = text;
+    text = text.replace(PROGRAM, plainProgram);
     for (const [pattern, replacement] of PREFIXES) text = text.replace(pattern, replacement);
   }
   if (depth < 3) {
-    for (const match of [...text.matchAll(INNER)]) text += `\n${readCommand(reveal(match[2]), tool, depth + 1)}`;
+    const inner = [...text.matchAll(INNER)].map(match => [match[2], tool]);
+    for (const match of text.matchAll(WINDOWS_INNER)) inner.push([match[2], 'PowerShell']);
+    for (const [script, shell] of inner) text += `\n${readCommand(reveal(script), shell, depth + 1)}`;
   }
   return text;
 }
