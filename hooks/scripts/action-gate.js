@@ -787,6 +787,21 @@ function askOutput(reason) {
   };
 }
 
+// Who runs the call (#796). Only recorded for now: no decision reads it. A launcher marks its workers with
+// HARNESS_ROLE=worker, and Claude Code names a subagent in agent_id. No signal means the coordinator or a person.
+// `input` is what the host sent, when an adapter changed it. Only the names of its fields are kept.
+function roleOf(payload, host, options = {}) {
+  const input = options.input || payload || {};
+  const signal = process.env.HARNESS_ROLE === 'worker' ? 'HARNESS_ROLE' : host === 'claude' && input.agent_id ? 'agent_id' : null;
+  const { conversationId, rootConversationId } = input;
+  return {
+    role: signal ? 'worker' : null,
+    roleSignal: signal,
+    inputKeys: Object.keys(input).sort(),
+    ...(conversationId && rootConversationId ? { isRootConversation: conversationId === rootConversationId } : {}),
+  };
+}
+
 function recordDecision(payload, rule, table, host, disposition, options = {}, extra = {}) {
   const exact = exactPayloadText(payload);
   const commandHash = hashExact(exact);
@@ -802,6 +817,7 @@ function recordDecision(payload, rule, table, host, disposition, options = {}, e
     ruleReason: rule.reason,
     disposition,
     host,
+    ...roleOf(payload, host, options),
     permissionMode: (payload && (payload.permission_mode || payload.permissionMode)) || null,
     gatePolicy: gatePolicy(options),
     routerActionGate: routerActionGateHint(payload),

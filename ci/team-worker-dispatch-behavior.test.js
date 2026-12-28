@@ -104,6 +104,7 @@ fs.appendFileSync(process.env.DISPATCH_FIXTURE_LOG, JSON.stringify({
   args,
   cwd: process.cwd(),
   tmpdir: process.env.TMPDIR,
+  role: process.env.HARNESS_ROLE,
   stdin: input,
   stdinIsCharacterDevice: fs.fstatSync(0).isCharacterDevice(),
   pid: process.pid,
@@ -1745,6 +1746,7 @@ try {
     const testCase = makeCase('scratch s8');
     const response = jsonResponse(cli([...argsFor(testCase), '--json'], testCase), 0, 'DONE');
     for (const event of events(testCase)) assert.equal(event.tmpdir, testCase.scratch);
+    assert.deepEqual(events(testCase).map(event => event.role), ['worker', 'worker'], 'both calls carry the role of a worker (#796)');
     assert.deepEqual(fs.readdirSync(testCase.scratch).filter(name => name.startsWith('attempt-') || name === 'retained'), []);
     for (const key of ['readinessLog', 'rawOutput', 'runLog', 'reportWriterLog']) assert.equal(path.dirname(response.evidence[key]), testCase.scratch);
     const failed = makeCase('scratch s8 failed');
