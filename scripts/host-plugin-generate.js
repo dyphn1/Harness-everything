@@ -177,10 +177,15 @@ fs.writeFileSync(
   'utf8'
 );
 
-// Antigravity (AGY) plugin synchronization: rules and manifest lockstep
+// Antigravity (AGY) plugin synchronization: do not bundle this repository's
+// project-specific AGENTS.md as a global plugin rule (it injects into
+// unrelated repos and double-injects inside Harness-everything). Purge any
+// stale generated rules/AGENTS.md left from earlier versions.
 const packageRulesRoot = path.join(pluginRoot, 'rules');
-fs.mkdirSync(packageRulesRoot, { recursive: true });
-syncTree(path.join(ROOT, 'AGENTS.md'), path.join(packageRulesRoot, 'AGENTS.md'));
+fs.rmSync(path.join(packageRulesRoot, 'AGENTS.md'), { force: true });
+if (fs.existsSync(packageRulesRoot) && fs.readdirSync(packageRulesRoot).length === 0) {
+  fs.rmdirSync(packageRulesRoot);
+}
 
 const agyManifestPath = path.join(pluginRoot, '.antigravity-plugin', 'plugin.json');
 if (fs.existsSync(agyManifestPath)) {

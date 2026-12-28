@@ -589,10 +589,14 @@ for (const sourceType of ['git', 'npm', 'remote', 'unknown']) {
   });
   assert.ok(fs.existsSync(path.join(target, 'plugin.json')));
 
-  // Add an obsolete file
+  // Add an obsolete file and legacy global rules/AGENTS.md
   const obsoleteFile = path.join(target, 'obsolete-leftover.txt');
   fs.writeFileSync(obsoleteFile, 'legacy content', 'utf8');
+  const legacyRulesFile = path.join(target, 'rules', 'AGENTS.md');
+  fs.mkdirSync(path.dirname(legacyRulesFile), { recursive: true });
+  fs.writeFileSync(legacyRulesFile, '# Legacy repo AGENTS.md\n', 'utf8');
   assert.ok(fs.existsSync(obsoleteFile));
+  assert.ok(fs.existsSync(legacyRulesFile));
 
   // Run update
   const updateResult = sync({ host: 'agy', agyTarget: target }, {
@@ -603,6 +607,7 @@ for (const sourceType of ['git', 'npm', 'remote', 'unknown']) {
   assert.strictEqual(updateResult.failed, 0);
   assert.strictEqual(updateResult.results[0].action, 'update');
   assert.ok(!fs.existsSync(obsoleteFile), 'Obsolete file must be removed on atomic refresh update');
+  assert.ok(!fs.existsSync(legacyRulesFile), 'Legacy rules/AGENTS.md must be removed on atomic refresh update');
 
   fs.rmSync(agyTemp, { recursive: true, force: true });
 }
