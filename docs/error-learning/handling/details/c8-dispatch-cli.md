@@ -65,6 +65,7 @@ Only the runner's structured stdout is parsed. Human `tokens used` prose, malfor
 | `RUNNER_RATE_LIMITED` | Reduce concurrency on the affected key or retry later. |
 | `RUNNER_QUOTA` | Select an authorized runner or model with available quota. |
 | `NOT_READY` | Readiness failed. Keep the available child evidence. |
+| `NOT_READY`, the runner did not start | `<runner> could not be started: <reason>. Is it installed, and is its folder on PATH?` |
 
 ## Readiness classification and evidence
 

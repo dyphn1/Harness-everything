@@ -1138,7 +1138,7 @@ try {
   check('missing selected Codex executable -> NOT_READY without OpenCode fallback', () => {
     const testCase = makeCase('missing codex executable');
     const response = jsonResponse(cli([...argsFor(testCase, 'codex'), '--json'], testCase, { path: openCodeOnlyBin }), 12, 'NOT_READY');
-    assert.equal(response.message, 'Readiness failed. Keep the available child evidence.');
+    assert.match(response.message, /^codex could not be started: .*ENOENT/);
     assertNoRunner(testCase);
     assert.equal(fs.existsSync(testCase.report), false);
   });
