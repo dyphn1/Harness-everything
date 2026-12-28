@@ -35,7 +35,7 @@ const STOPS = {
   'git-stash-clear': ['git stash clear', 'git.exe -C x stash clear'],
   'git-clean-force-delete': ['git clean -fd', 'git clean -f', 'git clean -fX', 'git clean -d --force'],
   'recursive-delete': ['rm -rf data', 'rm -r data', 'rm -R data', 'rm --recursive data', '/bin/rm -rf data', 'command rm -rf data', 'ls | xargs rm -rf',
-    'ls | xargs -n 1 rm -r data', 'sudo -n rm -rf data', 'rm -rf node_modules data', 'rm -rf "$S/x"', 'rm -rf $TMPDIR/../x/y', 'W=/home/dev/w; rm -rf $W; mkdir -p $W', 'A=1 B=2; rm -rf data', 'sudo -v; rm -rf data', 'S=x&&rm -rf data', 'timeout 5 rm -rf data', 'a && { rm -rf data; }', 'TMPDIR=/home rm -rf $TMPDIR/x',
+    'ls | xargs -n 1 rm -r data', 'sudo -n rm -rf data', 'rm -rf node_modules data', 'rm -rf "$S/x"', 'rm -rf $TMPDIR/../harness-none/here/y', 'W=/home/dev/w; rm -rf $W; mkdir -p $W', 'A=1 B=2; rm -rf data', 'sudo -v; rm -rf data', 'S=x&&rm -rf data', 'timeout 5 rm -rf data', 'a && { rm -rf data; }', 'TMPDIR=/home rm -rf $TMPDIR/x',
     'export TMPDIR=/home; rm -rf $TMPDIR/x', `rm -rf ${path.join(temp, 'a')} data`],
   'find-delete': ["find . -name '*.log' -delete", 'find data -type f -exec rm {} +'],
   'sql-destructive-ddl': ['psql -c "DROP TABLE users"', 'sqlite3 a.db "drop table t"', 'psql -c "DELETE FROM users"', 'psql -c "DELETE FROM logs; SELECT * FROM users WHERE active"', 'psql <<E\nDROP TABLE users;\nE', 'DROP SCHEMA x', 'psql -c "TRUNCATE users"', `psql -c 'TRUNCATE "users"'`],
