@@ -95,12 +95,16 @@ yarn install
 **Symptom:** `Error: Cannot find module` or similar
 
 **Solution:**
+
+If the missing path contains `_npx`, the hooks were written by an older `npx` run whose cache folder npm later deleted. Re-running `npx harness-everything install` will not rewrite Claude hooks. Instead, use the Claude Code plugin (`npx harness-everything plugin-sync --host claude`, or `npx.cmd harness-everything plugin-sync --host claude` on Windows PowerShell) or install globally (`npm install -g harness-everything` and then `harness install --claude`), and remove the old `_npx` hook entries from `.claude/settings.json` (or `settings.local.json`).
+
 ```bash
 # Verify Node.js is in PATH
 which node
 
-# Check the installed skills. It also says when it finds no hooks
+# Check the installed skills and hook problems (including _npx hooks)
 npx harness-everything verify-install
+npx harness-everything doctor
 
 # Reinstall Harness (POSIX shells / Git Bash)
 npx harness-everything uninstall
