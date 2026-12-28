@@ -157,6 +157,7 @@ function runNext(nextArgs) {
   }
   const prompt = nextArgs.join(' ');
   const result = spawnSync(process.execPath, [routerPath, prompt], { stdio: 'inherit' });
+  if (result.error) console.error(`[Error] The router could not be started: ${result.error.message}. Without a second process: node "${routerPath}" "<request>"`);
   process.exit(result.status === null ? 1 : result.status);
 }
 
