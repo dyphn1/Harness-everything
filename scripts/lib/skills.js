@@ -493,8 +493,12 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
     return !own;
   });
   const canonicalSkillDirs = {};
+  const fallbackCopies = new Set();
   if (useCanonical) {
+    const previousLinks = new Set(tracked.values());
     for (const skillName of chosenSkills) {
+      const dir = path.join(canonicalDir, skillName);
+      if (linkMode === 'auto' && (!pathPresent(dir) || previousLinks.has(dir))) fallbackCopies.add(dir);
       canonicalSkillDirs[skillName] = ensureCanonicalSkill({ canonicalDir, skillName, harnessSourceDir });
     }
   }
@@ -523,10 +527,18 @@ function installSkillsToTargets({ chosenSkills, targetDirs, harnessSourceDir, pa
         result = linkOrCopySkill({ dest, canonicalSkillDir: canonicalSkillDirs[skillName], harnessSourceDir, skillName, linkMode });
       }
       manifest.recordSkillInstall(target.manifestPath, packageVersion, skillName, dest, result);
+      if (targetIsCanonical || result.canonicalPath) fallbackCopies.delete(canonicalSkillDirs[skillName]);
       if (result.kind !== 'copy') linked++;
     }
     const where = linked ? ` (${linked === chosenSkills.length ? 'links' : `${linked} links`} to ${displayPath(canonicalDir, workspaceRoot)}/)` : '';
     console.log(`  ✅ ${chosenSkills.length} ${chosenSkills.length === 1 ? 'skill' : 'skills'}: ${target.label}${where}`);
+  }
+  // Another host may still link to a copy that this install no longer needs.
+  if (fallbackCopies.size && workspaceRoot && userHome) {
+    for (const entry of getInstalledSkills(workspaceRoot, userHome, { includeLegacy: false })) {
+      fallbackCopies.delete(entry.canonicalPath || entry.dirPath);
+    }
+    for (const dir of fallbackCopies) removePathSafely(dir);
   }
 }
 
