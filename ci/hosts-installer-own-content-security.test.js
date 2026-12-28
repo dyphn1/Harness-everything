@@ -238,6 +238,26 @@ test('an update takes out a hook of ours that does not ship any more', (t) => {
   assert.equal(JSON.stringify(groups).match(/echo own/g).length, 2);
 });
 
+test('reinstall removes only legacy Harness commands from groups without an id', (t) => {
+  const s = setup(t);
+  const file = '.claude/settings.json';
+  const legacy = { type: 'command', command: 'node "/legacy/skills/harness-everything/scripts/tier-router.js"' };
+  const own = { type: 'command', command: legacy.command + ' && echo own' };
+  const foreign = { id: 'mine', hooks: [legacy] };
+  s.put(file, JSON.stringify({ hooks: { UserPromptSubmit: [
+    { hooks: [legacy] },
+    { matcher: 'mine', hooks: [legacy, own] },
+    foreign,
+  ] } }));
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  const groups = JSON.parse(s.read(file)).hooks.UserPromptSubmit;
+  assert.deepEqual(groups.filter(group => !group.id), [{ matcher: 'mine', hooks: [own] }]);
+  assert.deepEqual(groups.find(group => group.id === 'mine'), foreign);
+  assert.equal(JSON.stringify(groups).match(/prompt-route\.js/g).length, 1);
+  ok(s.run('install', '--claude', '--no-skills', '-y'));
+  assert.deepEqual(JSON.parse(s.read(file)).hooks.UserPromptSubmit, groups);
+});
+
 test('a redirected link, a changed agent and a changed rule file stay', (t) => {
   const s = setup(t);
   ok(s.run('install', '--claude', '--continue', '--symlink', '-y'));

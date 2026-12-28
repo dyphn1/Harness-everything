@@ -38,6 +38,7 @@ function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMa
   for (const [hookType, hookList] of Object.entries(claudeConfig.hooks)) {
     if (!Array.isArray(hookList)) continue;
     const retired = hook => {
+      if (hook?.id == null) return isHarnessHook(hook);
       if (!hasOurId(hook) || shipped.has(hook.id)) return false;
       const next = renamedHookId(hook.id, renameMap);
       // A renamed hook stays while this package has no successor for it; one without a successor goes.
