@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { spawnWithInput } = require('./child-input');
+const { plainCommand } = require('./command-name');
 const { isVerificationCommand } = require('../../../scripts/lib/verification-contract');
 
 function gitRaw(cwd, args, options = {}) {
@@ -292,7 +293,7 @@ function splitShellSegments(text) {
 function classifyShell(command) {
   const text = String(command || '').trim();
   if (!text) return 'untrusted';
-  const segments = splitShellSegments(text);
+  const segments = splitShellSegments(text)?.map(plainCommand);
   if (!segments) return 'untrusted';
   if (segments.length === 1) {
     if (/^git\s+worktree\s+add\s+/i.test(segments[0]) && !/\s--(?:force|checkout|detach)(?:\s|=|$)/i.test(segments[0])) return 'worktree-setup';

@@ -52,7 +52,7 @@ function auditPermissionRequest(payload, options = {}) {
 
   const context = sessionContext(payload, options.sessionDir);
   const table = options.ruleTable || loadRuleTable(options.rulePath || RULES_PATH);
-  const rule = classify(payload, table.rules, context.sessionDir);
+  const rule = classify(payload, table.rules, context.sessionDir, { host: 'codex' });
   const exact = exactPayloadText(payload);
   const payloadHash = hashExact(exact);
   const turnId = (payload && (payload.turn_id || payload.turnId)) || null;

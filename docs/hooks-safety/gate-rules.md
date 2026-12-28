@@ -15,7 +15,7 @@ This page describes what [action-gate.js](../../hooks/scripts/action-gate.js) an
 | Antigravity | `run_command`, as `Bash` | Stops (deny) |
 | Unknown host | any | Stops |
 
-- Codex and Antigravity never send `PowerShell` to the gate. No rule lists `apply_patch`, so a patch passes, with one exception on Codex: a patch that would write the placeholder of a hidden secret into a file that holds the real one is stopped. OpenCode has no action gate.
+- Codex and Antigravity call every shell `Bash`, also when PowerShell runs the command. On Windows the gate therefore reads their commands both ways, as Bash and as PowerShell. No rule lists `apply_patch`, so a patch passes, with one exception on Codex: a patch that would write the placeholder of a hidden secret into a file that holds the real one is stopped. OpenCode has no action gate.
 - A broken rule table keeps the same rules: the built-in fallback equals the JSON table, and a test compares them.
 
 ## High-risk actions
@@ -54,6 +54,8 @@ flowchart LR
   I --> R["Rules"]
 ```
 
+A known program is read by its plain name: `git.exe`, `npm.cmd` and `"C:\Program Files\Git\cmd\git.exe"` count as `git` and `npm` (#779, #782). The text of `cmd /c` and `powershell -Command` is read as a command too.
+
 The audit record still holds the hash of the exact command, not of the prepared text.
 
 ## Shell rules
@@ -67,7 +69,7 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX` | `git clean -nfd` |
 | `recursive-delete` | `rm -r`, `rm -rf` outside scratch space | `rm -f file`, a scratch path, `$TMPDIR/x`, `node_modules` |
 | `find-delete` | `find … -delete`, `find … -exec rm` outside scratch space | `find` without them |
-| `powershell-recursive-force-delete` | `Remove-Item -Recurse` and its aliases outside scratch space | One file, `-WhatIf` |
+| `powershell-recursive-force-delete` | `Remove-Item -Recurse` and its aliases, `cmd /c rmdir /s` and `cmd /c del /s`, outside scratch space | One file, `-WhatIf` |
 | `sql-destructive-ddl` | `DROP TABLE`, `DATABASE` or `SCHEMA`, `TRUNCATE`, `DELETE FROM` without `WHERE` | `truncate -s 0 app.log` |
 | `package-publish` | `npm publish` and the same in pnpm, yarn, cargo and poetry, `twine upload`, `docker push` | `--dry-run` |
 | `github-release-create` | `gh release create` | `--draft` |
@@ -77,7 +79,7 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `environment-send` | `env \| curl -d @- …`, `printenv \| nc …`, `curl -d "$(env)" …`, the same into GitHub | `env \| grep PATH`, `env A=1 node a.js \| curl …` |
 | `secrets-file-push` | A push that sends a secrets file for the first time: `git push`, `harness push`, `gh repo create --push`, also when a later commit deletes the file, and `git add .env && git commit … && git push` | A file that this remote has already, `--dry-run`, `--tags` without such a tag, `git add` and `git commit` alone |
 | `secret-value-send` | A key or another secret value in the text of a `gh` post | `curl -H "Authorization: Bearer $KEY"` |
-| `remote-script-run` | `curl … \| sh`, `bash <(curl …)`, `sh -c "$(curl …)"`, a download that the same command runs | `curl … \| python3 -m json.tool`, `curl -o file` |
+| `remote-script-run` | `curl … \| sh`, `iwr … \| powershell -`, `bash <(curl …)`, `sh -c "$(curl …)"`, a download that the same command runs | `curl … \| python3 -m json.tool`, `curl -o file` |
 | `github-make-public` | `gh repo edit --visibility public` | `--visibility private` |
 | `wait-finds-itself` | A loop of simple commands whose only end is that `pgrep -f <text>` finds nothing, when the text is found in the command itself: `while pgrep -f codex; do sleep 5; done`, the same with `until ! pgrep`, and `while true; do pgrep -f codex \|\| break; …`. Always stopped, on every host that has the gate; the message names `harness wait`. On Linux one such wait finds itself; on macOS two waits for the same thing find each other | A loop with another end: `for i in $(seq 60)`, a second condition, a pipe behind `pgrep`, a `timeout` around it, or any command in its body except `sleep`, `echo`, `printf`, `date`, `uptime`, `true` and `:`. Such a wait can still go on for ever, but the gate cannot be certain, so on Claude Code and Codex the model only gets a reminder. Also `pgrep -f '[c]odex exec'`, `pgrep -x codex`, a pattern in a variable |
 
@@ -128,7 +130,7 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 ## Known limits
 
 - One call is read at a time. A script that is downloaded in one call and run in the next passes.
-- Not read: `ssh host "rm -rf …"`, code inside `python -c` or `node -e`, scripts in files, `echo "DROP TABLE x" | psql`, and a command built from variables.
+- Not read: `ssh host "rm -rf …"`, code inside `python -c` or `node -e`, scripts in files, `powershell -EncodedCommand`, `powershell Remove-Item …` without `-Command`, .NET calls such as `[IO.Directory]::Delete(…)`, `echo "DROP TABLE x" | psql`, and a command built from variables.
 - A secrets file under another name passes. The reminder at `git add` leaves out a file that is in the index already, and does not read a variable as a path.
 - A long text in `"$(cat <<'EOF' … EOF)"` is read as text only when its brackets and quotes have partners. One that has an apostrophe, double quotes and `` `env` `` or `` `cat .env` `` together asks without need. Put the text in a file and use `--body-file`.
 - A copy made first (`env > a.txt`, then `curl -d @a.txt`) passes.

@@ -50,6 +50,7 @@ function artifact(kind, mode) {
   for (const file of [
     'hooks/scripts/workflow-stop-gate.js',
     'hooks/scripts/lib/observations.js',
+    'hooks/scripts/lib/command-name.js',
     'hooks/scripts/lib/experience-match.js',
     'hooks/scripts/lib/harness-state.js',
     'hooks/scripts/lib/experience-store.js',
