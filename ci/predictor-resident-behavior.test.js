@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const install = require(skillPath('harness-everything', 'scripts/predictor/install'));
 const resident = require(skillPath('harness-everything', 'scripts/predictor/resident'));
 const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
@@ -516,6 +516,56 @@ test('S1-RS15 repeated teardown waits for resident PID and removes every fixture
     if (process.platform === 'win32') {
       assert.equal(pidAlive(pid), false, `resident PID ${pid} leaked in teardown ${round}`);
     }
+  }
+});
+
+// Windows: a hook run through PowerShell waits until stdout closes, so the detached server must not inherit it.
+test('S1-RS16 cold start through PowerShell closes stdout while the resident server stays alive', {
+  skip: process.platform !== 'win32' ? 'Windows PowerShell pipe inheritance test' : false,
+}, async () => {
+  const f = fixture();
+  const childScript = path.join(f.dir, 'cold-start.js');
+  const residentPath = skillPath('harness-everything', 'scripts/predictor/resident');
+  fs.writeFileSync(childScript, [
+    "'use strict';",
+    `const resident = require(${JSON.stringify(residentPath)});`,
+    `const manifest = ${JSON.stringify(f.manifest)};`,
+    `const manifestPath = ${JSON.stringify(f.manifestPath)};`,
+    `const request = ${JSON.stringify(request)};`,
+    `const deps = { command: () => [${JSON.stringify(python)}, [${JSON.stringify(stub)}, '--serve']] };`,
+    'process.stdout.write(JSON.stringify(resident.score(request, manifest, manifestPath, deps)));',
+    '',
+  ].join('\n'));
+  const psQuote = value => value.replace(/'/g, "''");
+  const command = `& '${psQuote(process.execPath)}' '${psQuote(childScript)}'`;
+  const ps = spawn('powershell.exe', ['-NoProfile', '-Command', command], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  let stdout = '';
+  let stderr = '';
+  ps.stderr.on('data', chunk => { stderr += chunk; });
+  ps.stdout.on('data', chunk => { stdout += chunk; });
+  try {
+    const startMs = Date.now();
+    const closed = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 8000);
+      ps.stdout.once('close', () => { clearTimeout(timer); resolve(true); });
+    });
+    const elapsedMs = Date.now() - startMs;
+    assert.equal(closed, true, `PowerShell stdout stayed open past 8000 ms (elapsed ${elapsedMs} ms, stdout=${JSON.stringify(stdout)}, stderr=${JSON.stringify(stderr)})`);
+    assert.deepEqual(JSON.parse(stdout), { status: 'unavailable', reason: 'provider-starting' }, stderr);
+    const { state } = resident.stateFiles(f.manifest, f.manifestPath);
+    const deadline = Date.now() + 20000;
+    while (!fs.existsSync(state) && Date.now() < deadline) sleep(50);
+    const server = resident.readState(state);
+    assert.ok(server && pidAlive(server.pid), `resident server must stay alive after stdout closed (stderr=${JSON.stringify(stderr)})`);
+  } finally {
+    if (ps.exitCode === null) ps.kill();
+    const { state } = resident.stateFiles(f.manifest, f.manifestPath);
+    const waitDeadline = Date.now() + 3000;
+    while (!fs.existsSync(state) && Date.now() < waitDeadline) sleep(25);
+    cleanup(f);
   }
 });
 

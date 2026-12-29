@@ -130,13 +130,22 @@ function claimStart(files) {
   }
   return null;
 }
+// Node on Windows inherits every inheritable handle; launch the server via Python Popen so it closes hook pipes.
+// 0x8000200 = new process group, no window. A detached process (0x8) would show the console window of the venv python.
+const WIN_DETACH_LAUNCH = 'import subprocess,sys;subprocess.Popen([sys.executable,*sys.argv[1:]],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=0x8000200)';
+function spawnDetached(exe, args, options) {
+  const launch = process.platform === 'win32' && exe !== process.execPath
+    ? ['-I', '-S', '-c', WIN_DETACH_LAUNCH, ...args]
+    : args;
+  return spawn(exe, launch, options);
+}
 function start(manifest, files, deps) {
   const refused = claimStart(files);
   if (refused) return refused;
   let child = null;
   try {
     const [exe, prefix] = (deps.command || defaultCommand)(manifest);
-    child = spawn(exe, [...prefix, JSON.stringify(manifest), files.state, files.lock],
+    child = spawnDetached(exe, [...prefix, JSON.stringify(manifest), files.state, files.lock],
       { detached: true, stdio: 'ignore', windowsHide: true, shell: false });
     child.on('error', () => { /* recorded synchronously below: a failed spawn has no pid */ });
     child.unref();
@@ -161,7 +170,7 @@ function startActive(active, files, deps) {
   let child = null;
   try {
     const [exe, prefix] = (deps.command || defaultActiveCommand)(active);
-    child = spawn(exe, [...prefix, active.pointerPath, files.state, files.lock, active.fingerprint],
+    child = spawnDetached(exe, [...prefix, active.pointerPath, files.state, files.lock, active.fingerprint],
       { detached: true, stdio: 'ignore', windowsHide: true, shell: false,
         env: { ...process.env, HARNESS_PREDICTOR_NODE: process.execPath } });
     child.on('error', () => { /* recorded synchronously below: a failed spawn has no pid */ });

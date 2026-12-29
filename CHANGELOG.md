@@ -1077,6 +1077,8 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **predictor:** launch the detached server through Python `Popen` on Windows so it does not hold the hook's pipes open
+
 * **Before uninstalling 1.28.0 or earlier**, back up `.harness/` and update Harness first. Older uninstallers delete that folder, including project lessons and verification settings.
 * **When updating Claude Code**, check `harness doctor` for hook paths under `_npx`. For project hooks, run `npm install -g harness-everything` and then `harness install --claude` in the project. For the plugin, run `harness plugin-sync --host claude` and remove the obsolete project hook entries. Keep your own hooks.
 
