@@ -30,7 +30,7 @@ const SCANNED = 'verification-scanned';
 function editedAfter(root, since, deadline) {
   const edited = [];
   const entries = execFileSync('git', ['status', '--porcelain', '-z', '--untracked-files=all'], {
-    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
+    cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
     timeout: Math.max(1, deadline - Date.now()), killSignal: 'SIGKILL'
   }).split('\0');
   for (let i = 0; i < entries.length; i++) {
@@ -105,7 +105,7 @@ function decide(payload) {
     if (claude || codex) { remindModel(payload, root, sessionDir, { lastEditAt, lastVerifyAt }); return; }
 
     const dirty = execSync('git status --porcelain', {
-      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']
+      cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore']
     }).trim();
     if (!dirty) return;
 

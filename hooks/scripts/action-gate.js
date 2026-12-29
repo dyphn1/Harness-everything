@@ -435,7 +435,7 @@ function pushedSecretsFiles(text, cwd) {
     const has = name => args.includes(name);
     for (const folder of folders.filter(one => one && inRepository(path.resolve(one, call.inside)))) {
       const git = (...more) => {
-        const r = spawnSync('git', more, { cwd: path.resolve(folder, call.inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024 });
+        const r = spawnSync('git', more, { cwd: path.resolve(folder, call.inside), encoding: 'utf8', windowsHide: true, timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024 });
         return r.status === 0 ? r.stdout.split('\0').map(name => name.trim()).filter(Boolean) : null;
       };
       const config = key => git('config', '-z', '--get-all', key) || [];
@@ -497,7 +497,7 @@ function newSecretsFiles(text, cwd) {
     if (!paths.length) { if (!has('--all', 'A')) return; paths.push(':/'); }
     for (const folder of folders.filter(one => one && inRepository(path.resolve(one, inside)))) {
       const git = (which, ...more) => {
-        const r = spawnSync('git', ['ls-files', '-z', ...more, '--', ...which], { cwd: path.resolve(folder, inside), encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });
+        const r = spawnSync('git', ['ls-files', '-z', ...more, '--', ...which], { cwd: path.resolve(folder, inside), encoding: 'utf8', windowsHide: true, timeout: 3000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 });
         return r.status === 0 ? r.stdout.split('\0') : null; // no repository, or too slow: git and the host decide
       };
       const fresh = git(paths, '--others', ...(has('--force', 'f') ? [] : ['--exclude-standard']));

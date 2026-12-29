@@ -28,7 +28,7 @@ function main(payload) {
 
     // Let's run a quick Git check to estimate context size from modified files
     const startedAt = performance.now();
-    const statusRaw = execSync('git status --porcelain', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const statusRaw = execSync('git status --porcelain', { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     const save = () => {
       // A call that ran at the same time may have set a longer wait: keep it. Without a lock two
       // writes can still cross; that costs one more scan.
@@ -48,7 +48,7 @@ function main(payload) {
 
     let totalDiffLines = 0;
     try {
-      const diffStat = execSync('git diff --numstat', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const diffStat = execSync('git diff --numstat', { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
       if (diffStat) {
         diffStat.split('\n').forEach(line => {
           const [added, deleted] = line.split('\t');

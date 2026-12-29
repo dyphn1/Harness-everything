@@ -1109,6 +1109,8 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **windows:** hooks and the start of the predictor server open no console window; a start that fails is recorded, not waited for
+
 * **verify-install:** finds the plugins of Claude Code, Codex, Antigravity and OpenCode, and names the update command for one that is old or damaged
 * **install:** says in plain words when the CLI of a host is missing; JSON only with `--json`
 * **opencode:** an interrupted first installation is finished by the next `harness update`

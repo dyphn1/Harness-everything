@@ -196,7 +196,8 @@ test('S1-RS02 cold start never blocks, spawns once, then serves warm repeatable 
     assert.deepEqual(resident.score(request, f.manifest, f.manifestPath, f.deps), { status: 'unavailable', reason: 'provider-starting' });
     assert.deepEqual(resident.score(request, f.manifest, f.manifestPath, f.deps), { status: 'unavailable', reason: 'provider-starting' });
     assert.deepEqual(f.spawns, ['stub']);
-    assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
+    // The first Python of a Windows job took 20 s (#836). A start that failed is in the lock and ends the wait at once.
+    assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 60000, f.deps), true, JSON.stringify(resident.lockInfo(resident.stateFiles(f.manifest, f.manifestPath).lock)));
     assert.equal(f.spawns.length, 1);
     const one = resident.score(request, f.manifest, f.manifestPath, f.deps);
     const two = resident.score(request, f.manifest, f.manifestPath, f.deps);
@@ -572,6 +573,33 @@ test('S1-RS16 cold start through PowerShell closes stdout while the resident ser
     while (!fs.existsSync(state) && Date.now() < waitDeadline) sleep(25);
     cleanup(f);
   }
+});
+
+test('S1-RS17 a launcher that cannot start the server records it (#836)', () => {
+  const f = fixture();
+  try {
+    const { lock } = resident.stateFiles(f.manifest, f.manifestPath);
+    const run = spawnSync(python, ['-I', '-S', '-c', resident.WIN_DETACH_LAUNCH, lock, path.join(f.dir, 'no-such-python.exe')], { encoding: 'utf8', windowsHide: true });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(resident.lockInfo(lock).failed, 'spawn-failed');
+    assert.deepEqual(resident.score(request, f.manifest, f.manifestPath, f.deps), { status: 'unavailable', reason: 'provider-unavailable' });
+    assert.deepEqual(f.spawns, [], 'no new try while the failure is fresh');
+  } finally { cleanup(f); }
+});
+
+test('S1-RS18 the launcher has no window: pythonw starts a server that runs in python (#838)', {
+  skip: process.platform !== 'win32' ? 'Windows only' : false,
+}, () => {
+  const f = fixture();
+  try {
+    const exe = spawnSync(python, ['-c', 'import sys;print(sys.executable)'], { encoding: 'utf8', windowsHide: true }).stdout.trim();
+    assert.match(resident.launcherOf(exe), /pythonw\.exe$/i);
+    assert.equal(resident.launcherOf('python'), 'python', 'a bare name stays as it is');
+    const deps = { command: () => [exe, [stub, '--serve']] };
+    resident.score(request, f.manifest, f.manifestPath, deps);
+    assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 60000, deps), true, JSON.stringify(resident.lockInfo(resident.stateFiles(f.manifest, f.manifestPath).lock)));
+    assert.equal(resident.score(request, f.manifest, f.manifestPath, deps).status, 'scored');
+  } finally { cleanup(f); }
 });
 
 // A hook and not a test, so that a run filtered by test name checks it too.
