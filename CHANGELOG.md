@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.34.0](https://github.com/dyphn1/Harness-everything/compare/v1.33.0...v1.34.0) (2026-12-29)
+
+### Features
+
+* **cli:** detect and repair installed hosts ([460737b](https://github.com/dyphn1/Harness-everything/commit/460737bc506a261deefb939e4997ab1d7b29090f)), closes [#778](https://github.com/dyphn1/Harness-everything/issues/778)
+* **cli:** preview and migrate legacy hooks with update ([08287a9](https://github.com/dyphn1/Harness-everything/commit/08287a96b25ad8a603bee9d04164368f8a7da3f4))
+* **cli:** route explicit host installs through plugin updates ([b5de171](https://github.com/dyphn1/Harness-everything/commit/b5de1718552d7857b86b5b57f7f3b9a2ed205605))
+
+### Bug Fixes
+
+* **agy:** stop bundling repo agents guide as global plugin rule ([fba623a](https://github.com/dyphn1/Harness-everything/commit/fba623afceaceda86d6f917f9a58bfac7520c496)), closes [#808](https://github.com/dyphn1/Harness-everything/issues/808)
+* **cli:** apply a single reviewed update plan ([40fd50b](https://github.com/dyphn1/Harness-everything/commit/40fd50b1ac1b59f1de4e0d7f4b4698105fb19eba)), closes [#778](https://github.com/dyphn1/Harness-everything/issues/778)
+* **cli:** check rule paths for actual links ([048c265](https://github.com/dyphn1/Harness-everything/commit/048c265e6bd7d855a5bfd1184a5d526d81065472)), closes [#778](https://github.com/dyphn1/Harness-everything/issues/778)
+* **cli:** resolve user paths for copilot discovery ([c949741](https://github.com/dyphn1/Harness-everything/commit/c9497417dd9578bde79752dca01a6a0bb99a0690)), closes [#778](https://github.com/dyphn1/Harness-everything/issues/778)
+* **installer:** clean unused canonical copies after link fallback ([906cd39](https://github.com/dyphn1/Harness-everything/commit/906cd3926262b34759090c7f0be4ba4bc631010d))
+* **installer:** give offline agents a local routing path ([faa4276](https://github.com/dyphn1/Harness-everything/commit/faa4276b77602138ca825b7e425058652fff7e6a))
+* **installer:** remove legacy hooks on claude reinstall ([31173ec](https://github.com/dyphn1/Harness-everything/commit/31173ec5ea946fdbd7cb3bcd64f9f16a49f6b6c1))
+* **usage:** print clean report help for both flags ([5433977](https://github.com/dyphn1/Harness-everything/commit/543397781cf9c96ce7370e2de22c4e6af8b6984d))
+
 ## [1.33.0](https://github.com/dyphn1/Harness-everything/compare/v1.32.0...v1.33.0) (2026-12-28)
 
 ### Features
