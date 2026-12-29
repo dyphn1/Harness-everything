@@ -1089,6 +1089,15 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **verify-install:** finds the plugins of Claude Code, Codex, Antigravity and OpenCode, and names the update command for one that is old or damaged
+* **install:** says in plain words when the CLI of a host is missing; JSON only with `--json`
+* **opencode:** an interrupted first installation is finished by the next `harness update`
+* **opencode:** a worker without access outside its folder can record its workflow plan with the tool `harness_workflow`; `opencode-plugin/README.md` has the permission entry
+* **board:** the commands that an agent is told to run work without `harness` on the PATH
+* **experience:** text that only quotes an error no longer switches a lesson off; `harness doctor` lists the lessons that are off
+* **telemetry:** work of a Codex started from Claude Code counts as Codex
+* **docs check:** no longer hangs on macOS with a large file
+
 * **predictor:** launch the detached server through Python `Popen` on Windows so it does not hold the hook's pipes open
 
 * **Before uninstalling 1.28.0 or earlier**, back up `.harness/` and update Harness first. Older uninstallers delete that folder, including project lessons and verification settings.

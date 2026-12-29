@@ -59,6 +59,10 @@ function needsStepTypeRegistry(plan) {
   );
 }
 
+function workflowToolEnabled(payload) {
+  return payload?.host === 'opencode' && process.env.HARNESS_OPENCODE_WORKFLOW_TOOL === '1';
+}
+
 // Host-generated background-task notifications arrive as UserPromptSubmit
 // hook payloads but are not user input (#168). Routing them like prompts
 // replaces the workflow contract mid-turn (e.g. deferred -> a new Tier-2).
@@ -304,13 +308,22 @@ async function run(raw) {
     if (activeStep) {
       const controller = path.join(persisted.hooksRoot, 'workflow-control.js');
       console.log('   - Resolve only bindings for this active step, then pass this step with evidence.');
-      console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '; step: ' + activeStep.id + '.');
-      console.log('   - Resolve binding: node "' + controller + '" binding --session-id "' + persisted.sessionId + '" --step-id "' + activeStep.id + '" --binding-id "<active-binding-id>" --disposition <loaded|not-needed|unavailable> --evidence "<binding evidence>"');
-      console.log('   - Pass step: node "' + controller + '" step --session-id "' + persisted.sessionId + '" --step-id "' + activeStep.id + '" --disposition pass --evidence "<completion evidence>"');
+      if (workflowToolEnabled(payload)) {
+        console.log('   - Use harness_workflow command binding with stepId "' + activeStep.id + '", bindingId, disposition and evidence; then command step with stepId "' + activeStep.id + '", disposition pass and completion evidence. The host supplies the session.');
+      } else {
+        if (payload?.host === 'opencode' && process.env.HARNESS_OPENCODE_WORKFLOW_TOOL === '0') console.log('   - OpenCode workflow tool registration is unavailable; use these controller commands as a capability fallback.');
+        console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '; step: ' + activeStep.id + '.');
+        console.log('   - Resolve binding: node "' + controller + '" binding --session-id "' + persisted.sessionId + '" --step-id "' + activeStep.id + '" --binding-id "<active-binding-id>" --disposition <loaded|not-needed|unavailable> --evidence "<binding evidence>"');
+        console.log('   - Pass step: node "' + controller + '" step --session-id "' + persisted.sessionId + '" --step-id "' + activeStep.id + '" --disposition pass --evidence "<completion evidence>"');
+      }
     } else if (activeStages.length) {
       const controller = path.join(persisted.hooksRoot, 'workflow-control.js');
-      console.log('   - Resolve only declared bindings with stage-binding --stage-id <active-stage> --binding-id <binding> --disposition <loaded|not-needed|unavailable> --evidence <evidence>.');
-      console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '.');
+      if (workflowToolEnabled(payload)) console.log('   - Resolve only declared bindings with harness_workflow command stage-binding, using each active stageId, bindingId, disposition and evidence. The host supplies the session.');
+      else {
+        if (payload?.host === 'opencode' && process.env.HARNESS_OPENCODE_WORKFLOW_TOOL === '0') console.log('   - OpenCode workflow tool registration is unavailable; use these controller commands as a capability fallback.');
+        console.log('   - Resolve only declared bindings with stage-binding --stage-id <active-stage> --binding-id <binding> --disposition <loaded|not-needed|unavailable> --evidence <evidence>.');
+        console.log('   - Controller: ' + controller + '; session: ' + persisted.sessionId + '.');
+      }
     }
     printLabelContract(true);
     if (failure) console.error('[Workflow Reminder] routing state was not persisted: ' + failure.message);
@@ -338,6 +351,10 @@ async function run(raw) {
   }
   if (persisted?.workflow) {
     const controller = path.join(persisted.hooksRoot, 'workflow-control.js');
+    const useWorkflowTool = workflowToolEnabled(payload);
+    if (!useWorkflowTool && payload?.host === 'opencode' && process.env.HARNESS_OPENCODE_WORKFLOW_TOOL === '0') {
+      console.log('   - OpenCode workflow tool registration is unavailable; use the existing controller commands as a capability fallback.');
+    }
     console.log('   - Workflow id: ' + persisted.workflow.workflowId);
     console.log('   - Memory write disposition: ' + (persisted.workflow.workflowPlan.memory?.write || 'none'));
     if (plan.memory?.write && plan.memory.write !== 'none') console.log('   - A lasting lesson needs the words of the user: persist-memory.js "<rule>" --authorization "<their exact words>" (skill experience-review).');
@@ -348,16 +365,26 @@ async function run(raw) {
       const stepTypeIds = stepTypeIdsFor(persisted.hooksRoot);
       console.log('   - Record ordered step types' + (stepTypeIds ? ' (' + stepTypeIds.join(', ') + ')' : '') + ' and their bindings before execution.');
       console.log('   - Replace <step-type-id> with a registered type you choose explicitly; mixed docs+code work uses separate doc-change and behavior-change steps; keep the verification step.');
-      console.log('   - Record plan: node "' + controller + '" plan --session-id "' + persisted.sessionId + '" --requirement "req-1 :: <step-type-id> :: <summary> :: <acceptance>" --requirement "req-verify :: verification :: <summary> :: <acceptance>" --strategy "' + plan.strategy + '" --evidence "<why this workflow fits>"');
+      if (useWorkflowTool) console.log('   - Record plan: call harness_workflow with command plan, ordered requirement strings in the form id :: type :: summary :: acceptance, strategy "' + plan.strategy + '" and evidence. Then call command start' + (isTeamWorkflow(plan.strategy) ? ' with stages, the list of the stage specification' : '') + '. The host supplies the session. If the tool is not offered or refused, say so once and go on without it.');
+      else console.log('   - Record plan: node "' + controller + '" plan --session-id "' + persisted.sessionId + '" --requirement "req-1 :: <step-type-id> :: <summary> :: <acceptance>" --requirement "req-verify :: verification :: <summary> :: <acceptance>" --strategy "' + plan.strategy + '" --evidence "<why this workflow fits>"');
     }
     if (!isTeamWorkflow(plan.strategy)) {
-      console.log('   - With the controller above, use IDs from plan/start and pass completed work with evidence:');
-      console.log('   - node "<controller>" step --session-id "<session-id>" --step-id "<step-id>" --disposition pass --evidence "<completion evidence>"');
-      console.log('   - node "<controller>" obligation --session-id "<session-id>" --obligation-id "<obligation-id>" --disposition pass --evidence "<completion evidence>"');
-      console.log('   - Command flags and examples: node "<controller>" <cmd> --help');
+      if (useWorkflowTool) {
+        console.log('   - With harness_workflow, use IDs returned by plan/start and pass completed work with command step or obligation, the matching ID, disposition and evidence.');
+      } else {
+        console.log('   - With the controller above, use IDs from plan/start and pass completed work with evidence:');
+        console.log('   - node "<controller>" step --session-id "<session-id>" --step-id "<step-id>" --disposition pass --evidence "<completion evidence>"');
+        console.log('   - node "<controller>" obligation --session-id "<session-id>" --obligation-id "<obligation-id>" --disposition pass --evidence "<completion evidence>"');
+        console.log('   - Command flags and examples: node "<controller>" <cmd> --help');
+      }
     }
-    console.log('   - Enter selected workflow after planning: node "' + controller + '" start --session-id "' + persisted.sessionId + '"');
-    console.log('   - Escape one declared stage: node "' + controller + '" escape --session-id "' + persisted.sessionId + '" --stage-id "<id>" --reason-code workflow-uncovered-scope --scope "<uncovered scope>" --evidence "<evidence>"');
+    if (useWorkflowTool) {
+      console.log('   - Enter selected workflow after planning with harness_workflow command start.');
+      console.log('   - Escape only a declared stage with command escape, stageId, reasonCode, scope and evidence.');
+    } else {
+      console.log('   - Enter selected workflow after planning: node "' + controller + '" start --session-id "' + persisted.sessionId + '"');
+      console.log('   - Escape one declared stage: node "' + controller + '" escape --session-id "' + persisted.sessionId + '" --stage-id "<id>" --reason-code workflow-uncovered-scope --scope "<uncovered scope>" --evidence "<evidence>"');
+    }
   } else {
     console.log('   - Runtime state was not persisted; reminders may be less precise, but execution remains available.');
   }

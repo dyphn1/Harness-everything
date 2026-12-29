@@ -325,3 +325,121 @@ test('pilot flag values and no-workflow stay unhooked and fail-closed', async ()
   }, { pilotFlag: '1' });
 });
 
+test('harness_workflow is registered as a host tool and starts the host-bound workflow', async () => {
+  const permissionCalls = [];
+  let denyWorkflowTool = false;
+  let reportedDirectory;
+  await withV2DocFixture(async d => {
+    reportedDirectory = d.workspace;
+    const tool = d.workflowTool('harness_workflow');
+    assert.ok(tool, 'OpenCode V2 registers the workflow controller tool');
+    assert.equal(tool.options.permission, 'harness_workflow');
+    const sessionID = 'workflow-tool-session';
+    await d.sessionHook('prompt')({ sessionID, messageID: 'workflow-tool-message', prompt: { text: 'Implement this cross-file feature in the OpenCode plugin, add an integration test, update its permission documentation, and verify the behavior end to end.' } });
+    const promptContext = { sessionID, system: [] };
+    await d.sessionHook('context')(promptContext);
+    assert.match(promptContext.system.map(item => item.text).join('\n'), /harness_workflow/);
+    const result = await tool.execute({
+      command: 'plan',
+      requirement: ['req-1 :: behavior-change :: Add the tool :: tool works', 'req-verify :: verification :: Run the check :: check passes'],
+      strategy: 'solo-iterate',
+      evidence: 'The issue requires a tool and a passing behavior test.',
+    }, { sessionID, agent: 'build' });
+    assert.match(JSON.stringify(result), /workflow/i);
+    const otherSession = 'workflow-tool-other-session';
+    await d.sessionHook('prompt')({ sessionID: otherSession, messageID: 'workflow-tool-other-message', prompt: { text: 'Update the docs and tests for a workflow feature.' } });
+    assert.equal(require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js')).readCurrentSession(d.workspace), otherSession);
+    const getSessionDir = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js')).getSessionDir;
+    const otherStateDir = getSessionDir(d.workspace, otherSession, { session_id: otherSession, cwd: d.workspace, host_id: 'opencode' });
+    const otherWorkflowFile = path.join(otherStateDir, 'workflow-run.json');
+    const otherWorkflowBefore = fs.readFileSync(otherWorkflowFile, 'utf8');
+    const started = await tool.execute({ command: 'start' }, { sessionID, agent: 'build' });
+    assert.match(JSON.stringify(started), /running/);
+    assert.doesNotMatch(JSON.stringify(started), /workflow-control\.js/);
+    const stateDir = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js')).getSessionDir(
+      d.workspace, sessionID, { session_id: sessionID, cwd: d.workspace, host_id: 'opencode' },
+    );
+    const saved = readJson(path.join(stateDir, 'workflow-run.json'));
+    assert.equal(saved.sessionId, sessionID);
+    assert.equal(saved.state, 'running');
+    assert.equal(fs.readFileSync(otherWorkflowFile, 'utf8'), otherWorkflowBefore, 'current pointer does not redirect the controller to the other session');
+    const obligations = readJson(path.join(stateDir, 'workflow-obligations.json'));
+    assert.deepEqual(obligations.requirements.map(item => item.id), ['req-1', 'req-verify']);
+    const beforeRefusal = fs.readFileSync(path.join(stateDir, 'workflow-run.json'), 'utf8');
+    reportedDirectory = path.join(d.workspace, 'different-workspace');
+    await assert.rejects(tool.execute({ command: 'block', evidence: 'stale binding' }, { sessionID, agent: 'build' }), /workspace binding is stale/);
+    reportedDirectory = d.workspace;
+    denyWorkflowTool = true;
+    await assert.rejects(tool.execute({ command: 'block', evidence: 'permission control' }, { sessionID, agent: 'build' }), /permission denied/);
+    await assert.rejects(tool.execute({ command: 'block', evidence: 'unknown field', sessionId: 'forged' }, { sessionID, agent: 'build' }), /unsupported workflow command or field/);
+    await assert.rejects(tool.execute({ command: 'start' }, { sessionID: 'forged-session', agent: 'build' }), /active session\/workspace binding/);
+    assert.equal(fs.readFileSync(path.join(stateDir, 'workflow-run.json'), 'utf8'), beforeRefusal, 'denied and invalid calls leave workflow state unchanged');
+    assert.equal(fs.readFileSync(otherWorkflowFile, 'utf8'), otherWorkflowBefore, 'denied and invalid calls leave the other session unchanged');
+    assert.deepEqual(permissionCalls.map(call => [call.action, call.resources, call.sessionID, call.agent]), [
+      ['harness_workflow', ['*'], sessionID, 'build'], ['harness_workflow', ['*'], sessionID, 'build'],
+      ['harness_workflow', ['*'], sessionID, 'build'],
+    ]);
+    denyWorkflowTool = false;
+    const teamID = 'workflow-tool-team';
+    await d.sessionHook('prompt')({ sessionID: teamID, messageID: 'team', prompt: { text: 'Refactor the whole architecture into separate packages with a team of agents, migrate every module, and add tests and docs for all of them.' } });
+    const teamDir = getSessionDir(d.workspace, teamID, { session_id: teamID, cwd: d.workspace, host_id: 'opencode' });
+    const strategy = readJson(path.join(teamDir, 'workflow-run.json')).workflowPlan.strategy;
+    assert.match(strategy, /^team/);
+    await tool.execute({ command: 'plan', requirement: ['req-1 :: behavior-change :: Split it :: it is split', 'req-verify :: verification :: Run the check :: check passes'], strategy, evidence: 'A large change.' }, { sessionID: teamID, agent: 'build' });
+    await assert.rejects(tool.execute({ command: 'start' }, { sessionID: teamID, agent: 'build' }), /stages must be an array/);
+    const stages = [{ stageId: 'stage-1', goal: 'split', task: 'split it', agent: 'worker', dependsOn: [], writeSet: ['src/'], checkCommand: 'node --test', passCondition: 'exit 0' }];
+    assert.match(JSON.stringify(await tool.execute({ command: 'start', stages }, { sessionID: teamID, agent: 'build' })), /running/);
+    await d.teardown();
+    assert.equal(d.workflowTool('harness_workflow'), undefined, 'tool registration is disposed with the plugin');
+  }, { sessionLookup: async () => ({ location: { directory: reportedDirectory } }), permission: async input => { permissionCalls.push(input); if (denyWorkflowTool) throw new Error('permission denied'); } });
+});
+
+test('the OpenCode capability flag leaves another host router byte-identical', async () => {
+  await withV2DocFixture(async d => {
+    const route = path.join(ROOT, 'skills/workflow/harness-everything/scripts/prompt-route.js');
+    const prompt = 'Implement a cross-file feature in the plugin, add an integration test, update permission docs, and verify end to end.';
+    const stateHome = path.join(d.stateHome, 'codex-control-state');
+    const env = {
+      ...process.env, HOME: path.join(d.stateHome, 'codex-control-home'), USERPROFILE: path.join(d.stateHome, 'codex-control-home'),
+      CODEX_HOME: path.join(d.stateHome, 'codex-home'), CLAUDE_CONFIG_DIR: path.join(d.stateHome, 'claude-config'),
+      XDG_CONFIG_HOME: path.join(d.stateHome, 'xdg-config'), HARNESS_HOME: path.join(d.stateHome, 'harness-home'),
+      HARNESS_STATE_HOME: stateHome, HARNESS_WORKSPACE_ROOT: d.workspace, HARNESS_SYSTEM_ONE_MODE: 'off',
+    };
+    const input = JSON.stringify({ host: 'codex', session_id: 'codex-route-control', cwd: d.workspace, prompt });
+    const run = enabled => {
+      const childEnv = { ...env };
+      if (enabled) childEnv.HARNESS_OPENCODE_WORKFLOW_TOOL = '1';
+      else delete childEnv.HARNESS_OPENCODE_WORKFLOW_TOOL;
+      return spawnSync(process.execPath, [route], { cwd: d.workspace, env: childEnv, encoding: 'utf8', input, timeout: 10000 });
+    };
+    const warmup = run(false);
+    assert.equal(warmup.status, 0, warmup.stderr);
+    assert.match(warmup.stdout, /workflow-control\.js/, 'control host still receives the external controller instructions');
+    const snapshot = path.join(d.stateHome, 'codex-control-snapshot');
+    fs.cpSync(stateHome, snapshot, { recursive: true });
+    const resetState = () => {
+      fs.rmSync(stateHome, { recursive: true, force: true });
+      fs.cpSync(snapshot, stateHome, { recursive: true });
+    };
+    resetState();
+    const withoutCapability = run(false);
+    resetState();
+    const withCapability = run(true);
+    assert.equal(withoutCapability.status, 0, withoutCapability.stderr);
+    assert.equal(withCapability.status, 0, withCapability.stderr);
+    assert.equal(withoutCapability.stdout, withCapability.stdout, 'non-OpenCode routing text is byte-identical');
+  });
+});
+
+test('failed tool registration keeps controller instructions and names the capability gap', async () => {
+  await withV2DocFixture(async d => {
+    assert.equal(d.workflowTool('harness_workflow'), undefined);
+    const sessionID = 'workflow-tool-unavailable';
+    await d.sessionHook('prompt')({ sessionID, messageID: 'workflow-tool-unavailable-message', prompt: { text: 'Implement a cross-file plugin feature, add an integration test, update docs, and verify.' } });
+    const context = { sessionID, system: [] };
+    await d.sessionHook('context')(context);
+    const text = context.system.map(item => item.text).join('\n');
+    assert.match(text, /workflow tool registration is unavailable/);
+    assert.match(text, /workflow-control\.js/);
+  }, { workflowToolUnavailable: true });
+});

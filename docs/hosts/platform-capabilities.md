@@ -292,6 +292,14 @@ The supported boundary is the **V2 API family**; exact tested versions are
 recorded separately rather than claiming a validated minimum patch version or
 coverage of every V2 release:
 
+The plugin exposes `harness_workflow` as a V2 workflow controller tool. Its
+permission entry is `{"action":"harness_workflow","resource":"*","effect":"allow"}`
+and must follow a matching broad deny; `external_directory` remains denied and
+the shell allow list stays intact. The permission decision is asserted for the
+host session and agent. Live on OpenCode 2.6.7, macOS only: the
+[allow and deny runs](../../benchmarks/results/live-host/opencode-2026-12-29-827-workflow-tool/README.md)
+of 2026-12-29.
+
 - **OpenCode 2.1.3 (macOS, 2026-10-23):** server-log load-only evidence showing
   the named-export failure and recovery after switching to the V2 default
   export (no hook-fire artifact).

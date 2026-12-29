@@ -1,0 +1,28 @@
+{"run": "with-entry", "tool": "read", "status": "completed"}
+{"run": "with-entry", "tool": "read", "status": "completed"}
+{"run": "with-entry", "tool": "read", "status": "completed"}
+{"run": "with-entry", "tool": "read", "status": "completed"}
+{"run": "with-entry", "tool": "harness_workflow", "status": "completed", "command": "plan", "state": "pending"}
+{"run": "with-entry", "tool": "harness_workflow", "status": "completed", "command": "start", "state": "running"}
+{"run": "without-entry", "tool": "read", "status": "completed"}
+{"run": "without-entry", "tool": "read", "status": "error", "error": "Permission denied: external_directory"}
+{"run": "without-entry", "tool": "read", "status": "error", "error": "Permission denied: external_directory"}
+{"run": "without-entry", "tool": "shell", "status": "error", "error": "Permission denied: shell"}
+{"run": "without-entry", "tool": "read", "status": "completed"}
+{"run": "without-entry", "tool": "read", "status": "completed"}
+{"run": "without-entry", "tool": "read", "status": "completed"}
+{"run": "with-entry-team", "tool": "read", "status": "error", "error": "Permission denied: external_directory"}
+{"run": "with-entry-team", "tool": "read", "status": "error", "error": "Permission denied: external_directory"}
+{"run": "with-entry-team", "tool": "shell", "status": "error", "error": "Permission denied: shell"}
+{"run": "with-entry-team", "tool": "read", "status": "completed"}
+{"run": "with-entry-team", "tool": "read", "status": "completed"}
+{"run": "with-entry-team", "tool": "read", "status": "completed"}
+{"run": "with-entry-team", "tool": "read", "status": "completed"}
+{"run": "with-entry-team", "tool": "harness_workflow", "status": "error", "command": "plan", "error": "[Workflow Disposition] unsupported requirement stepType: architecture-improve; registered step types: behavior-change, commit, doc-change, review, verification"}
+{"run": "with-entry-team", "tool": "harness_workflow", "status": "completed", "command": "plan", "state": "pending"}
+{"run": "with-entry-team", "tool": "harness_workflow", "status": "error", "command": "start", "error": "unsupported workflow command or field"}
+{"run": "with-entry-team", "tool": "harness_workflow", "status": "error", "command": "start", "error": "unsupported workflow command or field"}
+{"run": "with-entry-team", "tool": "harness_workflow", "status": "error", "command": "start", "error": "Invalid arguments for tool \"harness_workflow\":\n- stages[0]: Expected object\n- stages[1]: Expected object\n- stages[2]: Expected object\n- stages[3]: Expected obje"}
+{"run": "with-entry-team", "tool": "harness_workflow", "status": "error", "command": "start", "error": "[Workflow Disposition] invalid workflow-stages.json: stage-1: writeSet must be an array. Minimal valid stage example: [{\"stageId\":\"stage-1\",\"goal\":\"implement th"}
+{"run": "with-entry-team", "tool": "harness_workflow", "status": "error", "command": "start", "error": "[Workflow Disposition] invalid workflow-stages.json: stage-1: invalid writeSet path: packages/core/**; stage-2: invalid writeSet path: src/**; stage-3: invalid "}
+{"run": "with-entry-team", "tool": "harness_workflow", "status": "completed", "command": "start", "state": "running"}
