@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { handle, repoRel } = require('../lib/core');
 
 function initRepo(dir) {
@@ -106,6 +106,26 @@ test('pre-action senses environment once per repo/worktree, not cwd', t => {
     assert.equal(call(repo), null);
     assert.match(call(linked) || '', /OS /);
   } finally { if (old === undefined) delete process.env.HARNESS_HOME; else process.env.HARNESS_HOME = old; fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('a visit outside a repository is no move, and calls at the same time tell a move once', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-core-places-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const [one, two, plain] = ['one', 'two', 'plain'].map(name => path.join(home, name));
+  initRepo(one); initRepo(two); fs.mkdirSync(plain);
+  const env = { ...process.env, HARNESS_HOME: path.join(home, 'harness') };
+  const event = (hook, cwd) => ({ host: 'codex', hook, session: 'places', cwd, env, action: 'Bash', command: 'echo ok' });
+  const shown = (hook, cwd) => /OS /.test(handle(event(hook, cwd)).context || '');
+  assert.deepEqual([shown('session-start', plain), ...[one, plain, one, plain].map(cwd => shown('pre-action', cwd))], [true, true, false, false, false]);
+  const script = `process.stdout.write(require(${JSON.stringify(require.resolve('../lib/core'))}).handle({ ...${JSON.stringify({ ...event('pre-action', two), env: undefined })}, env: process.env }).context || '')`;
+  const outputs = await Promise.all(Array.from({ length: 4 }, () => new Promise(resolve => {
+    const child = spawn(process.execPath, ['-e', script], { env });
+    let out = ''; child.stdout.on('data', chunk => { out += chunk; }); child.on('close', code => resolve([code, out]));
+  })));
+  assert.deepEqual(outputs.map(([code]) => code), [0, 0, 0, 0]);
+  assert.equal(outputs.filter(([, out]) => /OS /.test(out)).length, 1);
+  // A new start, which includes compaction, has lost what was shown.
+  assert.deepEqual([shown('session-start', plain), shown('pre-action', one)], [true, true]);
 });
 
 test('F4b: repoRel treats in-repo ..foo/x.js as inside the repo (E-0019)', () => {

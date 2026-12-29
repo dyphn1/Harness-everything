@@ -45,7 +45,8 @@ function handle(event) {
   // The header follows the session to another repository or worktree. Work in a superproject goes back
   // and forth between its parts, so there each header is shown once.
   const family = `${fp.submodule_of?.root || fp.repo_root || ''}`;
-  const saveSensed = (hint = null, seen = []) => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify({ environmentKey, hint, family, seen: [...new Set([...seen, environmentKey])] })); };
+  const movesDir = path.join(harnessHome(env), 'sessions', `${session}.moves`);
+  const saveSensed = state => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify(state)); };
   const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
   // A lesson is shown once per phase until the session starts again (which includes compaction).
   // A subagent has its own context, so it is counted apart.
@@ -66,7 +67,8 @@ function handle(event) {
     if (!event.quiet) witness.record(cwd, { session, kind: 'session-start' });
     const entries = match(exps, { phase: hook, fp });
     deliver(hook, entries.map(e => e.id), 'additionalContext');
-    saveSensed();
+    saveSensed({ environmentKey, hint: null, family, seen: [environmentKey], moves: 0 });
+    fs.rmSync(movesDir, { recursive: true, force: true });
     const itemView = card ? board.view(boardDir, item, { cwd, env, host }) : null;
     if (card) try { board.recordShown(boardDir, item, { host, session, source: event.source, model: event.model, cwd, env }); } catch { /* the record never costs the card */ }
     const found = card ? null : affected(cwd, fp);
@@ -95,7 +97,12 @@ function handle(event) {
   if (hook === 'pre-action') {
     const sensed = readSensed();
     const seen = sensed?.family === family ? sensed.seen : [];
-    const changed = sensed?.environmentKey !== environmentKey && !seen.includes(environmentKey);
+    // A folder outside every repository has nothing to say, so a visit there is no move.
+    const visit = sensed && !fp.repo_root;
+    const moves = sensed?.moves || 0;
+    const moved = !visit && sensed?.environmentKey !== environmentKey;
+    // Calls that run at the same time all see the same move; the first one tells it.
+    const changed = moved && !seen.includes(environmentKey) && witness.claim(movesDir, String(moves), environmentKey);
     const entries = firstTime(hook, match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp }, { limit: Infinity }));
     const attemptedPath = event.path && repoRel(cwd, event.path);
     const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
@@ -108,7 +115,7 @@ function handle(event) {
     const found = changed && !card ? affected(cwd, fp) : null;
     const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === told(hint) ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
-    saveSensed(told(hint), seen);
+    saveSensed(visit ? { ...sensed, hint: told(hint) } : { environmentKey, hint: told(hint), family, seen: [...new Set([...seen, environmentKey])], moves: moves + (moved ? 1 : 0) });
     return { context, stopReason: null, lessons: entries.length };
   }
   if (hook === 'prompt') {
