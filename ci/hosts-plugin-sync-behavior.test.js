@@ -482,7 +482,7 @@ for (const sourceType of ['git', 'npm', 'remote', 'unknown']) {
   assert.strictEqual(fs.existsSync(path.join(partialBackup, 'plugin.json')), false);
   const partialStat = fs.statSync(partialBackup, { bigint: true });
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(ledger, 'utf8')), [
-    { path: path.resolve(partialBackup), dev: partialStat.dev.toString(), ino: partialStat.ino.toString() }
+    { path: path.resolve(partialBackup), deviceId: partialStat.dev.toString(), fileId: partialStat.ino.toString() }
   ]);
   assert.deepStrictEqual(listAgyBackups(target), [partialBackup]);
 
@@ -506,7 +506,7 @@ for (const sourceType of ['git', 'npm', 'remote', 'unknown']) {
   // Re-record the moved-back original partial backup and verify normal retry cleanup succeeds
   const originalStat = fs.statSync(partialBackup, { bigint: true });
   fs.writeFileSync(ledger, JSON.stringify([
-    { path: path.resolve(partialBackup), dev: originalStat.dev.toString(), ino: originalStat.ino.toString() }
+    { path: path.resolve(partialBackup), deviceId: originalStat.dev.toString(), fileId: originalStat.ino.toString() }
   ], null, 2) + '\n');
   assert.deepStrictEqual(listAgyBackups(target), [partialBackup]);
   removeAgyBackups(target, () => {});

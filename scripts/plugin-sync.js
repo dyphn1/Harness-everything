@@ -798,13 +798,13 @@ function agyCleanupLedgerPath(target) {
 function agyDirectoryIdentity(directory) {
   const stat = fs.lstatSync(directory, { bigint: true });
   if (!stat.isDirectory()) return null;
-  return { dev: stat.dev.toString(), ino: stat.ino.toString() };
+  return { deviceId: stat.dev.toString(), fileId: stat.ino.toString() };
 }
 
 function matchesAgyPendingEntry(entry, directory) {
   if (!entry) return false;
   const identity = agyDirectoryIdentity(directory);
-  return Boolean(identity && entry.dev === identity.dev && entry.ino === identity.ino);
+  return Boolean(identity && entry.deviceId === identity.deviceId && entry.fileId === identity.fileId);
 }
 
 function readAgyPendingCleanup(target) {
@@ -819,10 +819,10 @@ function readAgyPendingCleanup(target) {
     const pending = new Map();
     for (const entry of parsed) {
       if (!entry || typeof entry !== 'object') continue;
-      if (typeof entry.path !== 'string' || typeof entry.dev !== 'string' || typeof entry.ino !== 'string') continue;
-      if (!/^\d+$/.test(entry.dev) || !/^\d+$/.test(entry.ino)) continue;
+      if (typeof entry.path !== 'string' || typeof entry.deviceId !== 'string' || typeof entry.fileId !== 'string') continue;
+      if (!/^\d+$/.test(entry.deviceId) || !/^\d+$/.test(entry.fileId)) continue;
       const resolved = path.resolve(entry.path);
-      pending.set(resolved, { path: resolved, dev: entry.dev, ino: entry.ino });
+      pending.set(resolved, { path: resolved, deviceId: entry.deviceId, fileId: entry.fileId });
     }
     return pending;
   } catch {
@@ -886,7 +886,7 @@ function removeAgyBackups(target, warn = message => console.warn(message)) {
         if (stat === undefined) {
           pending.delete(entryPath);
           changed = true;
-        } else if (!stat.isDirectory() || stat.dev.toString() !== entry.dev || stat.ino.toString() !== entry.ino) {
+        } else if (!stat.isDirectory() || stat.dev.toString() !== entry.deviceId || stat.ino.toString() !== entry.fileId) {
           pending.delete(entryPath);
           changed = true;
           warn(`[warning] AGY backup path identity changed at ${entryPath}; preserving its contents and clearing the stale cleanup entry.`);
@@ -923,7 +923,7 @@ function removeAgyBackups(target, warn = message => console.warn(message)) {
     }
     let tracked = false;
     if (entry) {
-      if (entry.dev === currentIdentity.dev && entry.ino === currentIdentity.ino) {
+      if (entry.deviceId === currentIdentity.deviceId && entry.fileId === currentIdentity.fileId) {
         tracked = true;
       } else {
         pending.delete(resolved);
@@ -934,7 +934,7 @@ function removeAgyBackups(target, warn = message => console.warn(message)) {
     try {
       if (!tracked) {
         if (!isCompleteHostPackage(backup, path.basename(target))) continue;
-        pending.set(resolved, { path: resolved, dev: currentIdentity.dev, ino: currentIdentity.ino });
+        pending.set(resolved, { path: resolved, deviceId: currentIdentity.deviceId, fileId: currentIdentity.fileId });
         try {
           writeAgyPendingCleanup(target, pending);
         } catch (writeError) {

@@ -330,7 +330,7 @@ test('Antigravity retries partial backup deletion recorded in pending ledger and
   assert.equal(fs.existsSync(path.join(partialBackup, 'v2', 'lib', 'probes.js')), true);
   const partialStat = fs.statSync(partialBackup, { bigint: true });
   assert.deepEqual(JSON.parse(fs.readFileSync(ledger, 'utf8')), [
-    { path: path.resolve(partialBackup), dev: partialStat.dev.toString(), ino: partialStat.ino.toString() }
+    { path: path.resolve(partialBackup), deviceId: partialStat.dev.toString(), fileId: partialStat.ino.toString() }
   ]);
 
   const preview = run(['--host', 'agy', '--dry-run']);
