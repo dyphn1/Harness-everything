@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.36.1](https://github.com/dyphn1/Harness-everything/compare/v1.36.0...v1.36.1) (2026-12-29)
+
+### Bug Fixes
+
+* **cli:** fewer false remarks, and harness.cmd on windows ([ce68397](https://github.com/dyphn1/Harness-everything/commit/ce6839748581c8bda47b6b90e72c97971c5598d6)), closes [#840](https://github.com/dyphn1/Harness-everything/issues/840) [#841](https://github.com/dyphn1/Harness-everything/issues/841) [#842](https://github.com/dyphn1/Harness-everything/issues/842)
+* **cli:** let the help hints work without harness on the path too ([98f270f](https://github.com/dyphn1/Harness-everything/commit/98f270f8252f33c2ea86894501adc419d1778c8c)), closes [#840](https://github.com/dyphn1/Harness-everything/issues/840) [#841](https://github.com/dyphn1/Harness-everything/issues/841) [#842](https://github.com/dyphn1/Harness-everything/issues/842)
+* **cli:** print hints that work, and name what a card leaves out ([07612b8](https://github.com/dyphn1/Harness-everything/commit/07612b80b1b44def9d0abd611373c23f7fe69b94)), closes [#840](https://github.com/dyphn1/Harness-everything/issues/840) [#841](https://github.com/dyphn1/Harness-everything/issues/841) [#842](https://github.com/dyphn1/Harness-everything/issues/842)
+* **hooks:** hide the windows of the shared launcher too, and write the place of a session whole ([634cc93](https://github.com/dyphn1/Harness-everything/commit/634cc936d34cf2873f2f1a23323f38a838db740f)), closes [#836](https://github.com/dyphn1/Harness-everything/issues/836) [#838](https://github.com/dyphn1/Harness-everything/issues/838)
+* **hooks:** open no console window on windows ([13b7fa0](https://github.com/dyphn1/Harness-everything/commit/13b7fa0c040e440e9b1f88e0e1a1cdfdd4e27e07)), closes [#836](https://github.com/dyphn1/Harness-everything/issues/836) [#838](https://github.com/dyphn1/Harness-everything/issues/838)
+
 ## [1.36.0](https://github.com/dyphn1/Harness-everything/compare/v1.35.0...v1.36.0) (2026-12-29)
 
 ### Features
