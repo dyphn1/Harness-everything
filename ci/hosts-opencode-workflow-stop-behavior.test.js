@@ -388,6 +388,10 @@ test('harness_workflow is registered as a host tool and starts the host-bound wo
     await tool.execute({ command: 'plan', requirement: ['req-1 :: behavior-change :: Split it :: it is split', 'req-verify :: verification :: Run the check :: check passes'], strategy, evidence: 'A large change.' }, { sessionID: teamID, agent: 'build' });
     await assert.rejects(tool.execute({ command: 'start' }, { sessionID: teamID, agent: 'build' }), /stages must be an array/);
     const stages = [{ stageId: 'stage-1', goal: 'split', task: 'split it', agent: 'worker', dependsOn: [], writeSet: ['src/'], checkCommand: 'node --test', passCondition: 'exit 0' }];
+    const stagesFile = path.join(teamDir, 'workflow-stages.json');
+    assert.equal(fs.existsSync(stagesFile), false);
+    await assert.rejects(tool.execute({ command: 'start', stages: [{ ...stages[0], writeSet: ['src/**'] }] }, { sessionID: teamID, agent: 'build' }), /invalid writeSet/);
+    assert.equal(fs.existsSync(stagesFile), false, 'a refused start leaves no stage file');
     assert.match(JSON.stringify(await tool.execute({ command: 'start', stages }, { sessionID: teamID, agent: 'build' })), /running/);
     await d.teardown();
     assert.equal(d.workflowTool('harness_workflow'), undefined, 'tool registration is disposed with the plugin');

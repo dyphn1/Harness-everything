@@ -27,7 +27,7 @@
 
 import { homedir } from "node:os"
 import { join, dirname, resolve, basename, relative, isAbsolute, sep } from "node:path"
-import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, rmSync, realpathSync, readdirSync, statSync } from "node:fs"
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, rmSync, realpathSync, readdirSync, renameSync, statSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
 import { createRequire } from "node:module"
@@ -1336,9 +1336,7 @@ export default {
         } else if (!isAbsolute(directory)) {
           finish({ reason: "session-directory-invalid" })
         } else {
-          let workspace = resolve(directory)
-          try { workspace = realpathSync.native(workspace) } catch {}
-          finish({ workspace })
+          finish({ workspace: resolve(directory) })
         }
       }, () => finish({ reason: "session-lookup-failed" }))
     })
@@ -1436,14 +1434,13 @@ export default {
           await ctx.permission.assert({ action: "harness_workflow", resources: ["*"], sessionID, agent: toolContext.agent })
           const runtime = requireFromPlugin(join(HARNESS_ROOT, "hooks", "scripts", "lib", "workflow-runtime.js"))
           const workflowContext = runtime.loadWorkflow({ session_id: sessionID, cwd: binding.workspace, host_id: "opencode" })
-          if (workflowContext.workflow?.sessionId !== sessionID || workflowContext.root !== binding.workspace) throw new Error("workflow state does not match the OpenCode session")
+          if (workflowContext.workflow?.sessionId !== sessionID || realpathSync.native(workflowContext.root) !== realpathSync.native(binding.workspace)) throw new Error("workflow state does not match the OpenCode session")
           const flagNames = { reasonCode: "--reason-code", scope: "--scope", evidence: "--evidence", stageId: "--stage-id", obligationId: "--obligation-id", disposition: "--disposition", stepId: "--step-id", bindingId: "--binding-id", strategy: "--strategy" }
           const argv = [join(HARNESS_ROOT, "hooks", "scripts", "workflow-control.js"), command, "--session-id", sessionID]
           for (const key of allowed[command].slice(1)) {
             const value = input[key]
             if (value === undefined) continue
-            // The stage file lies outside the workspace, where a headless worker may not write.
-            if (key === "stages") { writeFileSync(join(workflowContext.sessionDir, "workflow-stages.json"), JSON.stringify(value, null, 2) + "\n"); continue }
+            if (key === "stages") continue
             if (key === "requirement") {
               if (!Array.isArray(value) || !value.length || value.some(item => typeof item !== "string")) throw new Error("requirement must be a non-empty array of strings")
               for (const item of value) argv.push("--requirement", item)
@@ -1452,6 +1449,12 @@ export default {
               argv.push(flagNames[key], value)
             }
           }
+          // The stage file lies outside the workspace, where a headless worker may not write. A refused start changes nothing.
+          const stagesFile = join(workflowContext.sessionDir, "workflow-stages.json")
+          const publish = content => { writeFileSync(`${stagesFile}.${sessionID}.tmp`, content, { flag: "wx" }); renameSync(`${stagesFile}.${sessionID}.tmp`, stagesFile) }
+          const before = input.stages && existsSync(stagesFile) ? readFileSync(stagesFile, "utf8") : null
+          if (input.stages) publish(JSON.stringify(input.stages, null, 2) + "\n")
+          const undo = () => { if (input.stages) before === null ? rmSync(stagesFile, { force: true }) : publish(before) }
           const result = await new Promise((resolveResult, reject) => {
             const child = spawn(harnessRuntime(), argv, { cwd: binding.workspace, env: { ...process.env, HARNESS_WORKSPACE_ROOT: binding.workspace }, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] })
             let stdout = "", stderr = ""
@@ -1460,7 +1463,7 @@ export default {
             child.stderr.on("data", chunk => { stderr += chunk })
             child.once("error", reject)
             child.once("close", code => code === 0 ? resolveResult(stdout.trim()) : reject(new Error(stderr.trim() || `workflow controller exited ${code}`)))
-          })
+          }).catch(error => { undo(); throw error })
           try {
             const response = JSON.parse(result)
             delete response.activeStepCommands

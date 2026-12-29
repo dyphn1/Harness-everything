@@ -260,7 +260,9 @@ function tokenInEntry(token, entry) {
 }
 
 function detectCounterExample(entries, errorText, command) {
-  if (typeof command !== 'string' || !command) return [];
+  // In a chain nobody knows which part printed the error, so only a single command, after cd, can contradict.
+  const alone = typeof command === 'string' && splitShellSegments(command.trim().replace(/^cd\s[^;&|\n]*&&\s*/, '').replace(/\s\d?>&\d/g, '')).length === 1;
+  if (!alone) return [];
   const lines = String(errorText || '').split(/\r?\n/).filter(line => INVALID_INVOCATION_RE.test(line));
   if (!lines.length) return [];
   const hits = [];

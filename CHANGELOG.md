@@ -1094,8 +1094,9 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 * **opencode:** an interrupted first installation is finished by the next `harness update`
 * **opencode:** a worker without access outside its folder can record its workflow plan with the tool `harness_workflow`; `opencode-plugin/README.md` has the permission entry
 * **board:** the commands that an agent is told to run work without `harness` on the PATH
-* **experience:** text that only quotes an error no longer switches a lesson off; `harness doctor` lists the lessons that are off
+* **experience:** text that only quotes an error no longer switches a lesson off, only a single command that the lesson is about does; `harness doctor` lists the lessons that are off
 * **telemetry:** work of a Codex started from Claude Code counts as Codex
+* **install:** `--opencode` no longer reports a failure because of stored lessons that OpenCode does not read
 * **docs check:** no longer hangs on macOS with a large file
 
 * **predictor:** launch the detached server through Python `Popen` on Windows so it does not hold the hook's pipes open

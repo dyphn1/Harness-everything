@@ -120,8 +120,9 @@ function handle(event) {
     const found = changed && !card ? affected(cwd, fp) : null;
     const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === told(hint) ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
-    if (moved) saveSensed({ ...place(seen), hint: told(hint) });
-    else if ((sensed?.hint ?? null) !== (told(hint) ?? null)) saveSensed({ ...readSensed(), hint: told(hint) });
+    // A start in between has set a new place, which stays.
+    if (moved && readSensed()?.stay === sensed?.stay) saveSensed({ ...place(seen), hint: told(hint) });
+    else if (!moved && sensed && (sensed.hint ?? null) !== (told(hint) ?? null)) saveSensed({ ...readSensed(), hint: told(hint) });
     return { context, stopReason: null, lessons: entries.length };
   }
   if (hook === 'prompt') {

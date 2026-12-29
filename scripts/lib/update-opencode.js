@@ -132,7 +132,8 @@ function recoveryPlan(stage, expected, live = inspectLive(expected)) {
   // A first installation that was stopped: its marker, staged or published, records what it was writing.
   if (live.state.action === 'incomplete' && count === 0) {
     const known = [expected, ...[path.join(stage, path.basename(marker)), marker].filter(exists).map(readMarker)];
-    const ours = file => file === marker ? Boolean(readMarker(marker).bundle) : known.some(one => matches(file, one));
+    const plain = record => Object.keys(record).sort().join() === 'bundle,entry,version' && Object.values(record).every(value => typeof value === 'string');
+    const ours = file => file === marker ? plain(readMarker(marker)) : known.some(one => matches(file, one));
     if (live.state.present.every(ours)) return { stage, action: 'undo', present: live.state.present };
   }
   const files = [...live.state.present, ...fs.readdirSync(stage).map(name => path.join(stage, name))];

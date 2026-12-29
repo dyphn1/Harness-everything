@@ -471,3 +471,18 @@ test('foreign or project plugin blocks installation without changing user files'
   assert.equal(fs.existsSync(entry), false);
   assert.deepEqual(fs.readdirSync(dir), ['plugins']);
 });
+
+test('a marker that somebody changed is never removed by the recovery', t => {
+  const { dir, entry, run } = fixture(t);
+  assert.equal(ok(run('install', ['--yes'])).status, 'current');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const stage = path.join(path.dirname(dir), '.harness-opencode-update');
+  fs.mkdirSync(stage);
+  fs.renameSync(entry, path.join(stage, path.basename(entry)));
+  const mine = JSON.stringify({ ...JSON.parse(fs.readFileSync(marker, 'utf8')), note: 'mine' });
+  fs.writeFileSync(marker, mine);
+  const blocked = run('update', ['--yes']);
+  assert.notEqual(blocked.status, 0);
+  assert.ok((blocked.stdout + blocked.stderr).includes(path.basename(marker)));
+  assert.equal(fs.readFileSync(marker, 'utf8'), mine);
+});

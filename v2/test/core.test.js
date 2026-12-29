@@ -242,3 +242,19 @@ test('LN-1b C/R1: a probe-guarded compound command still captures its real failu
   gf('[ -f package.json ] && node scripts/build.js');
   assert.match(gf('[ -f package.json ] && node scripts/build.js').context || '', /exit-nonzero/);
 });
+
+test('a start in the middle of another call wins: the late call does not bring its place back', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-core-restart-'));
+  const old = process.env.HARNESS_HOME;
+  process.env.HARNESS_HOME = path.join(home, 'harness');
+  t.after(() => { if (old === undefined) delete process.env.HARNESS_HOME; else process.env.HARNESS_HOME = old; fs.rmSync(home, { recursive: true, force: true }); });
+  const [a, b, c] = ['a', 'b', 'c'].map(name => path.join(home, name));
+  for (const dir of [a, b, c]) initRepo(dir);
+  const shown = (hook, cwd) => /OS /.test(handle({ host: 'codex', hook, session: 'restart', cwd, env: { ...process.env }, action: 'Bash', command: 'echo ok' }).context || '');
+  shown('session-start', a);
+  const witness = require('../lib/witness');
+  const claim = witness.claim;
+  witness.claim = (...args) => { const won = claim(...args); witness.claim = claim; shown('session-start', c); return won; };
+  try { shown('pre-action', b); } finally { witness.claim = claim; }
+  assert.deepEqual([shown('pre-action', b), shown('pre-action', c)], [true, true]);
+});

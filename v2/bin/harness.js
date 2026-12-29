@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { sense, summary } = require('../lib/sense');
 const { load, validate, match, render } = require('../lib/experience');
 const experience = require('../lib/experience');
-const { harnessHome, repoRoot } = require('../lib/paths');
+const { harnessHome, repoRoot, cliCommand } = require('../lib/paths');
 const { record, observe, isTestCommand, recordItemAccept, treeHash } = require('../lib/witness');
 const board = require('../lib/board');
 const failure = require('../lib/failure');
@@ -320,8 +320,8 @@ function cmdBoard() {
     try {
       board.addCard(boardDir, card);
       process.stdout.write(`added ${id}
-Work on it here: harness board view ${id}   (an agent that starts with HARNESS_ITEM=${id} gets it at once)
-Hand it out: harness board view ${id} > task.md, then harness dispatch --help\n`);
+Work on it here: ${cliCommand(['board', 'view', id])}   (an agent that starts with HARNESS_ITEM=${id} gets it at once)
+Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispatch --help\n`);
       for (const { id: other, paths } of board.overlaps(boardDir, card)) process.stderr.write(`Harness: ${id} and ${other} may change the same files (${paths.join(', ')}). Split the paths, or let one wait for the other with depends_on.\n`);
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);
@@ -356,7 +356,7 @@ Hand it out: harness board view ${id} > task.md, then harness dispatch --help\n`
       process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
-    const out = board.view(boardDir, id, { cwd, host: 'cli' });
+    const out = board.view(boardDir, id, { cwd });
     if (out === null) {
       process.stderr.write(`Harness: unknown item ${id}\n`);
       process.exit(1);
@@ -438,7 +438,7 @@ function cmdVerify() {
       process.exit(1);
     }
     if (card.check !== undefined) {
-      process.stderr.write(`Harness: item ${itemId} has no accept command; use harness board confirm ${itemId}\n`);
+      process.stderr.write(`Harness: item ${itemId} has no accept command; use ${cliCommand(['board', 'confirm', itemId])}\n`);
       process.exit(1);
     }
     const started = Date.now();
@@ -494,12 +494,14 @@ function cmdDoctor() {
   const home = env.HOME || env.USERPROFILE || undefined;
   const results = [...probes({ home }), ...nameProbes({ home, env }), codexRuntimeProbe({ home, env }), deliveryProbe({ home, env })];
   for (const r of results) process.stdout.write(`${r.ok ? 'ok  ' : 'WARN'} ${r.id}${r.ok ? '' : `: ${r.message}`}\n`);
-  const overlay = experience.readStaleOverlay(cwd, env);
+  // A look must not create the state folder.
+  const stored = fs.existsSync(harnessHome(env));
+  const overlay = stored ? experience.readStaleOverlay(cwd, env) : {};
   const switchedOff = new Map(Object.entries(overlay).map(([id, state]) => [id, { reason: state.reason || 'stale', evidence: state.evidence || '' }]));
-  for (const entry of experience.load({ cwd, env, includeStale: true }).filter(entry => entry.status === 'stale')) {
+  for (const entry of (stored ? experience.load({ cwd, env, includeStale: true }) : []).filter(entry => entry.status === 'stale')) {
     if (!switchedOff.has(entry.id)) switchedOff.set(entry.id, { reason: entry.stale_reason || 'stale', evidence: '' });
   }
-  for (const [id, state] of switchedOff) process.stdout.write(`WARN experience ${id} switched off: ${state.reason}${state.evidence ? ` (${state.evidence})` : ''}\n`);
+  for (const [id, state] of switchedOff) process.stdout.write(`off  experience ${id}: ${state.reason}${state.evidence ? ` (${state.evidence})` : ''}\n`);
   const warnings = results.filter(r => !r.ok).length;
   // Each check looks for one known problem, so a machine without Harness passes them all.
   process.stdout.write(`\n${warnings ? `${warnings} of ${results.length} checks found a problem.` : `None of the ${results.length} known problems found.`} This does not show whether Harness is installed: run \`harness verify-install\` in the project, or with --global.\n`);

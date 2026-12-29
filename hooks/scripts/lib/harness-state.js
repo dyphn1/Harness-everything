@@ -22,6 +22,7 @@
 // VERIFICATION.md recipes) fall into a fixed `sessions/default/` bucket
 // rather than a random one, so manual testing stays predictable.
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { getWorkspaceRoot, getWorkspaceStateDir, resolveWorkspaceIdentity, getSessionId } = require('../../../scripts/lib/workspace');
 
@@ -37,6 +38,12 @@ function sessionDirectoryName(sessionId) {
   return value || DEFAULT_SESSION;
 }
 
+function isInside(folder, file) {
+  const real = value => { try { return fs.realpathSync.native(value); } catch { return path.resolve(value); } };
+  const relative = path.relative(real(folder), real(file));
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
 function detectHost(payload = {}, hints = {}, env = process.env) {
   const direct = String((payload && (payload.host || payload.runtime)) || '').toLowerCase();
   if (['claude', 'codex', 'opencode'].includes(direct)) return direct;
@@ -44,6 +51,8 @@ function detectHost(payload = {}, hints = {}, env = process.env) {
   // never inherited by child agents started inside that host.
   if (env.PLUGIN_ROOT) return 'codex';
   if (env.CLAUDE_PLUGIN_ROOT) return 'claude';
+  // User hooks of Codex get no such variable, but their copy lives in the folder of Codex.
+  if (isInside(env.CODEX_HOME || path.join(os.homedir(), '.codex'), __dirname)) return 'codex';
   if ((hints && hints.codex) || (payload && (payload.turn_id || payload.last_agent_message))) return 'codex';
   // Inherited host shell/session variables (fallback outside plugin hook roots).
   if (env.CLAUDE === '1' || env.CLAUDE || env.CLAUDECODE === '1' || env.CLAUDECODE ||

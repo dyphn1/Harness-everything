@@ -296,7 +296,11 @@ async function main(args) {
     const doctor = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'doctor'], { encoding: 'utf8' });
     result.doctor = doctor.stdout || doctor.stderr;
     if (!json) process.stdout.write(result.doctor);
-    if (doctor.status !== 0) throw new Error('Review the findings from harness doctor.');
+    // Stored lessons that no hook reads are no fault of a host that never reads them (#833).
+    const reads = plans.some(item => ['claude', 'codex'].includes(item.host));
+    const warnings = result.doctor.match(/^WARN .*/gm) || [];
+    const harmless = !reads && warnings.length && warnings.every(line => line.startsWith('WARN experiences-not-delivered'));
+    if (doctor.status !== 0 && !harmless) throw new Error('Review the findings from harness doctor.');
     result.status = result.next ? 'trust-required' : 'current';
     result.message = result.next || 'Harness is current. Start a new session to load changes.';
     for (const item of plans) if (item.backup) result.message += ' Previous plugin retained at ' + item.backup;

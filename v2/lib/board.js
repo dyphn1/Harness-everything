@@ -318,9 +318,7 @@ function view(boardDir, id, { cwd = process.cwd(), env = process.env, host } = {
   const slots = (card.slots || []).map((s) => ({ ...s }));
   const notes = [...(card.words || []).map((words) => `Owner: "${words}"`), ...(card.notes || [])];
   const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd, hash).status}] ${c.owner}: ${c.title}`);
-  const confirmCommand = host === 'cli'
-    ? `harness board confirm ${id} --what "<what>" --evidence "<where>" --by "<who>"`
-    : cliCommand(['board', 'confirm', id, '--what', '"<what>"', '--evidence', '"<where>"', '--by', '"<who>"']);
+  const confirmCommand = cliCommand(['board', 'confirm', id, '--what', '"<what>"', '--evidence', '"<where>"', '--by', '"<who>"']);
   const closing = card.check !== undefined
     ? `Done when the check above is confirmed. Then run: ${confirmCommand}`
     : `Done when: \`${card.accept}\` exits 0 on the final tree. ${host === 'codex'

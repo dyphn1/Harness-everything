@@ -99,7 +99,10 @@ test('Claude hook only switches an addressed entry off for its own same-line inv
     assert.equal(failed('cat saved-output.txt', output).status, 0);
     assert.deepEqual(require('../lib/experience').readStaleOverlay(repo, env), {});
   }
-  assert.equal(failed('gh pr checks 5', "error: unknown option '--json'").status, 0);
+  // In a chain the log may have printed it.
+  failed('gh pr checks 5 && cat log', "error: unknown option '--json'");
+  assert.deepEqual(require('../lib/experience').readStaleOverlay(repo, env), {});
+  assert.equal(failed('cd . && gh pr checks 5 2>&1', "error: unknown option '--json'").status, 0);
   assert.equal(require('../lib/experience').readStaleOverlay(repo, env)['gh-json']?.reason, 'counter-example');
 
   const codexEntry = { ...entry, id: 'codex-json', text: 'Use `codex cli --old-flag`.', witness: '`codex cli --old-flag` works.', address: { ...entry.address, command: 'codex cli' } };
@@ -123,6 +126,6 @@ test('doctor names runtime-switched-off entries and their reason', (t) => {
   git(repo, 'init', '-q');
   require('../lib/experience').markRuntimeStale(repo, 'sample-entry', 'counter-example', "unknown option '--old-flag'", env);
   const doctor = spawnSync(process.execPath, [path.join(ROOT, 'v2/bin/harness.js'), 'doctor'], { cwd: repo, encoding: 'utf8', env });
-  assert.match(doctor.stdout, /experience sample-entry switched off: counter-example/);
+  assert.match(doctor.stdout, /off  experience sample-entry: counter-example/);
   assert.match(doctor.stdout, /unknown option '--old-flag'/);
 });

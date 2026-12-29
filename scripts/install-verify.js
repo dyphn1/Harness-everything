@@ -31,7 +31,9 @@ const pluginHosts = ['claude', 'codex', 'agy', 'opencode'];
 
 function verifyPlugin(host) {
   const plan = { host, changes: [] };
+  const cwd = process.cwd();
   try {
+    process.chdir(userHome); // this is about the user plugin, whatever the project has of its own
     const opencode = host === 'opencode' && require('./lib/update-opencode');
     if (opencode && !opencode.installed()) return null;
     if (opencode) opencode.update(['--dry-run', '--json'], plan);
@@ -39,6 +41,8 @@ function verifyPlugin(host) {
   } catch (error) {
     if (/CLI was not found\./.test(error.message)) return null;
     return { host, error: error.message || 'plugin could not be checked' };
+  } finally {
+    process.chdir(cwd);
   }
   if (plan.action === 'install') return null;
   if (plan.action === 'keep' && !plan.recovery) return { host, version: plan.version, current: true };
@@ -163,6 +167,7 @@ function parseArgs() {
   };
   return {
     root: value('--root') ? path.resolve(value('--root')) : getWorkspaceRoot(),
+    fixedRoot: args.includes('--root'),
     manifestPath: value('--manifest') ? path.resolve(value('--manifest')) : undefined,
     global: args.includes('--global'),
   };
@@ -186,7 +191,7 @@ function main() {
         skillRoot: path.join(options.root, skillsPath),
       }));
   const linked = new Set(targets.flatMap(target => manifest.readManifest(target.manifestPath).skills.map(entry => entry.canonicalPath).filter(Boolean).map(dir => path.resolve(dir))));
-  const plugins = options.manifestPath ? [] : pluginHosts.map(verifyPlugin).filter(Boolean);
+  const plugins = options.manifestPath || options.fixedRoot ? [] : pluginHosts.map(verifyPlugin).filter(Boolean);
   let checked = 0;
   let failures = 0;
   for (const target of targets) {
@@ -202,8 +207,10 @@ function main() {
   for (const plugin of plugins) {
     if (plugin.current) console.log(`Checking ${plugin.host} user plugin (${plugin.version})... PASS`);
     else {
-      console.error(`  FAIL ${plugin.host} user plugin: ${plugin.error}. Run harness update --host ${plugin.host}.`);
-      failures++;
+      // Beside a checked project installation the plugin of the user is a remark, not a failure of the project.
+      const remark = checked && !options.global;
+      console.error(`  ${remark ? 'NOTE' : 'FAIL'} ${plugin.host} user plugin: ${plugin.error}. Run harness update --host ${plugin.host}`);
+      if (!remark) failures++;
     }
   }
   // An install with --no-skills has no manifest: its hooks and rules are what can be seen.
@@ -218,7 +225,7 @@ function main() {
     }
   }
   if (configured.length && !failures) {
-    console.log(`Hooks or rules: ${configured.join(', ')}. No skills are installed.`);
+    console.log(`Hooks or rules: ${configured.join(', ')}.${plugins.length ? '' : ' No skills are installed.'}`);
     console.log('INSTALL VERIFICATION PASSED.');
     return;
   }

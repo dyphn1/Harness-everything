@@ -209,3 +209,19 @@ test('registered hooks name the right host across standalone, nested, and unset 
     });
   }
 });
+
+test('the user hooks of Codex, which get no PLUGIN_ROOT, are known by their place (#751)', t => {
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-user-hooks-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const codex = path.join(base, '.codex');
+  const host = (folder, env) => {
+    for (const dir of ['hooks/scripts', 'scripts/lib']) fs.cpSync(path.join(ROOT, dir), path.join(folder, dir), { recursive: true });
+    const probe = spawnSync(process.execPath, ['-e', "console.log(require(process.argv[1]).detectHost({ session_id: 's' }))", path.join(folder, 'hooks/scripts/lib/harness-state.js')],
+      { cwd: base, encoding: 'utf8', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot || '', HOME: base, USERPROFILE: base, CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CODEX_THREAD_ID: 't', ...env } });
+    assert.equal(probe.status, 0, probe.stderr);
+    return probe.stdout.trim();
+  };
+  assert.equal(host(path.join(codex, 'harness-everything', 'runtime'), { CODEX_HOME: codex }), 'codex');
+  assert.equal(host(path.join(codex, 'harness-everything', 'runtime'), {}), 'codex', 'the usual folder');
+  assert.equal(host(path.join(base, 'project-hooks'), { CODEX_HOME: codex }), 'claude', 'project hooks of Claude Code inside Codex');
+});
