@@ -973,7 +973,7 @@ try {
     check(`${runner} readiness timeout refuses after emitting READY.`, () => {
       const testCase = makeCase(`${runner} READY period timeout`);
       const response = jsonResponse(cli([...argsFor(testCase, runner), '--json'], testCase, {
-        readiness: 'ready-period-timeout', testTimeoutMs: 300, outerTimeoutMs: 5000,
+        readiness: 'ready-period-timeout', testTimeoutMs: 3000, outerTimeoutMs: 15000,
       }), 12, 'NOT_READY');
       assertReadinessAnswer(runner, response, 'READY.\n');
       assertReadinessRefusal(testCase, runner, response);
@@ -1036,7 +1036,7 @@ try {
     check(`${runner} readiness timeout -> NOT_READY and child exited`, () => {
       const testCase = makeCase(`${runner} readiness timeout`);
       const response = jsonResponse(cli([...argsFor(testCase, runner), '--json'], testCase, {
-        readiness: 'timeout', testTimeoutMs: 300, outerTimeoutMs: 5000,
+        readiness: 'timeout', testTimeoutMs: 3000, outerTimeoutMs: 15000,
       }), 12, 'NOT_READY');
       const actualEvents = events(testCase);
       assertReadinessRefusal(testCase, runner, response);

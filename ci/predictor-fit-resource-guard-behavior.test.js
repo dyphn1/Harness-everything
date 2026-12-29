@@ -53,7 +53,9 @@ const holdout = value('--holdout');
 const marker = process.env.S571B_SENTINEL;
 const mode = process.env.S571B_MODE;
 if (!marker || !runDir || task !== 'tier' || !dataDir || !holdout) process.exit(21);
-fs.writeFileSync(marker, 'guard reached\\n');
+// Renamed into place: the guard may kill this process as soon as the marker exists.
+fs.writeFileSync(marker + '.tmp', 'guard reached\\n');
+fs.renameSync(marker + '.tmp', marker);
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const hash = file => require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const report = json(path.join(runDir, 'train-report.json'));
