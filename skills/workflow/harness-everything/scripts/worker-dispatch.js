@@ -11,11 +11,12 @@ const DISPATCH_LEDGER = path.join(__dirname, 'dispatch-experience-load.js');
 const dispatchLedger = require(DISPATCH_LEDGER);
 const { validateReport } = require('./report-write');
 const USAGE = [
-  'Usage: dispatch --runner <codex|opencode|agy> --model <id> --card <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]',
+  'Usage: dispatch --runner <codex|opencode|agy> --model <id> --card <path> --worktree <path> --scratch <absolute-path> --report <path> [--effort <low|medium|high|xhigh>] [--codex-sandbox <workspace-write|read-only|host-unelevated>] [--skip-git-repo-check] [--agy-mode <auto|accept-edits|plan>] [--standalone] [--assignment <path>] [--admission-policy <path>] [--dry-run] [--json] [--help]',
   '       dispatch explain <codex|opencode|agy> [--json]',
   '       dispatch lint --runner <codex|opencode|agy> --card <path> [--json]',
 ].join('\n');
-const VALUE_OPTIONS = new Set(['--runner', '--model', '--card', '--worktree', '--scratch', '--report', '--effort', '--assignment', '--admission-policy']);
+const VALUE_OPTIONS = new Set(['--runner', '--model', '--card', '--worktree', '--scratch', '--report', '--effort', '--codex-sandbox', '--agy-mode', '--assignment', '--admission-policy']);
+const BOOL_OPTIONS = new Set(['--json', '--dry-run', '--help', '--standalone', '--skip-git-repo-check']);
 const POOL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 function loadRunnerProfiles() {
@@ -30,9 +31,6 @@ const RUNNER_PROFILES_DATA = loadRunnerProfiles();
 const RUNNER_PROFILES = RUNNER_PROFILES_DATA.runners;
 const SUPPORTED_RUNNERS = new Set(Object.keys(RUNNER_PROFILES));
 const CODEX_EFFORTS = new Set(RUNNER_PROFILES.codex.argv.effortValues);
-const AGY_SETTINGS = typeof RUNNER_PROFILES.agy.argv.settings === 'string'
-  ? RUNNER_PROFILES.agy.argv.settings
-  : JSON.stringify(RUNNER_PROFILES.agy.argv.settings);
 const READINESS_TIMEOUT_MS = 120000;
 const EXECUTION_TIMEOUT_MS = 2700000;
 // I544: one diagnostic-pair recognizer shared by readiness and execution. The captured `error:` line
@@ -68,6 +66,16 @@ function isFocusedNodeTest(id) {
 // The single runner-profile decision read from scripts/runner-profiles.json.
 function runnerProfile(runner) {
   return { sandboxed: Boolean(RUNNER_PROFILES[runner]?.sandboxed) };
+}
+
+function effectiveRunnerProfile(input) {
+  const runner = input?.runner;
+  const base = runner ? RUNNER_PROFILES[runner] : null;
+  if (!base) return { sandboxed: false };
+  if (runner === 'codex' && input?.codexSandbox === 'host-unelevated') {
+    return { sandboxed: false, sandboxPolicy: 'host-configured' };
+  }
+  return { sandboxed: Boolean(base.sandboxed) };
 }
 
 function gateRequirement(id) {
@@ -140,7 +148,7 @@ function parseArgs(argv) {
   const options = {};
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (flag === '--json' || flag === '--dry-run' || flag === '--help') {
+    if (BOOL_OPTIONS.has(flag)) {
       if (options[flag]) fail(10, 'INVALID_INPUT', 'input', `duplicate option: ${flag}`);
       options[flag] = true;
     } else if (VALUE_OPTIONS.has(flag)) {
@@ -395,6 +403,22 @@ function validateInput(options) {
   const allowedEfforts = Array.isArray(profile.argv?.effortValues) ? new Set(profile.argv.effortValues) : null;
   if (effort !== undefined && !allowedEfforts) fail(10, 'INVALID_INPUT', 'input', '--effort is only supported for codex');
   if (effort !== undefined && !allowedEfforts.has(effort)) fail(10, 'INVALID_INPUT', 'input', '--effort must be low, medium, high, or xhigh');
+  const codexSandbox = options['--codex-sandbox'];
+  const sandboxModes = isPlainObject(profile.argv?.sandboxModes) ? profile.argv.sandboxModes : null;
+  if (codexSandbox !== undefined && !sandboxModes) fail(10, 'INVALID_INPUT', 'input', '--codex-sandbox is only supported for codex');
+  if (codexSandbox !== undefined && !Object.hasOwn(sandboxModes, codexSandbox)) {
+    fail(10, 'INVALID_INPUT', 'input', `--codex-sandbox must be one of: ${Object.keys(sandboxModes).join(', ')}`);
+  }
+  const skipGitRepoCheck = Boolean(options['--skip-git-repo-check']);
+  if (skipGitRepoCheck && runner !== 'codex') fail(10, 'INVALID_INPUT', 'input', '--skip-git-repo-check is only supported for codex');
+  const agyMode = options['--agy-mode'];
+  const allowedAgyModes = Array.isArray(profile.argv?.allowedModes) ? new Set(profile.argv.allowedModes) : null;
+  if (agyMode !== undefined && !allowedAgyModes) fail(10, 'INVALID_INPUT', 'input', '--agy-mode is only supported for agy');
+  if (agyMode !== undefined && !allowedAgyModes.has(agyMode)) {
+    fail(10, 'INVALID_INPUT', 'input', `--agy-mode must be one of: ${[...allowedAgyModes].join(', ')}`);
+  }
+  const standalone = Boolean(options['--standalone']);
+  if (standalone && runner !== 'opencode') fail(10, 'INVALID_INPUT', 'input', '--standalone is only supported for opencode');
   for (const flag of ['--card', '--worktree', '--scratch', '--report']) {
     if (!options[flag]) fail(10, 'INVALID_INPUT', 'input', `missing required option: ${flag}`);
   }
@@ -422,7 +446,23 @@ function validateInput(options) {
   }
   const gates = managed ? loadGateAssignment(options['--assignment'], worktree, runner) : undefined;
   const admission = managed ? loadAdmissionPolicy(options['--admission-policy'], worktree, scratch, runner, trimmedModel) : undefined;
-  return { runner, model: trimmedModel, effort, packet, packetRelative, worktree, scratch, report, reportRelative, gates, admission };
+  return {
+    runner,
+    model: trimmedModel,
+    effort,
+    codexSandbox,
+    skipGitRepoCheck,
+    agyMode,
+    standalone,
+    packet,
+    packetRelative,
+    worktree,
+    scratch,
+    report,
+    reportRelative,
+    gates,
+    admission,
+  };
 }
 
 function response(options, outcome, evidence = evidencePaths, input) {
@@ -438,6 +478,15 @@ function response(options, outcome, evidence = evidencePaths, input) {
   if (SUPPORTED_RUNNERS.has(runner)) result.runner = runner;
   if (model) result.model = model;
   if (input?.effort) result.effort = input.effort;
+  if (input?.codexSandbox) result.codexSandbox = input.codexSandbox;
+  if (input?.skipGitRepoCheck) result.skipGitRepoCheck = true;
+  if (input?.agyMode) result.agyMode = input.agyMode;
+  if (input?.standalone) result.standalone = true;
+  const effectiveProfile = input ? effectiveRunnerProfile(input) : null;
+  if (effectiveProfile?.sandboxPolicy) {
+    result.sandboxPolicy = effectiveProfile.sandboxPolicy;
+    result.sandboxed = effectiveProfile.sandboxed;
+  }
   if (SUPPORTED_RUNNERS.has(runner) && RUNNER_PROFILES[runner].sandboxStatus) {
     result.sandbox = RUNNER_PROFILES[runner].sandboxStatus;
   }
@@ -598,17 +647,29 @@ function runChild(command, args, worktree, scratch, logPath, timeout, appendLog 
   });
 }
 
+function agySettingsForMode(spec, mode) {
+  const modeSetting = isPlainObject(spec.modeSettings) && Object.hasOwn(spec.modeSettings, mode)
+    ? spec.modeSettings[mode]
+    : spec.settings;
+  return typeof modeSetting === 'string' ? modeSetting : JSON.stringify(modeSetting);
+}
+
 function runnerArgs(input, prompt, outputPath, timeoutMs = EXECUTION_TIMEOUT_MS, structured = false) {
   const spec = RUNNER_PROFILES[input.runner].argv;
   if (input.runner === 'codex') {
     const effortArgs = input.effort
       ? (spec.effortTemplate || ['-c', 'model_reasoning_effort="{effort}"']).map(arg => arg.replace('{effort}', input.effort))
       : [];
+    const sandboxArgs = input.codexSandbox && isPlainObject(spec.sandboxModes) && Object.hasOwn(spec.sandboxModes, input.codexSandbox)
+      ? spec.sandboxModes[input.codexSandbox]
+      : (spec.sandboxArgs || []);
+    const skipGitArgs = input.skipGitRepoCheck ? (spec.skipGitRepoCheckArgs || ['--skip-git-repo-check']) : [];
     return [
       spec.subcommand,
       '-m', input.model,
       ...effortArgs,
-      ...(spec.sandboxArgs || []),
+      ...sandboxArgs,
+      ...skipGitArgs,
       '-C', input.worktree,
       '-o', outputPath,
       ...(structured ? (spec.structuredArgs || []) : []),
@@ -616,12 +677,13 @@ function runnerArgs(input, prompt, outputPath, timeoutMs = EXECUTION_TIMEOUT_MS,
     ];
   }
   if (input.runner === 'agy') {
+    const mode = input.agyMode || spec.mode;
     return [
       '-p', prompt,
       '--model', input.model,
-      '--mode', spec.mode,
+      '--mode', mode,
       ...(spec.sandboxArgs || []),
-      '--settings', AGY_SETTINGS,
+      '--settings', agySettingsForMode(spec, mode),
       '--print-timeout', `${Math.ceil(timeoutMs / 1000)}s`,
       ...(structured ? (spec.structuredArgs || []) : []),
     ];
@@ -629,6 +691,7 @@ function runnerArgs(input, prompt, outputPath, timeoutMs = EXECUTION_TIMEOUT_MS,
   return [
     spec.subcommand,
     ...(spec.baseArgs || []),
+    ...(input.standalone ? (spec.standaloneArgs || ['--standalone']) : []),
     '-m', input.model,
     ...(structured ? (spec.structuredArgs || []) : []),
     prompt,
@@ -774,7 +837,39 @@ async function readiness(input, paths, reservation = null) {
   if (reply !== 'READY' && reply !== 'READY.') fail(12, 'NOT_READY', 'readiness', 'Readiness failed. Keep the available child evidence.');
 }
 
-function reportedStatus(raw) {
+function isDispatchWritesReport(input) {
+  return input.runner === 'codex' || (input.runner === 'agy' && input.agyMode === 'plan');
+}
+
+function formatDeniedActions(deniedActions) {
+  if (!Array.isArray(deniedActions) || deniedActions.length === 0) return '';
+  return deniedActions.map(item => {
+    if (typeof item === 'string') return item;
+    if (isPlainObject(item)) return item.action || item.tool || item.name || item.type || JSON.stringify(item);
+    return String(item);
+  }).filter(Boolean).join(', ');
+}
+
+function extractAgyPlanOutput(stdout) {
+  const text = typeof stdout === 'string' ? stdout : '';
+  const trimmed = text.trim();
+  if (!trimmed) return { response: '', deniedActions: '', parsedJson: false };
+  try {
+    const envelope = JSON.parse(trimmed);
+    if (isPlainObject(envelope)) {
+      return {
+        response: typeof envelope.response === 'string' ? envelope.response : '',
+        deniedActions: formatDeniedActions(envelope.denied_actions),
+        parsedJson: true,
+      };
+    }
+  } catch {
+    // Not JSON: treat plain stdout as the response text.
+  }
+  return { response: text, deniedActions: '', parsedJson: false };
+}
+
+function reportedStatus(raw, outputLabel = 'Codex') {
   const lines = raw.split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
   if (lines.at(-1)?.startsWith('<!-- harness-label ')) {
@@ -785,7 +880,7 @@ function reportedStatus(raw) {
   if (line === 'STATUS: DONE') return { status: 'DONE' };
   const blocked = /^STATUS: BLOCKED: (.+)$/.exec(line);
   if (blocked && blocked[1] === blocked[1].trim() && blocked[1]) return { status: 'BLOCKED', reason: blocked[1] };
-  fail(16, 'REPORT_INVALID', 'report', `Codex output must end with STATUS: DONE or STATUS: BLOCKED: <reason>. The full text is kept at ${evidencePaths.rawOutput}`);
+  fail(16, 'REPORT_INVALID', 'report', `${outputLabel} output must end with STATUS: DONE or STATUS: BLOCKED: <reason>. The full text is kept at ${evidencePaths.rawOutput}`);
 }
 
 async function reportWriter(input, paths, command, args) {
@@ -807,6 +902,9 @@ function executionPrompt(input) {
     return `${prompt}\n\n## Generated error-ledger delivery\nIndex: ${manifestPath}\nRead every page before the packet work, in this order:\n${commands.join('\n')}\nA page without its end marker means re-read that page; if it still has no end marker, report BLOCKED naming it. Record the E-ids applied.`;
   }
   if (input.runner === 'agy') {
+    if (input.agyMode === 'plan') {
+      return `Execute the packet at ${input.packetRelative} and return the complete report body. Use only paths relative to the current directory.\n${REPORT_CONTRACT}`;
+    }
     return `Execute the packet at ${input.packetRelative} and write the complete report to ${input.reportRelative}. Use only paths relative to the current directory.\n${REPORT_CONTRACT}`;
   }
   return `Execute the packet at ${input.packet} and write the complete report to ${input.report}.\n${REPORT_CONTRACT}`;
@@ -900,7 +998,7 @@ async function execute(input, options) {
     evidencePaths = {
       readinessOutput: input.runner === 'codex' ? paths.readinessOutput : null,
       readinessLog: paths.readinessLog,
-      rawOutput: input.runner === 'codex' ? paths.rawOutput : null,
+      rawOutput: isDispatchWritesReport(input) ? paths.rawOutput : null,
       runLog: paths.runLog,
       reportWriterLog: paths.writerLog,
       report: input.report,
@@ -923,15 +1021,38 @@ async function execute(input, options) {
     input.measuredUsage = measuredTokenUsage(input.runner, run.stdout);
     responseInput.measuredUsage = input.measuredUsage;
 
-    if (input.runner === 'codex') {
-      if (!fs.existsSync(paths.rawOutput) || existsOrSymlink(input.report)) fail(16, 'REPORT_INVALID', 'report', 'fresh Codex output or report path is missing');
+    if (isDispatchWritesReport(input)) {
+      const outputLabel = input.runner === 'codex' ? 'Codex' : 'agy plan mode';
+      let agyPlanDeniedActions = '';
+      if (input.runner === 'agy') {
+        const extracted = extractAgyPlanOutput(run.stdout);
+        if (!extracted.response.trim()) {
+          const detail = extracted.deniedActions
+            ? ` with denied_actions: ${extracted.deniedActions}`
+            : '';
+          fail(16, 'REPORT_INVALID', 'report', `agy plan mode returned an empty response${detail}. The full output is kept at ${paths.runLog}`);
+        }
+        agyPlanDeniedActions = extracted.deniedActions;
+        fs.writeFileSync(paths.rawOutput, extracted.response);
+        if (existsOrSymlink(input.report)) fail(16, 'REPORT_INVALID', 'report', 'fresh report path is already populated in dispatch-writes mode');
+      } else if (!fs.existsSync(paths.rawOutput) || existsOrSymlink(input.report)) {
+        fail(16, 'REPORT_INVALID', 'report', 'fresh Codex output or report path is missing');
+      }
       const raw = fs.readFileSync(paths.rawOutput, 'utf8');
       // Some models write the last line in bold, or the label before it, because both are asked to be last.
       // Only these forms are put right, in a copy; the raw file stays.
       const plain = raw.replace(/^<!-- harness-label \{.*\} -->\r?\n(?:[ \t]*\r?\n)*(?=\*{0,2}STATUS: [^\r\n]*\s*$(?![\s\S]))/m, '').replace(/^\*\*(STATUS: (?:DONE|BLOCKED: [^\r\n]*[^\s*]))\*\*(?=[ \t]*\r?$)/gm, '$1');
       const source = plain === raw ? paths.rawOutput : `${paths.rawOutput}.plain.txt`;
       if (plain !== raw) fs.writeFileSync(source, plain);
-      const status = reportedStatus(plain);
+      let status;
+      try {
+        status = reportedStatus(plain, outputLabel);
+      } catch (cause) {
+        if (input.runner === 'agy' && agyPlanDeniedActions) {
+          fail(16, 'REPORT_INVALID', 'report', `agy plan mode returned no valid report with denied_actions: ${agyPlanDeniedActions}. The full text is kept at ${evidencePaths.rawOutput}`);
+        }
+        throw cause;
+      }
       const writeArgs = ['write', '--from-codex-output', source, '--output', input.report, '--status', status.status];
       if (status.reason) writeArgs.push('--reason', status.reason);
       await reportWriter(input, paths, 'write', writeArgs);
@@ -958,13 +1079,14 @@ async function execute(input, options) {
 }
 
 function formatExplainHuman(runner, profile) {
+  const hasHostUnelevated = runner === 'codex' && profile.argv?.sandboxModes && Object.hasOwn(profile.argv.sandboxModes, 'host-unelevated');
   const lines = [
     `Runner profile: ${runner} (schemaVersion ${RUNNER_PROFILES_DATA.schemaVersion})`,
-    `Sandboxed: ${profile.sandboxed ? 'yes' : 'no'}${profile.sandboxStatus ? ` (${profile.sandboxStatus})` : ''}`,
-    `Network: ${profile.network ? 'yes' : 'no'}`,
+    `Sandboxed: ${profile.sandboxed ? 'yes' : 'no'}${profile.sandboxStatus ? ` (${profile.sandboxStatus})` : ''}${hasHostUnelevated ? ' (default; --codex-sandbox host-unelevated delegates sandboxing to host config.toml, not guaranteed sandboxed)' : ''}`,
+    `Network: ${profile.network ? 'yes' : 'no'}${hasHostUnelevated ? ' (default; host-unelevated follows host config.toml)' : ''}`,
     `Command: ${profile.argv.command} ${(profile.argv.template || []).join(' ')}`,
     `Stdin: ${profile.argv.stdin}`,
-    `Writable roots: ${profile.writableRoots}`,
+    `Writable roots: ${profile.writableRoots}${hasHostUnelevated ? ' (default; host-unelevated follows host config.toml)' : ''}`,
     `Cannot write: ${profile.cannotWrite.length ? profile.cannotWrite.join(', ') : '(none)'}`,
     `Report mode: ${profile.reportMode.mode} — ${profile.reportMode.summary}`,
     `Path rules: ${profile.pathRules.relativeOnly ? 'relative-only' : 'relative-or-absolute'} — ${profile.pathRules.summary}`,
@@ -1327,11 +1449,15 @@ async function main() {
     input = validateInput(options);
     if (options['--dry-run']) {
       const outputPath = input.runner === 'codex' ? path.join(input.scratch, '<run-id>.raw.txt') : null;
+      const effectiveProfile = effectiveRunnerProfile(input);
+      const sandboxNote = effectiveProfile.sandboxPolicy === 'host-configured'
+        ? '; sandboxPolicy host-configured (delegates sandbox/network/writable roots to host config.toml, not guaranteed sandboxed)'
+        : '';
       response(options, {
         exitCode: 0,
         code: 'DRY_RUN_OK',
         phase: 'dry-run',
-        message: `Validated ${input.runner} model ${input.model} for packet ${input.packet} in ${input.worktree}; scratch ${input.scratch}; report ${input.report}`,
+        message: `Validated ${input.runner} model ${input.model} for packet ${input.packet} in ${input.worktree}; scratch ${input.scratch}; report ${input.report}${sandboxNote}`,
         argv: [input.runner, ...runnerArgs(input, executionPrompt(input), outputPath, EXECUTION_TIMEOUT_MS, true)],
         cwd: input.worktree,
       }, evidencePaths, input);

@@ -8,6 +8,12 @@
         "command": "codex",
         "subcommand": "exec",
         "sandboxArgs": ["-s", "workspace-write"],
+        "sandboxModes": {
+          "workspace-write": ["-s", "workspace-write"],
+          "read-only": ["-s", "read-only"],
+          "host-unelevated": []
+        },
+        "skipGitRepoCheckArgs": ["--skip-git-repo-check"],
         "structuredArgs": ["--json"],
         "effortValues": ["low", "medium", "high", "xhigh"],
         "effortTemplate": ["-c", "model_reasoning_effort=\"{effort}\""],
@@ -16,8 +22,8 @@
           "-m",
           "{model}",
           "[-c model_reasoning_effort=\"{effort}\"]",
-          "-s",
-          "workspace-write",
+          "[-s workspace-write|read-only]",
+          "[--skip-git-repo-check]",
           "-C",
           "{worktree}",
           "-o",
@@ -59,7 +65,8 @@
         "note": "bounded by account/plan quota and optional managed --admission-policy pool cap"
       },
       "notes": [
-        "Runs sandboxed (-s workspace-write): no loopback bind (do not require verify:all), no network/gh, cannot write .agents/**.",
+        "Runs sandboxed (-s workspace-write by default): no loopback bind (do not require verify:all), no network/gh, cannot write .agents/**.",
+        "Windows unelevated hosts can opt in with --codex-sandbox host-unelevated (omits -s and delegates sandbox, network, and writable-root enforcement to host config.toml; may grant full host access and is not guaranteed sandboxed) and/or --skip-git-repo-check; --codex-sandbox read-only is also supported.",
         "Worker must not write the report file or run npm run report -- write; dispatch captures codex exec -o output and runs report-write.",
         "A worktree under /tmp is not isolated (E-0035); place worktrees under the repo and keep TMPDIR scratch outside Git.",
         "Stdin must be closed (stdio ignore / < /dev/null) so one-shot runs do not hang waiting for stdin (E-0009)."
@@ -72,10 +79,12 @@
         "command": "opencode",
         "subcommand": "run",
         "baseArgs": ["--auto"],
+        "standaloneArgs": ["--standalone"],
         "structuredArgs": ["--format", "json"],
         "template": [
           "run",
           "--auto",
+          "[--standalone]",
           "-m",
           "{model}",
           "[--format json]",
@@ -127,6 +136,7 @@
       "argv": {
         "command": "agy",
         "mode": "accept-edits",
+        "allowedModes": ["auto", "accept-edits", "plan"],
         "sandboxArgs": ["--sandbox"],
         "settings": {
           "permissions": {
@@ -134,6 +144,15 @@
               "command(*)",
               "read_file(*)"
             ]
+          }
+        },
+        "modeSettings": {
+          "plan": {
+            "permissions": {
+              "allow": [
+                "read_file(*)"
+              ]
+            }
           }
         },
         "structuredArgs": ["--output-format", "json"],
@@ -179,6 +198,7 @@
       },
       "notes": [
         "Requests --sandbox (conservative sandboxed profile: do not require verify:all; sandbox status is 'requested').",
+        "Allowed --agy-mode values: auto, accept-edits (default), plan. plan mode restricts --settings permissions.allow to [\"read_file(*)\"] (no command(*)) and uses dispatch-writes report delivery (captures JSON response or plain stdout).",
         "Relative paths only: absolute paths get rewritten (e.g. hyphen-to-dot in home dir, E-0031), tripping the workspace boundary guard.",
         "Headless runs require --settings permissions allowlist so tools are not auto-denied (E-0009).",
         "A worktree under /tmp is not isolated (E-0035); place worktrees under the repo and keep TMPDIR scratch outside Git.",
