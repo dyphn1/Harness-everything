@@ -6,6 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const { createRequest } = require(skillPath('harness-everything', 'scripts/predictor/contract'));
 const { TIER_OPTIONS } = require(skillPath('harness-everything', 'scripts/predictor/router'));
 const { validateCorpus, evaluate } = require(skillPath('harness-everything', 'scripts/predictor/evaluate'));
@@ -89,7 +91,7 @@ test('S1-E05 real evaluation CLI repeats with only documented timing volatility'
     const input = path.join(dir, 'corpus.json'); fs.writeFileSync(input, JSON.stringify(make()));
     const run = () => {
       const output = path.join(dir, 'report.json');
-      const child = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), input, path.join(dir, 'missing.json'), output], { encoding: 'utf8', cwd: root });
+      const child = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), input, path.join(dir, 'missing.json'), output], { encoding: 'utf8', cwd: root, env: withoutPredictor(process.env) });
       assert.equal(child.status, 0, child.stderr);
       const report = JSON.parse(fs.readFileSync(output, 'utf8'));
       assert.equal(report.model.coverage, 0); assert.equal(Object.hasOwn(report, 'rolloutReady'), false);

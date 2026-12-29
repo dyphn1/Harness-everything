@@ -1,5 +1,7 @@
 'use strict';
 const { skillPath } = require('../ci/lib/skill-paths');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const { after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -294,7 +296,7 @@ test('S1-RS06 provider dispatch uses the real adapter and reports a missing ML r
 test('S1-RS07 operator CLI reports status and stops a running server', () => {
   const f = fixture();
   try {
-    const cli = args => spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/predictor/resident.js'), ...args], { encoding: 'utf8' });
+    const cli = args => spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/predictor/resident.js'), ...args], { encoding: 'utf8', env: withoutPredictor(process.env) });
     assert.equal(JSON.parse(cli(['status', f.manifestPath]).stdout).running, false);
     assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
     const running = JSON.parse(cli(['status', f.manifestPath]).stdout);
@@ -398,11 +400,14 @@ test('S1-RS10c provider.scoreAsync dispatches by transport with the sync result 
 });
 
 // The probe preload proves which client path ran inside a real child process.
-const probeEnv = (mode, extra = {}) => ({ ...process.env,
+const probeEnv = (mode, extra = {}) => ({ ...withoutPredictor(process.env),
   NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --require ./ci/fixtures/system-one-worker-probe.js`.trim(),
   HARNESS_TEST_WORKER_MODE: mode, ...extra });
 
 test('S1-RS11 the hook entry pre-scores over async IPC: it still scores when worker threads cannot start', () => {
+  assert.equal(Object.keys(probeEnv('deny')).some(key => /^HARNESS_(?:PREDICTOR|SYSTEM_ONE)_/i.test(key)), false);
+  assert.equal(withoutPredictor({ HARNESS_PREDICTOR_MODE: 'live', HARNESS_SYSTEM_ONE_MODE: 'live', KEEP: '1' }).KEEP, '1');
+  assert.deepEqual(withoutPredictor({ HARNESS_PREDICTOR_MODE: 'live', HARNESS_SYSTEM_ONE_CONFIG: '/x' }), {});
   const f = fixture();
   const root = path.resolve(__dirname, '..');
   try {
@@ -457,7 +462,7 @@ test('S1-RS13 manifest acceptance thresholds are validated, carried by scored re
   const corpus = path.join(root, 'benchmarks/fixtures/system-one-routing.json');
   const evaluateWith = f => {
     const output = path.join(f.dir, 'report.json');
-    const child = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), corpus, f.manifestPath, output], { cwd: root, encoding: 'utf8' });
+    const child = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), corpus, f.manifestPath, output], { cwd: root, encoding: 'utf8', env: withoutPredictor(process.env) });
     assert.equal(child.status, 0, child.stderr);
     return JSON.parse(fs.readFileSync(output, 'utf8')).records.flatMap(r => r.runs).filter(r => r.decision.reason !== 'provider-exit');
   };

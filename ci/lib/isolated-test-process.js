@@ -9,6 +9,17 @@ const path = require('path');
 // accidentally invokes a real installer must inherit a disposable user home.
 const newHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'harness-test-home-'));
 const removeHome = home => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+const PREDICTOR_ENV_PATTERN = /^HARNESS_(?:PREDICTOR|SYSTEM_ONE)_/i;
+const withoutPredictor = (env = process.env) => Object.fromEntries(
+  Object.entries(env).filter(([name]) => !PREDICTOR_ENV_PATTERN.test(name))
+);
+function clearPredictorEnv(env = process.env) {
+  for (const name of Object.keys(env)) {
+    if (PREDICTOR_ENV_PATTERN.test(name)) delete env[name];
+  }
+  return env;
+}
+
 // A variable of ours can lead to a folder outside that home (HARNESS_STATE_HOME, HARNESS_USAGE_DIR), which
 // tests that run side by side would then share. A test sets what it needs itself. Only the guard that keeps
 // a project check from starting itself again is passed on: without it self-regression never ends.
@@ -73,4 +84,4 @@ function runTestNode(args, { timeout, ...options } = {}) {
   });
 }
 
-module.exports = { runTestNode, spawnTestNode };
+module.exports = { clearPredictorEnv, runTestNode, spawnTestNode, withoutPredictor };

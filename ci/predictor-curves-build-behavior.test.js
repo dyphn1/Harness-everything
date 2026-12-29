@@ -6,6 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const assert = require('node:assert/strict');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 
 const root = path.resolve(__dirname, '..');
 const cli = path.join(root, 'scripts/predictor-curves-build.js');
@@ -54,7 +56,7 @@ function fixture(t, { stage = 'validity', options = ['invalid'], referenceOnly =
       fs.writeFileSync(holdoutFile, holdout.map(row => JSON.stringify(row)).join('\n') + '\n');
       args.splice(args.indexOf('--history'), 0, '--holdout-scores', `${stage}=${holdoutFile}`);
     }
-    const child = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir } });
+    const child = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: dir } });
     if (expectFailure) {
       assert.notEqual(child.status, 0, JSON.stringify({ stdout: child.stdout,
         compared: fs.existsSync(path.join(out, 'trend.json'))

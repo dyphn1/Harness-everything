@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { clearPredictorEnv } = require('./isolated-test-process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const DEFAULT_PLUGIN = path.join(ROOT, 'opencode-plugin', 'index.mjs');
@@ -47,7 +48,9 @@ async function createV2Driver(options = {}) {
       JSON.stringify({ name: 'fixture', version: '0.0.0', scripts: options.scripts }, null, 2));
   }
 
-  const envBefore = Object.fromEntries(ENV_KEYS.map(key => [key, process.env[key]]));
+  const predictorEnvKeys = Object.keys(process.env).filter(key => /^HARNESS_(?:PREDICTOR|SYSTEM_ONE)_/i.test(key));
+  const envBefore = Object.fromEntries([...ENV_KEYS, ...predictorEnvKeys].map(key => [key, process.env[key]]));
+  clearPredictorEnv(process.env);
   process.env.HOME = canonicalRoot;
   process.env.USERPROFILE = canonicalRoot;
   process.env.HARNESS_STATE_HOME = stateHome;

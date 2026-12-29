@@ -1,5 +1,7 @@
 'use strict';
 const { skillPath } = require('../ci/lib/skill-paths');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
@@ -38,7 +40,7 @@ test('S1-R02 explicit precedence, abstention and every failure leave fallback in
 });
 test('S1-R03 real CLI/kernel off parity and shadow failure repeated', () => {
   const script = skillPath('harness-everything', 'scripts/prompt-route-core.js');
-  const run = mode => spawnSync(process.execPath, [script, 'deploy to production'], { cwd: root, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_MODE: mode, HARNESS_SYSTEM_ONE_CONFIG: '' } });
+  const run = mode => spawnSync(process.execPath, [script, 'deploy to production'], { cwd: root, encoding: 'utf8', env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_MODE: mode, HARNESS_SYSTEM_ONE_CONFIG: '' } });
   const off = run('off'); assert.equal(off.status, 0);
   const baseline = run(''); assert.equal(off.stdout, baseline.stdout);
   const one = run('shadow'); const two = run('shadow');

@@ -1,5 +1,7 @@
 'use strict';
 const { skillPath } = require('../ci/lib/skill-paths');
+const { clearPredictorEnv } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');

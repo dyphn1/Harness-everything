@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { getWorkspaceRoot, getStateRoot, getSessionDir } = require('./harness-state');
+const { getWorkspaceRoot, getStateRoot, getSessionDir, detectHost: detectSharedHost } = require('./harness-state');
 
 const TELEMETRY_SCHEMA_VERSION = 1;
 const LESSON_EVENT_TYPES = new Set([
@@ -67,11 +67,7 @@ function finiteDuration(value) {
 }
 
 function detectHost(payload = {}) {
-  const direct = String(payload.host || payload.runtime || '').toLowerCase();
-  if (['claude', 'codex', 'opencode'].includes(direct)) return direct;
-  if (process.env.CLAUDE_PLUGIN_ROOT || process.env.CLAUDECODE || process.env.CLAUDE_CODE_ENTRYPOINT) return 'claude';
-  if (process.env.CODEX_HOME || process.env.CODEX || process.env.PLUGIN_ROOT) return 'codex';
-  return 'unknown';
+  return detectSharedHost(payload);
 }
 
 function normalizeEvent(input) {
