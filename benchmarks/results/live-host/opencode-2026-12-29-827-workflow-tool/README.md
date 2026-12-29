@@ -6,8 +6,8 @@ macOS, 2026-12-29, `opencode run --standalone -m opencode/hy4-flash-free`, isola
 |---|---|---|---|
 | with-entry (small task) | yes | yes | `running`, after `plan` and `start` |
 | without-entry (small task) | no | no | `pending` |
-| with-entry-team (large task) | yes | yes | `running`, after three refused stage lists |
+| with-entry-team (large task) | yes | yes | `running`, after five refused starts |
 
-[tool-calls.jsonl](tool-calls.jsonl) has the tool calls in order, with paths removed. The refused stage lists came from fields that the tool did not describe; it describes them since then.
+[tool-calls.jsonl](tool-calls.jsonl) has the tool calls in order, with paths removed. The refused starts came from fields that the tool did not describe; it describes them since then.
 
 Not shown: Windows, Linux, other models, and the default permissions of OpenCode.
