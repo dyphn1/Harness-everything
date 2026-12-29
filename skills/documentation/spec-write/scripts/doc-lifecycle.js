@@ -1593,7 +1593,9 @@ function gitDiffEntries(root, commit) {
 
 function gitBlobOid(root, bytes) {
   // shortcut: Hash raw worktree bytes without Git filters; use a trusted path-aware oracle if canonical filtered OIDs are required.
-  return execFileSync('git', ['-C', root, 'hash-object', '--stdin'], { encoding: 'utf8', input: bytes, maxBuffer: 1024 * 1024 }).trim();
+  // Hashed here: on macOS a child that gets a large `input` can wait for its end for ever (#392).
+  const format = execFileSync('git', ['-C', root, 'rev-parse', '--show-object-format'], { encoding: 'utf8' }).trim();
+  return crypto.createHash(format).update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 }
 
 function gitFilesystemPath(root, pathBytes) {
