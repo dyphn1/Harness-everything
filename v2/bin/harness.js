@@ -356,7 +356,7 @@ Hand it out: harness board view ${id} > task.md, then harness dispatch --help\n`
       process.stderr.write('Harness: no board found (run `harness board init`)\n');
       process.exit(1);
     }
-    const out = board.view(boardDir, id, { cwd });
+    const out = board.view(boardDir, id, { cwd, host: 'cli' });
     if (out === null) {
       process.stderr.write(`Harness: unknown item ${id}\n`);
       process.exit(1);
@@ -494,6 +494,12 @@ function cmdDoctor() {
   const home = env.HOME || env.USERPROFILE || undefined;
   const results = [...probes({ home }), ...nameProbes({ home, env }), codexRuntimeProbe({ home, env }), deliveryProbe({ home, env })];
   for (const r of results) process.stdout.write(`${r.ok ? 'ok  ' : 'WARN'} ${r.id}${r.ok ? '' : `: ${r.message}`}\n`);
+  const overlay = experience.readStaleOverlay(cwd, env);
+  const switchedOff = new Map(Object.entries(overlay).map(([id, state]) => [id, { reason: state.reason || 'stale', evidence: state.evidence || '' }]));
+  for (const entry of experience.load({ cwd, env, includeStale: true }).filter(entry => entry.status === 'stale')) {
+    if (!switchedOff.has(entry.id)) switchedOff.set(entry.id, { reason: entry.stale_reason || 'stale', evidence: '' });
+  }
+  for (const [id, state] of switchedOff) process.stdout.write(`WARN experience ${id} switched off: ${state.reason}${state.evidence ? ` (${state.evidence})` : ''}\n`);
   const warnings = results.filter(r => !r.ok).length;
   // Each check looks for one known problem, so a machine without Harness passes them all.
   process.stdout.write(`\n${warnings ? `${warnings} of ${results.length} checks found a problem.` : `None of the ${results.length} known problems found.`} This does not show whether Harness is installed: run \`harness verify-install\` in the project, or with --global.\n`);

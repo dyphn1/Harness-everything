@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sense, summary } = require('./sense');
 const { load, match, render, markRuntimeStale, commandForMatch } = require('./experience');
-const { stateDir, repoRoot, harnessHome } = require('./paths');
+const { stateDir, repoRoot, harnessHome, cliCommand } = require('./paths');
 const witness = require('./witness');
 const board = require('./board');
 const failure = require('./failure');
@@ -33,13 +33,13 @@ function handle(event) {
   const item = boardDir && board.resolveItem(boardDir, cwd, env);
   let card = null, brokenCard = null;
   try { card = item && board.loadCard(boardDir, item); } catch (error) { if (!['session-start', 'subagent-start'].includes(hook)) throw error; brokenCard = `Harness: ${error.message}`; }
-  const accept = card && (card.accept || 'none, this card closes with harness board confirm');
+  const accept = card && (card.accept || `none, this card closes with ${cliCommand(['board', 'confirm', item])}`);
   // The shipped v1 hooks stay silent without a usable lesson or card, and leave the tree witness to v2.
   // Open cards are worth a word at a start: they say what there is to do, and which files belong to others.
   const cardsAtStart = ['session-start', 'subagent-start'].includes(hook) && boardDir && board.openCards(boardDir).length > 0;
   if (event.quiet && !exps.length && !card && !brokenCard && !cardsAtStart) return { context: null, stopReason: null };
-  const fp = sense({ cwd, host });
-  const dir = stateDir(cwd);
+  const fp = sense({ cwd, env, host });
+  const dir = stateDir(cwd, env);
   // Each subagent has its own context, so its place is kept apart from that of the session.
   const who = event.agent ? `${session}.${String(event.agent).replace(/[^\w-]/g, '_')}` : session;
   const sensedFile = path.join(harnessHome(env), 'sessions', `${who}.json`);
@@ -82,21 +82,21 @@ function handle(event) {
       : [];
     // Which card this session works on is not guessed; it is said how to choose one.
     const open = card || !boardDir ? [] : board.openCards(boardDir);
-    const choose = open.length ? `${open.length} open card${open.length === 1 ? '' : 's'} on the work board, none chosen for this session: ${open.slice(0, 3).map(one => `${one.id} (${one.title.slice(0, 60)})`).join(', ')}${open.length > 3 ? ', …' : ''}. If your task is one of them, read it with \`harness board view <id>\`.` : null;
+    const choose = open.length ? `${open.length} open card${open.length === 1 ? '' : 's'} on the work board, none chosen for this session: ${open.slice(0, 3).map(one => `${one.id} (${one.title.slice(0, 60)})`).join(', ')}${open.length > 3 ? ', …' : ''}. If your task is one of them, read it with \`${cliCommand(['board', 'view', '<id>'])}\`.` : null;
     return { context: [summary(fp, exps, { accept, found }), ...checks, render(entries), itemView, brokenCard, choose].filter(Boolean).join('\n'), stopReason: null };
   }
   // A subagent starts without the conversation: it gets the place, its boundary and the areas of others.
   if (hook === 'subagent-start') {
     const open = boardDir ? board.openCards(boardDir) : [];
     const card = open.find(one => one.id === item); // a closed card is no work to do
-    const accept = card && (card.accept || 'none, this card closes with harness board confirm');
+    const accept = card && (card.accept || `none, this card closes with ${cliCommand(['board', 'confirm', item])}`);
     const others = open.filter(other => other.id !== item);
     if (event.agent) saveSensed({ ...place([]), hint: null });
     return { stopReason: null, context: [
       summary(fp, exps, { accept, found: card ? null : affected(cwd, fp) }),
       card && `The work here is card ${item}: ${card.title}\nChange only: ${card.write_set.join(', ')}\nDone when: ${card.accept || card.check}`,
       brokenCard,
-      others.length && `Other open cards own these files; leave them alone unless your task names them: ${others.slice(0, 8).map(other => `${other.id} (${other.write_set.join(', ')})`).join('; ')}${others.length > 8 ? `; and ${others.length - 8} more: harness board show` : ''}`,
+      others.length && `Other open cards own these files; leave them alone unless your task names them: ${others.slice(0, 8).map(other => `${other.id} (${other.write_set.join(', ')})`).join('; ')}${others.length > 8 ? `; and ${others.length - 8} more: ${cliCommand(['board', 'show'])}` : ''}`,
       'You do not see the conversation. If your task leaves open what to change or how to check it, say so in your report, and list every file you changed.',
     ].filter(Boolean).join('\n') };
   }
@@ -165,7 +165,7 @@ function handle(event) {
       const deliveredIds = [...new Set(deliveries.filter(row => row.session === session).flatMap(row => row.exp_ids || []))];
       const captured = failure.captureFailure(cwd, { ...failedEvent, session, delivered_exp_ids: deliveredIds }, { env, fp });
       const deliveredEntries = exps.filter(entry => deliveredIds.includes(entry.id));
-      for (const hit of detectCounterExample(deliveredEntries, failedEvent.error)) markRuntimeStale(cwd, hit.id, hit.reason, hit.evidence, env);
+      for (const hit of detectCounterExample(deliveredEntries, failedEvent.error, failedEvent.cmd)) markRuntimeStale(cwd, hit.id, hit.reason, hit.evidence, env);
       const state = readStreak();
       const errorClass = captured?.error_class;
       if (errorClass && state.lastFailureClass === errorClass) state.consecutiveClassCount++;
@@ -199,7 +199,7 @@ function handle(event) {
     const reason = card ? (() => {
       const status = board.deriveStatus(boardDir, item, cwd);
       if (status.status === 'done' || status.status === 'confirmed') return null;
-      return `Harness: item ${item} is not done (${status.status}). ${card.check === undefined ? 'Run its accept command on the current tree.' : 'Confirm its check with harness board confirm.'}`;
+      return `Harness: item ${item} is not done (${status.status}). ${card.check === undefined ? 'Run its accept command on the current tree.' : `Confirm its check with ${cliCommand(['board', 'confirm', item, '--what', '"<what>"', '--evidence', '"<where>"', '--by', '"<who>"'])}.`}`;
     })() : witness.gap(cwd, session, fp);
     witness.observe(cwd, { session, host, fp, item: item || undefined, witness_pass: reason === null });
     if (reason && !event.stopActive) {

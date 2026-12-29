@@ -259,19 +259,20 @@ function tokenInEntry(token, entry) {
   return boundary.test(haystack);
 }
 
-function detectCounterExample(entries, errorText) {
-  const errStr = String(errorText || '');
-  if (!INVALID_INVOCATION_RE.test(errStr)) return [];
-  const tokens = extractContradictionTokens(errStr);
-  if (!tokens.length) return [];
-  const evidence = errStr.trim().replace(/\s+/g, ' ').slice(0, 200);
+function detectCounterExample(entries, errorText, command) {
+  if (typeof command !== 'string' || !command) return [];
+  const lines = String(errorText || '').split(/\r?\n/).filter(line => INVALID_INVOCATION_RE.test(line));
+  if (!lines.length) return [];
   const hits = [];
   const seen = new Set();
   for (const entry of Array.isArray(entries) ? entries : []) {
     if (!entry || !entry.id || seen.has(entry.id)) continue;
-    if (tokens.some(token => tokenInEntry(token, entry))) {
+    let addressed = false;
+    try { addressed = typeof entry.address?.command === 'string' && new RegExp(entry.address.command, 'i').test(commandForMatch(command)); } catch {}
+    const line = addressed && lines.find(text => extractContradictionTokens(text).some(token => tokenInEntry(token, entry)));
+    if (line) {
       seen.add(entry.id);
-      hits.push({ id: entry.id, reason: 'counter-example', evidence });
+      hits.push({ id: entry.id, reason: 'counter-example', evidence: line.trim().slice(0, 200) });
     }
   }
   return hits;

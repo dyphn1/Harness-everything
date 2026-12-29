@@ -28,7 +28,14 @@ function repoFixture(t) {
   fs.writeFileSync(path.join(repo, 'src/other.js'), 'module.exports = 2;\n');
   fs.writeFileSync(path.join(repo, 'test/chunk.test.js'), "require('node:test')('ok', () => {});\n");
   git(repo, ['add', '-A']); git(repo, ['commit', '-qm', 'init']);
-  const env = { ...process.env, HARNESS_HOME: path.join(temp, 'home'), HOME: path.join(temp, 'user') };
+  const env = {
+    ...process.env,
+    HOME: path.join(temp, 'user'), USERPROFILE: path.join(temp, 'profile'), CODEX_HOME: path.join(temp, 'codex'),
+    CLAUDE_CONFIG_DIR: path.join(temp, 'claude'), XDG_CONFIG_HOME: path.join(temp, 'xdg'),
+    HARNESS_HOME: path.join(temp, 'home'), HARNESS_STATE_HOME: path.join(temp, 'state'),
+  };
+  const keys = ['HOME', 'USERPROFILE', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'HARNESS_HOME', 'HARNESS_STATE_HOME'];
+  for (const key of keys) process.env[key] = env[key];
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   return { temp, repo, env };
 }
