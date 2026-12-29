@@ -100,7 +100,7 @@ test('Claude hook only switches an addressed entry off for its own same-line inv
     assert.deepEqual(require('../lib/experience').readStaleOverlay(repo, env), {});
   }
   // In a chain the log may have printed it.
-  failed('gh pr checks 5 && cat log', "error: unknown option '--json'");
+  for (const chain of ['&&', '&', ';', '|']) failed(`gh pr checks 5 ${chain} cat log`, "error: unknown option '--json'");
   assert.deepEqual(require('../lib/experience').readStaleOverlay(repo, env), {});
   assert.equal(failed('cd . && gh pr checks 5 2>&1', "error: unknown option '--json'").status, 0);
   assert.equal(require('../lib/experience').readStaleOverlay(repo, env)['gh-json']?.reason, 'counter-example');

@@ -494,11 +494,9 @@ function cmdDoctor() {
   const home = env.HOME || env.USERPROFILE || undefined;
   const results = [...probes({ home }), ...nameProbes({ home, env }), codexRuntimeProbe({ home, env }), deliveryProbe({ home, env })];
   for (const r of results) process.stdout.write(`${r.ok ? 'ok  ' : 'WARN'} ${r.id}${r.ok ? '' : `: ${r.message}`}\n`);
-  // A look must not create the state folder.
-  const stored = fs.existsSync(harnessHome(env));
-  const overlay = stored ? experience.readStaleOverlay(cwd, env) : {};
+  const overlay = experience.readStaleOverlay(cwd, env);
   const switchedOff = new Map(Object.entries(overlay).map(([id, state]) => [id, { reason: state.reason || 'stale', evidence: state.evidence || '' }]));
-  for (const entry of (stored ? experience.load({ cwd, env, includeStale: true }) : []).filter(entry => entry.status === 'stale')) {
+  for (const entry of experience.load({ cwd, env, includeStale: true }).filter(entry => entry.status === 'stale')) {
     if (!switchedOff.has(entry.id)) switchedOff.set(entry.id, { reason: entry.stale_reason || 'stale', evidence: '' });
   }
   for (const [id, state] of switchedOff) process.stdout.write(`off  experience ${id}: ${state.reason}${state.evidence ? ` (${state.evidence})` : ''}\n`);
