@@ -128,7 +128,7 @@ test('doctor reports each kind of old name once the new one ships, and changes n
   write(path.join(packageRoot, 'hooks/scripts/context-read-remind.js'), '');
   result = run({});
   assert.strictEqual(result['old-hook-ids'].ok, false);
-  for (const probe of Object.values(result)) assert.match(probe.message, /\. (?:Run harness|Rename|Update Harness)/, 'each probe names a fix');
+  for (const probe of Object.values(result)) assert.match(probe.message, /\. (?:Run (?:harness|npx)|Rename|Update Harness)/, 'each probe names a fix');
   assert.deepStrictEqual(snapshot(home), before);
   assert.ok(!problemLines({ home }).some(line => /->/.test(line)), 'a session start does not repeat old names');
 });
@@ -184,7 +184,7 @@ test('doctor reports Claude _npx hooks whether present or gone, skips foreign _n
   assert.ok(result['npx-cache-hooks'].message.includes(npxGone), result['npx-cache-hooks'].message);
   assert.ok(!result['npx-cache-hooks'].message.includes(normalGone), 'non-_npx gone hook must not be in npx-cache-hooks');
   assert.ok(!result['npx-cache-hooks'].message.includes(foreignNpx), 'foreign _npx hook without Harness must not be reported');
-  assert.match(result['npx-cache-hooks'].message, /\. Run harness update.*remove/i);
+  assert.match(result['npx-cache-hooks'].message, /\. Run .*harness.* update.*remove/i);
 
   assert.strictEqual(result['missing-hook-files'].ok, false);
   assert.ok(result['missing-hook-files'].message.includes(normalGone), result['missing-hook-files'].message);

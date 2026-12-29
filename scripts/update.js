@@ -12,6 +12,7 @@ const { assertCompleteHostPackage, referencedScripts } = require('./lib/host-pac
 const { settingsText, migrateHarnessHooks, isNpxCachePath } = require('./lib/claude-hooks');
 const { semverLess } = require('../v2/lib/probes');
 const { version } = require('../package.json');
+const { packageCommand } = require('../v2/lib/paths');
 const expectedHooks = require('../hooks/hooks.json').hooks;
 const rules = require('./lib/update-rules');
 const opencode = require('./lib/update-opencode');
@@ -194,7 +195,7 @@ function planPlugin(host, args, result, discover) {
   result.action = current ? 'keep' : plugin ? 'update' : 'install';
   result.changes = changes.map(({ file, commands }) => ({ file, commands }));
   if (!json) {
-    console.log(host + ' user plugin: ' + result.action + ' (' + (result.version || 'absent') + ')');
+    console.log(host + ' user plugin: ' + result.action + ' (' + (result.version || 'absent') + (result.action === 'update' && result.version === version ? ', its files or hooks differ from this package' : '') + ')');
     for (const { file, commands } of result.changes) console.log(file + ' — remove ' + commands.length + ' hook(s)\n' + commands.join('\n'));
   }
   let hasAgyBackups = false;
@@ -215,7 +216,7 @@ function planPlugin(host, args, result, discover) {
       let updated;
       try {
         updated = pluginPlan(host, context);
-        if (!updated.current) throw new Error('Check the user plugin and hook files with harness update --host ' + host + ' --dry-run.');
+        if (!updated.current) throw new Error('Check the user plugin and hook files with ' + packageCommand('update --host ' + host + ' --dry-run') + '.');
       } catch (error) {
         if (outcome.backup) {
           try { restoreAgyBackup(agyTarget, outcome.backup); }
@@ -225,7 +226,7 @@ function planPlugin(host, args, result, discover) {
       }
       result.version = updated.plugin.version;
     } else if (host === 'agy' && !pluginPlan(host, context).current) {
-      throw new Error('Check the user plugin and hook files with harness update --host agy --dry-run.');
+      throw new Error('Check the user plugin and hook files with ' + packageCommand('update --host agy --dry-run') + '.');
     }
     if (host === 'agy') removeAgyBackups(agyTarget);
     for (const item of changes) checkUnchanged(item);
@@ -274,7 +275,7 @@ async function main(args) {
       apply.push(action);
       plans.push(item);
     }
-    if (!plans.length) throw new Error('No Harness installation found. Choose a host with harness install --help.');
+    if (!plans.length) throw new Error('No Harness installation found. Choose a host with ' + packageCommand('install --help') + '.');
     if (plans.length === 1) Object.assign(result, plans[0]);
     else {
       result.installs = plans;
@@ -283,12 +284,13 @@ async function main(args) {
     }
     if (args.includes('--dry-run')) {
       result.status = 'preview';
+      result.message = 'Nothing was changed. Without --dry-run the same command applies the plan.';
       print();
       return 0;
     }
     if (!args.includes('--yes') && !args.includes('-y') && plans.some(item => item.requiresConsent)) {
       if (json || !await confirm()) {
-        throw new Error('Review the plan and run harness update --yes to approve.');
+        throw new Error('Review the plan and run ' + packageCommand('update --yes') + ' to approve.');
       }
     }
     for (const action of apply) action();
@@ -299,7 +301,7 @@ async function main(args) {
     // The plans above have checked their own result. Of the findings, only broken hooks spoil an update (#835).
     const broken = ['missing-hook-files', 'npx-cache-hooks', ...(plans.some(item => item.host === 'codex') ? ['codex-hook-runtime'] : [])];
     const warnings = [...result.doctor.matchAll(/^WARN ([\w-]+)/gm)].map(match => match[1]);
-    if (doctor.status !== 0 && (!warnings.length || warnings.some(id => broken.includes(id)))) throw new Error('Review the findings from harness doctor.');
+    if (doctor.status !== 0 && (!warnings.length || warnings.some(id => broken.includes(id)))) throw new Error('Review the findings from ' + packageCommand('doctor') + '.');
     result.status = result.next ? 'trust-required' : 'current';
     result.message = result.next || 'Harness is current. Start a new session to load changes.';
     for (const item of plans) if (item.backup) result.message += ' Previous plugin retained at ' + item.backup;

@@ -258,7 +258,7 @@ function update(args, result) {
     const plannedChanges = [...(live.state.action === 'keep' && !hasRecover ? [] : targets), ...recovery.map(item => item.path)];
     delete result.recovery;
     Object.assign(result, { host: 'opencode', version, action: live.state.action, changes: [...new Set(plannedChanges)], ...(recovery.length ? { recovery } : {}) });
-    if (!args.includes('--json')) console.log('OpenCode V2 ' + version + ': ' + live.state.action + '\n' + result.changes.join('\n'));
+    if (!args.includes('--json')) console.log('OpenCode V2 ' + version + ': ' + live.state.action + (live.state.action !== 'update' ? '' : live.state.saved.version === version ? ' (its files differ from this package)' : ' (from ' + live.state.saved.version + ')') + '\n' + result.changes.join('\n'));
     if (args.includes('--dry-run')) return;
     for (const stage of stages) recover(stage, next);
     const before = inspect(next);

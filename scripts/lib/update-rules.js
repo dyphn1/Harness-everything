@@ -188,7 +188,7 @@ function run(args, result, discover, shared) {
   if (!args.includes('--local')) scopes.push(true);
   const plans = scopes.map(isGlobal => plan(host, isGlobal, sources, shared)).filter(Boolean);
   if (!plans.length && discover) return false;
-  if (!plans.length) throw new Error('No existing Harness installation found. See harness install --help.');
+  if (!plans.length) throw new Error('No existing Harness installation found. See ' + require('../../v2/lib/paths').packageCommand('install --help') + '.');
   result.installs = plans.map(item => ({ scope: item.scope, version: item.record?.version || null }));
   result.changes = plans.flatMap(item => item.changes);
   const json = args.includes('--json');

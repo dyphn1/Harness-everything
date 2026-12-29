@@ -17,6 +17,7 @@ const skillTools = require('./lib/skills');
 const advisory = require('./lib/advisory-text');
 const { isShippedCommand } = require('./lib/shipped');
 const { isPackagingNoise } = require('./lib/packaging-noise');
+const { packageCommand } = require('../v2/lib/paths');
 
 const sourceRoot = path.resolve(__dirname, '..');
 const packageVersion = require(path.join(sourceRoot, 'package.json')).version;
@@ -98,7 +99,7 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
   let raw = null;
   try { raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { /* reported below */ }
   if (!Array.isArray(raw?.skills)) {
-    failures.push('the record of the installation cannot be read. Write it again: harness install');
+    failures.push('the record of the installation cannot be read. Write it again: ' + packageCommand('install'));
     return { checked: true, failures };
   }
   const data = manifest.readManifest(manifestPath);
@@ -209,7 +210,7 @@ function main() {
     else {
       // Beside a checked project installation the plugin of the user is a remark, not a failure of the project.
       const remark = checked && !options.global;
-      console.error(`  ${remark ? 'NOTE' : 'FAIL'} ${plugin.host} user plugin: ${plugin.error}. Run harness update --host ${plugin.host}`);
+      console.error(`  ${remark ? 'NOTE' : 'FAIL'} ${plugin.host} user plugin: ${plugin.error}. Run ${packageCommand(`update --host ${plugin.host}`)}`);
       if (!remark) failures++;
     }
   }
@@ -231,13 +232,14 @@ function main() {
   }
   const claude = path.join(options.global ? userHome : options.root || '', '.claude');
   if (!options.manifestPath && fs.existsSync(manifest.getManifestPath(claude)) && !configuredFiles(path.dirname(claude)).includes('.claude/settings.json')) {
-    console.error(`  FAIL Claude Code has the skills but no hooks of Harness. Run harness update or npx${process.platform === 'win32' ? '.cmd' : ''} harness-everything update`);
+    console.error(`  FAIL Claude Code has the skills but no hooks of Harness. Run ${packageCommand('update')}`);
     failures++;
   }
   if (!checked && !plugins.length) {
     console.error('No Harness installation manifest found. Install Harness before verifying it.');
     process.exit(1);
   }
+  if (!checked && !configured.length && !options.global && options.root) console.log('This project has no installation of its own; what was checked are the plugins of the user.');
   if (failures) {
     console.error(`INSTALL VERIFICATION FAILED: ${failures} problem(s).`);
     process.exit(1);

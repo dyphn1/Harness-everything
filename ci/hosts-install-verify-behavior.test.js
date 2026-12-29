@@ -94,7 +94,7 @@ fs.rmSync(root, { recursive: true, force: true });
   fs.writeFileSync(path.join(home, '.hermes.md'), require('../scripts/lib/advisory-text').advisoryInstructions);
   const result = run(['verify-install', '--global']);
   helper.check('2i. broken OpenCode plugin names repair command', result.status !== 0 &&
-    /OpenCode/.test(result.stderr) && /harness update --host opencode/.test(result.stderr), result.stdout + result.stderr);
+    /OpenCode/.test(result.stderr) && /harness(?:-everything@latest)? update --host opencode/.test(result.stderr), result.stdout + result.stderr);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 }
 

@@ -1355,6 +1355,14 @@ function lintPacket(runner, packetText) {
   return findings;
 }
 
+// What a worker needs to know and a thin card leaves out. A remark: the exit code stays as it is.
+function missingInCard(text) {
+  return [
+    [/[\w-]+[\\/][\w.*-]+|\b[\w-]+\.[A-Za-z]\w{0,5}\b|\b(?:no|any) files?\b/i, 'which files may change'],
+    [/`[^`\n]+\s[^`\n]+`|\b(?:npm|npx|node|pnpm|yarn|go|cargo|pytest|python3?|make|git) [\w-]|\b(?:check|verify|test|accept|done when)\b/i, 'which check proves that it is done'],
+  ].filter(([found]) => !found.test(text)).map(([, what]) => what);
+}
+
 function runLint(args) {
   let jsonMode = false;
   let helpMode = false;
@@ -1409,10 +1417,11 @@ function runLint(args) {
   }
 
   const findings = lintPacket(runner, packetText);
+  const missing = missingInCard(packetText);
   if (jsonMode) {
-    process.stdout.write(`${JSON.stringify({ ok: findings.length === 0, runner, packet: packetArg, findings }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ ok: findings.length === 0, runner, packet: packetArg, findings, missing }, null, 2)}\n`);
   } else if (findings.length === 0) {
-    process.stdout.write(`dispatch lint: OK (${runner}, 0 findings)\n`);
+    process.stdout.write(`dispatch lint: OK (${runner}, 0 findings)\n${missing.length ? `The card does not say ${missing.join(', or ')}. A worker sees only the card, so it will guess.\n` : ''}`);
   } else {
     const lines = [`dispatch lint: ${findings.length} finding(s) for ${runner} in ${packetArg}:`];
     for (const f of findings) {
