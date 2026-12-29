@@ -1096,7 +1096,7 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 * **board:** the commands that an agent is told to run work without `harness` on the PATH
 * **experience:** text that only quotes an error no longer switches a lesson off, only a single command that the lesson is about does; `harness doctor` lists the lessons that are off
 * **telemetry:** work of a Codex started from Claude Code counts as Codex
-* **install:** `--opencode` no longer reports a failure because of stored lessons that OpenCode does not read
+* **update:** `harness update` and `harness install` end with success when only a finding of `harness doctor` is left that has nothing to do with the update, such as an old variable name; the finding is still shown
 * **docs check:** no longer hangs on macOS with a large file
 
 * **predictor:** launch the detached server through Python `Popen` on Windows so it does not hold the hook's pipes open

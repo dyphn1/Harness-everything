@@ -26,6 +26,7 @@ function isolatedEnv(root) {
     HARNESS_BOARD: path.join(root, 'board'),
     HARNESS_ITEM: 'card-826',
     SYSTEMROOT: process.env.SystemRoot || '',
+    ComSpec: process.env.ComSpec || '', // the shell that runs the check of a card on Windows
   };
   for (const key of ['HOME', 'USERPROFILE', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'HARNESS_HOME', 'HARNESS_STATE_HOME']) fs.mkdirSync(env[key], { recursive: true });
   fs.mkdirSync(path.join(env.HARNESS_BOARD, 'items'), { recursive: true });

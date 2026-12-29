@@ -296,11 +296,10 @@ async function main(args) {
     const doctor = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'doctor'], { encoding: 'utf8' });
     result.doctor = doctor.stdout || doctor.stderr;
     if (!json) process.stdout.write(result.doctor);
-    // Stored lessons that no hook reads are no fault of a host that never reads them (#833).
-    const reads = plans.some(item => ['claude', 'codex'].includes(item.host));
-    const warnings = result.doctor.match(/^WARN .*/gm) || [];
-    const harmless = !reads && warnings.length && warnings.every(line => line.startsWith('WARN experiences-not-delivered'));
-    if (doctor.status !== 0 && !harmless) throw new Error('Review the findings from harness doctor.');
+    // The plans above have checked their own result. Of the findings, only broken hooks spoil an update (#835).
+    const broken = ['missing-hook-files', 'npx-cache-hooks', ...(plans.some(item => item.host === 'codex') ? ['codex-hook-runtime'] : [])];
+    const warnings = [...result.doctor.matchAll(/^WARN ([\w-]+)/gm)].map(match => match[1]);
+    if (doctor.status !== 0 && (!warnings.length || warnings.some(id => broken.includes(id)))) throw new Error('Review the findings from harness doctor.');
     result.status = result.next ? 'trust-required' : 'current';
     result.message = result.next || 'Harness is current. Start a new session to load changes.';
     for (const item of plans) if (item.backup) result.message += ' Previous plugin retained at ' + item.backup;

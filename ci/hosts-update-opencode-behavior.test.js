@@ -140,7 +140,7 @@ test('OpenCode recovery leaves a modified live file in place and names it exactl
   const blocked = run('update', ['--yes']);
   assert.notEqual(blocked.status, 0);
   assert.match(blocked.stdout + blocked.stderr, /remove these exact files/i);
-  assert.match(blocked.stdout + blocked.stderr, new RegExp(bundle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.ok(JSON.parse(blocked.stdout).message.includes(bundle), blocked.stdout);
   assert.deepEqual(fs.readFileSync(path.join(bundle, 'hooks', 'hooks.json')), modified);
   assert.equal(fs.existsSync(stage), true);
 });
@@ -485,4 +485,19 @@ test('a marker that somebody changed is never removed by the recovery', t => {
   assert.notEqual(blocked.status, 0);
   assert.ok((blocked.stdout + blocked.stderr).includes(path.basename(marker)));
   assert.equal(fs.readFileSync(marker, 'utf8'), mine);
+});
+
+test('a finding that has nothing to do with the update is shown and does not fail it (#833, #835)', t => {
+  const { home, run } = fixture(t);
+  fs.mkdirSync(path.join(home, '.harness', 'experiences'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.harness', 'experiences', 'a.json'), JSON.stringify({ id: 'a', status: 'active' }));
+  const result = run('install', ['--yes']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(JSON.parse(result.stdout).doctor, /^WARN experiences-not-delivered/m);
+  // Broken hooks still count.
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', id: 'stop:verification-remind', command: `node "${path.join(home, 'gone', 'hooks', 'scripts', 'verification-remind.js').replace(/\\/g, '/')}"` }] }] } }));
+  const broken = run('update', ['--yes']);
+  assert.equal(broken.status, 1, broken.stdout);
+  assert.match(JSON.parse(broken.stdout).doctor, /^WARN missing-hook-files/m);
 });
