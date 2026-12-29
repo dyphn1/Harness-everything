@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { sense, summary } = require('./sense');
@@ -39,14 +40,18 @@ function handle(event) {
   if (event.quiet && !exps.length && !card && !brokenCard && !cardsAtStart) return { context: null, stopReason: null };
   const fp = sense({ cwd, host });
   const dir = stateDir(cwd);
-  const sensedFile = path.join(harnessHome(env), 'sessions', `${session}.json`);
+  // Each subagent has its own context, so its place is kept apart from that of the session.
+  const who = event.agent ? `${session}.${String(event.agent).replace(/[^\w-]/g, '_')}` : session;
+  const sensedFile = path.join(harnessHome(env), 'sessions', `${who}.json`);
   const readSensed = () => { try { return JSON.parse(fs.readFileSync(sensedFile, 'utf8')); } catch { return null; } };
   const environmentKey = `${fp.repo_root || ''}\0${fp.worktree || ''}`;
   // The header follows the session to another repository or worktree. Work in a superproject goes back
   // and forth between its parts, so there each header is shown once.
   const family = `${fp.submodule_of?.root || fp.repo_root || ''}`;
-  const movesDir = path.join(harnessHome(env), 'sessions', `${session}.moves`);
+  const movesDir = path.join(harnessHome(env), 'sessions', `${who}.moves`);
   const saveSensed = state => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify(state)); };
+  // Each place gets an id of its own, so that a late writer can never make a coming move look like an old one.
+  const place = seen => ({ environmentKey, family, seen: [...new Set([...seen, environmentKey])], stay: crypto.randomUUID() });
   const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
   // A lesson is shown once per phase until the session starts again (which includes compaction).
   // A subagent has its own context, so it is counted apart.
@@ -67,8 +72,8 @@ function handle(event) {
     if (!event.quiet) witness.record(cwd, { session, kind: 'session-start' });
     const entries = match(exps, { phase: hook, fp });
     deliver(hook, entries.map(e => e.id), 'additionalContext');
-    saveSensed({ environmentKey, hint: null, family, seen: [environmentKey], moves: 0 });
     fs.rmSync(movesDir, { recursive: true, force: true });
+    saveSensed({ ...place([]), hint: null });
     const itemView = card ? board.view(boardDir, item, { cwd, env, host }) : null;
     if (card) try { board.recordShown(boardDir, item, { host, session, source: event.source, model: event.model, cwd, env }); } catch { /* the record never costs the card */ }
     const found = card ? null : affected(cwd, fp);
@@ -86,6 +91,7 @@ function handle(event) {
     const card = open.find(one => one.id === item); // a closed card is no work to do
     const accept = card && (card.accept || 'none, this card closes with harness board confirm');
     const others = open.filter(other => other.id !== item);
+    if (event.agent) saveSensed({ ...place([]), hint: null });
     return { stopReason: null, context: [
       summary(fp, exps, { accept, found: card ? null : affected(cwd, fp) }),
       card && `The work here is card ${item}: ${card.title}\nChange only: ${card.write_set.join(', ')}\nDone when: ${card.accept || card.check}`,
@@ -99,10 +105,9 @@ function handle(event) {
     const seen = sensed?.family === family ? sensed.seen : [];
     // A folder outside every repository has nothing to say, so a visit there is no move.
     const visit = sensed && !fp.repo_root;
-    const moves = sensed?.moves || 0;
-    const moved = !visit && sensed?.environmentKey !== environmentKey;
-    // Calls that run at the same time all see the same move; the first one tells it.
-    const changed = moved && !seen.includes(environmentKey) && witness.claim(movesDir, String(moves), environmentKey);
+    // Calls that run at the same time all see the same move; the first one tells it and writes it down.
+    const moved = !visit && sensed?.environmentKey !== environmentKey && witness.claim(movesDir, sensed?.stay || '', environmentKey);
+    const changed = moved && !seen.includes(environmentKey);
     const entries = firstTime(hook, match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp }, { limit: Infinity }));
     const attemptedPath = event.path && repoRel(cwd, event.path);
     const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
@@ -115,7 +120,8 @@ function handle(event) {
     const found = changed && !card ? affected(cwd, fp) : null;
     const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === told(hint) ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
-    saveSensed(visit ? { ...sensed, hint: told(hint) } : { environmentKey, hint: told(hint), family, seen: [...new Set([...seen, environmentKey])], moves: moves + (moved ? 1 : 0) });
+    if (moved) saveSensed({ ...place(seen), hint: told(hint) });
+    else if ((sensed?.hint ?? null) !== (told(hint) ?? null)) saveSensed({ ...readSensed(), hint: told(hint) });
     return { context, stopReason: null, lessons: entries.length };
   }
   if (hook === 'prompt') {

@@ -113,7 +113,10 @@ test('a visit outside a repository is no move, and calls at the same time tell a
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const [one, two, plain] = ['one', 'two', 'plain'].map(name => path.join(home, name));
   initRepo(one); initRepo(two); fs.mkdirSync(plain);
-  const env = { ...process.env, HARNESS_HOME: path.join(home, 'harness') };
+  const old = process.env.HARNESS_HOME;
+  process.env.HARNESS_HOME = path.join(home, 'harness');
+  t.after(() => { if (old === undefined) delete process.env.HARNESS_HOME; else process.env.HARNESS_HOME = old; });
+  const env = { ...process.env };
   const event = (hook, cwd) => ({ host: 'codex', hook, session: 'places', cwd, env, action: 'Bash', command: 'echo ok' });
   const shown = (hook, cwd) => /OS /.test(handle(event(hook, cwd)).context || '');
   assert.deepEqual([shown('session-start', plain), ...[one, plain, one, plain].map(cwd => shown('pre-action', cwd))], [true, true, false, false, false]);
@@ -124,6 +127,19 @@ test('a visit outside a repository is no move, and calls at the same time tell a
   })));
   assert.deepEqual(outputs.map(([code]) => code), [0, 0, 0, 0]);
   assert.equal(outputs.filter(([, out]) => /OS /.test(out)).length, 1);
+  // A subagent keeps its own place, and what it does moves nobody else.
+  const as = (agent, hook, cwd) => /OS /.test(handle({ ...event(hook, cwd), agent }).context || '');
+  assert.deepEqual([as('a1', 'subagent-start', one), as('a1', 'pre-action', one), shown('pre-action', two), as('a2', 'pre-action', two), as('a2', 'pre-action', two)], [true, false, false, true, false]);
+  // A call that read the old place and ends last changes nothing: the way back and the next move are told.
+  const file = path.join(home, 'harness', 'sessions', 'places.json');
+  const before = fs.readFileSync(file, 'utf8');
+  assert.equal(shown('pre-action', one), true);
+  const atOne = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, before); // the late call below still sees two
+  assert.equal(shown('pre-action', one), false);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'the late call writes nothing');
+  fs.writeFileSync(file, atOne);
+  assert.deepEqual([shown('pre-action', two), shown('pre-action', one)], [true, true]);
   // A new start, which includes compaction, has lost what was shown.
   assert.deepEqual([shown('session-start', plain), shown('pre-action', one)], [true, true]);
 });
