@@ -154,12 +154,12 @@ function parseArgs() {
   const args = process.argv.slice(2);
   const unknown = args.find((arg, i) => !['--global', '--root', '--manifest'].includes(arg) && !['--root', '--manifest'].includes(args[i - 1]));
   if (unknown) {
-    console.error(`Verification failed: unknown option ${unknown}; see harness verify-install --help`);
+    console.error(`Verification failed: unknown option ${unknown}; see ${packageCommand('verify-install --help')}`);
     process.exit(1);
   }
   const bare = ['--root', '--manifest'].find(name => args.includes(name) && (!args[args.indexOf(name) + 1] || args[args.indexOf(name) + 1].startsWith('--')));
   if (bare) {
-    console.error(`Verification failed: ${bare} needs a path; see harness verify-install --help`);
+    console.error(`Verification failed: ${bare} needs a path; see ${packageCommand('verify-install --help')}`);
     process.exit(1);
   }
   const value = (name) => {

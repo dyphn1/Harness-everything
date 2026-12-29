@@ -40,7 +40,7 @@ test('dispatch lint names what a thin card leaves out and refuses nothing', t =>
   const thin = lint('Fix the docs.\n');
   assert.equal(thin.status, 0);
   assert.match(thin.stdout, /does not say which files may change, or which check proves/);
-  for (const full of ['Correct docs/a.md. Done when `npm test` passes.\n', 'Say hello. Change no file.\nCheck: the greeting is there.\n', 'Edit Makefile. Run `pytest`.\n']) assert.doesNotMatch(lint(full).stdout, /does not say/, full);
+  for (const full of ['Correct docs/a.md. Done when `npm test` passes.\n', 'Say hello. Change no file.\nCheck: the greeting is there.\n', 'Edit Makefile. Run `pytest`.\n', 'Edit src/a.js. Run tsc.\n']) assert.doesNotMatch(lint(full).stdout, /does not say/, full);
 });
 
 test('board add says when accept is a sentence, and still writes the card', t => {
@@ -52,5 +52,5 @@ test('board add says when accept is a sentence, and still writes the card', t =>
   assert.equal(sentence.status, 0);
   assert.match(sentence.stderr, /"Everybody" in accept is no command here.*use check/);
   assert.doesNotMatch(add('two', 'node --test').stderr, /no command/);
-  for (const accept of ['CI=1 node x.js', 'cd a && npm test', './run.sh', '! grep x y', '(node a.js)', 'FOO="a b" node x.js', 'Test-Path foo']) assert.equal(runnable(accept, dir), true, accept);
+  for (const accept of ['CI=1 node x.js', 'cd a && npm test', './run.sh', '! grep x y', '(node a.js)', 'FOO="a b" node x.js', 'Test-Path foo', 'unset FOO && node x.js']) assert.equal(runnable(accept, dir), true, accept);
 });

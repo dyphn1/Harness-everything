@@ -68,7 +68,7 @@ function atCardRoot(card, cwd) {
 
 // A saved card was accepted once: its types count, its lengths and the reach of its check do not.
 // A hint, not a check: is the first word of `accept` a program, a file, or a word of the shell?
-const SHELL_WORDS = new Set(['cd', 'test', '[', '[[', 'true', 'false', 'exit', 'echo', 'if', 'for', 'while', 'case', '!', '(', '{', 'set', 'export', 'type', 'command', 'dir', 'findstr', 'where', 'call', 'fc']);
+const SHELL_WORDS = new Set(['cd', 'test', '[', '[[', 'true', 'false', 'exit', 'echo', 'if', 'for', 'while', 'case', '!', '(', '{', 'set', 'export', 'unset', 'source', '.', 'eval', 'until', 'time', 'umask', 'ulimit', 'type', 'command', 'dir', 'findstr', 'where', 'call', 'fc']);
 function runnable(accept, cwd) {
   const first = accept.trim().replace(/^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, '').match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/);
   const word = (first?.[1] || first?.[2] || first?.[3] || '').replace(/[;&|]+$/, '');

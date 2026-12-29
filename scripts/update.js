@@ -249,7 +249,7 @@ async function main(args) {
   };
   if ((index >= 0 && !host) || (host && !pluginHosts.includes(host) && !rulesHost) ||
       args.some(arg => !['--json', '--dry-run', '--yes', '-y'].includes(arg) && !(rulesHost && ['--local', '--global'].includes(arg)))) {
-    result.message = 'See harness update --help.';
+    result.message = 'See ' + packageCommand('update --help') + '.';
     print();
     return 2;
   }

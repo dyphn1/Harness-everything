@@ -178,7 +178,7 @@ function repair(plan, result) {
 
 function run(args, result, discover, shared) {
   if (args.includes('--local') && args.includes('--global')) {
-    throw new Error('Choose one scope. See harness update --help.');
+    throw new Error('Choose one scope. See ' + require('../../v2/lib/paths').packageCommand('update --help') + '.');
   }
   const host = result.host;
   result.backups = [];
