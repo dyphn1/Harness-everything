@@ -258,3 +258,23 @@ test('a start in the middle of another call wins: the late call does not bring i
   try { shown('pre-action', b); } finally { witness.claim = claim; }
   assert.deepEqual([shown('pre-action', b), shown('pre-action', c)], [true, true]);
 });
+
+test('the place of a session is complete at every moment, so that nobody reads half of it', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-core-whole-'));
+  const old = process.env.HARNESS_HOME;
+  process.env.HARNESS_HOME = path.join(home, 'harness');
+  const { writeFileSync, renameSync } = fs;
+  t.after(() => { Object.assign(fs, { writeFileSync, renameSync }); if (old === undefined) delete process.env.HARNESS_HOME; else process.env.HARNESS_HOME = old; fs.rmSync(home, { recursive: true, force: true }); });
+  const [a, b] = ['a', 'b'].map(name => path.join(home, name));
+  initRepo(a); initRepo(b);
+  const file = path.join(home, 'harness', 'sessions', 'whole.json');
+  const shown = (hook, cwd) => /OS /.test(handle({ host: 'codex', hook, session: 'whole', cwd, env: { ...process.env }, action: 'Bash', command: 'echo ok' }).context || '');
+  const direct = [];
+  fs.writeFileSync = (target, ...rest) => { if (target === file) direct.push(target); return writeFileSync(target, ...rest); };
+  assert.deepEqual([shown('session-start', a), shown('pre-action', b)], [true, true]);
+  assert.deepEqual(direct, []);
+  // Where the rename is refused, the call goes on.
+  fs.renameSync = (from, to) => { if (to === file) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); return renameSync(from, to); };
+  assert.deepEqual([shown('pre-action', a), shown('pre-action', a)], [true, false]);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)).filter(name => name.endsWith('.tmp')), []);
+});

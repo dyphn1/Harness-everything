@@ -102,7 +102,7 @@ function writeState(stateFile, state) {
 function main(payload) {
   try {
     const root = getWorkspaceRoot(payload);
-    const head = execSync('git rev-parse HEAD', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const head = execSync('git rev-parse HEAD', { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
     const stateFile = path.join(getSessionDir(root, payload && (payload.session_id || payload.sessionId)), 'atomic-commit-state.json');
 
@@ -131,7 +131,7 @@ function main(payload) {
     const onNudgeBeat = overThreshold && (state.editCount - THRESHOLD) % RENUDGE_EVERY === 0;
 
     if (onNudgeBeat) {
-      const statusRaw = execSync('git status --porcelain', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const statusRaw = execSync('git status --porcelain', { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
       if (!statusRaw) {
         // Calls that produced no Git-visible change (or work already reverted)
         // must not leave a stale counter that immediately re-nudges later.

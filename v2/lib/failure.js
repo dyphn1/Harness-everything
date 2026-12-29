@@ -196,7 +196,7 @@ function captureFailure(cwd, event = {}, { env = process.env, fp } = {}) {
 
 function spawnGitPath(root) {
   const { spawnSync } = require('node:child_process');
-  const result = spawnSync('git', ['-C', root, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8' });
+  const result = spawnSync('git', ['-C', root, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8', windowsHide: true });
   if (result.status !== 0) throw new Error(`unable to locate git info/exclude: ${result.stderr || result.error}`);
   const target = result.stdout.trim();
   return path.isAbsolute(target) ? target : path.resolve(root, target);

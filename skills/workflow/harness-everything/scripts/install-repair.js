@@ -257,7 +257,7 @@ function main() {
   // 該平台的整合觸點（advisory 檔案 / hooks 設定），絕不把全域 skills 複製進
   // 專案 - skills 的安裝與否是使用者明確的選擇，不是 install-repair 的職權。
   const activeFlags = missing.map(c => `--${c.platform}`).join(' ');
-  execSync(`node "${installerPath}" ${activeFlags} --no-skills --yes`, { cwd: workspaceRoot, stdio: 'inherit' });
+  execSync(`node "${installerPath}" ${activeFlags} --no-skills --yes`, { cwd: workspaceRoot, stdio: 'inherit', windowsHide: true });
 
   const after = auditWorkspace(workspaceRoot);
   console.log('');
