@@ -1,5 +1,7 @@
 'use strict';
 const { skillPath } = require('../ci/lib/skill-paths');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -157,7 +159,7 @@ function setup446Cycle(t, dataDir, versions, { all = false } = {}) {
 
 function environment446(fixture, quality = 0.9) {
   const env = {
-    ...process.env,
+    ...withoutPredictor(process.env),
     HOME: path.join(fixture.tmp, 'home'),
     USERPROFILE: path.join(fixture.tmp, 'user-profile'),
     HARNESS_STATE_HOME: path.join(fixture.tmp, 'state'),
@@ -172,7 +174,6 @@ function environment446(fixture, quality = 0.9) {
     S1_446_CALL_LOG: fixture.callLog,
     S1_446_QUALITY: String(quality),
   };
-  delete env.HARNESS_SYSTEM_ONE_MODE;
   delete env.PYTHONHOME;
   return env;
 }

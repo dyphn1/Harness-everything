@@ -16,6 +16,8 @@ const EXPORTER = path.join(ROOT, 'scripts/observation-export.js');
 const REVIEW = path.join(ROOT, 'scripts/observation-review.js');
 const { getWorkspaceKey } = require(path.join(ROOT, 'scripts/lib/workspace.js'));
 const { skillPath } = require('./lib/skill-paths');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const ROUTER = skillPath('harness-everything', 'scripts/prompt-route.js');
 let failures = 0;
 function test(name, fn) {
@@ -117,13 +119,12 @@ function sandbox() {
   const repo = path.join(dir, 'repo');
   fs.mkdirSync(repo);
   execFileSync('git', ['init', '-q', repo]);
-  const env = { ...process.env, HARNESS_OBSERVATIONS_DIR: store, HARNESS_STATE_ROOT: path.join(dir, 'state'),
+  const env = { ...withoutPredictor(process.env), HARNESS_OBSERVATIONS_DIR: store, HARNESS_STATE_ROOT: path.join(dir, 'state'),
     HARNESS_STATE_HOME: path.join(dir, 'harness-state') };
   delete env.HARNESS_OBSERVATIONS;
-  delete env.HARNESS_SYSTEM_ONE_MODE;
   delete env.HARNESS_ROUTER_CONTRACT_PATH;
   // Fixtures choose their own host; never inherit the invoking agent's.
-  for (const key of ['CLAUDE_PLUGIN_ROOT', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE', 'CODEX_HOME', 'CODEX_THREAD_ID']) delete env[key];
+  for (const key of ['CLAUDE_PLUGIN_ROOT', 'PLUGIN_ROOT', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE', 'CODEX_HOME', 'CODEX_THREAD_ID']) delete env[key];
   return { dir, store, repo, env };
 }
 
@@ -746,7 +747,7 @@ test('hooks are registered for both hosts and the contract asks for the label li
       assert(commands.some(c => c.includes('observation-record.js')), `${file} ${event}`);
     }
   }
-  const router = spawnSync('node', [ROUTER, 'refactor the logger module across the repo'], { encoding: 'utf8' });
+  const router = spawnSync(process.execPath, [ROUTER, 'refactor the logger module across the repo'], { encoding: 'utf8', env: withoutPredictor(process.env) });
   assert(router.stdout.includes('harness-label'), 'the router contract asks for the label line');
   assert(!router.stdout.includes('contextDependent'), 'the router template omits the removed field');
   assert(fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8').includes('harness-label'));

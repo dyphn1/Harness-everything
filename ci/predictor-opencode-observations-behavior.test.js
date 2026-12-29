@@ -9,6 +9,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { v2Event } = require('./lib/opencode-v2-driver');
+const { clearPredictorEnv } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const observations = require('../hooks/scripts/lib/observations');
 const exporter = require('../scripts/observation-export');
 const workspaceState = require('../scripts/lib/workspace');

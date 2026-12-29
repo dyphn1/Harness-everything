@@ -120,7 +120,7 @@ test('a card with a check names no test suite, and stop asks for the confirmatio
   const env = { ...process.env, HARNESS_HOME: path.join(f.root, 'doc-home'), HARNESS_BOARD: f.boardDir, HARNESS_ITEM: 'doc' };
   const run = (event) => spawnSync(process.execPath, [path.resolve(__dirname, '../hooks/claude-code.js')], { cwd: f.repo, env, input: JSON.stringify({ session_id: 'doc', cwd: f.repo, ...event }), encoding: 'utf8' }).stdout;
   const start = JSON.parse(run({ hook_event_name: 'SessionStart' })).hookSpecificOutput.additionalContext;
-  assert.match(start, /test none, this card closes with harness board confirm/);
+  assert.match(start, /test none, this card closes with node ".+v2[\\/]bin[\\/]harness\.js" board confirm/);
   assert.doesNotMatch(start, /npm test/);
   assert.match(JSON.parse(run({ hook_event_name: 'Stop' })).reason, /Confirm its check/);
   board.confirm(f.boardDir, 'doc', { what: 'read', evidence: 'a.md', by: 'owner' });

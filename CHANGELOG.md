@@ -1089,8 +1089,21 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **verify-install:** finds the plugins of Claude Code, Codex, Antigravity and OpenCode, and names the update command for one that is old or damaged
+* **install:** says in plain words when the CLI of a host is missing; JSON only with `--json`
+* **opencode:** an interrupted first installation is finished by the next `harness update`
+* **opencode:** a worker without access outside its folder can record its workflow plan with the tool `harness_workflow`; `opencode-plugin/README.md` has the permission entry
+* **board:** the commands that an agent is told to run work without `harness` on the PATH
+* **experience:** text that only quotes an error no longer switches a lesson off, only a single command that the lesson is about does; `harness doctor` lists the lessons that are off
+* **telemetry:** work of a Codex started from Claude Code counts as Codex
+* **update:** `harness update` and `harness install` end with success when only a finding of `harness doctor` is left that has nothing to do with the update, such as an old variable name; the finding is still shown
+* **docs check:** no longer hangs on macOS with a large file
+
+* **predictor:** launch the detached server through Python `Popen` on Windows so it does not hold the hook's pipes open
+
 * **Before uninstalling 1.28.0 or earlier**, back up `.harness/` and update Harness first. Older uninstallers delete that folder, including project lessons and verification settings.
 * **When updating Claude Code**, check `harness doctor` for hook paths under `_npx`. For project hooks, run `npm install -g harness-everything` and then `harness install --claude` in the project. For the plugin, run `harness plugin-sync --host claude` and remove the obsolete project hook entries. Keep your own hooks.
+* **hooks:** a visit to a folder outside a repository, or several calls at the same time, no longer repeat the environment header
 
 * **after the update:** Codex: the hooks changed. Open `/hooks` and trust them again, one copy only. Reminders now reach the agent.
 * **after the update:** Claude Code: start a new session.

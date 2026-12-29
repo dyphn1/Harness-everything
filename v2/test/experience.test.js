@@ -195,12 +195,12 @@ test('detectCounterExample marks delivered id stale on unknown option and ignore
   git(repo, ['commit', '-m', 'add tips']);
 
   // Ordinary test failure must not mark stale.
-  const noHits = detectCounterExample([e1, e2], 'AssertionError: expected 1 to equal 2\nnot ok 1 - test failed');
+  const noHits = detectCounterExample([e1, e2], 'AssertionError: expected 1 to equal 2\nnot ok 1 - test failed', 'git push --old-flag');
   assert.deepEqual(noHits, []);
   assert.deepEqual(readStaleOverlay(repo, env), {});
 
   // Invalid invocation mentioning --old-flag marks only flag-tip stale and leaves git clean.
-  const hits = detectCounterExample([e1, e2], "error: unknown option '--old-flag'");
+  const hits = detectCounterExample([e1, e2], "error: unknown option '--old-flag'", 'git push --old-flag');
   assert.equal(hits.length, 1);
   assert.equal(hits[0].id, 'flag-tip');
   assert.equal(hits[0].reason, 'counter-example');
@@ -211,15 +211,15 @@ test('detectCounterExample marks delivered id stale on unknown option and ignore
   assert.equal(git(repo, ['status', '--porcelain']), '');
 
   // Pure 3-arg call (slice3-spec §2) returns hits without mutating state.
-  const pureHits = detectCounterExample([e1, e2], "unknown option '--old-flag'");
+  const pureHits = detectCounterExample([e1, e2], "unknown option '--old-flag'", 'git push --old-flag');
   assert.equal(pureHits.length, 1);
   assert.equal(pureHits[0].id, 'flag-tip');
 });
 
 test('detectCounterExample uses only error text and ignores generic node:fs ENOENT', () => {
   const entry = { id: 'node-tip', text: 'Use node to read files.', witness: 'node bin/tool.js succeeds' };
-  assert.deepEqual(detectCounterExample([entry], 'ENOENT: no such file or directory, open node:fs'), []);
-  assert.deepEqual(detectCounterExample([entry], "unknown option '--old-flag'"), []);
+  assert.deepEqual(detectCounterExample([entry], 'ENOENT: no such file or directory, open node:fs', 'node tool.js'), []);
+  assert.deepEqual(detectCounterExample([entry], "unknown option '--old-flag'", 'cat saved.txt'), []);
 });
 
 test('markStaleOnDisk sets status stale on disk and clears overlay entry', () => {

@@ -17,10 +17,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { clearPredictorEnv } = require('./isolated-test-process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const DEFAULT_PLUGIN = path.join(ROOT, 'opencode-plugin', 'index.mjs');
-const ENV_KEYS = ['HOME', 'USERPROFILE', 'HARNESS_STATE_HOME', 'HARNESS_OBSERVATIONS_DIR', 'HARNESS_OBSERVATIONS'];
+const ENV_KEYS = ['HOME', 'USERPROFILE', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'HARNESS_HOME', 'HARNESS_STATE_HOME', 'HARNESS_WORKSPACE_ROOT', 'HARNESS_OBSERVATIONS_DIR', 'HARNESS_OBSERVATIONS'];
 const DEFAULT_TIMEOUT_MS = 5000;
 const POLL_MS = 10;
 
@@ -47,9 +48,15 @@ async function createV2Driver(options = {}) {
       JSON.stringify({ name: 'fixture', version: '0.0.0', scripts: options.scripts }, null, 2));
   }
 
-  const envBefore = Object.fromEntries(ENV_KEYS.map(key => [key, process.env[key]]));
+  const predictorEnvKeys = Object.keys(process.env).filter(key => /^HARNESS_(?:PREDICTOR|SYSTEM_ONE)_/i.test(key));
+  const envBefore = Object.fromEntries([...ENV_KEYS, ...predictorEnvKeys].map(key => [key, process.env[key]]));
+  clearPredictorEnv(process.env);
   process.env.HOME = canonicalRoot;
   process.env.USERPROFILE = canonicalRoot;
+  process.env.CODEX_HOME = path.join(canonicalRoot, 'codex-home');
+  process.env.CLAUDE_CONFIG_DIR = path.join(canonicalRoot, 'claude-config');
+  process.env.XDG_CONFIG_HOME = path.join(canonicalRoot, 'xdg-config');
+  process.env.HARNESS_HOME = path.join(canonicalRoot, 'harness-home');
   process.env.HARNESS_STATE_HOME = stateHome;
   process.env.HARNESS_OBSERVATIONS_DIR = path.join(canonicalRoot, 'observations');
   process.env.HARNESS_OBSERVATIONS = options.observations || 'off';
@@ -61,6 +68,7 @@ async function createV2Driver(options = {}) {
 
   const prompts = [];
   const toolHooks = new Map();
+  const workflowTools = new Map();
   const sessionHooks = new Map();
   const queue = [];
   let wake = null;
@@ -74,11 +82,25 @@ async function createV2Driver(options = {}) {
   const ctx = {
     location: { directory: workspace },
     tool: {
+      transform: async callback => {
+        if (options.workflowToolUnavailable) throw new Error('V2 tool transform unavailable');
+        const registrations = [];
+        callback({ add: info => {
+          // Shape of @opencode/schema 2.6.7 Tool.Info.
+          if (typeof info.name !== 'string' || typeof info.description !== 'string' || info.input?.type !== 'object' || typeof info.execute !== 'function' || 'args' in info) throw new Error('not a V2 tool');
+          const registration = { ...info, dispose: async () => workflowTools.delete(info.name) };
+          workflowTools.set(info.name, registration);
+          registrations.push(registration);
+          return registration;
+        } });
+        return { dispose: async () => { for (const item of registrations) await item.dispose(); } };
+      },
       hook: async (name, callback) => {
         toolHooks.set(name, async event => { activity++; return callback(event); });
         return { dispose: async () => { toolHooks.delete(name); } };
       },
     },
+    permission: { assert: async input => { if (!Array.isArray(input.resources)) throw new Error('resources must be an array'); if (options.permission) await options.permission(input); } },
     session: {
       get: async input => { activity++; return sessionLookup(input); },
       prompt: async input => { activity++; prompts.push(input); return {}; },
@@ -130,8 +152,9 @@ async function createV2Driver(options = {}) {
 
   let tornDown = false;
   return {
-    workspace, stateHome, definition, prompts, toolHooks, sessionHooks,
+    workspace, stateHome, definition, prompts, toolHooks, workflowTools, sessionHooks,
     toolHook: name => toolHooks.get(name),
+    workflowTool: name => workflowTools.get(name),
     sessionHook: name => sessionHooks.get(name),
     subscribeCount: () => subscribeCount,
     eventStreamEnded: () => streamEnded,

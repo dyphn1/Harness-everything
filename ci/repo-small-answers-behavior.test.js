@@ -93,7 +93,7 @@ test('sense names the branch', (t) => {
 test('a card leads to the work: how to take it, how to hand it out, who has it and what it shares', (t) => {
   const p = project(t);
   const added = p.card('api', 'Alice', ['src/api/']);
-  assert.match(added.stdout, /harness board view api/);
+  assert.match(added.stdout, /harness\.js" board view api/);
   assert.match(added.stdout, /harness dispatch/);
   p.card('login', 'Bob', ['src/api/login.js']);
   const next = p.cli(['board', 'next']).stdout;

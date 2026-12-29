@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
-const { repoRoot, harnessHome } = require('./paths');
+const { repoRoot, harnessHome, cliCommand } = require('./paths');
 const { treeHash, canonicalExisting } = require('./witness');
 const witness = require('./witness');
 const { loadRenameMap } = require('../../scripts/lib/rename-map');
@@ -224,9 +224,9 @@ function nextStep(boardDir, id, { cwd = process.cwd(), env = process.env, hash =
     return say(`Card ${next.id}. ${step.text}`, step.skill);
   }
   const cards = listCards(boardDir);
-  if (!cards.length) return say('The board has no cards yet. Add one with `harness board add <id> --json <file>`.');
+  if (!cards.length) return say(`The board has no cards yet. Add one with \`${cliCommand(['board', 'add', '<id>', '--json', '<file>'])}\`.`);
   const left = cards.filter((c) => !lastPassed(boardDir, c.id)).length;
-  return say(left ? `No card is ready here. ${left} still open: see harness board show.` : 'Every card on the board is closed.');
+  return say(left ? `No card is ready here. ${left} still open: see ${cliCommand(['board', 'show'])}.` : 'Every card on the board is closed.');
 }
 
 // The Codex package has plugin.json at its root instead of package.json.
@@ -266,7 +266,7 @@ function passed(row) { return row.kind === 'confirm' || (row.kind === 'accept' &
 function confirm(boardDir, id, { what, evidence, by, session = 'cli' }) {
   const card = loadCard(boardDir, id);
   if (!card) throw new Error(`unknown item ${id}`);
-  if (card.check === undefined) throw new Error(`item ${id} closes with its accept command; run harness verify --item ${id}`);
+  if (card.check === undefined) throw new Error(`item ${id} closes with its accept command; run ${cliCommand(['verify', '--item', id])}`);
   for (const [name, value] of Object.entries({ what, evidence, by })) if (typeof value !== 'string' || !value.trim()) throw new Error(`confirm needs --${name}`);
   return witness.recordItemConfirm(boardDir, id, { session, what, evidence, by });
 }
@@ -318,11 +318,12 @@ function view(boardDir, id, { cwd = process.cwd(), env = process.env, host } = {
   const slots = (card.slots || []).map((s) => ({ ...s }));
   const notes = [...(card.words || []).map((words) => `Owner: "${words}"`), ...(card.notes || [])];
   const neighbors = listCards(boardDir).filter((c) => c.id !== id).sort((a, b) => ((card.depends_on || []).includes(b.id) - (card.depends_on || []).includes(a.id))).map((c) => `- ${c.id} [${deriveStatus(boardDir, c.id, cwd, hash).status}] ${c.owner}: ${c.title}`);
+  const confirmCommand = cliCommand(['board', 'confirm', id, '--what', '"<what>"', '--evidence', '"<where>"', '--by', '"<who>"']);
   const closing = card.check !== undefined
-    ? `Done when the check above is confirmed. Then run: harness board confirm ${id} --what "<what>" --evidence "<where>" --by "<who>"`
+    ? `Done when the check above is confirmed. Then run: ${confirmCommand}`
     : `Done when: \`${card.accept}\` exits 0 on the final tree. ${host === 'codex'
       // Codex hides the exit code from hooks, so the session's own run cannot close the card (#674).
-      ? `Run it as \`npx -y harness-everything@latest verify --item ${id}\`; only that closes the card on Codex.`
+      ? `Run it as \`${cliCommand(['verify', '--item', id])}\`; only that closes the card on Codex.`
       : 'Run it yourself; stop once it is green.'}`;
   const footer = `${closing}\n${nextStep(boardDir, id, { cwd, env, hash }).line}`;
   const shorten = (value, max) => max <= 0 ? '' : [...value].slice(0, max).join('') + '…';

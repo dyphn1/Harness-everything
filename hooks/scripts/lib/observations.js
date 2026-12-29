@@ -347,13 +347,23 @@ function transcriptMessage(file, turnId) {
   return { text: fallback, codex };
 }
 
-function detectHost(payload, hints) {
-  const direct = String(payload.host || payload.runtime || '').toLowerCase();
-  if (['claude', 'codex', 'opencode'].includes(direct)) return direct;
-  if (hints.codex || payload.turn_id || payload.last_agent_message) return 'codex';
-  if (process.env.CLAUDE_PLUGIN_ROOT || process.env.CLAUDECODE || process.env.CLAUDE_CODE_ENTRYPOINT || process.env.CLAUDE) return 'claude';
-  if (process.env.CODEX_HOME || process.env.CODEX_THREAD_ID) return 'codex';
-  return 'unknown';
+function detectHost(payload = {}, hints = {}, env = process.env) {
+  try {
+    return require('./harness-state').detectHost(payload, hints, env);
+  } catch (err) {
+    if (err && err.code !== 'MODULE_NOT_FOUND') throw err;
+    // Standalone skill copy (skills/workflow/harness-everything/scripts/lib/observations.js)
+    // omits ./harness-state.
+    const direct = String((payload && (payload.host || payload.runtime)) || '').toLowerCase();
+    if (['claude', 'codex', 'opencode'].includes(direct)) return direct;
+    if (env.PLUGIN_ROOT) return 'codex';
+    if (env.CLAUDE_PLUGIN_ROOT) return 'claude';
+    if ((hints && hints.codex) || (payload && (payload.turn_id || payload.last_agent_message))) return 'codex';
+    if (env.CLAUDE === '1' || env.CLAUDE || env.CLAUDECODE === '1' || env.CLAUDECODE ||
+        env.CLAUDE_CODE === 'true' || env.CLAUDE_CODE_ENTRYPOINT) return 'claude';
+    if (env.CODEX_HOME || env.CODEX_THREAD_ID || env.CODEX === '1' || env.CODEX || env.OPENAI_CODEX === '1') return 'codex';
+    return 'unknown';
+  }
 }
 
 function normalizeSystemOne(value) {

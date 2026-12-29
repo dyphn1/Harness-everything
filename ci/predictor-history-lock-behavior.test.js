@@ -10,6 +10,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 
 const ROOT = path.resolve(__dirname, '..');
 const CURVES_CLI = path.join(ROOT, 'scripts', 'predictor-curves-build.js');
@@ -166,7 +168,7 @@ function runChildrenBounded(t, specs, { deadlineMs = CHILD_DEADLINE_MS } = {}) {
     specs.forEach((spec, index) => {
       const child = spawn(process.execPath, spec.args, {
         cwd: ROOT,
-        env: { ...process.env, ...spec.env },
+        env: { ...withoutPredictor(process.env), ...spec.env },
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
       });
@@ -220,7 +222,7 @@ function seedV0(dir, history) {
   const seeded = spawnSync(process.execPath, [
     CURVES_CLI, '--version', 'v0', '--version-dir', v0Dir,
     ...stageArgs, '--history', history, '--out', out0,
-  ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
+  ], { cwd: ROOT, encoding: 'utf8', env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
   assert.equal(seeded.status, 0, seeded.stderr || seeded.stdout);
 }
 
@@ -319,7 +321,7 @@ test('459 multi-writer serialized append: row 2 different-version barrier race l
     const resume = spawnSync(process.execPath, [
       CURVES_CLI, '--version', version, '--version-dir', versionDir,
       '--history', history, '--out', out, '--resume-curves', path.join(out, 'curves.json'),
-    ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
+    ], { cwd: ROOT, encoding: 'utf8', env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
     assert.equal(resume.status, 0, `resume ${version} failed: ${resume.stderr || resume.stdout}`);
     assert.deepEqual(JSON.parse(resume.stdout), { resumed: true, version });
   }
@@ -384,7 +386,7 @@ test('459 multi-writer serialized append: row 3 stale lock with dead pid is reco
   const result = spawnSync(process.execPath, [
     CURVES_CLI, '--version', 'v1', '--version-dir', v1Dir,
     '--val-scores', `validity=${val1}`, '--history', history, '--out', out1,
-  ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
+  ], { cwd: ROOT, encoding: 'utf8', env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
 
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const { rows } = readHistoryRows(history);
@@ -438,7 +440,7 @@ while (!fs.existsSync(stopFile) && Date.now() < deadline) Atomics.wait(sleepCell
   ], {
     cwd: ROOT,
     encoding: 'utf8',
-    env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir, HARNESS_SYSTEM_ONE_HISTORY_LOCK_TIMEOUT_MS: '200' },
+    env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: dir, HARNESS_SYSTEM_ONE_HISTORY_LOCK_TIMEOUT_MS: '200' },
     windowsHide: true,
     timeout: 10000,
   });
@@ -455,7 +457,7 @@ while (!fs.existsSync(stopFile) && Date.now() < deadline) Atomics.wait(sleepCell
   const recovered = spawnSync(process.execPath, [
     CURVES_CLI, '--version', 'v1', '--version-dir', v1Dir,
     '--val-scores', `validity=${val1}`, '--history', history, '--out', out1,
-  ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
+  ], { cwd: ROOT, encoding: 'utf8', env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
   assert.equal(recovered.status, 0, recovered.stderr || recovered.stdout);
   assert.deepEqual(readHistoryRows(history).rows.map(row => row.version), ['v1']);
   assert.equal(fs.existsSync(lockFile), false, 'recovered lock must be cleaned up');
@@ -471,14 +473,14 @@ test('459 multi-writer serialized append: row 4 single-writer and idempotent res
   const first = spawnSync(process.execPath, [
     CURVES_CLI, '--version', 'v1', '--version-dir', v1Dir,
     ...stageArgs, '--history', history, '--out', out1,
-  ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
+  ], { cwd: ROOT, encoding: 'utf8', env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
   assert.equal(first.status, 0, first.stderr || first.stdout);
   const before = fs.readFileSync(history, 'utf8');
 
   const resumed = spawnSync(process.execPath, [
     CURVES_CLI, '--version', 'v1', '--version-dir', v1Dir,
     '--history', history, '--out', out1, '--resume-curves', path.join(out1, 'curves.json'),
-  ], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
+  ], { cwd: ROOT, encoding: 'utf8', env: { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: dir }, windowsHide: true });
   assert.equal(resumed.status, 0, resumed.stderr || resumed.stdout);
   assert.deepEqual(JSON.parse(resumed.stdout), { resumed: true, version: 'v1' });
   assert.equal(fs.readFileSync(history, 'utf8'), before);

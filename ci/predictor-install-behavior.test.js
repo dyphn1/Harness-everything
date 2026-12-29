@@ -6,6 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const install = require('../skills/workflow/harness-everything/scripts/predictor/install');
 const { PINNED_CUA_S1_REVISION, readActive } = require('../skills/workflow/harness-everything/scripts/predictor/provider');
 const { validateVersionManifest } = require('../skills/workflow/harness-everything/scripts/predictor/manifest');
@@ -77,8 +79,8 @@ test('443 R4: cycle, publish, install, manifest and both runtimes agree on versi
   const activeFile = path.join(home, 'active.json');
   const loadAdapter = () => spawnSync(python, ['-B', '-c',
     "import sys; sys.path.insert(0,sys.argv[2]); import option_adapter; b=option_adapter.load_active_bundle(sys.argv[1], scorer_loader=lambda *_: (lambda _r: [], {})); print(b['version'])",
-    activeFile, adapterDir], { encoding: 'utf8' });
-  const env = { ...process.env, HARNESS_SYSTEM_ONE_HOME: home };
+    activeFile, adapterDir], { encoding: 'utf8', env: withoutPredictor(process.env) });
+  const env = { ...withoutPredictor(process.env), HARNESS_SYSTEM_ONE_HOME: home };
   const version = 's1-2026-12';
   const source = makeRepo(root, version, '.safetensors');
   const manifestFile = path.join(source, 'manifest.json');

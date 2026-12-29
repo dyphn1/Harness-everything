@@ -87,7 +87,7 @@ test('completed phases count once per card, with statements apart from tool reco
   fs.writeFileSync(path.join(repo, 'done.txt'), 'x\n');
   run(['verify', '--item', 'alpha']);
 
-  assert.match(run(['board', 'view', 'doc']).stdout, /Check: the page matches the decision[\s\S]*harness board confirm doc/);
+  assert.match(run(['board', 'view', 'doc']).stdout, /Check: the page matches the decision[\s\S]*harness\.js" board confirm doc/);
   assert.equal(run(['verify', '--item', 'doc']).status, 1, 'there is no command to run');
   const say = ['--what', 'read against the decision', '--evidence', 'docs/a.md'];
   assert.match(run(['board', 'confirm', 'doc', ...say]).stderr, /needs --by/);

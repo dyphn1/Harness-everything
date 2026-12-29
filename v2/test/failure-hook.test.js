@@ -75,7 +75,7 @@ test('delivered experience is marked runtime stale on contradictory invocation a
   f.run({ ...f.common, hook_event_name: 'SessionStart' });
   const pre = f.run({ ...f.common, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'codex exec --old-option' } });
   assert.match(pre.stdout, /old-option/);
-  failed(f, "unknown option '--old-option'");
+  f.run({ ...f.common, hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'codex exec --old-option' }, error: "unknown option '--old-option'" });
   const stale = JSON.parse(fs.readFileSync(path.join(f.dir, 'stale.json'), 'utf8'));
   assert.equal(stale['old-option'].reason, 'counter-example');
   const next = f.run({ ...f.common, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'codex exec --old-option' } });

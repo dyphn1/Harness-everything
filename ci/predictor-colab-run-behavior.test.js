@@ -7,6 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const { REPO } = require('../scripts/predictor-cycle/common');
 const { TASKS, trainCycle } = require('../scripts/predictor-cycle/train');
 const { remoteRunner } = require('../scripts/predictor-colab-run');
@@ -131,7 +133,7 @@ if (a[0] === 'upload') {
   if (process.env.FAKE_COLAB_FAIL_STOP === '1') { console.error('injected-stop-failure'); process.exit(1); }
 } else { record(); }
 `, { mode: 0o700 });
-  const env = { ...process.env, FAKE_COLAB_ROOT: fakeRoot, FAKE_COLAB_LOG: log };
+  const env = { ...withoutPredictor(process.env), FAKE_COLAB_ROOT: fakeRoot, FAKE_COLAB_LOG: log };
   env.PYTHON = process.platform === 'win32' ? 'python' : 'python3';
   env.PYTHONPATH = fitterDir;
   env.PYTHONNOUSERSITE = '1';
@@ -140,7 +142,6 @@ if (a[0] === 'upload') {
   env.S1_COLAB_FIT_LAYER_SCRIPT = fitter;
   env.S1_COLAB_FIT_LAYER_LOG = fitterLog;
   delete env.PYTHONHOME;
-  delete env.HARNESS_SYSTEM_ONE_MODE;
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   return { dataDir, fakeRoot, log, fitterLog, bin, env };
 }

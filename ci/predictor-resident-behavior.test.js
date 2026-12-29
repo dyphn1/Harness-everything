@@ -1,12 +1,14 @@
 'use strict';
 const { skillPath } = require('../ci/lib/skill-paths');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const { after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const install = require(skillPath('harness-everything', 'scripts/predictor/install'));
 const resident = require(skillPath('harness-everything', 'scripts/predictor/resident'));
 const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
@@ -294,7 +296,7 @@ test('S1-RS06 provider dispatch uses the real adapter and reports a missing ML r
 test('S1-RS07 operator CLI reports status and stops a running server', () => {
   const f = fixture();
   try {
-    const cli = args => spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/predictor/resident.js'), ...args], { encoding: 'utf8' });
+    const cli = args => spawnSync(process.execPath, [skillPath('harness-everything', 'scripts/predictor/resident.js'), ...args], { encoding: 'utf8', env: withoutPredictor(process.env) });
     assert.equal(JSON.parse(cli(['status', f.manifestPath]).stdout).running, false);
     assert.equal(resident.ensureReady(f.manifest, f.manifestPath, 20000, f.deps), true);
     const running = JSON.parse(cli(['status', f.manifestPath]).stdout);
@@ -398,11 +400,14 @@ test('S1-RS10c provider.scoreAsync dispatches by transport with the sync result 
 });
 
 // The probe preload proves which client path ran inside a real child process.
-const probeEnv = (mode, extra = {}) => ({ ...process.env,
+const probeEnv = (mode, extra = {}) => ({ ...withoutPredictor(process.env),
   NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} --require ./ci/fixtures/system-one-worker-probe.js`.trim(),
   HARNESS_TEST_WORKER_MODE: mode, ...extra });
 
 test('S1-RS11 the hook entry pre-scores over async IPC: it still scores when worker threads cannot start', () => {
+  assert.equal(Object.keys(probeEnv('deny')).some(key => /^HARNESS_(?:PREDICTOR|SYSTEM_ONE)_/i.test(key)), false);
+  assert.equal(withoutPredictor({ HARNESS_PREDICTOR_MODE: 'live', HARNESS_SYSTEM_ONE_MODE: 'live', KEEP: '1' }).KEEP, '1');
+  assert.deepEqual(withoutPredictor({ HARNESS_PREDICTOR_MODE: 'live', HARNESS_SYSTEM_ONE_CONFIG: '/x' }), {});
   const f = fixture();
   const root = path.resolve(__dirname, '..');
   try {
@@ -457,7 +462,7 @@ test('S1-RS13 manifest acceptance thresholds are validated, carried by scored re
   const corpus = path.join(root, 'benchmarks/fixtures/system-one-routing.json');
   const evaluateWith = f => {
     const output = path.join(f.dir, 'report.json');
-    const child = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), corpus, f.manifestPath, output], { cwd: root, encoding: 'utf8' });
+    const child = spawnSync(process.execPath, [path.join(root, 'scripts/predictor-evaluate.js'), corpus, f.manifestPath, output], { cwd: root, encoding: 'utf8', env: withoutPredictor(process.env) });
     assert.equal(child.status, 0, child.stderr);
     return JSON.parse(fs.readFileSync(output, 'utf8')).records.flatMap(r => r.runs).filter(r => r.decision.reason !== 'provider-exit');
   };
@@ -516,6 +521,56 @@ test('S1-RS15 repeated teardown waits for resident PID and removes every fixture
     if (process.platform === 'win32') {
       assert.equal(pidAlive(pid), false, `resident PID ${pid} leaked in teardown ${round}`);
     }
+  }
+});
+
+// Windows: a hook run through PowerShell waits until stdout closes, so the detached server must not inherit it.
+test('S1-RS16 cold start through PowerShell closes stdout while the resident server stays alive', {
+  skip: process.platform !== 'win32' ? 'Windows PowerShell pipe inheritance test' : false,
+}, async () => {
+  const f = fixture();
+  const childScript = path.join(f.dir, 'cold-start.js');
+  const residentPath = skillPath('harness-everything', 'scripts/predictor/resident');
+  fs.writeFileSync(childScript, [
+    "'use strict';",
+    `const resident = require(${JSON.stringify(residentPath)});`,
+    `const manifest = ${JSON.stringify(f.manifest)};`,
+    `const manifestPath = ${JSON.stringify(f.manifestPath)};`,
+    `const request = ${JSON.stringify(request)};`,
+    `const deps = { command: () => [${JSON.stringify(python)}, [${JSON.stringify(stub)}, '--serve']] };`,
+    'process.stdout.write(JSON.stringify(resident.score(request, manifest, manifestPath, deps)));',
+    '',
+  ].join('\n'));
+  const psQuote = value => value.replace(/'/g, "''");
+  const command = `& '${psQuote(process.execPath)}' '${psQuote(childScript)}'`;
+  const ps = spawn('powershell.exe', ['-NoProfile', '-Command', command], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  let stdout = '';
+  let stderr = '';
+  ps.stderr.on('data', chunk => { stderr += chunk; });
+  ps.stdout.on('data', chunk => { stdout += chunk; });
+  try {
+    const startMs = Date.now();
+    const closed = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve(false), 8000);
+      ps.stdout.once('close', () => { clearTimeout(timer); resolve(true); });
+    });
+    const elapsedMs = Date.now() - startMs;
+    assert.equal(closed, true, `PowerShell stdout stayed open past 8000 ms (elapsed ${elapsedMs} ms, stdout=${JSON.stringify(stdout)}, stderr=${JSON.stringify(stderr)})`);
+    assert.deepEqual(JSON.parse(stdout), { status: 'unavailable', reason: 'provider-starting' }, stderr);
+    const { state } = resident.stateFiles(f.manifest, f.manifestPath);
+    const deadline = Date.now() + 20000;
+    while (!fs.existsSync(state) && Date.now() < deadline) sleep(50);
+    const server = resident.readState(state);
+    assert.ok(server && pidAlive(server.pid), `resident server must stay alive after stdout closed (stderr=${JSON.stringify(stderr)})`);
+  } finally {
+    if (ps.exitCode === null) ps.kill();
+    const { state } = resident.stateFiles(f.manifest, f.manifestPath);
+    const waitDeadline = Date.now() + 3000;
+    while (!fs.existsSync(state) && Date.now() < waitDeadline) sleep(25);
+    cleanup(f);
   }
 });
 

@@ -90,6 +90,21 @@ exported or supported; OpenCode 1.x / V1 is unsupported. OpenCode V2 rejects
 named-export-only plugins with `Plugin must export a default definition with an
 id and an effect or setup function` (SchemaError at `["default"]`).
 
+### Workflow tool permission
+
+The plugin registers `harness_workflow` on OpenCode V2. The tool uses the
+controller's validation and receives the session from OpenCode. Add this
+ordered permission rule after any matching broad deny; keep
+`external_directory` denied and the shell allow list unchanged:
+
+```json
+{"action":"harness_workflow","resource":"*","effect":"allow"}
+```
+
+The tool checks that permission for the current session and agent before it
+invokes the controller. If the tool cannot register, the injected contract
+continues to show the existing controller command.
+
 When OpenCode runs on Bun, its Harness router needs `node` on the OpenCode
 process's `PATH`. Run `node --version` from the same environment that launches
 OpenCode and check it against the [Harness Node.js baseline](../docs/engineering/repository-contract.md).

@@ -186,7 +186,7 @@ function planPlugin(host, args, result, discover) {
   if (!context.commandAvailable(host)) {
     if (discover && host === 'codex' && !require('./codex-hooks-manage').status().installed) return false;
     if (discover && host === 'claude' && !settings().some(item => item.commands.length)) return false;
-    throw new Error('Install the host CLI and check ' + host + ' --version.');
+    throw new Error(`The ${host} CLI was not found. Install it, check ${host} --version, then run this command again.`);
   }
   const { plugin, current, changes } = pluginPlan(host, context, discover);
   if (discover && !plugin && !changes.length) return false;
@@ -296,7 +296,10 @@ async function main(args) {
     const doctor = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'doctor'], { encoding: 'utf8' });
     result.doctor = doctor.stdout || doctor.stderr;
     if (!json) process.stdout.write(result.doctor);
-    if (doctor.status !== 0) throw new Error('Review the findings from harness doctor.');
+    // The plans above have checked their own result. Of the findings, only broken hooks spoil an update (#835).
+    const broken = ['missing-hook-files', 'npx-cache-hooks', ...(plans.some(item => item.host === 'codex') ? ['codex-hook-runtime'] : [])];
+    const warnings = [...result.doctor.matchAll(/^WARN ([\w-]+)/gm)].map(match => match[1]);
+    if (doctor.status !== 0 && (!warnings.length || warnings.some(id => broken.includes(id)))) throw new Error('Review the findings from harness doctor.');
     result.status = result.next ? 'trust-required' : 'current';
     result.message = result.next || 'Harness is current. Start a new session to load changes.';
     for (const item of plans) if (item.backup) result.message += ' Previous plugin retained at ' + item.backup;
@@ -309,4 +312,6 @@ async function main(args) {
   }
 }
 
-main(process.argv.slice(2)).then(status => { process.exitCode = status; });
+if (require.main === module) main(process.argv.slice(2)).then(status => { process.exitCode = status; });
+
+module.exports = { planPlugin };

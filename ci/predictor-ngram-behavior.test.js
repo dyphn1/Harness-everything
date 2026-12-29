@@ -7,6 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { clearPredictorEnv, withoutPredictor } = require('./lib/isolated-test-process');
+clearPredictorEnv();
 const ngram = require(skillPath('harness-everything', 'scripts/predictor/ngram'));
 const provider = require(skillPath('harness-everything', 'scripts/predictor/provider'));
 const { createRequest, decide } = require(skillPath('harness-everything', 'scripts/predictor/contract'));
@@ -53,7 +55,7 @@ test('S1-N02 featurization follows the pinned rules', () => {
 test('S1-N03 the Python trainer and the Node provider produce identical features', () => {
   const texts = ['commit all changes', '幫我修正 parser 的錯誤並補測試', '  MIXED Case\ttext 😀 ', 'x', '重構 plugin 介面，跨兩個 repo'];
   const hashes = ['', 'a', 'foobar', '3:修正測'];
-  const r = spawnSync(python, [path.join(__dirname, 'predictor-ngram-parity.py')], { input: JSON.stringify({ texts, hashes, nmax: 3, dim: 1 << 16 }), encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8' } });
+  const r = spawnSync(python, [path.join(__dirname, 'predictor-ngram-parity.py')], { input: JSON.stringify({ texts, hashes, nmax: 3, dim: 1 << 16 }), encoding: 'utf8', env: { ...withoutPredictor(process.env), PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8' } });
   assert.equal(r.status, 0, r.stderr);
   const py = JSON.parse(r.stdout);
   assert.deepEqual(py.hash, hashes.map(h => ngram.fnv1a32(h)));

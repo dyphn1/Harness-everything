@@ -46,4 +46,9 @@ function stateDir(cwd = process.cwd(), env = process.env) {
   return dir;
 }
 
-module.exports = { harnessHome, repoRoot, stateDir, submodulePaths, superproject };
+function cliCommand(args = []) {
+  const cli = path.resolve(__dirname, '../bin/harness.js');
+  return `node "${cli}"${args.length ? ` ${args.join(' ')}` : ''}`;
+}
+
+module.exports = { harnessHome, repoRoot, stateDir, submodulePaths, superproject, cliCommand };

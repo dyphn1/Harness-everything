@@ -436,14 +436,15 @@ const sha = (...parts) => crypto.createHash('sha256').update(parts.join('\0')).d
 const claimDir = (cwd, { session, host }) => path.join(stateDir(cwd), 'shown', sha(session, host));
 
 // True for the first caller only: hooks of one session can run at the same time.
-function claimLesson(cwd, { session, host, agent, phase, id }) {
-  const dir = claimDir(cwd, { session, host });
+function claim(dir, ...parts) {
   fs.mkdirSync(dir, { recursive: true });
-  try { fs.writeFileSync(path.join(dir, sha(agent || '', phase, id)), '', { flag: 'wx' }); return true; } catch (error) {
+  try { fs.writeFileSync(path.join(dir, sha(...parts)), '', { flag: 'wx' }); return true; } catch (error) {
     if (error.code === 'EEXIST') return false;
     throw error;
   }
 }
+
+const claimLesson = (cwd, { session, host, agent, phase, id }) => claim(claimDir(cwd, { session, host }), agent || '', phase, id);
 
 function resetLessonClaims(cwd, who) {
   fs.rmSync(claimDir(cwd, who), { recursive: true, force: true });
@@ -488,6 +489,7 @@ function observe(cwd, obs) {
 }
 
 module.exports = {
+  claim,
   canonicalExisting,
   treeHash,
   headCommit,
