@@ -34,6 +34,19 @@ function ok(result) {
   return JSON.parse(result.stdout);
 }
 
+function backupResidue(root) {
+  const found = [];
+  const visit = directory => {
+    for (const name of fs.readdirSync(directory)) {
+      const file = path.join(directory, name);
+      if (name === '.harness-opencode-update' || name.endsWith('.bak')) found.push(file);
+      if (fs.statSync(file).isDirectory()) visit(file);
+    }
+  };
+  if (fs.existsSync(root)) visit(root);
+  return found;
+}
+
 test('checkout: preview, install, V2 import and no-op update', async t => {
   const { dir, entry, bundle, run } = fixture(t);
   assert.equal(ok(run('install', ['--dry-run'])).action, 'install');
@@ -58,11 +71,14 @@ test('checkout: preview, install, V2 import and no-op update', async t => {
 });
 
 test('npm layout: update requires consent and survives removal of the cache', t => {
-  const { home, entry, bundle, run } = fixture(t, false);
+  const { home, dir, entry, bundle, run } = fixture(t, false);
   const pkg = path.join(home, '_npx', 'pkg');
-  for (const file of ['bin', 'scripts', 'package.json', 'opencode-plugin/index.mjs', 'plugins/harness-everything', 'v2', 'hooks/hooks.json', 'hooks/scripts/lib/command-name.js']) {
+  for (const file of ['bin', 'scripts', 'package.json', 'opencode-plugin/index.mjs', 'v2', 'hooks/hooks.json', 'hooks/scripts/lib/command-name.js']) {
     fs.cpSync(path.join(root, file), path.join(pkg, file), { recursive: true });
   }
+  const pkgPlugin = path.join(pkg, 'plugins', 'harness-everything');
+  fs.mkdirSync(path.dirname(pkgPlugin), { recursive: true });
+  require('node:child_process').execFileSync(process.execPath, [path.join(root, 'scripts', 'host-plugin-stage.js'), pkgPlugin]);
   assert.equal(ok(run('install', [], pkg)).action, 'install');
   const source = path.join(pkg, 'opencode-plugin', 'index.mjs');
   fs.appendFileSync(source, '\n// changed\n');
@@ -71,9 +87,295 @@ test('npm layout: update requires consent and survives removal of the cache', t 
   assert.notDeepEqual(fs.readFileSync(entry), fs.readFileSync(source));
   assert.equal(ok(run('update', ['--yes'], pkg)).action, 'update');
   assert.deepEqual(fs.readFileSync(entry), fs.readFileSync(source));
+  assert.deepEqual(backupResidue(dir), []);
   fs.rmSync(pkg, { recursive: true });
   assertCompleteHostPackage(bundle);
   assert.doesNotMatch(fs.readFileSync(entry, 'utf8'), /_npx/);
+});
+
+test('update recovers an interrupted legacy backup and leaves no backup residue', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install')).action, 'install');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const saved = JSON.parse(fs.readFileSync(marker, 'utf8'));
+  saved.version = '0.0.0';
+  fs.appendFileSync(entry, '\n// previous verified version\n');
+  saved.entry = require('../scripts/codex-hooks-manage').entryHash(fs.readFileSync(entry, 'base64'));
+  saved.bundle = require('../scripts/codex-hooks-manage').treeHash(bundle);
+  fs.writeFileSync(marker, JSON.stringify(saved) + '\n');
+
+  const stale = path.join(dir, '.harness-opencode-update');
+  fs.mkdirSync(stale);
+  for (const file of [entry, bundle, marker]) fs.cpSync(file, path.join(stale, 'old-' + path.basename(file)), { recursive: true });
+  fs.rmSync(entry);
+
+  const preview = ok(run('update', ['--dry-run']));
+  assert.equal(preview.status, 'preview');
+  assert.deepEqual(preview.recovery, [{ path: stale, action: 'recover' }]);
+  for (const target of [entry, bundle, marker, stale]) assert.ok(preview.changes.includes(target), target);
+
+  const declined = run('update');
+  assert.notEqual(declined.status, 0);
+  assert.equal(fs.existsSync(entry), false);
+  assert.equal(fs.existsSync(stale), true);
+
+  const updated = ok(run('update', ['--yes']));
+  assert.equal(updated.action, 'update');
+  assertCompleteHostPackage(bundle);
+  assert.equal(fs.existsSync(entry), true);
+  assert.deepEqual(backupResidue(dir), []);
+});
+
+test('OpenCode refuses to overwrite an intact user-modified live install even with a backup', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install')).action, 'install');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const stale = path.join(dir, '.harness-opencode-update');
+  fs.mkdirSync(stale);
+  for (const file of [entry, bundle, marker]) fs.cpSync(file, path.join(stale, 'old-' + path.basename(file)), { recursive: true });
+  const modified = '/* user edit */\n';
+  fs.writeFileSync(entry, modified);
+
+  for (const extra of [['--dry-run'], [], ['--yes']]) {
+    const blocked = run('update', extra);
+    assert.notEqual(blocked.status, 0);
+    assert.match(blocked.stdout + blocked.stderr, /Untracked, incomplete or modified OpenCode files/);
+    assert.equal(fs.readFileSync(entry, 'utf8'), modified);
+    assert.equal(fs.existsSync(stale), true);
+    for (const file of [entry, bundle, marker]) {
+      assert.equal(fs.existsSync(path.join(stale, 'old-' + path.basename(file))), true);
+    }
+  }
+});
+
+test('OpenCode refuses to overwrite user-modified live entry when marker is missing even with a valid backup', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install')).action, 'install');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const stale = path.join(dir, '.harness-opencode-update');
+  fs.mkdirSync(stale);
+  for (const file of [entry, bundle, marker]) fs.cpSync(file, path.join(stale, 'old-' + path.basename(file)), { recursive: true });
+  fs.rmSync(marker);
+  const modified = '/* user edit without marker */\n';
+  fs.writeFileSync(entry, modified);
+
+  for (const extra of [['--dry-run'], [], ['--yes']]) {
+    const blocked = run('update', extra);
+    assert.notEqual(blocked.status, 0);
+    assert.match(blocked.stdout + blocked.stderr, /Untracked, incomplete or modified OpenCode files/);
+    assert.equal(fs.readFileSync(entry, 'utf8'), modified);
+    assert.equal(fs.existsSync(marker), false);
+    assert.equal(fs.existsSync(stale), true);
+    for (const file of [entry, bundle, marker]) {
+      assert.equal(fs.existsSync(path.join(stale, 'old-' + path.basename(file))), true);
+    }
+  }
+});
+
+test('OpenCode incomplete install with current backup lists all live targets and requires --yes', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install')).action, 'install');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const stale = path.join(dir, '.harness-opencode-update');
+  fs.mkdirSync(stale);
+  for (const file of [entry, bundle, marker]) fs.cpSync(file, path.join(stale, 'old-' + path.basename(file)), { recursive: true });
+  fs.rmSync(entry);
+
+  const preview = ok(run('update', ['--dry-run']));
+  assert.equal(preview.status, 'preview');
+  assert.deepEqual(preview.recovery, [{ path: stale, action: 'recover' }]);
+  for (const target of [entry, bundle, marker, stale]) assert.ok(preview.changes.includes(target), target);
+
+  assert.notEqual(run('update').status, 0);
+  assert.equal(fs.existsSync(entry), false);
+  assert.equal(fs.existsSync(stale), true);
+
+  const recovered = ok(run('update', ['--yes']));
+  assert.equal(recovered.action, 'keep');
+  for (const target of [entry, bundle, marker, stale]) assert.ok(recovered.changes.includes(target), target);
+  assert.equal(fs.existsSync(entry), true);
+  assert.equal(fs.existsSync(stale), false);
+});
+
+test('OpenCode healthy install warns and exits 0 when residue cleanup hits EPERM or EBUSY', t => {
+  for (const code of ['EPERM', 'EBUSY']) {
+    const { home, dir, entry, bundle, run } = fixture(t);
+    assert.equal(ok(run('install')).action, 'install');
+    const marker = path.join(dir, '.harness-opencode.json');
+    const stale = path.join(dir, '.harness-opencode-update');
+    fs.mkdirSync(stale);
+    for (const file of [entry, bundle, marker]) fs.cpSync(file, path.join(stale, 'old-' + path.basename(file)), { recursive: true });
+
+    const declined = run('update');
+    assert.notEqual(declined.status, 0);
+    assert.equal(fs.existsSync(stale), true);
+
+    const preload = path.join(home, `lock-${code}.js`);
+    fs.writeFileSync(preload, [
+      "const fs = require('node:fs');",
+      `const target = ${JSON.stringify(stale)};`,
+      'const originalRmSync = fs.rmSync;',
+      'fs.rmSync = (file, options) => {',
+      '  if (file === target) {',
+      `    const error = new Error('Simulated ${code}');`,
+      `    error.code = '${code}';`,
+      '    throw error;',
+      '  }',
+      '  return originalRmSync(file, options);',
+      '};'
+    ].join('\n'));
+    const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, HARNESS_STATE_HOME: path.join(home, 'state'),
+      XDG_CONFIG_HOME: path.dirname(dir), CODEX_HOME: path.join(home, '.codex'), CLAUDE_CONFIG_DIR: path.join(home, '.claude') };
+    delete env.HARNESS_WORKSPACE_ROOT;
+    const locked = spawnSync(process.execPath,
+      ['--require', preload, path.join(root, 'scripts', 'update.js'), '--opencode', '--json', '--yes'],
+      { cwd: home, env, encoding: 'utf8' });
+    assert.equal(locked.status, 0, locked.stdout + locked.stderr);
+    assert.equal(JSON.parse(locked.stdout).status, 'current');
+    assert.ok(locked.stderr.includes('[warning]') && locked.stderr.includes(code), locked.stderr);
+    assert.equal(fs.existsSync(stale), true);
+
+    const retried = ok(run('update', ['--yes']));
+    assert.equal(retried.action, 'keep');
+    assert.equal(fs.existsSync(stale), false);
+  }
+});
+
+test('OpenCode dry-run reports stale recovery residue without changing the live install', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install')).action, 'install');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const stale = path.join(dir, '.harness-opencode-update');
+  const before = {
+    entry: fs.readFileSync(entry),
+    marker: fs.readFileSync(marker),
+    bundle: require('../scripts/codex-hooks-manage').treeHash(bundle)
+  };
+  fs.mkdirSync(stale);
+  const oldEntry = Buffer.concat([before.entry, Buffer.from('\n// stale 1.33.0 entry\n')]);
+  const oldMarker = JSON.parse(before.marker);
+  oldMarker.version = '1.33.0';
+  oldMarker.entry = require('../scripts/codex-hooks-manage').entryHash(oldEntry.toString('base64'));
+  for (const [file, content] of [
+    [entry, oldEntry],
+    [bundle, null],
+    [marker, Buffer.from(JSON.stringify(oldMarker) + '\n')]
+  ]) {
+    const backup = path.join(stale, 'old-' + path.basename(file));
+    if (content) fs.writeFileSync(backup, content);
+    else fs.cpSync(file, backup, { recursive: true });
+  }
+
+  const preview = ok(run('update', ['--dry-run']));
+  assert.equal(preview.status, 'preview');
+  assert.deepEqual(preview.recovery, [{ path: stale, action: 'cleanup' }]);
+  assert.deepEqual(fs.readFileSync(entry), before.entry);
+  assert.deepEqual(fs.readFileSync(marker), before.marker);
+  assert.equal(require('../scripts/codex-hooks-manage').treeHash(bundle), before.bundle);
+  assert.equal(fs.existsSync(stale), true);
+});
+
+test('verified OpenCode install only cleans residue, and failed recovery rolls back every restore', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install')).action, 'install');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const stale = path.join(dir, '.harness-opencode-update');
+  const previousEntry = fs.readFileSync(entry);
+  const previousMarker = fs.readFileSync(marker);
+  const { entryHash, treeHash } = require('../scripts/codex-hooks-manage');
+  const previousBundle = treeHash(bundle);
+  fs.mkdirSync(stale);
+  const oldEntry = Buffer.concat([previousEntry, Buffer.from('\n// stale 1.33.0 entry\n')]);
+  const oldMarker = JSON.parse(previousMarker);
+  oldMarker.version = '1.33.0';
+  oldMarker.entry = entryHash(oldEntry.toString('base64'));
+  for (const [file, content] of [[entry, oldEntry], [bundle, null], [marker, Buffer.from(JSON.stringify(oldMarker) + '\n')]]) {
+    const backup = path.join(stale, 'old-' + path.basename(file));
+    if (content) fs.writeFileSync(backup, content);
+    else fs.cpSync(file, backup, { recursive: true });
+  }
+
+  const cleaned = ok(run('update', ['--yes']));
+  assert.equal(cleaned.action, 'keep');
+  assert.deepEqual(fs.readFileSync(entry), previousEntry);
+  assert.deepEqual(fs.readFileSync(marker), previousMarker);
+  assert.equal(treeHash(bundle), previousBundle);
+  assert.equal(fs.existsSync(stale), false);
+
+  fs.mkdirSync(stale);
+  for (const file of [entry, bundle, marker]) fs.cpSync(file, path.join(stale, 'old-' + path.basename(file)), { recursive: true });
+  fs.rmSync(entry);
+  const updaterPath = require.resolve('../scripts/lib/update-opencode');
+  const priorConfig = process.env.XDG_CONFIG_HOME;
+  const originalRenameSync = fs.renameSync;
+  process.env.XDG_CONFIG_HOME = path.dirname(dir);
+  delete require.cache[updaterPath];
+  const updater = require(updaterPath);
+  let failedRestore = false;
+  fs.renameSync = (source, destination) => {
+    if (!failedRestore && source === path.join(stale, 'old-.harness-opencode.json')) {
+      failedRestore = true;
+      throw new Error('Simulated OpenCode recovery failure');
+    }
+    return originalRenameSync(source, destination);
+  };
+  try {
+    assert.throws(() => updater.update(['--yes'], {}), /Simulated OpenCode recovery failure/);
+  } finally {
+    fs.renameSync = originalRenameSync;
+    if (priorConfig === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = priorConfig;
+    delete require.cache[updaterPath];
+  }
+  assert.equal(failedRestore, true);
+  assert.equal(fs.existsSync(entry), false);
+  assert.equal(treeHash(bundle), previousBundle);
+  assert.deepEqual(fs.readFileSync(marker), previousMarker);
+  assert.equal(fs.existsSync(stale), true);
+  for (const file of [entry, bundle, marker]) assert.equal(fs.existsSync(path.join(stale, 'old-' + path.basename(file))), true);
+});
+
+test('OpenCode swap failure restores the previous installation', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install')).action, 'install');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const saved = JSON.parse(fs.readFileSync(marker, 'utf8'));
+  saved.version = '0.0.0';
+  fs.appendFileSync(entry, '\n// previous verified version\n');
+  saved.entry = require('../scripts/codex-hooks-manage').entryHash(fs.readFileSync(entry, 'base64'));
+  saved.bundle = require('../scripts/codex-hooks-manage').treeHash(bundle);
+  fs.writeFileSync(marker, JSON.stringify(saved) + '\n');
+  const previousEntry = fs.readFileSync(entry);
+  const previousMarker = fs.readFileSync(marker);
+  const { treeHash } = require('../scripts/codex-hooks-manage');
+  const previousBundle = treeHash(bundle);
+  const updaterPath = require.resolve('../scripts/lib/update-opencode');
+  const priorConfig = process.env.XDG_CONFIG_HOME;
+  const originalRenameSync = fs.renameSync;
+  let failedPublish = false;
+  process.env.XDG_CONFIG_HOME = path.dirname(dir);
+  delete require.cache[updaterPath];
+  const updater = require(updaterPath);
+  fs.renameSync = (source, destination) => {
+    if (!failedPublish && path.basename(source) === path.basename(entry) && destination === entry) {
+      failedPublish = true;
+      throw new Error('Simulated OpenCode publish failure');
+    }
+    return originalRenameSync(source, destination);
+  };
+  try {
+    assert.throws(() => updater.update(['--yes'], {}), /Simulated OpenCode publish failure/);
+  } finally {
+    fs.renameSync = originalRenameSync;
+    if (priorConfig === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = priorConfig;
+    delete require.cache[updaterPath];
+  }
+  assert.equal(failedPublish, true);
+  assert.deepEqual(fs.readFileSync(entry), previousEntry);
+  assert.deepEqual(fs.readFileSync(marker), previousMarker);
+  assert.equal(treeHash(bundle), previousBundle);
+  assert.deepEqual(backupResidue(dir), []);
 });
 
 test('foreign or project plugin blocks installation without changing user files', t => {

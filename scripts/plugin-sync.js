@@ -749,7 +749,7 @@ function syncAgy(context) {
       const staged = spawnSync(process.execPath, [path.join(__dirname, 'host-plugin-stage.js'), sourcePackage], { encoding: 'utf8' });
       if (staged.status !== 0) throw new Error(`could not generate the host package: ${(staged.stderr || staged.stdout || '').trim()}`);
     }
-    assertCompleteHostPackage(sourcePackage, { name: context.plugin });
+    const sourceManifest = assertCompleteHostPackage(sourcePackage, { name: context.plugin });
     fs.mkdirSync(targetParent, { recursive: true });
     fs.cpSync(sourcePackage, stagingDir, { recursive: true });
 
@@ -757,16 +757,22 @@ function syncAgy(context) {
       fs.renameSync(effectiveTarget, backupDir);
       try {
         fs.renameSync(stagingDir, effectiveTarget);
-        if (!context.preserveBackup) fs.rmSync(backupDir, { recursive: true, force: true });
+        const installedManifest = assertCompleteHostPackage(effectiveTarget, { name: context.plugin });
+        if (installedManifest.version !== sourceManifest.version) throw new Error('Installed AGY package version does not match the staged package.');
       } catch (swapErr) {
-        if (fs.existsSync(backupDir) && !fs.existsSync(effectiveTarget)) {
+        if (fs.existsSync(backupDir)) {
+          if (fs.existsSync(effectiveTarget)) fs.renameSync(effectiveTarget, stagingDir);
           fs.renameSync(backupDir, effectiveTarget);
         }
         throw swapErr;
       }
     } else {
       fs.renameSync(stagingDir, effectiveTarget);
+      const installedManifest = assertCompleteHostPackage(effectiveTarget, { name: context.plugin });
+      if (installedManifest.version !== sourceManifest.version) throw new Error('Installed AGY package version does not match the staged package.');
     }
+
+    if (!context.preserveBackup) removeAgyBackups(effectiveTarget, context.warn);
 
     return { host: 'agy', status: 'synchronized', action, target: effectiveTarget,
       ...(context.preserveBackup && fs.existsSync(backupDir) ? { backup: backupDir } : {}) };
@@ -777,6 +783,183 @@ function syncAgy(context) {
     return { host: 'agy', status: 'failed', action, error: `AGY plugin ${action} failed: ${err.message}` };
   } finally {
     if (generated) fs.rmSync(generated, { recursive: true, force: true });
+  }
+}
+
+function isAgyBackupName(target, name) {
+  const escaped = path.basename(target).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('^' + escaped + '\\.(?:\\d+\\.\\d+\\.\\d+|\\d+)\\.\\d+\\.bak$').test(name);
+}
+
+function agyCleanupLedgerPath(target) {
+  return path.join(path.dirname(path.dirname(target)), '.harness-agy-cleanup-pending.json');
+}
+
+function agyDirectoryIdentity(directory) {
+  const stat = fs.lstatSync(directory, { bigint: true });
+  if (!stat.isDirectory()) return null;
+  return { deviceId: stat.dev.toString(), fileId: stat.ino.toString() };
+}
+
+function matchesAgyPendingEntry(entry, directory) {
+  if (!entry) return false;
+  const identity = agyDirectoryIdentity(directory);
+  return Boolean(identity && entry.deviceId === identity.deviceId && entry.fileId === identity.fileId);
+}
+
+function readAgyPendingCleanup(target) {
+  const ledger = agyCleanupLedgerPath(target);
+  let stat;
+  try { stat = fs.lstatSync(ledger); }
+  catch (error) { if (error.code === 'ENOENT') return new Map(); throw error; }
+  if (!stat.isFile()) return new Map();
+  try {
+    const parsed = JSON.parse(fs.readFileSync(ledger, 'utf8'));
+    if (!Array.isArray(parsed)) return new Map();
+    const pending = new Map();
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object') continue;
+      if (typeof entry.path !== 'string' || typeof entry.deviceId !== 'string' || typeof entry.fileId !== 'string') continue;
+      if (!/^\d+$/.test(entry.deviceId) || !/^\d+$/.test(entry.fileId)) continue;
+      const resolved = path.resolve(entry.path);
+      pending.set(resolved, { path: resolved, deviceId: entry.deviceId, fileId: entry.fileId });
+    }
+    return pending;
+  } catch {
+    return new Map();
+  }
+}
+
+function writeAgyPendingCleanup(target, pending) {
+  const ledger = agyCleanupLedgerPath(target);
+  if (pending.size === 0) {
+    try { fs.rmSync(ledger, { force: true }); }
+    catch (error) { if (error.code !== 'ENOENT' && error.code !== 'EPERM' && error.code !== 'EBUSY') throw error; }
+    return;
+  }
+  const temp = `${ledger}.${process.pid}.${Date.now()}.tmp`;
+  fs.mkdirSync(path.dirname(ledger), { recursive: true });
+  const entries = [...pending.values()].sort((a, b) => a.path.localeCompare(b.path));
+  fs.writeFileSync(temp, JSON.stringify(entries, null, 2) + '\n');
+  try {
+    fs.renameSync(temp, ledger);
+  } catch (error) {
+    try { fs.rmSync(temp, { force: true }); } catch (_) {}
+    throw error;
+  }
+}
+
+function agyBackupCandidates(target) {
+  const parent = path.dirname(target);
+  let names;
+  try { names = fs.readdirSync(parent); } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  return names.filter(name => isAgyBackupName(target, name)).map(name => path.join(parent, name)).filter(backup => {
+    try { return fs.lstatSync(backup).isDirectory(); }
+    catch (error) { if (error.code === 'ENOENT' || error.code === 'EPERM' || error.code === 'EBUSY') return false; throw error; }
+  });
+}
+
+function listAgyBackups(target) {
+  const pending = readAgyPendingCleanup(target);
+  return agyBackupCandidates(target).filter(backup => {
+    try {
+      if (matchesAgyPendingEntry(pending.get(path.resolve(backup)), backup)) return true;
+      return isCompleteHostPackage(backup, path.basename(target));
+    } catch (error) {
+      if (error.code === 'ENOENT' || error.code === 'EPERM' || error.code === 'EBUSY') return false;
+      throw error;
+    }
+  });
+}
+
+function removeAgyBackups(target, warn = message => console.warn(message)) {
+  const parent = path.resolve(path.dirname(target));
+  const pending = readAgyPendingCleanup(target);
+  let changed = false;
+  const candidates = agyBackupCandidates(target);
+  const candidateSet = new Set(candidates.map(entry => path.resolve(entry)));
+  for (const [entryPath, entry] of [...pending.entries()]) {
+    if (path.dirname(entryPath) !== parent || !isAgyBackupName(target, path.basename(entryPath))) continue;
+    if (!candidateSet.has(entryPath)) {
+      try {
+        const stat = fs.lstatSync(entryPath, { bigint: true, throwIfNoEntry: false });
+        if (stat === undefined) {
+          pending.delete(entryPath);
+          changed = true;
+        } else if (!stat.isDirectory() || stat.dev.toString() !== entry.deviceId || stat.ino.toString() !== entry.fileId) {
+          pending.delete(entryPath);
+          changed = true;
+          warn(`[warning] AGY backup path identity changed at ${entryPath}; preserving its contents and clearing the stale cleanup entry.`);
+        }
+      } catch (error) {
+        if (error.code === 'ENOENT') {
+          pending.delete(entryPath);
+          changed = true;
+        }
+      }
+    }
+  }
+  for (const backup of candidates) {
+    const resolved = path.resolve(backup);
+    const entry = pending.get(resolved);
+    let currentIdentity;
+    try {
+      currentIdentity = agyDirectoryIdentity(resolved);
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        if (entry && pending.delete(resolved)) changed = true;
+        continue;
+      }
+      warn(`[warning] AGY plugin synchronized, but backup cleanup failed at ${backup}: ${error.code || error.message}`);
+      continue;
+    }
+    if (!currentIdentity) {
+      if (entry) {
+        pending.delete(resolved);
+        changed = true;
+        warn(`[warning] AGY backup path identity changed at ${resolved}; preserving its contents and clearing the stale cleanup entry.`);
+      }
+      continue;
+    }
+    let tracked = false;
+    if (entry) {
+      if (entry.deviceId === currentIdentity.deviceId && entry.fileId === currentIdentity.fileId) {
+        tracked = true;
+      } else {
+        pending.delete(resolved);
+        changed = true;
+        warn(`[warning] AGY backup path identity changed at ${resolved}; preserving its contents and clearing the stale cleanup entry.`);
+      }
+    }
+    try {
+      if (!tracked) {
+        if (!isCompleteHostPackage(backup, path.basename(target))) continue;
+        pending.set(resolved, { path: resolved, deviceId: currentIdentity.deviceId, fileId: currentIdentity.fileId });
+        try {
+          writeAgyPendingCleanup(target, pending);
+        } catch (writeError) {
+          pending.delete(resolved);
+          throw writeError;
+        }
+        tracked = true;
+        changed = false;
+      }
+      fs.rmSync(backup, { recursive: true, force: true });
+      if (pending.delete(resolved)) changed = true;
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        if (pending.delete(resolved)) changed = true;
+      } else {
+        warn(`[warning] AGY plugin synchronized, but backup cleanup failed at ${backup}: ${error.code || error.message}`);
+      }
+    }
+  }
+  if (changed) {
+    try {
+      writeAgyPendingCleanup(target, pending);
+    } catch (error) {
+      warn(`[warning] AGY backup cleanup ledger update failed at ${agyCleanupLedgerPath(target)}: ${error.code || error.message}`);
+    }
   }
 }
 
@@ -906,6 +1089,8 @@ module.exports = {
   DEFAULTS,
   commandLine,
   createContext,
+  listAgyBackups,
+  removeAgyBackups,
   findMarketplace,
   findPlugin,
   main,

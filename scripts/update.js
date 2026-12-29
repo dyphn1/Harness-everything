@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { isDeepStrictEqual } = require('node:util');
 const { randomUUID } = require('node:crypto');
-const { createContext, queryClaudePlugin, queryCodexPlugin, sync } = require('./plugin-sync');
+const { createContext, listAgyBackups, queryClaudePlugin, queryCodexPlugin, removeAgyBackups, sync } = require('./plugin-sync');
 const { assertCompleteHostPackage, referencedScripts } = require('./lib/host-package');
 const { settingsText, migrateHarnessHooks, isNpxCachePath } = require('./lib/claude-hooks');
 const { semverLess } = require('../v2/lib/probes');
@@ -163,6 +163,21 @@ function pluginPlan(host, context, discover = false) {
   return { plugin, current: !semverLess(plugin.version, version), changes: [] };
 }
 
+function restoreAgyBackup(target, backup) {
+  const failed = path.join(path.dirname(path.dirname(target)), `.${path.basename(target)}.${process.pid}.${Date.now()}.failed`);
+  if (fs.existsSync(target)) fs.renameSync(target, failed);
+  try {
+    fs.renameSync(backup, target);
+  } catch (error) {
+    if (!fs.existsSync(target) && fs.existsSync(failed)) fs.renameSync(failed, target);
+    throw error;
+  }
+  if (fs.existsSync(failed)) {
+    try { fs.rmSync(failed, { recursive: true, force: true }); }
+    catch (error) { console.warn(`[warning] AGY rollback succeeded, but failed update cleanup failed at ${failed}: ${error.code || error.message}`); }
+  }
+}
+
 function planPlugin(host, args, result, discover) {
   const json = args.includes('--json');
   const agyTarget = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'harness-everything');
@@ -182,21 +197,37 @@ function planPlugin(host, args, result, discover) {
     console.log(host + ' user plugin: ' + result.action + ' (' + (result.version || 'absent') + ')');
     for (const { file, commands } of result.changes) console.log(file + ' — remove ' + commands.length + ' hook(s)\n' + commands.join('\n'));
   }
+  let hasAgyBackups = false;
   if (host === 'agy') {
     result.target = agyTarget;
     if (!current) result.changes.push(agyTarget);
+    const backups = listAgyBackups(agyTarget);
+    hasAgyBackups = backups.length > 0;
+    result.changes.push(...backups);
+    if (!json) for (const backup of backups) console.log('AGY stale backup cleanup: ' + backup);
   }
   if (host === 'codex' && !current) result.next = 'Open /hooks in Codex and trust one set of hooks.';
-  result.requiresConsent = changes.length > 0 || (host === 'agy' && Boolean(plugin) && !current);
+  result.requiresConsent = changes.length > 0 || (host === 'agy' && ((Boolean(plugin) && !current) || hasAgyBackups));
   return () => {
     if (!current) {
       const [outcome] = sync({ host, json, agyTarget, preserveBackup: host === 'agy' }).results;
       if (outcome.status !== 'synchronized') throw new Error(outcome.error || outcome.reason);
-      const updated = pluginPlan(host, context);
-      if (!updated.current) throw new Error('Check the user plugin and hook files with harness update --host ' + host + ' --dry-run.');
+      let updated;
+      try {
+        updated = pluginPlan(host, context);
+        if (!updated.current) throw new Error('Check the user plugin and hook files with harness update --host ' + host + ' --dry-run.');
+      } catch (error) {
+        if (outcome.backup) {
+          try { restoreAgyBackup(agyTarget, outcome.backup); }
+          catch (rollbackError) { throw new Error(`${error.message} AGY rollback failed: ${rollbackError.message}`); }
+        }
+        throw error;
+      }
       result.version = updated.plugin.version;
-      if (outcome.backup) result.backup = outcome.backup;
+    } else if (host === 'agy' && !pluginPlan(host, context).current) {
+      throw new Error('Check the user plugin and hook files with harness update --host agy --dry-run.');
     }
+    if (host === 'agy') removeAgyBackups(agyTarget);
     for (const item of changes) checkUnchanged(item);
     for (const item of changes) replaceSettings(item);
   };
@@ -234,7 +265,7 @@ async function main(args) {
       } else if (name === 'opencode') {
         if (!host && !opencode.installed()) continue;
         opencode.update([...args, '--dry-run'], item);
-        item.requiresConsent = item.action === 'update';
+        item.requiresConsent = item.action === 'update' || Boolean(item.recovery);
         action = () => opencode.update(args, item);
       } else {
         action = planPlugin(name, args, item, !host);
