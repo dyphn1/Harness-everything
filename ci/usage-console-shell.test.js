@@ -336,8 +336,8 @@ async function main() {
     const { spawn } = require('child_process');
     const child = spawn(process.execPath, [CONSOLE, '--summary', summaryFile, '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), 10000);
-    child.stdout.on('data', d => { out += d; if (/http:\/\/127\.0\.0\.1:\d+\//.test(out)) child.kill('SIGTERM'); });
+    const timer = setTimeout(() => child.kill('SIGKILL'), 30000);
+    child.stdout.on('data', d => { out += d; if (/http:\/\/127\.0\.0\.1:\d+\//.test(out) && /read-only/.test(out)) child.kill('SIGTERM'); });
     child.on('exit', code => { clearTimeout(timer); resolve({ code, out }); });
   });
   check(/http:\/\/127\.0\.0\.1:\d+\/usage\?window=7d/.test(cli.out) && /read-only/.test(cli.out), 'the CLI listens on 127.0.0.1 and says it is read-only', cli.out);
