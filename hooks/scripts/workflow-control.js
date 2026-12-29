@@ -365,8 +365,9 @@ function main() {
       sessionId, workflowId: workflow.workflowId,
     });
     if (args.stagesFile) {
-      fs.rmSync(stagesFile, { force: true });
-      fs.writeFileSync(stagesFile, JSON.stringify(stages, null, 2) + '\n');
+      const next = `${stagesFile}.${process.pid}.tmp`; // renamed, so a failed write keeps the old list
+      fs.writeFileSync(next, JSON.stringify(stages, null, 2) + '\n');
+      fs.renameSync(next, stagesFile);
     }
     activatePlan(workflow, plan);
     workflow.runId = run.runId;

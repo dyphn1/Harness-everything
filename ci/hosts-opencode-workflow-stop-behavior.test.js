@@ -397,6 +397,12 @@ test('harness_workflow is registered as a host tool and starts the host-bound wo
     assert.deepEqual(both.map(one => one.status), ['rejected', 'fulfilled']);
     assert.deepEqual(readJson(stagesFile)[0].writeSet, ['src/']);
     assert.match(JSON.stringify(both[1].value), /running/);
+    await tool.execute({ command: 'block', evidence: 'try again' }, { sessionID: teamID, agent: 'build' });
+    const lists = ['a', 'b'].map(id => [{ ...stages[0], stageId: `stage-${id}` }]);
+    const valid = await Promise.allSettled(lists.map(list => tool.execute({ command: 'start', stages: list }, { sessionID: teamID, agent: 'build' })));
+    const stored = readJson(stagesFile)[0].stageId;
+    const last = valid.map((one, i) => one.status === 'fulfilled' ? lists[i][0].stageId : null).filter(Boolean).at(-1);
+    assert.equal(stored, last, 'the stored list is that of the last start that ran');
     await d.teardown();
     assert.equal(d.workflowTool('harness_workflow'), undefined, 'tool registration is disposed with the plugin');
   }, { sessionLookup: async () => ({ location: { directory: reportedDirectory } }), permission: async input => { permissionCalls.push(input); if (denyWorkflowTool) throw new Error('permission denied'); } });

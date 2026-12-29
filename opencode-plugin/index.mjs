@@ -1390,6 +1390,82 @@ export default {
       if (events.signal.aborted || invalidatedSessions.has(sessionID) || promptRoutes.get(sessionID) !== prompt) return null
       return bindSessionWorkspace(sessionID, identity.workspace, hooks)
     }
+    const workflowCalls = new Map()
+    const runWorkflowCommand = async (input, toolContext) => {
+      const allowed = {
+        plan: ["command", "requirement", "strategy", "evidence"], start: ["command", "stages"], revision: ["command"],
+        obligation: ["command", "obligationId", "disposition", "evidence", "reasonCode", "scope"],
+        binding: ["command", "stepId", "bindingId", "disposition", "evidence", "reasonCode"],
+        "stage-binding": ["command", "stageId", "bindingId", "disposition", "evidence", "reasonCode"],
+        step: ["command", "stepId", "disposition", "evidence", "reasonCode"],
+        escape: ["command", "stageId", "reasonCode", "scope", "evidence"],
+        block: ["command", "evidence"],
+      }
+      const command = input?.command
+      if (!allowed[command] || Object.keys(input).some(key => !allowed[command].includes(key))) {
+        throw new Error("unsupported workflow command or field")
+      }
+      const sessionID = toolContext?.sessionID
+      if (typeof sessionID !== "string" || !sessionID || events.signal.aborted) throw new Error("OpenCode session is unavailable")
+      const prompt = promptRoutes.get(sessionID)
+      const binding = sessionBindings.get(sessionID)
+      if (!prompt || prompt.status !== "resolved" || !binding?.workspace || binding.workspace !== prompt.workspace || invalidatedSessions.has(sessionID)) {
+        throw new Error("workflow tool has no active session/workspace binding")
+      }
+      const identity = await resolveSessionWorkspace(sessionID)
+      if (!identity.workspace || identity.workspace !== binding.workspace || events.signal.aborted) throw new Error("OpenCode session workspace binding is stale")
+      if (typeof ctx.permission?.assert !== "function") throw new Error("OpenCode workflow permission check is unavailable")
+      await ctx.permission.assert({ action: "harness_workflow", resources: ["*"], sessionID, agent: toolContext.agent })
+      const runtime = requireFromPlugin(join(HARNESS_ROOT, "hooks", "scripts", "lib", "workflow-runtime.js"))
+      const workflowContext = runtime.loadWorkflow({ session_id: sessionID, cwd: binding.workspace, host_id: "opencode" })
+      if (workflowContext.workflow?.sessionId !== sessionID || realpathSync.native(workflowContext.root) !== realpathSync.native(binding.workspace)) throw new Error("workflow state does not match the OpenCode session")
+      const flagNames = { reasonCode: "--reason-code", scope: "--scope", evidence: "--evidence", stageId: "--stage-id", obligationId: "--obligation-id", disposition: "--disposition", stepId: "--step-id", bindingId: "--binding-id", strategy: "--strategy" }
+      const argv = [join(HARNESS_ROOT, "hooks", "scripts", "workflow-control.js"), command, "--session-id", sessionID]
+      for (const key of allowed[command].slice(1)) {
+        const value = input[key]
+        if (value === undefined) continue
+        if (key === "stages") continue
+        if (key === "requirement") {
+          if (!Array.isArray(value) || !value.length || value.some(item => typeof item !== "string")) throw new Error("requirement must be a non-empty array of strings")
+          for (const item of value) argv.push("--requirement", item)
+        } else {
+          if (typeof value !== "string" || !value.trim()) throw new Error(`${key} must be a non-empty string`)
+          argv.push(flagNames[key], value)
+        }
+      }
+      // The stage file lies outside the workspace, where a headless worker may not write.
+      const scratch = input.stages && mkdtempSync(join(tmpdir(), "harness-stages-"))
+      if (scratch) {
+        writeFileSync(join(scratch, "stages.json"), JSON.stringify(input.stages))
+        argv.push("--stages-file", join(scratch, "stages.json"))
+      }
+      const result = await new Promise((resolveResult, reject) => {
+        const child = spawn(harnessRuntime(), argv, { cwd: binding.workspace, env: { ...process.env, HARNESS_WORKSPACE_ROOT: binding.workspace }, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] })
+        let stdout = "", stderr = ""
+        child.stdout.setEncoding("utf8"); child.stderr.setEncoding("utf8")
+        child.stdout.on("data", chunk => { stdout += chunk })
+        child.stderr.on("data", chunk => { stderr += chunk })
+        child.once("error", reject)
+        child.once("close", code => code === 0 ? resolveResult(stdout.trim()) : reject(new Error(stderr.trim() || `workflow controller exited ${code}`)))
+      }).finally(() => { if (scratch) rmSync(scratch, { recursive: true, force: true }) })
+      try {
+        const response = JSON.parse(result)
+        delete response.activeStepCommands
+        if (response.activeStep) {
+          response.nextActions = [
+            ...[...(response.activeStep.requiredBindings || []), ...(response.activeStep.optionalBindings || [])]
+              .filter(binding => binding.status !== "loaded")
+              .map(binding => ({ tool: "harness_workflow", command: "binding", stepId: response.activeStep.id, bindingId: binding.id, disposition: "loaded", evidence: "<binding evidence>" })),
+            { tool: "harness_workflow", command: "step", stepId: response.activeStep.id, disposition: "pass", evidence: "<completion evidence>" },
+          ]
+        }
+        if (Array.isArray(response.activeStages)) response.nextActions = response.activeStages.flatMap(stage =>
+          [...(stage.requiredBindings || []), ...(stage.optionalBindings || [])]
+            .filter(binding => binding.status !== "loaded")
+            .map(binding => ({ tool: "harness_workflow", command: "stage-binding", stageId: stage.stageId, bindingId: binding.id, disposition: "loaded", evidence: "<binding evidence>" })))
+        return { content: [{ type: "text", text: JSON.stringify(response) }] }
+      } catch { return { content: [{ type: "text", text: result }] } }
+    }
     const registerWorkflowTool = async () => {
       if (typeof ctx.tool?.transform !== "function") return
       const text = { type: "string" }, list = { type: "array", items: text }
@@ -1407,80 +1483,12 @@ export default {
         description: "Record and resolve the selected Harness workflow for this OpenCode session.",
         input: { type: "object", properties: fields, required: ["command"], additionalProperties: false },
         options: { permission: "harness_workflow" },
-        async execute(input, toolContext) {
-          const allowed = {
-            plan: ["command", "requirement", "strategy", "evidence"], start: ["command", "stages"], revision: ["command"],
-            obligation: ["command", "obligationId", "disposition", "evidence", "reasonCode", "scope"],
-            binding: ["command", "stepId", "bindingId", "disposition", "evidence", "reasonCode"],
-            "stage-binding": ["command", "stageId", "bindingId", "disposition", "evidence", "reasonCode"],
-            step: ["command", "stepId", "disposition", "evidence", "reasonCode"],
-            escape: ["command", "stageId", "reasonCode", "scope", "evidence"],
-            block: ["command", "evidence"],
-          }
-          const command = input?.command
-          if (!allowed[command] || Object.keys(input).some(key => !allowed[command].includes(key))) {
-            throw new Error("unsupported workflow command or field")
-          }
-          const sessionID = toolContext?.sessionID
-          if (typeof sessionID !== "string" || !sessionID || events.signal.aborted) throw new Error("OpenCode session is unavailable")
-          const prompt = promptRoutes.get(sessionID)
-          const binding = sessionBindings.get(sessionID)
-          if (!prompt || prompt.status !== "resolved" || !binding?.workspace || binding.workspace !== prompt.workspace || invalidatedSessions.has(sessionID)) {
-            throw new Error("workflow tool has no active session/workspace binding")
-          }
-          const identity = await resolveSessionWorkspace(sessionID)
-          if (!identity.workspace || identity.workspace !== binding.workspace || events.signal.aborted) throw new Error("OpenCode session workspace binding is stale")
-          if (typeof ctx.permission?.assert !== "function") throw new Error("OpenCode workflow permission check is unavailable")
-          await ctx.permission.assert({ action: "harness_workflow", resources: ["*"], sessionID, agent: toolContext.agent })
-          const runtime = requireFromPlugin(join(HARNESS_ROOT, "hooks", "scripts", "lib", "workflow-runtime.js"))
-          const workflowContext = runtime.loadWorkflow({ session_id: sessionID, cwd: binding.workspace, host_id: "opencode" })
-          if (workflowContext.workflow?.sessionId !== sessionID || realpathSync.native(workflowContext.root) !== realpathSync.native(binding.workspace)) throw new Error("workflow state does not match the OpenCode session")
-          const flagNames = { reasonCode: "--reason-code", scope: "--scope", evidence: "--evidence", stageId: "--stage-id", obligationId: "--obligation-id", disposition: "--disposition", stepId: "--step-id", bindingId: "--binding-id", strategy: "--strategy" }
-          const argv = [join(HARNESS_ROOT, "hooks", "scripts", "workflow-control.js"), command, "--session-id", sessionID]
-          for (const key of allowed[command].slice(1)) {
-            const value = input[key]
-            if (value === undefined) continue
-            if (key === "stages") continue
-            if (key === "requirement") {
-              if (!Array.isArray(value) || !value.length || value.some(item => typeof item !== "string")) throw new Error("requirement must be a non-empty array of strings")
-              for (const item of value) argv.push("--requirement", item)
-            } else {
-              if (typeof value !== "string" || !value.trim()) throw new Error(`${key} must be a non-empty string`)
-              argv.push(flagNames[key], value)
-            }
-          }
-          // The stage file lies outside the workspace, where a headless worker may not write.
-          const scratch = input.stages && mkdtempSync(join(tmpdir(), "harness-stages-"))
-          if (scratch) {
-            writeFileSync(join(scratch, "stages.json"), JSON.stringify(input.stages))
-            argv.push("--stages-file", join(scratch, "stages.json"))
-          }
-          const result = await new Promise((resolveResult, reject) => {
-            const child = spawn(harnessRuntime(), argv, { cwd: binding.workspace, env: { ...process.env, HARNESS_WORKSPACE_ROOT: binding.workspace }, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] })
-            let stdout = "", stderr = ""
-            child.stdout.setEncoding("utf8"); child.stderr.setEncoding("utf8")
-            child.stdout.on("data", chunk => { stdout += chunk })
-            child.stderr.on("data", chunk => { stderr += chunk })
-            child.once("error", reject)
-            child.once("close", code => code === 0 ? resolveResult(stdout.trim()) : reject(new Error(stderr.trim() || `workflow controller exited ${code}`)))
-          }).finally(() => { if (scratch) rmSync(scratch, { recursive: true, force: true }) })
-          try {
-            const response = JSON.parse(result)
-            delete response.activeStepCommands
-            if (response.activeStep) {
-              response.nextActions = [
-                ...[...(response.activeStep.requiredBindings || []), ...(response.activeStep.optionalBindings || [])]
-                  .filter(binding => binding.status !== "loaded")
-                  .map(binding => ({ tool: "harness_workflow", command: "binding", stepId: response.activeStep.id, bindingId: binding.id, disposition: "loaded", evidence: "<binding evidence>" })),
-                { tool: "harness_workflow", command: "step", stepId: response.activeStep.id, disposition: "pass", evidence: "<completion evidence>" },
-              ]
-            }
-            if (Array.isArray(response.activeStages)) response.nextActions = response.activeStages.flatMap(stage =>
-              [...(stage.requiredBindings || []), ...(stage.optionalBindings || [])]
-                .filter(binding => binding.status !== "loaded")
-                .map(binding => ({ tool: "harness_workflow", command: "stage-binding", stageId: stage.stageId, bindingId: binding.id, disposition: "loaded", evidence: "<binding evidence>" })))
-            return { content: [{ type: "text", text: JSON.stringify(response) }] }
-          } catch { return { content: [{ type: "text", text: result }] } }
+        // One after the other in a session: two starts at once would mix the stage list of one with the run of the other.
+        execute(input, toolContext) {
+          const session = toolContext?.sessionID
+          const call = (workflowCalls.get(session) || Promise.resolve()).then(() => runWorkflowCommand(input, toolContext))
+          workflowCalls.set(session, call.catch(() => {}))
+          return call
         },
       }))
       workflowToolRegistration = registration
