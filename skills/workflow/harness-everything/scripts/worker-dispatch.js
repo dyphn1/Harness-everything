@@ -1358,8 +1358,8 @@ function lintPacket(runner, packetText) {
 // What a worker needs to know and a thin card leaves out. A remark: the exit code stays as it is.
 function missingInCard(text) {
   return [
-    [/[\w-]+[\\/][\w.*-]+|\b[\w-]+\.[A-Za-z]\w{0,5}\b|\b(?:no|any) files?\b/i, 'which files may change'],
-    [/`[^`\n]+\s[^`\n]+`|\b(?:npm|npx|node|pnpm|yarn|go|cargo|pytest|python3?|make|git) [\w-]|\b(?:check|verify|test|accept|done when)\b/i, 'which check proves that it is done'],
+    [/[\w-]+[\\/][\w.*-]+|\b[\w-]+\.[A-Za-z]\w{0,5}\b|\b(?:Makefile|Dockerfile|LICENSE)\b|\b(?:no|any) files?\b/i, 'which files may change'],
+    [/`[^`\n]+\s[^`\n]+`|\brun\s+`|\b(?:npm|npx|node|pnpm|yarn|go|cargo|pytest|python3?|make|git) [\w-]|\b(?:check|verify|test|accept|done when)\b/i, 'which check proves that it is done'],
   ].filter(([found]) => !found.test(text)).map(([, what]) => what);
 }
 

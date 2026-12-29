@@ -29,9 +29,9 @@ test('a hint says harness only when the user has it, not when npx lent it to thi
   const npx = `npx${windows ? '.cmd' : ''} -y harness-everything@latest update`;
   assert.equal(packageCommand('update', { PATH: dir }), npx);
   assert.equal(packageCommand('update', { PATH: program(path.join(dir, '_npx', 'node_modules', '.bin'), 'harness') }), npx);
-  assert.equal(packageCommand('update', { PATH: program(path.join(dir, 'bin'), 'harness') }), 'harness update');
+  assert.equal(packageCommand('update', { PATH: program(path.join(dir, 'bin'), 'harness') }), `harness${windows ? '.cmd' : ''} update`);
   const doctor = cli(['doctor'], dir, { HARNESS_SYSTEM_ONE_MODE: 'live', PATH: path.dirname(process.execPath) + path.delimiter + dir }).stdout;
-  assert.match(doctor, /run `(?:harness|npx(?:\.cmd)? -y harness-everything@latest) verify-install`/);
+  assert.match(doctor, /run `(?:harness(?:\.cmd)?|npx(?:\.cmd)? -y harness-everything@latest) verify-install`/);
 });
 
 test('dispatch lint names what a thin card leaves out and refuses nothing', t => {
@@ -40,7 +40,7 @@ test('dispatch lint names what a thin card leaves out and refuses nothing', t =>
   const thin = lint('Fix the docs.\n');
   assert.equal(thin.status, 0);
   assert.match(thin.stdout, /does not say which files may change, or which check proves/);
-  for (const full of ['Correct docs/a.md. Done when `npm test` passes.\n', 'Say hello. Change no file.\nCheck: the greeting is there.\n']) assert.doesNotMatch(lint(full).stdout, /does not say/, full);
+  for (const full of ['Correct docs/a.md. Done when `npm test` passes.\n', 'Say hello. Change no file.\nCheck: the greeting is there.\n', 'Edit Makefile. Run `pytest`.\n']) assert.doesNotMatch(lint(full).stdout, /does not say/, full);
 });
 
 test('board add says when accept is a sentence, and still writes the card', t => {
@@ -52,5 +52,5 @@ test('board add says when accept is a sentence, and still writes the card', t =>
   assert.equal(sentence.status, 0);
   assert.match(sentence.stderr, /"Everybody" in accept is no command here.*use check/);
   assert.doesNotMatch(add('two', 'node --test').stderr, /no command/);
-  for (const accept of ['CI=1 node x.js', 'cd a && npm test', './run.sh', '! grep x y', '(node a.js)']) assert.equal(runnable(accept, dir), true, accept);
+  for (const accept of ['CI=1 node x.js', 'cd a && npm test', './run.sh', '! grep x y', '(node a.js)', 'FOO="a b" node x.js', 'Test-Path foo']) assert.equal(runnable(accept, dir), true, accept);
 });

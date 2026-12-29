@@ -57,7 +57,8 @@ function packageCommand(args, env = process.env) {
   const windows = process.platform === 'win32';
   const known = (env.PATH || env.Path || '').split(path.delimiter)
     .some(dir => dir && !/[\\/]node_modules[\\/]\.bin[\\/]?$/.test(dir) && fs.existsSync(path.join(dir, windows ? 'harness.cmd' : 'harness')));
-  return `${known ? 'harness' : `npx${windows ? '.cmd' : ''} -y harness-everything@latest`} ${args}`;
+  return `${known ? (windows ? 'harness.cmd' : 'harness') : // PowerShell can refuse harness.ps1
+     `npx${windows ? '.cmd' : ''} -y harness-everything@latest`} ${args}`;
 }
 
 module.exports = { packageCommand, harnessHome, repoRoot, stateDir, submodulePaths, superproject, cliCommand };

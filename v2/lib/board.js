@@ -70,9 +70,9 @@ function atCardRoot(card, cwd) {
 // A hint, not a check: is the first word of `accept` a program, a file, or a word of the shell?
 const SHELL_WORDS = new Set(['cd', 'test', '[', '[[', 'true', 'false', 'exit', 'echo', 'if', 'for', 'while', 'case', '!', '(', '{', 'set', 'export', 'type', 'command', 'dir', 'findstr', 'where', 'call', 'fc']);
 function runnable(accept, cwd) {
-  const first = accept.trim().replace(/^(?:[A-Za-z_]\w*=\S*\s+)+/, '').match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/);
+  const first = accept.trim().replace(/^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, '').match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/);
   const word = (first?.[1] || first?.[2] || first?.[3] || '').replace(/[;&|]+$/, '');
-  if (SHELL_WORDS.has(word) || /^[({!]/.test(word)) return true;
+  if (SHELL_WORDS.has(word) || /^[({!]/.test(word) || /^[A-Z][a-z]+-[A-Z]\w+$/.test(word)) return true; // the last one is a cmdlet
   if (/[\\/]/.test(word)) return true; // a path may be made later
   const ends = process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat', '.ps1'] : [''];
   return (process.env.PATH || process.env.Path || '').split(path.delimiter).concat(path.join(cwd, 'node_modules', '.bin')).some((dir) => dir && ends.some((end) => fs.existsSync(path.join(dir, word + end))));

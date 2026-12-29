@@ -444,7 +444,7 @@ test('verify-install fails for a broken record and for missing hooks', (t) => {
   fs.rmSync(path.join(s.repo, '.claude/settings.json'));
   const noHooks = s.run('verify-install');
   assert.equal(noHooks.status, 1, noHooks.stdout);
-  assert.match(noHooks.stderr, /no hooks of Harness.*(?:harness|harness-everything@latest) update/);
+  assert.match(noHooks.stderr, /no hooks of Harness.*harness(?:\.cmd|-everything@latest)? update/);
   s.put('.claude/settings.json', settings);
   ok(s.run('verify-install'));
   for (const text of ['{broken', 'null', '[]', '{}', '{"skills":"oops"}']) {
