@@ -186,7 +186,7 @@ function planPlugin(host, args, result, discover) {
   if (!context.commandAvailable(host)) {
     if (discover && host === 'codex' && !require('./codex-hooks-manage').status().installed) return false;
     if (discover && host === 'claude' && !settings().some(item => item.commands.length)) return false;
-    throw new Error('Install the host CLI and check ' + host + ' --version.');
+    throw new Error(`The ${host} CLI was not found. Install it, check ${host} --version, then run this command again.`);
   }
   const { plugin, current, changes } = pluginPlan(host, context, discover);
   if (discover && !plugin && !changes.length) return false;
@@ -309,4 +309,6 @@ async function main(args) {
   }
 }
 
-main(process.argv.slice(2)).then(status => { process.exitCode = status; });
+if (require.main === module) main(process.argv.slice(2)).then(status => { process.exitCode = status; });
+
+module.exports = { planPlugin };

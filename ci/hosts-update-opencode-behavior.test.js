@@ -22,6 +22,10 @@ function fixture(t, custom = true) {
   delete env.HARNESS_WORKSPACE_ROOT;
   env.CODEX_HOME = path.join(home, '.codex');
   env.CLAUDE_CONFIG_DIR = path.join(home, '.claude');
+  env.HARNESS_HOME = path.join(home, '.harness');
+  env.HARNESS_STATE_HOME = path.join(home, '.harness', 'state');
+  delete env.HARNESS_SYSTEM_ONE_MODE;
+  delete env.HARNESS_PREDICTOR_MODE;
   if (custom) env.XDG_CONFIG_HOME = config;
   else delete env.XDG_CONFIG_HOME;
   const run = (verb, args = [], pkg = root) => spawnSync(process.execPath,
@@ -68,6 +72,77 @@ test('checkout: preview, install, V2 import and no-op update', async t => {
   fs.writeFileSync(path.join(bundle, 'mine'), 'custom');
   assert.notEqual(run('update', ['--yes']).status, 0);
   assert.equal(fs.readFileSync(path.join(bundle, 'mine'), 'utf8'), 'custom');
+});
+
+test('update recovers each interrupted first-install publish point without leaving residue', t => {
+  for (const phase of ['staged', 'bundle', 'marker', 'entry']) {
+    const { dir, entry, bundle, run } = fixture(t);
+    assert.equal(ok(run('install', ['--yes'])).status, 'current');
+    const marker = path.join(dir, '.harness-opencode.json');
+    const stage = path.join(path.dirname(dir), '.harness-opencode-update');
+    fs.mkdirSync(stage);
+    for (const file of [entry, bundle, marker]) {
+      const staged = path.join(stage, path.basename(file));
+      fs.cpSync(file, staged, { recursive: true });
+      fs.rmSync(file, { recursive: true, force: true });
+    }
+    if (phase !== 'staged') {
+      const published = phase === 'bundle' ? [bundle] : phase === 'marker' ? [bundle, marker] : [bundle, marker, entry];
+      for (const file of published) {
+        fs.renameSync(path.join(stage, path.basename(file)), file);
+      }
+    }
+    const recovered = run('update', ['--yes']);
+    assert.equal(recovered.status, 0, `${phase}: ${recovered.stdout}${recovered.stderr}`);
+    assert.equal(JSON.parse(recovered.stdout).status, 'current');
+    assertCompleteHostPackage(bundle);
+    assert.equal(fs.existsSync(entry), true);
+    assert.equal(fs.existsSync(marker), true);
+    assert.equal(fs.existsSync(stage), false);
+  }
+});
+
+test('a half-written stage never blocks: a healthy copy stays, and an older first installation is undone', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install', ['--yes'])).status, 'current');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const stage = path.join(path.dirname(dir), '.harness-opencode-update');
+  fs.mkdirSync(path.join(stage, path.basename(bundle)), { recursive: true });
+  fs.writeFileSync(path.join(stage, path.basename(bundle), 'part'), 'half a copy');
+  assert.equal(ok(run('update', ['--yes'])).status, 'current');
+  assert.equal(fs.existsSync(stage), false);
+  // Stopped after the bundle, by an older version: only its staged marker knows the hash.
+  fs.appendFileSync(path.join(bundle, 'hooks', 'hooks.json'), '\n');
+  const { treeHash } = require('../scripts/codex-hooks-manage');
+  const saved = { ...JSON.parse(fs.readFileSync(marker, 'utf8')), version: '1.0.0', bundle: treeHash(bundle) };
+  fs.mkdirSync(stage);
+  fs.writeFileSync(path.join(stage, path.basename(marker)), JSON.stringify(saved) + '\n');
+  fs.renameSync(entry, path.join(stage, path.basename(entry)));
+  fs.rmSync(marker);
+  assert.equal(ok(run('update', ['--yes'])).status, 'current');
+  assertCompleteHostPackage(bundle);
+  assert.equal(fs.existsSync(stage), false);
+});
+
+test('OpenCode recovery leaves a modified live file in place and names it exactly', t => {
+  const { dir, entry, bundle, run } = fixture(t);
+  assert.equal(ok(run('install', ['--yes'])).status, 'current');
+  const marker = path.join(dir, '.harness-opencode.json');
+  const stage = path.join(path.dirname(dir), '.harness-opencode-update');
+  fs.mkdirSync(stage);
+  for (const file of [entry, bundle, marker]) {
+    fs.cpSync(file, path.join(stage, path.basename(file)), { recursive: true });
+    fs.rmSync(file, { recursive: true, force: true });
+  }
+  fs.renameSync(path.join(stage, path.basename(bundle)), bundle);
+  fs.appendFileSync(path.join(bundle, 'hooks', 'hooks.json'), '\n');
+  const modified = fs.readFileSync(path.join(bundle, 'hooks', 'hooks.json'));
+  const blocked = run('update', ['--yes']);
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stdout + blocked.stderr, /remove these exact files/i);
+  assert.match(blocked.stdout + blocked.stderr, new RegExp(bundle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.deepEqual(fs.readFileSync(path.join(bundle, 'hooks', 'hooks.json')), modified);
+  assert.equal(fs.existsSync(stage), true);
 });
 
 test('npm layout: update requires consent and survives removal of the cache', t => {
@@ -225,8 +300,11 @@ test('OpenCode healthy install warns and exits 0 when residue cleanup hits EPERM
       '};'
     ].join('\n'));
     const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, HARNESS_STATE_HOME: path.join(home, 'state'),
-      XDG_CONFIG_HOME: path.dirname(dir), CODEX_HOME: path.join(home, '.codex'), CLAUDE_CONFIG_DIR: path.join(home, '.claude') };
+      XDG_CONFIG_HOME: path.dirname(dir), CODEX_HOME: path.join(home, '.codex'), CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
+      HARNESS_HOME: path.join(home, '.harness') };
     delete env.HARNESS_WORKSPACE_ROOT;
+    delete env.HARNESS_SYSTEM_ONE_MODE;
+    delete env.HARNESS_PREDICTOR_MODE;
     const locked = spawnSync(process.execPath,
       ['--require', preload, path.join(root, 'scripts', 'update.js'), '--opencode', '--json', '--yes'],
       { cwd: home, env, encoding: 'utf8' });

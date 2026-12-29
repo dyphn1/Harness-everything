@@ -84,16 +84,26 @@ function assertRecognizedLiveFiles(expected, backupMarker) {
     assertRegularTree(entry);
     const actualEntry = entryHash(fs.readFileSync(entry, 'base64'));
     if (actualEntry !== expected.entry && actualEntry !== backupMarker?.entry) {
-      throw new Error('Untracked, incomplete or modified OpenCode files in ' + dir + '. Review them before replacing anything.');
+      throw new Error('Untracked, incomplete or modified OpenCode files in ' + dir + ': ' + entry + '. Review it before replacing anything.');
     }
   }
   if (exists(bundle)) {
     assertRegularTree(bundle);
     const actualBundle = treeHash(bundle);
     if (actualBundle !== expected.bundle && actualBundle !== backupMarker?.bundle) {
-      throw new Error('Untracked, incomplete or modified OpenCode files in ' + dir + '. Review them before replacing anything.');
+      throw new Error('Untracked, incomplete or modified OpenCode files in ' + dir + ': ' + bundle + '. Review it before replacing anything.');
     }
   }
+}
+
+function readMarker(file) {
+  assertRegularTree(file);
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { return {}; }
+}
+
+function matches(file, record) {
+  assertRegularTree(file);
+  return file === entry ? entryHash(fs.readFileSync(file, 'base64')) === record.entry : treeHash(file) === record.bundle;
 }
 
 function recoveryPlan(stage, expected, live = inspectLive(expected)) {
@@ -119,7 +129,14 @@ function recoveryPlan(stage, expected, live = inspectLive(expected)) {
     }
     return { stage, action: 'recover', after, backups };
   }
-  throw new Error('Cannot safely recover OpenCode update at ' + stage + ': a complete backup set is required.');
+  // A first installation that was stopped: its marker, staged or published, records what it was writing.
+  if (live.state.action === 'incomplete' && count === 0) {
+    const known = [expected, ...[path.join(stage, path.basename(marker)), marker].filter(exists).map(readMarker)];
+    const ours = file => file === marker ? Boolean(readMarker(marker).bundle) : known.some(one => matches(file, one));
+    if (live.state.present.every(ours)) return { stage, action: 'undo', present: live.state.present };
+  }
+  const files = [...live.state.present, ...fs.readdirSync(stage).map(name => path.join(stage, name))];
+  throw new Error('Cannot safely recover OpenCode update at ' + stage + ': a complete backup set is required. Review or remove these exact files: ' + files.join(', '));
 }
 
 function recover(stage, expected) {
@@ -135,6 +152,11 @@ function recover(stage, expected) {
       }
       throw error;
     }
+    return;
+  }
+  if (plan.action === 'undo') {
+    for (const file of plan.present) fs.rmSync(file, { recursive: true, force: true });
+    fs.rmSync(stage, { recursive: true, force: true });
     return;
   }
   const restored = [];
@@ -229,6 +251,7 @@ function update(args, result) {
       if (!plan) continue;
       recovery.push({ path: stage, action: plan.action });
       if (plan.action === 'recover') live = { state: plan.after };
+      if (plan.action === 'undo') live = { state: { action: 'install', present: [] } };
     }
     const hasRecover = recovery.some(item => item.action === 'recover');
     const plannedChanges = [...(live.state.action === 'keep' && !hasRecover ? [] : targets), ...recovery.map(item => item.path)];

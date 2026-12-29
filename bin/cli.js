@@ -53,7 +53,9 @@ switch (command) {
     for (const host of plugins) {
       const probe = spawnSync(process.execPath, [script, '--host', host, '--dry-run', '--json'], { encoding: 'utf8' });
       if (probe.status !== 0) {
-        console.error(probe.stdout || probe.stderr);
+        let message = probe.stdout || probe.stderr;
+        if (!flags.includes('--json')) try { message = `blocked: ${JSON.parse(message).message}`; } catch { /* print it as it came */ }
+        console.error(message);
         process.exit(1);
       }
     }

@@ -66,9 +66,13 @@ function fixture(t) {
   }
   const env = {
     HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, CODEX_HOME: path.join(home, '.codex'),
+    CLAUDE_CONFIG_DIR: path.join(home, '.claude'), XDG_CONFIG_HOME: path.join(home, '.config'),
+    HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, '.harness', 'state'),
     PATH: bin, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec,
     CALLS: calls, FILE: file, STATE: state, PLUGIN: JSON.stringify(plugin)
   };
+  delete env.HARNESS_SYSTEM_ONE_MODE;
+  delete env.HARNESS_PREDICTOR_MODE;
   const run = (args = [], extra = {}, cli = path.join(root, 'bin', 'cli.js'), commandArgs = ['update', '--json']) =>
     spawnSync(process.execPath, [cli, ...commandArgs, ...args], { cwd, env: { ...env, ...extra }, encoding: 'utf8' });
   const set = entries => fs.writeFileSync(state, JSON.stringify(entries));
@@ -106,6 +110,9 @@ test('migrate only Harness commands after activation, then leave the second run 
   const result = run(['--yes']);
   assert.equal(result.status, 0, result.stderr + result.stdout);
   assert.equal(JSON.parse(result.stdout).status, 'current');
+  const verified = run([], {}, undefined, ['verify-install', '--global']);
+  assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+  assert.match(verified.stdout, new RegExp(`claude user plugin \\(${version}\\)`, 'i'));
   assert.match(JSON.parse(result.stdout).doctor, /missing-hook-files/);
   assert.match(calls(), /plugin install .* --scope user/);
   const content = fs.readFileSync(file, 'utf8');
@@ -212,6 +219,21 @@ test('mixed preview validates host selection before running any installer', t =>
   assert.equal(calls(), '');
 });
 
+test('install explains missing host CLIs in plain text, and keeps JSON when requested', t => {
+  for (const host of ['claude', 'codex', 'agy']) {
+    const { home, run } = fixture(t);
+    fs.unlinkSync(path.join(home, 'bin', process.platform === 'win32' ? `${host}.cmd` : host));
+    const result = run([`--${host}`, '--yes'], {}, undefined, ['install']);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /CLI was not found/i);
+    assert.match(result.stderr, new RegExp(`${host} --version`));
+    assert.doesNotMatch(result.stdout + result.stderr, /^\s*\{/);
+    const json = run([`--${host}`, '--yes', '--json'], {}, undefined, ['install']);
+    assert.equal(json.status, 1, json.stdout + json.stderr);
+    assert.equal(JSON.parse(json.stderr.trim()).host, host);
+  }
+});
+
 test('Codex uses the reported plugin source and ends with trust guidance', t => {
   const { run, home, plugin, calls, file } = fixture(t);
   fs.unlinkSync(file);
@@ -227,6 +249,9 @@ test('Codex uses the reported plugin source and ends with trust guidance', t => 
   assert.equal(repeat.status, 0);
   assert.equal(JSON.parse(repeat.stdout).status, 'current');
   assert.equal(calls(), before);
+  const verified = run([], {}, undefined, ['verify-install', '--global']);
+  assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+  assert.match(verified.stdout, new RegExp(`codex user plugin \\(${version}\\)`, 'i'));
 });
 
 test('Antigravity installs a user copy and skips a healthy second run', t => {
@@ -240,6 +265,9 @@ test('Antigravity installs a user copy and skips a healthy second run', t => {
   const before = fs.statSync(target).mtimeMs;
   assert.equal(run(['--host', 'agy']).status, 0);
   assert.equal(fs.statSync(target).mtimeMs, before);
+  const verified = run([], {}, undefined, ['verify-install', '--global']);
+  assert.equal(verified.status, 0, verified.stdout + verified.stderr);
+  assert.match(verified.stdout, new RegExp(`agy user plugin \\(${version}\\)`, 'i'));
 });
 
 test('Antigravity update removes versioned backups and retries cleanup when already current', t => {
@@ -318,8 +346,12 @@ test('Antigravity retries partial backup deletion recorded in pending ledger and
   ].join('\n'));
   const env = {
     HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, CODEX_HOME: path.join(home, '.codex'),
+    CLAUDE_CONFIG_DIR: path.join(home, '.claude'), XDG_CONFIG_HOME: path.join(home, '.config'),
+    HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, '.harness', 'state'),
     PATH: path.join(home, 'bin'), SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec
   };
+  delete env.HARNESS_SYSTEM_ONE_MODE;
+  delete env.HARNESS_PREDICTOR_MODE;
   const first = spawnSync(process.execPath,
     ['--require', preload, path.join(root, 'scripts', 'update.js'), '--json', '--host', 'agy', '--yes'],
     { cwd: home, env, encoding: 'utf8' });

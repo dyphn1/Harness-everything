@@ -27,6 +27,24 @@ if (!Array.isArray(sourceInventory)) {
 }
 const sourceSkillDirs = new Map(sourceInventory.map(entry => [entry.id, path.join(sourceRoot, entry.dir)]));
 const userHome = os.homedir();
+const pluginHosts = ['claude', 'codex', 'agy', 'opencode'];
+
+function verifyPlugin(host) {
+  const plan = { host, changes: [] };
+  try {
+    const opencode = host === 'opencode' && require('./lib/update-opencode');
+    if (opencode && !opencode.installed()) return null;
+    if (opencode) opencode.update(['--dry-run', '--json'], plan);
+    else if (require('./update').planPlugin(host, ['--dry-run', '--json'], plan, true) === false) return null;
+  } catch (error) {
+    if (/CLI was not found\./.test(error.message)) return null;
+    return { host, error: error.message || 'plugin could not be checked' };
+  }
+  if (plan.action === 'install') return null;
+  if (plan.action === 'keep' && !plan.recovery) return { host, version: plan.version, current: true };
+  return { host, error: plan.version && plan.version !== packageVersion
+    ? `version ${plan.version} is installed, this package is ${packageVersion}` : `its files are not those of ${packageVersion}` };
+}
 
 function fileTreeHash(root) {
   if (!fs.existsSync(root)) return null;
@@ -168,6 +186,7 @@ function main() {
         skillRoot: path.join(options.root, skillsPath),
       }));
   const linked = new Set(targets.flatMap(target => manifest.readManifest(target.manifestPath).skills.map(entry => entry.canonicalPath).filter(Boolean).map(dir => path.resolve(dir))));
+  const plugins = options.manifestPath ? [] : pluginHosts.map(verifyPlugin).filter(Boolean);
   let checked = 0;
   let failures = 0;
   for (const target of targets) {
@@ -180,6 +199,13 @@ function main() {
       failures += result.failures.length;
     } else console.log('  PASS version and skill tree match source.');
   }
+  for (const plugin of plugins) {
+    if (plugin.current) console.log(`Checking ${plugin.host} user plugin (${plugin.version})... PASS`);
+    else {
+      console.error(`  FAIL ${plugin.host} user plugin: ${plugin.error}. Run harness update --host ${plugin.host}.`);
+      failures++;
+    }
+  }
   // An install with --no-skills has no manifest: its hooks and rules are what can be seen.
   const configured = checked || options.manifestPath ? [] : configuredFiles(options.global ? userHome : options.root);
   if (options.global && !checked) {
@@ -191,7 +217,7 @@ function main() {
       if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) configured.push(displayPath(file));
     }
   }
-  if (configured.length) {
+  if (configured.length && !failures) {
     console.log(`Hooks or rules: ${configured.join(', ')}. No skills are installed.`);
     console.log('INSTALL VERIFICATION PASSED.');
     return;
@@ -201,7 +227,7 @@ function main() {
     console.error(`  FAIL Claude Code has the skills but no hooks of Harness. Run harness update or npx${process.platform === 'win32' ? '.cmd' : ''} harness-everything update`);
     failures++;
   }
-  if (!checked) {
+  if (!checked && !plugins.length) {
     console.error('No Harness installation manifest found. Install Harness before verifying it.');
     process.exit(1);
   }
@@ -209,7 +235,7 @@ function main() {
     console.error(`INSTALL VERIFICATION FAILED: ${failures} problem(s).`);
     process.exit(1);
   }
-  console.log(`INSTALL VERIFICATION PASSED: ${checked} manifest(s).`);
+  console.log(`INSTALL VERIFICATION PASSED: ${checked} manifest(s), ${plugins.filter(plugin => plugin.current).length} user plugin(s).`);
 }
 
 if (require.main === module) main();
