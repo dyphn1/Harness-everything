@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('assert');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -311,7 +312,7 @@ for (const sourceType of ['git', 'npm', 'remote', 'unknown']) {
   const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-plugin-sync-codex-home-'));
   try {
     const source = path.join(codexHome, 'plugin-cache');
-    fs.cpSync(codexHooksCompat.SOURCE_PLUGIN_ROOT, source, { recursive: true });
+    execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'host-plugin-stage.js'), source]);
     const fake = fakeHost({ codexInstalled: true, codexPluginSourcePath: source });
     const result = sync({ host: 'codex', codexHome }, {
       runner: fake.runner,
@@ -653,6 +654,58 @@ for (const sourceType of ['git', 'npm', 'remote', 'unknown']) {
   assert.ok(simulatedFailureTriggered, 'Simulated failure must have triggered');
   assert.ok(fs.existsSync(markerFile), 'Previous valid install must remain intact after copy failure');
   assert.strictEqual(fs.readFileSync(markerFile, 'utf8'), 'pre-existing valid state');
+
+  fs.rmSync(agyTemp, { recursive: true, force: true });
+}
+
+// AGY sync acceptance: a failed swap rolls back, and locked backup cleanup warns without failing.
+{
+  const agyTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-agy-swap-rollback-'));
+  const target = path.join(agyTemp, 'plugins', 'harness-everything');
+  sync({ host: 'agy', agyTarget: target }, { commandAvailable: () => true, log: () => {}, warn: () => {} });
+  const marker = path.join(target, 'rollback-check.txt');
+  fs.writeFileSync(marker, 'previous install');
+
+  const originalRenameSync = fs.renameSync;
+  let swapFailureTriggered = false;
+  fs.renameSync = (source, destination) => {
+    if (!swapFailureTriggered && destination === target && String(source).includes('.tmp')) {
+      swapFailureTriggered = true;
+      throw new Error('Simulated AGY swap failure');
+    }
+    return originalRenameSync(source, destination);
+  };
+  try {
+    const failed = sync({ host: 'agy', agyTarget: target }, { commandAvailable: () => true, log: () => {}, warn: () => {} });
+    assert.strictEqual(failed.failed, 1);
+    assert.strictEqual(fs.readFileSync(marker, 'utf8'), 'previous install');
+    assert.deepStrictEqual(fs.readdirSync(path.dirname(target)).filter(name => name.endsWith('.bak')), []);
+  } finally {
+    fs.renameSync = originalRenameSync;
+  }
+
+  const originalRmSync = fs.rmSync;
+  const warnings = [];
+  fs.rmSync = (file, options) => {
+    if (String(file).endsWith('.bak')) {
+      const error = new Error('Simulated Windows file lock');
+      error.code = 'EPERM';
+      throw error;
+    }
+    return originalRmSync(file, options);
+  };
+  try {
+    const locked = sync({ host: 'agy', agyTarget: target }, {
+      commandAvailable: () => true,
+      log: () => {},
+      warn: message => warnings.push(message)
+    });
+    assert.strictEqual(locked.failed, 0);
+    assert.strictEqual(locked.results[0].status, 'synchronized');
+    assert.ok(warnings.some(message => /backup.*EPERM/i.test(message)), 'locked backup cleanup must emit a clear warning');
+  } finally {
+    fs.rmSync = originalRmSync;
+  }
 
   fs.rmSync(agyTemp, { recursive: true, force: true });
 }

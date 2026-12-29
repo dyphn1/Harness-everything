@@ -163,6 +163,36 @@ function pluginPlan(host, context, discover = false) {
   return { plugin, current: !semverLess(plugin.version, version), changes: [] };
 }
 
+function restoreAgyBackup(target, backup) {
+  const failed = path.join(path.dirname(path.dirname(target)), `.${path.basename(target)}.${process.pid}.${Date.now()}.failed`);
+  if (fs.existsSync(target)) fs.renameSync(target, failed);
+  try {
+    fs.renameSync(backup, target);
+  } catch (error) {
+    if (!fs.existsSync(target) && fs.existsSync(failed)) fs.renameSync(failed, target);
+    throw error;
+  }
+  if (fs.existsSync(failed)) {
+    try { fs.rmSync(failed, { recursive: true, force: true }); }
+    catch (error) { console.warn(`[warning] AGY rollback succeeded, but failed update cleanup failed at ${failed}: ${error.code || error.message}`); }
+  }
+}
+
+function removeAgyBackups(target) {
+  const parent = path.dirname(target);
+  const prefix = path.basename(target) + '.';
+  for (const name of fs.readdirSync(parent)) {
+    const stamp = name.startsWith(prefix) && name.endsWith('.bak') ? name.slice(prefix.length, -4).split('.') : [];
+    if (stamp.length !== 2 || !stamp.every(part => /^\d+$/.test(part))) continue;
+    const backup = path.join(parent, name);
+    try {
+      if (fs.lstatSync(backup).isDirectory()) fs.rmSync(backup, { recursive: true, force: true });
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn(`[warning] AGY update verified, but backup cleanup failed at ${backup}: ${error.code || error.message}`);
+    }
+  }
+}
+
 function planPlugin(host, args, result, discover) {
   const json = args.includes('--json');
   const agyTarget = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'harness-everything');
@@ -192,10 +222,19 @@ function planPlugin(host, args, result, discover) {
     if (!current) {
       const [outcome] = sync({ host, json, agyTarget, preserveBackup: host === 'agy' }).results;
       if (outcome.status !== 'synchronized') throw new Error(outcome.error || outcome.reason);
-      const updated = pluginPlan(host, context);
-      if (!updated.current) throw new Error('Check the user plugin and hook files with harness update --host ' + host + ' --dry-run.');
+      let updated;
+      try {
+        updated = pluginPlan(host, context);
+        if (!updated.current) throw new Error('Check the user plugin and hook files with harness update --host ' + host + ' --dry-run.');
+      } catch (error) {
+        if (outcome.backup) {
+          try { restoreAgyBackup(agyTarget, outcome.backup); }
+          catch (rollbackError) { throw new Error(`${error.message} AGY rollback failed: ${rollbackError.message}`); }
+        }
+        throw error;
+      }
       result.version = updated.plugin.version;
-      if (outcome.backup) result.backup = outcome.backup;
+      if (host === 'agy') removeAgyBackups(agyTarget);
     }
     for (const item of changes) checkUnchanged(item);
     for (const item of changes) replaceSettings(item);

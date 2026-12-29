@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { spawnSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const id = 'harness-everything@harness-everything';
 const version = require('../package.json').version;
@@ -216,7 +216,7 @@ test('Codex uses the reported plugin source and ends with trust guidance', t => 
   const { run, home, plugin, calls, file } = fixture(t);
   fs.unlinkSync(file);
   const source = path.join(home, 'source');
-  fs.cpSync(path.join(root, 'plugins', 'harness-everything'), source, { recursive: true });
+  execFileSync(process.execPath, [path.join(root, 'scripts', 'host-plugin-stage.js'), source]);
   const env = { PLUGIN: JSON.stringify({ ...plugin, source: { source: 'local', path: source } }) };
   const result = run(['--codex'], env, undefined, ['install']);
   assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -240,6 +240,25 @@ test('Antigravity installs a user copy and skips a healthy second run', t => {
   const before = fs.statSync(target).mtimeMs;
   assert.equal(run(['--host', 'agy']).status, 0);
   assert.equal(fs.statSync(target).mtimeMs, before);
+});
+
+test('Antigravity update removes its backup after verified sync', t => {
+  const { run, home, file } = fixture(t);
+  fs.unlinkSync(file);
+  const target = path.join(home, '.gemini', 'config', 'plugins', 'harness-everything');
+  assert.equal(run(['--agy', '--yes'], {}, undefined, ['install']).status, 0);
+  const manifest = path.join(target, '.antigravity-plugin', 'plugin.json');
+  const installed = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  installed.version = '0.0.0';
+  fs.writeFileSync(manifest, JSON.stringify(installed));
+  const staleBackup = `${target}.123.456.bak`;
+  fs.mkdirSync(staleBackup);
+  fs.writeFileSync(path.join(staleBackup, 'old'), 'stale backup');
+
+  const updated = run(['--host', 'agy', '--yes']);
+  assert.equal(updated.status, 0, updated.stdout + updated.stderr);
+  assert.equal(JSON.parse(updated.stdout).status, 'current');
+  assert.deepEqual(fs.readdirSync(path.dirname(target)).filter(name => name.endsWith('.bak')), []);
 });
 
 test('automatic update discovers only installed hosts and previews all before any writes', t => {

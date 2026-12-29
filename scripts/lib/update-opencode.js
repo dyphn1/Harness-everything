@@ -62,9 +62,33 @@ function inspect(expected) {
   return { action: 'update', present, saved };
 }
 
+function recover(stage) {
+  if (!exists(stage)) return;
+  if (!fs.lstatSync(stage).isDirectory()) throw new Error('Expected an OpenCode update directory at ' + stage);
+  const allowed = new Set(targets.flatMap(file => [path.basename(file), 'old-' + path.basename(file), 'failed-' + path.basename(file)]));
+  for (const name of fs.readdirSync(stage)) {
+    if (!allowed.has(name)) throw new Error('Unexpected file in OpenCode update directory: ' + path.join(stage, name));
+  }
+  const backups = targets.map(file => [path.join(stage, 'old-' + path.basename(file)), file]);
+  if (backups.some(([backup]) => exists(backup))) {
+    for (const [backup, file] of backups) {
+      if (!exists(backup)) continue;
+      const failed = path.join(stage, 'failed-' + path.basename(file));
+      if (exists(file)) fs.renameSync(file, failed);
+      try {
+        fs.renameSync(backup, file);
+      } catch (error) {
+        if (exists(failed) && !exists(file)) fs.renameSync(failed, file);
+        throw error;
+      }
+    }
+  }
+  fs.rmSync(stage, { recursive: true, force: true });
+}
+
 function install(source, next, before) {
   fs.mkdirSync(path.dirname(entry), { recursive: true });
-  const stage = path.join(dir, '.harness-opencode-update');
+  const stage = path.join(path.dirname(dir), '.harness-opencode-update');
   fs.mkdirSync(stage);
   const moved = [];
   const created = [];
@@ -94,7 +118,10 @@ function install(source, next, before) {
     cleanup = true;
     throw error;
   } finally {
-    if (cleanup) fs.rmSync(stage, { recursive: true, force: true });
+    if (cleanup) {
+      try { fs.rmSync(stage, { recursive: true, force: true }); }
+      catch (error) { console.warn(`[warning] OpenCode update completed, but staging cleanup failed at ${stage}: ${error.code || error.message}`); }
+    }
   }
 }
 
@@ -111,6 +138,9 @@ function update(args, result) {
     }
     const { version } = assertCompleteHostPackage(source.bundle);
     const next = { version, ...fingerprint(source.entry, source.bundle) };
+    checkPaths();
+    recover(path.join(dir, '.harness-opencode-update'));
+    recover(path.join(path.dirname(dir), '.harness-opencode-update'));
     const before = inspect(next);
     Object.assign(result, { host: 'opencode', version, action: before.action, changes: before.action === 'keep' ? [] : targets });
     if (!args.includes('--json')) console.log('OpenCode V2 ' + version + ': ' + before.action + '\n' + result.changes.join('\n'));

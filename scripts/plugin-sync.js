@@ -749,7 +749,7 @@ function syncAgy(context) {
       const staged = spawnSync(process.execPath, [path.join(__dirname, 'host-plugin-stage.js'), sourcePackage], { encoding: 'utf8' });
       if (staged.status !== 0) throw new Error(`could not generate the host package: ${(staged.stderr || staged.stdout || '').trim()}`);
     }
-    assertCompleteHostPackage(sourcePackage, { name: context.plugin });
+    const sourceManifest = assertCompleteHostPackage(sourcePackage, { name: context.plugin });
     fs.mkdirSync(targetParent, { recursive: true });
     fs.cpSync(sourcePackage, stagingDir, { recursive: true });
 
@@ -757,16 +757,22 @@ function syncAgy(context) {
       fs.renameSync(effectiveTarget, backupDir);
       try {
         fs.renameSync(stagingDir, effectiveTarget);
-        if (!context.preserveBackup) fs.rmSync(backupDir, { recursive: true, force: true });
+        const installedManifest = assertCompleteHostPackage(effectiveTarget, { name: context.plugin });
+        if (installedManifest.version !== sourceManifest.version) throw new Error('Installed AGY package version does not match the staged package.');
       } catch (swapErr) {
-        if (fs.existsSync(backupDir) && !fs.existsSync(effectiveTarget)) {
+        if (fs.existsSync(backupDir)) {
+          if (fs.existsSync(effectiveTarget)) fs.renameSync(effectiveTarget, stagingDir);
           fs.renameSync(backupDir, effectiveTarget);
         }
         throw swapErr;
       }
     } else {
       fs.renameSync(stagingDir, effectiveTarget);
+      const installedManifest = assertCompleteHostPackage(effectiveTarget, { name: context.plugin });
+      if (installedManifest.version !== sourceManifest.version) throw new Error('Installed AGY package version does not match the staged package.');
     }
+
+    if (!context.preserveBackup) removeAgyBackups(effectiveTarget, context.warn);
 
     return { host: 'agy', status: 'synchronized', action, target: effectiveTarget,
       ...(context.preserveBackup && fs.existsSync(backupDir) ? { backup: backupDir } : {}) };
@@ -777,6 +783,21 @@ function syncAgy(context) {
     return { host: 'agy', status: 'failed', action, error: `AGY plugin ${action} failed: ${err.message}` };
   } finally {
     if (generated) fs.rmSync(generated, { recursive: true, force: true });
+  }
+}
+
+function removeAgyBackups(target, warn) {
+  const parent = path.dirname(target);
+  const prefix = path.basename(target) + '.';
+  for (const name of fs.readdirSync(parent)) {
+    const stamp = name.startsWith(prefix) && name.endsWith('.bak') ? name.slice(prefix.length, -4).split('.') : [];
+    if (stamp.length !== 2 || !stamp.every(part => /^\d+$/.test(part))) continue;
+    const backup = path.join(parent, name);
+    try {
+      if (fs.lstatSync(backup).isDirectory()) fs.rmSync(backup, { recursive: true, force: true });
+    } catch (error) {
+      if (error.code !== 'ENOENT') warn(`[warning] AGY plugin synchronized, but backup cleanup failed at ${backup}: ${error.code || error.message}`);
+    }
   }
 }
 
