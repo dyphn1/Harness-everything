@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadRenameMap, renamedHookId } = require('../../scripts/lib/rename-map');
 const { isNpxCachePath } = require('../../scripts/lib/claude-hooks');
-const { repoRoot } = require('./paths');
+const { repoRoot, packageCommand } = require('./paths');
 
 const PACKAGE_JSON = path.resolve(__dirname, '..', '..', 'package.json');
 
@@ -161,10 +161,10 @@ function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.en
   return [
     probe('old-variable-names', found.variables, 'Update Harness on every host first, because an older version reads only the old names. Then rename them where they are set.'),
     probe('old-skill-names', found.skills, 'Rename them in that file; a host does not apply a rule written for the old name.'),
-    probe('old-hook-ids', found.hooks, 'Run harness update to migrate the hooks.'),
-    probe('missing-hook-files', found.missing, 'Run harness update for Claude Code or harness update --host codex for Codex.'),
-    probe('npx-cache-hooks', found.npx, 'Run harness update to remove the old hooks after verifying the plugin.'),
-    probe('old-agent-files', found.agents, 'Run harness install --claude --local again (use --global for the home folder) to replace them.'),
+    probe('old-hook-ids', found.hooks, `Run ${packageCommand('update', env)} to migrate the hooks.`),
+    probe('missing-hook-files', found.missing, `Run ${packageCommand('update', env)} for Claude Code or ${packageCommand('update --host codex', env)} for Codex.`),
+    probe('npx-cache-hooks', found.npx, `Run ${packageCommand('update', env)} to remove the old hooks after verifying the plugin.`),
+    probe('old-agent-files', found.agents, `Run ${packageCommand('install --claude --local', env)} again (use --global for the home folder) to replace them.`),
   ];
 }
 
@@ -172,12 +172,12 @@ function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.en
 function codexRuntimeProbe({ home = os.homedir(), env = process.env, packageVersion = (readJson(PACKAGE_JSON) || {}).version } = {}) {
   let state;
   try { state = require('../../scripts/codex-hooks-manage').status({ codexHome: env.CODEX_HOME || path.join(home, '.codex') }); } catch (error) {
-    return { id: 'codex-hook-runtime', ok: false, message: `could not be read: ${error.message}. Run harness codex-hooks status.` };
+    return { id: 'codex-hook-runtime', ok: false, message: `could not be read: ${error.message}. Run ${packageCommand('codex-hooks status', env)}.` };
   }
   return {
     id: 'codex-hook-runtime',
     ok: !(state.installed && semverLess(state.packageVersion, packageVersion)),
-    message: `the copied Codex hooks are ${state.packageVersion}, this package is ${packageVersion}. Run harness update --host codex; Codex may ask to trust the hooks again.`,
+    message: `the copied Codex hooks are ${state.packageVersion}, this package is ${packageVersion}. Run ${packageCommand('update --host codex', env)}; Codex may ask to trust the hooks again.`,
   };
 }
 
@@ -203,7 +203,7 @@ function deliveryProbe({ home = os.homedir(), cwd = process.cwd(), env = process
   return {
     id: 'experiences-not-delivered',
     ok: ![path.join(env.HARNESS_HOME || path.join(home, '.harness'), 'experiences'), path.join(root, '.harness', 'experiences')].some(active) || registered || plugin(),
-    message: 'active experiences are stored, but no Claude Code or Codex hook on this machine reads them. Run harness update for Claude Code or harness update --host codex for Codex.',
+    message: `active experiences are stored, but no Claude Code or Codex hook on this machine reads them. Run ${packageCommand('update', env)} for Claude Code or ${packageCommand('update --host codex', env)} for Codex.`,
   };
 }
 

@@ -67,6 +67,17 @@ function atCardRoot(card, cwd) {
 }
 
 // A saved card was accepted once: its types count, its lengths and the reach of its check do not.
+// A hint, not a check: is the first word of `accept` a program, a file, or a word of the shell?
+const SHELL_WORDS = new Set(['cd', 'test', '[', '[[', 'true', 'false', 'exit', 'echo', 'if', 'for', 'while', 'case', '!', '(', '{', 'set', 'export', 'unset', 'source', '.', 'eval', 'until', 'time', 'umask', 'ulimit', 'type', 'command', 'dir', 'findstr', 'where', 'call', 'fc']);
+function runnable(accept, cwd) {
+  const first = accept.trim().replace(/^(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, '').match(/^(?:"([^"]+)"|'([^']+)'|(\S+))/);
+  const word = (first?.[1] || first?.[2] || first?.[3] || '').replace(/[;&|]+$/, '');
+  if (SHELL_WORDS.has(word) || /^[({!]/.test(word) || /^[A-Z][a-z]+-[A-Z]\w+$/.test(word)) return true; // the last one is a cmdlet
+  if (/[\\/]/.test(word)) return true; // a path may be made later
+  const ends = process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat', '.ps1'] : [''];
+  return (process.env.PATH || process.env.Path || '').split(path.delimiter).concat(path.join(cwd, 'node_modules', '.bin')).some((dir) => dir && ends.some((end) => fs.existsSync(path.join(dir, word + end))));
+}
+
 function validateCard(card, { saved = false } = {}) {
   const over = (text, limit) => !saved && text.length > limit;
   const errors = [];
@@ -348,4 +359,4 @@ function show(boardDir, { cwd = process.cwd() } = {}) {
   return `${overview}${overview ? '\n\n' : ''}| id | status | owner | capability | skill | depends_on | exitCode |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
 }
 
-module.exports = { readCards, boardHome, findBoard, resolveItem, atCardRoot, init, validateCard, addCard, loadCard, listCards, openCards, overlaps, deriveStatus, confirm, countCompleted, readyCards, nextStep, recordShown, writeSetDiff, view, show };
+module.exports = { runnable, readCards, boardHome, findBoard, resolveItem, atCardRoot, init, validateCard, addCard, loadCard, listCards, openCards, overlaps, deriveStatus, confirm, countCompleted, readyCards, nextStep, recordShown, writeSetDiff, view, show };

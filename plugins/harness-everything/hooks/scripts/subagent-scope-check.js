@@ -53,7 +53,7 @@ function gitStatus(root) {
   try {
     return execSync('git status --porcelain', {
       cwd: root,
-      encoding: 'utf8',
+      encoding: 'utf8', windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
   } catch (_) {

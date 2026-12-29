@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const { harnessHome, repoRoot, submodulePaths, superproject } = require('./paths');
 
 const runGit = (cwd, args) => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
   return r.status === 0 ? r.stdout.trim() : null;
 };
 function shellName(env) {

@@ -32,6 +32,9 @@ apply_layer, load_layer = _layer.apply_layer, _layer.load_layer
 ACTIVE_STAGES = ('validity', 'intent', 'tier')
 LEGACY_ROUTING_METADATA = frozenset(('domain', 'bestEpoch', 'validation', 'datasets', 'seed', 'catalog'))
 
+# A child of the server must not open a console window on Windows.
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
 
 def verify_artifacts(manifest):
     weights = Path(manifest['checkpoint'])
@@ -146,7 +149,7 @@ def validate_shared_manifest(manifest):
     try:
         result = subprocess.run([node, str(validator)], input=json.dumps(manifest), text=True,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
-                                shell=False, check=False)
+                                shell=False, check=False, creationflags=NO_WINDOW)
     except (OSError, subprocess.SubprocessError):
         raise ValueError('active-manifest') from None
     if result.returncode != 0:
@@ -286,7 +289,7 @@ def _restrict_to_current_user(path):
     if not _USER_SID:
         tools = Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'System32'
         out = subprocess.run([str(tools / 'whoami.exe'), '/user', '/fo', 'csv', '/nh'],
-                             capture_output=True, text=True, timeout=10, check=True).stdout
+                             capture_output=True, text=True, timeout=10, check=True, creationflags=NO_WINDOW).stdout
         sid = out.strip().split(',')[-1].strip().strip('"')
         if not re.fullmatch(r'S-1-[0-9-]+', sid):
             raise OSError('user-sid')
