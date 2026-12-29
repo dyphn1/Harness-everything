@@ -28,7 +28,7 @@ Options:
   -y, --yes       Ask nothing
   --symlink, --copy
                   As for harness install`],
-    ['verify-install', '[options]', 'Check that the installed files are complete and current', `Options:
+    ['verify-install', '[options]', 'Check project files and installed user plugins', `Options:
   --global           Check your home folder instead of this project
   --root <folder>    Check another project
   --manifest <file>  Check one manifest`],

@@ -32,7 +32,7 @@ const ALLOWED_DISPOSITIONS = Object.freeze({
 function parseArgs(argv) {
   const args = { command: argv[0], requirements: [] };
   const flags = new Map([
-    ['--reason-code', 'reasonCode'], ['--scope', 'scope'], ['--evidence', 'evidence'],
+    ['--reason-code', 'reasonCode'], ['--scope', 'scope'], ['--evidence', 'evidence'], ['--stages-file', 'stagesFile'],
     ['--session-id', 'sessionId'], ['--stage-id', 'stageId'],
     ['--obligation-id', 'obligationId'], ['--disposition', 'disposition'],
     ['--step-id', 'stepId'], ['--binding-id', 'bindingId'],
@@ -70,7 +70,7 @@ const COMMAND_HELP = {
     example: 'plan --session-id <session-id> --requirement "req-fix :: behavior-change :: Fix behavior :: behavior is fixed" --requirement "req-verify :: verification :: Verify behavior :: verification passes" --strategy solo-iterate --evidence "requirements and workflow choice are explicit"',
   },
   start: {
-    usage: 'start [--session-id <id>]', required: 'none',
+    usage: 'start [--stages-file <stages.json>] [--session-id <id>]', required: 'none',
     example: 'start --session-id <session-id>',
   },
   revision: {
@@ -347,7 +347,8 @@ function main() {
       return;
     }
 
-    const stages = readJson(path.join(context.sessionDir, 'workflow-stages.json'));
+    const stagesFile = path.join(context.sessionDir, 'workflow-stages.json');
+    const stages = readJson(args.stagesFile || stagesFile);
     stageSpecResult = stageSpec().validateStageSpec(stages, {
       ...workflow,
       workflowPlan: plan,
@@ -363,6 +364,11 @@ function main() {
       routerContract: { workflowPlan: plan }, stages: stageSpecResult.stages, workspaceRoot: context.root,
       sessionId, workflowId: workflow.workflowId,
     });
+    if (args.stagesFile) {
+      const next = `${stagesFile}.${process.pid}.tmp`; // renamed, so a failed write keeps the old list
+      fs.writeFileSync(next, JSON.stringify(stages, null, 2) + '\n');
+      fs.renameSync(next, stagesFile);
+    }
     activatePlan(workflow, plan);
     workflow.runId = run.runId;
     workflow.revision++;

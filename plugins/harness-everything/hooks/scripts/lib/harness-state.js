@@ -22,6 +22,7 @@
 // VERIFICATION.md recipes) fall into a fixed `sessions/default/` bucket
 // rather than a random one, so manual testing stays predictable.
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { getWorkspaceRoot, getWorkspaceStateDir, resolveWorkspaceIdentity, getSessionId } = require('./workspace');
 
@@ -37,16 +38,35 @@ function sessionDirectoryName(sessionId) {
   return value || DEFAULT_SESSION;
 }
 
-function detectActivePlatform(wsRoot) {
-  const root = wsRoot || getWorkspaceRoot();
+function isInside(folder, file) {
+  const real = value => { try { return fs.realpathSync.native(value); } catch { return path.resolve(value); } };
+  const relative = path.relative(real(folder), real(file));
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
 
-  // 1. Explicit environment variables - strongest signal. Claude Code sets
-  //    CLAUDECODE=1 / CLAUDE_CODE_ENTRYPOINT inside its own shell; a bare
-  //    TERM_PROGRAM=vscode does NOT mean Copilot, because Claude Code's
-  //    integrated terminal reports vscode too.
-  const env = process.env;
-  if (env.CLAUDE === '1' || env.CLAUDE || env.CLAUDECODE === '1' ||
+function detectHost(payload = {}, hints = {}, env = process.env) {
+  const direct = String((payload && (payload.host || payload.runtime)) || '').toLowerCase();
+  if (['claude', 'codex', 'opencode'].includes(direct)) return direct;
+  // Hook-process-only roots set by each host for its own hook subprocesses,
+  // never inherited by child agents started inside that host.
+  if (env.PLUGIN_ROOT) return 'codex';
+  if (env.CLAUDE_PLUGIN_ROOT) return 'claude';
+  // User hooks of Codex get no such variable, but their copy lives in the folder of Codex.
+  if (isInside(env.CODEX_HOME || path.join(os.homedir(), '.codex'), __dirname)) return 'codex';
+  if ((hints && hints.codex) || (payload && (payload.turn_id || payload.last_agent_message))) return 'codex';
+  // Inherited host shell/session variables (fallback outside plugin hook roots).
+  if (env.CLAUDE === '1' || env.CLAUDE || env.CLAUDECODE === '1' || env.CLAUDECODE ||
       env.CLAUDE_CODE === 'true' || env.CLAUDE_CODE_ENTRYPOINT) return 'claude';
+  if (env.CODEX_HOME || env.CODEX_THREAD_ID || env.CODEX === '1' || env.CODEX || env.OPENAI_CODEX === '1') return 'codex';
+  return 'unknown';
+}
+
+function detectActivePlatform(wsRoot, env = process.env) {
+  // 1. Explicit environment variables - hook-process signals first, then inherited host vars.
+  const host = detectHost({}, {}, env);
+  if (host !== 'unknown') return host;
+
+  const root = wsRoot || getWorkspaceRoot();
   if (env.CURSOR === '1' || env.CURSOR || env.CURSOR_AGENT) return 'cursor';
   if (env.COPILOT === '1' || env.COPILOT || env.GITHUB_COPILOT_CHAT === 'true') return 'copilot';
   if (env.CONTINUE === '1' || env.CONTINUE) return 'continue';
@@ -263,6 +283,7 @@ module.exports = {
   getWorkspaceRoot,
   getSessionId,
   resolveWorkspaceIdentity,
+  detectHost,
   detectActivePlatform,
   getStateRoot,
   getSessionDir,
