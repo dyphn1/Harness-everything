@@ -79,6 +79,8 @@ re-running verification.
 
 ## Installation
 
+For a user installation, run `npx harness-everything install --opencode` or `npx.cmd harness-everything install --opencode` in PowerShell. Use `harness update --host opencode --dry-run` to inspect the plan. Existing files that differ from both the package and the recorded installation require manual review. Restart OpenCode after installation. The manual recipes below remain available for a checkout.
+
 **OpenCode V2 plugin API only:** the module default-exports
 `{ id: "harness.enforcement", setup(ctx) }` and registers
 `ctx.session.hook("prompt|context")`, `ctx.tool.hook("execute.before|after")`,

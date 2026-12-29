@@ -251,13 +251,12 @@ function setAside(file) {
   return aside;
 }
 
-function getUserPromptsDir() {
+function getUserPromptsDir(home = os.homedir(), appData = process.env.APPDATA) {
   if (process.env.VSCODE_USER_PROMPTS_FOLDER) {
     return process.env.VSCODE_USER_PROMPTS_FOLDER;
   }
-  const home = os.homedir();
   if (process.platform === 'win32') {
-    return path.join(process.env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'Code', 'User', 'prompts');
+    return path.join(appData || path.join(home, 'AppData', 'Roaming'), 'Code', 'User', 'prompts');
   } else if (process.platform === 'darwin') {
     return path.join(home, 'Library', 'Application Support', 'Code', 'User', 'prompts');
   } else {

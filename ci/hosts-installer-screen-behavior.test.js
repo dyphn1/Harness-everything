@@ -103,7 +103,7 @@ function project(t) {
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const repo = path.join(base, 'repo'), home = path.join(base, 'home');
   fs.mkdirSync(repo); fs.mkdirSync(home);
-  const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData'), HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, 'state') };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), APPDATA: path.join(home, 'AppData'), HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, 'state') };
   assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo }).status, 0);
   return { repo, home, base, run: (args, cwd = repo) => spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: 'utf8', input: '' }) };
 }
@@ -117,7 +117,7 @@ test('uninstall keeps the lessons and settings of the project in .harness', t =>
   // A skill copy of an early version: our author and the name of a shipped skill.
   fs.mkdirSync(path.join(repo, '.harness', 'skills', 'tdd'), { recursive: true });
   fs.writeFileSync(path.join(repo, '.harness', 'skills', 'tdd', 'SKILL.md'), '---\nname: tdd\ndescription: x\nmetadata:\n  author: Miya Daniel\n---\n');
-  assert.equal(run(['install', '--claude']).status, 0);
+  assert.equal(run(['install', '--claude', '--local']).status, 0);
   assert.equal(run(['uninstall', '--local', '--skills']).status, 0);
   assert.equal(fs.readFileSync(lesson, 'utf8'), '{"id":"mine"}');
   assert.ok(fs.existsSync(path.join(repo, '.harness', 'verify.json')));
@@ -133,7 +133,7 @@ test('a global install writes only for the chosen host', t => {
 
 test('install and uninstall say it in a few lines, with paths of the project', t => {
   const { repo, base, run } = project(t);
-  const installed = run(['install', '--claude']);
+  const installed = run(['install', '--claude', '--local']);
   assert.match(installed.stdout, /34 skills/);
   assert.match(installed.stdout, / \.claude\/settings\.json/);
   assert.ok(installed.stdout.split('\n').length < 25, installed.stdout);
@@ -188,7 +188,7 @@ test('mistakes end with their own message, not with a success or a stack trace',
   assert.doesNotMatch(uninstall.stderr, /cannot install/i);
 });
 
-for (const args of [['--hermes'], ['--codex'], ['--claude', '--no-skills']]) {
+for (const args of [['--hermes'], ['--codex', '--local'], ['--claude', '--no-skills']]) {
   test(`verify-install accepts what install ${args.join(' ')} made`, t => {
     const { run } = project(t);
     assert.equal(run(['install', ...args]).status, 0);
@@ -208,7 +208,7 @@ function atTerminal(t, args, { key = "undefined, { name: 'return' }", status = 0
     Object.defineProperty(process.stdout, 'isTTY', { value: true });
     let idle = 0; // a second without a menu ends it
     const keys = setInterval(() => { idle = stdin.listenerCount('keypress') ? 0 : idle + 1; if (idle > 50) clearInterval(keys); stdin.emit('keypress', ${key}); }, 20);`);
-  const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData'), HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, 'state') };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), APPDATA: path.join(home, 'AppData'), HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, 'state') };
   const run = spawnSync(process.execPath, ['-r', preload, path.join(ROOT, 'scripts', 'harness-install.js'), ...args], { cwd: repo, env, encoding: 'utf8' });
   assert.equal(run.status, status, run.stderr);
   return { repo, out: run.stdout };

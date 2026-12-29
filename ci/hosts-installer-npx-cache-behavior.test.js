@@ -61,7 +61,7 @@ function assertWarnsLast(stdout, projectCommand) {
   const cmd = process.platform === 'win32' ? '.cmd' : '';
   const warning = stdout.slice(stdout.indexOf('\nWARN ')).trim().split('\n').map(line => line.trim());
   assert.match(warning[0], /^WARN Claude Code hooks were NOT installed/);
-  assert.ok(warning.includes(`npx${cmd} harness-everything plugin-sync --host claude`), stdout);
+  assert.ok(warning.includes(`npx${cmd} harness-everything update`), stdout);
   assert.ok(warning.includes(`npm${cmd} install -g harness-everything`), stdout);
   assert.equal(warning.at(-1), projectCommand);
 }
@@ -109,10 +109,10 @@ test('install --claude -y from _npx skips hooks in project scope and installs sk
   fs.mkdirSync(path.join(ws, '.git'), { recursive: true });
   fs.mkdirSync(home, { recursive: true });
 
-  const res = runCli(npxPkg, ws, home, ['install', '--claude', '-y']);
+  const res = runCli(npxPkg, ws, home, ['install', '--claude', '--local', '-y']);
   assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`);
   assert.equal(fs.existsSync(path.join(ws, '.claude', 'settings.json')), false, 'must not create project settings.json');
-  assertWarnsLast(res.stdout, 'harness install --claude');
+  assertWarnsLast(res.stdout, 'harness install --claude --local');
   assert.doesNotMatch(res.stdout, /shows a Harness Status block/);
   assert.equal(fs.existsSync(path.join(ws, '.claude', 'skills', 'harness-everything', 'SKILL.md')), true);
   assert.equal(fs.existsSync(path.join(ws, '.claude', 'skills', 'tdd', 'SKILL.md')), true);
@@ -161,7 +161,7 @@ test('install --claude -y from _npx leaves existing settings.json byte-identical
   fs.writeFileSync(projectSettings, existingContent, 'utf8');
   fs.writeFileSync(globalSettings, existingContent, 'utf8');
 
-  const localRes = runCli(npxPkg, ws, home, ['install', '--claude', '-y']);
+  const localRes = runCli(npxPkg, ws, home, ['install', '--claude', '--local', '-y']);
   assert.equal(localRes.status, 0, `${localRes.stdout}\n${localRes.stderr}`);
   assert.equal(fs.readFileSync(projectSettings, 'utf8'), existingContent, 'project settings.json must stay byte-identical');
   assert.equal(fs.existsSync(path.join(ws, '.claude', 'skills', 'harness-everything', 'SKILL.md')), true);
@@ -178,7 +178,7 @@ test('install --claude -y outside _npx writes hooks and every hook script path e
   fs.mkdirSync(path.join(ws, '.git'), { recursive: true });
   fs.mkdirSync(home, { recursive: true });
 
-  const res = runCli(plainPkg, ws, home, ['install', '--claude', '-y']);
+  const res = runCli(plainPkg, ws, home, ['install', '--claude', '--local', '-y']);
   assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`);
   const settingsPath = path.join(ws, '.claude', 'settings.json');
   assert.equal(fs.existsSync(settingsPath), true, 'settings.json must be created outside _npx');

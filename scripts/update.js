@@ -4,14 +4,18 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { createInterface } = require('node:readline');
 const { isDeepStrictEqual } = require('node:util');
 const { randomUUID } = require('node:crypto');
-const { createContext, queryClaudePlugin, sync } = require('./plugin-sync');
-const { referencedScripts } = require('./lib/host-package');
+const { createContext, queryClaudePlugin, queryCodexPlugin, sync } = require('./plugin-sync');
+const { assertCompleteHostPackage, referencedScripts } = require('./lib/host-package');
 const { settingsText, migrateHarnessHooks, isNpxCachePath } = require('./lib/claude-hooks');
 const { semverLess } = require('../v2/lib/probes');
 const { version } = require('../package.json');
 const expectedHooks = require('../hooks/hooks.json').hooks;
+const rules = require('./lib/update-rules');
+const opencode = require('./lib/update-opencode');
+const pluginHosts = ['claude', 'codex', 'agy', 'opencode'];
 
 const id = 'harness-everything@harness-everything';
 const dirs = new Set([
@@ -62,8 +66,7 @@ function settings() {
     readSettings(path.join(dir, name)))).filter(Boolean);
 }
 
-function pluginState(context) {
-  const state = queryClaudePlugin(context);
+function pluginState(state) {
   if (!state.known || !state.payload) throw new Error('Claude Code must support claude plugin list --json. Update Claude Code first.');
   if (!state.value) return null;
   const plugin = state.plugin;
@@ -113,61 +116,159 @@ function replaceSettings(item) {
   }
 }
 
-function confirm() {
+async function confirm() {
   if (!process.stdin.isTTY) return false;
-  process.stderr.write('Remove the listed hooks after verifying the user plugin? Type yes to continue: ');
-  const answer = Buffer.alloc(64);
-  return answer.toString('utf8', 0, fs.readSync(0, answer)).trim() === 'yes';
+  const input = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    process.stderr.write('Apply the listed updates and removals? Type yes to continue: ');
+    for await (const line of input) return line.trim() === 'yes';
+    return false;
+  } finally {
+    input.close();
+  }
 }
 
-function main(args) {
+function pluginPlan(host, context, discover = false) {
+  if (host === 'claude') {
+    const state = queryClaudePlugin(context);
+    const changes = settings().filter(item => item.commands.length);
+    if (discover && !state.known && !changes.length) return { changes };
+    const plugin = pluginState(state);
+    return { plugin, current: healthy(plugin), changes };
+  }
+  if (host === 'codex') {
+    const state = queryCodexPlugin(context);
+    const hooks = require('./codex-hooks-manage').status();
+    if (discover && !state.known && !hooks.installed) return { changes: [] };
+    if (!state.known || !state.payload) throw new Error('Check codex plugin list --json. Update Codex if the command is unavailable.');
+    const plugin = state.plugin;
+    if (plugin?.enabled === false) throw new Error('Enable Harness in Codex first.');
+    const current = plugin && hooks.healthy && hooks.packageVersion === plugin.version && !semverLess(plugin.version, version);
+    return { plugin, current, changes: [] };
+  }
+  const project = path.resolve('.agents/plugins/harness-everything');
+  if (fs.existsSync(project)) throw new Error('Review the project plugin at ' + project + ' before installing a user copy.');
+  const target = context.agyTarget;
+  if (!fs.existsSync(target)) return { plugin: null, current: false, changes: [] };
+  let plugin;
+  try {
+    plugin = assertCompleteHostPackage(target);
+  } catch (error) {
+    const file = path.join(target, '.antigravity-plugin', 'plugin.json');
+    if (!fs.existsSync(file)) throw error;
+    plugin = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (plugin.name !== 'harness-everything') throw error;
+    return { plugin, current: false, changes: [] };
+  }
+  return { plugin, current: !semverLess(plugin.version, version), changes: [] };
+}
+
+function planPlugin(host, args, result, discover) {
   const json = args.includes('--json');
-  const result = { host: 'claude', status: 'blocked', changes: [] };
+  const agyTarget = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'harness-everything');
+  const context = createContext({ host, json, agyTarget });
+  if (discover && host === 'agy' && !fs.existsSync(agyTarget)) return false;
+  if (!context.commandAvailable(host)) {
+    if (discover && host === 'codex' && !require('./codex-hooks-manage').status().installed) return false;
+    if (discover && host === 'claude' && !settings().some(item => item.commands.length)) return false;
+    throw new Error('Install the host CLI and check ' + host + ' --version.');
+  }
+  const { plugin, current, changes } = pluginPlan(host, context, discover);
+  if (discover && !plugin && !changes.length) return false;
+  result.version = plugin?.version || null;
+  result.action = current ? 'keep' : plugin ? 'update' : 'install';
+  result.changes = changes.map(({ file, commands }) => ({ file, commands }));
+  if (!json) {
+    console.log(host + ' user plugin: ' + result.action + ' (' + (result.version || 'absent') + ')');
+    for (const { file, commands } of result.changes) console.log(file + ' — remove ' + commands.length + ' hook(s)\n' + commands.join('\n'));
+  }
+  if (host === 'agy') {
+    result.target = agyTarget;
+    if (!current) result.changes.push(agyTarget);
+  }
+  if (host === 'codex' && !current) result.next = 'Open /hooks in Codex and trust one set of hooks.';
+  result.requiresConsent = changes.length > 0 || (host === 'agy' && Boolean(plugin) && !current);
+  return () => {
+    if (!current) {
+      const [outcome] = sync({ host, json, agyTarget, preserveBackup: host === 'agy' }).results;
+      if (outcome.status !== 'synchronized') throw new Error(outcome.error || outcome.reason);
+      const updated = pluginPlan(host, context);
+      if (!updated.current) throw new Error('Check the user plugin and hook files with harness update --host ' + host + ' --dry-run.');
+      result.version = updated.plugin.version;
+      if (outcome.backup) result.backup = outcome.backup;
+    }
+    for (const item of changes) checkUnchanged(item);
+    for (const item of changes) replaceSettings(item);
+  };
+}
+
+async function main(args) {
+  const index = args.indexOf('--host');
+  const aliases = [...pluginHosts.map(name => '--' + name), ...rules.hosts];
+  const alias = args.find(arg => aliases.includes(arg));
+  const host = index < 0 ? alias?.slice(2) : args.splice(index, 2)[1];
+  if (alias && index < 0) args.splice(args.indexOf(alias), 1);
+  const rulesHost = rules.hosts.includes('--' + host);
+  const json = args.includes('--json');
+  const result = { host: host || 'all', status: 'blocked', changes: [] };
   const print = () => {
     if (json) console.log(JSON.stringify(result));
     else console.log(result.status + (result.message ? ': ' + result.message : ''));
   };
-  if (args.some(arg => !['--json', '--dry-run', '--yes', '-y'].includes(arg))) {
+  if ((index >= 0 && !host) || (host && !pluginHosts.includes(host) && !rulesHost) ||
+      args.some(arg => !['--json', '--dry-run', '--yes', '-y'].includes(arg) && !(rulesHost && ['--local', '--global'].includes(arg)))) {
     result.message = 'See harness update --help.';
     print();
     return 2;
   }
   try {
-    const context = createContext({ host: 'claude', json });
-    if (!context.commandAvailable('claude')) throw new Error('Install Claude Code and check claude --version.');
-    const plugin = pluginState(context);
-    const current = healthy(plugin);
-    const changes = settings().filter(item => item.commands.length);
-    result.version = plugin?.version || null;
-    result.action = current ? 'keep' : plugin ? 'update' : 'install';
-    result.changes = changes.map(({ file, commands }) => ({ file, commands }));
-    if (!json) {
-      console.log('Claude Code user plugin: ' + result.action + ' (' + (result.version || 'absent') + ')');
-      for (const { file, commands } of result.changes) console.log(file + ' — remove ' + commands.length + ' hook(s)\n' + commands.join('\n'));
+    const selected = host ? [host] : [...pluginHosts, ...rules.hosts.map(flag => flag.slice(2))];
+    const plans = [];
+    const shared = new Set();
+    const apply = [];
+    for (const name of selected) {
+      const item = { host: name, changes: [] };
+      let action;
+      if (rules.hosts.includes('--' + name)) {
+        action = rules.run(args, item, !host, shared);
+      } else if (name === 'opencode') {
+        if (!host && !opencode.installed()) continue;
+        opencode.update([...args, '--dry-run'], item);
+        item.requiresConsent = item.action === 'update';
+        action = () => opencode.update(args, item);
+      } else {
+        action = planPlugin(name, args, item, !host);
+      }
+      if (action === false) continue;
+      apply.push(action);
+      plans.push(item);
+    }
+    if (!plans.length) throw new Error('No Harness installation found. Choose a host with harness install --help.');
+    if (plans.length === 1) Object.assign(result, plans[0]);
+    else {
+      result.installs = plans;
+      result.changes = plans.flatMap(item => item.changes);
+      result.next = plans.map(item => item.next).filter(Boolean).join(' ');
     }
     if (args.includes('--dry-run')) {
       result.status = 'preview';
       print();
       return 0;
     }
-    if (changes.length && !args.includes('--yes') && !args.includes('-y') && (json || !confirm())) {
-      throw new Error('No changes made. Review the plan and run harness update --yes to approve.');
+    if (!args.includes('--yes') && !args.includes('-y') && plans.some(item => item.requiresConsent)) {
+      if (json || !await confirm()) {
+        throw new Error('Review the plan and run harness update --yes to approve.');
+      }
     }
-    if (!current) {
-      const [outcome] = sync({ host: 'claude', json }).results;
-      if (outcome.status !== 'synchronized') throw new Error(outcome.error || outcome.reason);
-      const updated = pluginState(context);
-      if (!healthy(updated)) throw new Error('Check the user plugin and hook files with claude plugin list --json.');
-      result.version = updated.version;
-    }
-    for (const item of changes) checkUnchanged(item);
-    for (const item of changes) replaceSettings(item);
+    for (const action of apply) action();
+    if (plans.length === 1) Object.assign(result, plans[0]);
     const doctor = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'cli.js'), 'doctor'], { encoding: 'utf8' });
     result.doctor = doctor.stdout || doctor.stderr;
     if (!json) process.stdout.write(result.doctor);
     if (doctor.status !== 0) throw new Error('Review the findings from harness doctor.');
-    result.status = 'current';
-    result.message = 'Claude Code is current. Start a new session to load changes.';
+    result.status = result.next ? 'trust-required' : 'current';
+    result.message = result.next || 'Harness is current. Start a new session to load changes.';
+    for (const item of plans) if (item.backup) result.message += ' Previous plugin retained at ' + item.backup;
     print();
     return 0;
   } catch (error) {
@@ -177,4 +278,4 @@ function main(args) {
   }
 }
 
-process.exitCode = main(process.argv.slice(2));
+main(process.argv.slice(2)).then(status => { process.exitCode = status; });

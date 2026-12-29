@@ -198,7 +198,7 @@ function main() {
   }
   const claude = path.join(options.global ? userHome : options.root || '', '.claude');
   if (!options.manifestPath && fs.existsSync(manifest.getManifestPath(claude)) && !configuredFiles(path.dirname(claude)).includes('.claude/settings.json')) {
-    console.error(`  FAIL Claude Code has the skills but no hooks of Harness. To add them: harness install --claude${options.global ? ' --global' : ''}. With npx, install the plugin: npx harness-everything plugin-sync --host claude`);
+    console.error(`  FAIL Claude Code has the skills but no hooks of Harness. Run harness update or npx${process.platform === 'win32' ? '.cmd' : ''} harness-everything update`);
     failures++;
   }
   if (!checked) {

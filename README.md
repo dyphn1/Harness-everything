@@ -35,34 +35,38 @@ The design is **minimal rails, maximum freedom**: what must be done is explicit 
 
 | You use | Do this |
 | --- | --- |
-| Claude Code, for all your projects | `/plugin marketplace add dyphn1/Harness-everything`, then `/plugin install harness-everything` |
-| Claude Code, in one project (with hooks) | `npm install -g harness-everything`, then `harness install --claude` in that project (`npx` skips Claude hooks because npm can delete the npx cache) |
-| Codex, Cursor, Copilot, Continue or Hermes, in one project | `npx harness-everything install --codex` in that project, with the name of your host. In a terminal, `install` alone shows a menu; elsewhere it takes the hosts that the project already uses, or Claude Code (skills only from `npx`) |
-| Codex, for all your projects | `npx harness-everything plugin-sync --host codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both. After an update that changes the hooks, trust them again |
-| Antigravity | `npx harness-everything plugin-sync --host agy` |
-| OpenCode V2 | See [OpenCode](docs/hosts/opencode.md) |
+| Claude Code, for all your projects | `npx harness-everything install --claude` |
+| Claude Code, in one project (with hooks) | `npm install -g harness-everything`, then `harness install --claude --local` in that project (`npx` skips Claude hooks because npm can delete the npx cache) |
+| Codex, Cursor, Copilot, Continue or Hermes, in one project | `npx harness-everything install --codex --local` in that project, with the name of your host. In a terminal, `install` alone shows a menu; elsewhere it takes the hosts that the project already uses, or Claude Code (skills only from `npx`) |
+| Codex, for all your projects | `npx harness-everything install --codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both. After an update that changes the hooks, trust them again |
+| Antigravity | `npx harness-everything install --agy` |
+| OpenCode V2 | `npx harness-everything install --opencode` ([OpenCode](docs/hosts/opencode.md)) |
 
-Use only one way for each host. With two, every hook runs twice. After an update, do the same step again and start a new session. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
+Use only one way for each host. With two, every hook runs twice. Run `harness update` and start a new session after updating. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
 
 ```bash
-# macOS, Linux, Git Bash (for Claude Code hooks: use the plugin, or npm install -g harness-everything && harness install --claude)
-npx harness-everything install --codex
+# macOS, Linux, Git Bash (for Claude Code hooks: use the plugin, or npm install -g harness-everything && harness install --claude --local)
+npx harness-everything install --codex --local
 npx harness-everything verify-install
 ```
 
 ```powershell
 # Windows PowerShell: use npx.cmd
-npx.cmd harness-everything install --codex
+npx.cmd harness-everything install --codex --local
 npx.cmd harness-everything verify-install
 ```
 
 To type `harness` instead of `npx harness-everything`, run `npm install -g harness-everything`. On Windows, read the Markdown files of Harness as UTF-8: `Get-Content -Encoding UTF8 -Raw <path>`. [Which host supports what](docs/hosts/platform-capabilities.md).
 
-### Update Claude Code
+### Update or repair Harness
 
 Run `harness update` in the project. With npm, use `npx harness-everything update` or `npx.cmd harness-everything update` in Windows PowerShell. Use `--dry-run` to see the plan first.
 
-Harness checks the user plugin, lists old Harness hooks in the home and project settings, and asks before removing them. It verifies the enabled plugin and its hook files first. Start a fresh Claude Code session after updating. Repeat in other projects with old hooks.
+Harness checks installed plugins and rules in your home folder and the current project. Use `--host codex` to select one host. An explicit host can install a missing plugin. Open `/hooks` in Codex to trust one set of hooks.
+
+For Cursor, Copilot, Continue and Hermes, the updater keeps the installed skill selection. It asks for approval before replacing changed skill trees and prints the backup paths. For a specific scope, use `harness update --host cursor --local` or `--global`. Review the plan before passing `--yes` in a script.
+
+For Claude Code, Harness checks the user plugin, lists old Harness hooks in the home and project settings, and asks before removing them. It verifies the enabled plugin and its hook files first. Start a fresh Claude Code session after updating. Repeat in other projects with old hooks.
 
 ### After install: what next
 
@@ -76,8 +80,8 @@ Harness checks the user plugin, lists old Harness hooks in the home and project 
 
 | Command | What it is for |
 | --- | --- |
-| `install`, `verify-install`, `uninstall` | Put Harness into a project, check it, take it out |
-| `update` | Update the Claude Code plugin and migrate old hooks |
+| `install`, `verify-install`, `uninstall` | Install a user plugin or project rules and skills, check files, remove direct installs |
+| `update` | Check and repair installed hosts and migrate old Claude Code hooks |
 | `plugin-sync` | Update the plugin in Claude Code, Codex and Antigravity |
 | `codex-hooks` | Install, check or remove Codex user hooks when plugin hooks do not run. Trust only one set in `/hooks` |
 | `self-regression`, `test` | Run the Harness tests in a clone of this repository |
@@ -91,6 +95,8 @@ Harness checks the user plugin, lists old Harness hooks in the home and project 
 | `push`, `pr-wait`, `wait`, `ps` | Push the branch, wait for the checks or a job, find a process. `push` first runs the package script `push:gate`; **without that script it pushes without running any test**. Changes to tracked files without a commit always stop it; with the script, new files that Git does not know stop it too |
 
 ### Uninstall
+
+Use the host’s plugin manager for user plugins. The commands below remove direct installs.
 
 ```bash
 npx harness-everything uninstall            # asks what to remove

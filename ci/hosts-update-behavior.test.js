@@ -15,7 +15,7 @@ const legacy = { type: 'command', command: 'node "/old/skills/harness-everything
 const custom = { type: 'command', command: 'echo mine' };
 
 function fixture(t) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-update-'));
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-update-')));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const cwd = path.join(home, 'project');
   const bin = path.join(home, 'bin');
@@ -41,13 +41,16 @@ function fixture(t) {
   fs.writeFileSync(mock, [
     "const fs = require('fs');",
     'const args = process.argv.slice(2).join(" ");',
-    'const { STATE, CALLS, PLUGIN, FILE, FAIL, CHANGE } = process.env;',
+    'const { CALLS, PLUGIN, FILE, FAIL, CHANGE } = process.env;',
+    'const STATE = process.env.STATE + (args.includes(" --marketplace ") || args.startsWith("plugin add ") ? ".codex" : "");',
     'if (args === "--version") console.log("2.1.358");',
+    'else if (args.startsWith("plugin list --marketplace")) console.log(JSON.stringify({plugins:JSON.parse(fs.readFileSync(STATE, "utf8"))}));',
     'else if (args === "plugin list --json") console.log(fs.readFileSync(STATE, "utf8"));',
     'else if (args === "plugin marketplace list --json") console.log(JSON.stringify([{name:"harness-everything"}]));',
     'else {',
     '  fs.appendFileSync(CALLS, args + "\\n");',
-    '  if (args.startsWith("plugin marketplace update ")) process.exit(0);',
+    '  if (/^plugin marketplace (update|upgrade) /.test(args)) process.exit(0);',
+    '  if (args.startsWith("plugin add ")) { fs.writeFileSync(STATE, JSON.stringify([JSON.parse(PLUGIN)])); process.exit(0); }',
     '  if (!/^plugin (install|update) .* --scope user/.test(args) || FAIL) process.exit(1);',
     '  if (CHANGE) fs.appendFileSync(FILE, " ");',
     '  fs.writeFileSync(STATE, JSON.stringify([JSON.parse(PLUGIN)]));',
@@ -58,15 +61,19 @@ function fixture(t) {
     ? '@"' + process.execPath + '" "' + mock + '" %*\r\n'
     : '#!/bin/sh\nexec "' + process.execPath + '" "' + mock + '" "$@"\n';
   fs.writeFileSync(shim, command, { mode: 0o755 });
+  for (const host of ['agy', 'codex']) {
+    fs.copyFileSync(shim, path.join(bin, path.basename(shim).replace('claude', host)));
+  }
   const env = {
     HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, CODEX_HOME: path.join(home, '.codex'),
     PATH: bin, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec,
     CALLS: calls, FILE: file, STATE: state, PLUGIN: JSON.stringify(plugin)
   };
-  const run = (args = [], extra = {}, cli = path.join(root, 'bin', 'cli.js')) =>
-    spawnSync(process.execPath, [cli, 'update', '--json', ...args], { cwd, env: { ...env, ...extra }, encoding: 'utf8' });
+  const run = (args = [], extra = {}, cli = path.join(root, 'bin', 'cli.js'), commandArgs = ['update', '--json']) =>
+    spawnSync(process.execPath, [cli, ...commandArgs, ...args], { cwd, env: { ...env, ...extra }, encoding: 'utf8' });
   const set = entries => fs.writeFileSync(state, JSON.stringify(entries));
   set([]);
+  fs.writeFileSync(state + '.codex', '[]');
   const settings = { hooks: { UserPromptSubmit: [{ hooks: [legacy] }] } };
   fs.writeFileSync(file, JSON.stringify(settings));
   return { home, file, hooks, script: scripts[0], plugin, set, run, shim, calls: () => fs.readFileSync(calls, 'utf8') };
@@ -76,7 +83,7 @@ test('preview and declined migration leave both plugin and settings alone', t =>
   const { file, run, calls } = fixture(t);
   const before = fs.readFileSync(file, 'utf8');
   const preview = run(['--dry-run']);
-  assert.equal(preview.status, 0, preview.stderr);
+  assert.equal(preview.status, 0, preview.stdout + preview.stderr);
   assert.deepEqual(JSON.parse(preview.stdout).changes[0].commands, [legacy.command]);
   assert.notEqual(run().status, 0);
   assert.equal(calls(), '');
@@ -167,7 +174,7 @@ test('a clean update from an npm cache remains usable after the cache disappears
   for (const entry of ['package.json', 'bin', 'scripts', 'v2', 'hooks/hooks.json', 'hooks/scripts/lib/command-name.js']) {
     fs.cpSync(path.join(root, entry), path.join(cache, entry), { recursive: true });
   }
-  const result = run([], {}, path.join(cache, 'bin', 'cli.js'));
+  const result = run([], {}, path.join(cache, 'bin', 'cli.js'), ['install', '--claude', '--json']);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(JSON.parse(result.stdout).status, 'current');
   const before = calls();
@@ -177,4 +184,74 @@ test('a clean update from an npm cache remains usable after the cache disappears
   assert.equal(run().status, 0);
   assert.equal(calls(), before);
   assert.equal(fs.existsSync(file), false);
+});
+
+test('explicit plugin hosts fail closed without the host CLI and do not write project settings', t => {
+  const { run, file, calls, shim } = fixture(t);
+  const before = fs.readFileSync(file, 'utf8');
+  for (const host of ['claude', 'codex', 'agy']) {
+    fs.unlinkSync(shim.replace(/claude(?=\.cmd$|$)/, host));
+  }
+  for (const host of ['claude', 'codex', 'agy']) {
+    const result = run(['--' + host], {}, undefined, ['install']);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout + result.stderr, new RegExp(host, 'i'));
+  }
+  assert.equal(calls(), '');
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+});
+
+test('mixed preview validates host selection before running any installer', t => {
+  const { run, calls } = fixture(t);
+  const preview = run(['--claude', '--dry-run'], {}, undefined, ['install']);
+  assert.equal(preview.status, 0, preview.stdout + preview.stderr);
+  assert.match(preview.stdout, /preview/);
+  for (const args of [ ['--claude','--cursor','-y'], ['--claude','--unknown']]) {
+    assert.notEqual(run(args, {}, undefined, ['install']).status, 0);
+  }
+  assert.equal(calls(), '');
+});
+
+test('Codex uses the reported plugin source and ends with trust guidance', t => {
+  const { run, home, plugin, calls, file } = fixture(t);
+  fs.unlinkSync(file);
+  const source = path.join(home, 'source');
+  fs.cpSync(path.join(root, 'plugins', 'harness-everything'), source, { recursive: true });
+  const env = { PLUGIN: JSON.stringify({ ...plugin, source: { source: 'local', path: source } }) };
+  const result = run(['--codex'], env, undefined, ['install']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /\/hooks/);
+  const before = calls();
+  assert.match(before, /plugin add/);
+  const repeat = run(['--host', 'codex'], env);
+  assert.equal(repeat.status, 0);
+  assert.equal(JSON.parse(repeat.stdout).status, 'current');
+  assert.equal(calls(), before);
+});
+
+test('Antigravity installs a user copy and skips a healthy second run', t => {
+  const { run, home, file } = fixture(t);
+  fs.unlinkSync(file);
+  const target = path.join(home, '.gemini', 'config', 'plugins', 'harness-everything');
+  assert.equal(run(['--agy', '--dry-run'], {}, undefined, ['install']).status, 0);
+  assert.equal(fs.existsSync(target), false);
+  const result = run(['--agy'], {}, undefined, ['install']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const before = fs.statSync(target).mtimeMs;
+  assert.equal(run(['--host', 'agy']).status, 0);
+  assert.equal(fs.statSync(target).mtimeMs, before);
+});
+
+test('automatic update discovers only installed hosts and previews all before any writes', t => {
+  const { run, file, calls, home } = fixture(t);
+  const before = fs.readFileSync(file);
+  const installed = path.join(home, '.gemini', 'config', 'plugins', 'harness-everything');
+  fs.mkdirSync(installed, { recursive: true });
+  assert.notEqual(run(['--yes']).status, 0);
+  assert.deepEqual(fs.readFileSync(file), before);
+  assert.equal(calls(), '');
+  fs.rmdirSync(installed);
+  fs.unlinkSync(file);
+  assert.notEqual(run().status, 0);
+  assert.equal(calls(), '');
 });

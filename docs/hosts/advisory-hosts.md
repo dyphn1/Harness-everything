@@ -10,7 +10,7 @@ Run this in your project, with the name of your host:
 npx harness-everything install --cursor
 ```
 
-`--copilot`, `--continue` and `--hermes` work the same way. Start a new session afterwards. `harness verify-install` checks the result and `harness uninstall` removes it. Without `--no-skills`, all skills are copied; `--skill <name>` takes only that one and the core.
+`--copilot`, `--continue` and `--hermes` work the same way. Start a new session afterwards. Run `harness update` to check installed rules and skills. Use `--host cursor --local` to limit the check to this project. If a skill changed, review the paths before approving replacement. The previous tree stays in the printed backup folder. `harness verify-install` checks the result and `harness uninstall` removes it. Without `--no-skills`, all skills are copied; `--skill <name>` takes only that one and the core.
 
 ## Files in the project
 

@@ -184,7 +184,7 @@ test('doctor reports Claude _npx hooks whether present or gone, skips foreign _n
   assert.ok(result['npx-cache-hooks'].message.includes(npxGone), result['npx-cache-hooks'].message);
   assert.ok(!result['npx-cache-hooks'].message.includes(normalGone), 'non-_npx gone hook must not be in npx-cache-hooks');
   assert.ok(!result['npx-cache-hooks'].message.includes(foreignNpx), 'foreign _npx hook without Harness must not be reported');
-  assert.match(result['npx-cache-hooks'].message, /\. Run harness plugin-sync --host claude.*remove/i);
+  assert.match(result['npx-cache-hooks'].message, /\. Run harness update.*remove/i);
 
   assert.strictEqual(result['missing-hook-files'].ok, false);
   assert.ok(result['missing-hook-files'].message.includes(normalGone), result['missing-hook-files'].message);
