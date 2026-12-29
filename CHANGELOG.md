@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.35.0](https://github.com/dyphn1/Harness-everything/compare/v1.34.0...v1.35.0) (2026-12-29)
+
+### Features
+
+* **dispatch:** support Windows unelevated codex, agy modes, and opencode --standalone ([9110c00](https://github.com/dyphn1/Harness-everything/commit/9110c009e78ebbca15777aee2d951620876a8990))
+
+### Bug Fixes
+
+* **update:** delete plugin update backups after sync ([c92a7f7](https://github.com/dyphn1/Harness-everything/commit/c92a7f78def1b1570149479a4d9e6b614d62ea34))
+* **update:** harden backup cleanup identity, dry-run safety, and rollback ([7913e06](https://github.com/dyphn1/Harness-everything/commit/7913e06495ab6c7adbd9dc46082585a6059ff2fd))
+* **update:** rename cleanup ledger fields to satisfy bigint .ino AST guard ([71e4229](https://github.com/dyphn1/Harness-everything/commit/71e4229d9fcc5b34fcb2e144f0df6dc545d4e0de))
+
 ## [1.34.0](https://github.com/dyphn1/Harness-everything/compare/v1.33.0...v1.34.0) (2026-12-29)
 
 ### Features
