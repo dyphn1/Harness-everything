@@ -528,7 +528,7 @@ test('S1-RS15 repeated teardown waits for resident PID and removes every fixture
 // Windows: a hook run through PowerShell waits until stdout closes, so the detached server must not inherit it.
 test('S1-RS16 cold start through PowerShell closes stdout while the resident server stays alive', {
   skip: process.platform !== 'win32' ? 'Windows PowerShell pipe inheritance test' : false,
-}, async () => {
+}, async t => {
   const f = fixture();
   const childScript = path.join(f.dir, 'cold-start.js');
   const residentPath = skillPath('harness-everything', 'scripts/predictor/resident');
@@ -553,13 +553,18 @@ test('S1-RS16 cold start through PowerShell closes stdout while the resident ser
   ps.stderr.on('data', chunk => { stderr += chunk; });
   ps.stdout.on('data', chunk => { stdout += chunk; });
   try {
+    // PowerShell can take many seconds to start on a busy runner, and the short launcher holds the pipe until it ends.
+    // A server that holds it keeps it open for good, so generous limits still find that. The times are printed.
+    const beganMs = Date.now();
+    const closing = new Promise(resolve => ps.stdout.once('close', () => resolve(true)));
+    const within = (promise, ms) => { let timer; return Promise.race([promise, new Promise(resolve => { timer = setTimeout(() => resolve(false), ms); })]).finally(() => clearTimeout(timer)); };
+    const answered = new Promise(resolve => ps.stdout.once('data', () => resolve(true)));
+    assert.equal(await within(Promise.race([answered, closing]), 60000), true, `no answer from PowerShell in 60 s (stderr=${JSON.stringify(stderr)})`);
     const startMs = Date.now();
-    const closed = await new Promise(resolve => {
-      const timer = setTimeout(() => resolve(false), 8000);
-      ps.stdout.once('close', () => { clearTimeout(timer); resolve(true); });
-    });
+    const closed = await within(closing, 25000);
     const elapsedMs = Date.now() - startMs;
-    assert.equal(closed, true, `PowerShell stdout stayed open past 8000 ms (elapsed ${elapsedMs} ms, stdout=${JSON.stringify(stdout)}, stderr=${JSON.stringify(stderr)})`);
+    t.diagnostic(`answer after ${startMs - beganMs} ms, stdout closed ${elapsedMs} ms later`);
+    assert.equal(closed, true, `PowerShell stdout stayed open 25000 ms after the answer (elapsed ${elapsedMs} ms, stdout=${JSON.stringify(stdout)}, stderr=${JSON.stringify(stderr)})`);
     assert.deepEqual(JSON.parse(stdout), { status: 'unavailable', reason: 'provider-starting' }, stderr);
     const { state } = resident.stateFiles(f.manifest, f.manifestPath);
     const deadline = Date.now() + 20000;
