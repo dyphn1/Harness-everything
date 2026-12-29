@@ -132,20 +132,21 @@ function claimStart(files) {
 }
 // Node on Windows inherits every inheritable handle; launch the server via Python Popen so it closes hook pipes.
 // 0x8000200 = new process group, no window. A detached process (0x8) would show the console window of the venv python.
-// The launcher itself is detached, so it runs in pythonw.exe, which never has a window. Its failure goes into the lock.
+// The launcher itself is detached, so it runs in pythonw.exe, which never has a window. Its failure goes into the
+// lock, if that is still there: a server that got ready has removed it.
 const WIN_DETACH_LAUNCH = `import json,subprocess,sys,time
 try:
     subprocess.Popen(sys.argv[2:],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=0x8000200)
 except Exception:
-    with open(sys.argv[1],'w') as lock: json.dump({'createdAt':int(time.time()*1000),'failed':'spawn-failed'},lock)`;
+    with open(sys.argv[1],'r+') as lock: lock.truncate(); json.dump({'createdAt':int(time.time()*1000),'failed':'spawn-failed'},lock)`;
 function launcherOf(exe) {
   const windowless = path.join(path.dirname(exe), 'pythonw.exe');
   return path.isAbsolute(exe) && fs.existsSync(windowless) ? windowless : exe;
 }
-function spawnDetached(exe, args, lock, options) {
+function spawnDetached(exe, args, lock, env = process.env) {
   return process.platform === 'win32' && exe !== process.execPath
-    ? spawn(launcherOf(exe), ['-I', '-S', '-c', WIN_DETACH_LAUNCH, lock, exe, ...args], options)
-    : spawn(exe, args, options);
+    ? spawn(launcherOf(exe), ['-I', '-S', '-c', WIN_DETACH_LAUNCH, lock, exe, ...args], { detached: true, stdio: 'ignore', windowsHide: true, shell: false, env })
+    : spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true, shell: false, env });
 }
 function start(manifest, files, deps) {
   const refused = claimStart(files);
@@ -153,8 +154,7 @@ function start(manifest, files, deps) {
   let child = null;
   try {
     const [exe, prefix] = (deps.command || defaultCommand)(manifest);
-    child = spawnDetached(exe, [...prefix, JSON.stringify(manifest), files.state, files.lock], files.lock,
-      { detached: true, stdio: 'ignore', windowsHide: true, shell: false });
+    child = spawnDetached(exe, [...prefix, JSON.stringify(manifest), files.state, files.lock], files.lock);
     child.on('error', () => { /* recorded synchronously below: a failed spawn has no pid */ });
     child.unref();
   } catch (_) { child = null; }
@@ -179,8 +179,7 @@ function startActive(active, files, deps) {
   try {
     const [exe, prefix] = (deps.command || defaultActiveCommand)(active);
     child = spawnDetached(exe, [...prefix, active.pointerPath, files.state, files.lock, active.fingerprint], files.lock,
-      { detached: true, stdio: 'ignore', windowsHide: true, shell: false,
-        env: { ...process.env, HARNESS_PREDICTOR_NODE: process.execPath } });
+      { ...process.env, HARNESS_PREDICTOR_NODE: process.execPath });
     child.on('error', () => { /* recorded synchronously below: a failed spawn has no pid */ });
     child.unref();
   } catch (_) { child = null; }

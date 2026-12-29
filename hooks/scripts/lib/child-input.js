@@ -10,7 +10,7 @@ const { spawnSync } = require('child_process');
 const SAFE_BYTES = 16 * 1024;
 
 function spawnWithInput(command, args, { input, ...options }) {
-  if (process.platform !== 'darwin' || Buffer.byteLength(input) <= SAFE_BYTES) return spawnSync(command, args, { ...options, input });
+  if (process.platform !== 'darwin' || Buffer.byteLength(input) <= SAFE_BYTES) return spawnSync(command, args, { windowsHide: true, ...options, input });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-input-')); // only this user can open it
   let fd;
   try {
@@ -18,7 +18,7 @@ function spawnWithInput(command, args, { input, ...options }) {
     fs.writeFileSync(file, input, { mode: 0o600 });
     fd = fs.openSync(file, 'r');
     fs.rmSync(dir, { recursive: true, force: true }); // the open file stays readable. Only a kill before this line leaves the copy
-    return spawnSync(command, args, { ...options, stdio: [fd, 'pipe', 'pipe'] });
+    return spawnSync(command, args, { windowsHide: true, ...options, stdio: [fd, 'pipe', 'pipe'] });
   } finally {
     if (fd !== undefined) fs.closeSync(fd);
     fs.rmSync(dir, { recursive: true, force: true });

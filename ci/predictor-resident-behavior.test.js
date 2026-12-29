@@ -579,7 +579,11 @@ test('S1-RS17 a launcher that cannot start the server records it (#836)', () => 
   const f = fixture();
   try {
     const { lock } = resident.stateFiles(f.manifest, f.manifestPath);
-    const run = spawnSync(python, ['-I', '-S', '-c', resident.WIN_DETACH_LAUNCH, lock, path.join(f.dir, 'no-such-python.exe')], { encoding: 'utf8', windowsHide: true });
+    const launch = () => spawnSync(python, ['-I', '-S', '-c', resident.WIN_DETACH_LAUNCH, lock, path.join(f.dir, 'no-such-python.exe')], { encoding: 'utf8', windowsHide: true });
+    launch();
+    assert.equal(fs.existsSync(lock), false, 'a lock that is gone stays gone');
+    fs.writeFileSync(lock, JSON.stringify({ createdAt: Date.now() }));
+    const run = launch();
     assert.equal(run.status, 0, run.stderr);
     assert.equal(resident.lockInfo(lock).failed, 'spawn-failed');
     assert.deepEqual(resident.score(request, f.manifest, f.manifestPath, f.deps), { status: 'unavailable', reason: 'provider-unavailable' });

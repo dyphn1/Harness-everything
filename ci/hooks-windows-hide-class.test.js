@@ -38,8 +38,7 @@ test('no child of a hook opens a console window on Windows', () => {
     if (!/child_process/.test(source)) continue;
     for (const { line, text } of calls(source)) {
       seen++;
-      // A caller may hand its options on as a whole; that caller is checked in its own file.
-      if (!/windowsHide:\s*true/.test(text) && !/[,{]\s*(?:\.\.\.)?options\b/.test(text)) missing.push(`${file.replace(/\\/g, '/')}:${line}`);
+      if (!/windowsHide:\s*true/.test(text)) missing.push(`${file.replace(/\\/g, '/')}:${line}`);
     }
   }
   assert.ok(seen > 40, `only ${seen} calls found`);

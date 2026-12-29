@@ -49,7 +49,15 @@ function handle(event) {
   // and forth between its parts, so there each header is shown once.
   const family = `${fp.submodule_of?.root || fp.repo_root || ''}`;
   const movesDir = path.join(harnessHome(env), 'sessions', `${who}.moves`);
-  const saveSensed = state => { fs.mkdirSync(path.dirname(sensedFile), { recursive: true }); fs.writeFileSync(sensedFile, JSON.stringify(state)); };
+  // Renamed into place, so a call at the same time never reads half a file and takes it for a new session.
+  const saveSensed = state => {
+    fs.mkdirSync(path.dirname(sensedFile), { recursive: true });
+    const next = `${sensedFile}.${process.pid}.tmp`;
+    fs.writeFileSync(next, JSON.stringify(state));
+    try { fs.renameSync(next, sensedFile); } catch { // Windows can refuse while another call reads it
+      fs.writeFileSync(sensedFile, JSON.stringify(state)); fs.rmSync(next, { force: true });
+    }
+  };
   // Each place gets an id of its own, so that a late writer can never make a coming move look like an old one.
   const place = seen => ({ environmentKey, family, seen: [...new Set([...seen, environmentKey])], stay: crypto.randomUUID() });
   const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
