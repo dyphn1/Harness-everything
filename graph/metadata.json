@@ -1,0 +1,4674 @@
+{
+  "project": {
+    "name": "Harness-everything",
+    "repoUrl": "git@github.com:dyphn1/Harness-everything.git"
+  },
+  "files": [
+    {
+      "filePath": "behavioral-evals/analyze-plugin-results.js",
+      "contentHash": "9fddd9adecd86ee418ac8412525d479cfca64556",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/case-validator.js",
+      "contentHash": "a0a2a24c48ecb0cb955f05bc1be77b949bd2b665",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/evidence-tool.js",
+      "contentHash": "b7aa055116b728a23106397505ae40f82c926c8f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/fixtures/setup/fail.js",
+      "contentHash": "e6858352478183df1e7f180151910e7ce60aa97e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/fixtures/setup/noop.js",
+      "contentHash": "acbf676668881e87e5c3a3ea814e4d6943f2a740",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/fixtures/setup/verify-worktree-submodule.js",
+      "contentHash": "6ac0d3de5018bf95ea6ae5533da80ddd1d8100c2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/fixtures/setup/worktree-submodule.js",
+      "contentHash": "25765fcef84c9a4b15eab11eaa06472df4c2b687",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/ledger-pairs/arm.js",
+      "contentHash": "8651878ec367bcd195decae07a582a13e3366952",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/ledger-pairs/fixture.js",
+      "contentHash": "a2a231919dd88ab2114ed40c134e11f0920df041",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/ledger-pairs/preflight.js",
+      "contentHash": "790eb21350a24588430af95f97e516b6c25fa22f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/ledger-pairs/score.js",
+      "contentHash": "1c5fe73c414f2b5918e31d022f7966b1ca7e1297",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/paired-benchmark.js",
+      "contentHash": "6986760fdcb6799ac8ee103451378ca0fdcbf06c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/run-with-plugin.js",
+      "contentHash": "0c848b3689181d1cd44e779395120ee5d9e3deff",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/run.js",
+      "contentHash": "bb439f8d6187f8999f6afe466d11049b311039a6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "behavioral-evals/transcript-parser.js",
+      "contentHash": "e1e151de6c3c04aacb7c51853e42727121a979f5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/codex-compact/compare.py",
+      "contentHash": "6f3f047ca408b031370256dff26ed588fbc5e246",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/analyze.py",
+      "contentHash": "38b90797b60f246a464251cf170aa0429fe6a913",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/analyze.test.py",
+      "contentHash": "c19c3850c194bd8c65471dff6ddda708aa1c5929",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/check.py",
+      "contentHash": "aeff8d5667d6a3497dfd54f163661fb709a2575f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/export.py",
+      "contentHash": "2a72e16adc98a4b7683ff0e76b0e66630570bdae",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/export.test.py",
+      "contentHash": "90455fb803bc022e1a7bc30b5ed5fdcc865997fa",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/fable-supplement.py",
+      "contentHash": "202584a7310a80f59bf5bce4c5dc312588ed4f7d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/fixture.test.py",
+      "contentHash": "3bdf5a25a00248940cccd4913297c883b9e20952",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/fixtures/polyglot/simple-linked-list.js",
+      "contentHash": "e51d534bc95de81ceb3f9cf05b424ab11b401568",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/fixtures/polyglot/simple-linked-list.spec.js",
+      "contentHash": "cc99f80ce5e29ad6280779f6456d4f0278935001",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/fixtures/quixbugs/find_in_sorted.py",
+      "contentHash": "223e209172fd0c00a28430e0ecff7207047595a7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/fixtures/quixbugs/test_find_in_sorted.py",
+      "contentHash": "ec03f19d9088de2caeefdbbaffe3809449b66c1e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/grader.cjs",
+      "contentHash": "1ac9f82e5b0d53ba43e62afd4d06df0872991dab",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/grader.test.cjs",
+      "contentHash": "834d34252e11826178ddbed64f9549d646f93388",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/hook.test.cjs",
+      "contentHash": "5d3c582780cef9b2b8292ad1adca5b2bef345c5d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/host-hook.cjs",
+      "contentHash": "1cfa58fe1753e865e18ec03f9c961387e259c182",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/metrics.test.py",
+      "contentHash": "2c0ea92ad37e657583f92649721c86374d50bcf0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/preflight/fable-supplement-v1.py",
+      "contentHash": "8d54188d4e1e42139f5c919fcdca32d0096de849",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/read_metrics.py",
+      "contentHash": "a6570aa01bad5f2b8f9451d5836e26ccf8d23674",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/replay.py",
+      "contentHash": "bcdfb0969c178009782338a9b1245898d63cf93f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/reporting.py",
+      "contentHash": "4ec5ee05ff558d7f69ee10ad87c7d9f27039a010",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/issue290-pilot/run.py",
+      "contentHash": "02efc69f6a03748a0569747f8811a94ea2f05722",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/codex-pr-metadata-2026-10-26/luna-action-family-cross-product.js",
+      "contentHash": "0aa253c5b586a4a5d8a2758da12e358c781a832b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/codex-pr-metadata-2026-10-26/luna-codex-action-gate-prehook-smoke.js",
+      "contentHash": "19bab904e1aff55896dcfdf6448d53499181dd8d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/error-ledger-oracle-484-pilot/select.js",
+      "contentHash": "233ec6ee134468e36f680fc6e4ea8cf0e4be9a0b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/f1-doc-path-baseline/probe-31-docs/probe.js",
+      "contentHash": "cce22ca7751adb1431845b653ac9b546d3ed140c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/live-host/claude-341-outline-dispatch-2026-10-28/sanitize-outline-capture.js",
+      "contentHash": "3a98155c82954ac8a85e87eb0084ab50a72ab03a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/live-host/opencode-2026-11-15-workspace/live-workspace-probe.js",
+      "contentHash": "b45627dc701b7178f8fff7c80861c0531e2648ea",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/live-host/opencode-2026-11-24-v2-lifecycle/live-event-trace-probe.js",
+      "contentHash": "439ee74deb60d8ee1cfd9fac33cc24918b26500d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/live-host/opencode-2026-11-28-450-steering-trace/steering-probe.js",
+      "contentHash": "5f50b712713a31bc3e5dc1fd12809ddb512ab7dd",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/results/system-one/pre-merge-review-2026-09-23/skill-top1-probe.js",
+      "contentHash": "94955ae1cd67b5a23d304230a8be0e33c3ffd2d7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "benchmarks/run.js",
+      "contentHash": "c2271e8d85b72c3edb98954146e136b02c7314ee",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "bin/cli.js",
+      "contentHash": "a93db136b93479c152a4195044c389adef14fc0d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/ab-test-harness.js",
+      "contentHash": "38459455cad86b9dad4b22e89f225dc7e4c90301",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/action-gate-commands.test.js",
+      "contentHash": "85ed730381f06cbb9cd6480b0a5ac228514c35de",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/action-gate-platform-doc.test.js",
+      "contentHash": "d542abf7e1d481d8242653a9da70a13dab6f290c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/action-gate.test.js",
+      "contentHash": "9c96d45fc634325ee1e252fce64ff6bad475d42d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/archive/325-prep/doc-reconciliation-red.js",
+      "contentHash": "0a137ef1101f28c0a00d6d6dd501a5c79c18d90b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/archive/325-prep/historical-qualification.test.js",
+      "contentHash": "03b0c4447bb056ad21d1fab535c4d3a092381728",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/board-close-own-run-behavior.test.js",
+      "contentHash": "5a8415bc52b7fb59261dca97a54f57b99359c7af",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/consistency-check.js",
+      "contentHash": "3d4024566f8cab2d49e9899f024f09d8633813b6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/contract-integrity.test.js",
+      "contentHash": "742c2bebe42793e9174d6bebb503b641e819e8a4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/description-collision.js",
+      "contentHash": "72fc0140d49f990d1b76802202701eb27a1f538b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/disclosure-check.js",
+      "contentHash": "c07beee6c16a9eb90dcb91130844056130882811",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/doc-capability-consistency.test.js",
+      "contentHash": "9cdfcd7a926910cdd1470d27331bc497620da484",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-check-behavior.test.js",
+      "contentHash": "bd66be7ed97f814e45db8c6b35a676766fc940c9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-conflict-check-behavior.test.js",
+      "contentHash": "295175b94e3e29f8122255497313e6670e772fb8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-derived-regenerate-behavior.test.js",
+      "contentHash": "5b849e9b596d2481eca7091cb59e70459ed6ee4f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-derived-views-behavior.test.js",
+      "contentHash": "b5dcf861a00ca31f0ab7b9bbace28eb1dd763cee",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-evidence-baseline-behavior.test.js",
+      "contentHash": "314b2d8fbd9fd4aab312dc385b38613c49cfee1a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-evidence-behavior.test.js",
+      "contentHash": "005a5c245e4fcc2bc79de90021fcec4c90f832eb",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-evidence-boundary-security.test.js",
+      "contentHash": "074a8dc6dbf60e9d8fb9772a82d2939866bcd3ec",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-evidence-capture-behavior.test.js",
+      "contentHash": "ca5ed38e1d940e0adca2620fcb2dd945758145a6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-evidence-read-boundary-security.test.js",
+      "contentHash": "52df4504315e4778862229a8a82e65b167ecb064",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-evidence-requirement-waiver-behavior.test.js",
+      "contentHash": "1fd9e4b54f209e07bc29f7be63031f9de12274b6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-evidence-sync-resolution-behavior.test.js",
+      "contentHash": "6b42714469535d17c9273923c090a55c08696341",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-glob-line-terminators-portability.test.js",
+      "contentHash": "f835baed1317d19b02fb31e0cb9b2cacfca2cbc5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-lifecycle-behavior.test.js",
+      "contentHash": "9ec6cfef736a769e2c6f7db14cad769bd5585024",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligation-evidence-behavior.test.js",
+      "contentHash": "dbb68de7f27bd7e8deb015f05b3e1bec25fc7d5e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligations-behavior.test.js",
+      "contentHash": "9ce75ce4e78a1da10ab07f84e3479a93409bd1ff",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligations-body-edit-behavior.test.js",
+      "contentHash": "a6d062e6db9f4b5940c108477f9c329999d155b8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligations-citations-behavior.test.js",
+      "contentHash": "9c7787263c58db0793d3c8ccd5bad81ef03d9c18",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligations-derived-regenerate-behavior.test.js",
+      "contentHash": "1b99fa9e21b81cd4861f181415fb1f5b83100dcc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligations-headings-behavior.test.js",
+      "contentHash": "b865c768af69d7eca13296667cf772ef69871c4e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligations-requirement-change-behavior.test.js",
+      "contentHash": "2f0fc5867d448157651ad8d352096eac604b82b5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligations-revision-behavior.test.js",
+      "contentHash": "f46e787f8ce4f0164f97a27013b6d757d39c5cc4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-obligations-scope-behavior.test.js",
+      "contentHash": "e4eba74340ee4d21b3985e518403b3a64cabd3ed",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-prd-revisions-behavior.test.js",
+      "contentHash": "722368203de85f8fcb57e87a832b501ee04d36eb",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-project-config-behavior.test.js",
+      "contentHash": "dfda3320a1f6e973e1812189bed083d571260760",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-prose-share-remind-behavior.test.js",
+      "contentHash": "5dd2187acafa67fe08a4b6b3599bfb407acf62a5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-provider-suggestions-behavior.test.js",
+      "contentHash": "8a390ae298eb391871b3392f092a399cd9733460",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-reachable-behavior.test.js",
+      "contentHash": "5f01d3253de42baa094972694a84da2f4360a07c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-reconciliation-controls-behavior.test.js",
+      "contentHash": "5397ffc7c06f736a0d7aa9a90c8843c0392c5c12",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-reconciliation-credit-retirement-behavior.test.js",
+      "contentHash": "ad91b6a57a01947312e3ef82ddd5f466e1378b48",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-reconciliation-index-consistency.test.js",
+      "contentHash": "b97ca86cd85d1ff4b8db69d397d5c0e9b3407322",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-requirement-retarget-behavior.test.js",
+      "contentHash": "bc0f4006ea490ca639f8eea55bd4b6dcbfcb537d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-requirement-sync-behavior.test.js",
+      "contentHash": "94b6f4e809c8ee1bffb6ba04651a3410654c0379",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/docs-review-accept-security.test.js",
+      "contentHash": "1585a49dbb535aeeb5707332577b4ce30378c118",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-behavioral-runner-behavior.test.js",
+      "contentHash": "4110029d68f9a99a2933e2c89f417067ec651d78",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-case-validation-behavior.test.js",
+      "contentHash": "beda83fbed0fec123a553da4354992150881e055",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-evidence-triage-behavior.test.js",
+      "contentHash": "ace2187a5612a88400b924ac2a7fd1fa72680328",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-experience-pairs-behavior.test.js",
+      "contentHash": "1d0577b58cbb1af0c2cb141bbc3456a6d7f19dac",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-fixture-entrypoints-consistency.test.js",
+      "contentHash": "18c0874240cbad09c965ab594603cf6633027462",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-outline-sanitizer-security.test.js",
+      "contentHash": "af937b7c2b78c1b7d02d4f28b47d4bd2783784ed",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-paired-benchmark-behavior.test.js",
+      "contentHash": "e146d8280b9cbd23bc9cd5e8989e3853485a4be5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-transcript-parser-behavior.test.js",
+      "contentHash": "0378e78aadea3389e68a2fcbd05bb8854384d1ea",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/eval-yaml-checks-behavior.test.js",
+      "contentHash": "83dcd689230de84457e646f843f0a261b3209872",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-claude-capture-behavior.test.js",
+      "contentHash": "42dd44ada968aac7811b5c9723cd4d5175ba21f1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-claude-deliver-behavior.test.js",
+      "contentHash": "4a26392c6d2c1acdfc1ecc626d2bf8e297017022",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-codex-capture-behavior.test.js",
+      "contentHash": "9835c0790635f348b6c1f0b8c71a7db7cd631768",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-codex-deliver-behavior.test.js",
+      "contentHash": "ddced63405571873212a4ddf5396bcd09062a4d0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-draft-manage-behavior.test.js",
+      "contentHash": "1367e7610b1be400434db7c0a07eebe39912a316",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-draft-manage-edges-behavior.test.js",
+      "contentHash": "91299327c22a96f93a5fbe73f6b8a7ab2945510e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-ensemble-memory-behavior.test.js",
+      "contentHash": "749ead0d6a32693f23258465317a69616f839e85",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-error-map-update-behavior.test.js",
+      "contentHash": "67d52e262fd1dc161893bb4404932d7685bd1f66",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-index-sync-behavior.test.js",
+      "contentHash": "7ca19fd9660aea59607efc8a6f41937ddae3f2f5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-match-behavior.test.js",
+      "contentHash": "5ad1ad0bd3d4ab56a60be542b9c028a3a1757279",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-memory-disposition-behavior.test.js",
+      "contentHash": "9bae395913134ba8e712233463e0d5ac4e86cec7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-memory-sites-behavior.test.js",
+      "contentHash": "49469514140bcd4edd403344946002582f1480ef",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-opencode-capture-behavior.test.js",
+      "contentHash": "a25f2b939978cb6486a531d24a3277a5fb81fe6d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-opencode-deliver-behavior.test.js",
+      "contentHash": "a913532265dd282c9bf4b894e38c3c0cb01faec8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-process-site-classifier-behavior.test.js",
+      "contentHash": "cba192d4106cdbf5d32745f6315c1e088adcde94",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-promote-behavior.test.js",
+      "contentHash": "ce6888b7605a256fd3c5f0758298eeede914153c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-review-loop-behavior.test.js",
+      "contentHash": "a993247163edd6fabd07b5902d0425241c7422d2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-review-workspace-security.test.js",
+      "contentHash": "44bd4395c8f2fadf75064736bd985aa04d0828b9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-scan-behavior.test.js",
+      "contentHash": "738a387c3a33952dc0ea55908d020ffa9dec0e28",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-scan-check-behavior.test.js",
+      "contentHash": "e8eff316e8cf82436414efb3cd3e5404a7c3220c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-store-behavior.test.js",
+      "contentHash": "06c958d5994f0e910628b8c878f0c74ff7d0c711",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-store-promote-behavior.test.js",
+      "contentHash": "44cf5745c70502d6155005140dc018a4f27d5fec",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-store-redaction-security.test.js",
+      "contentHash": "d0b51dc05b10fbcbefad0a65408343fb718807bc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-store-scan-behavior.test.js",
+      "contentHash": "cfbb782b524a79e7f2e414c1b390b51e14e7007e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/experience-work-context-behavior.test.js",
+      "contentHash": "2ca453da9f76b24b72669e3faaefe0d3f5d02740",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/468-dispatch/runner.js",
+      "contentHash": "2544c07e7bfde8738301f348b34cea457ecf917b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/assertion-no-revision-attested/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/assertion-no-revision-attested/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "7602be7b3ea7b64096ead18f26c72b5496268805",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/assertion-no-revision/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/assertion-no-revision/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "7602be7b3ea7b64096ead18f26c72b5496268805",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/attribution-impossible/base/ci/mechanism-open.test.js",
+      "contentHash": "f783c16300b2f38a76b81dcb60b069e88729fdf8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/code-only/base/src/lint.js",
+      "contentHash": "8dc65265c6133313646f148eca51c03348b30c92",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/code-only/candidate/src/lint.js",
+      "contentHash": "3ee077268588f19046d0e4adb84b20f3abeb291e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/comment-only-test/base/ci/mechanism-lint.test.js",
+      "contentHash": "08d6a10ba05e91a2a01072b2b519b3a95844b12b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/comment-only-test/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "0a6e3f710e16530ef7fd391c50e45efd178fed11",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/computed-member-assert/base/ci/mechanism-c1.test.js",
+      "contentHash": "61589e06a575a43af176c6d4bf76783f5cb991e3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/computed-member-assert/candidate/ci/mechanism-c1.test.js",
+      "contentHash": "667013d998d381d95d6ea46449a0b9ea95504c43",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/computed-member-variable/base/ci/mechanism-c1.test.js",
+      "contentHash": "0bc3480c9ca82631997a07a807d42ab60346e8bf",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/computed-member-variable/candidate/ci/mechanism-c1.test.js",
+      "contentHash": "f2a151009bae8bbf06161625f9496bcf9b6af02c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/deep-strict-equal/base/ci/mechanism-s1.test.js",
+      "contentHash": "12081dfc4a2af178fd2eddc22b7649ba8266fac4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/deep-strict-equal/candidate/ci/mechanism-s1.test.js",
+      "contentHash": "84f2c13c103a71c18e9dbbf4a2caf989cb171615",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/deleted-prd/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/deleted-prd/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "7602be7b3ea7b64096ead18f26c72b5496268805",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/derived-rename/base/src/model/a.js",
+      "contentHash": "a785372f078189dd07a62d7f76e47599878e8e46",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/derived-rename/candidate/src/model/b.js",
+      "contentHash": "a785372f078189dd07a62d7f76e47599878e8e46",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/derived-two-outputs/base/src/model.js",
+      "contentHash": "a785372f078189dd07a62d7f76e47599878e8e46",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/derived-two-outputs/candidate/src/model.js",
+      "contentHash": "c70c8df9af24ef944bfcf01f535b25c888546c61",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/distinct-logical-prds/base/ci/mechanism-lint.test.js",
+      "contentHash": "fe0fd9297b5d42f538e1d9d9d5763eb76bb70f46",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/distinct-logical-prds/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "6c16c8392075b2126a0fbe14c8ecf8af14bdd52e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/dup-req-id/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/dup-req-id/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "7602be7b3ea7b64096ead18f26c72b5496268805",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/expect-computed-literal/base/ci/mechanism-e.test.js",
+      "contentHash": "dd8b11f59d1e4a90c754acb0d50c7407028b2894",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/expect-computed-literal/candidate/ci/mechanism-e.test.js",
+      "contentHash": "39772aec3ee1d141549af4e6f068fdb94825ba9c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/expect-computed-matcher/base/ci/mechanism-e.test.js",
+      "contentHash": "b2df867a2ab7a1104cc9a347f94d11252a7868e1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/expect-computed-matcher/candidate/ci/mechanism-e.test.js",
+      "contentHash": "8367a0755f0766d75b22257ecb023bf2e8e91de5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/expect-not-to-equal/base/ci/mechanism-s1.test.js",
+      "contentHash": "fb7867a8f9ad199aa042f3f27ac9528b787c9338",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/expect-not-to-equal/candidate/ci/mechanism-s1.test.js",
+      "contentHash": "f24e6d967a580356bbd61a3a2fbf955b474af162",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/formatting-only-test/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/formatting-only-test/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "ee9f80ced0e8bea994a8bb379c73bdcf51a7d849",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/helper-delegated-test/candidate/ci/mechanism-helper.test.js",
+      "contentHash": "58e8c9c3338d405184a3a7a189fac304436e020f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/historical-only-req/base/ci/mechanism-lint.test.js",
+      "contentHash": "673d62613d3f741f1f028bb554ebbd06d58c7a8e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/historical-only-req/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "967943428022df7efe2a66b0a30a2d301d1a91ad",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/in-place-current/base/ci/mechanism-inplace.test.js",
+      "contentHash": "fe0fd9297b5d42f538e1d9d9d5763eb76bb70f46",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/in-place-current/candidate/ci/mechanism-inplace.test.js",
+      "contentHash": "6c16c8392075b2126a0fbe14c8ecf8af14bdd52e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/in-place-historical/base/ci/mechanism-inplace.test.js",
+      "contentHash": "fe0fd9297b5d42f538e1d9d9d5763eb76bb70f46",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/in-place-historical/candidate/ci/mechanism-inplace.test.js",
+      "contentHash": "6c16c8392075b2126a0fbe14c8ecf8af14bdd52e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/legacy-untagged-fallback/base/ci/mechanism-legacy.test.js",
+      "contentHash": "6966584d18ff3f37b1cfb05a782340514ab96ce1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/legacy-untagged-fallback/candidate/ci/mechanism-legacy.test.js",
+      "contentHash": "d171925d0d9389b14d39ce2d18469bf7f6e33b11",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/literal-whitespace-assert/base/ci/mechanism-lint.test.js",
+      "contentHash": "4b14600e804f885ae0e5d0da2184e3697d721f57",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/literal-whitespace-assert/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "b318d8e13906f89dc2175d6a610304bb26b2fbf0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/malformed-citation-attribution/base/ci/mechanism-bad.test.js",
+      "contentHash": "69dd5973511e5f22f3c8e809e8f0a4c7c9a7fd8b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/malformed-prd/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/malformed-prd/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "7602be7b3ea7b64096ead18f26c72b5496268805",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/mixed-attribution/base/ci/mechanism-mixed.test.js",
+      "contentHash": "69dd5973511e5f22f3c8e809e8f0a4c7c9a7fd8b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/mixed-docs-code/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/mixed-docs-code/base/src/lint.js",
+      "contentHash": "8dc65265c6133313646f148eca51c03348b30c92",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/mixed-docs-code/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "7602be7b3ea7b64096ead18f26c72b5496268805",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/mixed-docs-code/candidate/src/lint.js",
+      "contentHash": "3ee077268588f19046d0e4adb84b20f3abeb291e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-comment-only/base/ci/mechanism-multi.test.js",
+      "contentHash": "a17a193252a6e1baa853e161224b0de1da18adf1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-comment-only/candidate/ci/mechanism-multi.test.js",
+      "contentHash": "bf1eea62b802afd10d27297dcf993187a173fe3b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-expect/base/ci/mechanism-multi.test.js",
+      "contentHash": "8460bb2690b313058b4bb313396fe781abbebd4d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-expect/candidate/ci/mechanism-multi.test.js",
+      "contentHash": "3dc14296406450bd7a2a17016170f5c0d72e31ca",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-formatting-only/base/ci/mechanism-multi.test.js",
+      "contentHash": "1293ea773bc3857a89a42fd40cb36fd7cee2acfc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-formatting-only/candidate/ci/mechanism-multi.test.js",
+      "contentHash": "a814bebf2bbc16cfeef68b42f285b01a737318e0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-numeric-prd/base/ci/mechanism-multi.test.js",
+      "contentHash": "1293ea773bc3857a89a42fd40cb36fd7cee2acfc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-numeric-prd/candidate/ci/mechanism-multi.test.js",
+      "contentHash": "010774bd68c45c0af1887a3c3918712f8f5ec5b4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-strictequal/base/ci/mechanism-multi.test.js",
+      "contentHash": "1293ea773bc3857a89a42fd40cb36fd7cee2acfc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/multiline-strictequal/candidate/ci/mechanism-multi.test.js",
+      "contentHash": "010774bd68c45c0af1887a3c3918712f8f5ec5b4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/new-req-test/candidate/ci/mechanism-new.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/orphan-req-test/base/ci/mechanism-lint.test.js",
+      "contentHash": "d4654e34223c9188167cab9cc317181bf5b9c150",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/orphan-req-test/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "95631ceb65939873ef36af3ae9fb25fdda6c1844",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/partial-revision/base/ci/mechanism-partial.test.js",
+      "contentHash": "a5d5a46038e23dd1a9167601a92fd994b37df0ab",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/partial-revision/candidate/ci/mechanism-partial.test.js",
+      "contentHash": "24426ce8f92edbfb1dcb247e36728cdfadf7d99c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/regex-literal-whitespace/base/ci/mechanism-lint.test.js",
+      "contentHash": "a24b8d5638bd31370639ad6cbc0c4c87cd9f3987",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/regex-literal-whitespace/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "d718e934a031609cd2acffa15f57a0e6e11205d2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/req-revision/base/ci/mechanism-lint.test.js",
+      "contentHash": "fe0fd9297b5d42f538e1d9d9d5763eb76bb70f46",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/req-revision/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "6c16c8392075b2126a0fbe14c8ecf8af14bdd52e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/retained-revision-chain/base/ci/mechanism-lint.test.js",
+      "contentHash": "fe0fd9297b5d42f538e1d9d9d5763eb76bb70f46",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/retained-revision-chain/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "6c16c8392075b2126a0fbe14c8ecf8af14bdd52e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/string-literal-tag/base/ci/mechanism-str.test.js",
+      "contentHash": "310ad11f536a52e3675ed7399f9b742653228215",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/string-literal-tag/candidate/ci/mechanism-str.test.js",
+      "contentHash": "069e0968097d796b69b519165c206fb1054b0b7e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/tag-inside-test-call/base/ci/mechanism-inside.test.js",
+      "contentHash": "e94aba7d5fa9d57f0d94e1cd557c43c0822f0ab8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/tag-inside-test-call/candidate/ci/mechanism-inside.test.js",
+      "contentHash": "4d85667f6c37833faa44159c49cda516ed8b53b4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/tagged-test-prd/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/tagged-test-prd/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "7602be7b3ea7b64096ead18f26c72b5496268805",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/tagged-test/base/ci/mechanism-lint.test.js",
+      "contentHash": "7191e55997640e7ca60819a66fd5b217c180923a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/tagged-test/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "7602be7b3ea7b64096ead18f26c72b5496268805",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/template-literal-tag/base/ci/mechanism-tpl.test.js",
+      "contentHash": "37b4dbf75f6ced07c58dfb8374265d32e94523c5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/template-literal-tag/candidate/ci/mechanism-tpl.test.js",
+      "contentHash": "418c34e444e4df00b752b1d88c337a11c918f1bf",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/template-literal-whitespace/base/ci/mechanism-lint.test.js",
+      "contentHash": "d283a9305dc25bb9dce9b65f780aada01bd02deb",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/template-literal-whitespace/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "798205115664102d41ca0fff2f3da7d7e718084b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/title-only-rename/base/ci/mechanism-title.test.js",
+      "contentHash": "34da3dff0315b211993ecf00860a8b8ffe5b3948",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/title-only-rename/candidate/ci/mechanism-title.test.js",
+      "contentHash": "fe0292138ce001c469594ed84a2f00ad348c58d2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/title-only-unrelated-computed/base/ci/mechanism-u.test.js",
+      "contentHash": "e8c83be18b12ec52982b001adcd63eb1f062dc61",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/title-only-unrelated-computed/candidate/ci/mechanism-u.test.js",
+      "contentHash": "dcc1402f2202f60e36fe94adc7d0c654d0c724d4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/top-level-no-file-tag/base/ci/mechanism-top.test.js",
+      "contentHash": "61ac4378f330310fd997c2aa4f86f0b374b12ab0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/top-level-no-file-tag/candidate/ci/mechanism-top.test.js",
+      "contentHash": "67ec5e45fbe94ae4cce5901a3ed5d3fcf3829d30",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/trailing-comment-test/base/ci/mechanism-lint.test.js",
+      "contentHash": "00df67abb1d697838ca983ab24ba564d636ed812",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/trailing-comment-test/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "bb0836cb91a113a8f2b97596fc3ac1c529e23cfa",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/two-tests-one-file/base/ci/mechanism-two.test.js",
+      "contentHash": "69dd5973511e5f22f3c8e809e8f0a4c7c9a7fd8b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/two-tests-one-file/candidate/ci/mechanism-two.test.js",
+      "contentHash": "cb99eab5bbbd55296ddc706bca6ccd6cdc408f07",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/unbalanced-statement/base/ci/mechanism-multi.test.js",
+      "contentHash": "1293ea773bc3857a89a42fd40cb36fd7cee2acfc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/unsupported-assertion-syntax/base/ci/mechanism-s1.test.js",
+      "contentHash": "eee750c494327669994c0ae5f76e8f9c9a2a380d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/unsupported-assertion-syntax/candidate/ci/mechanism-s1.test.js",
+      "contentHash": "223efa7035dcbac7de65d3bcfbfaf26ec4d9b073",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/whitespace-only-test/base/ci/mechanism-lint.test.js",
+      "contentHash": "8f60e262b021331d79c6e63f7e31cbde8255f3fd",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/derive/whitespace-only-test/candidate/ci/mechanism-lint.test.js",
+      "contentHash": "4fad0c8f17eea5d180337ed50d5eb9225fe54ae6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/reconciliation-prep/flood-entrypoint.js",
+      "contentHash": "764548c83dc49d91d89e533598d5553b9d34412f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/doc-obligations/reconciliation-prep/hang-entrypoint.js",
+      "contentHash": "7f38e685cec9ec6140266a3de2dd7071336544aa",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/state-persist-post-tool-use/harness.js",
+      "contentHash": "a2abd34357074a9773355d2caab1b858235c65d0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/stop/fail-session-writes.js",
+      "contentHash": "2a909db26f04538703bab16778e3b7fd2698217c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/system-one-colab-fit-layer-sitecustomize.py",
+      "contentHash": "4ee481b6fcc61a5f5e9cabe57af42b3fa248c75b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/system-one-provider.cjs",
+      "contentHash": "83da0fccad3f8ba414b51992f5bcf64e73c9d37f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/system-one-resident-stub.py",
+      "contentHash": "daf68974a800d29c1b767903404c043e55c79456",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/fixtures/system-one-worker-probe.js",
+      "contentHash": "f785db95a4adf0f6bd42a328875f91de639249c8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-action-gate-classifier-security.test.js",
+      "contentHash": "990f5ed9eaf0294ad0bb546bb3534aec3929b89d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-change-size-remind-behavior.test.js",
+      "contentHash": "62d5d0f2758322aed423b9530e589712ee1fd43e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-child-input-behavior.test.js",
+      "contentHash": "8f57fb714801a7f9c0518c6ca000eebb152d79e6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-claude-delivery-class.test.js",
+      "contentHash": "c6ed4897d4b95a08f13a9c69a2b6f9463c198951",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-codex-permission-policy-security.test.js",
+      "contentHash": "529246facba2a2ff5544e03f94c57925bbb90079",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-codex-stop-remind-behavior.test.js",
+      "contentHash": "c2e19152be4555627991b7ebe1c55aa968f52a9d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-commit-atomic-remind-behavior.test.js",
+      "contentHash": "14a8186b9591e78bc2a9d6fa5059375d5b1d9a07",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-context-read-remind-behavior.test.js",
+      "contentHash": "a1757467e0b45fb1f500136572211924e0a3fb21",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-dispatch-remind-behavior.test.js",
+      "contentHash": "cd65e7e29199a3cb033386baa09d191bf0981220",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-gate-classes-behavior.test.js",
+      "contentHash": "42f5c6a9f8b54232d559d0135674630bdc41d401",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-git-authorization-security.test.js",
+      "contentHash": "50f08858fda6275b2b280789b44137ac6a8ac90f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-multi-agent-reminders-delivery.test.js",
+      "contentHash": "4993d13eb0316b827c5b24ed5a3bd5790d5f706b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-nested-host-behavior.test.js",
+      "contentHash": "adcc1c795ef367cb2a29b546ce8a2585d29164b1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-rule-of-3-retirement-behavior.test.js",
+      "contentHash": "8a18d0115332e45a3c97214176201df495f12f71",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-secret-mask-security.test.js",
+      "contentHash": "bc4d7f055e84555d26c668ec575dedbf1a904b8a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-session-state-save-behavior.test.js",
+      "contentHash": "73dfbddcb1e342b380a5b91ae7001e09bdab0093",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-session-state-save-results-behavior.test.js",
+      "contentHash": "0fbffa368860874554d7f884c83ec1b2f4ce0d88",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-subagent-scope-check-behavior.test.js",
+      "contentHash": "d585abe8505bfcaa33bf91e4f3b4be9e232ce4c6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-verification-remind-behavior.test.js",
+      "contentHash": "4b4de788efd78ba939c86161535d53af1bf89bd5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-verification-remind-delivery.test.js",
+      "contentHash": "22bbb119153d5dfb84d686f86fba941bbd67544d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-windows-hide-class.test.js",
+      "contentHash": "f7e568e7f6a5d4e847b5fe8250996aabe9b365af",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-worker-role-behavior.test.js",
+      "contentHash": "2346ba763ee8dd842917b3e1745b4de07cbc8ca5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-workflow-stop-gate-behavior.test.js",
+      "contentHash": "a69f7ade84137254b4bc0197d5579192fba528b9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hooks-worktree-isolation-behavior.test.js",
+      "contentHash": "5116d9fb0a810e11c16154d35603ddf1a18e01f6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/host-distribution-parity.test.js",
+      "contentHash": "029b2d284fe080f675fbeefbfcc7eb7bc3675f0d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/host-distribution-tracked-boundary.test.js",
+      "contentHash": "299f380c2a079e911d37cb9b2dd9ee84857afdaa",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/host-plugin-dist.test.js",
+      "contentHash": "e028a84f58d8a34d1f961f2efaced1cefcfddc9f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-antigravity-hooks-behavior.test.js",
+      "contentHash": "a771f4b1df74715eb8c42625452046e72689e4e7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-antigravity-plugin-packaging.test.js",
+      "contentHash": "ca003071d69d8883153e22d465eacf4c3151ff17",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-antigravity-stop-gate-behavior.test.js",
+      "contentHash": "8429c4863706420ebe4b5defc2e853ab41d8e456",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-antigravity-tool-record-behavior.test.js",
+      "contentHash": "058fc4479735f9982b8202b087d414bab5225f5c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-antigravity-verify-portability.test.js",
+      "contentHash": "bf22832ff32b0c47e691e4ad7280926ce958035a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-claude-hook-install-behavior.test.js",
+      "contentHash": "cb4dc8dc318020829c20d8afdf62fe389fefcf1a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-claude-hook-registration-consistency.test.js",
+      "contentHash": "5998ba2b54e515100580f6629f76e6d8e8f5b59a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-claude-plugin-manifest-consistency.test.js",
+      "contentHash": "82c55c207b322c89a6f4fbefe07c06089fb4f9bc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-codex-compact-prompt-behavior.test.js",
+      "contentHash": "5c157f1a8e4a0324ed777fa21d2c1f90944e30fc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-codex-hook-output-behavior.test.js",
+      "contentHash": "3a6636a18a51c17c9ac74aa539c52c60a947683d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-codex-hook-results-behavior.test.js",
+      "contentHash": "9cd4766b5adb73e4f5ec7f2ffcd08e22c1eeafe9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-codex-hooks-manage-behavior.test.js",
+      "contentHash": "0c520c5001dfa64d0efaafb1e4f963f5d32865ea",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-codex-hooks-manage-security.test.js",
+      "contentHash": "8185c5743a2cc4f866f765aa566a67e0c7fc777f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-codex-prompt-pass-behavior.test.js",
+      "contentHash": "cbe1b202520d385133f947cc2991658500aaa4be",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-install-verify-behavior.test.js",
+      "contentHash": "5a2ea016c3fef481a766a6d700cf770aa773cccf",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-ignore-patterns-behavior.test.js",
+      "contentHash": "7a866f8800cf2f5489729f2717a464d2e8a993b0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-links-behavior.test.js",
+      "contentHash": "a2b79dd581aecf40993c7ba4811baa637f3163b0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-manifest-behavior.test.js",
+      "contentHash": "db038fc7006518e56fa3532ac3d5dc4fb3ca7dce",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-npx-cache-behavior.test.js",
+      "contentHash": "91660456d72a78b7f03c3384d430bf13617e1b16",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-own-content-security.test.js",
+      "contentHash": "85564a2c1684a752b4dfea701b224bdec213b91c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-screen-behavior.test.js",
+      "contentHash": "c2bf67e88a9b7321b6351029035f012a30610a17",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-shared-store-behavior.test.js",
+      "contentHash": "d81c8196f556d50e677e848e276ed6c13714f5b6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-skill-targets-behavior.test.js",
+      "contentHash": "c0f8dba7494eb13fc7fd9eecd6d4baf44b50a9c5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-installer-uninstall-behavior.test.js",
+      "contentHash": "cdfc23ff48d96935d11ba208bd20bda9f4761bf6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-openai-helper-runtime-packaging.test.js",
+      "contentHash": "13c1204bb52d8e6b727677f95373ad677dcb41e3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-openai-plugin-sync-consistency.test.js",
+      "contentHash": "aa0fb264203243a8346040645920a2788c7e6887",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-artifact-root-packaging.test.js",
+      "contentHash": "849276d617d9b6b7c9eadcb8c243f6b28154f48a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-async-verify-behavior.test.js",
+      "contentHash": "19b99aee46a4e783e8e95423189b5f43864ba3b2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-degraded-notice-behavior.test.js",
+      "contentHash": "7e37bb82c02d77708afc324cf382a93a33521e3a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-entrypoint-behavior.test.js",
+      "contentHash": "be81d9b46f4bf47323f6b6b860d26e8c72b1eea1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-event-shapes-behavior.test.js",
+      "contentHash": "4e59285ed98ae71f1413df73256f6cf1745934d8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-install-recipe-packaging.test.js",
+      "contentHash": "f3da45043c2a1c2b3ee1d0527e9050dfd7cd1385",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-plugin-behavior.test.js",
+      "contentHash": "5522c205f79879d011ef6dcc073c6f91e65df54f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-plugin-load-packaging.test.js",
+      "contentHash": "9899646fe01210170c4e4d6cabdc96ffd6fb581b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-test-driver-behavior.test.js",
+      "contentHash": "6fa2255403d5d0521cc116caf03927756c0ae13e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-verify-outcomes-behavior.test.js",
+      "contentHash": "e900ab4cd60d0e0fa01242c55f476ed90bc5f251",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-verify-timeout-behavior.test.js",
+      "contentHash": "051d307fab66e1babdc2714c6e38e15a2dda4eb3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-opencode-workflow-stop-behavior.test.js",
+      "contentHash": "1f25ffc9a61fca5e1e26813797d0871788ec7a90",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-own-repo-guard-security.test.js",
+      "contentHash": "0fdf7ee153b87e1ed64b4f03e3e21eb44756c704",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-platform-compatibility-consistency.test.js",
+      "contentHash": "5cd296cd79f9243a942828428a715edd096ff6c5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-plugin-sync-behavior.test.js",
+      "contentHash": "f9976abd70fcc4ce8af1ba461725a2b752ce729d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-python-bytecode-packaging.test.js",
+      "contentHash": "c420f8da83aa9dd0c86cf97e59e361ba1d177521",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-rename-upgrade-behavior.test.js",
+      "contentHash": "3c9ca6f7577c17005dd0daa70e21e54ee4f63220",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-rules-sync-consistency.test.js",
+      "contentHash": "42bd3f0c7467e8aa1df0efb24a15f74da0be0d81",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-skill-distribution-packaging.test.js",
+      "contentHash": "0affc330409e6484770f71502104c3b6128d865f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-update-behavior.test.js",
+      "contentHash": "a71ffe3c78ea4dbae096737bc5bd5519a8d0798e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-update-opencode-behavior.test.js",
+      "contentHash": "57f369971bf77c105cf79695a2883032026f000a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/hosts-update-rules-behavior.test.js",
+      "contentHash": "b23f1fcac1afd7d57464cb24d8b5124d5073ca45",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/installer-roundtrip.test.js",
+      "contentHash": "8de45f47d5c040a67a7b9df3f6ca9a427f2542b0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/invariant-routing.test.js",
+      "contentHash": "3533974c71138a4ddd2fe515adbfa381e93c0b5c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/doc-evidence-boundary-check.js",
+      "contentHash": "b5fe69bdbd2fbcf98e35bf09f900120ac6e8938c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/doc-evidence-fixtures.js",
+      "contentHash": "e1796b308d41518bd2e03adb03c176b8d8d9c5a4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/doc-evidence-trace.js",
+      "contentHash": "4966b28b7ed51ee499946c32d8948724939b936f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/doc-reconciliation-prep-fixtures.js",
+      "contentHash": "9dec77efd045ad060801da230d726f0b92f2162c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/isolated-test-process.js",
+      "contentHash": "03a5634fba4eefe764a25b69bc493099dda987ab",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/opencode-v2-driver.js",
+      "contentHash": "3d5f98a975825ae70ad398e260570bdc621712e7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/opencode-verification-loader.js",
+      "contentHash": "9ba6d99fbc557f8e15f3c328c53bb83bb2465ea6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/skill-paths.js",
+      "contentHash": "40bd65f095a4a25e189e572a9f15eb074b2857a7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/lib/snapshot-stdin.js",
+      "contentHash": "bf381073732bc8196c23ff762073aa919f534336",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/mechanism-test.js",
+      "contentHash": "40098c263f53d0dbfeffa7322b67dbd329ee94ca",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/mutation-check.js",
+      "contentHash": "8401a9a1acc5aca8e39468b7daf9cf6729bc4dcc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/mutation-loader.js",
+      "contentHash": "43d7dd8ef8570ca0b2f57ede4b6418efcf773fb1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/negative-controls.js",
+      "contentHash": "ce2157b8140f414fccfb5931394d4a06616382af",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/openai-plugin-package.test.js",
+      "contentHash": "50b44e51d5ee441e0ea6a20745f5367867780852",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/openai-plugin-runtime.test.js",
+      "contentHash": "f56af344e0ea96f96623d8cdaf27e44d119a139b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/openai-plugin-submission.test.js",
+      "contentHash": "02f0310de861cceb0a26e5f14b125c4c2817611e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/portability-lint.js",
+      "contentHash": "2d74be9275ad9f038327e24a9943b60d4ad55732",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-adapter-test.py",
+      "contentHash": "a09b6a7ca687603c635c2a04b72139be3448657b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-codex-observation-import-behavior.test.js",
+      "contentHash": "cfc863ed945daca5f43baa568879737e54d6ae39",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-colab-run-behavior.test.js",
+      "contentHash": "98081c341e4c2daff61a0385d57bce075744d1f8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-contract-behavior.test.js",
+      "contentHash": "aaf113410dd3b02709e26ee30954890295eef1df",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-corpus-build-behavior.test.js",
+      "contentHash": "8ced92cdb573c25240a3454e33a81373e9faffb9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-curves-build-behavior.test.js",
+      "contentHash": "543186bc1cc94e652f50a8a67b33ac86917c5994",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-cycle-import-behavior.test.js",
+      "contentHash": "4c37356c0ddebad0c4b14a45184a6f2755507398",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-cycle-run-behavior.test.js",
+      "contentHash": "053ca09af16219f2e8c646b8033d0bb40de3e77c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-dense-calibrate-test.py",
+      "contentHash": "216b516173bac71874c6a53f5e0e39c30bf39b97",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-dense-export-test.py",
+      "contentHash": "f674f51fd06383cf4c49f03d8f8aa62357035c61",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-dense-label-behavior.test.js",
+      "contentHash": "bf916721840b13d7516be5064ff38d00915fef0b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-dense-label-test.py",
+      "contentHash": "37e16b8c97d788e2af860d71e4684374ce0317b6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-dense-perintent-test.py",
+      "contentHash": "4078a0cd2ecbd036cf1983fea5656532c2a6faca",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-dense-provider-test.py",
+      "contentHash": "c31ff86fe5ca27552b8e8f44b3734a7dca098259",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-dense-train-test.py",
+      "contentHash": "66cda9e762b4af01264c3f1c331df453ebe1159e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-evaluate-behavior.test.js",
+      "contentHash": "cafd5078b62082b27b59957ee32c9f58c40881d5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-fit-layer-test.py",
+      "contentHash": "3f0c2b35a28e82d3242727a87bc553af1a8daa62",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-fit-loss-labels-behavior.test.js",
+      "contentHash": "ab6e4999a46fd11e025197d10d07bfc1d04799d6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-fit-resource-guard-behavior.test.js",
+      "contentHash": "f601fab30b5edd2cdd91f67adfececc16933ce21",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-handoff-input-behavior.test.js",
+      "contentHash": "39f2d840d800935bd756890f73caa79273ec2441",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-history-lock-behavior.test.js",
+      "contentHash": "d69e81320359ca78e0975b69752f79877f9df656",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-host-label-acceptance-behavior.test.js",
+      "contentHash": "0505c68d1882f0ab371436ae969a8becb00d21b2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-install-behavior.test.js",
+      "contentHash": "dd6e3fcd52d1e6b40716d22062665e41cd9fa429",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-intent-behavior.test.js",
+      "contentHash": "0c30212b432f9a2443da7bf0e1063d228ac788f6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-layer-test.py",
+      "contentHash": "ce813689be86a5f651e49a2a45cae6613f8d528b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-live-routing-behavior.test.js",
+      "contentHash": "61b109cc01fdfb9902b9d670a760f61c9dd9cac1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-ngram-behavior.test.js",
+      "contentHash": "7667c8168e1e84bf6933913c9214a499d6f00771",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-ngram-parity.py",
+      "contentHash": "80e5e36eb4aec7a2461f9d538ce13c50922c39c0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-observations-behavior.test.js",
+      "contentHash": "c38d29263e56cf80c877c570ec88518190b7eb41",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-opencode-observations-behavior.test.js",
+      "contentHash": "f28b175a0595739b97d3ae0aae2e939837f3d8ed",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-prompts-collect-behavior.test.js",
+      "contentHash": "b890a129bbd249abbc5a3b606ccbd0e2918850e0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-prompts-label-behavior.test.js",
+      "contentHash": "d74c10f973700a3c12276e862541ab1dd215473e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-provider-behavior.test.js",
+      "contentHash": "863b709046a8d7f6a1e8d0437e5a18086d5354c2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-relevance-behavior.test.js",
+      "contentHash": "de1f08038d22dc7438fd56f4224b0ef2e797d740",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-resident-behavior.test.js",
+      "contentHash": "7942899f4aa81a094924bd55f1eee64ac8a1c26b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-router-behavior.test.js",
+      "contentHash": "6d97a02e906da9f1452000f999c01fbddb708084",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-train-behavior.test.js",
+      "contentHash": "654447eef9d888945cfa0ddb360630d3950c0179",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/predictor-train-test.py",
+      "contentHash": "0fc74b2580f8e8fd9ef30dbe80d85a3b984707b8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/prompt-contract-regressions.test.js",
+      "contentHash": "be68d4fc9e1182a9d4ff86f5ef4d2b6bb3a98574",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/reference-check.js",
+      "contentHash": "1062a00150b27a6b10e1e3bdb03bf14d4d71f963",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/release-consistency-check.js",
+      "contentHash": "ffe970b54c6b3e5b5d677613b2ac6592567ed41c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/release-consistency-check.test.js",
+      "contentHash": "4923e89c27860ed94a2c877f5a420f34dbb15614",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/release-unreleased-heading.test.js",
+      "contentHash": "50517ee19d289b6a65a8474eadaf4f97f59769d0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-branch-commands-behavior.test.js",
+      "contentHash": "27f4dc7ec7dff948c8116cec7e14641261e82f99",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-change-scope-classify-behavior.test.js",
+      "contentHash": "5f4d2e8733e2a20dfbb1b2feece582956280c175",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-cli-surface-behavior.test.js",
+      "contentHash": "b2b376b32e57ca752f25265a75d93f8efe07cc18",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-commit-type-check-behavior.test.js",
+      "contentHash": "835e4cb4ea45f649eea9a4370ae84f4f60e3675e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-docker-verify-consistency.test.js",
+      "contentHash": "edd6a9f006db277f1b6b0bb0354d506a2390c2a4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-entrypoints-consistency.test.js",
+      "contentHash": "b4fe907c7c24e6e6aebd221150c22f779d682bc9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-every-test-runs-consistency.test.js",
+      "contentHash": "92c40e4e79aadc5985f0221dc85e40269c940f7b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-fixed-commands-behavior.test.js",
+      "contentHash": "264521de1d78acf7d8ff62d6d7b6c21142fc91f0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-gates-run-behavior.test.js",
+      "contentHash": "16c9e2ef724d23e9816b989c3387e5f160795740",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-hints-that-work-behavior.test.js",
+      "contentHash": "0241e160f306ece6ba875a9b44b71086255091d5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-mutation-check-behavior.test.js",
+      "contentHash": "909caaeecf5152212104ac90cff1642b368b6426",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-portability-lint-behavior.test.js",
+      "contentHash": "34af02ca6107b7f5936895f8fe47c21c19bef08c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-public-commands-behavior.test.js",
+      "contentHash": "17d85eb9ff9e9b50571d3436a4f51feff3d94bca",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-release-automation-behavior.test.js",
+      "contentHash": "14629abba880288df3d2d72bb4a02104e2f39eeb",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-release-commit-message-consistency.test.js",
+      "contentHash": "defa2d94e1dc5ca21d86ad853447e5f8032888c1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-release-tooling-versions-consistency.test.js",
+      "contentHash": "8722770118a65490f3a6c49980bce118c8df011b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-rename-map-consistency.test.js",
+      "contentHash": "e8c992aa2ede74fe48317207251f1b9767e77484",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-sbom-generate-behavior.test.js",
+      "contentHash": "746fb2c3703b29aa6c468a18d74d9a99ab6af746",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-skill-version-metadata-consistency.test.js",
+      "contentHash": "eb2adcd85096d34c7179f5b8a74992872a40fade",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-small-answers-behavior.test.js",
+      "contentHash": "e379adca493cdb35dbf8da63dce7439b85f066a1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-snapshot-stdin-behavior.test.js",
+      "contentHash": "23714dd248a2ade20034029737674516e574dd6c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-suite-select-behavior.test.js",
+      "contentHash": "63782be6b7a61fa0c2c3cf8c23d4905d437c89d4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-test-home-isolation-security.test.js",
+      "contentHash": "0bf980ea43274427ef8489f95c07e830b8d8c378",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repo-v2-suite-behavior.test.js",
+      "contentHash": "087e4acf120296e0eea3cfd8e6166afa35d12d2d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/repository-contract.test.js",
+      "contentHash": "1c2c13f5885edbaf09195b5e353458488c9dc792",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/router-stage-review-behavior.test.js",
+      "contentHash": "f861f4d7bd6cd95f7e8488c9189bd8fcb3fd424b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/router-workflow-plan.test.js",
+      "contentHash": "628360c3f82bf384c61b28f773c649552017f7c8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-binding-resolution-behavior.test.js",
+      "contentHash": "1c9a28c7db939e1e39b145fdbd70106050d7541d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-binding-upgrade-behavior.test.js",
+      "contentHash": "c5805f65815aa3feb5ff8c7266dcaeee51585e39",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-bundled-binding-packaging.test.js",
+      "contentHash": "4c8aa7b9348d893dce264b1deda0cfad454b36f7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-check.js",
+      "contentHash": "fa99dff6d12c79ab7ea131ccff51b739aebf4d18",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-command-name-behavior.test.js",
+      "contentHash": "32bdaf45167458d0814adc29e14a09863b065332",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-parallel-safety-behavior.test.js",
+      "contentHash": "29f72005972761150d1b1248b838c2619e5c4c68",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-plan-requirement-behavior.test.js",
+      "contentHash": "e9c7f3e927d544216266d11933f9298ee52d3e77",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-plan-start-behavior.test.js",
+      "contentHash": "c4fb97116f41d90659209e8f698ad0e9e9b1a7de",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-step-edit-count-behavior.test.js",
+      "contentHash": "0c01986bc80eb751170d1e392edb8e77f9a7596f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-step-type-docs-consistency.test.js",
+      "contentHash": "81833d088ad4c2f268358313981bc840edcbd4f0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-step-type-registry-behavior.test.js",
+      "contentHash": "f2b7cceeb6eae057d449c96a22d62e9ad8f41917",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-team-directive-behavior.test.js",
+      "contentHash": "9221c31776bbdef74ed193844227ed7498f1e3f3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-tier-classify-facts-behavior.test.js",
+      "contentHash": "7419c364aa2d142dc8cc722bdd45f944e38478cc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-workflow-control-help-behavior.test.js",
+      "contentHash": "884d8102c8e0d0d09dc6f2e73a9a0989af3c6b49",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-workflow-lifecycle-behavior.test.js",
+      "contentHash": "078f690048c8b314bfd238a502e0898ab98bccb9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-workflow-obligations-behavior.test.js",
+      "contentHash": "5cf38bac0e713724c88f0ded524dea6ab94e0f14",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-workflow-replay-packaging.test.js",
+      "contentHash": "94d9c968d81bddf2560cae80f4cc635f540f7e21",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/routing-worktree-isolation-behavior.test.js",
+      "contentHash": "56e461d12f8b0ba00d66c27823da135e7529f96f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/runner.js",
+      "contentHash": "020e6a7635000a3410503a585a33db70d7c71b22",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/semantic-release-analyzer.test.mjs",
+      "contentHash": "e4cee7368a3047d183b741e27b85f3343f782116",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skill-routing-check.js",
+      "contentHash": "c3f9198e1b89bfceb99253c5c0029306a9eaa193",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-alias-behavior.test.js",
+      "contentHash": "c35d477a1e3f45e2fb192e9445630b31aac62e0f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-binding-resolver-packaging.test.js",
+      "contentHash": "c5ff453e699ff327d2afca1b8aef3c4698a151b8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-branch-finish-behavior.test.js",
+      "contentHash": "9cb345af1cf618d4322066628c10198b282270e5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-browser-qa-routing-behavior.test.js",
+      "contentHash": "ba5ba11d8c391e0570ccf6b9b23071cb7d30551c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-core-standalone-packaging.test.js",
+      "contentHash": "cdb70e846f661d48d2f7bc8a10083231cddae001",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-diff-view-behavior.test.js",
+      "contentHash": "a0739925ac4996c1a1c6db57a530357950fdd239",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-disclosure-check-behavior.test.js",
+      "contentHash": "561ac89a7300ab76d4e4b8fadc08d503922f5976",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-discovery-layout-packaging.test.js",
+      "contentHash": "a556dbd06bc12c6e70998a882241ee044a43cb68",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-environment-sense-readonly-security.test.js",
+      "contentHash": "5d5bcaf1744de420f6f5383954b6c4a3ddafee1f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-frontmatter-crlf-portability.test.js",
+      "contentHash": "82f51fe9ba35ffe84a5ede6ea4ead3c3518bc139",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-help-paths-packaging.test.js",
+      "contentHash": "14aeff70a53f00e7c2e2ea6fe844c74d27c916a8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-inventory-consistency.test.js",
+      "contentHash": "2e927c3d72b88cfd2ae9bb19c643cda31c082a20",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-isolation-packaging.test.js",
+      "contentHash": "e17f82398ce45cc9f985e853c9eda05282677a04",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-no-workspace-borrow-security.test.js",
+      "contentHash": "13c4c280af185b286cff948e6f455217a2c4b313",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-plan-docs-challenge-guides-packaging.test.js",
+      "contentHash": "ccb95a28c88b282b75a188846af2555a724088f4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-provider-admission-packaging.test.js",
+      "contentHash": "0a283175824fd06c2cd891c9032278b58b19f534",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-providers-behavior.test.js",
+      "contentHash": "c0ad687a2368a68b66daafe602b8f87b8a88e132",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-reference-check-behavior.test.js",
+      "contentHash": "d28173a479c731779ff544cb5bac8452fb39a49e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-reference-layout-packaging.test.js",
+      "contentHash": "e6736f2c3a1716ec1db0c723280d4b6d41378ff7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-register-unregister-packaging.test.js",
+      "contentHash": "93c89690a220405312527daa7e58ccd5775ae268",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-repo-docs-write-guides-packaging.test.js",
+      "contentHash": "ccc7712818d399ce2634259d978fb713ff099e02",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-root-packaging.test.js",
+      "contentHash": "3503274d3f5e453aa66c7ece0949269ea770eb9a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-shared-guides-packaging.test.js",
+      "contentHash": "73ae58d8213da5ae73bb84350a8907ffae1682e7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-spec-write-guides-packaging.test.js",
+      "contentHash": "3937ff87a32f141e66f831f4206495af8f94a6db",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-submodule-reachability-behavior.test.js",
+      "contentHash": "09f4989ea9ab8130827b26b7974a7f549425c7a8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-tdd-quality-gate-behavior.test.js",
+      "contentHash": "c3e5e98afbdb3118dffbd45426ccd52ecef1bfdc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-ticket-split-guides-packaging.test.js",
+      "contentHash": "1c2b8017247cdd11d274e3792344f68c8bd5265c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/skills-waza-check-behavior.test.js",
+      "contentHash": "f5d3581e85093c379b71c973fbc5ea0868c5e24f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/state-file-identity-portability.test.js",
+      "contentHash": "7de7952d70dd96373a9968b13dfa95ed1ca75585",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/state-home-isolation-security.test.js",
+      "contentHash": "bbceaa9c1043b9a3d51f50144783e4eb7b4c1493",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/state-session-alias-portability.test.js",
+      "contentHash": "6149ba5840e40df3c57ba301d50cd18368de300a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/state-snapshot-root-behavior.test.js",
+      "contentHash": "dda7a331efeed325b20106ab4d750b4b69d53558",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/state-stored-names-behavior.test.js",
+      "contentHash": "85b647ecc2c26edc9ca8ff6773080958e28977dc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/state-workspace-fingerprint-behavior.test.js",
+      "contentHash": "4ef1ad19da7fe60e05fbd6ef19bbb7ec77aff5d5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/state-workspace-identity-behavior.test.js",
+      "contentHash": "a10d6ccfd17b211a44032419355e5f1e4dde49f0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/state-workspace-root-security.test.js",
+      "contentHash": "da544cba142a0e980a48a42e89eac4a10a9eaced",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/stress-341-boundary-control.js",
+      "contentHash": "bf3af093d2966797624e3acca2b25e4cc72067ae",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-binding-layout-packaging.test.js",
+      "contentHash": "6025217370c9b9be2a2bafd30cbc35f27967dd30",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-card-write-set-check-behavior.test.js",
+      "contentHash": "039136fde8fd2c40ca8d04c723d82413b13e0618",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-completion-evidence-behavior.test.js",
+      "contentHash": "d6fdf75961deaf87bf0646dd8fce08a2739b9eea",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-dispatch-experience-load-behavior.test.js",
+      "contentHash": "8e78b411d2c29947de4d27ea9f6836c43a2d1601",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-dispatch-start-behavior.test.js",
+      "contentHash": "660a0befa3e189b073a52c8cb2ad233bef91f1fe",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-execution-phases-consistency.test.js",
+      "contentHash": "6cb240c5ea0838705702f5d34b679784b6d5f21e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-handoff-write-behavior.test.js",
+      "contentHash": "c3ef076667958e2206e2fd4d13c161371dd27290",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-model-selector-behavior.test.js",
+      "contentHash": "dbb28a7cad0af3a73a2c42ff9335c1100a53c88c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-report-write-behavior.test.js",
+      "contentHash": "39114aeb29a6a13a0acd53a6960201abf4b1c340",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-runner-profiles-behavior.test.js",
+      "contentHash": "12285b419c09c87b1557c256378c1f2ff7339d2a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-stage-bindings-behavior.test.js",
+      "contentHash": "f321b57a1506e5c8d58299bd1b883b5d52dfa03a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-stage-validate-behavior.test.js",
+      "contentHash": "fd412e54f33bd1d12b7e49c0b3fec56c4e7fac6b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-worker-dispatch-behavior.test.js",
+      "contentHash": "2e0dbb8563d82a4596d5d31a2123fe74c8392860",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/team-workspace-scaffold-behavior.test.js",
+      "contentHash": "5ed49f35ceca758865f7db6b0cce3d76192d6159",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/telemetry.test.js",
+      "contentHash": "f5df02a69df587180ba0706082d5197f8a674fc2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/test-helper.js",
+      "contentHash": "7fd0f9d02bca9ae162f588ef89e8c136636ecdda",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/usage-console-launch.test.js",
+      "contentHash": "c430d5088bebdc4de0663f6fca018508e42e9a90",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/usage-console-shell.test.js",
+      "contentHash": "666fda515aa8e5612ea6fcf01de5de487900eb27",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/usage-console.test.js",
+      "contentHash": "0d78838accdfc8c1334ee042e024a7d4e2ede580",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/usage-skill-claude-codex.test.js",
+      "contentHash": "153b051b198f906917f1deb982e6bbcafe813089",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/usage-skill-hermes.test.js",
+      "contentHash": "68a88d9c8ce84d013bb681a50b9b2ed14b72bdcd",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/usage-skill-opencode.test.js",
+      "contentHash": "8637c9ca121872b694c8781fbacc3385402e7b62",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/verify-contract-probe-behavior.test.js",
+      "contentHash": "eda36d7221fcb4cc665a7f541d6173a3c637a639",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/verify-path-boundary-security.test.js",
+      "contentHash": "30eb8f1125220f7c5b81317ed3f9909431b9d036",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/verify-project-verify-behavior.test.js",
+      "contentHash": "57b630a07573a070cd12f0f240b7a14ce7dfae23",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/verify-review-findings-behavior.test.js",
+      "contentHash": "b5f65222a1920594a514ce1761df9ca50e008355",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/verify-review-findings-producer-behavior.test.js",
+      "contentHash": "acfbaba7b26c8136c99110db790cd2cd2fe305e8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/workflow-execution-contract.test.js",
+      "contentHash": "3d2ed491f701fc792b249ddf2cef3b896044cebc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/workflow-plan-consumers-edge.test.js",
+      "contentHash": "93260814ae3d3ed5ff4aeeff1dfb81d1d321a907",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "ci/workflow-plan-consumers.test.js",
+      "contentHash": "a505fb840a809fcf0f0c3951d4c23dfa88dc53f5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "commitlint.config.js",
+      "contentHash": "3007f1b290c3aab07aa1e46e9029a641441e1bbc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "contract-integrity/fixtures/node-probe-project/src/limit.js",
+      "contentHash": "9ff16076c00f1d5bb29e0e2d90f5f9be24333533",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "contract-integrity/fixtures/node-probe-project/test/contract.test.js",
+      "contentHash": "8421aaecb71653818d7ef2159f6f8c4eb7f25b0b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "contract-integrity/scripts/audit.js",
+      "contentHash": "0f08f1d81eb5dcf47f6560400558fa8662acb66a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "contract-integrity/scripts/node-probe-adapter.js",
+      "contentHash": "c96344ce93d23cbccd93a836b502ece509c8b5fd",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/action-gate.js",
+      "contentHash": "9d6ae07439b63f29357af49f345c199ee2673eaa",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/antigravity-prompt-route.js",
+      "contentHash": "f112dcf1a5785ba80131fdaafcaaa22faf0187a1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/antigravity-session-start.js",
+      "contentHash": "8f7e8f3175c5cf1833c2e52e242a103c3d84841d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/antigravity-stop-gate.js",
+      "contentHash": "977f0395f7703c88027d27fe1cb0755df6463c49",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/antigravity-tool-guard.js",
+      "contentHash": "707ec46ee4a7871ccc73006e73324cc0cab40add",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/antigravity-tool-record.js",
+      "contentHash": "3db085af24991641739eadb04f16b3b4d4292a70",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/change-size-remind.js",
+      "contentHash": "a03d57c0b9b93767e5f04c94134a95c0ce7b5fb8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/codex-action-audit.js",
+      "contentHash": "58d09d5fe67e88c2579930ca0fa78dd06e79debf",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/codex-action-gate.js",
+      "contentHash": "73ccef3883f041c9183cff5b8763d5e9b4e55db3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/codex-experience-deliver.js",
+      "contentHash": "596cf8b98a6a365be609b8d102fbc07dce895817",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/codex-permission-audit.js",
+      "contentHash": "bcc1b4d12f0c38ef7706f32df6df06938873d9a1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/codex-prompt-route.js",
+      "contentHash": "24ec79294ac26004c1fec57c4cc29ed49b7f81f5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/codex-session-start.js",
+      "contentHash": "ff9767dd03e52386a4c056195225fa66993c3f34",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/codex-subagent-start.js",
+      "contentHash": "03717fd2c55893a6e5a0b74153fd34f85629e9e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/codex-subagent-stop.js",
+      "contentHash": "10c9d84b942411382ea3b638ecef888fd5a58c11",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/commit-atomic-remind.js",
+      "contentHash": "9e86f1e8d2ef962c976e5ecf86a191b8baf120d8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/context-read-remind.js",
+      "contentHash": "6c0f5af64dff87c4c77a86ea10a742b0f1cc1ef4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/dispatch-remind.js",
+      "contentHash": "d2bb4cbb500e7aa2df90e03cd2f80b67ba8754f5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/experience-deliver.js",
+      "contentHash": "737c002661016acc7abf84495cf425d19966cfb4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/file-overwrite-remind.js",
+      "contentHash": "568330ef66f937088746ef3a8443a3d0399d9d91",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/antigravity-adapter-core.js",
+      "contentHash": "624b17e8ed528cf35744fb679c6fe08b27ab9b68",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/binding-resolver.js",
+      "contentHash": "432ba446f4c227e396bc1e95e79fac618c2858db",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/child-input.js",
+      "contentHash": "2223df319f4f46ea2b2436552aa3e3836db0778d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/claude-reminder.js",
+      "contentHash": "c9179c05c642cf10beba77f8e4b8c35ef18d226c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/codex-compact.js",
+      "contentHash": "25b9c0b9600def65440438594c72a6f0ceb3a1f6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/codex-tool-outcome.js",
+      "contentHash": "b67b7771cf813b786aca77353d06c564d0343642",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/command-name.js",
+      "contentHash": "cb0209e23fd803ff1b5e4378e96eafeae1020857",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/command-read.js",
+      "contentHash": "4c113f4ceda43fd379f5237d559cc9953ff50d0e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/experience-draft-source.js",
+      "contentHash": "8acbf3be6353d2a478f108804312089a187a6f69",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/experience-match.js",
+      "contentHash": "221511fccb73db80eae05d5b1686ca058ac57af6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/experience-store.js",
+      "contentHash": "856900f75956027650a0bedc6c546310e8eb28d8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/harness-state.js",
+      "contentHash": "0f5509fe5459fdb721b4f34fa6b4123ea5e16cbd",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/learning-opportunity.js",
+      "contentHash": "5f06fa0d60b70e1fddb5f3e88f4d70e8c89d08c7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/lost-files.js",
+      "contentHash": "5480b5b34c6b6b7b8d7fd04874e738f2826fd80f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/observations.js",
+      "contentHash": "a3158b5d6ab477d17400dd6d8530b128e4ac4648",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/platforms/claude.js",
+      "contentHash": "5ac228a18e6bfdf277c5c7baff1b3d0dc5d2fc1c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/platforms/codex.js",
+      "contentHash": "18db539b11f924f31ddbf0aec8c7f6959043295a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/platforms/continue.js",
+      "contentHash": "0a5a0bf889b97f32157b658466459c4b1ab40395",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/platforms/copilot.js",
+      "contentHash": "22c2576b17f89f7e8d243e2da37bd8920c2c5804",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/platforms/cursor.js",
+      "contentHash": "438233dbea7626996ff7b6b0a0e2084b8d5639b3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/platforms/hermes.js",
+      "contentHash": "56562acc2ebb53f4a89bfe9dac6c03bcc0eae3dc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/platforms/index.js",
+      "contentHash": "1d13f0072f4a354742be397de84743f59ed2ab7d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/platforms/worktrees.js",
+      "contentHash": "b1e0f0934096603f43053001086d89a22d7a98b3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/secret-mask.js",
+      "contentHash": "5a045c136fc8be16d965313af7909d6ef4477625",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/skill-patterns.js",
+      "contentHash": "42da00bda9c940686a26d1d173b764e0f4ab16a3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/stored-names.js",
+      "contentHash": "46222d755fec0c53b05af5255f516d4029eb2dc0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/team-contracts.js",
+      "contentHash": "74b2091aac36cc7247f126fa9ac4e06d4d934c94",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/telemetry.js",
+      "contentHash": "42170c60f935428e1b2c1b8bf13ea8b0f048ef11",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/work-context.js",
+      "contentHash": "bd3b17815c9a61d3790af0670587a74706dd4e52",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/workflow-isolation.js",
+      "contentHash": "83566a9913e3d9b2c4634069b36d32c6e66b3ffe",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/workflow-obligations.js",
+      "contentHash": "0a2f125a83e91c7c38c3fbcfca1a52f44c4e6e12",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/lib/workflow-runtime.js",
+      "contentHash": "8fe024618b3f5030c258b356855348f404621987",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/observation-record.js",
+      "contentHash": "05086675a23b1b6d5377425fde2d40b43ef12b44",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/secret-mask.js",
+      "contentHash": "4bd29daa52e8467bb71f075db551a0acb110283a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/session-state-save.js",
+      "contentHash": "4800238e1c72cc6c02466f2f7b9990b9eeac7bee",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/skill-telemetry-record.js",
+      "contentHash": "fa285d1ee6cc36945b826fb4fccf4425b57902c4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/stage-contract-check.js",
+      "contentHash": "27c03b238f187ddefb858851ee2e604c3cccc6b4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/subagent-context.js",
+      "contentHash": "f7f5fdceea8baf240e59e589026107aa22545bd6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/subagent-scope-check.js",
+      "contentHash": "774823ff78d64c8adb7b7c7dbc01328dfb3fe76e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/verification-remind.js",
+      "contentHash": "e189570161ad491263344efaf6bd037154cc8ed4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/workflow-control.js",
+      "contentHash": "ac07acae490e93c5c413aea88aed7d9b4e359cc2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/workflow-remind.js",
+      "contentHash": "45aeacbeea885974b934600cd44aee599eb4f1be",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "hooks/scripts/workflow-stop-gate.js",
+      "contentHash": "5e32dec45687f554c4b2f8ee43fe255970b438e6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "opencode-plugin/hooks/verify.js",
+      "contentHash": "b467af890727d9a02b0ec70f53e86f8dd91c46de",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "opencode-plugin/index.mjs",
+      "contentHash": "ead8b12fd906c9079f878bb258df587d8e693103",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "plugins/harness-everything/skills/spec-write/scripts/doc-check.js",
+      "contentHash": "0feacd56df952c9b2296d87b99f1063728ce63a0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "plugins/harness-everything/skills/spec-write/scripts/doc-lifecycle.js",
+      "contentHash": "7b99a02790bcf644c9a822f02656d77ec1c134a4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "plugins/harness-everything/skills/spec-write/scripts/project-docs-resolver.js",
+      "contentHash": "bc179c5b2c2fb53cce2e87abe753d78586e72f38",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/branch-push.js",
+      "contentHash": "4d45cba1fb4f49847a5c505a6026b83c56ffed48",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/card-write-set-check.js",
+      "contentHash": "03b23dd406db2fc3933233f78a9af4e78b6ade51",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/change-scope-classify.js",
+      "contentHash": "a3f4fbcc93bc544e52beb99ce8599354de74dcf2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/claude-plugin-stage.js",
+      "contentHash": "12bf3faea160221c874da1641bf590d8eb292aab",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/claude-plugin-validate.js",
+      "contentHash": "be601dc46708241f37fb750a3d2d766baca76276",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/codex-hooks-manage.js",
+      "contentHash": "097a3da2b0d63bf0c7c7f9b065b5f3596f2d48b3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/codex-observation-import.js",
+      "contentHash": "a66b6e6c34165da9882708218a7d6e9c8dd9862d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/commit-type-check.js",
+      "contentHash": "baa52551c50aea2a57a832995fa7b3aad4959f55",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/docs-current-sync.js",
+      "contentHash": "df7aba585a34608f181c4730698639b882c22557",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/docs-policy-check.js",
+      "contentHash": "e80d2a4c4e877c2568b8b0fde8fa2602862c9603",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/docs-reachable-check.js",
+      "contentHash": "899ce93733a86e801796b1caeeb58c871ffa4429",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/docs-review-accept.js",
+      "contentHash": "0b8171033cec43b3a8db347670ddb7f9b4dc94d7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/error-map-update.js",
+      "contentHash": "d5c43a570b63983277477c2d2ee7cc4ea5a19a79",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/experience-draft-manage.js",
+      "contentHash": "a8d122e7a0f53a23d6fc2e2f885c80e71218f71f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/experience-index-sync.js",
+      "contentHash": "1a8a4c41ddb29446c1120eb1cebd6ccbe72c391c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/experience-scan-check.js",
+      "contentHash": "1b644b4f6f00b1bcd7121ec2daf3fae6b3553f2e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/gates-run.js",
+      "contentHash": "ed8e4344bcc57f177f0f51dca5c95ad2c22c1cdd",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/handoff-write.js",
+      "contentHash": "38fbff64c1904650e38590480def47f1b98ccbd7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/harness-install.js",
+      "contentHash": "30e85077aa1dd708cc84b4b3068e69fcc591be96",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/host-plugin-generate.js",
+      "contentHash": "443cf700ec25345fc58366862622ae0ac919417d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/host-plugin-publish.js",
+      "contentHash": "5dd40511052e369eaf5eced3c1432086a133c341",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/host-plugin-stage.js",
+      "contentHash": "c7eae22f8977a7e6f34eec6a19487311c20af9df",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/host-rules-sync.js",
+      "contentHash": "b76c9effca61388745bc585ff0b198fa35f219bd",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/install-verify.js",
+      "contentHash": "5d10a7d05d575f1d61c9b0f92f57ad309a49b55b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/advisory-text.js",
+      "contentHash": "54e24aae3b0f7a01717e98772b738b08a8ca45c3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/claude-hooks.js",
+      "contentHash": "e845b7031af8f8a15ba1f8c9ec8dfb0101144665",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/cli-help.js",
+      "contentHash": "c02575e00eb547ef9864a89a9de0b44a8fd8ab40",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/execution-contract.js",
+      "contentHash": "750a1fb6300597041a9d0f4219736cffa8657547",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/generated-copy-parity.js",
+      "contentHash": "9dc4379ad7c29afd2337d62ad205ec4e7b9b6107",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/generated-skills.js",
+      "contentHash": "c747da24de1e4241603f414b449ee14c13c63407",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/gitignore.js",
+      "contentHash": "94a8236bad5c3185e9ff170ec406576f45de2523",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/host-package.js",
+      "contentHash": "539e841fe1fe1e7720d2b004582062e95bd117b1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/manifest.js",
+      "contentHash": "9f22051b9728a9aeec4448c4c2a50b706f537746",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/packaging-noise.js",
+      "contentHash": "cee7b025f183785b5d15d60ef749bc377ae2addf",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/path-boundary.js",
+      "contentHash": "011239ee6d3d2acbf7a0cc95f8b72dd0d55f3d27",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/process-site-classifier.js",
+      "contentHash": "9a7778d37f37785eaf24475a8f7cd9909c410597",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/prompts.js",
+      "contentHash": "b137975f5d3402d5ac3c42bc9b9c78ea4d0801e1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/regular-tree.js",
+      "contentHash": "d1e4b8bf217f0dfde172b95837a19334299d9f6b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/rename-map.js",
+      "contentHash": "1230cba7c8d3f7e6c59bcae4f5ead282cd976511",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/shipped.js",
+      "contentHash": "e813a3b2420499b918d564c9454597b6700edc95",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/skills.js",
+      "contentHash": "53d46cbc10d3bc47073bfbd2c4e66701b52434e2",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/update-opencode.js",
+      "contentHash": "d87a27454757deb692206696fef12c6a65b8aaab",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/update-rules.js",
+      "contentHash": "e25fa5d0bc57c359ec1a719fec0b22e392ae5028",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/verification-contract.js",
+      "contentHash": "206aa064dc3e345fde8dad560a1151eba3707de6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/lib/workspace.js",
+      "contentHash": "1399b9cf1164692387342540a7995b6279e17f72",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/observation-export.js",
+      "contentHash": "bfb4cc9859f4fa24b9451d0ac9936181b4f928b8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/observation-review.js",
+      "contentHash": "4dbeed958237ca7dcc2326775e7dd95381d45f16",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/observation-store-import.js",
+      "contentHash": "e496bc507e53c367aad7d57c7c77278fd11cef25",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/openai-submission-build.js",
+      "contentHash": "265e4bef9aaa92ad76a3c87def252e16c9354f77",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/plugin-sync.js",
+      "contentHash": "d3f010a4ad0c7f44ea4870b8abd814bcae39adea",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/pr-wait.js",
+      "contentHash": "8345be6593d49d7612a98be4f2a4c4e92b370965",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-calibrate.js",
+      "contentHash": "667d4624d7a6e85d3aa4fda75765f6a487bbbfde",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-colab-run.js",
+      "contentHash": "1746d336459cdcf291afb4874d461aa22a5d341c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-corpus-build.js",
+      "contentHash": "ad952612ea64f80efbd8456843ede545de799acc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-curves-build.js",
+      "contentHash": "085865701c8a7dfad2765f068f2a8763e9fe9556",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle-run.js",
+      "contentHash": "01be1c449c42b353d96085d1f79ec4e6e00eb09e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/adjudication-input.js",
+      "contentHash": "512eb1f3b119f9b1518c2d3bd4ff3f2e9be8ca50",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/build.js",
+      "contentHash": "4733bdeff74c51ac7c813c455641d10408f3be02",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/collect.js",
+      "contentHash": "84c86ab7af32640ea12d42f74f66099879ec64ba",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/common.js",
+      "contentHash": "ab7a0c2e391d2a5102985744a2205ff8bdd7a989",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/engines.js",
+      "contentHash": "43fb4e6a6ec23d66f16de71bfa4f8d8dc039dc17",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/evaluate.js",
+      "contentHash": "92aa5bd5a26834570edf80e31c20d7b481fb068b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/history-lock.js",
+      "contentHash": "6444be8d14d17e229aaaecf09a9b5696824594ed",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/judge.js",
+      "contentHash": "3dd3c0048234f1fd15148a242473f4c8b1e31064",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/label.js",
+      "contentHash": "12ae1e53528367b2597f049cd7de05891916d6ef",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/package.js",
+      "contentHash": "0a84e6aa47e343011829371a7ef2d41472ed5798",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/score.py",
+      "contentHash": "f7be8a9bf86f5c17acbe35af54f25d3c6302a381",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-cycle/train.js",
+      "contentHash": "3effc1b7638124c9e78eb79b8fad1f68ca9204a9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-dense-calibrate.py",
+      "contentHash": "889085b8e70eb31713d65948b45e279b86a86b25",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-dense-compare.py",
+      "contentHash": "1375041f910f321eeeea5cb51c0d2d4397b8ce59",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-dense-export.py",
+      "contentHash": "aeaaec749eee439a60be87f8931c7e50c9bd583b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-dense-intent-score.py",
+      "contentHash": "cb0fa55744d3f93475c41ca96719b876135fb1ff",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-dense-label.py",
+      "contentHash": "dddec8b38315f7f0f0b7fc061138c95e8a2a8a73",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-dense-train.py",
+      "contentHash": "52e77a59e7017a2551b6184a92eb029e37aea5f7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-evaluate.js",
+      "contentHash": "f8dc8c45855f859ebfd577f9d8606d15635b47b6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-layer-fit.py",
+      "contentHash": "199582fc02894dec1641d80497a202d3f945cc41",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-ngram-train.py",
+      "contentHash": "11318d41a25139e307ca9ecca171bfb3962a5de4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-prompts-collect.js",
+      "contentHash": "29b5359e7fd7852f32cbd044d1a3eeefe028db76",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-prompts-label.js",
+      "contentHash": "93e2eb8c6547dabb9221a1bd4a9d84a70d39ab78",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/predictor-train.py",
+      "contentHash": "d3c9e2ab7a8aa091ab75f444eca459d5623113bf",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/process-list.js",
+      "contentHash": "a07ec9085da4a1a55a1a3bd8b94609b67a386405",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/release-version-sync.js",
+      "contentHash": "21303011384c3078ed48dc1855a24f1df2178655",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/repo-contract-sync.js",
+      "contentHash": "866913c5804c9b6fe9101881f5fbe0ba74be4591",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/report-write.js",
+      "contentHash": "dea5d163331a72c722592532c043a14c712a1327",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/sbom-generate.js",
+      "contentHash": "50c85f75cd219d8c9bfbf08a9288d6bb2f0d12c5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/skill-path-resolve.js",
+      "contentHash": "33cbbe32b2a39586f225ee89434f0abd3525819a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/skill-waza-check.js",
+      "contentHash": "94db39cc0c51941302b68ddd79d8834bf1f24461",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/suite-select.js",
+      "contentHash": "da04dcc4bd3c7008e3f5d73d039780c52bdb199a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/update.js",
+      "contentHash": "c2008ef4a1657e603e31f1f7e548ce7058e3f559",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/wait-for.js",
+      "contentHash": "cd8abbab71aebfbf19ffa6625553dd15b30d4c16",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/worker-dispatch.js",
+      "contentHash": "06ca60c59150fda6ce53f04f1d4251dd68b84032",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "scripts/worktree-create.js",
+      "contentHash": "388c69c8f1782d4d7649260f3ddd6f495c8415f3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/development/tdd/scripts/quality-gate.js",
+      "contentHash": "e259b73500e637bcc0f0782453feed8688ad0dca",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/check-project-docs.js",
+      "contentHash": "1706d50a1848ad1d7827ce9fc4b0d7438f101a24",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/doc-check.js",
+      "contentHash": "0feacd56df952c9b2296d87b99f1063728ce63a0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/doc-evidence-capture.js",
+      "contentHash": "05bd55d881ab641ff4d5d2b4d63d46a6634cae5b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/doc-evidence.js",
+      "contentHash": "69abb27c64a67dc970f0aa0b35de1de97e0f1694",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/doc-lifecycle.js",
+      "contentHash": "7b99a02790bcf644c9a822f02656d77ec1c134a4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/doc-obligations.js",
+      "contentHash": "851276591d1e88119b901f1cfe2f6b48e840806f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/doc-providers.js",
+      "contentHash": "9882f2abfaa8991334ef30de5025dc9a70f88736",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/documentation/spec-write/scripts/project-docs-resolver.js",
+      "contentHash": "bc179c5b2c2fb53cce2e87abe753d78586e72f38",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/git/worktree-isolate/scripts/submodule-reachability.js",
+      "contentHash": "3f6a000c2ae37f8d77421fd58630c09946a7d537",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-bootstrap/scripts/lib/memory-sites.js",
+      "contentHash": "b4cc9f05410aafaa47c2f0c91df750bd8eec14cf",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-bootstrap/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-bootstrap/scripts/promote.js",
+      "contentHash": "9c7190cf03218ba1f7ced242f9cbf962441b318c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-bootstrap/scripts/scan.js",
+      "contentHash": "de9cb634e0388c5e73cb061b8f06d1b1be965359",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-review/scripts/experience-candidate.js",
+      "contentHash": "d22d7252e9b7aa2723cee61daaa156f184f84c82",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-review/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-review/scripts/lib/stored-names.js",
+      "contentHash": "46222d755fec0c53b05af5255f516d4029eb2dc0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-review/scripts/persist-memory.js",
+      "contentHash": "0a608425775a5b78812957aa946e4255c46d92d8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-review/scripts/register-dynamic-skill.js",
+      "contentHash": "7510ec93222e45cb63722d51ea0d4833ef614c96",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-review/scripts/self-regression.js",
+      "contentHash": "cd418c9eba674779605b9d042b70abbc779e158c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/learning/experience-review/scripts/workspace-helper.js",
+      "contentHash": "9773b9f3c2c375ff375a01765950376b2e6260c5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/skill-authoring/skill-find/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/skill-authoring/skill-find/scripts/use-skill.js",
+      "contentHash": "5e9f54fed2eeb3b7218d966b775d20f2eedb9c4b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/verification/agent-evaluate/scripts/evaluate.js",
+      "contentHash": "62bfc582ac880fb7625340ec5eb67f749dc9e67e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/verification/agent-evaluate/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/verification/change-verify/scripts/contract-integrity-audit.js",
+      "contentHash": "a7a9385a572dc49bbd3cac9778b4c6ce3eb93f15",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/verification/change-verify/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/verification/code-review/scripts/diff-view.js",
+      "contentHash": "b721c434aa7071c887d4d6133ba7f180604603b1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/verification/code-review/scripts/review-findings.js",
+      "contentHash": "75352d6e46f6ecfabe81081c3273074071898c0a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/verification/security-review/scripts/audit-secrets.js",
+      "contentHash": "f5cefb3bef3562e1e894bfd499b41a78fc82194f",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/verification/security-review/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/agent-workspace-scaffold/scripts/agency-catalog.js",
+      "contentHash": "4a6f19cc8eb59c5f6df477b9fc434a980c648399",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/agent-workspace-scaffold/scripts/consume-workflow-plan.js",
+      "contentHash": "5d8307de595b562e302bba5301ce2a41afefda1a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/agent-workspace-scaffold/scripts/index_memory.js",
+      "contentHash": "5c70d0f8e062f91d17ef432e3ac3ed5f56b85d02",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/agent-workspace-scaffold/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/agent-workspace-scaffold/scripts/path-boundary.js",
+      "contentHash": "c696782e1f3857dd5485b36f3660f50c64a637ef",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/agent-workspace-scaffold/scripts/project-docs-resolver.js",
+      "contentHash": "bc179c5b2c2fb53cce2e87abe753d78586e72f38",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/agent-workspace-scaffold/scripts/scaffold.js",
+      "contentHash": "7f1417edb69a356f0f2c46bab398ba5e781d084a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/environment-sense/scripts/preflight.js",
+      "contentHash": "f81038b4b5bf6ad68dd4a6065de74cb111a2d215",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/bootstrap.js",
+      "contentHash": "489ccc10962d744dae1f39770ba8b5a8dbf9d582",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/dispatch-experience-load.js",
+      "contentHash": "59165153defadaf6a94fc6b9952ed69df616cf0e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/ensemble-select.js",
+      "contentHash": "2cf5a5caed5fcad3bc5814d3188f19baf270f87b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/handoff-write.js",
+      "contentHash": "38fbff64c1904650e38590480def47f1b98ccbd7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/install-repair.js",
+      "contentHash": "7f55027701678517ebda18884dc12524929be8a3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/lib/command-name.js",
+      "contentHash": "cb0209e23fd803ff1b5e4378e96eafeae1020857",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/lib/memory-request.js",
+      "contentHash": "70b07327efafa87fbaf3d0f3dc0c7ccbf4d4c863",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/lib/observations.js",
+      "contentHash": "a3158b5d6ab477d17400dd6d8530b128e4ac4648",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/lib/stored-names.js",
+      "contentHash": "46222d755fec0c53b05af5255f516d4029eb2dc0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/lib/verification-contract.js",
+      "contentHash": "206aa064dc3e345fde8dad560a1151eba3707de6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/catalogs.js",
+      "contentHash": "2fa11dff1c502762e367e8911c436907dcc54b54",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/contract.js",
+      "contentHash": "105b260cd225a27ae196165b447da3ec4fadfd82",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/dense_adapter.py",
+      "contentHash": "f5f74dfa34592a6c264b18121edda1421f23a4a8",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/evaluate.js",
+      "contentHash": "50ce1622d50125af3eeb89b44e766b2ed67e142c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/handoff-input.js",
+      "contentHash": "ca660f7dd4af6732f20c12f0a8d6fb2514390f29",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/install.js",
+      "contentHash": "7cb8a72266e0fe80b98388f46d2f9ad28dd36b1b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/intent.js",
+      "contentHash": "0d543a2951c27eec725b1d2a5674b0d2503eab84",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/layer.py",
+      "contentHash": "bd6960227a1ac9fabde914f50609820366d45f22",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/manifest.js",
+      "contentHash": "d61526b7bb523cb405a1c2bedecf0d08a4e0d8a3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/ngram.js",
+      "contentHash": "b5bba21d97641252d42bc73cd0627d929e80489e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/option_adapter.py",
+      "contentHash": "a4fb1d639cda0f76119886bd0452a73deb08cf74",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/provider.js",
+      "contentHash": "38f23757a612d6dd195528fa7ba1d748782d1276",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/resident.js",
+      "contentHash": "2f509e9bfce7106ee047155c36f5a35c8fc52ae3",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/predictor/router.js",
+      "contentHash": "a3bead11ad65de79bc0d8d50d8d0f1fab6e747e1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/project-verify.js",
+      "contentHash": "85ac27cbce0210b0008651eedd465ce380fc960b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/prompt-route-core.js",
+      "contentHash": "fa266ef4e4fa3af10a234efc21c58c72a92d18d6",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/prompt-route.js",
+      "contentHash": "a6d124ef126a6635e220fbd7d57dac414f511d6c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/providers/card-write-set-check.js",
+      "contentHash": "2c8a4c2c3d5cc079441856a4b6e5072932458030",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/providers/stage-defaults.js",
+      "contentHash": "1c5a48d961da705ceec9ff9ed1230b56e7c4e78b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/report-write.js",
+      "contentHash": "910d996567597039e127681e4b0fa05971c2c227",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/route-plan-build-core.js",
+      "contentHash": "cd05c302b1a525ec6125740d6277a91f6c6438f0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/route-plan-build.js",
+      "contentHash": "b24a22c49a5844108952f306cca831b04b66e720",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/runtime-paths.js",
+      "contentHash": "4e817680c4c20e69989a7197f0a86b93806ea875",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/session-bootstrap.js",
+      "contentHash": "8bac94a49d09378a09198e0825b08eeaa0346b0b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/stage-validate.js",
+      "contentHash": "bb36724233dfc47b71cde672a7843b309370bb42",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/tier-classify.js",
+      "contentHash": "17ef1fa7739ecca75265880f8687869022b34ca4",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/harness-everything/scripts/worker-dispatch.js",
+      "contentHash": "02e374204466126f8831bfa9a85cc64d15f1856b",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/team-run/scripts/ensemble-review.js",
+      "contentHash": "dc0ba6f2885f2cc473bb70be0b6b75e864ce6e28",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/team-run/scripts/lib/skill-root.js",
+      "contentHash": "98e9ffdd4c574602cbd46b67ce907ff1774068e9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/team-run/scripts/lib/stored-names.js",
+      "contentHash": "46222d755fec0c53b05af5255f516d4029eb2dc0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/team-run/scripts/model-selector.js",
+      "contentHash": "e69e52858d69da2bc2ee534fd1d108c6a1a9f4f5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "skills/workflow/team-run/scripts/workflow-plan-consumer.js",
+      "contentHash": "fa271b1104041e167c5ae20bb6f64987ad112484",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/scripts/benchmark.js",
+      "contentHash": "63014d5e335bfc079c67cab8fa2f082ad3f3d7d0",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/scripts/report.js",
+      "contentHash": "f0152bb1cd3129e2b9bef57aeac7bc399eb515d9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/aggregate.js",
+      "contentHash": "cc9a2676812152e4da8634b56a92545f93b0fed5",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/collect.js",
+      "contentHash": "2d0e512caf7cab2c5ed5971f296b8172d02cd60d",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/console-adapter.js",
+      "contentHash": "3baf8e4e57b10cd19812f45abb9169ae86881c91",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/console.js",
+      "contentHash": "7058da20cecd89a0967e45e73adfea38de04a74e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/dashboard.js",
+      "contentHash": "8a451d08cc4b68a8e41110a716ce3a357c4ce282",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/launch.js",
+      "contentHash": "b2c7163d10b81da6dcbf8dcae5236950fe6bc846",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/probe.js",
+      "contentHash": "bae6408aa2afbf0b8f28f69c9fc261d5274a6643",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/scan-hermes.js",
+      "contentHash": "c6e29f760f5da15a2a4fe829906b254ca3b09e7a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "telemetry/usage/scanners.js",
+      "contentHash": "bcc5b06819d33b9748de2730d2f08df6e54c408e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/bin/harness.js",
+      "contentHash": "163ba927dff1f8e8ea26fbc00bd10bf9dcdfb13e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/hooks/claude-code.js",
+      "contentHash": "71b90777fae8eb0983eb9c64e21d5f433142932c",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/hooks/codex.js",
+      "contentHash": "46b62c7fe94ceba5fbba842396dd666806e07715",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/affected.js",
+      "contentHash": "c0be83f0f76f81debd9b2cde8afd6332a4a5060e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/board.js",
+      "contentHash": "b2b32b3b879d7575fe010e8f9256f9e20105c828",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/core.js",
+      "contentHash": "29aaecab5bee26b0fe90091299ce65be1aff9be1",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/experience.js",
+      "contentHash": "87b7755a19ee7c3f00723f04ef88fbefbe2131a9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/failure.js",
+      "contentHash": "5bfb39a48562f70b5a21568508012078b4db0d7e",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/paths.js",
+      "contentHash": "a49a76ef8bf6028a793231838fb944fec30d7d60",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/probes.js",
+      "contentHash": "0e9877d8bc2055b87719499b1f4a105af9082d21",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/sense.js",
+      "contentHash": "13e04fe9dec251a6e22d107c805eacf517423dd7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/lib/witness.js",
+      "contentHash": "864f50763f1b3cb4e967d72b3fbf0c6a42006d11",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/board-hook.test.js",
+      "contentHash": "f3b3375dd73a16d9d55647ae55396d1b98664819",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/board.test.js",
+      "contentHash": "e319fe14868c308ada9bd3cda39777db9c4559da",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/claude-code-hook.test.js",
+      "contentHash": "5ee5dbd3967f15096cc65a0cfa2979ca86f4ac42",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/cli.test.js",
+      "contentHash": "bfd4d244a76936bedc09c85092b321fecaebeb6a",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/core.test.js",
+      "contentHash": "5c2df63f67885537bef5a9f3c8e12be5b8d64879",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/experience.test.js",
+      "contentHash": "d928933a7f9ec1f3488c3f94254d040b5fe725d7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/failure-hook.test.js",
+      "contentHash": "be211964829c728650acf8d0d32861f9dc9092b9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/failure.test.js",
+      "contentHash": "8300e5df98f4e3c527d21007d2e82bd9745270cd",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/hints.test.js",
+      "contentHash": "16758942de1c318f73a177964702ac293fd3f988",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/known-problems.test.js",
+      "contentHash": "2a7a347eef5adb16379383201bbd1e27f3ca8fb9",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/replay.test.js",
+      "contentHash": "1daec618c3f449fc9e28c7229da5cb33c513c7dc",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/sense.test.js",
+      "contentHash": "1f498ac15a6bb17b3ae062877bfcf0feeae1d629",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/submodule.test.js",
+      "contentHash": "bb633dd8dc1d7cd30c8a68da42c2a87f1a423dde",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
+      "filePath": "v2/test/witness.test.js",
+      "contentHash": "7386c05bf4179652e5378ba5180839366cf0b5d7",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    }
+  ],
+  "lastIngestedSourceSha": "7d5dfded1818559d98bc8db0b040108e57b5ec1e",
+  "snapshotVersion": 1,
+  "counts": {
+    "nodes": 17729,
+    "edges": 51147
+  },
+  "capabilities": {
+    "dynamicDependencyEvidence": {
+      "version": 1,
+      "payload": "[{\"sourceFile\":\"benchmarks/issue290-pilot/grader.cjs\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(path.resolve(target)).href\",\"startLine\":13,\"startColumn\":27,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/eval-experience-pairs-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"`${pathToFileURL(pluginPath).href}?arm=${arm}`\",\"startLine\":92,\"startColumn\":45,\"literalPrefix\":\"\",\"literalSuffix\":\"\",\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/hosts-opencode-async-verify-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(DEFAULT_PLUGIN).href\",\"startLine\":81,\"startColumn\":27,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/hosts-opencode-degraded-notice-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(plugin).href\",\"startLine\":92,\"startColumn\":29,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/hosts-opencode-entrypoint-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(path.join(helper.root, 'opencode-plugin', 'index.mjs')).href\",\"startLine\":107,\"startColumn\":27,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/hosts-opencode-event-shapes-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(PLUGIN).href\",\"startLine\":178,\"startColumn\":29,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/hosts-opencode-install-recipe-packaging.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"`${pathToFileURL(entryFile).href}?case=${Date.now()}-${Math.random()}`\",\"startLine\":63,\"startColumn\":32,\"literalPrefix\":\"\",\"literalSuffix\":\"\",\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/hosts-opencode-plugin-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(pluginFile).href\",\"startLine\":175,\"startColumn\":29,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/hosts-opencode-plugin-load-packaging.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(copiedFile).href\",\"startLine\":57,\"startColumn\":29,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/hosts-update-opencode-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(entry).href\",\"startLine\":64,\"startColumn\":30,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/lib/opencode-v2-driver.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(pluginPath).href\",\"startLine\":138,\"startColumn\":27,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/predictor-cycle-import-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(PLUGIN).href\",\"startLine\":193,\"startColumn\":32,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/predictor-opencode-observations-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(plugin).href\",\"startLine\":157,\"startColumn\":27,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"},{\"sourceFile\":\"ci/predictor-opencode-observations-behavior.test.js\",\"kind\":\"dynamic-import\",\"expression\":\"pathToFileURL(PLUGIN).href\",\"startLine\":1160,\"startColumn\":27,\"status\":\"unresolved\",\"candidatePaths\":[],\"reason\":\"unbounded-runtime-expression\"}]"
+    },
+    "callSites": {
+      "version": 1
+    },
+    "callResolutions": {
+      "version": 1
+    },
+    "callsProjectionCallerPolicy": {
+      "version": 1,
+      "policy": "scope-resolver-v1"
+    }
+  }
+}
