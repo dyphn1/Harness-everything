@@ -167,6 +167,28 @@ if (scenario === 'agy-quota-pair') {
   } else if (scenario === 'done') {
     fs.writeFileSync(process.env.DISPATCH_FIXTURE_REPORT_PATH, 'Fixture completed the packet.\\nSTATUS: DONE\\n');
     process.stdout.write('agy fixture child output\\n');
+  } else if (scenario === 'plan-done') {
+    process.stdout.write(JSON.stringify({
+      status: 'SUCCESS',
+      response: 'Fixture completed the packet.\\nSTATUS: DONE\\n',
+      usage: { input_tokens: 10, output_tokens: 2, thinking_tokens: 1, cache_read_tokens: 8, total_tokens: 12 },
+    }) + '\\n');
+  } else if (scenario === 'plan-done-plain') {
+    process.stdout.write('Fixture completed the packet.\\nSTATUS: DONE\\n');
+  } else if (scenario === 'plan-denied-empty') {
+    process.stdout.write(JSON.stringify({
+      status: 'SUCCESS',
+      response: '',
+      denied_actions: ['command'],
+      usage: { input_tokens: 10, output_tokens: 0, thinking_tokens: 0, cache_read_tokens: 0, total_tokens: 10 },
+    }) + '\\n');
+  } else if (scenario === 'plan-denied-no-status') {
+    process.stdout.write(JSON.stringify({
+      status: 'SUCCESS',
+      response: 'Could not run command.',
+      denied_actions: ['command'],
+      usage: { input_tokens: 10, output_tokens: 2, thinking_tokens: 0, cache_read_tokens: 0, total_tokens: 12 },
+    }) + '\\n');
   } else if (scenario === 'blocked') {
     fs.writeFileSync(process.env.DISPATCH_FIXTURE_REPORT_PATH, 'Fixture could not verify the packet.\\nSTATUS: BLOCKED: missing evidence\\n');
     process.stdout.write('agy fixture child output\\n');
@@ -1271,7 +1293,7 @@ try {
   check('entry usage mentions every option used by the CLI contract', () => {
     const testCase = makeCase('usage options');
     const response = jsonResponse(cli(['--help', '--json'], testCase), 0, 'HELP');
-    for (const option of ['--runner', '--model', '--card', '--worktree', '--scratch', '--report', '--effort', '--assignment', '--admission-policy', '--dry-run', '--json', '--help']) {
+    for (const option of ['--runner', '--model', '--card', '--worktree', '--scratch', '--report', '--effort', '--codex-sandbox', '--skip-git-repo-check', '--agy-mode', '--standalone', '--assignment', '--admission-policy', '--dry-run', '--json', '--help']) {
       assert.ok(response.message.includes(option), `usage is missing ${option}`);
     }
   });
@@ -2624,6 +2646,232 @@ try {
     assert.equal(dry.admission, undefined);
     const done = jsonResponse(cli([...argsFor(tc), '--json'], tc), 0, 'DONE');
     assert.equal(done.admission, undefined);
+  });
+
+  // #820: Windows unelevated codex, agy modes, and opencode --standalone.
+  check('#820 opencode --standalone appears in dry-run and both spawned argv arrays, and rejects other runners', () => {
+    const defaultCase = makeCase('820 opencode default');
+    const defaultDry = jsonResponse(cli([...argsFor(defaultCase, 'opencode'), '--dry-run', '--json'], defaultCase), 0, 'DRY_RUN_OK');
+    assert.equal(defaultDry.standalone, undefined);
+    assert.equal(defaultDry.argv.includes('--standalone'), false);
+
+    const testCase = makeCase('820 opencode standalone');
+    const args = [...argsFor(testCase, 'opencode'), '--standalone'];
+    const dryRun = jsonResponse(cli([...args, '--dry-run', '--json'], testCase), 0, 'DRY_RUN_OK');
+    assert.equal(dryRun.standalone, true);
+    assert.deepEqual(dryRun.argv.slice(0, 4), ['opencode', 'run', '--auto', '--standalone']);
+    assertNoRunner(testCase);
+    assertNoScratchOrReport(testCase);
+
+    const response = jsonResponse(cli([...args, '--json'], testCase), 0, 'DONE');
+    assert.equal(response.standalone, true);
+    const actualEvents = events(testCase);
+    assert.equal(actualEvents.length, 2);
+    for (const event of actualEvents) {
+      assert.deepEqual(event.args.slice(0, 3), ['run', '--auto', '--standalone']);
+    }
+    assert.deepEqual(dryRun.argv, ['opencode', ...actualEvents[1].args]);
+
+    for (const [label, runner, extra] of [
+      ['codex', 'codex', ['--standalone']],
+      ['agy', 'agy', ['--standalone']],
+      ['duplicate', 'opencode', ['--standalone', '--standalone']],
+    ]) {
+      const badCase = runner === 'agy' ? makeAgyCase(`820 standalone invalid ${label}`) : makeCase(`820 standalone invalid ${label}`);
+      const badArgs = runner === 'agy' ? agyArgsFor(badCase) : argsFor(badCase, runner);
+      const badRes = jsonResponse(cli([...badArgs, ...extra, '--json'], badCase), 10, 'INVALID_INPUT');
+      assert.equal(badRes.phase, 'input', label);
+      assertNoRunner(badCase);
+      assertNoScratchOrReport(badCase);
+    }
+  });
+
+  check('#820 agy --agy-mode supports auto, accept-edits (default), and plan (omits command(*))', () => {
+    const planSettings = '{"permissions":{"allow":["read_file(*)"]}}';
+    const defaultCase = makeAgyCase('820 agy default');
+    const defaultDry = jsonResponse(cli([...agyArgsFor(defaultCase), '--dry-run', '--json'], defaultCase), 0, 'DRY_RUN_OK');
+    assert.equal(defaultDry.agyMode, undefined);
+    assert.equal(defaultDry.argv[defaultDry.argv.indexOf('--mode') + 1], 'accept-edits');
+    assert.equal(defaultDry.argv[defaultDry.argv.indexOf('--settings') + 1], agySettings);
+
+    for (const { mode, expectedSettings, execution } of [
+      { mode: 'auto', expectedSettings: agySettings, execution: 'done' },
+      { mode: 'accept-edits', expectedSettings: agySettings, execution: 'done' },
+      { mode: 'plan', expectedSettings: planSettings, execution: 'plan-done' },
+    ]) {
+      const testCase = makeAgyCase(`820 agy mode ${mode}`);
+      const args = [...agyArgsFor(testCase), '--agy-mode', mode];
+      const dryRun = jsonResponse(cli([...args, '--dry-run', '--json'], testCase), 0, 'DRY_RUN_OK');
+      assert.equal(dryRun.agyMode, mode);
+      assert.equal(dryRun.argv[dryRun.argv.indexOf('--mode') + 1], mode);
+      assert.equal(dryRun.argv[dryRun.argv.indexOf('--settings') + 1], expectedSettings);
+      if (mode === 'plan') {
+        assert.equal(dryRun.argv[dryRun.argv.indexOf('--settings') + 1].includes('command(*)'), false);
+        assert.match(dryRun.argv[dryRun.argv.indexOf('-p') + 1], /return the complete report body\./);
+        assert.equal(dryRun.argv[dryRun.argv.indexOf('-p') + 1].includes('write the complete report to'), false);
+      }
+      assertNoRunner(testCase);
+      assertNoScratchOrReport(testCase);
+
+      const response = jsonResponse(cli([...args, '--json'], testCase, { execution }), 0, 'DONE');
+      assert.equal(response.agyMode, mode);
+      const actualEvents = events(testCase);
+      assert.equal(actualEvents.length, 2);
+      for (const event of actualEvents) {
+        assert.equal(event.args[event.args.indexOf('--mode') + 1], mode);
+        assert.equal(event.args[event.args.indexOf('--settings') + 1], expectedSettings);
+        if (mode === 'plan') {
+          assert.equal(event.args[event.args.indexOf('--settings') + 1].includes('command(*)'), false);
+        }
+      }
+      assert.deepEqual(dryRun.argv, ['agy', ...actualEvents[1].args]);
+      if (mode === 'plan') {
+        assert.equal(fs.readFileSync(testCase.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
+        assert.ok(response.evidence.rawOutput && fs.existsSync(response.evidence.rawOutput));
+        assert.match(fs.readFileSync(response.evidence.reportWriterLog, 'utf8'), /Wrote /);
+        assert.deepEqual(response.usage, { totalTokens: 12 });
+      }
+    }
+
+    const plainPlanCase = makeAgyCase('820 agy plan plain stdout');
+    const plainPlanRes = jsonResponse(cli([...agyArgsFor(plainPlanCase), '--agy-mode', 'plan', '--json'], plainPlanCase, { execution: 'plan-done-plain' }), 0, 'DONE');
+    assert.equal(plainPlanRes.agyMode, 'plan');
+    assert.equal(fs.readFileSync(plainPlanCase.report, 'utf8'), 'Fixture completed the packet.\nSTATUS: DONE\n');
+    assert.ok(plainPlanRes.evidence.rawOutput && fs.existsSync(plainPlanRes.evidence.rawOutput));
+
+    const deniedEmptyCase = makeAgyCase('820 agy plan denied empty');
+    const deniedEmptyRes = jsonResponse(cli([...agyArgsFor(deniedEmptyCase), '--agy-mode', 'plan', '--json'], deniedEmptyCase, { execution: 'plan-denied-empty' }), 16, 'REPORT_INVALID');
+    assert.equal(deniedEmptyRes.phase, 'report');
+    assert.match(deniedEmptyRes.message, /empty response/);
+    assert.match(deniedEmptyRes.message, /denied_actions:\s*command/);
+    assert.equal(fs.existsSync(deniedEmptyCase.report), false);
+
+    const deniedNoStatusCase = makeAgyCase('820 agy plan denied no status');
+    const deniedNoStatusRes = jsonResponse(cli([...agyArgsFor(deniedNoStatusCase), '--agy-mode', 'plan', '--json'], deniedNoStatusCase, { execution: 'plan-denied-no-status' }), 16, 'REPORT_INVALID');
+    assert.equal(deniedNoStatusRes.phase, 'report');
+    assert.match(deniedNoStatusRes.message, /no valid report/);
+    assert.match(deniedNoStatusRes.message, /denied_actions:\s*command/);
+    assert.equal(fs.existsSync(deniedNoStatusCase.report), false);
+
+    for (const [label, runner, extra] of [
+      ['invalid mode', 'agy', ['--agy-mode', 'yolo']],
+      ['prototype key', 'agy', ['--agy-mode', 'toString']],
+      ['missing value', 'agy', ['--agy-mode']],
+      ['duplicate mode', 'agy', ['--agy-mode', 'plan', '--agy-mode', 'auto']],
+      ['codex runner', 'codex', ['--agy-mode', 'plan']],
+      ['opencode runner', 'opencode', ['--agy-mode', 'plan']],
+    ]) {
+      const badCase = runner === 'agy' ? makeAgyCase(`820 agy invalid ${label}`) : makeCase(`820 agy invalid ${label}`);
+      const badArgs = runner === 'agy' ? agyArgsFor(badCase) : argsFor(badCase, runner);
+      const badRes = jsonResponse(cli([...badArgs, ...extra, '--json'], badCase), 10, 'INVALID_INPUT');
+      assert.equal(badRes.phase, 'input', label);
+      assertNoRunner(badCase);
+      assertNoScratchOrReport(badCase);
+    }
+  });
+
+  check('#820 codex --codex-sandbox and --skip-git-repo-check keep -s workspace-write as default', () => {
+    const defaultCase = makeCase('820 codex default');
+    const defaultDry = jsonResponse(cli([...argsFor(defaultCase), '--dry-run', '--json'], defaultCase), 0, 'DRY_RUN_OK');
+    assert.equal(defaultDry.codexSandbox, undefined);
+    assert.equal(defaultDry.skipGitRepoCheck, undefined);
+    assert.equal(Object.hasOwn(defaultDry, 'sandboxPolicy'), false);
+    assert.equal(Object.hasOwn(defaultDry, 'sandboxed'), false);
+    assert.equal(defaultDry.message.includes('sandboxPolicy'), false);
+    assert.equal(defaultDry.argv[defaultDry.argv.indexOf('-s') + 1], 'workspace-write');
+    assert.equal(defaultDry.argv.some(arg => arg.includes('windows.sandbox=')), false);
+    assert.equal(defaultDry.argv.includes('--skip-git-repo-check'), false);
+
+    for (const { mode, expectSandbox, skipGit } of [
+      { mode: 'workspace-write', expectSandbox: 'workspace-write', skipGit: false },
+      { mode: 'read-only', expectSandbox: 'read-only', skipGit: false },
+      { mode: 'host-unelevated', expectSandbox: null, skipGit: true },
+    ]) {
+      const testCase = makeCase(`820 codex ${mode}`);
+      const args = [...argsFor(testCase), '--codex-sandbox', mode, ...(skipGit ? ['--skip-git-repo-check'] : [])];
+      const dryRun = jsonResponse(cli([...args, '--dry-run', '--json'], testCase), 0, 'DRY_RUN_OK');
+      assert.equal(dryRun.codexSandbox, mode);
+      assert.equal(dryRun.skipGitRepoCheck, skipGit ? true : undefined);
+      if (mode === 'host-unelevated') {
+        assert.equal(dryRun.sandboxPolicy, 'host-configured');
+        assert.equal(dryRun.sandboxed, false);
+        assert.match(dryRun.message, /sandboxPolicy host-configured/);
+        assert.match(dryRun.message, /not guaranteed sandboxed/i);
+      } else {
+        assert.equal(Object.hasOwn(dryRun, 'sandboxPolicy'), false);
+        assert.equal(Object.hasOwn(dryRun, 'sandboxed'), false);
+      }
+      if (expectSandbox === null) {
+        assert.equal(dryRun.argv.includes('-s'), false);
+        assert.equal(dryRun.argv.includes('workspace-write'), false);
+      } else {
+        assert.equal(dryRun.argv[dryRun.argv.indexOf('-s') + 1], expectSandbox);
+      }
+      assert.equal(dryRun.argv.some(arg => arg.includes('windows.sandbox=')), false);
+      assert.equal(dryRun.argv.includes('--skip-git-repo-check'), skipGit);
+      assertNoRunner(testCase);
+      assertNoScratchOrReport(testCase);
+
+      const response = jsonResponse(cli([...args, '--json'], testCase), 0, 'DONE');
+      assert.equal(response.codexSandbox, mode);
+      assert.equal(response.skipGitRepoCheck, skipGit ? true : undefined);
+      if (mode === 'host-unelevated') {
+        assert.equal(response.sandboxPolicy, 'host-configured');
+        assert.equal(response.sandboxed, false);
+      } else {
+        assert.equal(Object.hasOwn(response, 'sandboxPolicy'), false);
+        assert.equal(Object.hasOwn(response, 'sandboxed'), false);
+      }
+      const actualEvents = events(testCase);
+      assert.equal(actualEvents.length, 2);
+      for (const event of actualEvents) {
+        if (expectSandbox === null) {
+          assert.equal(event.args.includes('-s'), false);
+          assert.equal(event.args.includes('workspace-write'), false);
+        } else {
+          assert.equal(event.args[event.args.indexOf('-s') + 1], expectSandbox);
+        }
+        assert.equal(event.args.some(arg => arg.includes('windows.sandbox=')), false);
+        assert.equal(event.args.includes('--skip-git-repo-check'), skipGit);
+      }
+      const executionArgv = [actualEvents[1].runner, ...actualEvents[1].args];
+      const outputIndex = executionArgv.indexOf('-o') + 1;
+      executionArgv[outputIndex] = dryRun.argv[outputIndex];
+      assert.deepEqual(dryRun.argv, executionArgv);
+    }
+
+    const explainHuman = spawnSync(process.execPath, [entry, 'explain', 'codex'], { cwd: root, encoding: 'utf8' });
+    assert.equal(explainHuman.status, 0, explainHuman.stderr || explainHuman.stdout);
+    assert.match(explainHuman.stdout, /host-unelevated/);
+    assert.match(explainHuman.stdout, /not guaranteed sandboxed/i);
+
+    const skipOnlyCase = makeCase('820 codex skip git only');
+    const skipOnlyDry = jsonResponse(cli([...argsFor(skipOnlyCase), '--skip-git-repo-check', '--dry-run', '--json'], skipOnlyCase), 0, 'DRY_RUN_OK');
+    assert.equal(skipOnlyDry.codexSandbox, undefined);
+    assert.equal(skipOnlyDry.skipGitRepoCheck, true);
+    assert.equal(Object.hasOwn(skipOnlyDry, 'sandboxPolicy'), false);
+    assert.equal(Object.hasOwn(skipOnlyDry, 'sandboxed'), false);
+    assert.equal(skipOnlyDry.argv[skipOnlyDry.argv.indexOf('-s') + 1], 'workspace-write');
+    assert.equal(skipOnlyDry.argv.includes('--skip-git-repo-check'), true);
+
+    for (const [label, runner, extra] of [
+      ['invalid sandbox', 'codex', ['--codex-sandbox', 'danger-full-access']],
+      ['prototype key', 'codex', ['--codex-sandbox', 'toString']],
+      ['missing value', 'codex', ['--codex-sandbox']],
+      ['duplicate sandbox', 'codex', ['--codex-sandbox', 'read-only', '--codex-sandbox', 'workspace-write']],
+      ['duplicate skip flag', 'codex', ['--skip-git-repo-check', '--skip-git-repo-check']],
+      ['opencode sandbox', 'opencode', ['--codex-sandbox', 'read-only']],
+      ['agy sandbox', 'agy', ['--codex-sandbox', 'read-only']],
+      ['opencode skip git', 'opencode', ['--skip-git-repo-check']],
+      ['agy skip git', 'agy', ['--skip-git-repo-check']],
+    ]) {
+      const badCase = runner === 'agy' ? makeAgyCase(`820 codex invalid ${label}`) : makeCase(`820 codex invalid ${label}`);
+      const badArgs = runner === 'agy' ? agyArgsFor(badCase) : argsFor(badCase, runner);
+      const badRes = jsonResponse(cli([...badArgs, ...extra, '--json'], badCase), 10, 'INVALID_INPUT');
+      assert.equal(badRes.phase, 'input', label);
+      assertNoRunner(badCase);
+      assertNoScratchOrReport(badCase);
+    }
   });
 } finally {
   try { run('git', ['-C', worktree, 'worktree', 'remove', '--force', linkedWorktree]); } catch {}
