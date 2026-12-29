@@ -10,7 +10,7 @@
       "name": "harness-everything",
       "source": "./",
       "description": "Harness OS: an orchestrated agent operating system — tier routing, an action gate, verification reminders, WAL session memory, and self-evolving workspace rules.",
-      "version": "1.35.0",
+      "version": "1.36.0",
       "author": {
         "name": "Miya Daniel"
       },

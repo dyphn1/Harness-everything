@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.36.0](https://github.com/dyphn1/Harness-everything/compare/v1.35.0...v1.36.0) (2026-12-29)
+
+### Features
+
+* **opencode:** record the workflow plan through a tool of the plugin ([c4b0d82](https://github.com/dyphn1/Harness-everything/commit/c4b0d829333f3d97f1b977f2b55ae3555551c841)), closes [#827](https://github.com/dyphn1/Harness-everything/issues/827)
+
+### Bug Fixes
+
+* **board:** print commands of the same installation, and judge lessons by their own command ([82750cc](https://github.com/dyphn1/Harness-everything/commit/82750cc97903eb4876056d5faadf12c355777254)), closes [#826](https://github.com/dyphn1/Harness-everything/issues/826) [#754](https://github.com/dyphn1/Harness-everything/issues/754)
+* **cli:** verify plugin installations, say what is missing, and finish a stopped opencode install ([53d73f5](https://github.com/dyphn1/Harness-everything/commit/53d73f5892b45bf92adeef0702efd02a94c7d83d)), closes [#824](https://github.com/dyphn1/Harness-everything/issues/824) [#825](https://github.com/dyphn1/Harness-everything/issues/825) [#829](https://github.com/dyphn1/Harness-everything/issues/829)
+* close the findings of two reviews of the common branch ([bf2379c](https://github.com/dyphn1/Harness-everything/commit/bf2379c0d83099d7ec70a9acbaaba1bd9f6f35dc)), closes [#751](https://github.com/dyphn1/Harness-everything/issues/751) [#754](https://github.com/dyphn1/Harness-everything/issues/754) [#824](https://github.com/dyphn1/Harness-everything/issues/824) [#827](https://github.com/dyphn1/Harness-everything/issues/827) [#829](https://github.com/dyphn1/Harness-everything/issues/829) [#833](https://github.com/dyphn1/Harness-everything/issues/833)
+* **docs:** hash blobs in the same process ([526bde2](https://github.com/dyphn1/Harness-everything/commit/526bde291b2e1c82737426051a84f09d920149bb)), closes [#392](https://github.com/dyphn1/Harness-everything/issues/392)
+* **hooks:** do not repeat the environment header without a real move ([1189da4](https://github.com/dyphn1/Harness-everything/commit/1189da4833e34aff74a45120d4ac39a7126fbbb8))
+* **hooks:** keep the place of every agent apart, and let no late call undo a move ([94fd5c7](https://github.com/dyphn1/Harness-everything/commit/94fd5c78055ad4d002abdf559be8753bbb796918)), closes [#832](https://github.com/dyphn1/Harness-everything/issues/832)
+* let the controller judge the stages, and read every single command as one ([54c08bc](https://github.com/dyphn1/Harness-everything/commit/54c08bc04dfc7a7317a2659f866d0e1b61ba0f03)), closes [#754](https://github.com/dyphn1/Harness-everything/issues/754) [#827](https://github.com/dyphn1/Harness-everything/issues/827)
+* **opencode:** run the workflow commands of a session in turn, and store stages by rename ([98a1abd](https://github.com/dyphn1/Harness-everything/commit/98a1abd00a79950d2cbee186f9b56f86c10a184f)), closes [#827](https://github.com/dyphn1/Harness-everything/issues/827)
+* **predictor:** keep the hook pipes out of the server on windows ([9dec71a](https://github.com/dyphn1/Harness-everything/commit/9dec71a81d872e7679762c7a0a7f5ab75ca988a9))
+* **telemetry:** name the host that runs the hook, not the one that started it ([d23ed28](https://github.com/dyphn1/Harness-everything/commit/d23ed280e6d07d4d0d3773b400e1beb48e6b726b)), closes [#751](https://github.com/dyphn1/Harness-everything/issues/751) [#828](https://github.com/dyphn1/Harness-everything/issues/828)
+* **update:** only broken hooks among the doctor findings fail an update ([3d9453b](https://github.com/dyphn1/Harness-everything/commit/3d9453bfde7ca52e5ce0e852926bd7e96c00d394)), closes [#833](https://github.com/dyphn1/Harness-everything/issues/833) [#835](https://github.com/dyphn1/Harness-everything/issues/835)
+
 ## [1.35.0](https://github.com/dyphn1/Harness-everything/compare/v1.34.0...v1.35.0) (2026-12-29)
 
 ### Features
