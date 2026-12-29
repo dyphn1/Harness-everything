@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { isDeepStrictEqual } = require('node:util');
 const { randomUUID } = require('node:crypto');
-const { createContext, queryClaudePlugin, queryCodexPlugin, sync } = require('./plugin-sync');
+const { createContext, listAgyBackups, queryClaudePlugin, queryCodexPlugin, removeAgyBackups, sync } = require('./plugin-sync');
 const { assertCompleteHostPackage, referencedScripts } = require('./lib/host-package');
 const { settingsText, migrateHarnessHooks, isNpxCachePath } = require('./lib/claude-hooks');
 const { semverLess } = require('../v2/lib/probes');
@@ -178,21 +178,6 @@ function restoreAgyBackup(target, backup) {
   }
 }
 
-function removeAgyBackups(target) {
-  const parent = path.dirname(target);
-  const prefix = path.basename(target) + '.';
-  for (const name of fs.readdirSync(parent)) {
-    const stamp = name.startsWith(prefix) && name.endsWith('.bak') ? name.slice(prefix.length, -4).split('.') : [];
-    if (stamp.length !== 2 || !stamp.every(part => /^\d+$/.test(part))) continue;
-    const backup = path.join(parent, name);
-    try {
-      if (fs.lstatSync(backup).isDirectory()) fs.rmSync(backup, { recursive: true, force: true });
-    } catch (error) {
-      if (error.code !== 'ENOENT') console.warn(`[warning] AGY update verified, but backup cleanup failed at ${backup}: ${error.code || error.message}`);
-    }
-  }
-}
-
 function planPlugin(host, args, result, discover) {
   const json = args.includes('--json');
   const agyTarget = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'harness-everything');
@@ -212,12 +197,17 @@ function planPlugin(host, args, result, discover) {
     console.log(host + ' user plugin: ' + result.action + ' (' + (result.version || 'absent') + ')');
     for (const { file, commands } of result.changes) console.log(file + ' — remove ' + commands.length + ' hook(s)\n' + commands.join('\n'));
   }
+  let hasAgyBackups = false;
   if (host === 'agy') {
     result.target = agyTarget;
     if (!current) result.changes.push(agyTarget);
+    const backups = listAgyBackups(agyTarget);
+    hasAgyBackups = backups.length > 0;
+    result.changes.push(...backups);
+    if (!json) for (const backup of backups) console.log('AGY stale backup cleanup: ' + backup);
   }
   if (host === 'codex' && !current) result.next = 'Open /hooks in Codex and trust one set of hooks.';
-  result.requiresConsent = changes.length > 0 || (host === 'agy' && Boolean(plugin) && !current);
+  result.requiresConsent = changes.length > 0 || (host === 'agy' && ((Boolean(plugin) && !current) || hasAgyBackups));
   return () => {
     if (!current) {
       const [outcome] = sync({ host, json, agyTarget, preserveBackup: host === 'agy' }).results;
@@ -234,8 +224,10 @@ function planPlugin(host, args, result, discover) {
         throw error;
       }
       result.version = updated.plugin.version;
-      if (host === 'agy') removeAgyBackups(agyTarget);
+    } else if (host === 'agy' && !pluginPlan(host, context).current) {
+      throw new Error('Check the user plugin and hook files with harness update --host agy --dry-run.');
     }
+    if (host === 'agy') removeAgyBackups(agyTarget);
     for (const item of changes) checkUnchanged(item);
     for (const item of changes) replaceSettings(item);
   };
@@ -273,7 +265,7 @@ async function main(args) {
       } else if (name === 'opencode') {
         if (!host && !opencode.installed()) continue;
         opencode.update([...args, '--dry-run'], item);
-        item.requiresConsent = item.action === 'update';
+        item.requiresConsent = item.action === 'update' || Boolean(item.recovery);
         action = () => opencode.update(args, item);
       } else {
         action = planPlugin(name, args, item, !host);

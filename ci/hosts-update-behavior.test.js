@@ -242,23 +242,114 @@ test('Antigravity installs a user copy and skips a healthy second run', t => {
   assert.equal(fs.statSync(target).mtimeMs, before);
 });
 
-test('Antigravity update removes its backup after verified sync', t => {
+test('Antigravity update removes versioned backups and retries cleanup when already current', t => {
   const { run, home, file } = fixture(t);
   fs.unlinkSync(file);
   const target = path.join(home, '.gemini', 'config', 'plugins', 'harness-everything');
   assert.equal(run(['--agy', '--yes'], {}, undefined, ['install']).status, 0);
-  const manifest = path.join(target, '.antigravity-plugin', 'plugin.json');
-  const installed = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-  installed.version = '0.0.0';
-  fs.writeFileSync(manifest, JSON.stringify(installed));
-  const staleBackup = `${target}.123.456.bak`;
-  fs.mkdirSync(staleBackup);
-  fs.writeFileSync(path.join(staleBackup, 'old'), 'stale backup');
+  for (const manifest of ['plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json']) {
+    const file = path.join(target, manifest);
+    const installed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    installed.version = '1.33.0';
+    fs.writeFileSync(file, JSON.stringify(installed));
+  }
+  const staleBackup = `${target}.1.33.0.20261229094810.bak`;
+  fs.cpSync(target, staleBackup, { recursive: true });
+  const unrelated = `${target}.1.33.0.20261229094811.bak`;
+  fs.mkdirSync(unrelated);
+  fs.writeFileSync(path.join(unrelated, 'user-data'), 'keep');
+
+  const preview = run(['--host', 'agy', '--dry-run']);
+  assert.equal(preview.status, 0, preview.stdout + preview.stderr);
+  assert.ok(JSON.parse(preview.stdout).changes.includes(staleBackup));
+  assert.ok(!JSON.parse(preview.stdout).changes.includes(unrelated));
 
   const updated = run(['--host', 'agy', '--yes']);
   assert.equal(updated.status, 0, updated.stdout + updated.stderr);
   assert.equal(JSON.parse(updated.stdout).status, 'current');
-  assert.deepEqual(fs.readdirSync(path.dirname(target)).filter(name => name.endsWith('.bak')), []);
+  assert.equal(fs.existsSync(staleBackup), false);
+  assert.equal(fs.readFileSync(path.join(unrelated, 'user-data'), 'utf8'), 'keep');
+
+  fs.cpSync(target, staleBackup, { recursive: true });
+  const retryPreview = run(['--host', 'agy', '--dry-run']);
+  assert.equal(retryPreview.status, 0, retryPreview.stdout + retryPreview.stderr);
+  assert.equal(JSON.parse(retryPreview.stdout).action, 'keep');
+  assert.ok(JSON.parse(retryPreview.stdout).changes.includes(staleBackup));
+  const declinedRetry = run(['--host', 'agy']);
+  assert.notEqual(declinedRetry.status, 0);
+  assert.equal(fs.existsSync(staleBackup), true);
+  const retry = run(['--host', 'agy', '--yes']);
+  assert.equal(retry.status, 0, retry.stdout + retry.stderr);
+  assert.equal(JSON.parse(retry.stdout).status, 'current');
+  assert.equal(fs.existsSync(staleBackup), false);
+  assert.equal(fs.readFileSync(path.join(unrelated, 'user-data'), 'utf8'), 'keep');
+});
+
+test('Antigravity retries partial backup deletion recorded in pending ledger and requires --yes', t => {
+  const { run, home, file } = fixture(t);
+  fs.unlinkSync(file);
+  const target = path.join(home, '.gemini', 'config', 'plugins', 'harness-everything');
+  const ledger = path.join(home, '.gemini', 'config', '.harness-agy-cleanup-pending.json');
+  assert.equal(run(['--agy', '--yes'], {}, undefined, ['install']).status, 0);
+
+  const partialBackup = `${target}.1.33.0.20261229094820.bak`;
+  fs.cpSync(target, partialBackup, { recursive: true });
+  const unrelated = `${target}.1.33.0.20261229094821.bak`;
+  fs.mkdirSync(unrelated);
+  fs.writeFileSync(path.join(unrelated, 'user-data'), 'keep');
+
+  const preload = path.join(home, 'partial-lock.js');
+  fs.writeFileSync(preload, [
+    "const fs = require('node:fs');",
+    "const path = require('node:path');",
+    `const target = ${JSON.stringify(partialBackup)};`,
+    'const originalRmSync = fs.rmSync;',
+    'fs.rmSync = (file, options) => {',
+    '  if (file === target) {',
+    "    for (const rel of ['plugin.json', '.antigravity-plugin', '.codex-plugin']) {",
+    '      originalRmSync(path.join(file, rel), { recursive: true, force: true });',
+    '    }',
+    "    const error = new Error('Simulated Windows file lock on v2/lib/probes.js');",
+    "    error.code = 'EPERM';",
+    '    throw error;',
+    '  }',
+    '  return originalRmSync(file, options);',
+    '};'
+  ].join('\n'));
+  const env = {
+    HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, CODEX_HOME: path.join(home, '.codex'),
+    PATH: path.join(home, 'bin'), SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec
+  };
+  const first = spawnSync(process.execPath,
+    ['--require', preload, path.join(root, 'scripts', 'update.js'), '--json', '--host', 'agy', '--yes'],
+    { cwd: home, env, encoding: 'utf8' });
+  assert.equal(first.status, 0, first.stdout + first.stderr);
+  assert.match(first.stderr, /EPERM/);
+  assert.equal(fs.existsSync(partialBackup), true);
+  assert.equal(fs.existsSync(path.join(partialBackup, 'plugin.json')), false);
+  assert.equal(fs.existsSync(path.join(partialBackup, 'v2', 'lib', 'probes.js')), true);
+  const partialStat = fs.statSync(partialBackup, { bigint: true });
+  assert.deepEqual(JSON.parse(fs.readFileSync(ledger, 'utf8')), [
+    { path: path.resolve(partialBackup), dev: partialStat.dev.toString(), ino: partialStat.ino.toString() }
+  ]);
+
+  const preview = run(['--host', 'agy', '--dry-run']);
+  assert.equal(preview.status, 0, preview.stdout + preview.stderr);
+  assert.equal(JSON.parse(preview.stdout).action, 'keep');
+  assert.ok(JSON.parse(preview.stdout).changes.includes(partialBackup));
+  assert.ok(!JSON.parse(preview.stdout).changes.includes(unrelated));
+
+  const declined = run(['--host', 'agy']);
+  assert.notEqual(declined.status, 0);
+  assert.equal(fs.existsSync(partialBackup), true);
+  assert.equal(fs.readFileSync(path.join(unrelated, 'user-data'), 'utf8'), 'keep');
+
+  const retried = run(['--host', 'agy', '--yes']);
+  assert.equal(retried.status, 0, retried.stdout + retried.stderr);
+  assert.equal(JSON.parse(retried.stdout).status, 'current');
+  assert.equal(fs.existsSync(partialBackup), false);
+  assert.equal(fs.existsSync(ledger), false);
+  assert.equal(fs.readFileSync(path.join(unrelated, 'user-data'), 'utf8'), 'keep');
 });
 
 test('automatic update discovers only installed hosts and previews all before any writes', t => {

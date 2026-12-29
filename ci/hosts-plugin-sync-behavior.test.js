@@ -9,7 +9,9 @@ const {
   createContext,
   findMarketplace,
   findPlugin,
+  listAgyBackups,
   parseJsonOutput,
+  removeAgyBackups,
   resolveOnPath,
   sync
 } = require('../scripts/plugin-sync');
@@ -443,6 +445,74 @@ for (const sourceType of ['git', 'npm', 'remote', 'unknown']) {
   });
   assert.strictEqual(updateResult.failed, 0);
   assert.strictEqual(updateResult.results[0].action, 'update');
+
+  const versionedBackup = `${target}.1.33.0.20261229094810.bak`;
+  fs.cpSync(target, versionedBackup, { recursive: true });
+  const unrelated = `${target}.1.33.0.20261229094811.bak`;
+  fs.mkdirSync(unrelated);
+  fs.writeFileSync(path.join(unrelated, 'user-data'), 'keep');
+  assert.deepStrictEqual(listAgyBackups(target), [versionedBackup]);
+  removeAgyBackups(target, () => {});
+  assert.strictEqual(fs.existsSync(versionedBackup), false);
+  assert.strictEqual(fs.readFileSync(path.join(unrelated, 'user-data'), 'utf8'), 'keep');
+
+  // Partial deletion after EPERM is tracked in the pending ledger outside plugins/ and retried even without manifests
+  const partialBackup = `${target}.1.33.0.20261229094812.bak`;
+  const ledger = path.join(agyTemp, '.harness-agy-cleanup-pending.json');
+  fs.cpSync(target, partialBackup, { recursive: true });
+  const originalRmSync = fs.rmSync;
+  const warnings = [];
+  fs.rmSync = (file, options) => {
+    if (file === partialBackup) {
+      for (const rel of ['plugin.json', '.antigravity-plugin', '.codex-plugin']) {
+        originalRmSync(path.join(file, rel), { recursive: true, force: true });
+      }
+      const error = new Error('Simulated Windows file lock');
+      error.code = 'EPERM';
+      throw error;
+    }
+    return originalRmSync(file, options);
+  };
+  try {
+    removeAgyBackups(target, msg => warnings.push(msg));
+  } finally {
+    fs.rmSync = originalRmSync;
+  }
+  assert.ok(warnings.some(msg => /EPERM/.test(msg)));
+  assert.strictEqual(fs.existsSync(path.join(partialBackup, 'plugin.json')), false);
+  const partialStat = fs.statSync(partialBackup, { bigint: true });
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(ledger, 'utf8')), [
+    { path: path.resolve(partialBackup), dev: partialStat.dev.toString(), ino: partialStat.ino.toString() }
+  ]);
+  assert.deepStrictEqual(listAgyBackups(target), [partialBackup]);
+
+  // Replacing a tracked partial backup path with a different directory must preserve the new directory
+  const replacedBackup = `${target}.1.33.0.20261229094812.moved`;
+  fs.renameSync(partialBackup, replacedBackup);
+  try {
+    fs.mkdirSync(partialBackup);
+    fs.writeFileSync(path.join(partialBackup, 'user.txt'), 'preserve me', 'utf8');
+    const identityWarnings = [];
+    assert.deepStrictEqual(listAgyBackups(target), []);
+    removeAgyBackups(target, msg => identityWarnings.push(msg));
+    assert.strictEqual(fs.readFileSync(path.join(partialBackup, 'user.txt'), 'utf8'), 'preserve me');
+    assert.ok(identityWarnings.some(msg => /identity changed/i.test(msg)));
+    assert.strictEqual(fs.existsSync(ledger), false);
+  } finally {
+    fs.rmSync(partialBackup, { recursive: true, force: true });
+  }
+  fs.renameSync(replacedBackup, partialBackup);
+
+  // Re-record the moved-back original partial backup and verify normal retry cleanup succeeds
+  const originalStat = fs.statSync(partialBackup, { bigint: true });
+  fs.writeFileSync(ledger, JSON.stringify([
+    { path: path.resolve(partialBackup), dev: originalStat.dev.toString(), ino: originalStat.ino.toString() }
+  ], null, 2) + '\n');
+  assert.deepStrictEqual(listAgyBackups(target), [partialBackup]);
+  removeAgyBackups(target, () => {});
+  assert.strictEqual(fs.existsSync(partialBackup), false);
+  assert.strictEqual(fs.existsSync(ledger), false);
+  assert.strictEqual(fs.readFileSync(path.join(unrelated, 'user-data'), 'utf8'), 'keep');
 
   // Test dry-run on absent target: reports dry-run (not synchronized) and writes nothing
   const absentTarget = path.join(agyTemp, 'plugins', 'absent-dry-run');
