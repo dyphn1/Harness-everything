@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { sense, summary } = require('../lib/sense');
 const { load, validate, match, render } = require('../lib/experience');
 const experience = require('../lib/experience');
-const { harnessHome, repoRoot, cliCommand } = require('../lib/paths');
+const { harnessHome, repoRoot, cliCommand, packageCommand } = require('../lib/paths');
 const { record, observe, isTestCommand, recordItemAccept, treeHash } = require('../lib/witness');
 const board = require('../lib/board');
 const failure = require('../lib/failure');
@@ -322,6 +322,7 @@ function cmdBoard() {
       process.stdout.write(`added ${id}
 Work on it here: ${cliCommand(['board', 'view', id])}   (an agent that starts with HARNESS_ITEM=${id} gets it at once)
 Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispatch --help\n`);
+      if (card.accept && !board.runnable(card.accept, cwd)) process.stderr.write(`Harness: "${card.accept.trim().split(/\s+/)[0]}" in accept is no command here, and then the card never closes. For something that a person confirms, use check instead of accept.\n`);
       for (const { id: other, paths } of board.overlaps(boardDir, card)) process.stderr.write(`Harness: ${id} and ${other} may change the same files (${paths.join(', ')}). Split the paths, or let one wait for the other with depends_on.\n`);
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);
@@ -502,7 +503,7 @@ function cmdDoctor() {
   for (const [id, state] of switchedOff) process.stdout.write(`off  experience ${id}: ${state.reason}${state.evidence ? ` (${state.evidence})` : ''}\n`);
   const warnings = results.filter(r => !r.ok).length;
   // Each check looks for one known problem, so a machine without Harness passes them all.
-  process.stdout.write(`\n${warnings ? `${warnings} of ${results.length} checks found a problem.` : `None of the ${results.length} known problems found.`} This does not show whether Harness is installed: run \`harness verify-install\` in the project, or with --global.\n`);
+  process.stdout.write(`\n${warnings ? `${warnings} of ${results.length} checks found a problem.` : `None of the ${results.length} known problems found.`} This does not show whether Harness is installed: run \`${packageCommand('verify-install')}\` in the project, or with --global.\n`);
   process.exit(results.every(r => r.ok) ? 0 : 1);
 }
 

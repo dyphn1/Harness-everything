@@ -1109,6 +1109,11 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **hints:** `verify-install`, `doctor` and `update` print commands that work without `harness` on the PATH
+* **update:** `--dry-run` says that nothing was changed, and why a host of the same version is updated
+* **dispatch:** `lint` names the files or the check that a card leaves out
+* **board:** `add` says when `accept` is a sentence and not a command
+
 * **windows:** hooks, and the predictor server from the environment that Harness installs, start without a console window; a server that cannot be started is reported at once
 * **hooks:** calls at the same time no longer show the environment header twice
 

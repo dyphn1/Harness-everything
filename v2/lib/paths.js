@@ -51,4 +51,14 @@ function cliCommand(args = []) {
   return `node "${cli}"${args.length ? ` ${args.join(' ')}` : ''}`;
 }
 
-module.exports = { harnessHome, repoRoot, stateDir, submodulePaths, superproject, cliCommand };
+// A command of the installed package, as the user can type it here. npx and npm run put node_modules/.bin on the
+// PATH of their own children only, so a harness found there is not one that the user has.
+function packageCommand(args, env = process.env) {
+  const windows = process.platform === 'win32';
+  const known = (env.PATH || env.Path || '').split(path.delimiter)
+    .some(dir => dir && !/[\\/]node_modules[\\/]\.bin[\\/]?$/.test(dir) && fs.existsSync(path.join(dir, windows ? 'harness.cmd' : 'harness')));
+  return `${known ? (windows ? 'harness.cmd' : 'harness') : // PowerShell can refuse harness.ps1
+     `npx${windows ? '.cmd' : ''} -y harness-everything@latest`} ${args}`;
+}
+
+module.exports = { packageCommand, harnessHome, repoRoot, stateDir, submodulePaths, superproject, cliCommand };
