@@ -17,8 +17,10 @@ function isHarnessHook(group) {
 
 // What stays of a group when ours goes: the hooks that the user added to it.
 function withoutOurs(group) {
-  if (!isHarnessHook(group)) return [group];
-  const hooks = ownHooks(group);
+  return isHarnessHook(group) ? keepUserHooks(group, ownHooks(group)) : [group];
+}
+
+function keepUserHooks(group, hooks) {
   if (!hooks.length) return [];
   const { id, harness, description, ...rest } = group;
   return [hasOurId(group) ? { ...rest, hooks } : { ...group, hooks }];
@@ -38,6 +40,7 @@ function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMa
   for (const [hookType, hookList] of Object.entries(claudeConfig.hooks)) {
     if (!Array.isArray(hookList)) continue;
     const retired = hook => {
+      if (hook?.id == null) return isHarnessHook(hook);
       if (!hasOurId(hook) || shipped.has(hook.id)) return false;
       const next = renamedHookId(hook.id, renameMap);
       // A renamed hook stays while this package has no successor for it; one without a successor goes.
@@ -63,6 +66,27 @@ function mergeHarnessHooks(claudeConfig, resolvedHooks, renameMap = loadRenameMa
     claudeConfig.hooks[hookType] = mergedList;
   }
   return claudeConfig;
+}
+
+// Migration is stricter than uninstall: retain foreign groups and non-command hooks.
+function migrateHarnessHooks(config, file) {
+  const commands = [];
+  for (const [event, groups] of Object.entries(config.hooks || {})) {
+    if (!Array.isArray(groups)) throw new Error('Invalid hook groups in ' + file);
+    config.hooks[event] = groups.flatMap(group => {
+      if (!Array.isArray(group?.hooks)) throw new Error('Invalid hook group in ' + file);
+      if (group.id != null && !hasOurId(group)) return [group];
+      const kept = group.hooks.filter(hook => {
+        if (hook?.type !== 'command' || !isShippedCommand(hook, group)) return true;
+        commands.push(hook.command);
+        return false;
+      });
+      return kept.length === group.hooks.length ? [group] : keepUserHooks(group, kept);
+    });
+    if (groups.length && !config.hooks[event].length) delete config.hooks[event];
+  }
+  if (config.hooks && !Object.keys(config.hooks).length) delete config.hooks;
+  return commands;
 }
 
 function removeHarnessHooks(claudeSettingsFile) {
@@ -106,4 +130,4 @@ function isNpxCachePath(filePath) {
   return /(?:^|[\\/])_npx(?:[\\/]|$)/.test(String(filePath || ''));
 }
 
-module.exports = { isHarnessHook, isNpxCachePath, settingsText, mergeHarnessHooks, removeHarnessHooks };
+module.exports = { migrateHarnessHooks, isHarnessHook, isNpxCachePath, settingsText, mergeHarnessHooks, removeHarnessHooks };

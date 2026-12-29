@@ -161,10 +161,10 @@ function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.en
   return [
     probe('old-variable-names', found.variables, 'Update Harness on every host first, because an older version reads only the old names. Then rename them where they are set.'),
     probe('old-skill-names', found.skills, 'Rename them in that file; a host does not apply a rule written for the old name.'),
-    probe('old-hook-ids', found.hooks, 'Run harness install --claude again (add -g for the home folder) to replace them.'),
-    probe('missing-hook-files', found.missing, 'Run harness plugin-sync, or harness install for hooks the installer wrote.'),
-    probe('npx-cache-hooks', found.npx, 'Run harness plugin-sync --host claude, then remove these hook entries from that file.'),
-    probe('old-agent-files', found.agents, 'Run harness install --claude again (add -g for the home folder) to replace them.'),
+    probe('old-hook-ids', found.hooks, 'Run harness update to migrate the hooks.'),
+    probe('missing-hook-files', found.missing, 'Run harness update for Claude Code or harness update --host codex for Codex.'),
+    probe('npx-cache-hooks', found.npx, 'Run harness update to remove the old hooks after verifying the plugin.'),
+    probe('old-agent-files', found.agents, 'Run harness install --claude --local again (use --global for the home folder) to replace them.'),
   ];
 }
 
@@ -177,7 +177,7 @@ function codexRuntimeProbe({ home = os.homedir(), env = process.env, packageVers
   return {
     id: 'codex-hook-runtime',
     ok: !(state.installed && semverLess(state.packageVersion, packageVersion)),
-    message: `the copied Codex hooks are ${state.packageVersion}, this package is ${packageVersion}. Run harness plugin-sync --host codex; Codex may ask to trust the hooks again.`,
+    message: `the copied Codex hooks are ${state.packageVersion}, this package is ${packageVersion}. Run harness update --host codex; Codex may ask to trust the hooks again.`,
   };
 }
 
@@ -203,7 +203,7 @@ function deliveryProbe({ home = os.homedir(), cwd = process.cwd(), env = process
   return {
     id: 'experiences-not-delivered',
     ok: ![path.join(env.HARNESS_HOME || path.join(home, '.harness'), 'experiences'), path.join(root, '.harness', 'experiences')].some(active) || registered || plugin(),
-    message: 'active experiences are stored, but no Claude Code or Codex hook on this machine reads them. Update the plugin, or run harness install --claude again.',
+    message: 'active experiences are stored, but no Claude Code or Codex hook on this machine reads them. Run harness update for Claude Code or harness update --host codex for Codex.',
   };
 }
 

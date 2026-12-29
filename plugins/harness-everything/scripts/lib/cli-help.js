@@ -2,9 +2,13 @@
 // The help of the public command. One entry holds the line in `harness --help` and the text of `harness <command> --help`.
 
 const INSTALL_OPTIONS = `Options:
-  --claude, --cursor, --copilot, --codex, --continue, --hermes
+  --claude, --codex, --agy, --opencode
+                  Install the user plugin for all projects
+  --cursor, --copilot, --continue, --hermes
                   The hosts to set up. Without one, Harness looks at the project
-  --all           Every host above
+  --local         Use project rules, skills or hooks instead of a plugin
+  --dry-run       Preview a plugin installation
+  --all           All direct installer hosts
   -g, --global    Install in your home folder instead of this project
   -y, --yes       Ask nothing
   --skill <name>  Only this skill and the core; can be repeated
@@ -15,7 +19,7 @@ const INSTALL_OPTIONS = `Options:
 
 const GROUPS = [
   ['Set up', [
-    ['install', '[options]', 'Install hooks, rules and skills in this project', `Without options in a terminal, a menu asks for the hosts, skills and place.\n\n${INSTALL_OPTIONS}`],
+    ['install', '[options]', 'Install plugins, hooks, rules and skills', `Without options in a terminal, a menu asks for the hosts, skills and place.\n\n${INSTALL_OPTIONS}`],
     ['add', '[skills...]', 'Install single skills (also: skill, skills)', `Without a name it lists them. A skill goes to the hosts that this project already uses. To choose the
 host: harness install --claude --skill <name>
 
@@ -35,7 +39,14 @@ Options:
   --skills        Skills
   -g, --global    Hooks and rules in your home folder; with --skills, its skills and not those here
   -y, --yes       Ask nothing: this project and its skills; your home folder only with --global`],
-    ['plugin-sync', '[options]', 'Install or update the plugin on Claude Code, Codex, Antigravity', null],
+    ['update', '[options]', 'Update or repair installed hosts', `Checks your home folder and the current project. Select a host to install a missing plugin.
+  --host <name>   claude, codex, agy, opencode, cursor, copilot, continue or hermes
+  --local, --global  Limit a rules host to one scope
+  --dry-run       Show the plan without making changes
+  -y, --yes       Approve the listed removals and replacements
+  --json          Print the plan and result as JSON
+Review the plan before using --yes in a script.`],
+    ['plugin-sync', '[options]', 'Install or update the plugin on Claude Code, Codex, Antigravity (agy)', null],
     ['codex-hooks', '<install|status|uninstall>', 'Hooks in the Codex user settings, when the plugin hooks do not run', `Trust the hooks in Codex with /hooks afterwards. Trust one set only: these or the ones of
 the plugin. With both, every hook runs twice.
 

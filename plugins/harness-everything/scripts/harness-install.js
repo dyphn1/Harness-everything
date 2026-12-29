@@ -59,7 +59,7 @@ try {
 }
 
 const OPTIONS = {
-  install: ['--claude', '--cursor', '--copilot', '--codex', '--continue', '--hermes', '--all', '--global', '-g', '--yes', '-y', '--no-skills', '--symlink', '--copy', '--skill', '--skills'],
+  install: ['--local', '--claude', '--cursor', '--copilot', '--codex', '--continue', '--hermes', '--all', '--global', '-g', '--yes', '-y', '--no-skills', '--symlink', '--copy', '--skill', '--skills'],
   add: ['--global', '-g', '--yes', '-y', '--symlink', '--copy', '--skill', '--skills'],
   uninstall: ['--local', '--global', '-g', '--skills', '--yes', '-y'],
 };
@@ -84,6 +84,7 @@ async function main() {
   const hasHermesFlag = args.includes('--hermes');
   const hasAllFlag = args.includes('--all');
   const hasGlobalFlag = args.includes('--global') || args.includes('-g');
+  if (command === 'install' && hasGlobalFlag && args.includes('--local')) throw new Error('Choose either --local or --global.');
   const hasYesFlag = args.includes('-y') || args.includes('--yes');
   // Self-heal repair mode: configure the platform touchpoints (advisory text,
   // hooks settings, gitignore patterns) WITHOUT copying any skills into the
@@ -382,10 +383,10 @@ async function main() {
 WARN Claude Code hooks were NOT installed: npx runs from a cache that npm can delete.
      To get the hooks, use one of these:
        Plugin, for all projects:
-         ${npx} harness-everything plugin-sync --host claude
+         ${npx} harness-everything update
        ${isGlobal ? 'Hooks in your home folder' : 'Only this project'}:
          ${npm} install -g harness-everything
-         harness install --claude${isGlobal ? ' --global' : ''}`);
+         harness install --claude${isGlobal ? ' --global' : ' --local'}`);
   }
 }
 
