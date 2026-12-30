@@ -308,7 +308,7 @@ try {
     assert.ok(denyRm.reason.includes('destructive') || denyRm.reason.includes('actionGate:recursive-delete'), 'Must provide actionable reason');
 
     // Canonical Action Gate: Unclear delete is denied with the unclear-delete message on coordinator, worker, and always-ask
-    const expectedUnclearMsg = '[Harness actionGate:recursive-delete] The gate cannot tell what this deletes: $X. Nothing was run. Run the delete as a command of its own, with the full path and without variables or wildcards.';
+    const expectedUnclearMsg = '[Harness actionGate:recursive-delete] The place where this acts cannot be read. Write the full path, or use cd <full path> && before it.';
     for (const extra of [
       { label: 'coordinator', payload: { conversationId: 'conv-unclear', rootConversationId: 'conv-unclear' }, env: {} },
       { label: 'worker', payload: { conversationId: 'conv-unclear-sub', rootConversationId: 'conv-unclear' }, env: {} },

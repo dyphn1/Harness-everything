@@ -13,7 +13,7 @@ status: accepted
 - On Claude Code it records the match and returns no decision. The permission mode chosen by the user then applies. `HARNESS_ACTION_GATE_POLICY=always-ask` restores a forced prompt.
 - Since 2026-12-25 a high-risk action is the exception on Claude Code: it asks the first time in every permission mode. After an approved, successful run the same call only shows a message for the rest of the session. The owner asked for it in [#745](https://github.com/dyphn1/Harness-everything/issues/745). [gate-rules.md](../hooks-safety/gate-rules.md#high-risk-actions) lists what counts.
 - On a host where Harness has no verified way to ask, a matched action is blocked.
-- A structured change that can be undone is left to the host on every platform. A merge, an overwrite or reset, a change to secrets, permissions or collaborators, making a repository public, and every delete, publish, deploy and send is gated. If the workflow explicitly requires a gate, every change is gated. The owner decided this on 2026-12-25 ([#745](https://github.com/dyphn1/Harness-everything/issues/745)); before, only a few exact GitHub operations were left to the host.
+- A structured change that can be undone is left to the host on every platform. A merge, an overwrite or reset, a change to secrets, permissions or collaborators, making a repository public, and every structured delete, publish, deploy and send is gated. Shell file actions follow the place rule below. If the workflow explicitly requires a gate, every change is gated. The owner decided this on 2026-12-25 ([#745](https://github.com/dyphn1/Harness-everything/issues/745)); before, only a few exact GitHub operations were left to the host.
 - An action that matches no rule gets no extra restriction from Harness. The permission flow of the host still applies.
 - The audit record keeps a hash of the action, not its raw arguments.
 
@@ -37,7 +37,7 @@ A **worker** is an agent that another agent or a launcher started. Everyone else
 
 | Class | Meaning | Coordinator, host can ask | Coordinator, host cannot ask | Worker |
 | --- | --- | --- | --- | --- |
-| Unclear | The gate cannot tell what a delete removes | stop, and tell the agent how to write it | stop, and tell the agent how to write it | stop, and tell the agent how to write it |
+| Unclear | The gate cannot read where a delete or move acts | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form |
 | Banned | A safe form exists | stop, and name the safe form | stop | stop |
 | Irreversible | Nothing can be repaired afterwards | ask every time | stop | stop |
 | Repairable | Can be dealt with afterwards | record | record | stop |
@@ -45,14 +45,14 @@ A **worker** is an agent that another agent or a launcher started. Everyone else
 | Class | Actions |
 | --- | --- |
 | Banned | `git reset --hard` (use `--keep`), discarding changes in bulk (use `git stash`) |
-| Irreversible | Deleting untracked or ignored files outside caches and scratch space, also with `git clean`; a recursive delete outside a repository, or when Git gives no answer; `git stash clear`; `DROP`, `TRUNCATE` and `DELETE FROM` without `WHERE`; deleting a repository or making it public; sending a secret; running a downloaded script; deploying or changing keys, certificates or permissions; `terraform destroy`, `kubectl delete`; MCP tools that delete, send, or change secrets, permissions or collaborators |
-| Repairable | Forced push, deleting a remote branch, recursive delete of committed files, publishing a package, a release, any other deploy, MCP tools that publish, deploy or merge |
+| Irreversible | Deleting or moving in a protected or other place; writing a protected secret or `.git`; `git clean` in a safe folder when its dry run names a protected file; `git stash clear`; `DROP`, `TRUNCATE` and `DELETE FROM` without `WHERE`; deleting a repository or making it public; sending a secret; running a downloaded script; deploying or changing keys, certificates or permissions; `terraform destroy`, `kubectl delete`; MCP tools that delete, send, or change secrets, permissions or collaborators |
+| Repairable | Forced push, deleting a remote branch, publishing a package, a release, any other deploy, MCP tools that publish, deploy or merge |
 
 - **No stored approval counts for an irreversible action.** The rule "after an approved run the same call only shows a message for the rest of the session" ends for this class.
 - **A brief cannot grant an action,** and a worker cannot use an approval of the coordinator.
 - **The content decides, not the command.** A package or a deploy that carries a secret is irreversible.
-- **A cache** is a folder from a fixed list, such as `node_modules/`, `dist/` or `coverage/`, and only when Git ignores it. Untracked files in `.claude/`, `.agents/` and `.harness/` are not caches.
-- **Not matched:** `git reset`, `git checkout <branch>`, discarding one named file, and a `git clean` that hits only caches.
+- **A safe place** is the current worktree, another worktree of the same repository, a folder the host names as writable, system or session temporary space, or configured Harness scratch space. A safe root itself and every folder above it stay protected.
+- **Protected places** include secret files, `.git`, the home folder, and hidden first-level folders below home. A configured `!` scratch exception is protected.
 - **A call without a signal counts as the coordinator.** A host whose built-in subagents cannot be told apart keeps stopping every match. Codex and Antigravity can tell them apart.
 - **Unchanged:** a wait that never ends is stopped for everyone, and `secretsLeaving: "deny"` and `always-ask` still apply.
 
@@ -60,16 +60,27 @@ This replaces "on a host where Harness has no verified way to ask, a matched act
 
 **Why:** a full block goes too far for work that can be repaired, and most workers do not need these actions at all. **Limit:** the gate protects against mistakes. A worker that removes its signal gets around it.
 
-## Amendment: an unreadable delete returns to the agent
+## Amendment: the gate asks where a command acts
 
 > Owner's decision of 2026-12-30 in [#848](https://github.com/dyphn1/Harness-everything/issues/848).
 
-- **What counts as `unclear`:** a recursive delete (`rm`, `find`, PowerShell/cmd) or `git clean` where any delete call has no target, holds a variable or unquoted/double-quoted wildcard, has an `rm` operand behind `find -exec`/`-execdir` other than `{}` and options, sits behind an unreadable `cd`, follows a move to a path that is not there yet, or follows another git change or has `$`, a backtick, or an unquoted pattern in `git clean`.
-- **Order:** `unclear` outranks every other class, and runs before the worker check and `always-ask`, so a compound command cannot hide an unreadable delete behind an approval for something else.
-- **No dead end:** when one standalone delete names a literal path that holds `[`, `]`, `{`, `}` or `%` (such as `app/[id]`), or `$`, `*`, `?` or a backtick only inside single quotes (such as `'a$b'`), it stays `irreversible` and asks the user without claiming a loss (`The path <target> holds special characters, so the gate cannot check what it deletes.`). A standalone `git clean` whose `*`, `?`, `[`, `]` stand inside quotes is checked by `git clean -n` and asks only if non-cache files would go.
-- **True questions and safe boundaries:** only paths strictly below a system temp root (for both its link and real spellings) count as scratch space, so deleting the temp root itself asks (and stops workers). A `find` that deletes asks about files below `<folder>`, because its filters are not read. The one exception is a plain `-name` with the cache folder of a tool, such as `__pycache__`, when Git ignores every such folder. A path whose parent folder is not found still asks, without claiming a loss (`The folder of <path> was not found, so the gate cannot check what it deletes.`).
-- **Why:** a compound command can always be written so that the gate cannot read it, and the user should only be asked about a known loss.
-- **Rejected alternative:** reading more shell spellings (such as `mktemp`, variables in `cd` or `$env:TEMP`) — a review found commands that would have passed wrongly.
+1. **Protected places always ask**, including when they sit inside a safe place. A secrets file, `.git`, the home folder, and a hidden first-level folder below home are protected. A safe root, and every folder above it, are protected too.
+2. **Safe places pass for every action and every spelling.** Safe places are the worktree containing the call's `cwd`, other worktrees of that repository, host-declared writable folders, system temp in either spelling, session scratch, and configured Harness scratch. `/dev/null` and `NUL` pass. A `find` search folder is judged; the safe root itself is allowed when a name or path filter is present. `git clean` in a safe root uses its dry run and asks only when it names a protected file.
+3. **Any other place asks. When the place cannot be read, the call goes back to the agent.** Every delete and move target is checked, and `unclear` wins over any other outcome. Absolute targets are judged without needing the working folder. The message says that the place cannot be read and asks for a full path or `cd <full path> &&` before the action.
+
+For wildcards (`*`, `?`, `[...]`, `{a,b}`), the place is the folder before the first wildcard part with trailing parts kept, and `..` behind a wildcard is `unclear`. When the last part is only `*`, `*.*` or `.*`, the place is that folder itself, so `rm -rf *` in a safe root asks while `dist/*` and `<temp>/x/*` pass.
+
+A recursive delete of an existing working folder checks up to 2,000 entries for a secrets file or `.git`. Cache folders are skipped, and deletes below temp, session scratch or configured scratch do not run this scan. A match asks. If the scan reaches its limit without a match, it passes.
+
+Known variables read `$TEMP`, `$TMP`, `$TMPDIR`, `$HOME` and `$USERPROFILE` from the hook environment (exact case in Bash; `$env:` only in PowerShell), single assignments including chained values and `"$(mktemp -d)"`, and `${T:?}`. `${T:-x}`, `$` in single quotes and here-document bodies stay unread.
+
+Writes keep one narrow rule: writing a protected secrets file or `.git` asks, including redirects without a space (`>.env`, `2>.env`). Other writes pass, including when their target cannot be read. For `cmd` and PowerShell deletes, only `/s`, `/q` and `/f` are dropped as options.
+
+The risk is the place where an operation acts, not the verb or how the command is written. This intentionally lets a delete remove uncommitted work and notes inside a working folder without a question.
+
+A question is one sentence with the action, path and reason, such as `This deletes D:\work\x, which is outside the working folders.` Displayed text is cleaned, and the audit record keeps no path.
+
+**Rejected alternatives:** reading more shell syntax would add a new exception for every spelling; host trust lists only allow project settings to load, and the owner's lists include a whole drive and home folder; asking about every write would add noise, since 1,870 of 2,175 writes were in safe places, 247 could not be read, and none hit a secret.
 
 ## Why
 

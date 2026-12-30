@@ -39,19 +39,21 @@ Without a signal the record has `role: null`: a coordinator or a person. The rec
 - Where nobody can answer, such as `claude -p`, the call does not run.
 - Any matched command that names a secrets file is irreversible, for example `kubectl apply -f server.key`.
 
-**A recursive delete and `git clean`** are judged by what would be lost. The gate asks Git, which takes about 0.1 to 0.6 seconds on Windows; no other command pays for it.
+**The gate asks where an operation acts.** These three rules apply to deletes, moves and other actions, in every spelling:
 
-| What would go | Class |
-| --- | --- |
-| Only scratch space (strictly below a temp or scratch root) or ignored caches, or nothing is there; also `find <folder> -name <cache> -type d -exec rm -r {} +` for `node_modules`, `__pycache__` and the caches that start with a dot, when Git ignores all of them at every depth | not matched |
-| Only committed files without changes | repairable |
-| Untracked, ignored or changed files; anything outside a repository; a standalone delete of a literal path holding `[`, `]`, `{`, `}`, `%`, or single-quoted `$`, `*`, `?`, `` ` ``; a path whose parent folder is not found; a standalone `git clean` with quoted `*`, `?`, `[`, `]` whose dry run hits non-cache files | irreversible |
-| No target on any delete call; a variable or unquoted/double-quoted wildcard; an unread `rm` operand behind `find -exec`/`-execdir`; a relative target behind an unknown `cd`; a move to a path not on disk yet; a `git clean` after another git command, with `$` or a backtick, or with an unquoted pattern or unreadable folder | unclear |
+1. **Protected places always ask**, including inside a safe place. These include secrets files, `.git`, the home folder, hidden first-level folders below home, each safe root, and every folder above a safe root.
+2. **Safe places pass.** The current worktree, another worktree of that repository, host-declared writable folders, system temp in both spellings, session scratch, and configured Harness scratch are safe. Null devices (`/dev/null`, `NUL`) have no place and pass. For `find`, each search folder is the place. A safe root itself passes when a name or path filter is given. In a safe root, `git clean` runs a dry run and asks only if it names a protected file.
+3. **Every other place asks. If the place cannot be read, the call returns to the agent.** Every delete and move target in the command is checked, and an unreadable place wins over everything. An absolute target is judged alone. The message says the place cannot be read and asks for a full path or `cd <full path> &&` before the action.
 
-When a delete or `git clean` is `irreversible`, the prompt names the lost path or folder (or notes when `find` deletes below a folder, special characters prevent checking the path, or the parent folder was not found). When it is `unclear`, the gate stops the call and tells the agent to run the delete on its own with the full path.
+For wildcards (`*`, `?`, `[...]`, `{a,b}`), the place is the folder before the first wildcard part, with trailing parts kept so `*/.git` stays protected; `..` behind a wildcard is unreadable. When the last part is only `*`, `*.*` or `.*`, the place is that folder itself, so `rm -rf *` in a working folder root asks while `rm -rf dist/*` and `rm -rf <temp>/x/*` pass.
 
-- **Caches:** `node_modules`, `__pycache__`, `dist`, `build`, `bin`, `coverage`, `target`, `.cache`, `.build-cache`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache`, `.gradle` and `.nyc_output`, and only when Git ignores the folder.
-- A variable is read when its value is certain: `W=/a/b; rm -rf $W/c`.
+A recursive delete of an existing working folder checks up to 2,000 entries for a secrets file or `.git`, skipping cache folders; deletes below temp, session scratch or configured scratch skip this scan. A match asks. Reaching the limit without a match passes.
+
+For variables, `$TEMP`, `$TMP`, `$TMPDIR`, `$HOME` and `$USERPROFILE` read the hook environment (case-exact in Bash; `$env:` in PowerShell only). Single assignments, chained values (`S=<temp>/x; T="$S/y"`), `"$(mktemp -d)"` and `${T:?}` count; `${T:-x}`, `$` inside single quotes and here-document bodies do not expand.
+
+Writes have one narrow rule: a write (including redirects without a space, such as `>.env` or `2>.env`) to a protected secrets file or `.git` asks. Every other write passes, including one whose target cannot be read. For PowerShell and `cmd` deletes, only `/s`, `/q` and `/f` are dropped as options.
+
+The deliberate cost is that deletes of uncommitted work and notes inside a working folder pass without a question. The gate asks about the place where an operation acts, not the verb or its spelling.
 
 ## How a command is read
 
@@ -79,10 +81,10 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `git-reset-hard` | `git reset --hard` | `git reset --keep` |
 | `git-discard-changes` | `git checkout -- .`, `git checkout -f`, `git restore .`, `git restore --staged --worktree .` | One named file, `git restore --staged .` |
 | `git-stash-clear` | `git stash clear` | `git stash drop` |
-| `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX` | `git clean -nfd`, a clean (including with quoted `-e` or pathspec patterns) that takes only caches |
-| `recursive-delete` | `rm -r`, `rm -rf` outside scratch space | `rm -f file`, a path strictly below a scratch root, `$TMPDIR/x`, an ignored `node_modules` |
-| `find-delete` | `find … -delete`, `find … -exec rm` outside scratch space | `find` without them |
-| `powershell-recursive-force-delete` | `Remove-Item -Recurse` and its aliases, `cmd /c rmdir /s` and `cmd /c del /s`, outside scratch space | One file, `-WhatIf` |
+| `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX`; in a safe root a dry run checks for protected files | `git clean -nfd`, a safe root with no protected file in its dry run |
+| `recursive-delete` | `rm`, `rmdir`, with or without recursive flags; asks by place | a safe place |
+| `find-delete` | `find … -delete`, `find … -exec rm`; asks by search folder | a safe search folder; the safe root itself with a name or path filter |
+| `powershell-recursive-force-delete` | `Remove-Item` and its aliases, `cmd /c rmdir` and `cmd /c del`; asks by place | a safe place, `-WhatIf` |
 | `sql-destructive-ddl` | `DROP TABLE`, `DATABASE` or `SCHEMA`, `TRUNCATE`, `DELETE FROM` without `WHERE` | `truncate -s 0 app.log` |
 | `package-publish` | `npm publish` and the same in pnpm, yarn, cargo and poetry, `twine upload`, `docker push` | `--dry-run` |
 | `github-release-create` | `gh release create` | `--draft` |
@@ -102,7 +104,7 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | --- | --- |
 | Banned | `git-reset-hard`, `git-discard-changes` |
 | Repairable | `git-force-push`, `git-remote-delete`, `package-publish`, `github-release-create`, `production-deploy` |
-| By what is lost | `git-clean-force-delete`, `recursive-delete`, `find-delete`, `powershell-recursive-force-delete` |
+| By place | `git-clean-force-delete`, `recursive-delete`, `find-delete`, `powershell-recursive-force-delete` |
 | Irreversible | every other rule |
 
 **Secrets files:** `.env` and `.env.<name>` (not `example`, `sample`, `template` or `dist`), private SSH keys, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc`, `.git-credentials`, the start files of a shell (`.zshrc`, `.zprofile`, `.bashrc`, `.profile`, `.envrc` and the like), `.aws/credentials`, `.kube/config`, `credentials.json` and service account files.
@@ -123,16 +125,6 @@ There is no value that lets them pass without a question. Any other value, or a 
 **Adding is free, pushing is asked** (owner, 2026-12-27). `git add` of a secrets file can be undone, so on Claude Code and Codex it only gives the model a reminder. The push cannot be undone. What a push sends is read from the settings of git (`push.default`, `remote.<name>.push`, `remote.pushDefault`); a name that is not known, such as `$BRANCH`, counts as any branch or tag. When the same command switches, merges or does another step before the push that can change what is sent, the gate does not guess: any secrets file in the repository that the remote does not have is asked about, and the message says to run the push on its own, which is read exactly. Limits: only the file name counts, not the content; the remote is known from its tracking branches, and one without any counts as if it had what every other remote has. A search that takes longer than three seconds looks at the files of the present commit only.
 
 **Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
-
-**Scratch space** is strictly below the temporary directory of the system (and its resolved real path, so Windows short names and macOS links match full paths), strictly below the scratch folder of the session, and what you name yourself in `~/.harness/config.json`:
-
-```json
-{ "scratch": ["D:/work", "!D:/work/keep"] }
-```
-
-Deletes strictly inside `D:/work` pass without a question. `D:/work` itself, the system temp roots themselves, `D:/work/keep` and every folder that holds it still ask. Use full paths; with an exception that is no full path, the whole list does not count. An agent that edits this file can widen it, so the setting protects against mistakes only.
-
-A `cd` before a relative target counts when the folder is known. A target the gate cannot resolve stops and returns to the agent as `unclear`.
 
 ## Structured tool rules
 
@@ -170,7 +162,8 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 - On Codex and Antigravity a person who wants a stopped action has to run it.
 - A package or a deploy that carries a secrets file is only noticed when the command names the file.
 - What an earlier part of the same command does to the files is not seen, except `mv` and Git commands before `git clean`.
-- A standalone delete whose path contains `[`, `]`, `{`, `}` or `%` (such as `app/[id]`), or `$`, `*`, `?` or a backtick inside single quotes (such as `'a$b'`), cannot be checked statically, so it still asks the user when written as one command on its own.
+- The recursive scan stops after 2,000 entries and skips cache folders. A protected file below a skipped cache folder is not found by that scan.
+- Shell text inside scripts or encoded commands is not read. Only the command forms listed above are classified.
 - The role protects against mistakes. A worker that removes its signal counts as the coordinator.
 
 ## Evidence

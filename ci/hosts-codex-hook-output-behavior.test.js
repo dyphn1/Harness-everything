@@ -107,8 +107,8 @@ test('codex stops unclear deletes with exit 2 and message for coordinator, worke
   try {
     const envBase = { ...process.env, HOME: base, USERPROFILE: base, CODEX_HOME: path.join(base, 'codex'), HARNESS_HOME: path.join(base, '.harness'), HARNESS_STATE_HOME: path.join(base, 'state'), PLUGIN_ROOT: PACKAGE };
     for (const [cmd, expectedMsg] of [
-      ['rm -rf "$X"', '[Harness actionGate:recursive-delete] The gate cannot tell what this deletes: $X. Nothing was run. Run the delete as a command of its own, with the full path and without variables or wildcards.'],
-      ['git -C "$X" clean -fd', '[Harness actionGate:git-clean-force-delete] The gate cannot tell what this deletes: $X. Nothing was run. Run git clean as a command of its own, in the form git -C <full path> clean …'],
+      ['rm -rf "$X"', '[Harness actionGate:recursive-delete] The place where this acts cannot be read. Write the full path, or use cd <full path> && before it.'],
+      ['git -C "$X" clean -fd', '[Harness actionGate:git-clean-force-delete] The place where this acts cannot be read. Write the full path, or use cd <full path> && before it.'],
     ]) {
       for (const extraEnv of [{}, { HARNESS_ROLE: 'worker' }, { HARNESS_ACTION_GATE_POLICY: 'always-ask' }]) {
         const r = spawnSync(process.execPath, [path.resolve(__dirname, '..', 'hooks', 'scripts', 'codex-action-gate.js')], {

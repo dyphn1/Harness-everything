@@ -236,26 +236,6 @@ try {
   }, { sessionDir });
   check(integrityPost.record && integrityPost.record.disposition === 'integrity-violation', 'changed structured payload cannot reuse a prior approval/audit decision');
 
-  const nonScratchTarget = process.platform === 'win32'
-    ? 'C:\\workspace\\harness-project\\build'
-    : '/opt/harness-project/build';
-  const psDelete = payload(`Remove-Item -Recurse -Force "${nonScratchTarget}"`, { tool: 'PowerShell', toolUseId: 'ps-delete' });
-  const psDeleteDecision = actionGate.evaluatePreToolUse(psDelete, { host: 'claude', sessionDir, ruleTable: table });
-  check(psDeleteDecision.kind === 'ask' && psDeleteDecision.rule.id === 'powershell-recursive-force-delete', 'PowerShell recursive force delete outside scratch is gated');
-
-  const scratchTarget = path.join(sessionDir, 'scratch', 'build');
-  const psScratch = payload(`Remove-Item -Recurse -Force "${scratchTarget}"`, { tool: 'PowerShell', toolUseId: 'ps-scratch' });
-  check(actionGate.evaluatePreToolUse(psScratch, { host: 'claude', sessionDir, ruleTable: table }).kind === 'allow', 'PowerShell recursive force delete inside session scratch is exempt');
-
-  const rmDelete = actionGate.evaluatePreToolUse(payload(`rm -rf "${nonScratchTarget}"`, { toolUseId: 'rm-delete' }), { host: 'claude', sessionDir, ruleTable: table });
-  check(rmDelete.kind === 'ask' && rmDelete.rule.id === 'recursive-delete', 'rm -rf outside scratch is gated');
-  const rmScratch = actionGate.evaluatePreToolUse(payload(`rm -rf "${path.join(os.tmpdir(), 'harness-safe-scratch')}"`, { toolUseId: 'rm-scratch' }), { host: 'claude', sessionDir, ruleTable: table });
-  check(rmScratch.kind === 'allow', 'rm -rf inside OS temp is exempt');
-  const rmTmpRoot = actionGate.evaluatePreToolUse(payload(`rm -rf "${os.tmpdir()}"`, { toolUseId: 'rm-tmp-root' }), { host: 'claude', sessionDir, ruleTable: table });
-  check(rmTmpRoot.kind === 'ask' && rmTmpRoot.rule.id === 'recursive-delete', 'rm -rf of OS temp root itself asks');
-  const psTmpRoot = actionGate.evaluatePreToolUse(payload(`Remove-Item -Recurse -Force "${os.tmpdir()}"`, { tool: 'PowerShell', toolUseId: 'ps-tmp-root' }), { host: 'claude', sessionDir, ruleTable: table });
-  check(psTmpRoot.kind === 'ask' && psTmpRoot.rule.id === 'powershell-recursive-force-delete', 'PowerShell recursive delete of OS temp root itself asks');
-
   const ruleCases = [
     ['git reset --hard HEAD', 'git-reset-hard'],
     ['git clean -fd "$UNKNOWN"', 'git-clean-force-delete'],
