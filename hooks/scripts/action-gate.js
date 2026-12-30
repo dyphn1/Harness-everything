@@ -13,7 +13,7 @@ const {
 const { readCommand, reveal } = require('./lib/command-read');
 const { findSecrets } = require('./lib/secret-mask');
 const { cleanTargets } = require('./lib/lost-files');
-const { SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isSecret, placeOf, rootsFor, within } = require('./lib/place');
+const { SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within } = require('./lib/place');
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
 // Hosts that cannot ask, but whose workers can be told apart: what can be repaired is only recorded there (GATE-003).
@@ -351,7 +351,7 @@ function warningOutput(message) {
 const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
 const REDIRECT = /(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g;
-// Calls visit(verb, words, folders, raw) for every command in the prepared text.
+// Calls visit(verb, words, folders, raw) for every command in the prepared text. `placeMode` is the context of the place rules.
 function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(), platform = process.platform) {
   let seen = [cwd];
   let folders = [cwd];
@@ -369,9 +369,7 @@ function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(
       const absTo = known && isAbsTarget(expanded, platform);
       const next = folders.map(from => (known && (from || absTo) ? absoluteTarget(expanded, from || cwd, platform) : null));
       if (placeMode) {
-        const exists = next.length && next.every(folder => {
-          try { return folder && fs.statSync(folder).isDirectory(); } catch (_) { return false; }
-        });
+        const exists = next.length && next.every(folder => isDirectory(folder, placeMode));
         folders = [...new Set(exists ? next : [...folders, ...next])];
       } else folders = [...new Set(next)];
       seen = [...new Set([...seen, ...folders])];
@@ -626,7 +624,7 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
       const hit = entries.find(n => re.test(n) && placeOf(api.join(dir, n), context) === 'protected');
       if (hit) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(api.join(dir, hit))}, which is a protected place.` });
     }
-    if (recursive) try { directory = fs.statSync(abs).isDirectory(); } catch (_) { /* missing target */ }
+    if (recursive) directory = isDirectory(abs, context);
     if (directory && !inScratch(abs, context) && containsProtected(abs, context)) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` });
   }
   return worst;
@@ -649,9 +647,7 @@ function classifyDeletePlaces(rule, text, context) {
         if (files === null) return result = { class: 'unclear', target: folder };
         for (const file of files) {
           const absFile = absoluteTarget(file, folder, context.platform);
-          let dir = false;
-          try { dir = fs.statSync(absFile).isDirectory(); } catch (_) { /* dry-run */ }
-          if (placeOf(absFile, context) === 'protected' || (dir && containsProtected(absFile, context))) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(absFile)}, which is a protected place.` }); break; }
+          if (placeOf(absFile, context) === 'protected' || (isDirectory(absFile, context) && containsProtected(absFile, context))) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(absFile)}, which is a protected place.` }); break; }
         }
       }
       return;
@@ -669,7 +665,7 @@ function classifyDeletePlaces(rule, text, context) {
     if (!names.length) return result = worstOf(result, { class: 'unclear', target: '(no target)' });
     const recursive = /(?:^|\s)(?:-[a-z]*r[a-z]*|--recursive|\/s)(?:\s|$)/i.test([verb, ...rest].join(' '));
     for (const target of names) if ((result = worstOf(result, actionAt(target, folders, 'delete', context, { recursive })))?.class === 'unclear') return;
-  }, true, context.homeDir, context.platform);
+  }, context, context.homeDir, context.platform);
   return result;
 }
 
@@ -711,7 +707,7 @@ function placeMutation(text, context) {
       const target = m && (m[1] ? reveal(m[1]) : rawWords[i + 1] && reveal(rawWords[++i]));
       if (target && !target.startsWith('&')) found = worstOf(found, moveWriteTarget('place-write', target, folders, context, true));
     }
-  }, true, context.homeDir, context.platform);
+  }, context, context.homeDir, context.platform);
   return found;
 }
 

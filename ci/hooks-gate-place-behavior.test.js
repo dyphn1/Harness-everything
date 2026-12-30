@@ -156,6 +156,16 @@ test('the owner examples pass or ask by place, and 1,500 deletes stay quick', ()
   assert.equal(call(`rm -rf "${safeDir}"`, 'Bash', repo).kind, 'ask', 'recursive delete scans safe workspace for .env');
   assert.equal(call(`rm -rf bin .build-cache && bash build.sh`, 'Bash', second).kind, 'allow');
 
+  // One look at the disk can be slow (macOS /home), so a path is asked once and nothing below a missing folder.
+  const realStat = fs.statSync;
+  const looks = repeat => {
+    let count = 0;
+    fs.statSync = (...args) => { count++; return realStat(...args); };
+    try { gate.classify(payload('cd a; rm -r b; '.repeat(repeat), 'Bash', path.join(otherRoot, 'none', 'here')), table.rules, sessionDir); } finally { fs.statSync = realStat; }
+    return count;
+  };
+  assert.equal(looks(1500), looks(2), 'a longer command looks at the disk no more often');
+
   gitStarts = 0;
   const command = `rm -rf ${Array.from({ length: 1500 }, (_, i) => path.join(otherRoot, `gone-${i}`)).join(' ')}`;
   const started = process.hrtime.bigint();

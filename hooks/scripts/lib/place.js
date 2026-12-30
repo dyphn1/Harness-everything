@@ -19,12 +19,28 @@ function absolute(value, context = {}) {
   return api.resolve(apiFor(cwd, platform) === api ? cwd : api.parse(text).root, text);
 }
 
+// What is at a path, asked once for each command. Below a folder that is not there is nothing. Under the
+// automatic mounts of macOS (/home) one look at the disk takes about 15 ms.
+const STAT_CACHE = new WeakMap();
+function statOf(at, context, api) {
+  let cache = STAT_CACHE.get(context);
+  if (!cache) STAT_CACHE.set(context, cache = new Map());
+  if (!cache.has(at)) {
+    const parent = api.dirname(at);
+    let found = null;
+    if (parent === at || statOf(parent, context, api)) try { found = fs.statSync(at); } catch (_) { /* Nothing there. */ }
+    cache.set(at, found);
+  }
+  return cache.get(at);
+}
+const isDirectory = (at, context) => Boolean(at && statOf(at, context, apiFor(at, context.platform || process.platform))?.isDirectory());
+
 function real(value, context = {}) {
   const api = apiFor(value, context.platform || process.platform), tail = [];
   let at = absolute(value, context), cache = REAL_CACHE.get(context);
   if (!cache && context && typeof context === 'object') REAL_CACHE.set(context, cache = new Map());
   const asked = at;
-  while (!cache?.has(at) && !fs.existsSync(at)) { const parent = api.dirname(at); if (parent === at) return api.resolve(at, ...tail); tail.unshift(api.basename(at)); at = parent; }
+  while (!cache?.has(at) && !statOf(at, context, api)) { const parent = api.dirname(at); if (parent === at) return api.resolve(at, ...tail); tail.unshift(api.basename(at)); at = parent; }
   if (cache?.has(at)) at = cache.get(at);
   else { const raw = at; try { at = fs.realpathSync.native(at); } catch (_) { /* Keep lexical path if unreadable. */ } cache?.set(raw, at); }
   const found = api.resolve(at, ...tail);
@@ -134,4 +150,4 @@ function containsProtected(folder, context = {}) {
   return visit(folder);
 }
 
-module.exports = { SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isSecret, placeOf, rootsFor, within };
+module.exports = { SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within };
