@@ -258,6 +258,13 @@ async function run(raw) {
   let plan = result?.contract?.workflowPlan || null;
   let persisted = null;
   let failure = null;
+  // `harness dispatch` sets the role. The prompt is scored like every other one, but the plan belongs to the
+  // coordinator, and the sandbox of a worker often cannot write workflow state.
+  if (process.env.HARNESS_ROLE === 'worker') {
+    console.log('You are a worker of harness dispatch. The card decides the scope, the checks and the form of the report. Record no Harness workflow and show no Harness Status: the coordinator does both.');
+    printLabelContract(true);
+    return;
+  }
   if (!hostNotification && process.env.HARNESS_CODEX_COMPACT_ROUTER === '1' && plan) {
     try {
       const { runtime, hooksRoot } = loadRuntime();

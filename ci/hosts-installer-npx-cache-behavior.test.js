@@ -15,7 +15,7 @@ test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 function copyPackageSubset(dest) {
   fs.mkdirSync(dest, { recursive: true });
-  for (const entry of ['package.json', '.claude-plugin', 'bin', 'scripts', 'hooks', 'skills', 'references']) {
+  for (const entry of ['package.json', '.claude-plugin', 'bin', 'scripts', 'hooks', 'skills', 'references', 'v2']) {
     const src = path.join(repoRoot, entry);
     if (!fs.existsSync(src)) continue;
     fs.cpSync(src, path.join(dest, entry), {

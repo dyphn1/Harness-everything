@@ -7,6 +7,7 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const packageCommand = args => require('../v2/lib/paths').packageCommand(args); // loaded only when a hint is printed
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -46,7 +47,7 @@ switch (command) {
     }
     const flags = options.filter(arg => !plugins.includes(arg.slice(2)) || !arg.startsWith('--'));
     if (flags.some(arg => !['--dry-run', '--json', '--yes', '-y'].includes(arg))) {
-      console.error('For mixed selections, install plugins separately from project rules. See harness install --help.');
+      console.error(`For mixed selections, install plugins separately from project rules. See ${packageCommand('install --help')}.`);
       process.exit(2);
     }
     const script = path.join(__dirname, '..', 'scripts', 'update.js');
@@ -85,7 +86,7 @@ switch (command) {
       const own = args.slice(1, args.includes('--') ? args.indexOf('--') : undefined);
       const unknown = own.find((arg, i) => arg !== '--item' && own[i - 1] !== '--item');
       if (unknown) {
-        console.error(`Verification failed: unknown ${unknown.startsWith('-') ? 'option' : 'argument'} ${unknown}; see harness verify --help`);
+        console.error(`Verification failed: unknown ${unknown.startsWith('-') ? 'option' : 'argument'} ${unknown}; see ${packageCommand('verify --help')}`);
         process.exit(1);
       }
     }
@@ -136,7 +137,7 @@ switch (command) {
 }
 
 function unknownCommand() {
-  console.error(`[Error] Unknown command: "${command}". "harness --help" lists the commands.`);
+  console.error(`[Error] Unknown command: "${command}". "${packageCommand('--help')}" lists the commands.`);
   process.exit(1);
 }
 
@@ -163,7 +164,7 @@ function runInstaller(installArgs) {
 function runSelfRegression() {
   // The tests need the repository and its development packages; from npm they would fail after minutes.
   if (!fs.existsSync(path.resolve(__dirname, '..', '.git'))) {
-    console.error('This runs the tests of Harness itself and needs a clone of its repository, with "npm ci".\nTo check this installation: harness verify-install. To check hooks and lessons: harness doctor.');
+    console.error(`This runs the tests of Harness itself and needs a clone of its repository, with "npm ci".\nTo check this installation: ${packageCommand('verify-install')}. To check hooks and lessons: ${packageCommand('doctor')}.`);
     process.exit(2);
   }
   const regressionPath = path.resolve(__dirname, '..', 'skills', 'learning', 'experience-review', 'scripts', 'self-regression.js');

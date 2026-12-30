@@ -42,7 +42,7 @@ test('help, version and a mistyped command', t => {
   assert.ok(!usage.includes(version), 'help is not the answer itself');
   const wrong = run(['instal']);
   assert.equal(wrong.status, 1);
-  assert.match(wrong.stderr, /^[^\n]*"instal"[^\n]*harness --help[^\n]*\n$/, 'one line that says where to look');
+  assert.match(wrong.stderr, /^[^\n]*"instal"[^\n]*(?:harness|harness\.cmd|harness-everything@latest) --help[^\n]*\n$/, 'one line that says where to look');
 });
 
 test('the installed package offers the command harness', () => {

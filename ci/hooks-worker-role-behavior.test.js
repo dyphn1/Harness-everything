@@ -63,3 +63,29 @@ test('the record names the input fields of the host and keeps no value', (t) => 
   assert.deepEqual(record.inputKeys, ['conversationId', 'cwd', 'hookEventName', 'rootConversationId', 'toolCall']);
   assert.doesNotMatch(text.replace(/"(?:sessionId|session)": .*/g, ''), /SECRETVALUE/);
 });
+
+test('a launched worker gets no workflow of its own, on Claude Code and on Codex', (t) => {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-role-')));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  const route = (script, role) => {
+    const env = { ...process.env, HOME: dir, USERPROFILE: dir, HARNESS_HOME: path.join(dir, 'home'), HARNESS_STATE_HOME: path.join(dir, `state-${role}-${path.basename(script)}`) };
+    delete env.HARNESS_ROLE;
+    if (role) env.HARNESS_ROLE = role;
+    const run = spawnSync(process.execPath, [path.join(ROOT, script)], { cwd: dir, env, encoding: 'utf8',
+      input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 's', cwd: dir, prompt: 'Read the card, fix the parser in src/a.js and run its test' }) });
+    assert.equal(run.status, 0, run.stderr);
+    const states = fs.existsSync(env.HARNESS_STATE_HOME) ? fs.readdirSync(env.HARNESS_STATE_HOME, { recursive: true }).filter(name => name.endsWith('workflow-run.json')) : [];
+    return { text: run.stdout, states };
+  };
+  for (const script of ['skills/workflow/harness-everything/scripts/prompt-route.js', 'hooks/scripts/codex-prompt-route.js']) {
+    const person = route(script, '');
+    assert.match(person.text, /workflow-control\.js/, 'control: a person gets the workflow');
+    assert.equal(person.states.length, 1);
+    const worker = route(script, 'worker');
+    assert.match(worker.text, /The card decides the scope/);
+    assert.match(worker.text, /harness-label/);
+    assert.doesNotMatch(worker.text, /workflow-control|MUST route|SEMANTIC CONTRACT/);
+    assert.ok(worker.text.length < 1000, `${worker.text.length} characters`);
+    assert.deepEqual(worker.states, []);
+  }
+});

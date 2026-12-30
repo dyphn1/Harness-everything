@@ -94,7 +94,7 @@ test('a card leads to the work: how to take it, how to hand it out, who has it a
   const p = project(t);
   const added = p.card('api', 'Alice', ['src/api/']);
   assert.match(added.stdout, /harness\.js" board view api/);
-  assert.match(added.stdout, /harness dispatch/);
+  assert.match(added.stdout, /(?:harness|harness\.cmd|harness-everything@latest) dispatch --help/);
   p.card('login', 'Bob', ['src/api/login.js']);
   const next = p.cli(['board', 'next']).stdout;
   assert.match(next, /- api: Work api\n  owner Alice; files src\/api\/; may change the same files as login/);
@@ -144,11 +144,12 @@ test('outside a clone the tests of Harness are not started, and the right comman
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
   fs.cpSync(path.join(ROOT, 'bin'), path.join(dir, 'bin'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'scripts', 'lib'), path.join(dir, 'scripts', 'lib'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'v2', 'lib'), path.join(dir, 'v2', 'lib'), { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(dir, 'package.json'));
   for (const command of ['self-regression', 'test']) {
     const r = spawnSync(process.execPath, [path.join(dir, 'bin', 'cli.js'), command], { encoding: 'utf8', timeout: 30000 });
     assert.equal(r.status, 2, r.stdout + r.stderr);
-    assert.match(r.stderr, /harness verify-install/);
+    assert.match(r.stderr, /(?:harness|harness\.cmd|harness-everything@latest) verify-install/);
   }
 });
 
