@@ -137,7 +137,7 @@ switch (command) {
 }
 
 function unknownCommand() {
-  console.error(`[Error] Unknown command: "${command}". "harness --help" lists the commands.`);
+  console.error(`[Error] Unknown command: "${command}". "${packageCommand('--help')}" lists the commands.`);
   process.exit(1);
 }
 

@@ -25,6 +25,7 @@ const found = files.flatMap(file => commandsIn(fs.readFileSync(path.join(root, f
 const help = (...args) => spawnSync(process.execPath, [path.join(root, 'bin', 'cli.js'), ...args, '--help'], { encoding: 'utf8', windowsHide: true }).stdout;
 const names = [...help().matchAll(/^ {2}([a-z][\w-]*) {2,}/gm)].map(m => m[1]);
 const helps = new Map();
+const has = (text, option) => text.split(/[^\w-]+/).includes(option);
 
 test('the reader finds a wrong command and a wrong option', () => {
   assert.deepEqual(commandsIn('Run `harness instal --al` now.\n```bash\n$ npx harness-everything@latest update --dry-run # look\n```'),
@@ -32,11 +33,16 @@ test('the reader finds a wrong command and a wrong option', () => {
   assert.ok(found.length > 50, `only ${found.length} commands found`);
 });
 
+test('a part of an option is not the option', () => {
+  assert.ok(has('  --local   here', '--local'));
+  assert.ok(!has('  --local   here', '--loc'));
+});
+
 test('every command and option in the documents exists', () => {
   const wrong = found.flatMap(({ file, line, name, options }) => {
     if (!names.includes(name)) return [`${file}:${line} harness ${name}`];
     if (!helps.has(name)) helps.set(name, help(name));
-    return options.filter(option => !['--help', '-h'].includes(option) && !helps.get(name).includes(option)).map(option => `${file}:${line} harness ${name} ${option}`);
+    return options.filter(option => !['--help', '-h'].includes(option) && !has(helps.get(name), option)).map(option => `${file}:${line} harness ${name} ${option}`);
   });
   assert.deepEqual(wrong, []);
 });

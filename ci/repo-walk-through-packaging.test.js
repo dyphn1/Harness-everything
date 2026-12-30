@@ -45,7 +45,7 @@ function packed(t) {
     assert.equal(r.status, 0, `${command} ${args[0]}: ${r.stderr}`);
     return r.stdout;
   };
-  const [{ filename }] = JSON.parse(run('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', base], { cwd: root }));
+  const [{ filename }] = JSON.parse(run('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', base], { cwd: root, env: { ...process.env, HOME: home, npm_config_cache: path.join(base, 'npm') } }));
   run('tar', ['-xzf', path.join(base, filename), '-C', modules]);
   fs.renameSync(path.join(modules, 'package'), path.join(modules, 'harness-everything'));
   // Only what the package says it needs; anything else that is missing has to fail here.
@@ -87,7 +87,9 @@ test('install, check, update preview and uninstall in a terminal, from the packe
     assert.equal(verify.status, 0, verify.text);
     assert.match(verify.text, /INSTALL VERIFICATION PASSED/);
     const status = git(repo, 'status', '--short');
-    assert.equal(walk(repo, columns, rows, ['update', '--dry-run']).left, 0);
+    const preview = walk(repo, columns, rows, ['update', '--dry-run']);
+    assert.equal(preview.status, 1, preview.text);
+    assert.match(preview.text, /The claude CLI was not found\. Install it/, 'no host is on this path, and it says so');
     assert.equal(git(repo, 'status', '--short'), status, 'a preview changes nothing');
 
     const uninstall = walk(repo, columns, rows, ['uninstall'], [ENTER, ENTER]);

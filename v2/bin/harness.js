@@ -331,7 +331,7 @@ function cmdBoard() {
       board.addCard(boardDir, card);
       process.stdout.write(`added ${id}
 Work on it here: ${cliCommand(['board', 'view', id])}   (an agent that starts with HARNESS_ITEM=${id} gets it at once)
-Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispatch --help\n`);
+Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then ${packageCommand('dispatch --help')}\n`);
       if (card.accept && !board.runnable(card.accept, cwd)) process.stderr.write(`Harness: "${card.accept.trim().split(/\s+/)[0]}" in accept is no command here, and then the card never closes. For something that a person confirms, use check instead of accept.\n`);
       for (const { id: other, paths } of board.overlaps(boardDir, card)) process.stderr.write(`Harness: ${id} and ${other} may change the same files (${paths.join(', ')}). Split the paths, or let one wait for the other with depends_on.\n`);
     } catch (error) {

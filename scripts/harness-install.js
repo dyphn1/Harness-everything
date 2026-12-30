@@ -73,7 +73,7 @@ async function main() {
   const command = args[2] || 'install'; // 'install', 'add', 'skills', etc.
   // A mistyped option must not start a different install than the one that was meant.
   const unknown = args.slice(3).find(arg => arg.startsWith('-') && !(OPTIONS[['skill', 'skills'].includes(command) ? 'add' : command] || OPTIONS.install).includes(arg));
-  if (unknown) throw new Error(`unknown option ${unknown}; see harness ${command} --help`);
+  if (unknown) throw new Error(`unknown option ${unknown}; see ${packageCommand(`${command} --help`)}`);
 
   // Reject an invalid source registration before platform files, manifests or
   // installed copies can be changed. Uninstall remains usable after removal.
@@ -116,7 +116,7 @@ async function main() {
     if (!['--skill', '--skills'].includes(arg) || command === 'uninstall') return;
     const name = args[i + 1];
     if (name && !name.startsWith('-')) requestedSkills.push(name);
-    else throw new Error(`${arg} needs a name; see harness ${command} --help`);
+    else throw new Error(`${arg} needs a name; see ${packageCommand(`${command} --help`)}`);
   });
 
   const claudeExists = fs.existsSync(path.join(workspaceRoot, '.claude'));
