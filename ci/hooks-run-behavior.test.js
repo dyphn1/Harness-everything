@@ -75,6 +75,16 @@ test('input over the limit of a script stays silent, as it does alone', t => {
   assert.equal(all.run(group.hooks[0].command, payload).stdout, '');
 });
 
+test('doctor knows that the shared process delivers the lessons', t => {
+  const { base, repo } = world(t, 's');
+  const { deliveryProbe } = require('../v2/lib/probes');
+  const probe = () => deliveryProbe({ home: base, cwd: repo, env: { HOME: base, HARNESS_HOME: path.join(base, '.harness') } }).ok;
+  assert.equal(probe(), false, 'control: a lesson, and no hook');
+  fs.mkdirSync(path.join(base, '.claude'));
+  fs.writeFileSync(path.join(base, '.claude', 'settings.json'), JSON.stringify({ hooks: { PreToolUse: hooks.PreToolUse } }).replaceAll('${CLAUDE_PLUGIN_ROOT}', ROOT.replaceAll('\\', '/')));
+  assert.equal(probe(), true);
+});
+
 test('the gate and the mask keep a process of their own', () => {
   const { BUNDLES } = require('../hooks/scripts/hooks-run');
   assert.ok(Object.values(BUNDLES).flat().every(({ script }) => !/gate|mask|change-size/.test(script)));

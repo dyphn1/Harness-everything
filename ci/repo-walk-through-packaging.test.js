@@ -87,7 +87,9 @@ test('install, check, update preview and uninstall in a terminal, from the packe
     assert.equal(verify.status, 0, verify.text);
     assert.match(verify.text, /INSTALL VERIFICATION PASSED/);
     const status = git(repo, 'status', '--short');
-    assert.equal(walk(repo, columns, rows, ['update', '--dry-run']).left, 0);
+    const preview = walk(repo, columns, rows, ['update', '--dry-run']);
+    assert.equal(preview.status, 1, preview.text);
+    assert.match(preview.text, /The claude CLI was not found\. Install it/, 'no host is on this path, and it says so');
     assert.equal(git(repo, 'status', '--short'), status, 'a preview changes nothing');
 
     const uninstall = walk(repo, columns, rows, ['uninstall'], [ENTER, ENTER]);

@@ -190,7 +190,7 @@ function deliveryProbe({ home = os.homedir(), cwd = process.cwd(), env = process
   const at = { event: 'PreToolUse', cwd: root, env: { ...env, HOME: home } };
   const reads = script => fs.existsSync(path.join(path.dirname(script), 'lib', 'work-context.js'));
   const registered = ['claude-code', 'codex'].some(host => v2HooksRegistered(host, at) || commandsFor(host, at).some(command => {
-    const script = /"([^"]+[\\/](?:codex-)?experience-deliver\.js)"/.exec(command);
+    const script = /"([^"]+[\\/](?:(?:codex-)?experience-deliver|hooks-run)\.js)"/.exec(command);
     return script && reads(script[1]);
   }));
   const plugin = () => {
