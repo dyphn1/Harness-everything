@@ -68,32 +68,23 @@ try {
   allowed(table, 'grep -rn "npm publish" docs/');
   allowed(table, 'git push origin main');
 
-  // Scratch cleanup keeps working for direct commands and PowerShell aliases.
-  const bashScratch = process.platform === 'win32' ? '/tmp/harness-action-gate-safe' : path.join(os.tmpdir(), 'harness-action-gate-safe');
-  allowed(table, `rm -rf "${bashScratch}"`, 'Bash');
-  const psScratch = path.join(sessionDir, 'scratch', 'build');
-  allowed(table, `rm -r -fo "${psScratch}"`, 'PowerShell');
-  allowed(table, `ri -Recurse -Force "${psScratch}"`, 'PowerShell');
+  const unresolved = actionGate.classify(payload('rm -rf "$S"'), table.rules, sessionDir);
+  assert.strictEqual(unresolved?.class, 'unclear', 'unread delete place returns to the agent');
 
-  // An unresolved variable remains conservative rather than creating a new
-  // fail-open path: the gate cannot prove that the target is scratch space.
-  matched(table, 'rm -rf "$S"', 'recursive-delete');
+  const secretKey = ['sk', 'proj', require('crypto').createHash('sha512').update('gate').digest('hex').slice(0, 48)].join('-');
+  const secretPath = path.join(ROOT, secretKey, 'id_rsa');
+  const secretDecision = actionGate.evaluatePreToolUse(payload(`rm "${secretPath}"`), { host: 'claude', sessionDir, ruleTable: table });
+  assert.strictEqual(secretDecision.kind, 'ask');
+  const secretReason = secretDecision.stdout.hookSpecificOutput.permissionDecisionReason;
+  assert.ok(!secretReason.includes(secretKey));
+  assert.ok(secretReason.includes('(its name holds a key)'));
 
-  // A repository checkout may itself live below os.tmpdir() (e.g. a review worktree).
-  // Unknown paths are not proven scratch paths merely because cwd is scratch.
-  const scratchCwd = path.join(sessionDir, 'scratch');
-  matched(table, 'rm -rf "$S"', 'recursive-delete', 'Bash', scratchCwd);
-  matched(table, 'rm -rf "${S}"', 'recursive-delete', 'Bash', scratchCwd);
-  matched(table, 'rm -rf "$HOME/important"', 'recursive-delete', 'Bash', scratchCwd);
-  matched(table, 'rm -rf "~/important"', 'recursive-delete', 'Bash', scratchCwd);
-  matched(table, 'rm -rf "*.txt"', 'recursive-delete', 'Bash', scratchCwd);
-  matched(table, 'ri -Recurse -Force "$env:TARGET"', 'powershell-recursive-force-delete', 'PowerShell', scratchCwd);
-  matched(table, 'rm -r -fo "%TEMP%/important"', 'powershell-recursive-force-delete', 'PowerShell', scratchCwd);
-  // A provably literal scratch path remains allowed even from the same cwd.
-  allowed(table, `rm -rf "${path.join(scratchCwd, 'output')}"`, 'Bash', scratchCwd);
-
-
-  console.log('PASS: destructive-command classifier covers confirmed bypasses while suppressing quoted-text false positives');
+  const longTarget = `${'a'.repeat(230)}`;
+  const controlDecision = actionGate.evaluatePreToolUse(payload(`rm "${path.join(ROOT, `\x1b[31m\ue000${longTarget}`, 'id_rsa')}"`), { host: 'claude', sessionDir, ruleTable: table });
+  const controlReason = controlDecision.stdout.hookSpecificOutput.permissionDecisionReason;
+  assert.ok(!/[\u0000-\u001f\u007f-\u009f\ue000-\uf8ff]/.test(controlReason), 'must strip control and private-use chars');
+  const shown = controlReason.split('This deletes ')[1].split(', which is')[0];
+  assert.strictEqual(shown.length, 200, 'target is capped at 200 chars');  console.log('PASS: destructive-command classifier covers confirmed bypasses while suppressing quoted-text false positives');
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }

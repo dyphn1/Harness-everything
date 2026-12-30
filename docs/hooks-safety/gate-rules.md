@@ -10,6 +10,7 @@ The role decides first, then what can be repaired ([GATE-003](../adr/GATE-003-ho
 
 | Class | Coordinator or person on Claude Code | The same on Codex or Antigravity | Worker, on every host |
 | --- | --- | --- | --- |
+| Unclear | Stops, and tells the agent how to write it | The same | Stops, and tells the agent how to write it |
 | Banned | Stops, and names the safe form | The same | Stops |
 | Irreversible | Asks **every time**, in every permission mode | Stops | Stops |
 | Repairable | Records it, and the permission mode decides; `always-ask` asks | Records it, and the permissions of the host decide; `always-ask` stops | Stops |
@@ -17,7 +18,7 @@ The role decides first, then what can be repaired ([GATE-003](../adr/GATE-003-ho
 
 When a command matches several rules, the most severe class decides. A host that Harness does not know stops every match. Calls that reach the gate: `Bash`, `PowerShell` and `mcp__*` on Claude Code; `Bash`, `apply_patch` and `mcp__*` on Codex; `run_command`, as `Bash`, on Antigravity.
 
-- Codex and Antigravity call every shell `Bash`, also when PowerShell runs the command. On Windows the gate therefore reads their commands both ways, as Bash and as PowerShell. No rule lists `apply_patch`, so a patch passes, with one exception on Codex: a patch that would write the placeholder of a hidden secret into a file that holds the real one is stopped. OpenCode has no action gate.
+- Codex and Antigravity call every shell `Bash`, also when PowerShell runs the command. On Windows the gate therefore reads their commands both ways, as Bash and as PowerShell, and combines both readings (`unclear` wins; only when the command uses `$env:` or a `Verb-Item` cmdlet are `unclear` results from the Bash reading left out). No rule lists `apply_patch`, so a patch passes, with one exception on Codex: a patch that would write the placeholder of a hidden secret into a file that holds the real one is stopped. OpenCode has no action gate.
 - A broken rule table keeps the same rules: the built-in fallback equals the JSON table, and a test compares them.
 
 ## Who runs the call
@@ -38,16 +39,21 @@ Without a signal the record has `role: null`: a coordinator or a person. The rec
 - Where nobody can answer, such as `claude -p`, the call does not run.
 - Any matched command that names a secrets file is irreversible, for example `kubectl apply -f server.key`.
 
-**A recursive delete and `git clean`** are judged by what would be lost. The gate asks Git, which takes about 0.1 to 0.6 seconds on Windows; no other command pays for it.
+**The gate asks where an operation acts.** These three rules apply to deletes, moves and other actions, in every spelling:
 
-| What would go | Class |
-| --- | --- |
-| Only scratch space or caches, or nothing is there | not matched |
-| Only committed files without changes | repairable |
-| Untracked, ignored or changed files; anything outside a repository; a target that the gate cannot read, such as `$X` or `*` | irreversible |
+1. **Protected places always ask**, including inside a safe place. These include secrets files, `.git`, the home folder, hidden first-level folders below home, each safe root, and every folder above a safe root.
+2. **Safe places pass.** The current worktree, another worktree of that repository, host-declared writable folders, system temp in both spellings (even when the home folder lies below it, while the home folder itself stays protected), session scratch, and configured Harness scratch are safe. Null devices (`/dev/null`, `NUL`) have no place and pass. For `find`, each search folder is the place. A safe root itself passes when a name or path filter is given. In a safe root, `git clean` runs a dry run and asks only if it names a protected file; `git -C <folder> mv` checks `<folder>` the same way.
+3. **Every other place asks. If the place cannot be read, the call returns to the agent.** Every delete and move target in the command (including PowerShell comma-separated lists outside quotes) is checked, and an unreadable place wins over everything. An absolute target is judged alone. The message says the place cannot be read and asks for a full path or `cd <full path> &&` before the action.
 
-- **Caches:** `node_modules`, `__pycache__`, `dist`, `build`, `bin`, `coverage`, `target`, `.cache`, `.build-cache`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache`, `.gradle` and `.nyc_output`, and only when Git ignores the folder.
-- A variable is read when its value is certain: `W=/a/b; rm -rf $W/c`.
+For wildcards (`*`, `?`, `[...]`, `{a,b}`), the place is the folder before the first wildcard part, with trailing parts kept so `*/.git` stays protected; `..` behind a wildcard is unreadable. When the wildcard part is the last part, it is also matched against existing names in that folder and any protected match (such as `.env*`, `.env.*`, `*.pem` or `.g*`) asks. When the last part is only `*`, `*.*` or `.*`, the place is that folder itself, so `rm -rf *` in a working folder root asks while `rm -rf dist/*` and `rm -rf <temp>/x/*` pass.
+
+A recursive delete of an existing working folder checks up to 2,000 entries for a secrets file or `.git`, skipping cache folders; deletes below temp, session scratch or configured scratch skip this scan. A match asks. Reaching the limit without a match passes.
+
+For variables, `$TEMP`, `$TMP`, `$TMPDIR`, `$HOME` and `$USERPROFILE` read the hook environment (case-exact in Bash; `$env:` in PowerShell only). Single assignments, chained values (`S=<temp>/x; T="$S/y"`), `"$(mktemp -d)"` and `${T:?}` count; `${T:-x}`, `$` inside single quotes and here-document bodies do not expand.
+
+Writes have one narrow rule: a write (including redirects without a space, such as `>.env` or `2>.env`) to a protected secrets file or `.git` asks. Every other write passes, including one whose target cannot be read; redirects do not count as targets for deletes, moves or `cd`. For PowerShell and `cmd` deletes, only `/s`, `/q` and `/f` are dropped as options.
+
+The deliberate cost is that deletes of uncommitted work and notes inside a working folder pass without a question. The gate asks about the place where an operation acts, not the verb or its spelling.
 
 ## How a command is read
 
@@ -75,10 +81,10 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `git-reset-hard` | `git reset --hard` | `git reset --keep` |
 | `git-discard-changes` | `git checkout -- .`, `git checkout -f`, `git restore .`, `git restore --staged --worktree .` | One named file, `git restore --staged .` |
 | `git-stash-clear` | `git stash clear` | `git stash drop` |
-| `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX` | `git clean -nfd`, a clean that takes only caches |
-| `recursive-delete` | `rm -r`, `rm -rf` outside scratch space | `rm -f file`, a scratch path, `$TMPDIR/x`, an ignored `node_modules` |
-| `find-delete` | `find … -delete`, `find … -exec rm` outside scratch space | `find` without them |
-| `powershell-recursive-force-delete` | `Remove-Item -Recurse` and its aliases, `cmd /c rmdir /s` and `cmd /c del /s`, outside scratch space | One file, `-WhatIf` |
+| `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX`; in a safe root a dry run checks for protected files | `git clean -nfd`, a safe root with no protected file in its dry run |
+| `recursive-delete` | `rm`, `rmdir`, with or without recursive flags; asks by place | a safe place |
+| `find-delete` | `find … -delete`, `find … -exec rm`; asks by search folder | a safe search folder; the safe root itself with a name or path filter |
+| `powershell-recursive-force-delete` | `Remove-Item` and its aliases, `cmd /c rmdir` and `cmd /c del`; asks by place | a safe place, `-WhatIf` |
 | `sql-destructive-ddl` | `DROP TABLE`, `DATABASE` or `SCHEMA`, `TRUNCATE`, `DELETE FROM` without `WHERE` | `truncate -s 0 app.log` |
 | `package-publish` | `npm publish` and the same in pnpm, yarn, cargo and poetry, `twine upload`, `docker push` | `--dry-run` |
 | `github-release-create` | `gh release create` | `--draft` |
@@ -98,7 +104,7 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | --- | --- |
 | Banned | `git-reset-hard`, `git-discard-changes` |
 | Repairable | `git-force-push`, `git-remote-delete`, `package-publish`, `github-release-create`, `production-deploy` |
-| By what is lost | `git-clean-force-delete`, `recursive-delete`, `find-delete`, `powershell-recursive-force-delete` |
+| By place | `git-clean-force-delete`, `recursive-delete`, `find-delete`, `powershell-recursive-force-delete` |
 | Irreversible | every other rule |
 
 **Secrets files:** `.env` and `.env.<name>` (not `example`, `sample`, `template` or `dist`), private SSH keys, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.npmrc`, `.netrc`, `.pgpass`, `.pypirc`, `.git-credentials`, the start files of a shell (`.zshrc`, `.zprofile`, `.bashrc`, `.profile`, `.envrc` and the like), `.aws/credentials`, `.kube/config`, `credentials.json` and service account files.
@@ -119,16 +125,6 @@ There is no value that lets them pass without a question. Any other value, or a 
 **Adding is free, pushing is asked** (owner, 2026-12-27). `git add` of a secrets file can be undone, so on Claude Code and Codex it only gives the model a reminder. The push cannot be undone. What a push sends is read from the settings of git (`push.default`, `remote.<name>.push`, `remote.pushDefault`); a name that is not known, such as `$BRANCH`, counts as any branch or tag. When the same command switches, merges or does another step before the push that can change what is sent, the gate does not guess: any secrets file in the repository that the remote does not have is asked about, and the message says to run the push on its own, which is read exactly. Limits: only the file name counts, not the content; the remote is known from its tracking branches, and one without any counts as if it had what every other remote has. A search that takes longer than three seconds looks at the files of the present commit only.
 
 **Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
-
-**Scratch space** is the temporary directory of the system, the scratch folder of the session, and what you name yourself in `~/.harness/config.json`:
-
-```json
-{ "scratch": ["D:/work", "!D:/work/keep"] }
-```
-
-Deletes inside `D:/work` pass without a question. `D:/work` itself, `D:/work/keep` and every folder that holds it still ask. Use full paths; with an exception that is no full path, the whole list does not count. An agent that edits this file can widen it, so the setting protects against mistakes only.
-
-A `cd` before a relative target counts. A target the gate cannot resolve is treated as outside.
 
 ## Structured tool rules
 
@@ -166,6 +162,8 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 - On Codex and Antigravity a person who wants a stopped action has to run it.
 - A package or a deploy that carries a secrets file is only noticed when the command names the file.
 - What an earlier part of the same command does to the files is not seen, except `mv` and Git commands before `git clean`.
+- The recursive scan stops after 2,000 entries and skips cache folders. A protected file below a skipped cache folder is not found by that scan.
+- Shell text inside scripts or encoded commands is not read. Only the command forms listed above are classified.
 - The role protects against mistakes. A worker that removes its signal counts as the coordinator.
 
 ## Evidence

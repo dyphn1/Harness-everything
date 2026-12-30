@@ -236,25 +236,10 @@ try {
   }, { sessionDir });
   check(integrityPost.record && integrityPost.record.disposition === 'integrity-violation', 'changed structured payload cannot reuse a prior approval/audit decision');
 
-  const nonScratchTarget = process.platform === 'win32'
-    ? 'C:\\workspace\\harness-project\\build'
-    : '/opt/harness-project/build';
-  const psDelete = payload(`Remove-Item -Recurse -Force "${nonScratchTarget}"`, { tool: 'PowerShell', toolUseId: 'ps-delete' });
-  const psDeleteDecision = actionGate.evaluatePreToolUse(psDelete, { host: 'claude', sessionDir, ruleTable: table });
-  check(psDeleteDecision.kind === 'ask' && psDeleteDecision.rule.id === 'powershell-recursive-force-delete', 'PowerShell recursive force delete outside scratch is gated');
-
-  const scratchTarget = path.join(sessionDir, 'scratch', 'build');
-  const psScratch = payload(`Remove-Item -Recurse -Force "${scratchTarget}"`, { tool: 'PowerShell', toolUseId: 'ps-scratch' });
-  check(actionGate.evaluatePreToolUse(psScratch, { host: 'claude', sessionDir, ruleTable: table }).kind === 'allow', 'PowerShell recursive force delete inside session scratch is exempt');
-
-  const rmDelete = actionGate.evaluatePreToolUse(payload(`rm -rf "${nonScratchTarget}"`, { toolUseId: 'rm-delete' }), { host: 'claude', sessionDir, ruleTable: table });
-  check(rmDelete.kind === 'ask' && rmDelete.rule.id === 'recursive-delete', 'rm -rf outside scratch is gated');
-  const rmScratch = actionGate.evaluatePreToolUse(payload(`rm -rf "${path.join(os.tmpdir(), 'harness-safe-scratch')}"`, { toolUseId: 'rm-scratch' }), { host: 'claude', sessionDir, ruleTable: table });
-  check(rmScratch.kind === 'allow', 'rm -rf inside OS temp is exempt');
-
   const ruleCases = [
     ['git reset --hard HEAD', 'git-reset-hard'],
     ['git clean -fd "$UNKNOWN"', 'git-clean-force-delete'],
+    ['git stash clear', 'git-stash-clear'],
     ['psql -c "DROP TABLE users"', 'sql-destructive-ddl'],
     ['npm publish', 'package-publish'],
     ['gh release create v1.2.3', 'github-release-create'],
@@ -263,9 +248,14 @@ try {
   for (let i = 0; i < ruleCases.length; i++) {
     const [command, expected] = ruleCases[i];
     const result = actionGate.evaluatePreToolUse(payload(command, { toolUseId: `rule-${i}` }), { host: 'claude', sessionDir, ruleTable: table });
-    const kind = { banned: 'deny', irreversible: 'ask', repairable: 'defer' }[result.rule.class];
+    const kind = { banned: 'deny', irreversible: 'ask', repairable: 'defer', unclear: 'deny' }[result.rule.class];
     check(result.kind === kind && result.rule.id === expected, `${command} matches ${expected}`);
   }
+  const unclearClean = actionGate.evaluatePreToolUse(payload('git clean -fd "$UNKNOWN"', { toolUseId: 'unclear-clean' }), { host: 'claude', sessionDir, ruleTable: table, policy: 'always-ask' });
+  check(unclearClean.kind === 'deny' && unclearClean.rule.class === 'unclear', 'unclear git clean stops even under always-ask');
+  let rejectedUnclearRule = false;
+  try { actionGate.validateRuleTable({ schemaVersion: 1, rules: [{ id: 'bad', tools: ['Bash'], pattern: 'x', reason: 'r', class: 'unclear' }] }); } catch (_) { rejectedUnclearRule = true; }
+  check(rejectedUnclearRule, 'JSON rule table cannot declare class unclear');
 
   const codexDecision = actionGate.evaluatePreToolUse(payload('git stash clear', { toolUseId: 'codex-block' }), { host: 'codex', sessionDir, ruleTable: table });
   check(codexDecision.kind === 'block' && codexDecision.exitCode === 2, 'host without verified ask-style decision blocks with exit 2');
