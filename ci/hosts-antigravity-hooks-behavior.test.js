@@ -307,6 +307,29 @@ try {
     assert.strictEqual(denyRm.decision, 'deny', 'rm -rf / must be denied');
     assert.ok(denyRm.reason.includes('destructive') || denyRm.reason.includes('actionGate:recursive-delete'), 'Must provide actionable reason');
 
+    // Canonical Action Gate: Unclear delete is denied with the unclear-delete message on coordinator, worker, and always-ask
+    const expectedUnclearMsg = '[Harness actionGate:recursive-delete] The gate cannot tell what this deletes: $X. Nothing was run. Run the delete as a command of its own, with the full path and without variables or wildcards.';
+    for (const extra of [
+      { label: 'coordinator', payload: { conversationId: 'conv-unclear', rootConversationId: 'conv-unclear' }, env: {} },
+      { label: 'worker', payload: { conversationId: 'conv-unclear-sub', rootConversationId: 'conv-unclear' }, env: {} },
+      { label: 'always-ask', payload: { conversationId: 'conv-unclear-ask', rootConversationId: 'conv-unclear-ask' }, env: { HARNESS_ACTION_GATE_POLICY: 'always-ask' } }
+    ]) {
+      const denyUnclear = runHook('antigravity-tool-guard.js', {
+        toolCall: { id: `toolu_unclear_${extra.label}`, name: 'run_command', args: { CommandLine: 'rm -rf "$X"', Cwd: wsA } },
+        workspacePaths: [wsA],
+        ...extra.payload
+      }, extra.env);
+      assert.strictEqual(denyUnclear.decision, 'deny', `unclear delete must be denied for ${extra.label}`);
+      assert.strictEqual(denyUnclear.reason, expectedUnclearMsg, `unclear delete message for ${extra.label}`);
+    }
+    const agyGateDirect = spawnSync(process.execPath, [path.join(SCRIPTS_DIR, 'action-gate.js')], {
+      input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'toolu_agy_cli_unclear', tool_input: { command: 'rm -rf "$X"' }, cwd: wsA }),
+      encoding: 'utf8',
+      env: { ...process.env, HARNESS_STATE_HOME: tempStateHome, HARNESS_ACTION_GATE_HOST: 'antigravity', HARNESS_ACTION_GATE_POLICY: '' }
+    });
+    assert.strictEqual(agyGateDirect.status, 2, 'antigravity host must exit 2 on unclear delete');
+    assert.ok(agyGateDirect.stderr.includes(expectedUnclearMsg), agyGateDirect.stderr);
+
     // Canonical Action Gate: args.Cwd parity for outside-scratch relative delete
     const scratchSubdir = path.join(tempRoot, 'scratch-run');
     fs.mkdirSync(scratchSubdir, { recursive: true });

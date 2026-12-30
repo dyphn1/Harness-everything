@@ -37,6 +37,7 @@ A **worker** is an agent that another agent or a launcher started. Everyone else
 
 | Class | Meaning | Coordinator, host can ask | Coordinator, host cannot ask | Worker |
 | --- | --- | --- | --- | --- |
+| Unclear | The gate cannot tell what a delete removes | stop, and tell the agent how to write it | stop, and tell the agent how to write it | stop, and tell the agent how to write it |
 | Banned | A safe form exists | stop, and name the safe form | stop | stop |
 | Irreversible | Nothing can be repaired afterwards | ask every time | stop | stop |
 | Repairable | Can be dealt with afterwards | record | record | stop |
@@ -58,6 +59,20 @@ A **worker** is an agent that another agent or a launcher started. Everyone else
 This replaces "on a host where Harness has no verified way to ask, a matched action is blocked", for repairable actions of the coordinator only.
 
 **Why:** a full block goes too far for work that can be repaired, and most workers do not need these actions at all. **Limit:** the gate protects against mistakes. A worker that removes its signal gets around it.
+
+## Amendment: an unreadable delete returns to the agent
+
+> Owner's decision of 2026-12-30 in [#848](https://github.com/dyphn1/Harness-everything/issues/848).
+
+| Class | Meaning | Coordinator, host can ask | Coordinator, host cannot ask | Worker |
+| --- | --- | --- | --- | --- |
+| Unclear | The gate cannot tell what a delete removes | stop, and tell the agent how to write it | stop, and tell the agent how to write it | stop, and tell the agent how to write it |
+
+- **What counts as `unclear`:** a recursive delete (`rm`, `find`, PowerShell/cmd) or `git clean` whose target is missing, holds a variable or wildcard, sits behind an unreadable `cd`, follows a move to a path that is not there yet, or follows another git change before `git clean`.
+- **Order:** `unclear` outranks every other class, and runs before the worker check and `always-ask`, so a compound command cannot hide an unreadable delete behind an approval for something else.
+- **No dead end:** when one standalone delete names a literal path that happens to hold `[`, `]`, `{`, `}` or `%` (such as `app/[id]`), it stays `irreversible` and asks the user with that path.
+- **Why:** a compound command can always be written so that the gate cannot read it, and the user should only be asked about a known loss.
+- **Rejected alternative:** reading more shell spellings (such as `mktemp`, variables in `cd` or `$env:TEMP`) — a review found commands that would have passed wrongly.
 
 ## Why
 

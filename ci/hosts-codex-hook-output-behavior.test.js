@@ -101,3 +101,28 @@ test('every registered hook answers in a form that Codex accepts', t => {
   }
   assert.ok(spoke >= 7, `only ${spoke} answers were looked at`);
 });
+
+test('codex stops unclear deletes with exit 2 and message for coordinator, worker, and always-ask', () => {
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-unclear-')));
+  try {
+    const envBase = { ...process.env, HOME: base, USERPROFILE: base, CODEX_HOME: path.join(base, 'codex'), HARNESS_HOME: path.join(base, '.harness'), HARNESS_STATE_HOME: path.join(base, 'state'), PLUGIN_ROOT: PACKAGE };
+    for (const [cmd, expectedMsg] of [
+      ['rm -rf "$X"', '[Harness actionGate:recursive-delete] The gate cannot tell what this deletes: $X. Nothing was run. Run the delete as a command of its own, with the full path and without variables or wildcards.'],
+      ['git -C "$X" clean -fd', '[Harness actionGate:git-clean-force-delete] The gate cannot tell what this deletes: $X. Nothing was run. Run git clean as a command of its own, in the form git -C <full path> clean …'],
+    ]) {
+      for (const extraEnv of [{}, { HARNESS_ROLE: 'worker' }, { HARNESS_ACTION_GATE_POLICY: 'always-ask' }]) {
+        const r = spawnSync(process.execPath, [path.resolve(__dirname, '..', 'hooks', 'scripts', 'codex-action-gate.js')], {
+          cwd: base,
+          env: { ...envBase, ...extraEnv },
+          encoding: 'utf8',
+          input: JSON.stringify({ hook_event_name: 'PreToolUse', session_id: 's', turn_id: 't', cwd: base, tool_name: 'Bash', tool_use_id: 'u-unclear', tool_input: { command: cmd } }),
+        });
+        assert.equal(r.status, 2);
+        assert.equal(r.stdout.trim(), '');
+        assert.ok(r.stderr.includes(expectedMsg), r.stderr);
+      }
+    }
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

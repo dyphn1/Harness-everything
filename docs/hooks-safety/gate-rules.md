@@ -10,6 +10,7 @@ The role decides first, then what can be repaired ([GATE-003](../adr/GATE-003-ho
 
 | Class | Coordinator or person on Claude Code | The same on Codex or Antigravity | Worker, on every host |
 | --- | --- | --- | --- |
+| Unclear | Stops, and tells the agent how to write it | The same | Stops, and tells the agent how to write it |
 | Banned | Stops, and names the safe form | The same | Stops |
 | Irreversible | Asks **every time**, in every permission mode | Stops | Stops |
 | Repairable | Records it, and the permission mode decides; `always-ask` asks | Records it, and the permissions of the host decide; `always-ask` stops | Stops |
@@ -44,7 +45,10 @@ Without a signal the record has `role: null`: a coordinator or a person. The rec
 | --- | --- |
 | Only scratch space or caches, or nothing is there | not matched |
 | Only committed files without changes | repairable |
-| Untracked, ignored or changed files; anything outside a repository; a target that the gate cannot read, such as `$X` or `*` | irreversible |
+| Untracked, ignored or changed files; anything outside a repository; one standalone delete of a literal path holding `[`, `]`, `{`, `}` or `%` | irreversible |
+| No target; a variable or wildcard; a relative target behind an unknown `cd`; a move to a path not on disk yet; a `git clean` after another git command or with an unreadable folder or option | unclear |
+
+When a delete or `git clean` is `irreversible`, the prompt names the lost path or folder. When it is `unclear`, the gate stops the call and tells the agent to run the delete on its own with the full path.
 
 - **Caches:** `node_modules`, `__pycache__`, `dist`, `build`, `bin`, `coverage`, `target`, `.cache`, `.build-cache`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache`, `.gradle` and `.nyc_output`, and only when Git ignores the folder.
 - A variable is read when its value is certain: `W=/a/b; rm -rf $W/c`.
@@ -120,7 +124,7 @@ There is no value that lets them pass without a question. Any other value, or a 
 
 **Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
 
-**Scratch space** is the temporary directory of the system, the scratch folder of the session, and what you name yourself in `~/.harness/config.json`:
+**Scratch space** is the temporary directory of the system (and its resolved real path, so Windows short names and macOS links match full paths), the scratch folder of the session, and what you name yourself in `~/.harness/config.json`:
 
 ```json
 { "scratch": ["D:/work", "!D:/work/keep"] }
@@ -128,7 +132,7 @@ There is no value that lets them pass without a question. Any other value, or a 
 
 Deletes inside `D:/work` pass without a question. `D:/work` itself, `D:/work/keep` and every folder that holds it still ask. Use full paths; with an exception that is no full path, the whole list does not count. An agent that edits this file can widen it, so the setting protects against mistakes only.
 
-A `cd` before a relative target counts. A target the gate cannot resolve is treated as outside.
+A `cd` before a relative target counts when the folder is known. A target the gate cannot resolve stops and returns to the agent as `unclear`.
 
 ## Structured tool rules
 
@@ -166,6 +170,7 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 - On Codex and Antigravity a person who wants a stopped action has to run it.
 - A package or a deploy that carries a secrets file is only noticed when the command names the file.
 - What an earlier part of the same command does to the files is not seen, except `mv` and Git commands before `git clean`.
+- A standalone delete whose path contains `[`, `]`, `{`, `}` or `%` (such as `app/[id]`) cannot be made clearer, so it still asks the user when written as one command on its own.
 - The role protects against mistakes. A worker that removes its signal counts as the coordinator.
 
 ## Evidence

@@ -78,6 +78,7 @@ try {
   // An unresolved variable remains conservative rather than creating a new
   // fail-open path: the gate cannot prove that the target is scratch space.
   matched(table, 'rm -rf "$S"', 'recursive-delete');
+  assert.strictEqual(actionGate.classify(payload('rm -rf "$S"'), table.rules, sessionDir).class, 'unclear');
 
   // A repository checkout may itself live below os.tmpdir() (e.g. a review worktree).
   // Unknown paths are not proven scratch paths merely because cwd is scratch.
@@ -89,6 +90,22 @@ try {
   matched(table, 'rm -rf "*.txt"', 'recursive-delete', 'Bash', scratchCwd);
   matched(table, 'ri -Recurse -Force "$env:TARGET"', 'powershell-recursive-force-delete', 'PowerShell', scratchCwd);
   matched(table, 'rm -r -fo "%TEMP%/important"', 'powershell-recursive-force-delete', 'PowerShell', scratchCwd);
+  assert.strictEqual(actionGate.classify(payload('rm -r -fo "%TEMP%/important"', 'PowerShell', scratchCwd), table.rules, sessionDir).class, 'irreversible');
+
+  // Shown target/path sanitizes secrets, control chars, private-use chars, and caps at 200 chars while keeping $, *, quotes.
+  const secretKey = ['sk', 'proj', require('crypto').createHash('sha512').update('gate').digest('hex').slice(0, 48)].join('-');
+  const secretDecision = actionGate.evaluatePreToolUse(payload(`rm -rf "$X/${secretKey}"`), { host: 'claude', sessionDir, ruleTable: table });
+  assert.strictEqual(secretDecision.kind, 'deny');
+  assert.ok(!secretDecision.stdout.hookSpecificOutput.permissionDecisionReason.includes(secretKey));
+  assert.ok(secretDecision.stdout.hookSpecificOutput.permissionDecisionReason.includes('(its name holds a key)'));
+
+  const controlCommand = `rm -rf "\x1b[31m$X\ue000*'q'${'a'.repeat(230)}"`;
+  const controlDecision = actionGate.evaluatePreToolUse(payload(controlCommand), { host: 'claude', sessionDir, ruleTable: table });
+  const controlReason = controlDecision.stdout.hookSpecificOutput.permissionDecisionReason;
+  assert.ok(!/[\u0000-\u001f\u007f-\u009f\ue000-\uf8ff]/.test(controlReason), 'must strip control and private-use chars');
+  assert.ok(controlReason.includes("$X*'q'"), 'must keep real $, *, and quotes');
+  const shown = controlReason.split('The gate cannot tell what this deletes: ')[1].split('. Nothing was run.')[0];
+  assert.strictEqual(shown.length, 200, 'target is capped at 200 chars');
   // A provably literal scratch path remains allowed even from the same cwd.
   allowed(table, `rm -rf "${path.join(scratchCwd, 'output')}"`, 'Bash', scratchCwd);
 

@@ -19,8 +19,8 @@ const ASK_CAPABLE_HOSTS = new Set(['claude']);
 const RECORDING_HOSTS = new Set(['codex', 'agy', 'antigravity']);
 const VALID_SCOPES = new Set(['always', 'outside-scratch']);
 // GATE-003: the more severe class decides when a command matches several rules. 'by-loss' asks Git.
-const SEVERITY = { repairable: 1, irreversible: 2, banned: 3 };
-const VALID_CLASSES = new Set([...Object.keys(SEVERITY), 'by-loss']);
+const SEVERITY = { repairable: 1, irreversible: 2, banned: 3, unclear: 4 };
+const VALID_CLASSES = new Set(['repairable', 'irreversible', 'banned', 'by-loss']);
 const POLICY_ENV = 'HARNESS_ACTION_GATE_POLICY';
 const DEFER_POLICY = 'defer-to-host';
 const ALWAYS_ASK_POLICY = 'always-ask';
@@ -544,6 +544,7 @@ function isWithin(target, root) {
 
 function scratchRoots(payload, sessionDir) {
   const roots = [os.tmpdir(), path.join(sessionDir, 'scratch')];
+  try { roots.push(fs.realpathSync.native(os.tmpdir())); } catch (_) {}
   // Git Bash/MSYS exposes the Windows temp area as /tmp (and sometimes
   // /var/tmp). Treat those aliases as scratch on Windows instead of gating a
   // harmless temp cleanup merely because the host path syntax differs.
@@ -551,7 +552,7 @@ function scratchRoots(payload, sessionDir) {
   const declared = payload && (payload.scratchpad_path || payload.scratchpadPath || (payload.harness && payload.harness.scratchpadPath));
   if (declared) roots.push(declared);
   if (process.env.HARNESS_SCRATCH_DIR) roots.push(process.env.HARNESS_SCRATCH_DIR);
-  return roots.filter(Boolean);
+  return [...new Set(roots.filter(Boolean))];
 }
 
 function isStaticDeleteTarget(target) {
@@ -567,7 +568,8 @@ function isStaticDeleteTarget(target) {
 // The class of a delete, or null when nothing is lost: only scratch space or caches go.
 function classByLoss(rule, text, payload, sessionDir) {
   const cwd = (payload && payload.cwd) || process.cwd();
-  return rule.id === 'git-clean-force-delete' ? classOfClean(text, cwd) : classOfDelete(rule, text, cwd, scratchRoots(payload, sessionDir), exactPayloadText(payload));
+  const exact = exactPayloadText(payload);
+  return rule.id === 'git-clean-force-delete' ? classOfClean(text, cwd, exact) : classOfDelete(rule, text, cwd, scratchRoots(payload, sessionDir), exact);
 }
 
 // Reads `W=/a/b; rm -rf $W/c`. Only a variable that certainly has one plain value counts: set once, as a command
@@ -609,44 +611,80 @@ function userScratch() {
     && !keep.some(folder => isWithin(target, folder) || isWithin(folder, target));
 }
 
+// Sanitize target/path shown to the user/agent: reveal command-read markers, strip control/PUA chars, mask secrets, cap at 200.
+function safeShown(value) {
+  const clean = reveal(String(value || '')).replace(/[\u0000-\u001f\u007f-\u009f\ue000-\uf8ff]/g, '');
+  return findSecrets(clean).size ? '(its name holds a key)' : clean.slice(0, 200);
+}
+
+const singleDelete = exact => !/[;&|\r\n$`*?]/.test(exact) && !/(?:^|[\s"'=])~/.test(exact);
+
 function classOfDelete(rule, text, cwd, roots, exact) {
   const targets = deleteTargets(text, rule.id, cwd);
-  if (targets.length === 0) return 'irreversible'; // uncertain target => gate conservatively
+  if (targets.length === 0) return { class: 'unclear', target: '(no target)' };
   const value = knownVariables(text, exact);
   const isUserScratch = userScratch();
   const moves = /(?:^|[;&|(\n]\s*)(?:git\s+(?:\S+\s+)*)?(?:mv|move|Move-Item|mi)\s/i.test(text); // may put a file where none is now
+  const single = singleDelete(exact);
+  const lost = [];
   let found = null;
   for (const { target, folders } of targets) {
     const whole = value(target).replace(/(?<=[^\\/])[\\/]\*$/, ''); // `dist/*` is the content of dist
-    if (!isStaticDeleteTarget(whole)) return 'irreversible';
+    if (!isStaticDeleteTarget(whole)) {
+      if (!single || whole.startsWith('~') || folders.some(folder => !folder && !pathApiFor(whole).isAbsolute(whole))) return { class: 'unclear', target };
+      for (const folder of folders) {
+        const absolute = absoluteTarget(whole, folder);
+        if (!lost.includes(absolute)) lost.push(absolute);
+      }
+      continue;
+    }
     for (const folder of folders) {
-      if (!folder && !pathApiFor(whole).isAbsolute(whole)) return 'irreversible';
+      if (!folder && !pathApiFor(whole).isAbsolute(whole)) return { class: 'unclear', target };
       const absolute = absoluteTarget(whole, folder);
       if (roots.some(root => isWithin(absolute, root)) || isUserScratch(absolute)) continue;
-      const loss = moves && !fs.existsSync(absolute) ? 'lost' : lostByDelete(absolute);
-      if (loss === 'lost') return 'irreversible';
+      if (moves && !fs.existsSync(absolute)) return { class: 'unclear', target };
+      const loss = lostByDelete(absolute);
+      if (loss === 'lost' && !lost.includes(absolute)) lost.push(absolute);
       if (loss === 'committed') found = 'repairable';
     }
   }
-  return found;
+  if (lost.length) {
+    const extra = lost.length > 1 ? ` and ${lost.length - 1} more` : '';
+    return { class: 'irreversible', askReason: `Would delete ${safeShown(lost[0])}${extra}. Git cannot bring back all of it.` };
+  }
+  return found ? { class: found } : null;
 }
 
-function classOfClean(text, cwd) {
+function classOfClean(text, cwd, exact) {
   let calls = 0;
-  let lost = false;
   let moved = false; // `git reset && git clean` also takes files that Git knows now
+  let unclearTarget = null;
+  const lostFolders = [];
+  const single = singleDelete(exact);
   walkCommands(text, cwd, (verb, rest, folders) => {
-    if (verb !== 'git') return;
+    if (verb !== 'git' || unclearTarget) return;
     const { inside, command, args } = gitCall(rest);
     if (command !== 'clean') {
       if (!/^(?:status|diff|log|show|fetch|ls-files|rev-parse|branch)$/.test(command)) moved = true;
       return;
     }
     calls++;
-    lost = lost || moved || !args.every(isStaticDeleteTarget)
-      || folders.some(folder => !folder || !isStaticDeleteTarget(inside) || lostByClean(absoluteTarget(inside, folder), args) === 'lost');
+    if (moved) { unclearTarget = inside === '.' ? [verb, ...rest].join(' ') : inside; return; }
+    const badArg = args.find(arg => !isStaticDeleteTarget(arg));
+    if (badArg && (!single || badArg.startsWith('~'))) { unclearTarget = badArg; return; }
+    if (!isStaticDeleteTarget(inside) && (!single || inside.startsWith('~'))) { unclearTarget = inside; return; }
+    for (const folder of folders) {
+      if (!folder) { unclearTarget = inside === '.' ? [verb, ...rest].join(' ') : inside; return; }
+      const targetFolder = absoluteTarget(inside, folder);
+      if (badArg || !isStaticDeleteTarget(inside) || lostByClean(targetFolder, args) === 'lost') {
+        if (!lostFolders.includes(targetFolder)) lostFolders.push(targetFolder);
+      }
+    }
   });
-  return calls && !lost ? null : 'irreversible';
+  if (unclearTarget) return { class: 'unclear', target: unclearTarget };
+  if (!calls) return { class: 'unclear', target: '(no target)' };
+  if (lostFolders.length) return { class: 'irreversible', askReason: `git clean would delete files in ${safeShown(lostFolders[0])} that Git cannot bring back.` };
+  return null;
 }
 
 // Codex and Antigravity call every shell Bash. On Windows it is PowerShell unless the user chose another one,
@@ -676,11 +714,11 @@ function matchesAs(tool, exact, payload, rules, sessionDir) {
   for (const rule of rules) {
     if (!rule.tools.includes(tool)) continue;
     if (!new RegExp(rule.pattern, rule.flags || '').test(text)) continue;
-    let group = rule.class === 'by-loss' ? classByLoss(rule, text, payload, sessionDir) : rule.class || 'irreversible';
-    if (!group) continue;
+    const resolved = rule.class === 'by-loss' ? classByLoss(rule, text, payload, sessionDir) : { class: rule.class || 'irreversible' };
+    if (!resolved) continue;
     // The content decides: what names a secrets file cannot be taken back.
-    if (group === 'repairable' && new RegExp(SECRETS_FILE).test(reveal(text))) group = 'irreversible';
-    found.push({ ...rule, class: group });
+    if (resolved.class === 'repairable' && new RegExp(SECRETS_FILE).test(reveal(text))) resolved.class = 'irreversible';
+    found.push({ ...rule, ...resolved });
   }
   if (!shell) return found;
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) found.push(KEY_SEND);
@@ -962,11 +1000,18 @@ function evaluatePreToolUse(payload, options = {}) {
       ? { kind: 'deny', exitCode: 0, stdout: denyOutput(why), stderr: null, rule, table, record }
       : { kind: 'block', exitCode: 2, stdout: null, stderr: why, rule, table, record };
   };
+  if (rule.class === 'unclear') {
+    const how = rule.id === 'git-clean-force-delete'
+      ? 'Run git clean as a command of its own, in the form git -C <full path> clean …'
+      : 'Run the delete as a command of its own, with the full path and without variables or wildcards.';
+    return stop(`[Harness actionGate:${rule.id}] The gate cannot tell what this deletes: ${safeShown(rule.target)}. Nothing was run. ${how}`, 'unclear-delete');
+  }
   // GATE-003: first who runs it, then what can be repaired.
   if (roleOf(payload, options).role === 'worker') return stop(`${reason} A worker does not run this. Leave it undone and name it in your report, so that the coordinator can decide.`, 'worker');
   if (rule.class === 'banned') return stop(reason, 'banned');
   const leaving = LEAVING.has(rule.id) ? leavingSetting() : { value: 'ask' };
-  const risk = [highRisk(payload, rule) || reason, table.degraded && highRisk(payload, rule) && reason, leaving.problem].filter(Boolean).join(' ');
+  const askBase = rule.askReason ? decisionReason({ ...rule, reason: rule.askReason }, table) : null;
+  const risk = [askBase || highRisk(payload, rule) || reason, table.degraded && !askBase && highRisk(payload, rule) && reason, leaving.problem].filter(Boolean).join(' ');
   if (asks && leaving.value === 'deny') return stop(`${risk} The user's Harness config refuses this. Do not send it another way.`, 'user-config-secrets-leaving-deny');
   if (asks && (rule.class !== 'repairable' || gatePolicy(options) === ALWAYS_ASK_POLICY)) {
     const record = recordDecision(payload, rule, table, host, 'pending-approval', decided);

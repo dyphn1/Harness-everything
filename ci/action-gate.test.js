@@ -255,6 +255,7 @@ try {
   const ruleCases = [
     ['git reset --hard HEAD', 'git-reset-hard'],
     ['git clean -fd "$UNKNOWN"', 'git-clean-force-delete'],
+    ['git stash clear', 'git-stash-clear'],
     ['psql -c "DROP TABLE users"', 'sql-destructive-ddl'],
     ['npm publish', 'package-publish'],
     ['gh release create v1.2.3', 'github-release-create'],
@@ -263,9 +264,14 @@ try {
   for (let i = 0; i < ruleCases.length; i++) {
     const [command, expected] = ruleCases[i];
     const result = actionGate.evaluatePreToolUse(payload(command, { toolUseId: `rule-${i}` }), { host: 'claude', sessionDir, ruleTable: table });
-    const kind = { banned: 'deny', irreversible: 'ask', repairable: 'defer' }[result.rule.class];
+    const kind = { banned: 'deny', irreversible: 'ask', repairable: 'defer', unclear: 'deny' }[result.rule.class];
     check(result.kind === kind && result.rule.id === expected, `${command} matches ${expected}`);
   }
+  const unclearClean = actionGate.evaluatePreToolUse(payload('git clean -fd "$UNKNOWN"', { toolUseId: 'unclear-clean' }), { host: 'claude', sessionDir, ruleTable: table, policy: 'always-ask' });
+  check(unclearClean.kind === 'deny' && unclearClean.rule.class === 'unclear', 'unclear git clean stops even under always-ask');
+  let rejectedUnclearRule = false;
+  try { actionGate.validateRuleTable({ schemaVersion: 1, rules: [{ id: 'bad', tools: ['Bash'], pattern: 'x', reason: 'r', class: 'unclear' }] }); } catch (_) { rejectedUnclearRule = true; }
+  check(rejectedUnclearRule, 'JSON rule table cannot declare class unclear');
 
   const codexDecision = actionGate.evaluatePreToolUse(payload('git stash clear', { toolUseId: 'codex-block' }), { host: 'codex', sessionDir, ruleTable: table });
   check(codexDecision.kind === 'block' && codexDecision.exitCode === 2, 'host without verified ask-style decision blocks with exit 2');
