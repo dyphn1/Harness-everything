@@ -92,6 +92,7 @@ On host paths that can persist it, `prompt-route.js` records session-scoped `wor
 
 For selected team topologies on Claude:
 
+- on Claude Code `hooks-run.js` runs the reminders and records of a tool event in one process; its table names them. The gate, the secret mask and the size check keep their own process;
 - `workflow-remind.js` observes supported mutation/worktree/team state and emits reminders;
 - Team owns stage contracts, `dependsOn`/`writeSet`, validated execution batches, objective per-stage checks, synthesis, cold verification, and bounded re-plans;
 - `workflow-stop-gate.js` reports unresolved stage/verification evidence without rejecting Stop;

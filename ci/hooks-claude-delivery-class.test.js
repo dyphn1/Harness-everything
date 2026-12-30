@@ -9,7 +9,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
-const { hooks } = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8'));
+const hooks = require('./lib/claude-hooks').claudeHooks();
 const bash = command => ({ tool_name: 'Bash', tool_input: { command } });
 
 // Reaches the model: the input that makes it speak.

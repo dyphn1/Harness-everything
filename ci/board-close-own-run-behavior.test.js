@@ -87,7 +87,7 @@ test('any other command records nothing and stays silent', t => {
 });
 
 test('Claude Code calls the script after a shell command', () => {
-  const { hooks } = JSON.parse(fs.readFileSync(path.join(root, 'hooks', 'hooks.json'), 'utf8'));
+  const hooks = require('./lib/claude-hooks').claudeHooks();
   for (const tool of ['Bash', 'PowerShell']) {
     assert.ok(hooks.PostToolUse.some(group => new RegExp(`^(?:${group.matcher || '.*'})$`).test(tool)
       && group.hooks.some(({ command }) => command.includes('/experience-deliver.js'))), tool);

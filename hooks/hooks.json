@@ -61,11 +61,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/workflow-remind.js\" --claude"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/hooks-run.js\" --claude"
           }
         ],
-        "description": "Emit advisory workflow/worktree reminders before mutation",
-        "id": "harness:pre:workflow-remind"
+        "description": "Reminders before an action, in one process: workflow, lessons and board, dispatch; fail-open",
+        "id": "harness:pre:reminders"
       },
       {
         "matcher": "Bash|PowerShell|mcp__.*",
@@ -110,28 +110,6 @@
         ],
         "description": "Record privacy-safe Harness skill load start telemetry",
         "id": "harness:pre:skill-telemetry"
-      },
-      {
-        "matcher": "Bash|PowerShell|Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js\""
-          }
-        ],
-        "description": "Inject matched ledger lessons, stored lessons and board hints as fail-open context",
-        "id": "harness:pre:experience-deliver"
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch-remind.js\""
-          }
-        ],
-        "description": "Advise the dispatch CLI and reference before a raw one-shot runner launch; advisory context only, fail-open",
-        "id": "harness:pre:dispatch-remind"
       },
       {
         "matcher": "Edit|Write|MultiEdit",
@@ -200,15 +178,14 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js\""
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/hooks-run.js\" --claude"
           }
         ],
-        "description": "Record the current card's own accept run and name the next step; fail-open",
-        "id": "harness:post:board-accept-run"
+        "description": "Records after an action, in one process: state, card, stage checks, predictor observation; fail-open",
+        "id": "harness:post:records"
       },
       {
         "matcher": "Bash|PowerShell|mcp__.*",
@@ -220,28 +197,6 @@
         ],
         "description": "Record execution of an approved action-gate payload",
         "id": "harness:post:action-gate-audit"
-      },
-      {
-        "matcher": "Edit|Write|Bash|PowerShell|apply_patch",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/session-state-save.js\""
-          }
-        ],
-        "description": "Persist tool outcome, observed workspace mutation, and verification milestones",
-        "id": "harness:post:session-state-save"
-      },
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/stage-contract-check.js\" --claude"
-          }
-        ],
-        "description": "Contract testing between sub-agents",
-        "id": "harness:post:stage-contract-check"
       },
       {
         "matcher": "Task",
@@ -269,16 +224,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
-          }
-        ],
-        "description": "Record a local, content-private predictor turn observation (docs/predictor/observations.md); fail-open and silent",
-        "id": "harness:obs:observation-posttooluse"
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/secret-mask.js\"",
             "timeout": 15
           }
@@ -288,6 +233,16 @@
       }
     ],
     "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/hooks-run.js\" --claude"
+          }
+        ],
+        "description": "Records after a failed action, in one process: state, lessons, predictor observation; fail-open",
+        "id": "harness:post-failure:records"
+      },
       {
         "matcher": "Bash|PowerShell|mcp__.*",
         "hooks": [
@@ -300,17 +255,6 @@
         "id": "harness:post-failure:action-gate-audit"
       },
       {
-        "matcher": "Bash|PowerShell|apply_patch",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/session-state-save.js\""
-          }
-        ],
-        "description": "Persist failed shell outcome and any workspace mutation that occurred before failure",
-        "id": "harness:post-failure:session-state-save"
-      },
-      {
         "matcher": "Skill",
         "hooks": [
           {
@@ -320,27 +264,6 @@
         ],
         "description": "Record failed Harness skill loading without prompt/tool arguments",
         "id": "harness:post-failure:skill-telemetry"
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/observation-record.js\""
-          }
-        ],
-        "description": "Record a local, content-private predictor turn observation (docs/predictor/observations.md); fail-open and silent",
-        "id": "harness:obs:observation-posttoolusefailure"
-      },
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/experience-deliver.js\""
-          }
-        ],
-        "description": "Inject a matched workspace ledger lesson after a failed Bash or PowerShell tool",
-        "id": "harness:post-failure:experience-deliver"
       },
       {
         "hooks": [

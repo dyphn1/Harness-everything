@@ -741,7 +741,7 @@ test('hooks are registered for both hosts and the contract asks for the label li
   // Claude Code (canonical) has PostToolUseFailure; the Codex plugin manifest has no such event.
   for (const [file, events] of [['hooks/hooks.json', ['UserPromptSubmit', 'PostToolUse', 'PostToolUseFailure', 'Stop']],
     ['plugins/harness-everything/hooks/hooks.json', ['UserPromptSubmit', 'PostToolUse', 'Stop']]]) {
-    const hooks = JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8')).hooks;
+    const hooks = require('./lib/claude-hooks').expand(JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8')).hooks);
     for (const event of events) {
       const commands = (hooks[event] || []).flatMap(entry => entry.hooks.map(h => h.command));
       assert(commands.some(c => c.includes('observation-record.js')), `${file} ${event}`);

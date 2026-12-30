@@ -31,6 +31,7 @@ try {
 let workContext = () => null;
 try {
   ({ workContext } = require('./lib/work-context'));
+  require('../../v2/lib/paths').rememberRepoRoots();
 } catch (_) {
   // Missing shared runtime leaves ledger delivery working.
 }
@@ -174,27 +175,33 @@ let inputBytes = 0;
 let oversized = false;
 let finished = false;
 
+function handleSized(payload, bytes) {
+  if (bytes > MAX_POST_INPUT_BYTES) return;
+  if (bytes <= MAX_INPUT_BYTES) handle(payload);
+  else if (/^PostToolUse/.test(payload.hook_event_name)) emit(payload.hook_event_name, [workContext('claude-code', payload)]);
+}
+
 function finish() {
   if (finished) return;
   finished = true;
   if (oversized) return;
-  try {
-    const payload = JSON.parse(input);
-    if (inputBytes <= MAX_INPUT_BYTES) handle(payload);
-    else if (/^PostToolUse/.test(payload.hook_event_name)) emit(payload.hook_event_name, [workContext('claude-code', payload)]);
-  } catch (_) { /* malformed payloads are silent */ }
+  try { handleSized(JSON.parse(input), inputBytes); } catch (_) { /* malformed payloads are silent */ }
 }
 
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', chunk => {
-  if (oversized) return;
-  inputBytes += Buffer.byteLength(chunk, 'utf8');
-  if (inputBytes > MAX_POST_INPUT_BYTES) {
-    oversized = true;
-    input = '';
-    return;
-  }
-  input += chunk;
-});
-process.stdin.on('end', finish);
-process.stdin.on('error', finish);
+module.exports = { handle: handleSized };
+
+if (require.main === module) {
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', chunk => {
+    if (oversized) return;
+    inputBytes += Buffer.byteLength(chunk, 'utf8');
+    if (inputBytes > MAX_POST_INPUT_BYTES) {
+      oversized = true;
+      input = '';
+      return;
+    }
+    input += chunk;
+  });
+  process.stdin.on('end', finish);
+  process.stdin.on('error', finish);
+}

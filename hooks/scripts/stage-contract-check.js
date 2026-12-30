@@ -128,17 +128,14 @@ function reject(payload, id, lines) {
   if (reachesModel) remind(payload.hook_event_name, `Harness: ${lines.join(' ')}`, { sessionDir: loadWorkflow(payload).sessionDir, key: `stage:${id}` });
 }
 
-let inputData = '';
-process.stdin.on('data', chunk => { inputData += chunk; });
-process.stdin.on('end', () => {
+function handle(payload) {
   try {
-    const payload = JSON.parse(inputData);
-    if (payload.tool_name !== 'Bash' && payload.tool_name !== 'PowerShell') process.exit(0);
+    if (payload.tool_name !== 'Bash' && payload.tool_name !== 'PowerShell') return;
 
     const command = ((payload.tool_input && payload.tool_input.command) || '').trim();
-    if (!command) process.exit(0);
+    if (!command) return;
     const result = resultState(payload);
-    if (result.outcome === 'unknown') process.exit(0);
+    if (result.outcome === 'unknown') return;
 
     const root = getWorkspaceRoot(payload);
     const stateRoot = getStateRoot(root, payload);
@@ -157,7 +154,7 @@ process.stdin.on('end', () => {
           `[Contract Test] Ambiguous team check command matched ${runMatches.length} active run contract(s): ${command}`,
           'No contract was mutated. Correlate the worker/session to one run before accepting this check.',
         ]);
-        process.exit(0);
+        return;
       }
 
       const entry = resolution.match;
@@ -166,14 +163,14 @@ process.stdin.on('end', () => {
         const worker = getWorkerId(payload);
         if (!worker || (entry.contract.workerId && worker !== entry.contract.workerId)) {
           reject(payload, `${stage}:worker`, ['[Contract Test] Active workflow check lacks a matching observed worker identity.', 'The result was not recorded.']);
-          process.exit(0);
+          return;
         }
         for (const id of entry.contract.dependsOn || []) {
           const dependency = JSON.parse(fs.readFileSync(path.join(entry.runRoot, 'contracts', `${id}.json`), 'utf8'));
           const escaped = workflowContext.workflow.escapes?.some(item => item.stageId === id && item.runId === entry.contract.runId);
           if (dependency.status !== 'pass' && !escaped) {
             reject(payload, `${stage}:depends:${id}`, ['[Contract Test] Dependency has not passed: ' + id, 'The result was not recorded.']);
-            process.exit(0);
+            return;
           }
         }
       }
@@ -210,9 +207,9 @@ process.stdin.on('end', () => {
       if (contract.status === 'fail') {
         console.error(`Evidence: ${contract.evidence || '(no output captured)'}`);
         console.error(`Review this failed stage before relying on its output. Artifact: ${contract.outputPath || '(no path recorded)'}`);
-        process.exit(0);
+        return;
       }
-      process.exit(0);
+      return;
     }
 
     // Temporary compatibility with pre-Phase-3 manifests. New orchestration
@@ -220,17 +217,25 @@ process.stdin.on('end', () => {
     const legacy = resolveLegacyContract(stateRoot, command, result);
     if (legacy && legacy.ambiguous) {
       console.error(`[Contract Test] Ambiguous legacy stage contracts matched: ${command}`);
-      process.exit(0);
+      return;
     }
     if (legacy && legacy.failed) {
       console.error(`[Contract Test] Legacy stage "${legacy.contract.stageId}" FAILED its named check: ${legacy.contract.checkCommand}`);
       console.error(`Evidence: ${legacy.contract.evidence || '(no output captured)'}`);
-      process.exit(0);
+      return;
     }
-    process.exit(0);
   } catch (_) {
-    // Hook lookup/parsing remains best-effort. A resolved failed check above
-    // never passes through this path because it exits explicitly.
-    process.exit(0);
+    // Hook lookup and parsing remain best-effort; a resolved failed check returns before this.
   }
-});
+}
+
+module.exports = { handle };
+
+if (require.main === module) {
+  let inputData = '';
+  process.stdin.on('data', chunk => { inputData += chunk; });
+  process.stdin.on('end', () => {
+    try { handle(JSON.parse(inputData)); } catch (_) { /* malformed payloads are silent */ }
+    process.exit(0);
+  });
+}

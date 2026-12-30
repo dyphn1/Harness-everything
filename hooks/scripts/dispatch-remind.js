@@ -164,7 +164,8 @@ function adviceFor(runner) {
   ].join('\n');
 }
 
-function handle(payload) {
+function handle(payload, bytes = 0) {
+  if (bytes > MAX_INPUT_BYTES) return;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
   if (payload.hook_event_name !== 'PreToolUse' || payload.tool_name !== 'Bash') return;
   const command = payload.tool_input?.command;
@@ -176,29 +177,33 @@ function handle(payload) {
   })}\n`);
 }
 
-let input = '';
-let inputBytes = 0;
-let oversized = false;
-let finished = false;
+module.exports = { handle };
 
-function finish() {
-  if (finished) return;
-  finished = true;
-  if (oversized) return;
-  try { handle(JSON.parse(input)); } catch (_) { /* malformed payloads are silent */ }
-}
+if (require.main === module) {
+  let input = '';
+  let inputBytes = 0;
+  let oversized = false;
+  let finished = false;
 
-process.stdout.on('error', () => { /* closed pipe: fail open */ });
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', chunk => {
-  if (oversized) return;
-  inputBytes += Buffer.byteLength(chunk, 'utf8');
-  if (inputBytes > MAX_INPUT_BYTES) {
-    oversized = true;
-    input = '';
-    return;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    if (oversized) return;
+    try { handle(JSON.parse(input)); } catch (_) { /* malformed payloads are silent */ }
   }
-  input += chunk;
-});
-process.stdin.on('end', finish);
-process.stdin.on('error', finish);
+
+  process.stdout.on('error', () => { /* closed pipe: fail open */ });
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', chunk => {
+    if (oversized) return;
+    inputBytes += Buffer.byteLength(chunk, 'utf8');
+    if (inputBytes > MAX_INPUT_BYTES) {
+      oversized = true;
+      input = '';
+      return;
+    }
+    input += chunk;
+  });
+  process.stdin.on('end', finish);
+  process.stdin.on('error', finish);
+}

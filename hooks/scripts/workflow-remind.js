@@ -56,4 +56,5 @@ function decide(payload) {
     }
   } catch (error) { warn(error && error.message ? error.message : String(error)); }
 }
-readHookInput(decide);
+if (require.main === module) readHookInput(decide);
+module.exports = { handle: decide };

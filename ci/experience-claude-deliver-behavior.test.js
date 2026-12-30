@@ -10,7 +10,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
-const HOOKS = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks;
+const HOOKS = require('./lib/claude-hooks').claudeHooks();
 const ADAPTER = path.join(ROOT, 'hooks/scripts/experience-deliver.js');
 const ERRORS_SYNC = path.join(ROOT, 'scripts/experience-index-sync.js');
 const FIXTURES = path.join(__dirname, 'fixtures/394-claude-ledger-lesson');

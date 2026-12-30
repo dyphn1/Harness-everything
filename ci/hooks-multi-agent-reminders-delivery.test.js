@@ -11,7 +11,7 @@ const { skillPath } = require('./lib/skill-paths');
 
 const CODEX = process.env.REMINDERS_HOST === 'codex';
 const ROOT = path.join(__dirname, '..', CODEX ? 'plugins/harness-everything' : '.');
-const { hooks } = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8'));
+const hooks = require('./lib/claude-hooks').expand(JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks);
 const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'multi-agent-reminders-')));
 const repo = path.join(base, 'repo');
 fs.mkdirSync(repo);
