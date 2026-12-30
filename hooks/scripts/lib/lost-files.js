@@ -73,4 +73,13 @@ function lostByClean(folder, args) {
   return gone.every(name => isCache(path.posix.join(base, name))) ? 'none' : 'lost';
 }
 
-module.exports = { CACHES, lostByClean, lostByDelete };
+// Whether every folder called `name` below `folder`, at any depth, holds only what Git ignores. Only names that
+// nothing but a tool uses: a `dist` or `bin` further down can hold real work.
+function onlyCachesBelow(folder, name) {
+  if (!CACHES.has(name) || !/^(?:__|\.|node_modules$)/.test(name) || !path.isAbsolute(folder) || !fs.existsSync(folder) || !repositoryOf(folder)) return false;
+  const below = ['--', `:(glob)**/${name}/**`];
+  const files = git(folder, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', ...below]);
+  return files.ok && !files.text;
+}
+
+module.exports = { CACHES, lostByClean, lostByDelete, onlyCachesBelow };

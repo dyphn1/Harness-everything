@@ -700,8 +700,9 @@ test('unclear deletes stop on every host and ask only when a real path is lost (
       `[Harness actionGate:find-delete] find would delete files below ${outsideRepo}. Git cannot bring back all of them. It is one of 2 paths that this command may delete.`
     );
     fs.writeFileSync(path.join(gitRepo, 'skills', 'new.txt'), 'u');
+    assert.strictEqual(runIsolated('find skills plugins -name __pycache__ -type d -exec rm -r {} +', gitRepo).out, null);
     for (const cmd of [
-      'find skills plugins -name __pycache__ -type d -exec rm -r {} +',
+      'find skills plugins -name dist -type d -exec rm -r {} +',
       `find "${outsideRepo}" -name __pycache__ -type d -exec rm -r {} +`,
     ]) {
       assert.ok(asks(runIsolated(cmd, gitRepo)), cmd);

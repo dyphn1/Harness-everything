@@ -12,7 +12,7 @@ const {
 } = require('./lib/harness-state');
 const { readCommand, reveal } = require('./lib/command-read');
 const { findSecrets } = require('./lib/secret-mask');
-const { lostByClean, lostByDelete } = require('./lib/lost-files');
+const { lostByClean, lostByDelete, onlyCachesBelow } = require('./lib/lost-files');
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
 // Hosts that cannot ask, but whose workers can be told apart: what can be repaired is only recorded there (GATE-003).
@@ -395,7 +395,9 @@ function deleteTargets(text, ruleId, cwd) {
         i = exec.end;
       }
       if (!named.length) { targets.push({ target: '', folders }); return; }
-      for (const target of named) targets.push({ target: expandTemp(target, text), folders });
+      // Only the plain form, where the name is the one filter: `find a b -type d -name __pycache__ -exec rm -r {} +`.
+      const cache = /^(?:-type d )?-name (\S+) (?:-type d )?(?:-prune )?(?:-delete|-exec(?:dir)? rm -(?:r|R|rf|fr|Rf) \{\}(?: \+| \\?;?)?)$/.exec(expr.join(' '));
+      for (const target of named) targets.push({ target: expandTemp(target, text), folders, cache: cache && cache[1] });
       return;
     }
     const end = rest.indexOf('--');
@@ -685,9 +687,9 @@ function classOfDelete(rule, text, cwd, roots, exact) {
   const moves = /(?:^|[;&|(\n]\s*)(?:git\s+(?:\S+\s+)*)?(?:mv|move|Move-Item|mi)\s/i.test(text); // may put a file where none is now
   const single = singleDelete(exact, rule.id === 'powershell-recursive-force-delete');
   const special = new Set();
-  const paths = new Set();
+  const paths = new Map();
   // First what needs no Git: one target that cannot be read stops the whole command.
-  for (const { target, folders } of targets) {
+  for (const { target, folders, cache } of targets) {
     const whole = value(target).replace(/(?<=[^\\/])[\\/]\*$/, ''); // `dist/*` is the content of dist
     const literal = isStaticDeleteTarget(whole);
     if (!literal && (!single || whole.startsWith('~'))) return { class: 'unclear', target };
@@ -697,14 +699,15 @@ function classOfDelete(rule, text, cwd, roots, exact) {
       if (!literal) { special.add(absolute); continue; }
       if (roots.some(root => isWithin(absolute, root) && !isWithin(root, absolute)) || isUserScratch(absolute)) continue;
       if (moves && !fs.existsSync(absolute)) return { class: 'unclear', target };
-      paths.add(absolute);
+      paths.set(absolute, paths.has(absolute) && paths.get(absolute) !== cache ? null : cache);
     }
   }
   const asks = askReason => ({ class: 'irreversible', askReason });
   if (special.size) return asks(`The path ${safeShown([...special][0])} holds special characters, so the gate cannot check what it deletes.`);
   let found = null;
   // The first loss decides: Git is slow, and a command can name hundreds of paths.
-  for (const absolute of paths) {
+  for (const [absolute, cache] of paths) {
+    if (cache && onlyCachesBelow(absolute, cache)) continue;
     // Git Bash has its temp folder at /tmp, where Node finds nothing.
     const msysTemp = process.platform === 'win32' && /^[\\/](?:var[\\/])?tmp[\\/]?$/.test(absolute.replace(/^[A-Za-z]:/, ''));
     const loss = msysTemp ? 'lost' : lostByDelete(absolute);

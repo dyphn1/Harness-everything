@@ -43,7 +43,7 @@ Without a signal the record has `role: null`: a coordinator or a person. The rec
 
 | What would go | Class |
 | --- | --- |
-| Only scratch space (strictly below a temp or scratch root) or ignored caches, or nothing is there | not matched |
+| Only scratch space (strictly below a temp or scratch root) or ignored caches, or nothing is there; also `find <folder> -name <cache> -type d -exec rm -r {} +` for `node_modules`, `__pycache__` and the caches that start with a dot, when Git ignores all of them at every depth | not matched |
 | Only committed files without changes | repairable |
 | Untracked, ignored or changed files; anything outside a repository; a standalone delete of a literal path holding `[`, `]`, `{`, `}`, `%`, or single-quoted `$`, `*`, `?`, `` ` ``; a path whose parent folder is not found; a standalone `git clean` with quoted `*`, `?`, `[`, `]` whose dry run hits non-cache files | irreversible |
 | No target on any delete call; a variable or unquoted/double-quoted wildcard; an unread `rm` operand behind `find -exec`/`-execdir`; a relative target behind an unknown `cd`; a move to a path not on disk yet; a `git clean` after another git command, with `$` or a backtick, or with an unquoted pattern or unreadable folder | unclear |

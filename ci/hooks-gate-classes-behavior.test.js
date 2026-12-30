@@ -61,6 +61,16 @@ test('a recursive delete is judged by what Git can bring back', () => {
   assert.equal(classOf('rm -rf dist; rm -rf -- -foo'), 'irreversible', 'target behind -- after safe delete');
   fs.rmSync(path.join(repo, '-foo'));
   for (const root of ['/tmp', '/tmp/', '/tmp/*', '/tmp/x/..']) assert.equal(classOf(`rm -rf ${root}`), 'irreversible', root);
+  // `find` that only takes caches of a tool, at any depth.
+  write('.gitignore', 'dist/\nnode_modules/\n.env\nlocal/\n*.log\n__pycache__/\n'); // portability-lint: allow ignore patterns, no file name
+  git('add', '.gitignore'); git('commit', '-qm', 'ignore');
+  write('src/deep/__pycache__/a.pyc');
+  for (const command of ['find . -name __pycache__ -type d -exec rm -r {} +', 'find src lib -type d -name "__pycache__" -prune -exec rm -rf {} +', 'find src -name __pycache__ -type d -exec rm -rf {} \\;', 'find . -name node_modules -type d -exec rm -rf {} + 2>/dev/null']) assert.equal(classOf(command), null, command);
+  for (const command of ['find . -name dist -type d -exec rm -r {} +', 'find . -name __pycache__ -o -name local -exec rm -r {} +', 'find . ! -name __pycache__ -delete', 'find . -name __pycache__ -delete -o -delete', 'find . -name "__pycache*" -delete', 'find . -name __pycache__ -exec rm -r {} + -exec rm -r local {} +', 'find . -iname __pycache__ -delete']) assert.notEqual(classOf(command), null, command);
+  assert.equal(classOf(`find ${base.replace(/\\/g, '/')} -name __pycache__ -exec rm -r {} +`), 'irreversible', 'no repository');
+  write('src/deep/.pytest_cache/real.md');
+  assert.equal(classOf('find . -name .pytest_cache -exec rm -r {} +'), 'irreversible', 'Git does not ignore this one');
+  fs.rmSync(path.join(repo, 'src', 'deep'), { recursive: true });
   // Git is asked until the first loss, not once per path: 600 paths took minutes on a slow machine.
   const started = Date.now();
   assert.equal(classOf(`rm -rf ${Array.from({ length: 600 }, (_, i) => `gone${i}/x`).join(' ')}`), 'irreversible');
