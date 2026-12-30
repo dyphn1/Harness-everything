@@ -106,6 +106,98 @@ try {
     compat.uninstall({ codexHome });
   });
 
+  test('guard release retries transient EPERM and clears the guard (#846)', () => {
+    const codexHome = path.join(root, 'guard-eperm-home');
+    const source = path.join(root, 'cache', 'plugin-guard-eperm');
+    fs.cpSync(compat.SOURCE_PLUGIN_ROOT, source, { recursive: true });
+    const lockParent = path.dirname(compat.pathsFor(codexHome).ownerRoot);
+    const renameSync = fs.renameSync;
+    let remaining = 3;
+    let fired = 0;
+    fs.renameSync = (src, dst) => {
+      if (remaining > 0 && String(src).endsWith('.lock.guard') && String(dst).includes('.tomb-')) {
+        remaining -= 1;
+        fired += 1;
+        throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      }
+      return renameSync(src, dst);
+    };
+    try {
+      compat.install({ codexHome, sourcePluginRoot: source, lockTimeoutMs: 300 });
+      // A second install needs the guard again; an unretried EPERM leaves it held by this live PID.
+      compat.install({ codexHome, sourcePluginRoot: source, lockTimeoutMs: 300 });
+    } finally {
+      fs.renameSync = renameSync;
+    }
+    assert.strictEqual(fired, 3, 'EPERM fault must have fired on guard release');
+    assert.strictEqual(compat.status({ codexHome }).healthy, true);
+    const leftovers = fs.readdirSync(lockParent).filter(name => name !== 'compat-hooks');
+    assert.deepStrictEqual(leftovers, [], 'no lock, guard, or tomb directory may remain');
+    compat.uninstall({ codexHome });
+  });
+
+  test('main lock release retries transient EPERM so a second install succeeds (#846)', () => {
+    const codexHome = path.join(root, 'lock-eperm-home');
+    const source = path.join(root, 'cache', 'plugin-lock-eperm');
+    fs.cpSync(compat.SOURCE_PLUGIN_ROOT, source, { recursive: true });
+    const lockParent = path.dirname(compat.pathsFor(codexHome).ownerRoot);
+    const renameSync = fs.renameSync;
+    let remaining = 3;
+    let fired = 0;
+    fs.renameSync = (src, dst) => {
+      if (remaining > 0 && String(src).endsWith('.lock') && String(dst).includes('.tomb-')) {
+        remaining -= 1;
+        fired += 1;
+        throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      }
+      return renameSync(src, dst);
+    };
+    try {
+      const first = compat.install({ codexHome, sourcePluginRoot: source, lockTimeoutMs: 300 });
+      assert.strictEqual(first.status, 'installed');
+      const second = compat.install({ codexHome, sourcePluginRoot: source, lockTimeoutMs: 300 });
+      assert.strictEqual(second.status, 'updated');
+    } finally {
+      fs.renameSync = renameSync;
+    }
+    assert.strictEqual(fired, 3, 'EPERM fault must have fired on main lock release');
+    assert.strictEqual(compat.status({ codexHome }).healthy, true);
+    const leftovers = fs.readdirSync(lockParent).filter(name => name !== 'compat-hooks');
+    assert.deepStrictEqual(leftovers, [], 'no lock, guard, or tomb directory may remain');
+    compat.uninstall({ codexHome });
+  });
+
+  test('permanent EPERM on release ends in bounded time without replacing install result (#846)', () => {
+    const codexHome = path.join(root, 'perm-eperm-home');
+    const source = path.join(root, 'cache', 'plugin-perm-eperm');
+    fs.cpSync(compat.SOURCE_PLUGIN_ROOT, source, { recursive: true });
+    const lockDir = compat.pathsFor(codexHome).ownerRoot + '.lock';
+    const renameSync = fs.renameSync;
+    let attempts = 0;
+    fs.renameSync = (src, dst) => {
+      if ((String(src).endsWith('.lock.guard') || String(src).endsWith('.lock')) && String(dst).includes('.tomb-')) {
+        attempts += 1;
+        throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      }
+      return renameSync(src, dst);
+    };
+    const started = Date.now();
+    let result;
+    try {
+      result = compat.install({ codexHome, sourcePluginRoot: source });
+    } finally {
+      fs.renameSync = renameSync;
+    }
+    const elapsed = Date.now() - started;
+    assert.strictEqual(result.status, 'installed', 'install result must not be replaced by release EPERM');
+    assert(attempts > 2, 'release must have retried transient-style errors before giving up');
+    assert(elapsed < 10000, 'permanent EPERM release must finish within bounded time, took ' + elapsed + 'ms');
+    assert.strictEqual(compat.status({ codexHome }).healthy, true);
+    fs.rmSync(lockDir + '.guard', { recursive: true, force: true });
+    fs.rmSync(lockDir, { recursive: true, force: true });
+    compat.uninstall({ codexHome });
+  });
+
   test('overlapping installs serialize; neither collects the other current runtime', () => {
     const codexHome = path.join(root, 'concurrent-home');
     const base = path.join(root, 'cache', 'plugin-concurrent');
@@ -279,7 +371,7 @@ try {
     assert.strictEqual(run.status, 0, run.stderr);
     const failed = JSON.parse(run.stdout).filter(result => result.code !== 0)
       .map(result => result.id + ' exit ' + result.code + ': ' +
-        (result.err.split('\n').find(line => /Error|concurrently/.test(line)) || result.err.trim()));
+        (result.err.split('\n').find(line => /^Error: |concurrently/.test(line)) || result.err.trim()));
     assert.deepStrictEqual(failed, [], 'every contender must succeed exclusively');
     const manifest = JSON.parse(fs.readFileSync(compat.pathsFor(codexHome).manifestFile, 'utf8'));
     assert(fs.existsSync(manifest.runtimeDir), 'final current runtime must exist');

@@ -484,6 +484,8 @@ function verifiedGeneratedSource(root, sourcePluginRoot, generator) {
 const LOCK_STALE_MS = 10 * 60 * 1000;
 const GUARD_STALE_MS = 30 * 1000;
 const LOCK_TIMEOUT_MS = 60 * 1000;
+const RELEASE_RETRY_MS = 2000;
+const RETRYABLE_RELEASE_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
 function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -530,13 +532,25 @@ function tryCreateLockDir(dir, token) {
 
 // Removes `dir` only if it still carries `expectedToken`. The rename isolates one exact
 // directory; a mismatched (live) owner is put back instead of being deleted.
-function removeLockDirIfOwned(dir, expectedToken, onRenamed) {
+function removeLockDirIfOwned(dir, expectedToken, onRenamed, retryMs = 0) {
   const tomb = dir + '.tomb-' + crypto.randomBytes(6).toString('hex');
-  try { fs.renameSync(dir, tomb); } catch (_) { return false; }
+  // Windows fails the directory rename with EPERM while a contender has owner.json open (#846).
+  const deadline = retryMs > 0 ? Date.now() + retryMs : 0;
+  for (;;) {
+    try {
+      fs.renameSync(dir, tomb);
+      break;
+    } catch (error) {
+      if (!retryMs || !RETRYABLE_RELEASE_CODES.has(error && error.code) || Date.now() >= deadline) {
+        return false;
+      }
+      sleepSync(20);
+    }
+  }
   if (onRenamed) onRenamed();
   const owner = readLockOwner(tomb);
   if (String((owner && owner.token) || '') === expectedToken) {
-    fs.rmSync(tomb, { recursive: true, force: true });
+    try { fs.rmSync(tomb, { recursive: true, force: true }); } catch (_) {}
     return true;
   }
   try { fs.renameSync(tomb, dir); } catch (_) {}
@@ -562,7 +576,7 @@ function withGuard(guardDir, deadline, fn) {
     if (stale === null || !removeLockDirIfOwned(guardDir, stale)) waitOrTimeout(deadline, guardDir);
   }
   try { return fn(); }
-  finally { removeLockDirIfOwned(guardDir, token); }
+  finally { removeLockDirIfOwned(guardDir, token, null, RELEASE_RETRY_MS); }
 }
 
 // Serializes read-manifest → prepare runtime → commit hooks/manifest → collect runtimes
@@ -594,7 +608,7 @@ function withOwnerLock(paths, options, fn) {
     return fn();
   } finally {
     // Only this holder's own token is released; a live same-host holder is never stale.
-    removeLockDirIfOwned(lockDir, token);
+    removeLockDirIfOwned(lockDir, token, null, RELEASE_RETRY_MS);
   }
 }
 
