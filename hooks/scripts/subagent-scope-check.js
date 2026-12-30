@@ -51,9 +51,9 @@ function accountWorker(payload, event) {
   recordBudgetEvent(context, type, { workerId, evidence: event });
 }
 
-function gitStatus(root) {
+function gitRead(root, args) {
   try {
-    return execSync('git status --porcelain', {
+    return execSync(`git ${args}`, {
       cwd: root,
       encoding: 'utf8', windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -132,7 +132,7 @@ function inspectScope(inputData, { info, warn }) {
     if (event === 'PreToolUse' || event === 'SubagentStart') {
       accountWorker(payload, event);
       if (!fs.existsSync(stateFile)) {
-        const status = gitStatus(root);
+        const status = gitRead(root, 'status --porcelain');
         if (status !== null) {
           atomicWriteJson(stateFile, {
             startedAt: new Date().toISOString(),
@@ -152,7 +152,7 @@ function inspectScope(inputData, { info, warn }) {
 
       let state;
       try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return; }
-      const current = gitStatus(root);
+      const current = gitRead(root, 'status --porcelain');
       if (current === null) return;
 
       const baselineLines = new Set(String(state.baseline || '').split('\n').filter(Boolean));
@@ -191,12 +191,15 @@ function inspectScope(inputData, { info, warn }) {
       // Without a declared write set there is nothing to compare with, so the model hears nothing.
       // Never at SubagentStop: text there sends the subagent back to work.
       if (reachesModel && declaredContracts.length) {
-        // Two that end together compare with the same snapshot: each file is told by one of them.
-        const mine = unclear.filter(line => claim(sessionDir, `scope ${state.startedAt} ${line}`));
+        // Subagents that end together can compare with the same or with an older snapshot, so what was told is
+        // remembered for each file and commit, and not for a snapshot.
+        const head = unclear.length ? gitRead(root, 'rev-parse HEAD') : '';
+        const mine = unclear.filter(line => claim(sessionDir, `scope ${head} ${line}`));
         const text = mine.length ? `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${mine.slice(0, 10).join('\n')}${mine.length > 10 ? `\nand ${mine.length - 10} more` : ''}` : '';
         // In the foreground SubagentStop comes first, so this event also gives what it left. After a subagent in the
         // background experience-deliver.js does, at the next event of the main session.
-        if (event === 'PostToolUse') remind(event, [takeScopeNotes(sessionDir), text].filter(Boolean).join('\n'));
+        // A subagent that starts another one has its own agent_id; the text is not for it.
+        if (event === 'PostToolUse' && !payload.agent_id) remind(event, [takeScopeNotes(sessionDir), text].filter(Boolean).join('\n'));
         else if (text) leaveScopeNote(sessionDir, text);
       }
 

@@ -125,6 +125,16 @@ if (!CODEX) test('a subagent is compared when it ends, and the main session hear
   assert.match(second, /outside: .*later\.js/);
   assert.ok(!second.includes('late.js'), 'told already');
   assert.ok(!hear('PreToolUse', bash).includes('later.js'), 'once');
+  // A snapshot that was written again in between, with another time, changes nothing.
+  fs.writeFileSync(state, JSON.stringify({ ...JSON.parse(before), startedAt: '2020-01-01T00:00:00.000Z' }));
+  stop('a5');
+  assert.ok(!hear('PreToolUse', bash).includes('late'), 'told already');
+
+  // A subagent that started another one does not take the text from the main session.
+  write('nested.js');
+  stop('child');
+  assert.equal(fire('harness:post:subagent-scope-check', { ...agent, agent_id: 'parent', tool_response: { status: 'completed' } }), '');
+  assert.match(hear('UserPromptSubmit', notification), /outside: .*nested\.js/);
 
   // In the foreground the subagent ends before its tool call returns, and the answer of that call carries the text.
   write('front.js');
