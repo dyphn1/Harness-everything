@@ -45,7 +45,9 @@ function packed(t) {
     assert.equal(r.status, 0, `${command} ${args[0]}: ${r.stderr}`);
     return r.stdout;
   };
-  const [{ filename }] = JSON.parse(run('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', base], { cwd: root, env: { ...process.env, HOME: home, npm_config_cache: path.join(base, 'npm') } }));
+  // The npm of Node 22 prints more than the JSON of --json, so the file itself is the answer.
+  run('npm', ['pack', '--ignore-scripts', '--pack-destination', base], { cwd: root, env: { ...process.env, HOME: home, npm_config_cache: path.join(base, 'npm') } });
+  const filename = fs.readdirSync(base).find(name => name.endsWith('.tgz'));
   run('tar', ['-xzf', path.join(base, filename), '-C', modules]);
   fs.renameSync(path.join(modules, 'package'), path.join(modules, 'harness-everything'));
   // Only what the package says it needs; anything else that is missing has to fail here.
