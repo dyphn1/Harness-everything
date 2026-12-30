@@ -49,6 +49,21 @@ function fixture(t) {
   return { repo, home, run, runs, addCard };
 }
 
+test('a wrong or missing word is named, and only its own command is explained', (t) => {
+  const { run } = fixture(t);
+  for (const [args, said] of [
+    [['board', 'list'], /unknown board command "list".*show/],
+    [['exp', 'show'], /unknown exp command "show".*list/],
+    [['board'], /board command is missing.*show/],
+  ]) {
+    const r = run(args);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, said);
+    assert.ok(!r.stderr.includes('usage: harness sense'), r.stderr);
+  }
+  assert.match(run(['board', 'next']).stderr, /node ".*harness\.js" board init/, 'the hint works without harness on the path');
+});
+
 test('a card goes from open to done through the published commands', (t) => {
   const { repo, run, addCard } = fixture(t);
   addCard();

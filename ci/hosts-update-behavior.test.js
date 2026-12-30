@@ -208,6 +208,18 @@ test('explicit plugin hosts fail closed without the host CLI and do not write pr
   assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
 
+test('install --codex passes on what Codex said when it cannot list plugins', t => {
+  const { run, shim: claude } = fixture(t);
+  const shim = path.join(path.dirname(claude), path.basename(claude).replace('claude', 'codex'));
+  const mock = path.join(path.dirname(claude), 'broken-codex.js');
+  fs.writeFileSync(mock, 'if (process.argv[2] === "--version") console.log("0.180.0"); else { console.error("Error: failed to resolve CODEX_HOME"); process.exit(1); }');
+  fs.writeFileSync(shim, process.platform === 'win32' ? '@"' + process.execPath + '" "' + mock + '" %*\r\n'
+    : '#!/bin/sh\nexec "' + process.execPath + '" "' + mock + '" "$@"\n', { mode: 0o755 });
+  const result = run(['--codex', '--yes'], {}, undefined, ['install']);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout + result.stderr, /failed to resolve CODEX_HOME.*Start codex once/s);
+});
+
 test('mixed preview validates host selection before running any installer', t => {
   const { run, calls } = fixture(t);
   const preview = run(['--claude', '--dry-run'], {}, undefined, ['install']);

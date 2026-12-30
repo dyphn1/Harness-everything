@@ -141,7 +141,7 @@ function pluginPlan(host, context, discover = false) {
     const state = queryCodexPlugin(context);
     const hooks = require('./codex-hooks-manage').status();
     if (discover && !state.known && !hooks.installed) return { changes: [] };
-    if (!state.known || !state.payload) throw new Error('Check codex plugin list --json. Update Codex if the command is unavailable.');
+    if (!state.known || !state.payload) throw new Error(`codex plugin list failed: ${state.error || 'it gave no JSON'}. Start codex once if it never ran here, or update it if it does not know the command.`);
     const plugin = state.plugin;
     if (plugin?.enabled === false) throw new Error('Enable Harness in Codex first.');
     const current = plugin && hooks.healthy && hooks.packageVersion === plugin.version && !semverLess(plugin.version, version);

@@ -177,7 +177,7 @@ test('mistakes end with their own message, not with a success or a stack trace',
     assert.match(wrong.stderr, /unknown option --bogus/);
   }
   assert.deepEqual(fs.readdirSync(repo), ['.git']);
-  assert.match(run(['board', 'next']).stderr, /harness board init/);
+  assert.match(run(['board', 'next']).stderr, /harness\.js" board init/);
   const verify = run(['verify-install'], outside);
   assert.equal(verify.status, 1);
   assert.doesNotMatch(verify.stderr, /at .*\.js:\d+/);
