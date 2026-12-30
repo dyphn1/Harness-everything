@@ -23,7 +23,7 @@ const RETIRED = [
 // Drive the real manifest files, not a hand-built object (E-0008).
 const claude = JSON.parse(fs.readFileSync(CLAUDE_MANIFEST, 'utf8'));
 const codex = JSON.parse(fs.readFileSync(CODEX_MANIFEST, 'utf8'));
-const hooks = claude.hooks || {};
+const hooks = require('./lib/claude-hooks').expand(claude.hooks || {});
 const codexHooks = codex.hooks || {};
 const groups = event => (Array.isArray(hooks[event]) ? hooks[event] : []);
 const codexGroups = event => (Array.isArray(codexHooks[event]) ? codexHooks[event] : []);

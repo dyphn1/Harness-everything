@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const HOOK_SCRIPTS = new Set([
   'action-gate', 'atomic-commit-check', 'boundary-guard', 'change-size-remind', 'commit-atomic-remind', 'context-compact',
   'context-read-remind', 'contract-test', 'depth-guard', 'dispatch-remind', 'dispatch-reminder', 'experience-deliver',
-  'file-overwrite-remind', 'ledger-lesson', 'observation-hook', 'observation-record', 'rule-of-3', 'rule-of-3-tracker',
+  'file-overwrite-remind', 'hooks-run', 'ledger-lesson', 'observation-hook', 'observation-record', 'rule-of-3', 'rule-of-3-tracker',
   'secret-mask', 'session-state-save', 'skill-telemetry-record', 'stage-contract-check', 'state-persist', 'stop-gate',
   'subagent-context', 'subagent-scope-check', 'subagent-scope-guard', 'telemetry-adapter', 'verification-remind', 'workflow-gate', 'workflow-mutation-denied',
   'workflow-mutation-observer', 'workflow-remind', 'workflow-stop-gate',

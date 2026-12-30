@@ -22,6 +22,7 @@ try {
 let workContext = () => null;
 try {
   ({ workContext } = require('./lib/work-context'));
+  require('../../v2/lib/paths').rememberRepoRoots();
 } catch (_) {
   // Missing shared runtime leaves ledger delivery working.
 }

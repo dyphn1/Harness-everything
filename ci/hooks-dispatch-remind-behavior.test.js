@@ -11,7 +11,7 @@ const test = require('node:test');
 const { getWorkspaceKey } = require('../scripts/lib/workspace');
 
 const ROOT = path.resolve(__dirname, '..');
-const HOOKS = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks;
+const HOOKS = require('./lib/claude-hooks').claudeHooks();
 const ID = 'harness:pre:dispatch-remind';
 const ADAPTER = path.join(ROOT, 'hooks/scripts/dispatch-remind.js');
 const SKILL_DIR = path.join(ROOT, 'skills/workflow/harness-everything');
