@@ -7,6 +7,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { assertCompleteHostPackage } = require('./lib/host-package');
+const packageCommand = args => require('../v2/lib/paths').packageCommand(args); // loaded only when a hint is printed
 
 const PACKAGE_ROOT = path.resolve(__dirname, '..');
 const SOURCE_PLUGIN_ROOT = path.join(PACKAGE_ROOT, 'plugins', 'harness-everything');
@@ -863,8 +864,8 @@ function main(argv = process.argv.slice(2)) {
     // stdout stays JSON for scripts; the line for people goes to stderr.
     if (args.action === 'install') console.error('Codex hooks installed. Next: open Codex, run /hooks and trust them. If the Harness plugin in Codex has hooks too, trust only one of the two copies, or each hook runs twice.');
     else if (args.action === 'uninstall') console.error(result.status === 'not-installed' ? 'Codex hooks were not installed; nothing was changed.' : 'Codex hooks removed. Your other hooks in hooks.json are unchanged.');
-    else if (!result.installed) console.error('Codex hooks are not installed. To add them: harness codex-hooks install');
-    else console.error(result.healthy ? 'Codex hooks are installed. Codex must trust them: check with /hooks.' : 'Codex hooks are installed but damaged. To repair them: harness codex-hooks install');
+    else if (!result.installed) console.error(`Codex hooks are not installed. To add them: ${packageCommand('codex-hooks install')}`);
+    else console.error(result.healthy ? 'Codex hooks are installed. Codex must trust them: check with /hooks.' : `Codex hooks are installed but damaged. To repair them: ${packageCommand('codex-hooks install')}`);
     if (args.action === 'status' && result.installed && !result.healthy) return 1;
     return 0;
   } catch (error) {

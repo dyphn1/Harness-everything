@@ -181,7 +181,7 @@ function cmdExp() {
     }
     const entries = load({ cwd, env });
     for (const entry of entries) process.stdout.write(lineFor(entry) + '\n');
-    if (!entries.length) process.stderr.write('Harness: no active lessons yet. Drafts that wait for approval: `harness exp list --drafts`.\n');
+    if (!entries.length) process.stderr.write(`Harness: no active lessons yet. Drafts that wait for approval: \`${packageCommand('exp list --drafts')}\`.\n`);
     return;
   }
   if (sub === 'approve') {
