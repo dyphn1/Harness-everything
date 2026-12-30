@@ -64,13 +64,10 @@ This replaces "on a host where Harness has no verified way to ask, a matched act
 
 > Owner's decision of 2026-12-30 in [#848](https://github.com/dyphn1/Harness-everything/issues/848).
 
-| Class | Meaning | Coordinator, host can ask | Coordinator, host cannot ask | Worker |
-| --- | --- | --- | --- | --- |
-| Unclear | The gate cannot tell what a delete removes | stop, and tell the agent how to write it | stop, and tell the agent how to write it | stop, and tell the agent how to write it |
-
-- **What counts as `unclear`:** a recursive delete (`rm`, `find`, PowerShell/cmd) or `git clean` whose target is missing, holds a variable or wildcard, sits behind an unreadable `cd`, follows a move to a path that is not there yet, or follows another git change before `git clean`.
+- **What counts as `unclear`:** a recursive delete (`rm`, `find`, PowerShell/cmd) or `git clean` where any delete call has no target, holds a variable or unquoted/double-quoted wildcard, has an `rm` operand behind `find -exec`/`-execdir` other than `{}` and options, sits behind an unreadable `cd`, follows a move to a path that is not there yet, or follows another git change or has `$`, a backtick, or an unquoted pattern in `git clean`.
 - **Order:** `unclear` outranks every other class, and runs before the worker check and `always-ask`, so a compound command cannot hide an unreadable delete behind an approval for something else.
-- **No dead end:** when one standalone delete names a literal path that happens to hold `[`, `]`, `{`, `}` or `%` (such as `app/[id]`), it stays `irreversible` and asks the user with that path.
+- **No dead end:** when one standalone delete names a literal path that holds `[`, `]`, `{`, `}` or `%` (such as `app/[id]`), or `$`, `*`, `?` or a backtick only inside single quotes (such as `'a$b'`), it stays `irreversible` and asks the user without claiming a loss (`The path <target> holds special characters, so the gate cannot check what it deletes.`). A standalone `git clean` whose `*`, `?`, `[`, `]` stand inside quotes is checked by `git clean -n` and asks only if non-cache files would go.
+- **True questions and safe boundaries:** only paths strictly below a system temp root (for both its link and real spellings) count as scratch space, so deleting the temp root itself asks (and stops workers). A `find` that deletes asks about files below `<folder>`, because its filters are not read. A path whose parent folder is not found still asks, without claiming a loss (`The folder of <path> was not found, so the gate cannot check what it deletes.`).
 - **Why:** a compound command can always be written so that the gate cannot read it, and the user should only be asked about a known loss.
 - **Rejected alternative:** reading more shell spellings (such as `mktemp`, variables in `cd` or `$env:TEMP`) — a review found commands that would have passed wrongly.
 

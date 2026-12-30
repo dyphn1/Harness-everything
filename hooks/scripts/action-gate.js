@@ -350,6 +350,30 @@ function warningOutput(message) {
 
 const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
+// Reads `-exec`/`-execdir rm … {}` in `find` expressions.
+function findExecRm(expr, start) {
+  const cmd = expr[start + 1] || '';
+  let end = start + 1;
+  while (end < expr.length && expr[end] !== ';' && !(expr[end] === '+' && expr[end - 1] === '{}')) end++;
+  if (!/^(?:\/(?:usr\/)?(?:local\/)?s?bin\/)?rm$/.test(cmd)) return { isRm: false, end };
+  const body = expr.slice(start + 2, end);
+  const sep = body.indexOf('--');
+  const operands = body.filter((arg, idx) => (sep >= 0 ? idx > sep : !(arg.length > 1 && arg.startsWith('-'))));
+  return { isRm: true, end, badOperand: operands.find(arg => arg !== '{}') || null };
+}
+
+function hasFindDelete(expr) {
+  for (let i = 0; i < expr.length; i++) {
+    if (expr[i] === '-delete') return true;
+    if (expr[i] === '-exec' || expr[i] === '-execdir') {
+      const exec = findExecRm(expr, i);
+      if (exec.isRm) return true;
+      i = exec.end;
+    }
+  }
+  return false;
+}
+
 // The targets of every delete in the prepared text, each with the folders it may be relative to.
 // A `cd` is certain only along `&&`. After anything else it may have failed or ended with its subshell,
 // so every folder seen so far stays possible. A null folder is one the gate could not follow.
@@ -359,8 +383,29 @@ function deleteTargets(text, ruleId, cwd) {
   const targets = [];
   walkCommands(text, cwd, (verb, rest, folders) => {
     if (!name.test(verb || '')) return;
-    const option = rest.findIndex(word => /^[-!]/.test(word));
-    const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-') && !(ruleId !== 'recursive-delete' && /^\/{1,2}[a-z](?:\/[a-z])*$/i.test(word)));
+    if (ruleId === 'find-delete') {
+      const option = rest.findIndex(word => /^[-!(]/.test(word));
+      const named = rest.slice(0, option < 0 ? undefined : option);
+      const expr = option < 0 ? [] : rest.slice(option);
+      if (!hasFindDelete(expr)) return;
+      for (let i = 0; i < expr.length; i++) {
+        if (expr[i] !== '-exec' && expr[i] !== '-execdir') continue;
+        const exec = findExecRm(expr, i);
+        if (exec.isRm && exec.badOperand) { targets.push({ target: '', folders, unclear: exec.badOperand }); return; }
+        i = exec.end;
+      }
+      if (!named.length) { targets.push({ target: '', folders }); return; }
+      for (const target of named) targets.push({ target: expandTemp(target, text), folders });
+      return;
+    }
+    const end = rest.indexOf('--');
+    const named = rest.filter((word, at) => {
+      if (at === end) return false;
+      if (end >= 0 && at > end) return true;
+      if (word.length > 1 && word.startsWith('-')) return false;
+      return ruleId === 'recursive-delete' || !/^\/{1,2}[a-z](?:\/[a-z])*$/i.test(word);
+    });
+    if (!named.length) { targets.push({ target: '', folders }); return; }
     for (const target of named) targets.push({ target: expandTemp(target, text), folders });
   });
   return targets;
@@ -617,40 +662,59 @@ function safeShown(value) {
   return findSecrets(clean).size ? '(its name holds a key)' : clean.slice(0, 200);
 }
 
-const singleDelete = exact => !/[;&|\r\n$`*?]/.test(exact) && !/(?:^|[\s"'=])~/.test(exact);
+// Leave single-quoted spans out (where $, *, ? and ` are literal) without touching single quotes inside double quotes.
+const stripSingleQuotes = (exact, powershell = false) => exact.replace(
+  powershell ? /"(?:[^"`]|`[\s\S])*"|'[^']*'|`[\s\S]/g : /"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]/g,
+  match => (match[0] === "'" ? '' : match)
+);
+const singleDelete = (exact, powershell = false) => !/[;&|\r\n$`*?]/.test(stripSingleQuotes(exact, powershell)) && !/(?:^|[\s"'=])~/.test(exact);
+const cleanSingle = exact => {
+  if (/[$`%]/.test(exact) || /(?:^|[\s"'=])~/.test(exact)) return false;
+  const unquoted = exact.replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S]/g, match => (match[0] === '"' || match[0] === "'" ? '' : match));
+  return !/[;&|\r\n*?[\]{}]/.test(unquoted);
+};
 
 function classOfDelete(rule, text, cwd, roots, exact) {
   const targets = deleteTargets(text, rule.id, cwd);
   if (targets.length === 0) return { class: 'unclear', target: '(no target)' };
+  const badFind = targets.find(one => one.unclear);
+  if (badFind) return { class: 'unclear', target: badFind.unclear };
+  if (targets.some(one => !one.target)) return { class: 'unclear', target: '(no target)' };
   const value = knownVariables(text, exact);
   const isUserScratch = userScratch();
   const moves = /(?:^|[;&|(\n]\s*)(?:git\s+(?:\S+\s+)*)?(?:mv|move|Move-Item|mi)\s/i.test(text); // may put a file where none is now
-  const single = singleDelete(exact);
-  const lost = [];
-  let found = null;
+  const single = singleDelete(exact, rule.id === 'powershell-recursive-force-delete');
+  const special = new Set();
+  const paths = new Set();
+  // First what needs no Git: one target that cannot be read stops the whole command.
   for (const { target, folders } of targets) {
     const whole = value(target).replace(/(?<=[^\\/])[\\/]\*$/, ''); // `dist/*` is the content of dist
-    if (!isStaticDeleteTarget(whole)) {
-      if (!single || whole.startsWith('~') || folders.some(folder => !folder && !pathApiFor(whole).isAbsolute(whole))) return { class: 'unclear', target };
-      for (const folder of folders) {
-        const absolute = absoluteTarget(whole, folder);
-        if (!lost.includes(absolute)) lost.push(absolute);
-      }
-      continue;
-    }
+    const literal = isStaticDeleteTarget(whole);
+    if (!literal && (!single || whole.startsWith('~'))) return { class: 'unclear', target };
     for (const folder of folders) {
       if (!folder && !pathApiFor(whole).isAbsolute(whole)) return { class: 'unclear', target };
       const absolute = absoluteTarget(whole, folder);
-      if (roots.some(root => isWithin(absolute, root)) || isUserScratch(absolute)) continue;
+      if (!literal) { special.add(absolute); continue; }
+      if (roots.some(root => isWithin(absolute, root) && !isWithin(root, absolute)) || isUserScratch(absolute)) continue;
       if (moves && !fs.existsSync(absolute)) return { class: 'unclear', target };
-      const loss = lostByDelete(absolute);
-      if (loss === 'lost' && !lost.includes(absolute)) lost.push(absolute);
-      if (loss === 'committed') found = 'repairable';
+      paths.add(absolute);
     }
   }
-  if (lost.length) {
-    const extra = lost.length > 1 ? ` and ${lost.length - 1} more` : '';
-    return { class: 'irreversible', askReason: `Would delete ${safeShown(lost[0])}${extra}. Git cannot bring back all of it.` };
+  const asks = askReason => ({ class: 'irreversible', askReason });
+  if (special.size) return asks(`The path ${safeShown([...special][0])} holds special characters, so the gate cannot check what it deletes.`);
+  let found = null;
+  // The first loss decides: Git is slow, and a command can name hundreds of paths.
+  for (const absolute of paths) {
+    // Git Bash has its temp folder at /tmp, where Node finds nothing.
+    const msysTemp = process.platform === 'win32' && /^[\\/](?:var[\\/])?tmp[\\/]?$/.test(absolute.replace(/^[A-Za-z]:/, ''));
+    const loss = msysTemp ? 'lost' : lostByDelete(absolute);
+    if (loss === 'committed') found = 'repairable';
+    if (loss !== 'lost') continue;
+    const more = paths.size > 1 ? ` It is one of ${paths.size} paths that this command may delete.` : '';
+    if (!fs.existsSync(pathApiFor(absolute).dirname(absolute))) return asks(`The folder of ${safeShown(absolute)} was not found, so the gate cannot check what it deletes.${more}`);
+    return asks(rule.id === 'find-delete'
+      ? `find would delete files below ${safeShown(absolute)}. Git cannot bring back all of them.${more}`
+      : `Would delete ${safeShown(absolute)}. Git cannot bring back all of it.${more}`);
   }
   return found ? { class: found } : null;
 }
@@ -660,7 +724,7 @@ function classOfClean(text, cwd, exact) {
   let moved = false; // `git reset && git clean` also takes files that Git knows now
   let unclearTarget = null;
   const lostFolders = [];
-  const single = singleDelete(exact);
+  const single = cleanSingle(exact);
   walkCommands(text, cwd, (verb, rest, folders) => {
     if (verb !== 'git' || unclearTarget) return;
     const { inside, command, args } = gitCall(rest);
@@ -676,7 +740,7 @@ function classOfClean(text, cwd, exact) {
     for (const folder of folders) {
       if (!folder) { unclearTarget = inside === '.' ? [verb, ...rest].join(' ') : inside; return; }
       const targetFolder = absoluteTarget(inside, folder);
-      if (badArg || !isStaticDeleteTarget(inside) || lostByClean(targetFolder, args) === 'lost') {
+      if (lostByClean(targetFolder, args) === 'lost') {
         if (!lostFolders.includes(targetFolder)) lostFolders.push(targetFolder);
       }
     }
@@ -1002,7 +1066,7 @@ function evaluatePreToolUse(payload, options = {}) {
   };
   if (rule.class === 'unclear') {
     const how = rule.id === 'git-clean-force-delete'
-      ? 'Run git clean as a command of its own, in the form git -C <full path> clean …'
+      ? 'Run git clean as a command of its own, in the form git -C <full path> clean …, without variables or unquoted wildcards.'
       : 'Run the delete as a command of its own, with the full path and without variables or wildcards.';
     return stop(`[Harness actionGate:${rule.id}] The gate cannot tell what this deletes: ${safeShown(rule.target)}. Nothing was run. ${how}`, 'unclear-delete');
   }

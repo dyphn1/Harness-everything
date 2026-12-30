@@ -251,6 +251,10 @@ try {
   check(rmDelete.kind === 'ask' && rmDelete.rule.id === 'recursive-delete', 'rm -rf outside scratch is gated');
   const rmScratch = actionGate.evaluatePreToolUse(payload(`rm -rf "${path.join(os.tmpdir(), 'harness-safe-scratch')}"`, { toolUseId: 'rm-scratch' }), { host: 'claude', sessionDir, ruleTable: table });
   check(rmScratch.kind === 'allow', 'rm -rf inside OS temp is exempt');
+  const rmTmpRoot = actionGate.evaluatePreToolUse(payload(`rm -rf "${os.tmpdir()}"`, { toolUseId: 'rm-tmp-root' }), { host: 'claude', sessionDir, ruleTable: table });
+  check(rmTmpRoot.kind === 'ask' && rmTmpRoot.rule.id === 'recursive-delete', 'rm -rf of OS temp root itself asks');
+  const psTmpRoot = actionGate.evaluatePreToolUse(payload(`Remove-Item -Recurse -Force "${os.tmpdir()}"`, { tool: 'PowerShell', toolUseId: 'ps-tmp-root' }), { host: 'claude', sessionDir, ruleTable: table });
+  check(psTmpRoot.kind === 'ask' && psTmpRoot.rule.id === 'powershell-recursive-force-delete', 'PowerShell recursive delete of OS temp root itself asks');
 
   const ruleCases = [
     ['git reset --hard HEAD', 'git-reset-hard'],

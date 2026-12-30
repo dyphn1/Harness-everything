@@ -41,8 +41,8 @@ test('a recursive delete is judged by what Git can bring back', () => {
   const expected = {
     repairable: ['rm -rf src', 'rm -rf src lib', 'rm -rf pkg', 'rm -rf src/*', 'find src -name x -delete', 'cd src && rm -rf ../lib', 'rm -rf build'],
     irreversible: ['rm -rf mixed', 'rm -rf edited', 'rm -rf local', 'rm -rf .claude', 'rm -rf .git', 'rm -rf .', 'rm -rf src mixed', 'rm -rf coverage', 'rm -rf ../repo', 'rm -rf dist local',
-      'rm -rf src .env', 'rm -rf "app/[id]"'],
-    unclear: ['rm -rf "$X"', 'rm -rf *', 'cd "$X" && rm -rf src', 'S=/tmp/x; cd "$S"; rm -rf out', 'T=$(mktemp -d); rm -rf "$T"', '. ./env.sh; R=/tmp; rm -rf $R', 'find "$X" -delete', 'cd app && rm -rf "[id]"', 'rm -rf local "$X"'],
+      'rm -rf src .env', 'rm -rf "app/[id]"', "rm -rf 'a$b'", 'find . -name dist -type d -exec rm -r {} +'],
+    unclear: ['rm -rf "$X"', 'rm -rf *', 'cd "$X" && rm -rf src', 'S=/tmp/x; cd "$S"; rm -rf out', 'T=$(mktemp -d); rm -rf "$T"', '. ./env.sh; R=/tmp; rm -rf $R', 'find "$X" -delete', 'cd app && rm -rf "[id]"', 'rm -rf local "$X"', 'rm -rf "\'$X\'"', 'find src -exec rm -rf "$X" {} +', 'rm -rf dist; rm -rf'],
     null: ['rm -rf dist', 'rm -rf dist/*', 'rm -rf dist/', 'rm -rf node_modules', 'rm -rf pkg/node_modules pkg/dist', 'rm -rf ./node_modules > /dev/null 2>&1', `rm -rf ${path.join(os.tmpdir(), 'x')} dist`],
   };
   for (const [group, commands] of Object.entries(expected)) for (const command of commands) assert.equal(String(classOf(command)), group, command);
@@ -56,6 +56,16 @@ test('a recursive delete is judged by what Git can bring back', () => {
   assert.equal(classOf('mv ../keep out; rm -rf out', base), 'unclear', 'moved there before');
   assert.equal(require('../hooks/scripts/lib/lost-files.js').lostByDelete(process.platform === 'win32' ? 'data' : 'C:\\x'), 'lost', 'a path of another system');
   assert.equal(classOf('rm -rf gone/out', base), 'irreversible', 'its folder is not there, so the path is not certain');
+  assert.equal(gate.classify(input('rm -rf gone/out', base), table.rules, sessionDir).askReason, `The folder of ${path.join(base, 'gone', 'out')} was not found, so the gate cannot check what it deletes.`);
+  fs.writeFileSync(path.join(repo, '-foo'), 'x');
+  assert.equal(classOf('rm -rf dist; rm -rf -- -foo'), 'irreversible', 'target behind -- after safe delete');
+  fs.rmSync(path.join(repo, '-foo'));
+  for (const root of ['/tmp', '/tmp/', '/tmp/*', '/tmp/x/..']) assert.equal(classOf(`rm -rf ${root}`), 'irreversible', root);
+  // Git is asked until the first loss, not once per path: 600 paths took minutes on a slow machine.
+  const started = Date.now();
+  assert.equal(classOf(`rm -rf ${Array.from({ length: 600 }, (_, i) => `gone${i}/x`).join(' ')}`), 'irreversible');
+  assert.equal(classOf('cd a; rm -r b/c; '.repeat(15)), 'irreversible');
+  assert.ok(Date.now() - started < 8000, `took ${Date.now() - started} ms`);
   if (process.platform === 'win32') assert.equal(classOf(`rm -rf /${repo[0].toLowerCase()}${repo.slice(2).replace(/\\/g, '/')}/dist`), null, 'the spelling of Git Bash');
   if (process.platform === 'win32') assert.equal(classOf(`cd /${repo[0].toLowerCase()}${repo.slice(2).replace(/\\/g, '/')} && rm -rf dist`, base), null);
 });
@@ -96,6 +106,9 @@ test('git clean is judged by the files that it would take', () => {
   assert.equal(classOf('git reset && git clean -fd'), 'unclear');
   assert.equal(classOf('ls | xargs git clean -f'), 'irreversible');
   assert.equal(classOf('git clean -fd', base), 'irreversible', 'no repository');
+  assert.equal(classOf('git clean -fd -e "*.log"'), 'irreversible', 'quoted exclude pattern still leaves untracked files');
+  assert.equal(classOf('git clean -fd -- ":(glob)**/*.tmp"'), null, 'quoted pathspec matching nothing is silent');
+  assert.equal(classOf('git clean -fd -e *.log'), 'unclear', 'unquoted wildcard stays unclear');
 });
 
 test('the most severe match decides, in any order', () => {

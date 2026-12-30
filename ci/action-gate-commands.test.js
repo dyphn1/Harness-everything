@@ -479,7 +479,7 @@ test('a wait that is allowed but could hang gets a word, on Claude Code and Code
   }
 });
 
-test('unclear deletes stop on every host and ask only when a real path is lost (#848)', () => {
+test('unclear deletes stop on every host and ask only when a real path is lost (#848)', async (t) => {
   // 1. All unclear delete spellings classify as unclear.
   for (const [command, tool] of [
     ['rm -rf "$X"', 'Bash'],
@@ -560,22 +560,27 @@ test('unclear deletes stop on every host and ask only when a real path is lost (
   const sibling = path.join(box, 'sibling');
   const outsideRepo = path.join(box, 'outside-project');
   const gitRepo = path.join(box, 'git-repo');
-  for (const d of [childTmp, path.join(realTemp, 'sub'), path.join(sibling, 'sub'), path.join(outsideRepo, 'data'), gitRepo]) {
+  const outsideSub = path.join(outsideRepo, 'sub');
+  const siblingSub = path.join(sibling, 'sub');
+  for (const d of [childTmp, path.join(realTemp, 'sub'), outsideSub, siblingSub, path.join(outsideRepo, 'data'), path.join(gitRepo, 'skills'), path.join(gitRepo, 'plugins')]) {
     fs.mkdirSync(d, { recursive: true });
   }
   const git = (...args) => assert.strictEqual(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: gitRepo, encoding: 'utf8' }).status, 0);
   git('init', '-q');
-  fs.writeFileSync(path.join(gitRepo, '.gitignore'), 'ignored.txt\n');
+  fs.writeFileSync(path.join(gitRepo, '.gitignore'), 'ignored.txt\n__pycache__/\n'); // portability-lint: allow ignore patterns, no file name
   fs.writeFileSync(path.join(gitRepo, 'tracked.txt'), 'v1');
   git('add', '.'); git('commit', '-qm', 'init');
   fs.writeFileSync(path.join(gitRepo, 'tracked.txt'), 'v2');
   fs.writeFileSync(path.join(gitRepo, 'untracked.txt'), 'u');
   fs.writeFileSync(path.join(gitRepo, 'ignored.txt'), 'i');
+  fs.writeFileSync(path.join(gitRepo, 'skills', 'u.txt'), 'u');
+  fs.writeFileSync(path.join(gitRepo, 'plugins', 'u.txt'), 'u');
+  fs.writeFileSync(path.join(outsideRepo, '-foo'), 'x');
 
-  const runIsolated = (command, cwd = gitRepo, tmpOverride = childTmp) => hook(
-    { ...payload(command, { cwd }), tool_use_id: `iso_${++calls}` },
+  const runIsolated = (command, cwd = gitRepo, tmpOverride = childTmp, tool = 'Bash', role = '') => hook(
+    { ...payload(command, { cwd, tool }), tool_use_id: `iso_${++calls}` },
     'claude',
-    { HARNESS_ROLE: '', TEMP: tmpOverride, TMP: tmpOverride, TMPDIR: tmpOverride, HARNESS_SCRATCH_DIR: '' }
+    { HARNESS_ROLE: role, TEMP: tmpOverride, TMP: tmpOverride, TMPDIR: tmpOverride, HARNESS_SCRATCH_DIR: '' }
   );
 
   // Way out: full path below temp folder is silent; outside asks and names the path.
@@ -591,15 +596,63 @@ test('unclear deletes stop on every host and ask only when a real path is lost (
     `[Harness actionGate:recursive-delete] Would delete ${outsideTarget}. Git cannot bring back all of it.`
   );
 
-  // No dead end: app/[id] alone asks; cd app && rm -rf "[id]" is unclear.
-  const appAlone = runIsolated('rm -rf "app/[id]"', gitRepo);
-  assert.ok(asks(appAlone));
-  assert.strictEqual(
-    appAlone.out.hookSpecificOutput.permissionDecisionReason,
-    `[Harness actionGate:recursive-delete] Would delete ${path.join(gitRepo, 'app', '[id]')}. Git cannot bring back all of it.`
-  );
-  const appCompound = runIsolated('cd app && rm -rf "[id]"', gitRepo);
-  assert.strictEqual(appCompound.out.hookSpecificOutput.permissionDecision, 'deny');
+  await t.test('finding 4: singleDelete single-quotes and special-char wording', () => {
+    const appAlone = runIsolated('rm -rf "app/[id]"', gitRepo);
+    assert.ok(asks(appAlone));
+    assert.strictEqual(
+      appAlone.out.hookSpecificOutput.permissionDecisionReason,
+      `[Harness actionGate:recursive-delete] The path ${path.join(gitRepo, 'app', '[id]')} holds special characters, so the gate cannot check what it deletes.`
+    );
+    for (const literal of ["'a$b'", "'a*b'", "'a?b'", "'a`b'"]) {
+      const singleRes = runIsolated(`rm -rf ${literal}`, gitRepo);
+      assert.ok(asks(singleRes), literal);
+      assert.strictEqual(
+        singleRes.out.hookSpecificOutput.permissionDecisionReason,
+        `[Harness actionGate:recursive-delete] The path ${path.join(gitRepo, literal.slice(1, -1))} holds special characters, so the gate cannot check what it deletes.`
+      );
+    }
+    for (const bad of ['cd app && rm -rf "[id]"', 'rm -rf "\'$X\'"', 'rm -rf "a$b"', "rm -rf 'a$b'; echo hi"]) {
+      assert.strictEqual(runIsolated(bad, gitRepo).out.hookSpecificOutput.permissionDecision, 'deny', bad);
+    }
+  });
+
+  await t.test('finding 2: find with unread rm operand is unclear', () => {
+    for (const cmd of [
+      `find "${childTmp}" -exec rm -rf "$X" {} +`,
+      `find "${childTmp}" -execdir rm -rf foo {} \\;`,
+      `find "${childTmp}" -exec rm -rf -- -foo {} +`,
+    ]) {
+      const res = runIsolated(cmd, gitRepo);
+      assert.strictEqual(res.out.hookSpecificOutput.permissionDecision, 'deny', cmd);
+    }
+  });
+
+  await t.test('finding 3: second delete without target and words behind --', () => {
+    for (const cmd of [
+      `rm -rf "${path.join(childTmp, 'safe')}"; rm -rf`,
+      `rm -rf "${path.join(childTmp, 'safe')}"; rm -rf --`,
+      `find "${childTmp}" -delete; find -delete`,
+    ]) {
+      const res = runIsolated(cmd, gitRepo);
+      assert.strictEqual(res.out.hookSpecificOutput.permissionDecision, 'deny', cmd);
+    }
+    const dashTarget = runIsolated(`rm -rf "${path.join(childTmp, 'safe')}"; rm -rf -- -foo`, outsideRepo);
+    assert.ok(asks(dashTarget), 'rm -rf -- -foo after safe delete asks');
+    assert.strictEqual(
+      dashTarget.out.hookSpecificOutput.permissionDecisionReason,
+      `[Harness actionGate:recursive-delete] Would delete ${path.join(outsideRepo, '-foo')}. Git cannot bring back all of it.`
+    );
+  });
+
+  await t.test('finding 7: missing parent folder asks without claiming loss', () => {
+    const missingParentPath = path.join(outsideRepo, 'missing-parent', 'out');
+    const missingParentAsk = runIsolated(`rm -rf "${missingParentPath}"`, outsideRepo);
+    assert.ok(asks(missingParentAsk));
+    assert.strictEqual(
+      missingParentAsk.out.hookSpecificOutput.permissionDecisionReason,
+      `[Harness actionGate:recursive-delete] The folder of ${missingParentPath} was not found, so the gate cannot check what it deletes.`
+    );
+  });
 
   // Untracked, ignored, changed tracked, multi-target, and git clean all ask with true reasons naming the path.
   for (const name of ['untracked.txt', 'ignored.txt', 'tracked.txt']) {
@@ -614,7 +667,7 @@ test('unclear deletes stop on every host and ask only when a real path is lost (
   assert.ok(asks(multiAsk));
   assert.strictEqual(
     multiAsk.out.hookSpecificOutput.permissionDecisionReason,
-    `[Harness actionGate:recursive-delete] Would delete ${path.join(gitRepo, 'untracked.txt')} and 1 more. Git cannot bring back all of it.`
+    `[Harness actionGate:recursive-delete] Would delete ${path.join(gitRepo, 'untracked.txt')}. Git cannot bring back all of it. It is one of 2 paths that this command may delete.`
   );
   const cleanAsk = runIsolated('git clean -fd', gitRepo);
   assert.ok(asks(cleanAsk));
@@ -623,21 +676,75 @@ test('unclear deletes stop on every host and ask only when a real path is lost (
     `[Harness actionGate:git-clean-force-delete] git clean would delete files in ${gitRepo} that Git cannot bring back.`
   );
 
-  // 7. Two temp spellings: junction/symlink TEMP/TMP/TMPDIR covers both link and real folder; sibling asks.
-  let linkReady = true;
-  try {
-    fs.symlinkSync(realTemp, linkTemp, process.platform === 'win32' ? 'junction' : 'dir');
-  } catch (err) {
-    if (err.code !== 'EPERM') throw err;
-    linkReady = false;
-  }
-  if (linkReady) {
-    assert.strictEqual(runIsolated(`rm -rf "${path.join(linkTemp, 'sub')}"`, outsideRepo, linkTemp).out, null);
-    assert.strictEqual(runIsolated(`rm -rf "${path.join(realTemp, 'sub')}"`, outsideRepo, linkTemp).out, null);
-    const siblingAsk = runIsolated(`rm -rf "${path.join(sibling, 'sub')}"`, outsideRepo, linkTemp);
-    assert.ok(asks(siblingAsk), 'sibling outside both temp spellings must ask');
-  } else if (os.tmpdir() !== fs.realpathSync.native(os.tmpdir())) {
-    const longTmpSub = path.join(fs.realpathSync.native(os.tmpdir()), path.basename(temp), path.basename(box), 'real-temp', 'sub');
-    assert.strictEqual(hook({ ...payload(`rm -rf "${longTmpSub}"`, { cwd: outsideRepo }), tool_use_id: `iso_${++calls}` }, 'claude', { HARNESS_ROLE: '', HARNESS_SCRATCH_DIR: '' }).out, null);
-  }
+  await t.test('finding 5: git clean quoted patterns and advice wording', () => {
+    const cleanAdvice = runIsolated('git -C "$X" clean -fd', gitRepo);
+    assert.ok(cleanAdvice.out.hookSpecificOutput.permissionDecisionReason.includes('without variables or unquoted wildcards'));
+    assert.ok(asks(runIsolated('git clean -fd -e "*.log"', gitRepo)), 'git clean -e quoted asks when untracked files remain');
+    assert.strictEqual(runIsolated('git clean -fd -- ":(glob)**/*.tmp"', gitRepo).out, null, 'git clean quoted glob with no matches is silent');
+    for (const cmd of ['git clean -fd -e *.log', 'git clean -fd *.tmp', 'git clean -fd app/[id]', 'git clean -fd "$X"', 'git clean -fd `echo x`']) {
+      assert.strictEqual(runIsolated(cmd, gitRepo).out.hookSpecificOutput.permissionDecision, 'deny', cmd);
+    }
+  });
+
+  await t.test('finding 6: find-delete phrasing and git-ignored cache exemption', () => {
+    const findOneAsk = runIsolated(`find "${outsideRepo}" -name '*.log' -delete`, outsideRepo);
+    assert.ok(asks(findOneAsk));
+    assert.strictEqual(
+      findOneAsk.out.hookSpecificOutput.permissionDecisionReason,
+      `[Harness actionGate:find-delete] find would delete files below ${outsideRepo}. Git cannot bring back all of them.`
+    );
+    const findMultiAsk = runIsolated(`find "${outsideRepo}" "${sibling}" -name '*.log' -delete`, outsideRepo);
+    assert.ok(asks(findMultiAsk));
+    assert.strictEqual(
+      findMultiAsk.out.hookSpecificOutput.permissionDecisionReason,
+      `[Harness actionGate:find-delete] find would delete files below ${outsideRepo}. Git cannot bring back all of them. It is one of 2 paths that this command may delete.`
+    );
+    fs.writeFileSync(path.join(gitRepo, 'skills', 'new.txt'), 'u');
+    for (const cmd of [
+      'find skills plugins -name __pycache__ -type d -exec rm -r {} +',
+      `find "${outsideRepo}" -name __pycache__ -type d -exec rm -r {} +`,
+    ]) {
+      assert.ok(asks(runIsolated(cmd, gitRepo)), cmd);
+    }
+  });
+
+  await t.test('finding 1: only strictly below temp roots is silent in Bash and PowerShell', () => {
+    let linkReady = true;
+    try {
+      fs.symlinkSync(realTemp, linkTemp, process.platform === 'win32' ? 'junction' : 'dir');
+    } catch (err) {
+      if (err.code !== 'EPERM') throw err;
+      linkReady = false;
+    }
+    const checkTempRoot = (firstRoot, secondRoot, subFirst, subSecond) => {
+      for (const [cmd, tool] of [
+        [`rm -rf "${subFirst}"`, 'Bash'],
+        [`rm -rf "${subSecond}"`, 'Bash'],
+        [`Remove-Item -Recurse -Force "${subFirst}"`, 'PowerShell'],
+        [`Remove-Item -Recurse -Force "${subSecond}"`, 'PowerShell'],
+      ]) {
+        assert.strictEqual(runIsolated(cmd, outsideRepo, firstRoot, tool).out, null, `${tool} sub silent: ${cmd}`);
+      }
+      for (const [cmd, tool] of [
+        [`rm -rf "${firstRoot}"`, 'Bash'],
+        [`rm -rf "${secondRoot}"`, 'Bash'],
+        [`Remove-Item -Recurse -Force "${firstRoot}"`, 'PowerShell'],
+        [`Remove-Item -Recurse -Force "${secondRoot}"`, 'PowerShell'],
+      ]) {
+        assert.ok(asks(runIsolated(cmd, outsideRepo, firstRoot, tool)), `${tool} root asks: ${cmd}`);
+        assert.strictEqual(runIsolated(cmd, outsideRepo, firstRoot, tool, 'worker').out.hookSpecificOutput.permissionDecision, 'deny', `${tool} root stops worker: ${cmd}`);
+      }
+    };
+    if (linkReady) {
+      checkTempRoot(linkTemp, realTemp, path.join(linkTemp, 'sub'), path.join(realTemp, 'sub'));
+      const siblingAsk = runIsolated(`rm -rf "${siblingSub}"`, outsideRepo, linkTemp);
+      assert.ok(asks(siblingAsk), 'sibling outside both temp spellings must ask');
+    } else if (os.tmpdir() !== fs.realpathSync.native(os.tmpdir())) {
+      const shortRoot = os.tmpdir();
+      const longRoot = fs.realpathSync.native(shortRoot);
+      const shortSub = path.join(shortRoot, path.basename(temp), path.basename(box), 'real-temp', 'sub');
+      const longSub = path.join(longRoot, path.basename(temp), path.basename(box), 'real-temp', 'sub');
+      checkTempRoot(shortRoot, longRoot, shortSub, longSub);
+    }
+  });
 });

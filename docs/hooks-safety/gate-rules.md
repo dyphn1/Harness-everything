@@ -43,12 +43,12 @@ Without a signal the record has `role: null`: a coordinator or a person. The rec
 
 | What would go | Class |
 | --- | --- |
-| Only scratch space or caches, or nothing is there | not matched |
+| Only scratch space (strictly below a temp or scratch root) or ignored caches, or nothing is there | not matched |
 | Only committed files without changes | repairable |
-| Untracked, ignored or changed files; anything outside a repository; one standalone delete of a literal path holding `[`, `]`, `{`, `}` or `%` | irreversible |
-| No target; a variable or wildcard; a relative target behind an unknown `cd`; a move to a path not on disk yet; a `git clean` after another git command or with an unreadable folder or option | unclear |
+| Untracked, ignored or changed files; anything outside a repository; a standalone delete of a literal path holding `[`, `]`, `{`, `}`, `%`, or single-quoted `$`, `*`, `?`, `` ` ``; a path whose parent folder is not found; a standalone `git clean` with quoted `*`, `?`, `[`, `]` whose dry run hits non-cache files | irreversible |
+| No target on any delete call; a variable or unquoted/double-quoted wildcard; an unread `rm` operand behind `find -exec`/`-execdir`; a relative target behind an unknown `cd`; a move to a path not on disk yet; a `git clean` after another git command, with `$` or a backtick, or with an unquoted pattern or unreadable folder | unclear |
 
-When a delete or `git clean` is `irreversible`, the prompt names the lost path or folder. When it is `unclear`, the gate stops the call and tells the agent to run the delete on its own with the full path.
+When a delete or `git clean` is `irreversible`, the prompt names the lost path or folder (or notes when `find` deletes below a folder, special characters prevent checking the path, or the parent folder was not found). When it is `unclear`, the gate stops the call and tells the agent to run the delete on its own with the full path.
 
 - **Caches:** `node_modules`, `__pycache__`, `dist`, `build`, `bin`, `coverage`, `target`, `.cache`, `.build-cache`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `.next`, `.nuxt`, `.turbo`, `.parcel-cache`, `.gradle` and `.nyc_output`, and only when Git ignores the folder.
 - A variable is read when its value is certain: `W=/a/b; rm -rf $W/c`.
@@ -79,8 +79,8 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `git-reset-hard` | `git reset --hard` | `git reset --keep` |
 | `git-discard-changes` | `git checkout -- .`, `git checkout -f`, `git restore .`, `git restore --staged --worktree .` | One named file, `git restore --staged .` |
 | `git-stash-clear` | `git stash clear` | `git stash drop` |
-| `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX` | `git clean -nfd`, a clean that takes only caches |
-| `recursive-delete` | `rm -r`, `rm -rf` outside scratch space | `rm -f file`, a scratch path, `$TMPDIR/x`, an ignored `node_modules` |
+| `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX` | `git clean -nfd`, a clean (including with quoted `-e` or pathspec patterns) that takes only caches |
+| `recursive-delete` | `rm -r`, `rm -rf` outside scratch space | `rm -f file`, a path strictly below a scratch root, `$TMPDIR/x`, an ignored `node_modules` |
 | `find-delete` | `find … -delete`, `find … -exec rm` outside scratch space | `find` without them |
 | `powershell-recursive-force-delete` | `Remove-Item -Recurse` and its aliases, `cmd /c rmdir /s` and `cmd /c del /s`, outside scratch space | One file, `-WhatIf` |
 | `sql-destructive-ddl` | `DROP TABLE`, `DATABASE` or `SCHEMA`, `TRUNCATE`, `DELETE FROM` without `WHERE` | `truncate -s 0 app.log` |
@@ -124,13 +124,13 @@ There is no value that lets them pass without a question. Any other value, or a 
 
 **Reading is free, sending is asked** (owner, 2026-12-26). Work needs these files, so reading one never asks. On Claude Code the values are also hidden from the model ([secrets in tool output](../hosts/platform-capabilities.md#secrets-in-tool-output)).
 
-**Scratch space** is the temporary directory of the system (and its resolved real path, so Windows short names and macOS links match full paths), the scratch folder of the session, and what you name yourself in `~/.harness/config.json`:
+**Scratch space** is strictly below the temporary directory of the system (and its resolved real path, so Windows short names and macOS links match full paths), strictly below the scratch folder of the session, and what you name yourself in `~/.harness/config.json`:
 
 ```json
 { "scratch": ["D:/work", "!D:/work/keep"] }
 ```
 
-Deletes inside `D:/work` pass without a question. `D:/work` itself, `D:/work/keep` and every folder that holds it still ask. Use full paths; with an exception that is no full path, the whole list does not count. An agent that edits this file can widen it, so the setting protects against mistakes only.
+Deletes strictly inside `D:/work` pass without a question. `D:/work` itself, the system temp roots themselves, `D:/work/keep` and every folder that holds it still ask. Use full paths; with an exception that is no full path, the whole list does not count. An agent that edits this file can widen it, so the setting protects against mistakes only.
 
 A `cd` before a relative target counts when the folder is known. A target the gate cannot resolve stops and returns to the agent as `unclear`.
 
@@ -170,7 +170,7 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 - On Codex and Antigravity a person who wants a stopped action has to run it.
 - A package or a deploy that carries a secrets file is only noticed when the command names the file.
 - What an earlier part of the same command does to the files is not seen, except `mv` and Git commands before `git clean`.
-- A standalone delete whose path contains `[`, `]`, `{`, `}` or `%` (such as `app/[id]`) cannot be made clearer, so it still asks the user when written as one command on its own.
+- A standalone delete whose path contains `[`, `]`, `{`, `}` or `%` (such as `app/[id]`), or `$`, `*`, `?` or a backtick inside single quotes (such as `'a$b'`), cannot be checked statically, so it still asks the user when written as one command on its own.
 - The role protects against mistakes. A worker that removes its signal counts as the coordinator.
 
 ## Evidence
