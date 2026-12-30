@@ -27,6 +27,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { getWorkspaceRoot, getWorkspaceStateDir, getUserPromptsDir, displayPath } = require('./lib/workspace');
+const packageCommand = args => require('../v2/lib/paths').packageCommand(args); // loaded only when a hint is printed
 const { interactiveSelect, interactiveSingleSelect } = require('./lib/prompts');
 const advisory = require('./lib/advisory-text');
 const claudeHooks = require('./lib/claude-hooks');
@@ -35,6 +36,9 @@ const skills = require('./lib/skills');
 const { ensureWorkspaceGitignorePatterns, removeWorkspaceExcludePatterns, cleanEmptyDirs } = require('./lib/gitignore');
 
 const userHome = require('os').homedir();
+const isInHome = skill => skill.scope.startsWith('global');
+// One skill can lie in several folders: a copy for all hosts and a link for each host.
+const countSkills = list => new Set(list.map(skill => `${isInHome(skill)} ${skill.id}`)).size;
 const detectedWorkspaceRoot = getWorkspaceRoot();
 // Global installs are valid outside a repository, but the module still needs
 // a non-null path while it evaluates local-detection helpers. Keep this
@@ -69,7 +73,7 @@ async function main() {
   const command = args[2] || 'install'; // 'install', 'add', 'skills', etc.
   // A mistyped option must not start a different install than the one that was meant.
   const unknown = args.slice(3).find(arg => arg.startsWith('-') && !(OPTIONS[['skill', 'skills'].includes(command) ? 'add' : command] || OPTIONS.install).includes(arg));
-  if (unknown) throw new Error(`unknown option ${unknown}; see harness ${command} --help`);
+  if (unknown) throw new Error(`unknown option ${unknown}; see ${packageCommand(`${command} --help`)}`);
 
   // Reject an invalid source registration before platform files, manifests or
   // installed copies can be changed. Uninstall remains usable after removal.
@@ -112,7 +116,7 @@ async function main() {
     if (!['--skill', '--skills'].includes(arg) || command === 'uninstall') return;
     const name = args[i + 1];
     if (name && !name.startsWith('-')) requestedSkills.push(name);
-    else throw new Error(`${arg} needs a name; see harness ${command} --help`);
+    else throw new Error(`${arg} needs a name; see ${packageCommand(`${command} --help`)}`);
   });
 
   const claudeExists = fs.existsSync(path.join(workspaceRoot, '.claude'));
@@ -150,7 +154,7 @@ async function main() {
         console.error(`⚠️ Skill "${skillName}" not found. Skipping.`);
       }
     }
-    if (chosenSkills.length === 0) throw new Error('none of these skills exists; "harness add" without a name shows them');
+    if (chosenSkills.length === 0) throw new Error(`none of these skills exists; "${packageCommand('add')}" without a name shows them`);
   };
 
   const runInteractively = isInteractive && !hasYesFlag && !hasAnyPlatformFlag && (['install', 'skill', 'skills'].includes(command) && requestedSkills.length === 0);
@@ -215,7 +219,7 @@ async function main() {
         chooseRequested();
       } else if (command === 'add') {
         for (const id of skills.getAvailableSkills(harnessSourceDir)) console.log(`${id}: ${skills.getSkillInfo(harnessSourceDir, id)?.description || ''}`.slice(0, 110));
-        console.log('\nNothing was installed. Add some with "harness add <name>", or all with "harness install".');
+        console.log(`\nNothing was installed. Add some with "${packageCommand('add <name>')}", or all with "${packageCommand('install')}".`);
         return;
       } else {
         chosenSkills = skills.getAvailableSkills(harnessSourceDir);
@@ -374,7 +378,7 @@ async function main() {
 
   // Only Claude Code gets hooks from this installer; the other hosts read rules and skills.
   console.log(`\nDone. ${targets.claude && !claudeHooksSkipped ? 'Start a new Claude Code session: the next larger request shows a Harness Status block.' : 'Start a new session so that the host reads what was installed.'}`);
-  console.log(`Check it: harness verify-install${isGlobal ? ' --global' : ''}    Remove it: harness uninstall`);
+  console.log(`Check it:  ${packageCommand(`verify-install${isGlobal ? ' --global' : ''}`)}\nRemove it: ${packageCommand('uninstall')}`);
   // Last, so that the list of skills does not push it off the screen.
   if (claudeHooksSkipped) {
     const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
@@ -441,8 +445,8 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // Fail loudly instead so a non-TTY invocation (npx in some shells/CI/
     // piped input) never looks like a successful no-op.
     console.error('Uninstall failed: say what to remove, because there is no terminal for the menu.');
-    console.error('  harness uninstall --local --skills             this project');
-    console.error('  harness uninstall --local --global --skills    this project and your home folder');
+    console.error(`  this project:                       ${packageCommand('uninstall --local --skills')}`);
+    console.error(`  this project and your home folder:  ${packageCommand('uninstall --local --global --skills')}`);
     process.exit(1);
   }
 
@@ -465,8 +469,8 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     }
 
     if (installedSkills.length > 0) {
-      const inHome = installedSkills.filter(s => s.scope.startsWith('global')).length;
-      const places = [[installedSkills.length - inHome, 'in this project'], [inHome, 'in your home folder']].filter(([n]) => n).map(([n, where]) => `${n} ${where}`);
+      const inHome = countSkills(installedSkills.filter(isInHome));
+      const places = [[countSkills(installedSkills.filter(s => !isInHome(s))), 'in this project'], [inHome, 'in your home folder']].filter(([n]) => n).map(([n, where]) => `${n} ${where}`);
       console.log(`\nSkills: ${places.join(', ')}. Remove them?`);
       const skillChoiceItems = [
         { id: 'all', name: 'Remove all', checked: true },
@@ -485,7 +489,7 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
           _entry: s
         }));
         const chosenSkillsToRemove = await interactiveSelect(selectSkillItems);
-        console.log(`  ✅ ${chosenSkillsToRemove.filter(item => item.checked).length} skills removed`);
+        console.log(`  ✅ ${countSkills(chosenSkillsToRemove.filter(item => item.checked).map(item => item._entry))} skills removed`);
         for (const item of chosenSkillsToRemove) {
           if (item.checked) {
             skills.removeSkill(item._entry, { workspaceRoot, userHome });
@@ -609,25 +613,24 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // `installedSkills` is already manifest-tracked (or, for legacy
     // installs, author-marker-verified) - see lib/skills.js - so this never
     // touches a skill Harness didn't install.
-    const home = s => s.scope.startsWith('global');
-    const skillsToRemove = installedSkills.filter(s => home(s) ? inHome ?? removeGlobal : inProject ?? (removeLocal || !removeGlobal));
+    const skillsToRemove = installedSkills.filter(s => isInHome(s) ? inHome ?? removeGlobal : inProject ?? (removeLocal || !removeGlobal));
     const kept = installedSkills.filter(s => !skillsToRemove.includes(s));
-    const keptInHome = kept.filter(home).length;
+    const keptInHome = countSkills(kept.filter(isInHome)), keptHere = countSkills(kept.filter(s => !isInHome(s)));
 
-    let removedCount = 0;
+    const removed = [];
     for (const skill of skillsToRemove) {
       // pathPresent (not bare existsSync) so a dangling link - its canonical
       // target already gone - still gets its manifest row cleaned up instead
       // of being silently skipped forever.
       if (skills.pathPresent(skill.dirPath)) {
         skills.removeSkill(skill, { workspaceRoot, userHome });
-        removedCount++;
+        removed.push(skill);
         cleanEmptyDirs(skill.parentPath, [workspaceRoot, userHome]);
       }
     }
-    console.log(`  ✅ ${removedCount} skills removed`);
+    console.log(`  ✅ ${countSkills(removed)} skills removed`);
     if (keptInHome) console.log(`  ${keptInHome} skills in your home folder stay; --global removes those too.`);
-    if (kept.length > keptInHome) console.log(`  ${kept.length - keptInHome} skills in this project stay; --local removes those too.`);
+    if (keptHere) console.log(`  ${keptHere} skills in this project stay; --local removes those too.`);
   }
 
   // Final sweep: a platform's harness-everything/ dir (manifest + Claude's

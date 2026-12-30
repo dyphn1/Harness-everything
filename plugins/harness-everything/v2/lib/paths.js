@@ -15,9 +15,18 @@ function git(cwd, args) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
+// One event asked git for the same folder nine times. Only a process that ends after its event turns this on:
+// in one that stays, a folder can become a repository later.
+let knownRoots = null;
+function rememberRepoRoots() { knownRoots ??= new Map(); }
+
 function repoRoot(cwd = process.cwd()) {
-  const root = git(cwd, ['rev-parse', '--show-toplevel']);
-  return root ? path.resolve(root) : null; // git prints C:/x on Windows
+  const folder = path.resolve(cwd);
+  if (knownRoots?.has(folder)) return knownRoots.get(folder);
+  const found = git(cwd, ['rev-parse', '--show-toplevel']);
+  const root = found ? path.resolve(found) : null; // git prints C:/x on Windows
+  knownRoots?.set(folder, root);
+  return root;
 }
 
 // The repository that holds `root` as a submodule, or null. Only a folder with a `.gitmodules`
@@ -61,4 +70,4 @@ function packageCommand(args, env = process.env) {
      `npx${windows ? '.cmd' : ''} -y harness-everything@latest`} ${args}`;
 }
 
-module.exports = { packageCommand, harnessHome, repoRoot, stateDir, submodulePaths, superproject, cliCommand };
+module.exports = { packageCommand, harnessHome, repoRoot, rememberRepoRoots, stateDir, submodulePaths, superproject, cliCommand };

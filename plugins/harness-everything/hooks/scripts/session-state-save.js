@@ -64,10 +64,19 @@ function isSuccessfulMetadataStep(command, cwd) {
 // Old Claude manifests may still route retired E1 capture callbacks here.
 // Ignore them before state resolution or any provider work.
 const CAPTURE_ONLY_TOOLS = ['Task', 'Agent'];
-let inputData = '';
-const timeout = setTimeout(() => processState(null), 200);
-process.stdin.on('data', chunk => { inputData += chunk; });
-process.stdin.on('end', () => { clearTimeout(timeout); try { processState(JSON.parse(inputData.trim())); } catch (_) { processState(null); } });
+if (require.main === module) {
+  let inputData = '';
+  const finish = payload => { processState(payload); process.exit(0); };
+  const timeout = setTimeout(() => finish(null), 200);
+  process.stdin.on('data', chunk => { inputData += chunk; });
+  process.stdin.on('end', () => {
+    clearTimeout(timeout);
+    let payload = null;
+    try { payload = JSON.parse(inputData.trim()); } catch (_) { /* no payload */ }
+    finish(payload);
+  });
+}
+module.exports = { handle: processState };
 function processState(payload) {
   try {
     const sessionId = payload && (payload.session_id || payload.sessionId);
@@ -76,17 +85,14 @@ function processState(payload) {
     const captureOnly = captureEventName === 'SubagentStart' || captureEventName === 'SubagentStop'
       || captureEventName === 'PreToolUse'
       || (captureEventName === 'PostToolUse' && CAPTURE_ONLY_TOOLS.indexOf(captureToolName) !== -1);
-    if (captureOnly) {
-      process.exit(0);
-      return;
-    }
+    if (captureOnly) return;
     const root = getWorkspaceRoot(payload);
     const stateFile = path.join(getSessionDir(root, sessionId), 'handoff-state.json');
     let state = { status: 'idle', timestamp: new Date().toISOString() };
     if (fs.existsSync(stateFile)) { try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) {} }
     if (!payload) {
       if (!fs.existsSync(stateFile)) fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf8');
-      process.exit(0);
+      return;
     }
     const toolResponse = payload.tool_response || {};
     const codexResult = codex ? readCodexToolOutcome(payload) : null;
@@ -154,5 +160,4 @@ function processState(payload) {
     fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf8');
     observeTool(payload);
   } catch (_) {}
-  process.exit(0);
 }

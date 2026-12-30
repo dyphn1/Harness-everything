@@ -31,6 +31,17 @@ function dieMissing(what, form) {
   process.exit(2);
 }
 
+// The same for a word that is wrong or missing after `board` or `exp`.
+function dieSub(verb, sub, known) {
+  process.stderr.write(`Harness: ${sub ? `unknown ${verb} command "${sub}"` : `the ${verb} command is missing`}. Use one of: ${known}\n`);
+  process.exit(2);
+}
+
+function noBoard() {
+  process.stderr.write(`Harness: no board found (run \`${cliCommand(['board', 'init'])}\`)\n`);
+  process.exit(1);
+}
+
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
@@ -170,7 +181,7 @@ function cmdExp() {
     }
     const entries = load({ cwd, env });
     for (const entry of entries) process.stdout.write(lineFor(entry) + '\n');
-    if (!entries.length) process.stderr.write('Harness: no active lessons yet. Drafts that wait for approval: `harness exp list --drafts`.\n');
+    if (!entries.length) process.stderr.write(`Harness: no active lessons yet. Drafts that wait for approval: \`${packageCommand('exp list --drafts')}\`.\n`);
     return;
   }
   if (sub === 'approve') {
@@ -266,7 +277,7 @@ function cmdExp() {
     process.stdout.write(`staled ${id}\n`);
     return;
   }
-  dieUsage();
+  dieSub('exp', sub, 'list, approve, reject, stale');
 }
 
 function cmdBoard() {
@@ -286,7 +297,7 @@ function cmdBoard() {
     try {
       const out = board.init(cwd, { overview, force, env });
       process.stdout.write(out + '\n');
-      process.stderr.write('Harness: board created. Next: add a card with `harness board add <id> --json <file>`; see `harness board --help`.\n');
+      process.stderr.write(`Harness: board created. Next: add a card with \`${cliCommand(['board', 'add', '<id>', '--json', '<file>'])}\`; see \`${packageCommand('board --help')}\`.\n`);
     } catch (error) {
       process.stderr.write(`Harness: ${error.message}\n`);
       process.exit(1);
@@ -301,8 +312,7 @@ function cmdBoard() {
     if (!jsonArg) dieMissing('--json', 'board add <id> --json <file|->');
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found (run `harness board init`)\n');
-      process.exit(1);
+      noBoard();
     }
     let card;
     try {
@@ -321,7 +331,7 @@ function cmdBoard() {
       board.addCard(boardDir, card);
       process.stdout.write(`added ${id}
 Work on it here: ${cliCommand(['board', 'view', id])}   (an agent that starts with HARNESS_ITEM=${id} gets it at once)
-Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispatch --help\n`);
+Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then ${packageCommand('dispatch --help')}\n`);
       if (card.accept && !board.runnable(card.accept, cwd)) process.stderr.write(`Harness: "${card.accept.trim().split(/\s+/)[0]}" in accept is no command here, and then the card never closes. For something that a person confirms, use check instead of accept.\n`);
       for (const { id: other, paths } of board.overlaps(boardDir, card)) process.stderr.write(`Harness: ${id} and ${other} may change the same files (${paths.join(', ')}). Split the paths, or let one wait for the other with depends_on.\n`);
     } catch (error) {
@@ -334,8 +344,7 @@ Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispat
   if (sub === 'show') {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found (run `harness board init`)\n');
-      process.exit(1);
+      noBoard();
     }
     if (argv.includes('--json')) {
       const cards = board.listCards(boardDir).map((card) => {
@@ -354,8 +363,7 @@ Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispat
     if (!id || id.startsWith('-')) dieMissing('the id of the card', 'board view <id>');
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found (run `harness board init`)\n');
-      process.exit(1);
+      noBoard();
     }
     const out = board.view(boardDir, id, { cwd });
     if (out === null) {
@@ -371,8 +379,7 @@ Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispat
     if (!id || id.startsWith('-')) dieMissing('the id of the card', 'board done <id>');
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found (run `harness board init`)\n');
-      process.exit(1);
+      noBoard();
     }
     const card = board.loadCard(boardDir, id);
     if (!card) {
@@ -387,8 +394,7 @@ Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispat
   if (sub === 'confirm' || sub === 'count' || sub === 'next') {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found (run `harness board init`)\n');
-      process.exit(1);
+      noBoard();
     }
     if (sub === 'next') {
       const current = board.resolveItem(boardDir, cwd, env);
@@ -419,7 +425,7 @@ Hand it out: ${cliCommand(['board', 'view', id])} > task.md, then harness dispat
     return;
   }
 
-  dieUsage();
+  dieSub('board', sub, 'init, add, show, view, next, confirm, done, count');
 }
 
 function cmdVerify() {
@@ -430,8 +436,7 @@ function cmdVerify() {
   if (itemId) {
     const boardDir = board.findBoard(cwd, env);
     if (!boardDir) {
-      process.stderr.write('Harness: no board found (run `harness board init`)\n');
-      process.exit(1);
+      noBoard();
     }
     const card = board.loadCard(boardDir, itemId);
     if (!card) {

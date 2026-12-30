@@ -89,6 +89,9 @@ function hostRoots(context, home, platform) {
   return roots.map(item => absolute(item, { ...context, platform }));
 }
 
+// TMPDIR can be another folder: on macOS it is in /var/folders, and Claude Code puts its scratch folder in /tmp.
+const SHARED_TEMP = ['/tmp', '/var/tmp'];
+
 function rootsFor(context = {}) {
   if (ROOT_CACHE.has(context)) return ROOT_CACHE.get(context);
   const platform = context.platform || process.platform, cwd = absolute(context.cwd || process.cwd(), { ...context, platform });
@@ -104,7 +107,7 @@ function rootsFor(context = {}) {
   if (platform === 'win32') scratchRaw.push(api.resolve(cwd, '/tmp'));
   const canonicalHome = real(home, { ...context, platform });
   const clean = (list, allowHome = false) => list.filter(Boolean).map(root => real(root, { ...context, platform })).filter(root => key(root, api) !== key(api.parse(root).root, api) && (allowHome || !within(canonicalHome, root, platform)));
-  const scratch = [...clean([temp], true), ...clean(scratchRaw)];
+  const scratch = [...clean([temp, ...(platform === 'win32' ? [] : SHARED_TEMP)], true), ...clean(scratchRaw)];
   const result = { api, home: canonicalHome, roots: [...clean([...roots, ...hostRoots(context, home, platform)]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
   ROOT_CACHE.set(context, result);
   return result;
@@ -150,4 +153,4 @@ function containsProtected(folder, context = {}) {
   return visit(folder);
 }
 
-module.exports = { SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within };
+module.exports = { SHARED_TEMP, SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within };
