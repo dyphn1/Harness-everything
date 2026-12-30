@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.36.3](https://github.com/dyphn1/Harness-everything/compare/v1.36.2...v1.36.3) (2026-12-30)
+
+### Bug Fixes
+
+* **gate:** do not ask when find only removes the caches of a tool ([f82f210](https://github.com/dyphn1/Harness-everything/commit/f82f210fdc428ddc42e81ab855ae77ec55d185f9)), closes [#848](https://github.com/dyphn1/Harness-everything/issues/848)
+* **gate:** keep the temp folder itself guarded and ask git only until the first loss ([76ebe68](https://github.com/dyphn1/Harness-everything/commit/76ebe68e3326abc45c4f4d0189e23b1507af8e03)), closes [#848](https://github.com/dyphn1/Harness-everything/issues/848)
+* **gate:** read lists, wildcards and redirects of a delete by their real targets ([22b6576](https://github.com/dyphn1/Harness-everything/commit/22b65761c4988790aec15b6f494098b1f9d82d59)), closes [#848](https://github.com/dyphn1/Harness-everything/issues/848)
+* **gate:** return an unreadable delete to the agent and name the path when asking ([11a7da1](https://github.com/dyphn1/Harness-everything/commit/11a7da116b525d82e6739486187f09c81b917105)), closes [#848](https://github.com/dyphn1/Harness-everything/issues/848)
+
+### Performance Improvements
+
+* **gate:** ask the disk about each path once per command ([563a8c9](https://github.com/dyphn1/Harness-everything/commit/563a8c9649c6ea4875be892d2b1f1cdbc07c8f3b)), closes [#848](https://github.com/dyphn1/Harness-everything/issues/848)
+* **gate:** judge every delete target once ([4d11dd4](https://github.com/dyphn1/Harness-everything/commit/4d11dd4c4bf04ff735e85b61cefcc79be6cc25a9)), closes [#848](https://github.com/dyphn1/Harness-everything/issues/848)
+
 ## [1.36.2](https://github.com/dyphn1/Harness-everything/compare/v1.36.1...v1.36.2) (2026-12-30)
 
 ### Bug Fixes
