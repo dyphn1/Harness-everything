@@ -12,15 +12,16 @@ const {
 } = require('./lib/harness-state');
 const { readCommand, reveal } = require('./lib/command-read');
 const { findSecrets } = require('./lib/secret-mask');
-const { lostByClean, lostByDelete } = require('./lib/lost-files');
+const { cleanTargets } = require('./lib/lost-files');
+const { SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within } = require('./lib/place');
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
 // Hosts that cannot ask, but whose workers can be told apart: what can be repaired is only recorded there (GATE-003).
 const RECORDING_HOSTS = new Set(['codex', 'agy', 'antigravity']);
-const VALID_SCOPES = new Set(['always', 'outside-scratch']);
-// GATE-003: the more severe class decides when a command matches several rules. 'by-loss' asks Git.
-const SEVERITY = { repairable: 1, irreversible: 2, banned: 3 };
-const VALID_CLASSES = new Set([...Object.keys(SEVERITY), 'by-loss']);
+const VALID_SCOPES = new Set(['always', 'place']);
+// GATE-003: the more severe class decides when a command matches several rules. 'by-place' reads the action's location.
+const SEVERITY = { repairable: 1, irreversible: 2, banned: 3, unclear: 4 };
+const VALID_CLASSES = new Set(['repairable', 'irreversible', 'banned', 'by-place']);
 const POLICY_ENV = 'HARNESS_ACTION_GATE_POLICY';
 const DEFER_POLICY = 'defer-to-host';
 const ALWAYS_ASK_POLICY = 'always-ask';
@@ -39,7 +40,6 @@ const GIT = `${START}git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*`;
 const REAL = `(?!${REST}\\s--(?:dry-run(?!=(?:none|false))|help\\b))`;
 const SHELL = '(?:ba|z|da|k)?sh';
 const FETCH = '(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)';
-const SECRETS_FILE = '(?<![\\w.-])(?:\\.env(?!\\.(?:example|sample|template|dist)\\b)(?:\\.[\\w-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[\\w.-]+\\.(?:pem|key|p12|pfx|jks|keystore)|\\.(?:npmrc|netrc|pgpass|pypirc|git-credentials|zshrc|zshenv|zprofile|bashrc|bash_profile|bash_login|profile|envrc)|\\.aws/credentials|\\.kube/config|credentials\\.json|service[-_]?account[\\w-]*\\.json)(?![\\w.-])';
 // Not sent: a file named by an option such as --key, and a file that is read from the other side (host:.env).
 // The first check is cheap and rules out most places; the others look back a bounded way.
 const NOT_SENT = '(?<![\\w.-])(?<![\\s\\ue020](?:-[iEo]|--(?:cert|key|cacert|output|exclude))[\\s\\ue020=]\\S{0,200})(?<!\\s[^\\s:]{2,200}:\\S{0,200})';
@@ -83,10 +83,10 @@ const BUILTIN_RULES = [
   ['git-reset-hard', SHELLS, `${GIT}reset\\b${REST}\\s--hard\\b`, 'i', 'git reset --hard can discard local work. Use git reset --keep, which stops before it overwrites local changes.', 'always', 'banned'],
   ['git-discard-changes', SHELLS, `${GIT}(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.${END}|checkout\\s+(?:-f|--force)${END}|restore\\b(?:(?=${REST}\\s--worktree\\b)|(?!${REST}\\s--staged\\b))${REST}\\s\\.${END})`, 'i', 'This discards all uncommitted work. Use git stash, or name the single file.', 'always', 'banned'],
   ['git-stash-clear', SHELLS, `${GIT}stash\\s+clear\\b`, 'i', 'This discards all stashed work.', 'always', 'irreversible'],
-  ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always', 'by-loss'],
-  ['recursive-delete', ['Bash'], `${START}rm\\b(?=${REST}\\s(?:-[A-Za-z]*r|--recursive\\b))`, 'i', 'Recursive deletion outside approved scratch space is destructive.', 'outside-scratch', 'by-loss'],
-  ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside approved scratch space.', 'outside-scratch', 'by-loss'],
-  ['powershell-recursive-force-delete', SHELLS, `${START}(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?!${REST}\\s-WhatIf\\b)(?=${REST}\\s(?:-r[a-z]*\\b|/{1,2}(?:[a-z]/)*s(?:/[a-z])*${END}))`, 'i', 'Recursive deletion with PowerShell or cmd outside approved scratch space is destructive.', 'outside-scratch', 'by-loss'],
+  ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always', 'by-place'],
+  ['recursive-delete', ['Bash'], `${START}(?:rm|rmdir)\\b`, 'i', 'A delete outside the working folders can remove work.', 'place', 'by-place'],
+  ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside the working folders.', 'place', 'by-place'],
+  ['powershell-recursive-force-delete', SHELLS, `${START}(?:(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b|cmd\\s+/{1,2}[ck]\\s+(?:rmdir|rd|del|erase)\\b)(?!${REST}\\s-WhatIf\\b)`, 'i', 'A delete outside the working folders can remove work.', 'place', 'by-place'],
   ['sql-destructive-ddl', SHELLS, `${START}(?:(?:psql|mysql|sqlcmd|sqlite3)\\b${REST})?\\b(?:DROP${GAP}(?:TABLE|DATABASE|SCHEMA)\\b|TRUNCATE${GAP}[^\\s\\ue000-\\ue07f-]|DELETE${GAP}FROM\\b(?![^\\r\\n;\\ue03b]*\\bWHERE\\b))`, 'i', 'Destructive SQL can irreversibly remove data or schema state.', 'always', 'irreversible'],
   ['package-publish', SHELLS, `${START}(?:(?:npm|pnpm|yarn|cargo|poetry|twine)\\s+(?:-\\S+\\s+(?:(?!publish\\b)[^\\s-]\\S*\\s+)?)*publish\\b|twine\\s+upload\\b|docker\\s+push\\b)${REAL}`, 'i', 'Publishing creates an external package/release side effect.', 'always', 'repairable'],
   ['github-release-create', SHELLS, `${START}gh\\s+release\\s+create\\b(?!${REST}\\s(?:--draft|-d)(?=\\s|$))`, 'i', 'Creating a GitHub release publishes it to others.', 'always', 'repairable'],
@@ -350,40 +350,31 @@ function warningOutput(message) {
 
 const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
-// The targets of every delete in the prepared text, each with the folders it may be relative to.
-// A `cd` is certain only along `&&`. After anything else it may have failed or ended with its subshell,
-// so every folder seen so far stays possible. A null folder is one the gate could not follow.
-function deleteTargets(text, ruleId, cwd) {
-  const name = { 'recursive-delete': /^rm$/, 'find-delete': /^find$/, 'powershell-recursive-force-delete': /^(?:Remove-Item|ri|rm|rmdir|rd|del|erase)$/i }[ruleId];
-  if (!name) return [];
-  const targets = [];
-  walkCommands(text, cwd, (verb, rest, folders) => {
-    if (!name.test(verb || '')) return;
-    const option = rest.findIndex(word => /^[-!]/.test(word));
-    const named = ruleId === 'find-delete' ? rest.slice(0, option < 0 ? undefined : option) : rest.filter(word => !word.startsWith('-') && !(ruleId !== 'recursive-delete' && /^\/{1,2}[a-z](?:\/[a-z])*$/i.test(word)));
-    for (const target of named) targets.push({ target: expandTemp(target, text), folders });
-  });
-  return targets;
-}
-
-// Calls visit(verb, words, folders) for every command in the prepared text.
-function walkCommands(text, cwd, visit) {
+const REDIRECT = /(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g;
+// Calls visit(verb, words, folders, raw) for every command in the prepared text. `placeMode` is the context of the place rules.
+function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(), platform = process.platform) {
   let seen = [cwd];
   let folders = [cwd];
-  const commands = text.replace(/(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g, ' ').split(/(&&|[;&|()\n])/);
+  const commands = (placeMode ? text : text.replace(REDIRECT, ' ')).split(/(&&|[;&|()\n])/);
   for (let i = 0; i < commands.length; i++) {
     if (i % 2) {
       if (commands[i] !== '&&') folders = seen;
       continue;
     }
-    const [verb, ...rest] = words(commands[i]);
+    const [verb = '', ...rest] = words(placeMode ? commands[i].replace(REDIRECT, ' ') : commands[i]);
     if (/^(?:cd|pushd|popd|Set-Location)$/i.test(verb)) {
-      const to = expandTemp(rest.find(word => word !== '--') || '~', text);
-      const known = isStaticDeleteTarget(to) && to !== '-';
-      folders = [...new Set(folders.map(from => (known && (from || pathApiFor(to).isAbsolute(to)) ? absoluteTarget(to, from) : null)))];
+      const to = rest.find(word => word !== '--') || '~';
+      const known = !/[\$%`*?{}]/.test(to) && to !== '-';
+      const expanded = placeMode ? homePath(to, { homeDir }) : to;
+      const absTo = known && isAbsTarget(expanded, platform);
+      const next = folders.map(from => (known && (from || absTo) ? absoluteTarget(expanded, from || cwd, platform) : null));
+      if (placeMode) {
+        const exists = next.length && next.every(folder => isDirectory(folder, placeMode));
+        folders = [...new Set(exists ? next : [...folders, ...next])];
+      } else folders = [...new Set(next)];
       seen = [...new Set([...seen, ...folders])];
       if (seen.length > 20) seen = folders = [null]; // too many to follow
-    } else visit(verb, rest, folders);
+    } else if (verb || (placeMode && commands[i].includes('>'))) visit(verb, rest, folders, commands[i]);
   }
 }
 
@@ -511,142 +502,213 @@ function newSecretsFiles(text, cwd) {
   return [...found];
 }
 
-// $TMPDIR is known when the command does not set it.
-function expandTemp(target, text) {
-  if (!process.env.TMPDIR || /\bTMPDIR=/.test(text)) return target;
-  return target.replace(/^\$(?:TMPDIR(?=\/|$)|\{TMPDIR\})/, process.env.TMPDIR);
-}
+const isAbsTarget = (target, platform = process.platform) => {
+  const text = platform === 'win32' ? String(target || '').replace(/^[\\/]([A-Za-z])(?=[\\/]|$)/, '$1:').replace(/^([A-Za-z]:)$/, '$1\\') : String(target || '');
+  return Boolean(text) && apiFor(text, platform).isAbsolute(text);
+};
+const absoluteTarget = (target, cwd, platform = process.platform) => (target ? absolute(target, { cwd, platform }) : null);
+const isWithin = (target, root, platform = process.platform) => Boolean(target && root && within(absolute(target, { platform }), absolute(root, { platform }), platform));
+const safeShown = value => {
+  const clean = reveal(String(value || '').replace('.wildcard-child', '*')).replace(/[\u0000-\u001f\u007f-\u009f\ue000-\uf8ff]/g, '');
+  return findSecrets(clean).size ? '(its name holds a key)' : clean.slice(0, 200);
+};
+const ENV_VARS = ['TMPDIR', 'TEMP', 'TMP', 'HOME', 'USERPROFILE'];
+const RUNS_HEREDOC_PLACE = /(?:^|[;&|(\s])(?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:(?:ba|z|da|k)?sh)(?:\.exe)?(?![\w.-])/i;
 
-function pathApiFor(value) {
-  return /^[A-Za-z]:[\\/]/.test(String(value || '')) ? path.win32 : path;
-}
-
-// Git Bash writes D:\x as /d/x.
-const windowsDrive = file => (process.platform === 'win32' ? String(file || '').replace(/^[\\/]([A-Za-z])(?=[\\/]|$)/, '$1:').replace(/^([A-Za-z]:)$/, '$1\\') : String(file || ''));
-
-function absoluteTarget(target, cwd) {
-  const text = windowsDrive(target);
-  const from = windowsDrive(cwd);
-  if (!text) return null;
-  const api = pathApiFor(text) === path.win32 || pathApiFor(from) === path.win32 ? path.win32 : path;
-  return api.isAbsolute(text) ? api.normalize(text) : api.resolve(from || process.cwd(), text);
-}
-
-function isWithin(target, root) {
-  if (!target || !root) return false;
-  const api = pathApiFor(target) === path.win32 || pathApiFor(root) === path.win32 ? path.win32 : path;
-  const resolvedTarget = api.resolve(target);
-  const resolvedRoot = api.resolve(root);
-  const relative = api.relative(resolvedRoot, resolvedTarget);
-  if (!relative) return true;
-  return relative !== '..' && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
-}
-
-function scratchRoots(payload, sessionDir) {
-  const roots = [os.tmpdir(), path.join(sessionDir, 'scratch')];
-  // Git Bash/MSYS exposes the Windows temp area as /tmp (and sometimes
-  // /var/tmp). Treat those aliases as scratch on Windows instead of gating a
-  // harmless temp cleanup merely because the host path syntax differs.
-  if (process.platform === 'win32') roots.push('/tmp', '/var/tmp');
-  const declared = payload && (payload.scratchpad_path || payload.scratchpadPath || (payload.harness && payload.harness.scratchpadPath));
-  if (declared) roots.push(declared);
-  if (process.env.HARNESS_SCRATCH_DIR) roots.push(process.env.HARNESS_SCRATCH_DIR);
-  return roots.filter(Boolean);
-}
-
-function isStaticDeleteTarget(target) {
-  // Relative paths are safe only if the shell will not expand them. When cwd
-  // itself is inside scratch space, resolving "$S" as a literal path would
-  // incorrectly exempt a potentially destructive operation (#283).
-  // Variables, command substitution, globbing and brace/tilde expansion must
-  // be treated as unknown, not as a proven scratch location.
-  const raw = String(target || '');
-  return !raw.startsWith('~') && !['$', '%', '`', '*', '?', '[', ']', '{', '}'].some(marker => raw.includes(marker));
-}
-
-// The class of a delete, or null when nothing is lost: only scratch space or caches go.
-function classByLoss(rule, text, payload, sessionDir) {
-  const cwd = (payload && payload.cwd) || process.cwd();
-  return rule.id === 'git-clean-force-delete' ? classOfClean(text, cwd) : classOfDelete(rule, text, cwd, scratchRoots(payload, sessionDir), exactPayloadText(payload));
-}
-
-// Reads `W=/a/b; rm -rf $W/c`. Only a variable that certainly has one plain value counts: set once, as a command
-// of its own behind `;` or a new line, and nothing around it that can skip or repeat it. A name that stays
-// unknown keeps its `$`, so its target counts as uncertain.
-function knownVariables(text, exact) {
-  const values = new Map();
-  const fill = word => word.replace(/^\$(?:(\w+)|\{(\w+)\})(?=[\\/]|$)/, (all, a, b) => values.get(a || b) || all);
-  // Another shell has its own variables, and these commands can set any name.
-  if (/\b(?:(?:ba|z|da|k)?sh|cmd|pwsh|powershell)\b[^\n;|&]*\s[-/][A-Za-z]*c|\b(?:eval|source)\b|(?:^|[;&|\n])\s*\.\s/im.test(exact)) return fill;
-  // Behind the first of these a command may be skipped, repeated or run in a shell of its own.
-  const plain = exact.slice(0, (/\b(?:if|for|while|until|case|select|function)\b|[({]/.exec(exact.replace(/\$\{/g, '  ')) || { index: exact.length }).index);
-  const changed = name => new RegExp(`\\b(?:read|unset|for|select)\\b[^\\n;]*\\b${name}\\b`).test(exact) || !new RegExp(`(?:^|[;\\n])\\s*${name}=`).test(plain);
-  const parts = text.split(/(&&|\|\||[;&|()\n])/);
-  const set = name => (text.match(new RegExp(`(?:^|[\\s;&|(])${name}\\+?=`, 'g')) || []).length;
-  for (let i = 0; i < parts.length; i += 2) {
-    const [first = '', ...rest] = words(parts[i]);
-    const match = /^(\w+)=(.+)$/.exec(first);
-    if (!match || rest.length || !/^(?:;|\n|)$/.test(parts[i - 1] || '') || !/^(?:;|\n|&&|)$/.test(parts[i + 1] || '') || set(match[1]) !== 1 || changed(match[1])) continue;
-    const literal = fill(match[2]);
-    if (isStaticDeleteTarget(literal) && literal.length > 1) values.set(match[1], literal);
-  }
-  return fill;
-}
-
-// The user's own scratch folders, `"scratch": ["D:/work", "!D:/work/keep"]` in ~/.harness/config.json. What is
-// inside passes, but not the folder itself, nor a folder behind "!" or one that holds it.
-function userScratch() {
-  let list;
-  try { list = readConfig().scratch; } catch { return () => false; }
-  const folders = (Array.isArray(list) ? list : []).filter(entry => typeof entry === 'string');
-  const usable = entry => pathApiFor(windowsDrive(entry)).isAbsolute(windowsDrive(entry));
-  const read = entry => absoluteTarget(entry);
-  const open = folders.filter(entry => !entry.startsWith('!') && usable(entry)).map(read);
-  const kept = folders.filter(entry => entry.startsWith('!')).map(entry => entry.slice(1).trim());
-  if (!kept.every(usable)) return () => false; // an exception that cannot be read must not be lost
-  const keep = kept.map(read);
-  return target => open.some(root => isWithin(target, root) && !isWithin(root, target))
-    && !keep.some(folder => isWithin(target, folder) || isWithin(folder, target));
-}
-
-function classOfDelete(rule, text, cwd, roots, exact) {
-  const targets = deleteTargets(text, rule.id, cwd);
-  if (targets.length === 0) return 'irreversible'; // uncertain target => gate conservatively
-  const value = knownVariables(text, exact);
-  const isUserScratch = userScratch();
-  const moves = /(?:^|[;&|(\n]\s*)(?:git\s+(?:\S+\s+)*)?(?:mv|move|Move-Item|mi)\s/i.test(text); // may put a file where none is now
-  let found = null;
-  for (const { target, folders } of targets) {
-    const whole = value(target).replace(/(?<=[^\\/])[\\/]\*$/, ''); // `dist/*` is the content of dist
-    if (!isStaticDeleteTarget(whole)) return 'irreversible';
-    for (const folder of folders) {
-      if (!folder && !pathApiFor(whole).isAbsolute(whole)) return 'irreversible';
-      const absolute = absoluteTarget(whole, folder);
-      if (roots.some(root => isWithin(absolute, root)) || isUserScratch(absolute)) continue;
-      const loss = moves && !fs.existsSync(absolute) ? 'lost' : lostByDelete(absolute);
-      if (loss === 'lost') return 'irreversible';
-      if (loss === 'committed') found = 'repairable';
+function cleanPlaceSource(command, tool) {
+  const escape = tool === 'PowerShell' ? '`' : '\\';
+  let out = '', heredocs = [], inQuote = '';
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i];
+    if (ch === escape && inQuote !== "'") { out += ch + (command[++i] ?? ''); continue; }
+    if (inQuote) { out += ch === inQuote ? (inQuote = '', ch) : inQuote === "'" && ch === '$' ? '\ue07f$' : ch; continue; }
+    if (ch === '"' || ch === "'") { inQuote = ch; out += ch; continue; }
+    if (ch === ',' && tool === 'PowerShell') { out += ' '; continue; }
+    if (ch === '#' && /(?:^|[\s;&|(])$/.test(out.slice(-1))) { while (i + 1 < command.length && command[i + 1] !== '\n') i++; continue; }
+    if (ch === '<' && tool === 'Bash' && command[i + 1] === '<' && command[i + 2] !== '<' && command[i - 1] !== '<') {
+      const word = /^<<(-?)[^\S\n]*(["']?)([\w.-]+)\2/.exec(command.slice(i, i + 200));
+      if (word) { heredocs.push({ end: word[3], tabs: Boolean(word[1]) }); i += word[0].length - 1; continue; }
     }
+    if (ch === '\n' && heredocs.length) {
+      const runs = RUNS_HEREDOC_PLACE.test(out.slice(out.lastIndexOf('\n') + 1));
+      for (const { end, tabs } of heredocs) for (let done = false; !done && i < command.length;) {
+        const next = command.indexOf('\n', i + 1), line = command.slice(i + 1, next < 0 ? command.length : next);
+        done = (tabs ? line.replace(/^\t+/, '') : line).trimEnd() === end;
+        if (runs && !done) out += `\n${line}`;
+        i = next < 0 ? command.length : next;
+      }
+      heredocs = []; out += '\n'; continue;
+    }
+    out += ch;
   }
-  return found;
+  return out;
 }
 
-function classOfClean(text, cwd) {
-  let calls = 0;
-  let lost = false;
-  let moved = false; // `git reset && git clean` also takes files that Git knows now
-  walkCommands(text, cwd, (verb, rest, folders) => {
-    if (verb !== 'git') return;
-    const { inside, command, args } = gitCall(rest);
-    if (command !== 'clean') {
-      if (!/^(?:status|diff|log|show|fetch|ls-files|rev-parse|branch)$/.test(command)) moved = true;
+function placeText(exact, tool, context) {
+  const source = cleanPlaceSource(exact, tool), env = context.env || process.env;
+  const assignments = [...source.matchAll(/(?:^|[;&|\n])\s*([A-Za-z_]\w*)=(?:"([^"]*)"|'([^']*)'|(\$\(mktemp\s+-d\))|([^\s;&|]+))/g)];
+  const counts = new Map(), values = new Map();
+  for (const match of assignments) counts.set(match[1], (counts.get(match[1]) || 0) + 1);
+  const expand = text => (tool === 'PowerShell'
+    ? text.replace(/(?<![`\ue07f])\$(?:\{(?:(env):)?([A-Za-z_]\w*)(?::\?[^}]*)?\}|(?:(env):)?([A-Za-z_]\w*))/gi, (all, e1, n1, e2, n2) => {
+      const name = n1 || n2, up = name.toUpperCase();
+      return (e1 || e2 ? ENV_VARS.includes(up) && (env[up] ?? env[name]) : values.get(name) ?? (up === 'HOME' && (env.HOME ?? env.home))) || all;
+    })
+    : text.replace(/(?<![\\\ue07f])(?:\$\{([A-Za-z_]\w*)(?::\?[^}]*)?\}|\$([A-Za-z_]\w*)(?!:))/g, (all, b, bare) => (values.get(b || bare) ?? (ENV_VARS.includes(b || bare) && env[b || bare])) || all));
+  for (const match of assignments) {
+    const name = match[1], raw = match[2] ?? match[3] ?? match[4] ?? match[5];
+    if (counts.get(name) !== 1) continue;
+    const value = match[3] === undefined && raw === '$(mktemp -d)' ? path.join(context.tempDir || os.tmpdir(), 'harness-gate-mktemp') : expand(raw);
+    if (value && !/[$`*?{}]/.test(value)) values.set(name, value);
+  }
+  return readCommand(expand(source), tool);
+}
+
+const operands = (args, slashOptions = false) => {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i];
+    if (word === '--') { out.push(...args.slice(i + 1)); break; }
+    if (/^(?:-Path|-LiteralPath)$/i.test(word)) { if (args[i + 1]) out.push(args[++i]); continue; }
+    if (!word.startsWith('-') && !(slashOptions && /^\/[sqf]$/i.test(word))) out.push(word);
+  }
+  return out;
+};
+
+const placeContext = (payload, sessionDir, platform, host) => ({ cwd: payload?.cwd || process.cwd(), payload, sessionDir, platform, host, homeDir: os.homedir(), tempDir: os.tmpdir(), env: process.env });
+const homePath = (target, context) => String(target || '').replace(/^~(?=$|[\\/])/, context.homeDir);
+const worstOf = (a, b) => (!a ? b : !b ? a : SEVERITY[b.class] > SEVERITY[a.class] ? b : a);
+const WILDCARD_PART = /[*?]|\[[^\]]+\]|\{[^}]+\}/;
+
+function globBody(pattern) {
+  let out = '';
+  for (let i = 0, end; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '*') { while (pattern[i + 1] === '*') i++; out += '.*'; }
+    else if (ch === '?') out += '.';
+    else if (ch === '[' && (end = pattern.indexOf(']', i + 1)) > i + 1) { const b = pattern.slice(i + 1, end).replace(/\\/g, '\\\\'); out += `[${b[0] === '!' ? `^${b.slice(1)}` : b}]`; i = end; }
+    else if (ch === '{' && (end = pattern.indexOf('}', i + 1)) > i + 1) { out += `(?:${pattern.slice(i + 1, end).split(',').map(globBody).join('|')})`; i = end; }
+    else out += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return out;
+}
+
+function resolvePlaceTarget(target) {
+  if (!target || /[$%`]/.test(target)) return { unclear: target || '(no target)' };
+  if (/^(?:\/dev\/null|(?:\\\\\.\\)?nul)$/i.test(target)) return { skip: true };
+  if (/\{[^}]*(?:[\\/]|\.\.)[^}]*\}/.test(target)) return { unclear: target };
+  const trimmed = target.replace(/[\\/]+$/, '') || target, parts = trimmed.split(/[\\/]/);
+  const idx = parts.findIndex(p => WILDCARD_PART.test(p));
+  if (idx < 0) return { location: target };
+  const tail = parts.slice(idx + 1), prefix = parts.slice(0, idx).join('/') || (/^[\\/]/.test(trimmed) ? '/' : '.');
+  if (tail.includes('..')) return { unclear: target };
+  if (!tail.length && /^(?:\*|\*\.\*|\.\*)$/.test(parts[idx])) return { location: prefix, dir: true, wildcard: parts[idx] };
+  return { location: [prefix === '/' ? '' : prefix, '.wildcard-child', ...tail].join('/') || '/.wildcard-child', ...(!tail.length && { wildcard: parts[idx] }) };
+}
+
+function actionAt(target, folders, action, context, { filteredFind = false, recursive = false } = {}) {
+  const verb = action === 'delete' ? 'deletes' : action, resolved = resolvePlaceTarget(target);
+  if (resolved.skip) return null;
+  if (resolved.unclear) return { class: 'unclear', target: resolved.unclear };
+  const expanded = homePath(resolved.location, context), bases = isAbsTarget(expanded, context.platform) ? [context.cwd] : folders;
+  let worst = null;
+  for (const folder of bases) {
+    if (!folder) return { class: 'unclear', target };
+    const abs = absoluteTarget(expanded, folder, context.platform);
+    let place = placeOf(abs, context), directory = false;
+    if (filteredFind && rootsFor(context).roots.some(root => isWithin(abs, root, context.platform) && isWithin(root, abs, context.platform))) place = 'safe';
+    if (place !== 'safe') { worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which is ${place === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
+    if (resolved.wildcard) {
+      const api = apiFor(abs, context.platform), dir = resolved.dir ? abs : api.dirname(abs), re = new RegExp(`^${globBody(resolved.wildcard)}$`, context.platform === 'win32' ? 'i' : '');
+      let entries = []; try { entries = fs.readdirSync(dir); } catch (_) { /* missing */ }
+      const hit = entries.find(n => re.test(n) && placeOf(api.join(dir, n), context) === 'protected');
+      if (hit) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(api.join(dir, hit))}, which is a protected place.` });
+    }
+    if (recursive) directory = isDirectory(abs, context);
+    if (directory && !inScratch(abs, context) && containsProtected(abs, context)) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` });
+  }
+  return worst;
+}
+
+const gitFolders = (inside, folders, context) => (/[$%`*?{}]/.test(inside) ? [null] : (isAbsTarget(inside, context.platform) ? [context.cwd] : folders).map(f => f && absoluteTarget(inside, f, context.platform)));
+
+function classifyDeletePlaces(rule, text, context) {
+  let result = null, fromCmd = false;
+  walkCommands(text, context.cwd, (verb, rest, folders) => {
+    if (result?.class === 'unclear') return;
+    if (rule.id === 'git-clean-force-delete' && /^git$/i.test(verb)) {
+      const call = gitCall(rest);
+      if (call.command !== 'clean') return;
+      if (call.args.some(arg => /[$%`]/.test(arg))) return result = { class: 'unclear', target: call.inside };
+      for (const folder of gitFolders(call.inside, folders, context)) {
+        if (!folder) return result = { class: 'unclear', target: call.inside };
+        if (!insideSafeRoot(folder, context)) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(folder)}, which is ${placeOf(folder, context) === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
+        const files = cleanTargets(folder, call.args);
+        if (files === null) return result = { class: 'unclear', target: folder };
+        for (const file of files) {
+          const absFile = absoluteTarget(file, folder, context.platform);
+          if (placeOf(absFile, context) === 'protected' || (isDirectory(absFile, context) && containsProtected(absFile, context))) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(absFile)}, which is a protected place.` }); break; }
+        }
+      }
       return;
     }
-    calls++;
-    lost = lost || moved || !args.every(isStaticDeleteTarget)
-      || folders.some(folder => !folder || !isStaticDeleteTarget(inside) || lostByClean(absoluteTarget(inside, folder), args) === 'lost');
-  });
-  return calls && !lost ? null : 'irreversible';
+    if (rule.id === 'find-delete' && /^find$/i.test(verb)) {
+      const end = rest.findIndex(word => /^[-!(]/.test(word)), named = rest.slice(0, end < 0 ? undefined : end), filters = rest.some(word => /^-(?:name|iname|path)$/.test(word));
+      for (const folder of named.length ? named : ['.']) if ((result = worstOf(result, actionAt(folder, folders, 'delete', context, { filteredFind: filters })))?.class === 'unclear') return;
+      return;
+    }
+    if (/^cmd$/i.test(verb) && rest.some(w => /^\/{1,2}[ck]$/i.test(w))) { fromCmd = true; return; }
+    if (!(rule.id === 'recursive-delete' ? /^(?:rm|rmdir)$/i.test(verb) : /^(?:Remove-Item|ri|rm|rmdir|rd|del|erase)$/i.test(verb))) return;
+    // In Bash the rule for `rm` has judged these already.
+    if (rule.id === 'powershell-recursive-force-delete' && context.tool === 'Bash' && !fromCmd && /^(?:rm|rmdir)$/i.test(verb)) return;
+    const names = operands(rest, (fromCmd && /^(?:rmdir|rd|del|erase)$/i.test(verb)) || /^(?:rd|del|erase)$/i.test(verb));
+    if (!names.length) return result = worstOf(result, { class: 'unclear', target: '(no target)' });
+    const recursive = /(?:^|\s)(?:-[a-z]*r[a-z]*|--recursive|\/s)(?:\s|$)/i.test([verb, ...rest].join(' '));
+    for (const target of names) if ((result = worstOf(result, actionAt(target, folders, 'delete', context, { recursive })))?.class === 'unclear') return;
+  }, context, context.homeDir, context.platform);
+  return result;
+}
+
+function moveWriteTarget(rule, target, folders, context, writeOnly = false) {
+  if (!target) return null;
+  if (writeOnly) {
+    if (/[$%`*?{}]/.test(target)) return null;
+    const expanded = homePath(target, context);
+    for (const folder of isAbsTarget(expanded, context.platform) ? [context.cwd] : folders.filter(Boolean)) {
+      const abs = absoluteTarget(expanded, folder, context.platform);
+      if (isSecret(abs) || abs.split(/[\\/]/).some(part => part.toLowerCase() === '.git')) return { id: rule, class: 'irreversible', reason: 'A write would change a protected place.', askReason: `This writes to ${safeShown(abs)}, which is a protected place.`, scope: 'always' };
+    }
+    return null;
+  }
+  const hit = actionAt(target, folders, 'moves', context);
+  return !hit ? null : hit.class === 'unclear' ? { id: rule, class: 'unclear', target: hit.target } : { id: rule, class: 'irreversible', reason: 'A move would affect a place outside the working folders.', askReason: hit.askReason, scope: 'always' };
+}
+
+function placeMutation(text, context) {
+  let found = null;
+  walkCommands(text, context.cwd, (verb, rest, folders, raw) => {
+    if (found?.class === 'unclear') return;
+    const name = verb.toLowerCase();
+    const call = name === 'git' ? gitCall(rest) : null;
+    if (name === 'mv' || name === 'move-item' || name === 'mi' || call?.command === 'mv') {
+      const useFolders = call ? gitFolders(call.inside, folders, context) : folders;
+      if (call && useFolders.some(f => !f)) return found = { id: 'place-move', class: 'unclear', target: call.inside };
+      const names = operands(call ? call.args : rest);
+      for (const source of names.slice(0, -1)) found = worstOf(found, moveWriteTarget('place-move', source, useFolders, context));
+      found = worstOf(found, moveWriteTarget('place-write', names.at(-1), useFolders, context, true));
+    }
+    if (['cp', 'copy-item', 'copy', 'tee'].includes(name)) {
+      const target = name === 'tee' ? rest.find(word => !word.startsWith('-')) : operands(rest).at(-1);
+      found = worstOf(found, moveWriteTarget('place-write', target, folders, context, true));
+    }
+    const rawWords = raw.trim().split(/\s+/).filter(Boolean);
+    for (let i = 0; i < rawWords.length; i++) {
+      const m = />>?([^\s&]\S*)?$/.exec(rawWords[i]);
+      const target = m && (m[1] ? reveal(m[1]) : rawWords[i + 1] && reveal(rawWords[++i]));
+      if (target && !target.startsWith('&')) found = worstOf(found, moveWriteTarget('place-write', target, folders, context, true));
+    }
+  }, context, context.homeDir, context.platform);
+  return found;
 }
 
 // Codex and Antigravity call every shell Bash. On Windows it is PowerShell unless the user chose another one,
@@ -655,18 +717,24 @@ function classify(payload, rules, sessionDir, { host = 'claude', platform = proc
   const tool = toolNameOf(payload);
   const exact = exactPayloadText(payload);
   if (!exact) return null;
-  const found = matchesAs(tool, exact, payload, rules, sessionDir);
-  if (tool === 'Bash' && platform === 'win32' && host !== 'claude' && !exact.includes('<<')) found.push(...matchesAs('PowerShell', exact, payload, rules, sessionDir));
+  let found = matchesAs(tool, exact, payload, rules, sessionDir, { host, platform });
   const severity = rule => (rule.broken ? Infinity : SEVERITY[rule.class]);
+  if (tool === 'Bash' && platform === 'win32' && host !== 'claude' && !exact.includes('<<')) {
+    const ps = matchesAs('PowerShell', exact, payload, rules, sessionDir, { host, platform });
+    if (/\$env:|\b[a-z]+-item\b/i.test(exact)) found = found.filter(r => r.class !== 'unclear');
+    found.push(...ps);
+  }
   return found.reduce((worst, rule) => (worst && severity(worst) >= severity(rule) ? worst : rule), null);
 }
 
 // Every match, each with its class. The order of the rules decides between equals.
-function matchesAs(tool, exact, payload, rules, sessionDir) {
+function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', platform = process.platform } = {}) {
   const shell = SHELLS.includes(tool);
-  // Read past an assignment of TMPDIR before the prefixes are removed.
-  const text = shell ? readCommand(exact, tool) + (/\bTMPDIR=/.test(exact) ? '\n#TMPDIR=' : '') : exact;
+  const text = shell ? readCommand(exact, tool) : exact;
   const found = [];
+  let context, preparedPlace;
+  const getContext = () => (context ||= { ...placeContext(payload, sessionDir, platform, host), tool });
+  const getPlaceText = () => (preparedPlace ||= placeText(exact, tool, getContext()));
   // Before the other rules: a forced push that sends a secret is about the secret.
   const sent = shell ? pushedSecretsFiles(text, (payload && payload.cwd) || process.cwd()) : [];
   const forced = sent.forced ? ' It also overwrites the history of the remote.' : '';
@@ -676,11 +744,15 @@ function matchesAs(tool, exact, payload, rules, sessionDir) {
   for (const rule of rules) {
     if (!rule.tools.includes(tool)) continue;
     if (!new RegExp(rule.pattern, rule.flags || '').test(text)) continue;
-    let group = rule.class === 'by-loss' ? classByLoss(rule, text, payload, sessionDir) : rule.class || 'irreversible';
-    if (!group) continue;
+    const resolved = rule.class === 'by-place' ? classifyDeletePlaces(rule, getPlaceText(), getContext()) : { class: rule.class || 'irreversible' };
+    if (!resolved) continue;
     // The content decides: what names a secrets file cannot be taken back.
-    if (group === 'repairable' && new RegExp(SECRETS_FILE).test(reveal(text))) group = 'irreversible';
-    found.push({ ...rule, class: group });
+    if (resolved.class === 'repairable' && new RegExp(SECRETS_FILE).test(reveal(text))) resolved.class = 'irreversible';
+    found.push({ ...rule, ...resolved });
+  }
+  if (shell && (/(?:^|[;&|(\s])(?:mv|move-item|mi|cp|copy-item|copy|tee)\b/i.test(text) || text.includes('>'))) {
+    const mutation = placeMutation(getPlaceText(), getContext());
+    if (mutation) found.push(mutation);
   }
   if (!shell) return found;
   if (new RegExp(`${START}${POSTS}`).test(text) && findSecrets(exact).size) found.push(KEY_SEND);
@@ -962,11 +1034,15 @@ function evaluatePreToolUse(payload, options = {}) {
       ? { kind: 'deny', exitCode: 0, stdout: denyOutput(why), stderr: null, rule, table, record }
       : { kind: 'block', exitCode: 2, stdout: null, stderr: why, rule, table, record };
   };
+  if (rule.class === 'unclear') {
+    return stop('[Harness actionGate:' + rule.id + '] The place where this acts cannot be read. Write the full path, or use cd <full path> && before it.', 'unclear-delete');
+  }
   // GATE-003: first who runs it, then what can be repaired.
   if (roleOf(payload, options).role === 'worker') return stop(`${reason} A worker does not run this. Leave it undone and name it in your report, so that the coordinator can decide.`, 'worker');
   if (rule.class === 'banned') return stop(reason, 'banned');
   const leaving = LEAVING.has(rule.id) ? leavingSetting() : { value: 'ask' };
-  const risk = [highRisk(payload, rule) || reason, table.degraded && highRisk(payload, rule) && reason, leaving.problem].filter(Boolean).join(' ');
+  const askBase = rule.askReason ? decisionReason({ ...rule, reason: rule.askReason }, table) : null;
+  const risk = [askBase || highRisk(payload, rule) || reason, table.degraded && !askBase && highRisk(payload, rule) && reason, leaving.problem].filter(Boolean).join(' ');
   if (asks && leaving.value === 'deny') return stop(`${risk} The user's Harness config refuses this. Do not send it another way.`, 'user-config-secrets-leaving-deny');
   if (asks && (rule.class !== 'repairable' || gatePolicy(options) === ALWAYS_ASK_POLICY)) {
     const record = recordDecision(payload, rule, table, host, 'pending-approval', decided);
@@ -1133,7 +1209,6 @@ module.exports = {
   RULES_PATH,
   absoluteTarget,
   classify,
-  deleteTargets,
   detectHost,
   evaluatePreToolUse,
   exactPayloadText,
@@ -1148,7 +1223,6 @@ module.exports = {
   readStdinAndRun,
   rejectPendingAtStop,
   routerActionGateHint,
-  scratchRoots,
   validateRuleTable,
   normalizeActionDescriptor,
   structuredRule,

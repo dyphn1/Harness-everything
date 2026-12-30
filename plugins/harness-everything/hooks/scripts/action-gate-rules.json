@@ -123,18 +123,18 @@
       "flags": "i",
       "reason": "git clean with force can remove untracked work.",
       "scope": "always",
-      "class": "by-loss"
+      "class": "by-place"
     },
     {
       "id": "recursive-delete",
       "tools": [
         "Bash"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*rm\\b(?=[^\\r\\n;&|]*\\s(?:-[A-Za-z]*r|--recursive\\b))",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:rm|rmdir)\\b",
       "flags": "i",
-      "reason": "Recursive deletion outside approved scratch space is destructive.",
-      "scope": "outside-scratch",
-      "class": "by-loss"
+      "reason": "A delete outside the working folders can remove work.",
+      "scope": "place",
+      "class": "by-place"
     },
     {
       "id": "find-delete",
@@ -143,9 +143,9 @@
       ],
       "pattern": "(?:^|[;&|(\\n])\\s*find\\b[^\\r\\n;&|]*\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)",
       "flags": "",
-      "reason": "find can delete many files outside approved scratch space.",
-      "scope": "outside-scratch",
-      "class": "by-loss"
+      "reason": "find can delete many files outside the working folders.",
+      "scope": "place",
+      "class": "by-place"
     },
     {
       "id": "powershell-recursive-force-delete",
@@ -153,11 +153,11 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b(?![^\\r\\n;&|]*\\s-WhatIf\\b)(?=[^\\r\\n;&|]*\\s(?:-r[a-z]*\\b|/{1,2}(?:[a-z]/)*s(?:/[a-z])*(?=$|[\\s;&|)])))",
+      "pattern": "(?:^|[;&|(\\n])\\s*(?:(?:Remove-Item|ri|rm|rmdir|rd|del|erase)\\b|cmd\\s+/{1,2}[ck]\\s+(?:rmdir|rd|del|erase)\\b)(?![^\\r\\n;&|]*\\s-WhatIf\\b)",
       "flags": "i",
-      "reason": "Recursive deletion with PowerShell or cmd outside approved scratch space is destructive.",
-      "scope": "outside-scratch",
-      "class": "by-loss"
+      "reason": "A delete outside the working folders can remove work.",
+      "scope": "place",
+      "class": "by-place"
     },
     {
       "id": "sql-destructive-ddl",
