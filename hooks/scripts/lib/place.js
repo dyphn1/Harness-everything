@@ -23,10 +23,13 @@ function real(value, context = {}) {
   const api = apiFor(value, context.platform || process.platform), tail = [];
   let at = absolute(value, context), cache = REAL_CACHE.get(context);
   if (!cache && context && typeof context === 'object') REAL_CACHE.set(context, cache = new Map());
+  const asked = at;
   while (!cache?.has(at) && !fs.existsSync(at)) { const parent = api.dirname(at); if (parent === at) return api.resolve(at, ...tail); tail.unshift(api.basename(at)); at = parent; }
   if (cache?.has(at)) at = cache.get(at);
   else { const raw = at; try { at = fs.realpathSync.native(at); } catch (_) { /* Keep lexical path if unreadable. */ } cache?.set(raw, at); }
-  return api.resolve(at, ...tail);
+  const found = api.resolve(at, ...tail);
+  cache?.set(asked, found);
+  return found;
 }
 
 function within(target, root, platform) {

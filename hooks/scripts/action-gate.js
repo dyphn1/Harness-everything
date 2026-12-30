@@ -626,8 +626,8 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
       const hit = entries.find(n => re.test(n) && placeOf(api.join(dir, n), context) === 'protected');
       if (hit) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(api.join(dir, hit))}, which is a protected place.` });
     }
-    try { directory = fs.statSync(abs).isDirectory(); } catch (_) { /* missing target */ }
-    if (recursive && directory && !inScratch(abs, context) && containsProtected(abs, context)) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` });
+    if (recursive) try { directory = fs.statSync(abs).isDirectory(); } catch (_) { /* missing target */ }
+    if (directory && !inScratch(abs, context) && containsProtected(abs, context)) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` });
   }
   return worst;
 }
@@ -663,6 +663,8 @@ function classifyDeletePlaces(rule, text, context) {
     }
     if (/^cmd$/i.test(verb) && rest.some(w => /^\/{1,2}[ck]$/i.test(w))) { fromCmd = true; return; }
     if (!(rule.id === 'recursive-delete' ? /^(?:rm|rmdir)$/i.test(verb) : /^(?:Remove-Item|ri|rm|rmdir|rd|del|erase)$/i.test(verb))) return;
+    // In Bash the rule for `rm` has judged these already.
+    if (rule.id === 'powershell-recursive-force-delete' && context.tool === 'Bash' && !fromCmd && /^(?:rm|rmdir)$/i.test(verb)) return;
     const names = operands(rest, (fromCmd && /^(?:rmdir|rd|del|erase)$/i.test(verb)) || /^(?:rd|del|erase)$/i.test(verb));
     if (!names.length) return result = worstOf(result, { class: 'unclear', target: '(no target)' });
     const recursive = /(?:^|\s)(?:-[a-z]*r[a-z]*|--recursive|\/s)(?:\s|$)/i.test([verb, ...rest].join(' '));
@@ -735,7 +737,7 @@ function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', p
   const text = shell ? readCommand(exact, tool) : exact;
   const found = [];
   let context, preparedPlace;
-  const getContext = () => (context ||= placeContext(payload, sessionDir, platform, host));
+  const getContext = () => (context ||= { ...placeContext(payload, sessionDir, platform, host), tool });
   const getPlaceText = () => (preparedPlace ||= placeText(exact, tool, getContext()));
   // Before the other rules: a forced push that sends a secret is about the secret.
   const sent = shell ? pushedSecretsFiles(text, (payload && payload.cwd) || process.cwd()) : [];
