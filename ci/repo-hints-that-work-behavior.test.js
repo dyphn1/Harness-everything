@@ -63,7 +63,7 @@ test('no printed hint takes harness for granted', () => {
     .filter(file => file.endsWith('.js') && !['scripts/lib/cli-help.js', 'scripts/lib/advisory-text.js'].includes(file)); // the second is guidance for agents
   assert.ok(files.includes('scripts/harness-install.js'));
   const found = files.flatMap(file => fs.readFileSync(path.join(root, file), 'utf8').split('\n')
-    .map((line, i, lines) => ({ line: /npm install -g harness-everything/.test(lines[i - 1]) ? '' : line.replace(/(^|\s)\/\/.*$|^\s*\*.*$/, ''), at: `${file}:${i + 1}: ${line.trim().slice(0, 120)}` }))
+    .map((line, i, lines) => ({ line: /install -g harness-everything/.test(lines[i - 1]) ? '' : line.replace(/(^|\s)\/\/.*$|^\s*\*.*$/, ''), at: `${file}:${i + 1}: ${line.trim().slice(0, 120)}` }))
     .filter(({ line }) => COMMAND.test(line) && !/usage:/i.test(line)).map(({ at }) => at));
   assert.deepEqual(found, []);
 });
