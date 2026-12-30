@@ -101,14 +101,20 @@ if (!CODEX) test('a subagent in the background is compared when it ends, and the
   fs.writeFileSync(path.join(repo, 'late.js'), '1');
   const end = hooks.SubagentStop[0].hooks[0].command;
   const [, script, rest] = /\}\/([^"]+)"(.*)$/.exec(end);
-  const stop = spawnSync(process.execPath, [path.join(ROOT, script), ...rest.trim().split(/\s+/)],
-    { cwd: repo, encoding: 'utf8', input: JSON.stringify({ session_id: session, cwd: repo, hook_event_name: 'SubagentStop', agent_id: 'a1' }) });
-  assert.equal(stop.stdout, '', 'nothing for the subagent');
+  const state = path.join(getSessionDir(repo, session), 'subagent-scope-state.json');
+  const before = fs.readFileSync(state);
+  // The second one read the state before the first one moved it on.
+  for (const agent_id of ['a1', 'a3']) {
+    fs.writeFileSync(state, before);
+    const stop = spawnSync(process.execPath, [path.join(ROOT, script), ...rest.trim().split(/\s+/)],
+      { cwd: repo, encoding: 'utf8', input: JSON.stringify({ session_id: session, cwd: repo, hook_event_name: 'SubagentStop', agent_id }) });
+    assert.equal(stop.stdout, '', 'nothing for the subagent');
+  }
   const bash = { tool_name: 'Bash', tool_input: { command: 'ls' } };
   assert.ok(!hear('PreToolUse', { ...bash, agent_id: 'a2' }).includes('late.js'), 'another subagent does not take it');
   const said = JSON.parse(hear('UserPromptSubmit', { prompt: '<task-notification>\n</task-notification>' })).hookSpecificOutput;
   assert.equal(said.hookEventName, 'UserPromptSubmit');
-  assert.match(said.additionalContext, /outside: .*late\.js/);
+  assert.equal(said.additionalContext.match(/outside: .*late\.js/g)?.length, 1);
   assert.ok(!hear('PreToolUse', bash).includes('late.js'), 'once');
 });
 

@@ -35,9 +35,9 @@ try {
   // Missing shared runtime leaves ledger delivery working.
 }
 
-let takeScopeNote = () => '';
+let takeScopeNotes = () => '';
 try {
-  ({ takeScopeNote } = require('./lib/claude-reminder'));
+  ({ takeScopeNotes } = require('./lib/claude-reminder'));
 } catch (_) {
   // Missing shared runtime leaves the other texts working.
 }
@@ -45,7 +45,7 @@ try {
 function scopeNote(payload) {
   // A subagent has its own agent_id; the note is for the session that started it.
   if (!state || !payload || payload.agent_id || !['UserPromptSubmit', 'PreToolUse'].includes(payload.hook_event_name)) return '';
-  try { return takeScopeNote(state.getSessionDir(state.getWorkspaceRoot(payload), state.getSessionId(payload), payload)); }
+  try { return takeScopeNotes(state.getSessionDir(state.getWorkspaceRoot(payload), state.getSessionId(payload), payload)); }
   catch (_) { return ''; }
 }
 

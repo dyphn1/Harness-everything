@@ -21,15 +21,24 @@ function remind(event, text, { sessionDir, key } = {}) {
   process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } })}\n`);
 }
 
-// What a subagent in the background left for the main session; read once.
-const SCOPE_NOTE = 'subagent-scope-note.txt';
-function takeScopeNote(sessionDir) {
-  const mine = path.join(sessionDir, `${SCOPE_NOTE}.${process.pid}`);
-  // Only one of several hooks at the same time can rename it.
-  try { fs.renameSync(path.join(sessionDir, SCOPE_NOTE), mine); } catch { return ''; }
-  const text = fs.readFileSync(mine, 'utf8').trim();
-  fs.rmSync(mine, { force: true });
-  return text;
+// What subagents in the background leave for the main session. One file for each text: two subagents that end
+// together name the same files once, and a file that is being read is never written to.
+const SCOPE_NOTE = 'subagent-scope-note-';
+function leaveScopeNote(sessionDir, text) {
+  const file = path.join(sessionDir, `${SCOPE_NOTE}${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}.txt`);
+  fs.writeFileSync(`${file}.${process.pid}`, text);
+  fs.renameSync(`${file}.${process.pid}`, file);
+}
+function takeScopeNotes(sessionDir) {
+  const texts = [];
+  for (const name of fs.readdirSync(sessionDir).filter(item => item.startsWith(SCOPE_NOTE) && item.endsWith('.txt'))) {
+    const mine = path.join(sessionDir, `${name}.${process.pid}`);
+    // Only one of several hooks at the same time can rename it.
+    try { fs.renameSync(path.join(sessionDir, name), mine); } catch { continue; }
+    texts.push(fs.readFileSync(mine, 'utf8'));
+    fs.rmSync(mine, { force: true });
+  }
+  return texts.join('\n');
 }
 
-module.exports = { reachesModel, remind, SCOPE_NOTE, takeScopeNote };
+module.exports = { reachesModel, remind, leaveScopeNote, takeScopeNotes };

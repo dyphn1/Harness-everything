@@ -25,7 +25,7 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { reachesModel, remind, SCOPE_NOTE } = require('./lib/claude-reminder');
+const { reachesModel, remind, leaveScopeNote } = require('./lib/claude-reminder');
 const {
   getSessionDir,
   getSessionId,
@@ -194,7 +194,7 @@ function inspectScope(inputData, { info, warn }) {
         const text = `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${unclear.slice(0, 10).join('\n')}${unclear.length > 10 ? `\nand ${unclear.length - 10} more` : ''}`;
         // experience-deliver.js gives the kept text to the main session at its next event.
         if (event === 'PostToolUse') remind(event, text);
-        else fs.appendFileSync(path.join(sessionDir, SCOPE_NOTE), `${text}\n`);
+        else leaveScopeNote(sessionDir, text);
       }
 
       atomicWriteJson(stateFile, {
