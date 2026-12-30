@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.36.4](https://github.com/dyphn1/Harness-everything/compare/v1.36.3...v1.36.4) (2026-12-30)
+
+### Bug Fixes
+
+* **cli:** name a wrong command, pass on what codex said, and print hints that work ([17aae3c](https://github.com/dyphn1/Harness-everything/commit/17aae3c8550a3862314abecc66a06082b2487e0b)), closes [#851](https://github.com/dyphn1/Harness-everything/issues/851) [#845](https://github.com/dyphn1/Harness-everything/issues/845)
+* **cli:** print four more hints that work with npx, and tighten the two new checks ([a9dbc59](https://github.com/dyphn1/Harness-everything/commit/a9dbc5997f6a6f3a9a125eef932d5925c00f6776)), closes [#854](https://github.com/dyphn1/Harness-everything/issues/854)
+* **cli:** print hints that work with npx, and count a skill once ([28850f7](https://github.com/dyphn1/Harness-everything/commit/28850f7f800d72e8330c86fcb1524a5b22922355)), closes [#854](https://github.com/dyphn1/Harness-everything/issues/854)
+* **doctor:** know the shared process, and print four more hints that work with npx ([36ba3ed](https://github.com/dyphn1/Harness-everything/commit/36ba3ed49c5461044b2844f3a0f30179e473d117)), closes [#856](https://github.com/dyphn1/Harness-everything/issues/856) [#854](https://github.com/dyphn1/Harness-everything/issues/854)
+* **gate:** count the shared temp folders of macos and linux as temp ([43d2590](https://github.com/dyphn1/Harness-everything/commit/43d2590c0f887930bdc68d178e3828cbe3a2a2eb)), closes [#853](https://github.com/dyphn1/Harness-everything/issues/853)
+* **hooks:** compare the changes of a background subagent when it ends ([04cbb08](https://github.com/dyphn1/Harness-everything/commit/04cbb08a72bd3131f2d26fe08d5f6a7ad08ca179)), closes [#850](https://github.com/dyphn1/Harness-everything/issues/850)
+* **hooks:** give the finding about a background subagent once, also when two end together ([33f3a20](https://github.com/dyphn1/Harness-everything/commit/33f3a20ffe186f0669a6d562a0ff60b885895d90)), closes [#850](https://github.com/dyphn1/Harness-everything/issues/850)
+* **hooks:** keep the limits and claims of each script in the shared process ([3869a8d](https://github.com/dyphn1/Harness-everything/commit/3869a8d9cf1550f0665d8a8db94fe2b3c86d30cf)), closes [#856](https://github.com/dyphn1/Harness-everything/issues/856) [#854](https://github.com/dyphn1/Harness-everything/issues/854)
+* **hooks:** remember a told file by commit, and keep the text for the main session ([b8e97e5](https://github.com/dyphn1/Harness-everything/commit/b8e97e5e39aa9a113917799e4a13f6f57c3278ea)), closes [#850](https://github.com/dyphn1/Harness-everything/issues/850)
+* tell each file of a subagent once, and close the findings of two reviews ([cd8bc34](https://github.com/dyphn1/Harness-everything/commit/cd8bc34cf1df7c4f090f432fd9a17f5fe604414a)), closes [#850](https://github.com/dyphn1/Harness-everything/issues/850) [#853](https://github.com/dyphn1/Harness-everything/issues/853) [#845](https://github.com/dyphn1/Harness-everything/issues/845)
+
+### Performance Improvements
+
+* **dispatch:** give a worker a few lines instead of the workflow of a coordinator ([fb27e0c](https://github.com/dyphn1/Harness-everything/commit/fb27e0c1badeaa05c3863b2171eeeed51e67297f)), closes [#855](https://github.com/dyphn1/Harness-everything/issues/855)
+* **hooks:** run the reminders and records of a tool event in one process ([36082bd](https://github.com/dyphn1/Harness-everything/commit/36082bd58fd16a21bfbcab68521bbd1aaa840809)), closes [#856](https://github.com/dyphn1/Harness-everything/issues/856)
+
 ## [1.36.3](https://github.com/dyphn1/Harness-everything/compare/v1.36.2...v1.36.3) (2026-12-30)
 
 ### Bug Fixes
