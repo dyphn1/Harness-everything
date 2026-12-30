@@ -312,3 +312,135 @@ test('round 1 findings: wildcards, multi-target unclear, absolute paths, redirec
     }
   });
 });
+
+test('round 2 findings: home-in-temp, missing drive real(), dual Windows host reads, last-part wildcards, PowerShell lists, git -C mv, and redirects', async t => {
+  const tempSub = path.join(tempRoot, 'r2-sub');
+  const wildDir = path.join(repo, 'wild');
+  const wildClean = path.join(repo, 'wild-clean');
+  const homeInTemp = path.join(tempRoot, 'home-in-temp');
+  const repoInHome = path.join(homeInTemp, 'repo');
+  for (const dir of [tempSub, wildDir, wildClean, path.join(homeInTemp, '.ssh'), path.join(homeInTemp, 'docs'), path.join(repoInHome, 'src')]) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  for (const file of ['.env', '.env.local', 'cert.pem', 'a.tmp']) fs.writeFileSync(path.join(wildDir, file), 'x');
+  for (const file of ['.env.example', 'a.tmp']) fs.writeFileSync(path.join(wildClean, file), 'x');
+
+  await t.test('1: temp stays safe when home lies below it, and home stays protected', () => {
+    const ctx = { cwd: repoInHome, homeDir: homeInTemp, tempDir: tempRoot, sessionDir, env: process.env };
+    assert.equal(placeOf(path.join(tempSub, 'x'), ctx), 'safe');
+    assert.equal(placeOf(homeInTemp, ctx), 'protected');
+    assert.equal(placeOf(path.join(homeInTemp, '.ssh', 'id_rsa'), ctx), 'protected');
+    assert.equal(placeOf(path.join(homeInTemp, 'docs', 'note'), ctx), 'other');
+    assert.equal(placeOf(tempRoot, ctx), 'protected');
+    assert.equal(placeOf(path.join(repoInHome, 'src', 'x'), ctx), 'safe');
+    assert.equal(placeOf(path.join(parent, 'unrelated', 'x'), ctx), 'other');
+
+    const prevHome = process.env.HOME;
+    const prevProfile = process.env.USERPROFILE;
+    try {
+      process.env.HOME = homeInTemp;
+      process.env.USERPROFILE = homeInTemp;
+      assert.equal(call(`rm -rf "${path.join(tempSub, 'a')}" && rm -rf "${path.join(tempSub, 'b')}"`, 'Bash', repoInHome).kind, 'allow');
+      assert.equal(call(`rm -rf "${homeInTemp}"`, 'Bash', repoInHome).kind, 'ask');
+      assert.equal(call(`rm -rf "${path.join(homeInTemp, 'docs', 'note')}"`, 'Bash', repoInHome).kind, 'ask');
+    } finally {
+      process.env.HOME = prevHome;
+      process.env.USERPROFILE = prevProfile;
+    }
+  });
+
+  await t.test('2: real() keeps the path when a Windows drive does not exist', () => {
+    const drive = ['Z', 'Q', 'Y', 'X', 'W', 'V'].find(d => !fs.existsSync(`${d}:\\`)) || 'Z';
+    const winCtx = { platform: 'win32', cwd: `${drive}:\\repo`, homeDir: `${drive}:\\Users\\fixture`, tempDir: `${drive}:\\Temp\\gate` };
+    assert.equal(placeOf(`${drive}:\\missing\\file`, winCtx), 'other');
+    assert.equal(placeOf(`${drive}:\\repo\\src\\file`, winCtx), 'safe');
+    assert.equal(placeOf(`${drive}:\\`, winCtx), 'protected');
+    assert.equal(placeOf(`${drive}:\\repo`, winCtx), 'protected');
+    const rule = gate.classify(payload(`rm "${drive}:\\missing\\file"`, 'Bash', `${drive}:\\repo`), table.rules, sessionDir, { host: 'claude', platform: 'win32' });
+    assert.equal(rule?.class, 'irreversible');
+    assert.match(rule.askReason, new RegExp(`${drive}:\\\\missing\\\\file`));
+    assert.match(rule.askReason, /outside the working folders/);
+  });
+
+  await t.test('3: codex and agy combine Bash and PowerShell on Windows; unclear wins unless clearly PowerShell', () => {
+    const checkWin = (cmd, host) => gate.classify(payload(cmd, 'Bash', repo), table.rules, sessionDir, { host, platform: 'win32' });
+    assert.equal(checkWin('rm "$TEMP/a"; rm .env', 'claude')?.class, 'irreversible');
+    assert.equal(checkWin('rm "$TEMP/a"', 'claude'), null);
+    for (const host of ['codex', 'agy']) {
+      assert.equal(checkWin('rm "$TEMP/a"; rm .env', host)?.class, 'unclear', `${host}: rm "$TEMP/a"; rm .env`);
+      assert.equal(checkWin('rm "$TEMP/a"', host)?.class, 'unclear', `${host}: rm "$TEMP/a"`);
+      assert.equal(checkWin('Remove-Item "$env:TEMP/a"; rm .env', host)?.class, 'irreversible', `${host}: Remove-Item "$env:TEMP/a"; rm .env`);
+      assert.equal(checkWin('Remove-Item "$env:TEMP/a"', host), null, `${host}: Remove-Item "$env:TEMP/a"`);
+      assert.equal(checkWin('Remove-Item "$TEMP/a"', host)?.class, 'unclear', `${host}: Remove-Item "$TEMP/a"`);
+      assert.equal(checkWin(`Remove-Item "${tempSub}/a"`, host), null, `${host}: Remove-Item safe`);
+      assert.equal(checkWin('Remove-Item "$env:TEMP/a" && git reset --hard', host)?.id, 'git-reset-hard', `${host}: other rules see both`);
+    }
+    if (process.platform === 'win32') {
+      assert.equal(call('rm "$TEMP/a"; rm .env', 'Bash', repo, 'claude').kind, 'ask');
+      for (const host of ['codex', 'agy']) {
+        const res = call('rm "$TEMP/a"; rm .env', 'Bash', repo, host);
+        assert.equal(res.kind, 'block', `${host} evaluatePreToolUse blocks`);
+        assert.equal(res.record?.rejectionReason, 'unclear-delete', `${host} unclear wins over ask`);
+        assert.equal(call('Remove-Item "$env:TEMP/a"', 'Bash', repo, host).kind, 'allow', `${host} allows clear PowerShell`);
+      }
+    }
+  });
+
+  await t.test('4: wildcard as the last part checks existing names in that folder', () => {
+    for (const [cmd, cwd] of [
+      ['rm .env*', wildDir],
+      ['rm .env.*', wildDir],
+      ['rm *.pem', wildDir],
+      ['rm -rf .g*', repo],
+      ['rm -rf wild/.env*', repo],
+      ['rm -rf wild/*.pem', repo],
+    ]) {
+      assert.equal(call(cmd, 'Bash', cwd).kind, 'ask', `protected match: ${cmd}`);
+    }
+    assert.equal(call('Remove-Item .env*', 'PowerShell', wildDir).kind, 'ask');
+    for (const [cmd, cwd] of [
+      ['rm *.tmp', wildDir],
+      ['rm -rf *.tmp', wildDir],
+      ['rm .env*', wildClean],
+      ['rm *.pem', wildClean],
+      ['rm -rf .g*', wildDir],
+    ]) {
+      assert.equal(call(cmd, 'Bash', cwd).kind, 'allow', `safe wildcard: ${cmd}`);
+    }
+  });
+
+  await t.test('5: PowerShell comma outside quotes separates targets', () => {
+    assert.equal(call('Remove-Item .git,log', 'PowerShell', repo).kind, 'ask');
+    assert.equal(call('Remove-Item -Path .git,log', 'PowerShell', repo).kind, 'ask');
+    const envList = call('Remove-Item log,.env', 'PowerShell', repo);
+    assert.equal(envList.kind, 'ask');
+    const reason = envList.stdout.hookSpecificOutput.permissionDecisionReason;
+    assert.ok(!reason.includes('log,.env'), `should split targets, got: ${reason}`);
+    assert.equal(call('Remove-Item log,other', 'PowerShell', repo).kind, 'allow');
+    assert.equal(call('Remove-Item "a,b.txt"', 'PowerShell', repo).kind, 'allow');
+    assert.equal(call(`Remove-Item "${path.join(tempSub, 'a')}","${path.join(tempSub, 'b')}"`, 'PowerShell', repo).kind, 'allow');
+    assert.equal(call(`Remove-Item ${path.join(tempSub, 'a')},${path.join(tempSub, 'b')}`, 'PowerShell', repo).kind, 'allow');
+    assert.equal(call(`Remove-Item ${path.join(tempSub, 'a')},.env`, 'PowerShell', repo).kind, 'ask');
+  });
+
+  await t.test('6: git -C <folder> mv checks the folder like git clean', () => {
+    assert.equal(call(`git -C "${otherRoot}" mv a b`, 'Bash', repo).kind, 'ask');
+    assert.equal(call('git -C "$X" mv a b', 'Bash', repo).kind, 'deny');
+    assert.equal(call(`git -C "${tempSub}" mv a b`, 'Bash', otherRoot).kind, 'allow');
+    assert.equal(call(`git -C "${second}" mv src/a src/b`, 'Bash', otherRoot).kind, 'allow');
+    assert.equal(call(`git -C "${tempSub}" mv a .env`, 'Bash', repo).kind, 'ask');
+    assert.equal(call(`cd "$X"; git -C "${second}" mv src/a src/b`, 'Bash', otherRoot).kind, 'allow');
+  });
+
+  await t.test('7: redirects do not count as delete, move, or cd targets, only as writes', () => {
+    assert.equal(call(`rm log > "${path.join(otherRoot, 'out')}"`, 'Bash', repo).kind, 'allow');
+    assert.equal(call('rm log > ../out', 'Bash', repo).kind, 'allow');
+    assert.equal(call(`mv a b 2> "${path.join(otherRoot, 'err.log')}"`, 'Bash', repo).kind, 'allow');
+    assert.equal(call(`cd 2> "${path.join(otherRoot, 'err.log')}" "${tempSub}" && rm -rf out`, 'Bash', repo).kind, 'allow');
+    assert.equal(call(`cd "${tempSub}" > "${path.join(otherRoot, 'out')}" && rm -rf out`, 'Bash', repo).kind, 'allow');
+    assert.equal(call('rm log > .env', 'Bash', repo).kind, 'ask');
+    assert.equal(call('mv a b 2> .env', 'Bash', repo).kind, 'ask');
+    assert.equal(call(`mv a .env 2> "${path.join(otherRoot, 'err.log')}"`, 'Bash', repo).kind, 'ask');
+    assert.equal(call('cp a .env > out', 'Bash', repo).kind, 'ask');
+  });
+});

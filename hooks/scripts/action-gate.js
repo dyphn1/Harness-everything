@@ -350,17 +350,18 @@ function warningOutput(message) {
 
 const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
+const REDIRECT = /(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g;
 // Calls visit(verb, words, folders, raw) for every command in the prepared text.
 function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(), platform = process.platform) {
   let seen = [cwd];
   let folders = [cwd];
-  const commands = (placeMode ? text : text.replace(/(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g, ' ')).split(/(&&|[;&|()\n])/);
+  const commands = (placeMode ? text : text.replace(REDIRECT, ' ')).split(/(&&|[;&|()\n])/);
   for (let i = 0; i < commands.length; i++) {
     if (i % 2) {
       if (commands[i] !== '&&') folders = seen;
       continue;
     }
-    const [verb, ...rest] = words(commands[i]);
+    const [verb = '', ...rest] = words(placeMode ? commands[i].replace(REDIRECT, ' ') : commands[i]);
     if (/^(?:cd|pushd|popd|Set-Location)$/i.test(verb)) {
       const to = rest.find(word => word !== '--') || '~';
       const known = !/[\$%`*?{}]/.test(to) && to !== '-';
@@ -375,7 +376,7 @@ function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(
       } else folders = [...new Set(next)];
       seen = [...new Set([...seen, ...folders])];
       if (seen.length > 20) seen = folders = [null]; // too many to follow
-    } else if (verb) visit(verb, rest, folders, commands[i]);
+    } else if (verb || (placeMode && commands[i].includes('>'))) visit(verb, rest, folders, commands[i]);
   }
 }
 
@@ -524,6 +525,7 @@ function cleanPlaceSource(command, tool) {
     if (ch === escape && inQuote !== "'") { out += ch + (command[++i] ?? ''); continue; }
     if (inQuote) { out += ch === inQuote ? (inQuote = '', ch) : inQuote === "'" && ch === '$' ? '\ue07f$' : ch; continue; }
     if (ch === '"' || ch === "'") { inQuote = ch; out += ch; continue; }
+    if (ch === ',' && tool === 'PowerShell') { out += ' '; continue; }
     if (ch === '#' && /(?:^|[\s;&|(])$/.test(out.slice(-1))) { while (i + 1 < command.length && command[i + 1] !== '\n') i++; continue; }
     if (ch === '<' && tool === 'Bash' && command[i + 1] === '<' && command[i + 2] !== '<' && command[i - 1] !== '<') {
       const word = /^<<(-?)[^\S\n]*(["']?)([\w.-]+)\2/.exec(command.slice(i, i + 200));
@@ -580,6 +582,19 @@ const homePath = (target, context) => String(target || '').replace(/^~(?=$|[\\/]
 const worstOf = (a, b) => (!a ? b : !b ? a : SEVERITY[b.class] > SEVERITY[a.class] ? b : a);
 const WILDCARD_PART = /[*?]|\[[^\]]+\]|\{[^}]+\}/;
 
+function globBody(pattern) {
+  let out = '';
+  for (let i = 0, end; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '*') { while (pattern[i + 1] === '*') i++; out += '.*'; }
+    else if (ch === '?') out += '.';
+    else if (ch === '[' && (end = pattern.indexOf(']', i + 1)) > i + 1) { const b = pattern.slice(i + 1, end).replace(/\\/g, '\\\\'); out += `[${b[0] === '!' ? `^${b.slice(1)}` : b}]`; i = end; }
+    else if (ch === '{' && (end = pattern.indexOf('}', i + 1)) > i + 1) { out += `(?:${pattern.slice(i + 1, end).split(',').map(globBody).join('|')})`; i = end; }
+    else out += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return out;
+}
+
 function resolvePlaceTarget(target) {
   if (!target || /[$%`]/.test(target)) return { unclear: target || '(no target)' };
   if (/^(?:\/dev\/null|(?:\\\\\.\\)?nul)$/i.test(target)) return { skip: true };
@@ -589,8 +604,8 @@ function resolvePlaceTarget(target) {
   if (idx < 0) return { location: target };
   const tail = parts.slice(idx + 1), prefix = parts.slice(0, idx).join('/') || (/^[\\/]/.test(trimmed) ? '/' : '.');
   if (tail.includes('..')) return { unclear: target };
-  if (!tail.length && /^(?:\*|\*\.\*|\.\*)$/.test(parts[idx])) return { location: prefix };
-  return { location: [prefix === '/' ? '' : prefix, '.wildcard-child', ...tail].join('/') || '/.wildcard-child' };
+  if (!tail.length && /^(?:\*|\*\.\*|\.\*)$/.test(parts[idx])) return { location: prefix, dir: true, wildcard: parts[idx] };
+  return { location: [prefix === '/' ? '' : prefix, '.wildcard-child', ...tail].join('/') || '/.wildcard-child', ...(!tail.length && { wildcard: parts[idx] }) };
 }
 
 function actionAt(target, folders, action, context, { filteredFind = false, recursive = false } = {}) {
@@ -605,11 +620,19 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
     let place = placeOf(abs, context), directory = false;
     if (filteredFind && rootsFor(context).roots.some(root => isWithin(abs, root, context.platform) && isWithin(root, abs, context.platform))) place = 'safe';
     if (place !== 'safe') { worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which is ${place === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
+    if (resolved.wildcard) {
+      const api = apiFor(abs, context.platform), dir = resolved.dir ? abs : api.dirname(abs), re = new RegExp(`^${globBody(resolved.wildcard)}$`, context.platform === 'win32' ? 'i' : '');
+      let entries = []; try { entries = fs.readdirSync(dir); } catch (_) { /* missing */ }
+      const hit = entries.find(n => re.test(n) && placeOf(api.join(dir, n), context) === 'protected');
+      if (hit) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(api.join(dir, hit))}, which is a protected place.` });
+    }
     try { directory = fs.statSync(abs).isDirectory(); } catch (_) { /* missing target */ }
     if (recursive && directory && !inScratch(abs, context) && containsProtected(abs, context)) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` });
   }
   return worst;
 }
+
+const gitFolders = (inside, folders, context) => (/[$%`*?{}]/.test(inside) ? [null] : (isAbsTarget(inside, context.platform) ? [context.cwd] : folders).map(f => f && absoluteTarget(inside, f, context.platform)));
 
 function classifyDeletePlaces(rule, text, context) {
   let result = null, fromCmd = false;
@@ -618,8 +641,8 @@ function classifyDeletePlaces(rule, text, context) {
     if (rule.id === 'git-clean-force-delete' && /^git$/i.test(verb)) {
       const call = gitCall(rest);
       if (call.command !== 'clean') return;
-      if (/[$%`]/.test(call.inside) || call.args.some(arg => /[$%`]/.test(arg))) return result = { class: 'unclear', target: call.inside };
-      for (const folder of (isAbsTarget(call.inside, context.platform) ? [context.cwd] : folders).map(f => f && absoluteTarget(call.inside, f, context.platform))) {
+      if (call.args.some(arg => /[$%`]/.test(arg))) return result = { class: 'unclear', target: call.inside };
+      for (const folder of gitFolders(call.inside, folders, context)) {
         if (!folder) return result = { class: 'unclear', target: call.inside };
         if (!insideSafeRoot(folder, context)) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(folder)}, which is ${placeOf(folder, context) === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
         const files = cleanTargets(folder, call.args);
@@ -668,10 +691,13 @@ function placeMutation(text, context) {
   walkCommands(text, context.cwd, (verb, rest, folders, raw) => {
     if (found?.class === 'unclear') return;
     const name = verb.toLowerCase();
-    if (name === 'mv' || name === 'move-item' || name === 'mi' || (name === 'git' && gitCall(rest).command === 'mv')) {
-      const names = operands(name === 'git' ? gitCall(rest).args : rest);
-      for (const source of names.slice(0, -1)) found = worstOf(found, moveWriteTarget('place-move', source, folders, context));
-      found = worstOf(found, moveWriteTarget('place-write', names.at(-1), folders, context, true));
+    const call = name === 'git' ? gitCall(rest) : null;
+    if (name === 'mv' || name === 'move-item' || name === 'mi' || call?.command === 'mv') {
+      const useFolders = call ? gitFolders(call.inside, folders, context) : folders;
+      if (call && useFolders.some(f => !f)) return found = { id: 'place-move', class: 'unclear', target: call.inside };
+      const names = operands(call ? call.args : rest);
+      for (const source of names.slice(0, -1)) found = worstOf(found, moveWriteTarget('place-move', source, useFolders, context));
+      found = worstOf(found, moveWriteTarget('place-write', names.at(-1), useFolders, context, true));
     }
     if (['cp', 'copy-item', 'copy', 'tee'].includes(name)) {
       const target = name === 'tee' ? rest.find(word => !word.startsWith('-')) : operands(rest).at(-1);
@@ -693,13 +719,11 @@ function classify(payload, rules, sessionDir, { host = 'claude', platform = proc
   const tool = toolNameOf(payload);
   const exact = exactPayloadText(payload);
   if (!exact) return null;
-  const found = matchesAs(tool, exact, payload, rules, sessionDir, { host, platform });
+  let found = matchesAs(tool, exact, payload, rules, sessionDir, { host, platform });
   const severity = rule => (rule.broken ? Infinity : SEVERITY[rule.class]);
   if (tool === 'Bash' && platform === 'win32' && host !== 'claude' && !exact.includes('<<')) {
     const ps = matchesAs('PowerShell', exact, payload, rules, sessionDir, { host, platform });
-    const bashUnclear = found.some(r => r.class === 'unclear'), psUnclear = ps.some(r => r.class === 'unclear');
-    if (bashUnclear && !psUnclear && /\$env:/i.test(exact)) return ps.reduce((worst, r) => (worst && severity(worst) >= severity(r) ? worst : r), null);
-    if (!bashUnclear && psUnclear) return found.reduce((worst, r) => (worst && severity(worst) >= severity(r) ? worst : r), null);
+    if (/\$env:|\b[a-z]+-item\b/i.test(exact)) found = found.filter(r => r.class !== 'unclear');
     found.push(...ps);
   }
   return found.reduce((worst, rule) => (worst && severity(worst) >= severity(rule) ? worst : rule), null);
@@ -708,8 +732,7 @@ function classify(payload, rules, sessionDir, { host = 'claude', platform = proc
 // Every match, each with its class. The order of the rules decides between equals.
 function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', platform = process.platform } = {}) {
   const shell = SHELLS.includes(tool);
-  // Read past an assignment of TMPDIR before the prefixes are removed.
-  const text = shell ? readCommand(exact, tool) + (/\bTMPDIR=/.test(exact) ? '\n#TMPDIR=' : '') : exact;
+  const text = shell ? readCommand(exact, tool) : exact;
   const found = [];
   let context, preparedPlace;
   const getContext = () => (context ||= placeContext(payload, sessionDir, platform, host));

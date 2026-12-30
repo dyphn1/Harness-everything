@@ -23,7 +23,7 @@ function real(value, context = {}) {
   const api = apiFor(value, context.platform || process.platform), tail = [];
   let at = absolute(value, context), cache = REAL_CACHE.get(context);
   if (!cache && context && typeof context === 'object') REAL_CACHE.set(context, cache = new Map());
-  while (!cache?.has(at) && !fs.existsSync(at)) { const parent = api.dirname(at); if (parent === at) return api.normalize(at); tail.unshift(api.basename(at)); at = parent; }
+  while (!cache?.has(at) && !fs.existsSync(at)) { const parent = api.dirname(at); if (parent === at) return api.resolve(at, ...tail); tail.unshift(api.basename(at)); at = parent; }
   if (cache?.has(at)) at = cache.get(at);
   else { const raw = at; try { at = fs.realpathSync.native(at); } catch (_) { /* Keep lexical path if unreadable. */ } cache?.set(raw, at); }
   return api.resolve(at, ...tail);
@@ -81,23 +81,24 @@ function rootsFor(context = {}) {
     } catch (_) { /* An unread worktree is not a safe root. */ }
   } catch (_) { /* No linked worktrees. */ }
   const temp = context.tempDir || os.tmpdir(), config = configRoots(context, home, platform);
-  const scratchRaw = [temp, context.sessionDir && api.join(context.sessionDir, 'scratch'), context.payload?.scratchpad_path, context.payload?.scratchpadPath, context.payload?.harness?.scratchpadPath, (context.env || process.env).HARNESS_SCRATCH_DIR, ...config.roots];
+  const scratchRaw = [context.sessionDir && api.join(context.sessionDir, 'scratch'), context.payload?.scratchpad_path, context.payload?.scratchpadPath, context.payload?.harness?.scratchpadPath, (context.env || process.env).HARNESS_SCRATCH_DIR, ...config.roots];
   if (platform === 'win32') scratchRaw.push(api.resolve(cwd, '/tmp'));
-  try { scratchRaw.push(fs.realpathSync.native(temp)); } catch (_) { /* Keep lexical temp root. */ }
   const canonicalHome = real(home, { ...context, platform });
-  const clean = list => list.filter(Boolean).map(root => real(root, { ...context, platform })).filter(root => key(root, api) !== key(api.parse(root).root, api) && !within(canonicalHome, root, platform));
-  const scratch = clean(scratchRaw);
+  const clean = (list, allowHome = false) => list.filter(Boolean).map(root => real(root, { ...context, platform })).filter(root => key(root, api) !== key(api.parse(root).root, api) && (allowHome || !within(canonicalHome, root, platform)));
+  const scratch = [...clean([temp], true), ...clean(scratchRaw)];
   const result = { api, home: canonicalHome, roots: [...clean([...roots, ...hostRoots(context, home, platform)]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
   ROOT_CACHE.set(context, result);
   return result;
 }
 
+const rootHolds = (root, target, home, platform) => within(target, root, platform) && !(within(target, home, platform) && within(home, root, platform));
+
 function inScratch(absolutePath, context = {}) {
-  const { scratch, exceptions } = rootsFor(context), target = real(absolutePath, context), platform = context.platform || process.platform;
-  return scratch.some(root => within(target, root, platform)) && !exceptions.some(root => within(target, root, platform) || within(root, target, platform));
+  const { home, scratch, exceptions } = rootsFor(context), target = real(absolutePath, context), platform = context.platform || process.platform;
+  return scratch.some(root => rootHolds(root, target, home, platform)) && !exceptions.some(root => within(target, root, platform) || within(root, target, platform));
 }
 
-const insideSafeRoot = (target, context = {}) => rootsFor(context).roots.some(root => within(real(target, context), root, context.platform || process.platform));
+const insideSafeRoot = (target, context = {}) => { const { home, roots } = rootsFor(context); return roots.some(root => rootHolds(root, real(target, context), home, context.platform || process.platform)); };
 const isSecret = value => new RegExp(SECRETS_FILE, 'i').test(String(value || '').replace(/\\/g, '/'));
 
 function placeOf(absolutePath, context = {}) {
@@ -109,7 +110,7 @@ function placeOf(absolutePath, context = {}) {
     const first = api.relative(home, target).split(api.sep)[0], hidden = api.join(home, first);
     if (first.startsWith('.') && !roots.some(root => key(root, api) !== key(hidden, api) && within(root, hidden, context.platform) && within(target, root, context.platform))) return 'protected';
   }
-  if (roots.some(root => within(target, root, context.platform))) return roots.some(root => norm === key(root, api)) ? 'protected' : 'safe';
+  if (roots.some(root => rootHolds(root, target, home, context.platform))) return roots.some(root => norm === key(root, api)) ? 'protected' : 'safe';
   return roots.some(root => within(root, target, context.platform)) ? 'protected' : 'other';
 }
 
