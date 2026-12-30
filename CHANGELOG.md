@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.36.2](https://github.com/dyphn1/Harness-everything/compare/v1.36.1...v1.36.2) (2026-12-30)
+
+### Bug Fixes
+
+* **codex:** retry a lock release that windows refuses while a peer reads the owner ([ac70a15](https://github.com/dyphn1/Harness-everything/commit/ac70a15c370681469a590baa3386cc7af7868da2)), closes [#846](https://github.com/dyphn1/Harness-everything/issues/846)
+
 ## [1.36.1](https://github.com/dyphn1/Harness-everything/compare/v1.36.0...v1.36.1) (2026-12-29)
 
 ### Bug Fixes
