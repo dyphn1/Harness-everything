@@ -21,4 +21,15 @@ function remind(event, text, { sessionDir, key } = {}) {
   process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } })}\n`);
 }
 
-module.exports = { reachesModel, remind };
+// What a subagent in the background left for the main session; read once.
+const SCOPE_NOTE = 'subagent-scope-note.txt';
+function takeScopeNote(sessionDir) {
+  const mine = path.join(sessionDir, `${SCOPE_NOTE}.${process.pid}`);
+  // Only one of several hooks at the same time can rename it.
+  try { fs.renameSync(path.join(sessionDir, SCOPE_NOTE), mine); } catch { return ''; }
+  const text = fs.readFileSync(mine, 'utf8').trim();
+  fs.rmSync(mine, { force: true });
+  return text;
+}
+
+module.exports = { reachesModel, remind, SCOPE_NOTE, takeScopeNote };

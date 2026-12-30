@@ -14,6 +14,8 @@
  * it on. So a batch can warn more than once, but each warning names only the
  * files that are new since the last one. It does not wait for the whole batch:
  * a subagent that never reports its end would then hide the warning.
+ * On Claude Code a subagent usually runs in the background and is compared at
+ * SubagentStop; the finding is kept in a file for the main session.
  *
  * `writeSet: []` means read-only. Worker attribution is used when the host
  * exposes a worker/subagent id and the stage contract records the same id;
@@ -23,7 +25,7 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { reachesModel, remind } = require('./lib/claude-reminder');
+const { reachesModel, remind, SCOPE_NOTE } = require('./lib/claude-reminder');
 const {
   getSessionDir,
   getSessionId,
@@ -143,6 +145,8 @@ function inspectScope(inputData, { info, warn }) {
     }
 
     if (event === 'PostToolUse' || event === 'SubagentStop') {
+      // In the background the tool returns at once: nothing to compare yet, SubagentStop does it.
+      if (event === 'PostToolUse' && (payload.tool_response?.isAsync === true || payload.tool_response?.status === 'async_launched')) return;
       accountWorker(payload, event);
       if (!fs.existsSync(stateFile)) return;
 
@@ -186,8 +190,11 @@ function inspectScope(inputData, { info, warn }) {
       const unclear = [...classified.outOfScope.map(e => `outside: ${e.statusLine}`), ...classified.ambiguous.map(e => `several stages claim: ${e.statusLine}`)];
       // Without a declared write set there is nothing to compare with, so the model hears nothing.
       // Never at SubagentStop: text there sends the subagent back to work.
-      if (reachesModel && event === 'PostToolUse' && declaredContracts.length && unclear.length) {
-        remind(event, `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${unclear.slice(0, 10).join('\n')}${unclear.length > 10 ? `\nand ${unclear.length - 10} more` : ''}`);
+      if (reachesModel && declaredContracts.length && unclear.length) {
+        const text = `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${unclear.slice(0, 10).join('\n')}${unclear.length > 10 ? `\nand ${unclear.length - 10} more` : ''}`;
+        // experience-deliver.js gives the kept text to the main session at its next event.
+        if (event === 'PostToolUse') remind(event, text);
+        else fs.appendFileSync(path.join(sessionDir, SCOPE_NOTE), `${text}\n`);
       }
 
       atomicWriteJson(stateFile, {

@@ -85,9 +85,31 @@ test('files outside the declared write set are listed for each subagent', () => 
   assert.equal(post(), '', 'nothing new, nothing said');
 });
 
-test('it is not registered where text sends a subagent back to work', () => {
+test('text at the end of a subagent never goes to stdout on Claude Code, where it sends the subagent back to work', () => {
   const atStop = (hooks.SubagentStop || []).flatMap(group => group.hooks).map(hook => hook.command);
-  assert.ok(atStop.every(command => CODEX && command.includes('codex-subagent-stop.js')), 'Codex only shows the user a message there');
+  assert.equal(atStop.length, 1);
+  assert.ok(atStop[0].includes(CODEX ? 'codex-subagent-stop.js' : 'subagent-scope-check.js'), 'Codex only shows the user a message there');
+});
+
+// Order and fields from a live trace (2026-12-30, macOS, Claude Code 2.1.358): the Agent tool returns at once.
+if (!CODEX) test('a subagent in the background is compared when it ends, and the main session hears it once', () => {
+  const agent = { tool_name: 'Agent', tool_input: {} };
+  const hear = (event, extra) => spawnSync(process.execPath, [path.join(ROOT, 'hooks/scripts/experience-deliver.js')],
+    { cwd: repo, encoding: 'utf8', input: JSON.stringify({ session_id: session, cwd: repo, hook_event_name: event, ...extra }) }).stdout;
+  fire('harness:pre:subagent-scope-check', agent);
+  assert.equal(fire('harness:post:subagent-scope-check', { ...agent, tool_response: { isAsync: true, status: 'async_launched' } }), '');
+  fs.writeFileSync(path.join(repo, 'late.js'), '1');
+  const end = hooks.SubagentStop[0].hooks[0].command;
+  const [, script, rest] = /\}\/([^"]+)"(.*)$/.exec(end);
+  const stop = spawnSync(process.execPath, [path.join(ROOT, script), ...rest.trim().split(/\s+/)],
+    { cwd: repo, encoding: 'utf8', input: JSON.stringify({ session_id: session, cwd: repo, hook_event_name: 'SubagentStop', agent_id: 'a1' }) });
+  assert.equal(stop.stdout, '', 'nothing for the subagent');
+  const bash = { tool_name: 'Bash', tool_input: { command: 'ls' } };
+  assert.ok(!hear('PreToolUse', { ...bash, agent_id: 'a2' }).includes('late.js'), 'another subagent does not take it');
+  const said = JSON.parse(hear('UserPromptSubmit', { prompt: '<task-notification>\n</task-notification>' })).hookSpecificOutput;
+  assert.equal(said.hookEventName, 'UserPromptSubmit');
+  assert.match(said.additionalContext, /outside: .*late\.js/);
+  assert.ok(!hear('PreToolUse', bash).includes('late.js'), 'once');
 });
 
 if (!CODEX) test('the same holds for the package of Codex', () => {

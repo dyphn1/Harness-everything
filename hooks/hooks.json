@@ -354,6 +354,18 @@
         "id": "harness:post-failure:secret-mask"
       }
     ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/subagent-scope-check.js\" --claude"
+          }
+        ],
+        "description": "Compare the changes of a background subagent with the declared write set when it ends",
+        "id": "harness:subagent-stop:scope-check"
+      }
+    ],
     "SubagentStart": [
       {
         "hooks": [
