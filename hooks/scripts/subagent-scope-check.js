@@ -14,6 +14,8 @@
  * it on. So a batch can warn more than once, but each warning names only the
  * files that are new since the last one. It does not wait for the whole batch:
  * a subagent that never reports its end would then hide the warning.
+ * On Claude Code a subagent usually runs in the background and is compared at
+ * SubagentStop; the finding is kept in a file for the main session.
  *
  * `writeSet: []` means read-only. Worker attribution is used when the host
  * exposes a worker/subagent id and the stage contract records the same id;
@@ -23,7 +25,7 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { reachesModel, remind } = require('./lib/claude-reminder');
+const { reachesModel, remind, claim, leaveScopeNote, takeScopeNotes } = require('./lib/claude-reminder');
 const {
   getSessionDir,
   getSessionId,
@@ -49,9 +51,9 @@ function accountWorker(payload, event) {
   recordBudgetEvent(context, type, { workerId, evidence: event });
 }
 
-function gitStatus(root) {
+function gitRead(root, args) {
   try {
-    return execSync('git status --porcelain', {
+    return execSync(`git ${args}`, {
       cwd: root,
       encoding: 'utf8', windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -130,7 +132,7 @@ function inspectScope(inputData, { info, warn }) {
     if (event === 'PreToolUse' || event === 'SubagentStart') {
       accountWorker(payload, event);
       if (!fs.existsSync(stateFile)) {
-        const status = gitStatus(root);
+        const status = gitRead(root, 'status --porcelain');
         if (status !== null) {
           atomicWriteJson(stateFile, {
             startedAt: new Date().toISOString(),
@@ -143,12 +145,14 @@ function inspectScope(inputData, { info, warn }) {
     }
 
     if (event === 'PostToolUse' || event === 'SubagentStop') {
+      // In the background the tool returns at once: nothing to compare yet, SubagentStop does it.
+      if (event === 'PostToolUse' && (payload.tool_response?.isAsync === true || payload.tool_response?.status === 'async_launched')) return;
       accountWorker(payload, event);
       if (!fs.existsSync(stateFile)) return;
 
       let state;
       try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return; }
-      const current = gitStatus(root);
+      const current = gitRead(root, 'status --porcelain');
       if (current === null) return;
 
       const baselineLines = new Set(String(state.baseline || '').split('\n').filter(Boolean));
@@ -186,8 +190,17 @@ function inspectScope(inputData, { info, warn }) {
       const unclear = [...classified.outOfScope.map(e => `outside: ${e.statusLine}`), ...classified.ambiguous.map(e => `several stages claim: ${e.statusLine}`)];
       // Without a declared write set there is nothing to compare with, so the model hears nothing.
       // Never at SubagentStop: text there sends the subagent back to work.
-      if (reachesModel && event === 'PostToolUse' && declaredContracts.length && unclear.length) {
-        remind(event, `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${unclear.slice(0, 10).join('\n')}${unclear.length > 10 ? `\nand ${unclear.length - 10} more` : ''}`);
+      if (reachesModel && declaredContracts.length) {
+        // Subagents that end together can compare with the same or with an older snapshot, so what was told is
+        // remembered for each file and commit, and not for a snapshot.
+        const head = unclear.length ? gitRead(root, 'rev-parse HEAD') : '';
+        const mine = unclear.filter(line => claim(sessionDir, `scope ${head} ${line}`));
+        const text = mine.length ? `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${mine.slice(0, 10).join('\n')}${mine.length > 10 ? `\nand ${mine.length - 10} more` : ''}` : '';
+        // In the foreground SubagentStop comes first, so this event also gives what it left. After a subagent in the
+        // background experience-deliver.js does, at the next event of the main session.
+        // A subagent that starts another one has its own agent_id; the text is not for it.
+        if (event === 'PostToolUse' && !payload.agent_id) remind(event, [takeScopeNotes(sessionDir), text].filter(Boolean).join('\n'));
+        else if (text) leaveScopeNote(sessionDir, text);
       }
 
       atomicWriteJson(stateFile, {

@@ -35,6 +35,20 @@ try {
   // Missing shared runtime leaves ledger delivery working.
 }
 
+let takeScopeNotes = () => '';
+try {
+  ({ takeScopeNotes } = require('./lib/claude-reminder'));
+} catch (_) {
+  // Missing shared runtime leaves the other texts working.
+}
+
+function scopeNote(payload) {
+  // A subagent has its own agent_id; the note is for the session that started it.
+  if (!state || !payload || payload.agent_id || !['UserPromptSubmit', 'PreToolUse'].includes(payload.hook_event_name)) return '';
+  try { return takeScopeNotes(state.getSessionDir(state.getWorkspaceRoot(payload), state.getSessionId(payload), payload)); }
+  catch (_) { return ''; }
+}
+
 let pending = null;
 function releasePending() {
   if (!pending) return;
@@ -83,7 +97,7 @@ function emit(hookEventName, parts, done) {
 }
 
 function handle(payload) {
-  const work = workContext('claude-code', payload);
+  const work = [scopeNote(payload), workContext('claude-code', payload)].filter(Boolean).join('\n\n');
   let emitted = false;
   try {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !state || !matcher) return;

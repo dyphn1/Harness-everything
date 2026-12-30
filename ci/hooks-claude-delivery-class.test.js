@@ -35,6 +35,7 @@ const SILENT = {
   'harness:post-failure:secret-mask': 'speaks only for a secret; same test',
   'harness:pre:subagent-scope-check': 'records the state before the subagent',
   'harness:post:subagent-scope-check': 'speaks only in a team or tier-3 workflow; ci/hooks-multi-agent-reminders-delivery.test.js',
+  'harness:subagent-stop:scope-check': 'keeps its text for the main session; ci/hooks-multi-agent-reminders-delivery.test.js',
   'harness:post:stage-contract-check': 'speaks only in a team or tier-3 workflow; ci/hooks-multi-agent-reminders-delivery.test.js',
   'harness:stop:workflow-completion-gate': 'records workflow state; its text is for the log',
   'harness:pre:skill-telemetry': 'telemetry',

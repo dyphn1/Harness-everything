@@ -40,6 +40,19 @@ episodes:
         change: "PR #763: the three warnings use additionalContext; a test states for every registered hook whether it speaks to the model"
         review: "live trace and four independent reviews"
         result: "Closed on Claude Code. The Codex side is #674 and still open."
+  - episode: background-subagents
+    feature: "scope check of subagents on Claude Code (checklist HF-66, HF-81)"
+    date: 2026-12-30
+    closed: false
+    rounds:
+      - round: 0
+        change: null
+        review: "live trace of the hook events, macOS, 2.1.358"
+        result: "The Agent tool now returns at once (isAsync, async_launched), so PostToolUse compared the files before the subagent had written any. The gap was written down as a limit on 2026-12-26 and had become the normal case."
+      - round: 1
+        change: "The hook skips the early return, compares at SubagentStop, and the main session gets the text at its next event"
+        review: "mechanism test with the order and fields of the trace"
+        result: "The finding arrives once, and never at another subagent."
 ---
 
 ## Cue
@@ -56,6 +69,7 @@ The tests saw output, and the transcript showed the hook as successful. Nobody n
 - Prove delivery with a live session in which the model repeats or uses the text. An entry in the transcript is no proof.
 - A reminder that repeats without any reaction is a sign that it does not arrive.
 - When one hook has the defect, check every registered hook at once.
+- A right channel at the wrong moment is the same defect: check in a live trace that the event comes after the work it judges, and look again when the host changes its default.
 
 ## Evidence
 

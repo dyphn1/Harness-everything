@@ -79,9 +79,9 @@ for (const { id, event } of RETIRED) {
     `hooks/hooks.json still registers ${id} under ${event}`);
 }
 check(groups('SubagentStart').length > 0 && groups('SubagentStart').every(group => commands(group).every(command => /subagent-context\.js/.test(command))) &&
-      !Object.prototype.hasOwnProperty.call(hooks, 'SubagentStop'),
-  'p2a.claude.subagent-events.absent',
-  'Claude manifest still declares SubagentStart/SubagentStop capture events');
+      groups('SubagentStop').length === 1 && commands(groups('SubagentStop')[0]).every(command => /subagent-scope-check\.js/.test(command)),
+  'p2a.claude.subagent-events.no-capture',
+  'Claude manifest registers something else than the work context and the scope check at the subagent events');
 check(!groups('PreToolUse').some(group =>
       commands(group).some(command => /session-state-save\.js/.test(command))),
   'p2a.claude.pre.session-state-save.absent',

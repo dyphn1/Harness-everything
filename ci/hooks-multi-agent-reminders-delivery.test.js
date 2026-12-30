@@ -85,9 +85,62 @@ test('files outside the declared write set are listed for each subagent', () => 
   assert.equal(post(), '', 'nothing new, nothing said');
 });
 
-test('it is not registered where text sends a subagent back to work', () => {
+test('text at the end of a subagent never goes to stdout on Claude Code, where it sends the subagent back to work', () => {
   const atStop = (hooks.SubagentStop || []).flatMap(group => group.hooks).map(hook => hook.command);
-  assert.ok(atStop.every(command => CODEX && command.includes('codex-subagent-stop.js')), 'Codex only shows the user a message there');
+  assert.equal(atStop.length, 1);
+  assert.ok(atStop[0].includes(CODEX ? 'codex-subagent-stop.js' : 'subagent-scope-check.js'), 'Codex only shows the user a message there');
+});
+
+// Order and fields from a live trace (2026-12-30, macOS, Claude Code 2.1.358): the Agent tool returns at once.
+if (!CODEX) test('a subagent is compared when it ends, and the main session hears each file once', () => {
+  const agent = { tool_name: 'Agent', tool_input: {} };
+  const bash = { tool_name: 'Bash', tool_input: { command: 'ls' } };
+  const notification = { prompt: '<task-notification>\n</task-notification>' };
+  const hear = (event, extra) => {
+    const { stdout } = spawnSync(process.execPath, [path.join(ROOT, 'hooks/scripts/experience-deliver.js')],
+      { cwd: repo, encoding: 'utf8', input: JSON.stringify({ session_id: session, cwd: repo, hook_event_name: event, ...extra }) });
+    if (!stdout) return '';
+    const said = JSON.parse(stdout).hookSpecificOutput;
+    assert.equal(said.hookEventName, event);
+    return said.additionalContext;
+  };
+  const [, script, rest] = /\}\/([^"]+)"(.*)$/.exec(hooks.SubagentStop[0].hooks[0].command);
+  const stop = agent_id => assert.equal(spawnSync(process.execPath, [path.join(ROOT, script), ...rest.trim().split(/\s+/)],
+    { cwd: repo, encoding: 'utf8', input: JSON.stringify({ session_id: session, cwd: repo, hook_event_name: 'SubagentStop', agent_id }) }).stdout, '', 'nothing for the subagent');
+  const state = path.join(getSessionDir(repo, session), 'subagent-scope-state.json');
+  const write = name => fs.writeFileSync(path.join(repo, name), '1');
+
+  fire('harness:pre:subagent-scope-check', agent);
+  assert.equal(fire('harness:post:subagent-scope-check', { ...agent, tool_response: { isAsync: true, status: 'async_launched' } }), '');
+  const before = fs.readFileSync(state);
+  write('late.js');
+  stop('a1');
+  assert.ok(!hear('PreToolUse', { ...bash, agent_id: 'a2' }).includes('late.js'), 'another subagent does not take it');
+  assert.match(hear('UserPromptSubmit', notification), /outside: .*late\.js/);
+  // The next one had read the snapshot before the first one moved it on.
+  fs.writeFileSync(state, before);
+  write('later.js');
+  stop('a3');
+  const second = hear('PreToolUse', bash);
+  assert.match(second, /outside: .*later\.js/);
+  assert.ok(!second.includes('late.js'), 'told already');
+  assert.ok(!hear('PreToolUse', bash).includes('later.js'), 'once');
+  // A snapshot that was written again in between, with another time, changes nothing.
+  fs.writeFileSync(state, JSON.stringify({ ...JSON.parse(before), startedAt: '2020-01-01T00:00:00.000Z' }));
+  stop('a5');
+  assert.ok(!hear('PreToolUse', bash).includes('late'), 'told already');
+
+  // A subagent that started another one does not take the text from the main session.
+  write('nested.js');
+  stop('child');
+  assert.equal(fire('harness:post:subagent-scope-check', { ...agent, agent_id: 'parent', tool_response: { status: 'completed' } }), '');
+  assert.match(hear('UserPromptSubmit', notification), /outside: .*nested\.js/);
+
+  // In the foreground the subagent ends before its tool call returns, and the answer of that call carries the text.
+  write('front.js');
+  stop('a4');
+  assert.match(fire('harness:post:subagent-scope-check', { ...agent, tool_response: { status: 'completed' } }), /outside: .*front\.js/);
+  assert.ok(!hear('PreToolUse', bash).includes('front.js'), 'once');
 });
 
 if (!CODEX) test('the same holds for the package of Codex', () => {
