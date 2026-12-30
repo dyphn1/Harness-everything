@@ -94,7 +94,7 @@ test('a card leads to the work: how to take it, how to hand it out, who has it a
   const p = project(t);
   const added = p.card('api', 'Alice', ['src/api/']);
   assert.match(added.stdout, /harness\.js" board view api/);
-  assert.match(added.stdout, /harness dispatch/);
+  assert.match(added.stdout, /(?:harness|harness\.cmd|harness-everything@latest) dispatch --help/);
   p.card('login', 'Bob', ['src/api/login.js']);
   const next = p.cli(['board', 'next']).stdout;
   assert.match(next, /- api: Work api\n  owner Alice; files src\/api\/; may change the same files as login/);
