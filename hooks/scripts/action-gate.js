@@ -676,6 +676,7 @@ function moveWriteTarget(rule, target, folders, context, writeOnly = false) {
     const expanded = homePath(target, context);
     for (const folder of isAbsTarget(expanded, context.platform) ? [context.cwd] : folders.filter(Boolean)) {
       const abs = absoluteTarget(expanded, folder, context.platform);
+      if (/[\\/]\.git[\\/]info[\\/]exclude$/i.test(abs)) continue; // the local ignore list runs nothing and is easy to undo
       if (isSecret(abs) || abs.split(/[\\/]/).some(part => part.toLowerCase() === '.git')) return { id: rule, class: 'irreversible', reason: 'A write would change a protected place.', askReason: `This writes to ${safeShown(abs)}, which is a protected place.`, scope: 'always' };
     }
     return null;

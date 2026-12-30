@@ -28,7 +28,9 @@ child.spawnSync = function countedSpawn(command, ...args) {
 };
 
 const gate = require('../hooks/scripts/action-gate.js');
-const { containsProtected, placeOf } = require('../hooks/scripts/lib/place.js');
+const { containsProtected, placeOf, SHARED_TEMP } = require('../hooks/scripts/lib/place.js');
+// The fixture lies in the temp folder of the system, and its `outside` must not count as temp.
+const sharedTemp = SHARED_TEMP.splice(0);
 const repo = path.join(otherRoot, 'repo');
 const second = path.join(otherRoot, 'second-worktree');
 const safeDir = path.join(repo, 'src');
@@ -453,4 +455,24 @@ test('round 2 findings: home-in-temp, missing drive real(), dual Windows host re
     assert.equal(call(`mv a .env 2> "${path.join(otherRoot, 'err.log')}"`, 'Bash', repo).kind, 'ask');
     assert.equal(call('cp a .env > out', 'Bash', repo).kind, 'ask');
   });
+});
+
+test('the shared temp folders of macOS and Linux are temp, also when TMPDIR is another folder', { skip: process.platform === 'win32' }, t => {
+  SHARED_TEMP.push(...sharedTemp);
+  t.after(() => SHARED_TEMP.splice(0));
+  // The scratch folder that Claude Code gives a session on macOS lies here, while TMPDIR is in /var/folders.
+  for (const command of ['rm -rf /tmp/claude-501/s/1/scratchpad/x', 'cd /tmp/claude-501/s && rm -rf x', 'rm -f /private/tmp/x/log', 'find /tmp/x -name "*.log" -delete', 'mv /tmp/a /tmp/b']) {
+    if (command.includes('/private/') && process.platform !== 'darwin') continue;
+    assert.equal(call(command, 'Bash', repo).kind, 'allow', command);
+  }
+  for (const command of ['rm -rf /tmp', 'rm -rf /tmp/', 'rm -rf /tmp/*', 'rm -rf /tmp/../etc', 'rm -rf /tmp/x/.env', 'rm -rf /tmp/x/.git', 'mv /etc/b /tmp/a']) {
+    assert.equal(call(command, 'Bash', repo).kind, 'ask', command);
+  }
+});
+
+test('the local ignore list of a clone can be written, the rest of .git asks', () => {
+  assert.equal(call('echo .w >> .git/info/exclude', 'Bash', repo).kind, 'allow');
+  for (const command of ['echo x > .git/config', 'echo x > .git/hooks/pre-commit', 'rm -rf .git/info', 'rm .git/info/exclude', 'echo x > .git/info/exclude/../../config']) {
+    assert.equal(call(command, 'Bash', repo).kind, 'ask', command);
+  }
 });
