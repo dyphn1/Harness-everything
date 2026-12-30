@@ -13,16 +13,17 @@ if (reachesModel) console.log = console.error;
 // Says a text once for each key in a session. Without a key it always speaks.
 function remind(event, text, { sessionDir, key } = {}) {
   if (!text) return;
-  if (key) {
-    const mark = crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
-    // Only one of several hooks at the same time can create the file.
-    try { fs.writeFileSync(path.join(sessionDir, `claude-reminded-${mark}`), '', { flag: 'wx' }); } catch { return; }
-  }
+  if (key && !claim(sessionDir, key)) return;
   process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } })}\n`);
 }
 
-// What subagents in the background leave for the main session. One file for each text: two subagents that end
-// together name the same files once, and a file that is being read is never written to.
+// True for the first of several hooks that ask with the same key in a session.
+function claim(sessionDir, key) {
+  const mark = crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
+  try { fs.writeFileSync(path.join(sessionDir, `claude-reminded-${mark}`), '', { flag: 'wx' }); return true; } catch { return false; }
+}
+
+// What subagents in the background leave for the main session. A file that is being read is never written to.
 const SCOPE_NOTE = 'subagent-scope-note-';
 function leaveScopeNote(sessionDir, text) {
   const file = path.join(sessionDir, `${SCOPE_NOTE}${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}.txt`);
@@ -41,4 +42,4 @@ function takeScopeNotes(sessionDir) {
   return texts.join('\n');
 }
 
-module.exports = { reachesModel, remind, leaveScopeNote, takeScopeNotes };
+module.exports = { reachesModel, remind, claim, leaveScopeNote, takeScopeNotes };

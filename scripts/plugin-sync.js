@@ -369,7 +369,7 @@ function listState(context, { command, jsonArgs, plainArgs, detectJson, detectTe
 
   const plainResult = query(context, command, plainArgs);
   if (plainResult.status === 0 && String(plainResult.stdout || '').trim()) {
-    return { known: true, value: detectText(plainResult.stdout), result: plainResult };
+    return { known: true, value: detectText(plainResult.stdout), result: plainResult, error: resultError(jsonResult) };
   }
 
   return {

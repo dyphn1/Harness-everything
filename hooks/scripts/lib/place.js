@@ -105,10 +105,9 @@ function rootsFor(context = {}) {
   const temp = context.tempDir || os.tmpdir(), config = configRoots(context, home, platform);
   const scratchRaw = [context.sessionDir && api.join(context.sessionDir, 'scratch'), context.payload?.scratchpad_path, context.payload?.scratchpadPath, context.payload?.harness?.scratchpadPath, (context.env || process.env).HARNESS_SCRATCH_DIR, ...config.roots];
   if (platform === 'win32') scratchRaw.push(api.resolve(cwd, '/tmp'));
-  else scratchRaw.push(...SHARED_TEMP);
   const canonicalHome = real(home, { ...context, platform });
   const clean = (list, allowHome = false) => list.filter(Boolean).map(root => real(root, { ...context, platform })).filter(root => key(root, api) !== key(api.parse(root).root, api) && (allowHome || !within(canonicalHome, root, platform)));
-  const scratch = [...clean([temp], true), ...clean(scratchRaw)];
+  const scratch = [...clean([temp, ...(platform === 'win32' ? [] : SHARED_TEMP)], true), ...clean(scratchRaw)];
   const result = { api, home: canonicalHome, roots: [...clean([...roots, ...hostRoots(context, home, platform)]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
   ROOT_CACHE.set(context, result);
   return result;

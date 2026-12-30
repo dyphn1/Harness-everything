@@ -472,7 +472,7 @@ test('the shared temp folders of macOS and Linux are temp, also when TMPDIR is a
 
 test('the local ignore list of a clone can be written, the rest of .git asks', () => {
   assert.equal(call('echo .w >> .git/info/exclude', 'Bash', repo).kind, 'allow');
-  for (const command of ['echo x > .git/config', 'echo x > .git/hooks/pre-commit', 'rm -rf .git/info', 'rm .git/info/exclude', 'echo x > .git/info/exclude/../../config']) {
+  for (const command of ['echo x > .git/config', 'echo x > .git/hooks/pre-commit', 'rm -rf .git/info', 'rm .git/info/exclude', 'echo x > .git/info/exclude/../../config', 'echo x > .git/hooks/.git/info/exclude']) {
     assert.equal(call(command, 'Bash', repo).kind, 'ask', command);
   }
 });

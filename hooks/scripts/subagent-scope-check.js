@@ -25,7 +25,7 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { reachesModel, remind, leaveScopeNote } = require('./lib/claude-reminder');
+const { reachesModel, remind, claim, leaveScopeNote, takeScopeNotes } = require('./lib/claude-reminder');
 const {
   getSessionDir,
   getSessionId,
@@ -190,11 +190,14 @@ function inspectScope(inputData, { info, warn }) {
       const unclear = [...classified.outOfScope.map(e => `outside: ${e.statusLine}`), ...classified.ambiguous.map(e => `several stages claim: ${e.statusLine}`)];
       // Without a declared write set there is nothing to compare with, so the model hears nothing.
       // Never at SubagentStop: text there sends the subagent back to work.
-      if (reachesModel && declaredContracts.length && unclear.length) {
-        const text = `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${unclear.slice(0, 10).join('\n')}${unclear.length > 10 ? `\nand ${unclear.length - 10} more` : ''}`;
-        // experience-deliver.js gives the kept text to the main session at its next event.
-        if (event === 'PostToolUse') remind(event, text);
-        else leaveScopeNote(sessionDir, text);
+      if (reachesModel && declaredContracts.length) {
+        // Two that end together compare with the same snapshot: each file is told by one of them.
+        const mine = unclear.filter(line => claim(sessionDir, `scope ${state.startedAt} ${line}`));
+        const text = mine.length ? `Harness: files changed while the subagent ran, and they do not fit the declared write set. Check them before you accept its result.\n${mine.slice(0, 10).join('\n')}${mine.length > 10 ? `\nand ${mine.length - 10} more` : ''}` : '';
+        // In the foreground SubagentStop comes first, so this event also gives what it left. After a subagent in the
+        // background experience-deliver.js does, at the next event of the main session.
+        if (event === 'PostToolUse') remind(event, [takeScopeNotes(sessionDir), text].filter(Boolean).join('\n'));
+        else if (text) leaveScopeNote(sessionDir, text);
       }
 
       atomicWriteJson(stateFile, {

@@ -218,6 +218,11 @@ test('install --codex passes on what Codex said when it cannot list plugins', t 
   const result = run(['--codex', '--yes'], {}, undefined, ['install']);
   assert.equal(result.status, 1);
   assert.match(result.stdout + result.stderr, /failed to resolve CODEX_HOME.*Start codex once/s);
+  // Also when only the plain list works.
+  fs.appendFileSync(mock, '\n');
+  fs.writeFileSync(mock, fs.readFileSync(mock, 'utf8').replace('else {', 'else if (!process.argv.includes("--json")) console.log("plugins"); else {'));
+  const plain = run(['--codex', '--yes'], {}, undefined, ['install']);
+  assert.match(plain.stdout + plain.stderr, /failed to resolve CODEX_HOME/);
 });
 
 test('mixed preview validates host selection before running any installer', t => {
