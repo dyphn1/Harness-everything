@@ -28,7 +28,7 @@ const BUNDLES = {
 
 // Runs each script with its output caught, so that one that fails or talks nonsense takes nothing from the others.
 function runBundle(payload, bytes) {
-  const texts = [];
+  const texts = [], written = [];
   const { write } = process.stdout;
   const { exit } = process;
   for (const { script, tools } of BUNDLES[payload?.hook_event_name] || []) {
@@ -36,7 +36,9 @@ function runBundle(payload, bytes) {
     let output = '';
     process.stdout.write = (text, encoding, done) => {
       output += text;
-      (typeof encoding === 'function' ? encoding : done)?.();
+      // A script keeps its claim on a lesson until the host has the text.
+      const told = typeof encoding === 'function' ? encoding : done;
+      if (told) written.push(told);
       return true;
     };
     // The scripts return; this is for one that still ends the process, or a library that does.
@@ -51,7 +53,7 @@ function runBundle(payload, bytes) {
       process.exit = exit;
     }
   }
-  return texts.filter(Boolean);
+  return { texts: texts.filter(Boolean), written };
 }
 
 module.exports = { BUNDLES };
@@ -61,12 +63,18 @@ if (require.main === module) {
   process.stdin.on('data', chunk => chunks.push(chunk));
   process.stdin.on('error', () => process.exit(0));
   process.stdin.on('end', () => {
-    const input = Buffer.concat(chunks);
-    let payload = null;
-    try { payload = JSON.parse(input.toString('utf8')); } catch { /* malformed payloads are silent */ }
-    const texts = runBundle(payload, input.length);
+    let payload = null, bytes = 0;
+    try {
+      const input = Buffer.concat(chunks);
+      bytes = input.length;
+      payload = JSON.parse(input.toString('utf8'));
+    } catch { /* malformed payloads are silent */ }
+    const { texts, written } = runBundle(payload, bytes);
     if (!texts.length) process.exit(0);
     process.stdout.on('error', () => process.exit(0));
-    process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: payload.hook_event_name, additionalContext: texts.join('\n\n') } })}\n`, () => process.exit(0));
+    process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: payload.hook_event_name, additionalContext: texts.join('\n\n') } })}\n`, error => {
+      for (const told of written) told(error);
+      process.exit(0);
+    });
   });
 }

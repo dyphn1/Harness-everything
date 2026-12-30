@@ -40,7 +40,7 @@ function world(t, name) {
   return { base, repo, run, text, matches, stored };
 }
 
-const isBundle = group => group.hooks[0].command.includes('/hooks-run.js"');
+const isBundle = group => group.hooks[0].command.includes('hooks-run.js');
 const EVENTS = [
   ['PreToolUse', { tool_name: 'Bash', tool_use_id: 't', tool_input: { command: 'codex exec "do it"' } }],
   ['PreToolUse', { tool_name: 'Edit', tool_use_id: 't', tool_input: { file_path: 'f0.js', old_string: '1', new_string: '2' } }],
@@ -66,11 +66,20 @@ for (const [event, input] of EVENTS) {
   });
 }
 
+test('input over the limit of a script stays silent, as it does alone', t => {
+  const one = world(t, 's'), all = world(t, 's');
+  const payload = { hook_event_name: 'PreToolUse', ...EVENTS[0][1] };
+  payload.tool_input = { ...payload.tool_input, description: 'x'.repeat(65536) };
+  const [group] = hooks.PreToolUse.filter(isBundle);
+  for (const { hooks: [{ command }] } of alone.PreToolUse.filter(({ id }) => /dispatch-remind|experience-deliver/.test(id))) assert.equal(one.run(command, payload).stdout, '');
+  assert.equal(all.run(group.hooks[0].command, payload).stdout, '');
+});
+
 test('the gate and the mask keep a process of their own', () => {
   const { BUNDLES } = require('../hooks/scripts/hooks-run');
   assert.ok(Object.values(BUNDLES).flat().every(({ script }) => !/gate|mask|change-size/.test(script)));
   for (const event of ['PreToolUse', 'PostToolUse', 'PostToolUseFailure']) {
-    for (const script of ['action-gate.js', 'secret-mask.js']) assert.equal(hooks[event].filter(group => group.hooks[0].command.includes(`/${script}"`)).length, 1, `${event} ${script}`);
+    for (const script of ['action-gate.js', 'secret-mask.js']) assert.equal(hooks[event].filter(group => group.hooks[0].command.includes(script)).length, 1, `${event} ${script}`);
   }
 });
 

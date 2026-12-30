@@ -164,7 +164,8 @@ function adviceFor(runner) {
   ].join('\n');
 }
 
-function handle(payload) {
+function handle(payload, bytes = 0) {
+  if (bytes > MAX_INPUT_BYTES) return;
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
   if (payload.hook_event_name !== 'PreToolUse' || payload.tool_name !== 'Bash') return;
   const command = payload.tool_input?.command;
@@ -176,7 +177,7 @@ function handle(payload) {
   })}\n`);
 }
 
-module.exports = { handle, MAX_INPUT_BYTES };
+module.exports = { handle };
 
 if (require.main === module) {
   let input = '';
