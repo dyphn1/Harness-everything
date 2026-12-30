@@ -54,3 +54,15 @@ test('board add says when accept is a sentence, and still writes the card', t =>
   assert.doesNotMatch(add('two', 'node --test').stderr, /no command/);
   for (const accept of ['CI=1 node x.js', 'cd a && npm test', './run.sh', '! grep x y', '(node a.js)', 'FOO="a b" node x.js', 'Test-Path foo', 'unset FOO && node x.js']) assert.equal(runnable(accept, dir), true, accept);
 });
+
+test('no printed hint takes harness for granted', () => {
+  // Help texts and "Usage:" lines show the form of a command; every other text goes through packageCommand.
+  const COMMAND = /['"`\s(]harness (?:install|uninstall|update|verify|verify-install|doctor|board|exp|sense|dispatch|plugin-sync|codex-hooks|next|worktree|push|pr-wait|report|add)\b/;
+  const files = spawnSync('git', ['ls-files', 'bin', 'scripts', 'v2/bin', 'v2/lib'], { cwd: root, encoding: 'utf8' }).stdout.split('\n')
+    .filter(file => file.endsWith('.js') && file !== 'scripts/lib/cli-help.js');
+  assert.ok(files.includes('scripts/harness-install.js'));
+  const found = files.flatMap(file => fs.readFileSync(path.join(root, file), 'utf8').split('\n')
+    .map((line, i) => ({ line, at: `${file}:${i + 1}: ${line.trim().slice(0, 120)}` }))
+    .filter(({ line }) => /console\.(?:log|error|warn)\(|std(?:out|err)\.write\(|new Error\(/.test(line) && COMMAND.test(line) && !/usage:/i.test(line)).map(({ at }) => at));
+  assert.deepEqual(found, []);
+});

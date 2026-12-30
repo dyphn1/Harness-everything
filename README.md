@@ -41,6 +41,7 @@ The design is **minimal rails, maximum freedom**: what must be done is explicit 
 | Codex, for all your projects | `npx harness-everything install --codex`, then open `/hooks` in Codex and trust one copy of the hooks, not both. After an update that changes the hooks, trust them again |
 | Antigravity | `npx harness-everything install --agy` |
 | OpenCode V2 | `npx harness-everything install --opencode` ([OpenCode](docs/hosts/opencode.md)) |
+| One skill only, for the hosts that this project already uses | `npx harness-everything add <skill>`; without a name it lists them |
 
 Use only one way for each host. With two, every hook runs twice. Run `harness update` and start a new session after updating. The path install → verify-install → uninstall is tested on Linux, Windows and macOS.
 
