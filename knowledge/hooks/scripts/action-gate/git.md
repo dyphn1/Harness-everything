@@ -1,5 +1,5 @@
 ---
-id: hooks/scripts/action-gate.js#git@L498
+id: hooks/scripts/action-gate.js#git@L489
 type: symbol
 name: git
 filePath: hooks/scripts/action-gate.js

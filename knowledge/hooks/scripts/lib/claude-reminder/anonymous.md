@@ -1,5 +1,5 @@
 ---
-id: hooks/scripts/lib/claude-reminder.js#anonymous
+id: hooks/scripts/lib/claude-reminder.js#anonymous@L34
 type: symbol
 name: anonymous
 filePath: hooks/scripts/lib/claude-reminder.js

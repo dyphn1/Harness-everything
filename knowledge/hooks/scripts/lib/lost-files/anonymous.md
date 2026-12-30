@@ -1,5 +1,5 @@
 ---
-id: hooks/scripts/lib/lost-files.js#anonymous@L72
+id: hooks/scripts/lib/lost-files.js#anonymous@L5
 type: symbol
 name: anonymous
 filePath: hooks/scripts/lib/lost-files.js

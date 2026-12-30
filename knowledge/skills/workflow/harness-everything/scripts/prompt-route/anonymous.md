@@ -1,5 +1,5 @@
 ---
-id: skills/workflow/harness-everything/scripts/prompt-route.js#anonymous@L403
+id: skills/workflow/harness-everything/scripts/prompt-route.js#anonymous@L410
 type: symbol
 name: anonymous
 filePath: skills/workflow/harness-everything/scripts/prompt-route.js

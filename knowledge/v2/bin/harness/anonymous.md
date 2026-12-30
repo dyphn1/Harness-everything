@@ -1,5 +1,5 @@
 ---
-id: v2/bin/harness.js#anonymous@L76
+id: v2/bin/harness.js#anonymous@L87
 type: symbol
 name: anonymous
 filePath: v2/bin/harness.js

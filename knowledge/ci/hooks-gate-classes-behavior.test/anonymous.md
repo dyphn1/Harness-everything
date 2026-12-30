@@ -1,5 +1,5 @@
 ---
-id: ci/hooks-gate-classes-behavior.test.js#anonymous@L95
+id: ci/hooks-gate-classes-behavior.test.js#anonymous@L62
 type: symbol
 name: anonymous
 filePath: ci/hooks-gate-classes-behavior.test.js

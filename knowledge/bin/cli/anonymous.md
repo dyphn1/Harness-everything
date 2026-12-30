@@ -1,5 +1,5 @@
 ---
-id: bin/cli.js#anonymous@L85
+id: bin/cli.js#anonymous@L86
 type: symbol
 name: anonymous
 filePath: bin/cli.js

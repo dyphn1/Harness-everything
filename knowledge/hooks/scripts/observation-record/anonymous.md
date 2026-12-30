@@ -1,5 +1,5 @@
 ---
-id: hooks/scripts/observation-record.js#anonymous@L24
+id: hooks/scripts/observation-record.js#anonymous@L28
 type: symbol
 name: anonymous
 filePath: hooks/scripts/observation-record.js

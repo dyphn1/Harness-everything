@@ -1,5 +1,5 @@
 ---
-id: hooks/scripts/action-gate.js#has@L493
+id: hooks/scripts/action-gate.js#has@L484
 type: symbol
 name: has
 filePath: hooks/scripts/action-gate.js

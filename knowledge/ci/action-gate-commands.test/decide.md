@@ -1,5 +1,5 @@
 ---
-id: ci/action-gate-commands.test.js#decide@L383
+id: ci/action-gate-commands.test.js#decide@L338
 type: symbol
 name: decide
 filePath: ci/action-gate-commands.test.js

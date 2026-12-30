@@ -1,5 +1,5 @@
 ---
-id: v2/lib/paths.js#anonymous@L58
+id: v2/lib/paths.js#anonymous@L67
 type: symbol
 name: anonymous
 filePath: v2/lib/paths.js

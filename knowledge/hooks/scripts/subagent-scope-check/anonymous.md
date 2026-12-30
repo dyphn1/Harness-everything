@@ -1,5 +1,5 @@
 ---
-id: hooks/scripts/subagent-scope-check.js#anonymous@L81
+id: hooks/scripts/subagent-scope-check.js#anonymous@L83
 type: symbol
 name: anonymous
 filePath: hooks/scripts/subagent-scope-check.js

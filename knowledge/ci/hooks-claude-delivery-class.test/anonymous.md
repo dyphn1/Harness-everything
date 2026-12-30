@@ -1,5 +1,5 @@
 ---
-id: ci/hooks-claude-delivery-class.test.js#anonymous@L96
+id: ci/hooks-claude-delivery-class.test.js#anonymous@L97
 type: symbol
 name: anonymous
 filePath: ci/hooks-claude-delivery-class.test.js
