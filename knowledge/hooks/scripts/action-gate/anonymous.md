@@ -1,5 +1,5 @@
 ---
-id: hooks/scripts/action-gate.js#anonymous@L861
+id: hooks/scripts/action-gate.js#anonymous@L892
 type: symbol
 name: anonymous
 filePath: hooks/scripts/action-gate.js

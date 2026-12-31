@@ -1,5 +1,5 @@
 ---
-id: ci/hosts-installer-ignore-patterns-behavior.test.js#anonymous@L11
+id: ci/hosts-installer-ignore-patterns-behavior.test.js#anonymous@L14
 type: symbol
 name: anonymous
 filePath: ci/hosts-installer-ignore-patterns-behavior.test.js

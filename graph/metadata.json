@@ -300,7 +300,7 @@
     },
     {
       "filePath": "ci/action-gate-commands.test.js",
-      "contentHash": "69bc74f9d3f845c68956d08f15974f86acd85d95",
+      "contentHash": "85d81b40d549db03b7f22c8beeaff925ba9b10a7",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -1434,7 +1434,7 @@
     },
     {
       "filePath": "ci/hooks-change-size-remind-behavior.test.js",
-      "contentHash": "62d5d0f2758322aed423b9530e589712ee1fd43e",
+      "contentHash": "ee79d0b6042fb5dd7e82f5abaf0566e3fd2b44df",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -1542,7 +1542,7 @@
     },
     {
       "filePath": "ci/hooks-subagent-scope-check-behavior.test.js",
-      "contentHash": "d585abe8505bfcaa33bf91e4f3b4be9e232ce4c6",
+      "contentHash": "f723bc4dab54f2e7fe7357609f70ac9fc7fb7707",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -1650,7 +1650,7 @@
     },
     {
       "filePath": "ci/hosts-codex-compact-prompt-behavior.test.js",
-      "contentHash": "5c157f1a8e4a0324ed777fa21d2c1f90944e30fc",
+      "contentHash": "ab8ae145522a8aead7259110675f617c8dcfcfeb",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -1692,7 +1692,7 @@
     },
     {
       "filePath": "ci/hosts-installer-ignore-patterns-behavior.test.js",
-      "contentHash": "7a866f8800cf2f5489729f2717a464d2e8a993b0",
+      "contentHash": "0b934c5f44478def8ae75cf9d5c040f3c6515cb1",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -1716,7 +1716,7 @@
     },
     {
       "filePath": "ci/hosts-installer-own-content-security.test.js",
-      "contentHash": "85564a2c1684a752b4dfea701b224bdec213b91c",
+      "contentHash": "c6cd7d9ae3304c414c51b32c2eb325c23df09d7c",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -1884,7 +1884,7 @@
     },
     {
       "filePath": "ci/hosts-update-rules-behavior.test.js",
-      "contentHash": "b23f1fcac1afd7d57464cb24d8b5124d5073ca45",
+      "contentHash": "262d209938e296b9f52221418d6a96e67840b47e",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -2340,7 +2340,7 @@
     },
     {
       "filePath": "ci/repo-public-commands-behavior.test.js",
-      "contentHash": "85209f93e709d5a3aed188b039b8764ca3fe3fd4",
+      "contentHash": "ece6c71fcc28459c56d6808bab00f2cde4580f94",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -2549,6 +2549,12 @@
       "lastTierBCommitSha": null
     },
     {
+      "filePath": "ci/security-review-audit-secrets.test.js",
+      "contentHash": "293acd1de6e3f4396d5309e7d26e457a5ab95edf",
+      "lastTierBProcessedAt": null,
+      "lastTierBCommitSha": null
+    },
+    {
       "filePath": "ci/semantic-release-analyzer.test.mjs",
       "contentHash": "e4cee7368a3047d183b741e27b85f3343f782116",
       "lastTierBProcessedAt": null,
@@ -2574,7 +2580,7 @@
     },
     {
       "filePath": "ci/skills-branch-finish-behavior.test.js",
-      "contentHash": "9cb345af1cf618d4322066628c10198b282270e5",
+      "contentHash": "323be23b367181a56d7ab49686597639f2dec53e",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -2586,7 +2592,7 @@
     },
     {
       "filePath": "ci/skills-core-standalone-packaging.test.js",
-      "contentHash": "cdb70e846f661d48d2f7bc8a10083231cddae001",
+      "contentHash": "021a563e3bb7f7ca480a65979eba1ac1cfd2205c",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -2868,7 +2874,7 @@
     },
     {
       "filePath": "ci/telemetry.test.js",
-      "contentHash": "f5df02a69df587180ba0706082d5197f8a674fc2",
+      "contentHash": "4e6fe765f777d1786b1d4026576612dca6965de2",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -2928,7 +2934,7 @@
     },
     {
       "filePath": "ci/verify-project-verify-behavior.test.js",
-      "contentHash": "57b630a07573a070cd12f0f240b7a14ce7dfae23",
+      "contentHash": "80b8a9703f9cddf36f3a5e554d8c1c4d9b57d1b1",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -2994,7 +3000,7 @@
     },
     {
       "filePath": "hooks/scripts/action-gate.js",
-      "contentHash": "5cafe9583433f925856ac0e05042e6a0d739a2db",
+      "contentHash": "25cc56ad2553d403526b69ced5821734f662cdfa",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3030,7 +3036,7 @@
     },
     {
       "filePath": "hooks/scripts/change-size-remind.js",
-      "contentHash": "a03d57c0b9b93767e5f04c94134a95c0ce7b5fb8",
+      "contentHash": "5162d52ae746b8dd6f65427f26dd0eb0a28113bc",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3084,7 +3090,7 @@
     },
     {
       "filePath": "hooks/scripts/commit-atomic-remind.js",
-      "contentHash": "9e86f1e8d2ef962c976e5ecf86a191b8baf120d8",
+      "contentHash": "470c4a5d9b7bc0a6de3df190212f590ece1e52a1",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3144,7 +3150,7 @@
     },
     {
       "filePath": "hooks/scripts/lib/codex-compact.js",
-      "contentHash": "25b9c0b9600def65440438594c72a6f0ceb3a1f6",
+      "contentHash": "38bedee16bc26fdc764e0c804ad1dc6377dcd894",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3288,7 +3294,7 @@
     },
     {
       "filePath": "hooks/scripts/lib/telemetry.js",
-      "contentHash": "42170c60f935428e1b2c1b8bf13ea8b0f048ef11",
+      "contentHash": "ad6d541f05b87d262558f25a6a9e33eb283a07e0",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3354,7 +3360,7 @@
     },
     {
       "filePath": "hooks/scripts/subagent-scope-check.js",
-      "contentHash": "9c7a7c884d364e0f364ca31433310bd95cd47dff",
+      "contentHash": "eef6f134ef8fc2133ea7ec6073b248a13856df30",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3522,7 +3528,7 @@
     },
     {
       "filePath": "scripts/harness-install.js",
-      "contentHash": "52288974aed2b4b29c0bbdc719dd5ded8df34893",
+      "contentHash": "c6304f31bfeda77b4ead1211313d4360c914f5e6",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3552,13 +3558,13 @@
     },
     {
       "filePath": "scripts/install-verify.js",
-      "contentHash": "5d10a7d05d575f1d61c9b0f92f57ad309a49b55b",
+      "contentHash": "0217752272084d848f8ac8e8a144f992498d96ab",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
     {
       "filePath": "scripts/lib/advisory-text.js",
-      "contentHash": "54e24aae3b0f7a01717e98772b738b08a8ca45c3",
+      "contentHash": "4d9c7ceb5d2e155c22ccd1fc1198c2fcb90ac369",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3594,7 +3600,7 @@
     },
     {
       "filePath": "scripts/lib/gitignore.js",
-      "contentHash": "94a8236bad5c3185e9ff170ec406576f45de2523",
+      "contentHash": "3fd02c429bacb046e5f43d16a68a5b9818c0d77b",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3606,7 +3612,7 @@
     },
     {
       "filePath": "scripts/lib/manifest.js",
-      "contentHash": "9f22051b9728a9aeec4448c4c2a50b706f537746",
+      "contentHash": "50552c62d39cc719d30ca0bedae42f5531d9d169",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3648,7 +3654,7 @@
     },
     {
       "filePath": "scripts/lib/shipped.js",
-      "contentHash": "a18667bbcb2d552a40b481c304afc6fa5e9eb696",
+      "contentHash": "4a6109fb55e85e814ff1ceed4f514aefaad06be3",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3660,7 +3666,7 @@
     },
     {
       "filePath": "scripts/lib/skills.js",
-      "contentHash": "53d46cbc10d3bc47073bfbd2c4e66701b52434e2",
+      "contentHash": "3a18c13275787012a52e22ed9b7ac80de6b220b0",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3672,13 +3678,13 @@
     },
     {
       "filePath": "scripts/lib/update-rules.js",
-      "contentHash": "e25fa5d0bc57c359ec1a719fec0b22e392ae5028",
+      "contentHash": "81deae8349a5972b6a4f96c6c2e7c6bdbd624680",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
     {
       "filePath": "scripts/lib/verification-contract.js",
-      "contentHash": "206aa064dc3e345fde8dad560a1151eba3707de6",
+      "contentHash": "2d1cf5d8074879b757679c64d8b1654a7c225e28",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -3948,7 +3954,7 @@
     },
     {
       "filePath": "scripts/update.js",
-      "contentHash": "5a3952ce903bcc909278881e794ebd1ab6930cff",
+      "contentHash": "ea5c5d4921b5ec17592748a2e03752a1155cf011",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -4152,7 +4158,7 @@
     },
     {
       "filePath": "skills/verification/security-review/scripts/audit-secrets.js",
-      "contentHash": "f5cefb3bef3562e1e894bfd499b41a78fc82194f",
+      "contentHash": "a64bb446e104df924dec652d44356f9bafaa75c8",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -4272,7 +4278,7 @@
     },
     {
       "filePath": "skills/workflow/harness-everything/scripts/lib/verification-contract.js",
-      "contentHash": "206aa064dc3e345fde8dad560a1151eba3707de6",
+      "contentHash": "2d1cf5d8074879b757679c64d8b1654a7c225e28",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -4560,13 +4566,13 @@
     },
     {
       "filePath": "v2/lib/board.js",
-      "contentHash": "b2b32b3b879d7575fe010e8f9256f9e20105c828",
+      "contentHash": "2eed3054644c0af282b8c87dd892108177a7b386",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
     {
       "filePath": "v2/lib/core.js",
-      "contentHash": "29aaecab5bee26b0fe90091299ce65be1aff9be1",
+      "contentHash": "2d17ce53a1ab6878cfa2bce703921583c7924628",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -4608,13 +4614,13 @@
     },
     {
       "filePath": "v2/test/board-hook.test.js",
-      "contentHash": "f3b3375dd73a16d9d55647ae55396d1b98664819",
+      "contentHash": "a035a4897759441dfbde2ea037bb442061f1923e",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
     {
       "filePath": "v2/test/board.test.js",
-      "contentHash": "e319fe14868c308ada9bd3cda39777db9c4559da",
+      "contentHash": "ac1e0f8b9c74f52c5c4063d94c577fa154320ac3",
       "lastTierBProcessedAt": null,
       "lastTierBCommitSha": null
     },
@@ -4691,11 +4697,11 @@
       "lastTierBCommitSha": null
     }
   ],
-  "lastIngestedSourceSha": "3ea944ee64f0f575d112f5abe97f693b7e9fe984",
+  "lastIngestedSourceSha": "8bbb12359071419516a162f5297638ce680ede60",
   "snapshotVersion": 1,
   "counts": {
-    "nodes": 17926,
-    "edges": 28926
+    "nodes": 17974,
+    "edges": 29017
   },
   "capabilities": {
     "dynamicDependencyEvidence": {

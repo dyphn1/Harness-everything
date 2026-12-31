@@ -1,5 +1,5 @@
 ---
-id: scripts/lib/skills.js#anonymous@L716
+id: scripts/lib/skills.js#anonymous@L723
 type: symbol
 name: anonymous
 filePath: scripts/lib/skills.js

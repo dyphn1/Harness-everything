@@ -1,5 +1,5 @@
 ---
-id: scripts/lib/gitignore.js#anonymous@L139
+id: scripts/lib/gitignore.js#anonymous@L77
 type: symbol
 name: anonymous
 filePath: scripts/lib/gitignore.js
