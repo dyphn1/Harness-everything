@@ -45,8 +45,8 @@ function fixture(t) {
 
 test('discover existing rules and preserve the chosen skill subset on repeat', t => {
   const { home, cwd, ok, update } = fixture(t);
-  for (const host of ['cursor', 'copilot', 'continue', 'hermes']) {
-    for (const scope of ['--local', '--global']) {
+  for (const host of ['codex', 'cursor', 'copilot', 'continue', 'hermes']) {
+    for (const scope of host === 'codex' ? ['--local'] : ['--local', '--global']) {
       ok('install', '--' + host, '--copy', '--skill', 'tdd', '-y', ...(scope === '--global' ? [scope] : []));
       const result = update('--' + host, scope);
       assert.equal(result.status, 'current');
@@ -54,7 +54,7 @@ test('discover existing rules and preserve the chosen skill subset on repeat', t
     }
   }
   const detected = update('--dry-run');
-  assert.deepEqual(detected.installs.map(item => item.host), ['cursor', 'copilot', 'continue', 'hermes']);
+  assert.deepEqual(detected.installs.map(item => item.host), ['codex', 'cursor', 'copilot', 'continue', 'hermes']);
   assert.deepEqual(update().changes, []);
   const file = path.join(home, '.agents/harness-everything/manifest.json');
   const time = fs.statSync(file).mtimeMs;
@@ -71,6 +71,45 @@ test('discover existing rules and preserve the chosen skill subset on repeat', t
   const updated = fs.statSync(local).mtimeMs;
   assert.deepEqual(update('--cursor').changes, []);
   assert.equal(fs.statSync(local).mtimeMs, updated);
+});
+
+test('Codex project guidance updates only a shipped block and reports a changed block', t => {
+  const { cwd, ok, run, update } = fixture(t);
+  ok('install', '--codex', '--local', '--no-skills', '-y');
+  const file = path.join(cwd, 'AGENTS.md');
+  const current = fs.readFileSync(file, 'utf8');
+  const guidance = require('../scripts/lib/advisory-text').advisoryInstructions.trim();
+  const previous = guidance.replace(/^1\. MUST route .*$/m,
+    '1. MUST route before broad mutation; run `npx harness-everything next "<Brief summary of user\'s prompt>"` when terminal execution is available and no equivalent routing state was injected.');
+  const before = '# Team rules\r\nKeep this line.\r\n';
+  const after = '\r\nKeep this too.\r\n';
+  fs.writeFileSync(file, before + previous.replace(/\n/g, '\r\n') + after);
+  const stale = run('verify-install', '--root', cwd);
+  assert.notEqual(stale.status, 0);
+  assert.match(stale.stdout + stale.stderr, /STALE guidance: AGENTS\.md/);
+  const preview = update('--codex', '--local', '--dry-run');
+  assert.equal(preview.status, 'preview');
+  assert.deepEqual(preview.changes, [file]);
+  ok('update', '--codex', '--local', '--yes');
+  const updated = fs.readFileSync(file, 'utf8');
+  assert.equal(updated.slice(0, before.length), before);
+  assert.equal(updated.slice(-after.length), after);
+  assert.ok(updated.includes(guidance.replace(/\n/g, '\r\n')));
+
+  fs.writeFileSync(file, before + previous.replace(/\n/g, '\r\n') + after);
+  ok('install', '--codex', '--local', '--no-skills', '-y');
+  const reinstalled = fs.readFileSync(file, 'utf8');
+  assert.equal(reinstalled.slice(0, before.length), before);
+  assert.equal(reinstalled.slice(-after.length), after);
+  assert.ok(reinstalled.includes(guidance.replace(/\n/g, '\r\n')));
+
+  fs.writeFileSync(file, reinstalled.replace('MUST route before broad mutation', 'my changed rule'));
+  const changed = run('update', '--codex', '--local', '--yes');
+  assert.notEqual(changed.status, 0);
+  assert.match(changed.stdout + changed.stderr, /Review modified guidance/);
+  assert.match(fs.readFileSync(file, 'utf8'), /my changed rule/);
+  assert.match(run('verify-install', '--root', cwd).stderr, /NOTE AGENTS\.md/);
+  ok('verify-install', '--root', cwd);
 });
 
 test('shared skills and unrelated user rules do not identify a host', t => {

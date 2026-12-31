@@ -351,12 +351,38 @@ function warningOutput(message) {
 const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
 const REDIRECT = /(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g;
+const FOLDER_CHANGE = /(?:^|[\s;&|({])(?:cd|pushd|popd|Set-Location)(?![\w.-])/i;
+const FUNCTION = /(?:^|[\s;&|({])(?:function\s+[\w-]+(?:\s*\(\s*\))?|[\w-]+\s*\(\s*\))\s*[({]/g;
+// Where the first function starts whose body changes the folder, or Infinity.
+function functionWithFolderChange(text) {
+  for (const { index, 0: head } of text.matchAll(FUNCTION)) {
+    let end = index + head.length;
+    for (let depth = 1; depth && end < text.length; end++) depth += /[({]/.test(text[end]) ? 1 : /[)}]/.test(text[end]) ? -1 : 0;
+    if (FOLDER_CHANGE.test(text.slice(index + head.length - 1, end))) return index;
+  }
+  return Infinity;
+}
+// Whether `eval` or `source` can leave the shell in another folder. Text that cannot be read can.
+function hidesFolderChange(verb, rest, folders, homeDir) {
+  if (verb === 'eval') return /[$`]/.test(rest.join(' ')) || FOLDER_CHANGE.test(rest.join(' '));
+  if (verb !== '.' && verb !== 'source') return false;
+  return folders.some(folder => {
+    try {
+      const file = path.resolve(folder, homePath(rest[0], { homeDir }));
+      const stat = fs.statSync(file); // a pipe would block, and a device has no end
+      return !stat.isFile() || stat.size > 1024 * 1024 || FOLDER_CHANGE.test(fs.readFileSync(file, 'utf8'));
+    } catch (_) { return true; }
+  });
+}
 // Calls visit(verb, words, folders, raw) for every command in the prepared text. `placeMode` is the context of the place rules.
 function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(), platform = process.platform) {
   let seen = [cwd];
   let folders = [cwd];
   const commands = (placeMode ? text : text.replace(REDIRECT, ' ')).split(/(&&|[;&|()\n])/);
-  for (let i = 0; i < commands.length; i++) {
+  // The shell is not simulated (#859): a function that changes the folder can run anywhere after this place.
+  const unknownFrom = placeMode ? functionWithFolderChange(text) : Infinity;
+  for (let i = 0, at = 0; i < commands.length; at += commands[i++].length) {
+    if (at <= unknownFrom && unknownFrom < at + commands[i].length) seen = folders = [...folders, null];
     if (i % 2) {
       if (commands[i] !== '&&') folders = seen;
       continue;
@@ -375,6 +401,7 @@ function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(
       seen = [...new Set([...seen, ...folders])];
       if (seen.length > 20) seen = folders = [null]; // too many to follow
     } else if (verb || (placeMode && commands[i].includes('>'))) visit(verb, rest, folders, commands[i]);
+    if (placeMode && hidesFolderChange(verb, rest, folders, homeDir)) seen = folders = [...folders, null]; // a write to a protected file still asks
   }
 }
 
@@ -611,13 +638,15 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
   if (resolved.skip) return null;
   if (resolved.unclear) return { class: 'unclear', target: resolved.unclear };
   const expanded = homePath(resolved.location, context), bases = isAbsTarget(expanded, context.platform) ? [context.cwd] : folders;
+  const possible = bases.filter(Boolean).map(folder => absoluteTarget(expanded, folder, context.platform));
+  const shown = possible.length > 1 ? possible.map(safeShown).join(' or ') : null;
   let worst = null;
   for (const folder of bases) {
     if (!folder) return { class: 'unclear', target };
     const abs = absoluteTarget(expanded, folder, context.platform);
     let place = placeOf(abs, context), directory = false;
     if (filteredFind && rootsFor(context).roots.some(root => isWithin(abs, root, context.platform) && isWithin(root, abs, context.platform))) place = 'safe';
-    if (place !== 'safe') { worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which is ${place === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
+    if (place !== 'safe') { worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${shown || safeShown(abs)}, which is ${place === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
     if (resolved.wildcard) {
       const api = apiFor(abs, context.platform), dir = resolved.dir ? abs : api.dirname(abs), re = new RegExp(`^${globBody(resolved.wildcard)}$`, context.platform === 'win32' ? 'i' : '');
       let entries = []; try { entries = fs.readdirSync(dir); } catch (_) { /* missing */ }
@@ -674,10 +703,12 @@ function moveWriteTarget(rule, target, folders, context, writeOnly = false) {
   if (writeOnly) {
     if (/[$%`*?{}]/.test(target)) return null;
     const expanded = homePath(target, context);
-    for (const folder of isAbsTarget(expanded, context.platform) ? [context.cwd] : folders.filter(Boolean)) {
-      const abs = absoluteTarget(expanded, folder, context.platform);
+    const bases = isAbsTarget(expanded, context.platform) ? [context.cwd] : folders.filter(Boolean);
+    const paths = bases.map(folder => absoluteTarget(expanded, folder, context.platform));
+    for (let i = 0; i < bases.length; i++) {
+      const abs = paths[i];
       const writable = abs.replace(/[\\/]\.git[\\/]info[\\/]exclude$/i, ''); // the local ignore list runs nothing and is easy to undo
-      if (isSecret(abs) || writable.split(/[\\/]/).some(part => part.toLowerCase() === '.git')) return { id: rule, class: 'irreversible', reason: 'A write would change a protected place.', askReason: `This writes to ${safeShown(abs)}, which is a protected place.`, scope: 'always' };
+      if (isSecret(abs) || writable.split(/[\\/]/).some(part => part.toLowerCase() === '.git')) return { id: rule, class: 'irreversible', reason: 'A write would change a protected place.', askReason: `This writes to ${paths.length > 1 ? paths.map(safeShown).join(' or ') : safeShown(abs)}, which is a protected place.`, scope: 'always' };
     }
     return null;
   }

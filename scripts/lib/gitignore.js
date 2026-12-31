@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 /**
  * Checks if a target pattern is already covered by a line in an ignore file.
@@ -30,55 +31,53 @@ function isPatternCoveredByLine(pattern, gitignoreLine) {
   return false;
 }
 
-/**
- * Resolves the real git directory for a workspace. `.git` is usually a
- * directory, but in submodules and worktrees it is a FILE containing
- * `gitdir: <path>` - resolve that pointer so info/exclude lands in the right
- * place. Returns null when the workspace has no git repository.
- */
-function resolveGitDir(wsRoot) {
-  const dotGit = path.join(wsRoot, '.git');
-  if (!fs.existsSync(dotGit)) return null;
-  try {
-    if (fs.statSync(dotGit).isDirectory()) return dotGit;
-    const content = fs.readFileSync(dotGit, 'utf8');
-    const m = content.match(/gitdir:\s*(.+)/);
-    if (!m) return null;
-    let gitdir = m[1].trim();
-    if (!path.isAbsolute(gitdir)) gitdir = path.resolve(wsRoot, gitdir);
-    return fs.existsSync(gitdir) ? gitdir : null;
-  } catch (e) {
-    return null;
-  }
-}
-
 const EXCLUDE_BANNER_BEGIN = '# --- Harness OS state (auto-managed; local only) ---';
 const EXCLUDE_BANNER_END = '# --- end Harness OS state ---';
 // Legacy marker written by older installers straight into .gitignore.
 const LEGACY_GITIGNORE_BANNER = '# Harness OS Auto-generated Ignore Rules';
 
-function readExcludeLines(gitDir) {
+function resolveExcludePath(wsRoot) {
   try {
-    return fs.readFileSync(path.join(gitDir, 'info', 'exclude'), 'utf8').split(/\r?\n/);
+    const result = execFileSync('git', ['rev-parse', '--git-path', 'info/exclude'], { cwd: wsRoot, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return path.isAbsolute(result) ? result : path.resolve(wsRoot, result);
   } catch (e) {
-    return null; // no exclude file yet - treat as empty but writable
+    return null;
   }
 }
 
-function writeExcludeSection(gitDir, patterns) {
-  const infoDir = path.join(gitDir, 'info');
+function listWorktreeRoots(wsRoot) {
+  try {
+    return execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: wsRoot, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+      .split(/\r?\n/).filter(line => line.startsWith('worktree ')).map(line => line.slice(9));
+  } catch (e) {
+    return [wsRoot];
+  }
+}
+
+function readExcludeLines(excludePath) {
+  try {
+    return fs.readFileSync(excludePath, 'utf8').split(/\r?\n/);
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeExcludeSection(excludePath, patterns, merge = true) {
+  const infoDir = path.dirname(excludePath);
   fs.mkdirSync(infoDir, { recursive: true });
-  const excludePath = path.join(infoDir, 'exclude');
   let lines = [];
   try {
     lines = fs.readFileSync(excludePath, 'utf8').split(/\r?\n/);
   } catch (e) {}
 
-  // Drop our previous section (if any), then rebuild it from the requested
-  // patterns - so removals from getIgnorePatterns() propagate on reinstall.
+  // Keep entries from other installed hosts and linked worktrees.
   const beginIdx = lines.indexOf(EXCLUDE_BANNER_BEGIN);
   const endIdx = lines.indexOf(EXCLUDE_BANNER_END);
   if (beginIdx !== -1 && endIdx !== -1) {
+    if (merge) {
+      const previous = lines.slice(beginIdx + 1, endIdx).filter(line => line.trim() && !line.trim().startsWith('#'));
+      patterns = [...new Set([...previous, ...patterns])];
+    }
     lines.splice(beginIdx, endIdx - beginIdx + 1);
   }
   while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
@@ -117,15 +116,15 @@ function ensureWorkspaceGitignorePatterns(wsRoot, patterns) {
     console.warn(`  ⚠️ Failed to migrate legacy .gitignore entries: ${err.message}`);
   }
 
-  const gitDir = resolveGitDir(wsRoot);
-  if (!gitDir) {
+  const excludePath = resolveExcludePath(wsRoot);
+  if (!excludePath) {
     // No git repo -> nothing local-only to write into. State dirs are gated
     // elsewhere (bootstrap refuses unmanaged workspaces), so this is fine.
     return;
   }
 
   try {
-    const existing = readExcludeLines(gitDir) || [];
+    const existing = readExcludeLines(excludePath) || [];
     // Skip the write entirely when every wanted pattern is already inside our
     // managed section OR covered by any ignore line (user's own broader rule).
     const outside = existing.filter(
@@ -141,7 +140,7 @@ function ensureWorkspaceGitignorePatterns(wsRoot, patterns) {
       wanted.join('\n');
     if (missing.length === 0 && sameSet) return;
 
-    writeExcludeSection(gitDir, wanted);
+    writeExcludeSection(excludePath, wanted);
     console.log(`  ✅ Kept out of git on this machine: ${wanted.length} entries in .git/info/exclude`);
   } catch (err) {
     console.warn(`  ⚠️ Failed to update .git/info/exclude: ${err.message}`);
@@ -156,14 +155,18 @@ function beginEnd(lines) {
  * Removes Harness's section from .git/info/exclude (uninstall cleanup).
  * Never touches user-authored exclude rules.
  */
-function removeWorkspaceExcludePatterns(wsRoot) {
-  const gitDir = resolveGitDir(wsRoot);
-  if (!gitDir) return;
+function removeWorkspaceExcludePatterns(wsRoot, patternsToKeep = []) {
+  const excludePath = resolveExcludePath(wsRoot);
+  if (!excludePath) return;
   try {
-    const excludePath = path.join(gitDir, 'info', 'exclude');
-    const lines = fs.readFileSync(excludePath, 'utf8').split(/\r?\n/);
+    const lines = readExcludeLines(excludePath);
+    if (!lines) return;
     const { start, end } = beginEnd(lines);
     if (start === -1 || end === -1) return;
+    if (patternsToKeep.length) {
+      writeExcludeSection(excludePath, patternsToKeep, false);
+      return;
+    }
     lines.splice(start, end - start + 1);
     while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
     fs.writeFileSync(excludePath, lines.join('\n') + '\n', 'utf8');
@@ -190,4 +193,4 @@ function cleanEmptyDirs(dir, stopDirs) {
   }
 }
 
-module.exports = { ensureWorkspaceGitignorePatterns, removeWorkspaceExcludePatterns, resolveGitDir, cleanEmptyDirs };
+module.exports = { ensureWorkspaceGitignorePatterns, removeWorkspaceExcludePatterns, listWorktreeRoots, cleanEmptyDirs };

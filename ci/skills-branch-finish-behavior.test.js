@@ -84,5 +84,9 @@ assert.equal(publicationCalls, 1, 'publication is called only after host authori
 assert.doesNotMatch(skill, /force[- ]push/i, 'skill text does not direct force-pushing');
 assert.doesNotMatch(skill, /merge\s+(?:into|to)\s+(?:the\s+)?(?:target|main|master)\b/i,
   'skill text does not direct a target-branch merge');
+assert.doesNotMatch(skill, /npm run (?:verify:all|plugin:sync)|origin\/main/,
+  'skill does not prescribe Harness-repository commands or a fixed base branch');
+assert.match(skill, /project(?:'s| repository).*?(?:checks|generators)|repository(?:'s| rules)/i,
+  'skill points to project-owned checks or generators');
 
 console.log('PASS: branch-finish gate and publication evidence controls');

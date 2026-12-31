@@ -17,6 +17,7 @@ const root = path.resolve(__dirname, '../..');
 const userHome = fs.realpathSync(os.homedir());
 const workspaceRoot = getWorkspaceRoot();
 const rulePaths = {
+  codex: 'AGENTS.md',
   cursor: '.cursorrules',
   copilot: '.github/copilot-instructions.md',
   continue: '.continue/rules/harness.md',
@@ -82,7 +83,7 @@ function plan(host, isGlobal, sources, shared) {
   const guidance = rule(host, isGlobal);
   const raw = read(target.manifestPath);
   // The shared store alone cannot distinguish Cursor, Copilot and Codex.
-  if (!guidance && (!raw || (isGlobal && ['cursor', 'copilot'].includes(host)))) return null;
+  if (!guidance && (!raw || (isGlobal && ['codex', 'cursor', 'copilot'].includes(host)))) return null;
   const record = raw && JSON.parse(raw);
   if (raw && !record) throw new Error('Check installation record ' + target.manifestPath);
   const changes = [];

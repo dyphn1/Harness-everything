@@ -13,7 +13,7 @@ fs.mkdirSync(repo);
 spawnSync('git', ['init', '-q', repo]);
 function hook(layout, script, payload, args = [], overrides = {}) {
   const result = spawnSync(process.execPath, [path.join(layout, 'hooks/scripts', script), ...args], {
-    cwd: repo, env: { ...env, ...overrides }, input: JSON.stringify({ cwd: repo, ...payload }), encoding: 'utf8',
+    cwd: repo, env: { ...env, HARNESS_ROLE: '', ...overrides }, input: JSON.stringify({ cwd: repo, ...payload }), encoding: 'utf8',
   });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout.trim() ? JSON.parse(result.stdout) : {};
@@ -60,6 +60,29 @@ function fixture(layout, session) {
   assert.deepEqual(hook(layout, 'workflow-stop-gate.js', traceStop, ['--codex']), {}, 'a later command does not undo a check that passed');
   fs.appendFileSync(transcript, event({ type: 'FileChange', status: 'completed' }));
   assert.equal(hook(layout, 'workflow-stop-gate.js', traceStop, ['--codex']).decision, 'block', 'a later edit invalidates transcript evidence');
+
+  const windowsTraceId = { ...id, session_id: session + '-powershell-transcript' };
+  hook(layout, 'codex-prompt-route.js', { ...user, ...windowsTraceId });
+  const windowsTranscript = path.join(temp, session + '-powershell-transcript.jsonl');
+  const windowsTraceStop = { ...stop, ...windowsTraceId, transcript_path: windowsTranscript };
+  fs.writeFileSync(path.join(repo, session + '-powershell-edit.js'), 'module.exports = 3;\n');
+  const windowsEvent = item => event(item, id.turn_id).replaceAll(traceId.session_id, windowsTraceId.session_id);
+  fs.writeFileSync(windowsTranscript, windowsEvent({ type: 'FileChange', status: 'completed' }) + windowsEvent({
+    ...verification,
+    command: ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-NoProfile', '-Command', 'git status'],
+  }));
+  assert.equal(hook(layout, 'workflow-stop-gate.js', windowsTraceStop, ['--codex']).decision, 'block', 'PowerShell command after edit preserves the unchecked state');
+  fs.appendFileSync(windowsTranscript, windowsEvent({
+    ...verification,
+    command: ['C:\\Program Files\\PowerShell\\7\\pwsh.exe', '-NoLogo', '-c', 'npm test'],
+  }));
+  const { compactTurn, transcriptVerified } = require('../hooks/scripts/lib/codex-compact');
+  const oldStateHome = process.env.HARNESS_STATE_HOME;
+  process.env.HARNESS_STATE_HOME = env.HARNESS_STATE_HOME;
+  const windowsContext = require('../hooks/scripts/lib/workflow-runtime').loadWorkflow(windowsTraceStop);
+  if (oldStateHome === undefined) delete process.env.HARNESS_STATE_HOME;
+  else process.env.HARNESS_STATE_HOME = oldStateHome;
+  assert.equal(transcriptVerified(windowsContext, { transcript_path: windowsTranscript }, compactTurn(windowsContext, windowsTraceStop)), true, 'successful PowerShell verification counts after an edit');
   const testOnly = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-test-only', prompt: 'Run the test suite and report failures.' }).hookSpecificOutput.additionalContext;
   assert.match(testOnly, /WORKFLOW SEMANTIC CONTRACT/);
   const full = hook(layout, 'codex-prompt-route.js', { ...user, session_id: session + '-full' }, [], { HARNESS_CODEX_PROFILE: '' }).hookSpecificOutput.additionalContext;

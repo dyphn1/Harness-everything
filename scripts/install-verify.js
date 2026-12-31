@@ -15,7 +15,7 @@ const { getWorkspaceRoot, getUserPromptsDir, displayPath } = require('./lib/work
 const manifest = require('./lib/manifest');
 const skillTools = require('./lib/skills');
 const advisory = require('./lib/advisory-text');
-const { isShippedCommand } = require('./lib/shipped');
+const { isShippedCommand, isShippedAgent, guidanceHash } = require('./lib/shipped');
 const { isPackagingNoise } = require('./lib/packaging-noise');
 const { packageCommand } = require('../v2/lib/paths');
 
@@ -79,7 +79,7 @@ function isHarnessSkill(dir) {
 
 // `linked`: folders that hold the one copy behind the links of another host.
 function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
-  const failures = [];
+  const failures = [], notes = [];
   if (!fs.existsSync(manifestPath)) {
     const known = availableSkills();
     const legacy = expectedSkillRoot && fs.existsSync(expectedSkillRoot)
@@ -87,20 +87,20 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
         .filter(entry => (entry.isDirectory() || entry.isSymbolicLink()) && known.has(entry.name) && !linked.has(path.join(expectedSkillRoot, entry.name)) && isHarnessSkill(path.join(expectedSkillRoot, entry.name)))
         .map(entry => entry.name)
       : [];
-    if (!legacy.length) return { checked: false, failures };
+    if (!legacy.length) return { checked: false, failures, notes };
     failures.push(`STALE untracked installation: ${legacy.length} Harness skill copy/copies have no manifest`);
     for (const id of legacy) {
       if (fileTreeHash(sourceSkillDirs.get(id)) !== fileTreeHash(path.join(expectedSkillRoot, id))) {
         failures.push(`STALE tree: ${id} differs from source`);
       }
     }
-    return { checked: true, failures };
+    return { checked: true, failures, notes };
   }
   let raw = null;
   try { raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { /* reported below */ }
   if (!Array.isArray(raw?.skills)) {
     failures.push('the record of the installation cannot be read. Write it again: ' + packageCommand('install'));
-    return { checked: true, failures };
+    return { checked: true, failures, notes };
   }
   const data = manifest.readManifest(manifestPath);
   if (data.package !== manifest.PACKAGE_NAME) failures.push(`manifest package is ${data.package || '(missing)'}`);
@@ -122,6 +122,18 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
     const installedHash = fileTreeHash(dir);
     if (sourceHash !== installedHash) failures.push(`STALE tree: ${entry.id} differs from source`);
   }
+  const agentSourceRoot = path.join(sourceRoot, 'skills/workflow/team-run/agents');
+  for (const entry of data.agents || []) {
+    const source = path.join(agentSourceRoot, path.basename(entry.filePath || ''));
+    if (!entry.filePath || !fs.existsSync(source)) continue;
+    const name = path.basename(entry.filePath);
+    const text = fs.existsSync(entry.filePath) ? fs.readFileSync(entry.filePath, 'utf8') : null;
+    // A file that the user changed or removed is their choice, not a broken installation.
+    if (text === null) notes.push(`agent ${name} was removed`);
+    else if (guidanceHash(text) === guidanceHash(fs.readFileSync(source, 'utf8'))) continue;
+    else if (isShippedAgent(text) || entry.sha256 === guidanceHash(text)) failures.push(`STALE agent: ${name} is from an older version. Run the install again`);
+    else notes.push(`agent ${name} was changed by hand and is kept; it may be from an older version`);
+  }
   if (expectedSkillRoot && fs.existsSync(expectedSkillRoot)) {
     for (const entry of fs.readdirSync(expectedSkillRoot, { withFileTypes: true })) {
       const dir = path.join(expectedSkillRoot, entry.name);
@@ -131,14 +143,29 @@ function verifyManifest(manifestPath, expectedSkillRoot, linked = new Set()) {
       }
     }
   }
-  if (!data.skills.length && !failures.some(text => text.startsWith('untracked'))) return { checked: false, failures: [] }; // agents alone are no installation
-  return { checked: true, failures };
+  if (!data.skills.length && !failures.some(text => text.startsWith('untracked'))) return { checked: false, failures: [], notes: [] }; // agents alone are no installation
+  return { checked: true, failures, notes };
 }
 
 function configuredFiles(root) {
   const has = (file, test) => { try { return test(fs.readFileSync(path.join(root, file), 'utf8')); } catch { return false; } };
   return ['.claude/settings.json', 'AGENTS.md', '.cursorrules', '.github/copilot-instructions.md', '.continue/rules/harness.md', '.hermes.md']
     .filter(file => has(file, file.endsWith('.json') ? hasHooks : text => advisory.guidanceBlocks(text).length > 0));
+}
+
+// Guidance of an older version, and text that only looks like ours.
+function guidanceState(root) {
+  const current = advisory.advisoryInstructions.trim().replace(/\r\n/g, '\n');
+  const state = { stale: [], changed: [] };
+  for (const file of ['AGENTS.md', '.cursorrules', '.github/copilot-instructions.md', '.continue/rules/harness.md', '.hermes.md']) {
+    let text;
+    try { text = fs.readFileSync(path.join(root, file), 'utf8'); } catch (_) { continue; }
+    if (!text.split('\n').some(line => line.startsWith(`# ${advisory.MARKER}`))) continue; // a mention is no guidance
+    const blocks = advisory.guidanceBlocks(text);
+    if (!blocks.length) state.changed.push(file);
+    else if (blocks.some(block => text.slice(...block).replace(/\r\n/g, '\n') !== current)) state.stale.push(file);
+  }
+  return state;
 }
 
 // A hook counts when it runs a script of ours that is really there.
@@ -200,6 +227,7 @@ function main() {
     if (!result.checked) continue;
     checked++;
     console.log(`Checking ${displayPath(target.manifestPath, options.root || undefined)}...`);
+    for (const note of result.notes) console.error(`  NOTE ${note}`);
     if (result.failures.length) {
       result.failures.forEach(failure => console.error(`  FAIL ${failure}`));
       failures += result.failures.length;
@@ -216,6 +244,11 @@ function main() {
   }
   // An install with --no-skills has no manifest: its hooks and rules are what can be seen.
   const configured = checked || options.manifestPath ? [] : configuredFiles(options.global ? userHome : options.root);
+  const guidance = options.manifestPath ? { stale: [], changed: [] } : guidanceState(options.global ? userHome : options.root);
+  for (const file of guidance.stale) console.error(`  FAIL STALE guidance: ${file} is from an older version. Run ${packageCommand('update')}`);
+  for (const file of guidance.changed) console.error(`  NOTE ${file} has Harness guidance that was changed by hand or is very old. It is kept; compare it by hand.`);
+  failures += guidance.stale.length;
+  if (!checked) configured.push(...guidance.changed.filter(file => !configured.includes(file)));
   if (options.global && !checked) {
     // Hermes has no global rules file; its installation is only noted.
     if (fs.existsSync(path.join(userHome, '.agents', 'harness-everything', 'hermes-global.json'))) configured.push('Hermes (noted only, it has no global rules)');

@@ -138,6 +138,19 @@ episodes:
         change: "the address accepts redirections"
         review: "the three reported commands, tested again on 2026-12-26"
         result: "All three match now."
+  - episode: 866-folder-after-cd
+    feature: "#866 and #867 a check after cd"
+    date: 2026-12-31
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: coordinator+independent
+        result: "The tests gave the hook the folder before the command. Claude Code reports the folder after it, so the repair of #866 had no effect on the host that the issue names."
+      - round: 1
+        change: "The tests drive the recording hook with both folders"
+        review: coordinator
+        result: "all four spellings count with both folders, `git status` does not"
 ---
 
 ## Cue

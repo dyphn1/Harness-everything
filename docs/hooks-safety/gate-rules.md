@@ -155,6 +155,7 @@ Creating or editing something, such as a pull request, an issue, a draft or a pa
 
 ## Known limits
 
+- The gate protects against mistakes, not against evasion. It does not simulate the shell. When a function, `eval` or a sourced file can change the folder, or cannot be read, a relative target of a delete or source of a move after it returns to the agent, which names the full path. An absolute target is judged alone.
 - One call is read at a time. A script that is downloaded in one call and run in the next passes.
 - Not read: `ssh host "rm -rf …"`, code inside `python -c` or `node -e`, scripts in files, `powershell -EncodedCommand`, `powershell Remove-Item …` without `-Command`, .NET calls such as `[IO.Directory]::Delete(…)`, `echo "DROP TABLE x" | psql`, and a command built from variables.
 - A secrets file under another name passes. The reminder at `git add` leaves out a file that is in the index already, and does not read a variable as a path.

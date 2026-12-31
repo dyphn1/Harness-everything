@@ -17,7 +17,7 @@ metadata:
 | **Trigger / Input** | A request to prepare the current branch for handoff or report pull-request readiness. |
 | **Expected Output** | Readiness summary with branch, verification, and pull-request evidence. |
 | **State Mutations** | Authorized branch synchronization and generated-file refresh; commits and publication follow existing authorization. |
-| **Enforcement Gate** | Run the project's full verification gate (here `npm run verify:all`) on the final tree. |
+| **Enforcement Gate** | Run the project's documented full verification gate on the final tree. |
 
 ## USE FOR:
 - Preparing a working branch for handoff
@@ -29,6 +29,6 @@ metadata:
 
 ## Handoff
 
-Inspect status, branch/base, and test evidence. Use `worktree-isolate` for isolation and `git-commit` for an authorized commit. Where applicable, integrate `origin/main` into the working branch under repository rules, refresh generated files with `npm run plugin:sync`, and use `change-verify` on the final tree. Record readiness and pull-request evidence. Existing authorization governs branch synchronization, push, pull-request creation, and any merge.
+Inspect status, branch/base, and test evidence. Use `worktree-isolate` for isolation and `git-commit` for an authorized commit. Use the base named by the pull request or repository configuration, and the project's own generators and verification commands. Use `change-verify` on the final tree. Record readiness and pull-request evidence. Existing authorization governs branch synchronization, push, pull-request creation, and any merge.
 
 Deep dive: <this-skill-dir>/references/finish-path.md

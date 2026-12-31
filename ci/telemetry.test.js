@@ -102,6 +102,16 @@ async function main() {
     check(report.skills[0].invocationCount === 1 && report.skills[0].toolEventCount === 1, 'aggregation retains invocation and attributed-tool counts');
     check(report.semantics.activeWindowMs.includes('not CPU'), 'report documents active-window semantics instead of calling it runtime');
 
+    const pluginSkill = { ...base, session_id: session + '-plugin-skill', tool_use_id: 'plugin-skill-call', tool_input: { skill: 'harness-everything:tdd' } };
+    run('hooks/scripts/skill-telemetry-record.js', { ...pluginSkill, hook_event_name: 'PreToolUse' }, workspace, { HARNESS_STATE_HOME: stateHome });
+    run('hooks/scripts/skill-telemetry-record.js', { ...pluginSkill, hook_event_name: 'PostToolUse', tool_response: { exitCode: 0 } }, workspace, { HARNESS_STATE_HOME: stateHome });
+    run('hooks/scripts/skill-telemetry-record.js', { ...pluginSkill, hook_event_name: 'Stop' }, workspace, { HARNESS_STATE_HOME: stateHome });
+    const skillEvents = telemetry.readEvents(file).filter(event => event.sessionId === telemetry.localId('session', pluginSkill.session_id));
+    check(['skill.invoke', 'skill.loaded', 'skill.complete'].every(type => skillEvents.some(event => event.event === type && event.skillName === 'tdd')),
+      'plugin-prefixed skill hook records invoke, loaded and complete under the canonical skill name');
+    check(telemetry.safeSkillName('harness-everything:tdd') === 'tdd' && telemetry.safeSkillName('tdd!') === null,
+      'skill plugin prefix is stripped while other invalid characters remain rejected');
+
     const lessonId = 'lesson-0123456789abcdef01234567';
     for (const event of ['learning_opportunity', 'lesson_proposed', 'lesson_screened', 'lesson_evaluated', 'lesson_accepted', 'lesson_persisted', 'lesson_retrieved']) {
       const emitted = telemetry.emitLessonTelemetry({

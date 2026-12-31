@@ -25,33 +25,48 @@ const SECRET_PATTERNS = [
 ];
 
 const IGNORE_DIRS = ['node_modules', '.git', 'dist', 'build', '.next', 'coverage', '.claude', '.github', '.cursor'];
+const MAX_FILE_BYTES = 1024 * 1024;
+const SQL_SOURCE_TYPES = /\.(js|ts|tsx|jsx|json|py|go|env|md)$/i;
 
-function scanDir(dir, findings = []) {
+function scanDir(dir, result = { findings: [], filesRead: 0, skipped: { binary: 0, oversized: 0, unreadable: 0 } }) {
   try {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     for (const entry of entries) {
       if (IGNORE_DIRS.includes(entry.name)) continue;
       const fullPath = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        scanDir(fullPath, findings);
-      } else if (entry.isFile() && /\.(js|ts|tsx|jsx|json|py|go|env|md)$/i.test(entry.name)) {
-        scanFile(fullPath, findings);
+        scanDir(fullPath, result);
+      } else if (entry.isFile()) {
+        scanFile(fullPath, result);
       }
     }
-  } catch (e) {
-    // Ignore unreadable directories
+  } catch (error) {
+    result.skipped.unreadable++;
   }
-  return findings;
+  return result;
 }
 
-function scanFile(filePath, findings) {
+function scanFile(filePath, result) {
+  let fd;
   try {
+    if (fs.statSync(filePath).size > MAX_FILE_BYTES) {
+      result.skipped.oversized++;
+      return;
+    }
+    fd = fs.openSync(filePath, 'r');
+    const firstBlock = Buffer.alloc(8192);
+    const bytesRead = fs.readSync(fd, firstBlock, 0, firstBlock.length, 0);
+    if (firstBlock.subarray(0, bytesRead).includes(0)) {
+      result.skipped.binary++;
+      return;
+    }
     const content = fs.readFileSync(filePath, 'utf8');
+    result.filesRead++;
     const lines = content.split(/\r?\n/);
     lines.forEach((line, index) => {
-      SECRET_PATTERNS.forEach(pattern => {
+      SECRET_PATTERNS.filter(pattern => pattern.name !== 'Unescaped SQL Concatenation' || SQL_SOURCE_TYPES.test(filePath)).forEach(pattern => {
         if (pattern.regex.test(line)) {
-          findings.push({
+          result.findings.push({
             file: path.relative(process.cwd(), filePath),
             line: index + 1,
             issue: pattern.name,
@@ -60,8 +75,10 @@ function scanFile(filePath, findings) {
         }
       });
     });
-  } catch (e) {
-    // Ignore unreadable files
+  } catch (error) {
+    result.skipped.unreadable++;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
   }
 }
 
@@ -70,13 +87,20 @@ if (!wsRoot) {
   console.error('[security-review] Cannot scan a workspace outside a git repository.');
   process.exit(1);
 }
-const findings = scanDir(wsRoot);
+const result = scanDir(wsRoot);
+const { findings, filesRead, skipped } = result;
+const skippedFiles = Object.values(skipped).reduce((total, count) => total + count, 0);
+const counts = `${filesRead} files read; ${skippedFiles} files skipped (binary: ${skipped.binary}, over size limit: ${skipped.oversized}, unreadable files or directories: ${skipped.unreadable}).`;
 
 if (process.argv.includes('--json')) {
-  console.log(JSON.stringify(findings, null, 2));
+  console.log(JSON.stringify(findings, null, 2)); // the list alone, as readers expect; the counts go to stderr
+  console.error(counts);
 } else {
   console.log(`=== Harness Security & Secrets Scan ===`);
-  if (findings.length === 0) {
+  console.log(counts);
+  if (filesRead === 0) {
+    console.log(`⚠️  No files read; no clean result is available.`);
+  } else if (findings.length === 0) {
     console.log(`✅ No obvious hardcoded secrets or raw SQL injections detected.`);
   } else {
     console.log(`⚠️  Found ${findings.length} potential security concern(s):\n`);

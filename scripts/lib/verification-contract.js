@@ -367,8 +367,8 @@ function verificationCommandSet(cwd, options = {}) {
 // one such prelude lexically (never evaluating shell text) and only when the
 // target is an existing directory inside the repository root. Only spellings
 // whose Bash destination is stable are accepted: absolute paths or explicit
-// ./ and ../ relatives. Bare relatives are CDPATH-sensitive, and option-like
-// targets (-, --, -P ...) change cd semantics, so both fail closed. The remaining
+// ./ and ../ relatives, and bare relatives while CDPATH is not set. Option-like
+// targets (-, --, -P ...) change cd semantics, so they fail closed. The remaining
 // command must be one plain command: no further control operators,
 // redirection, substitution, expansion, subshell, or background syntax.
 const CWD_PRELUDE_RE = /^cd\s+(?:"([^"]*)"|'([^']*)'|([A-Za-z0-9_./:@%+,-]+))\s*&&\s*([\s\S]+)$/;
@@ -387,6 +387,7 @@ function hostPathToNative(value, platform = process.platform) {
 function stableCdTarget(target, platform = process.platform) {
   if (target.startsWith('-')) return false;
   if (/^\.\.?(?:\/|$)/.test(target)) return true;
+  if (/^\w[\w. -]*(?:\/\w[\w. -]*)*\/?$/.test(platform === 'win32' ? target.replace(/\\/g, '/') : target) && !target.endsWith(' ')) return !process.env.CDPATH;
   if (platform === 'win32') {
     if (/^\.\.?\\/.test(target) || /^[A-Za-z]:[\\/]/.test(target)) return true;
     // Git Bash maps only /<drive>/... onto Windows paths; other absolute
@@ -433,7 +434,10 @@ function parseCwdPrelude(command, options = {}) {
   let resolved;
   let root;
   try {
-    resolved = fs.realpathSync.native(path.resolve(cwd, target));
+    // Claude Code stays in the folder and reports that one after the command (#866).
+    const start = fs.existsSync(path.resolve(cwd, target)) || path.isAbsolute(target) ? cwd : path.resolve(cwd, path.relative(target, '.'));
+    resolved = fs.realpathSync.native(path.resolve(start, target));
+    if (start !== cwd && resolved !== fs.realpathSync.native(cwd)) return null;
     if (!fs.statSync(resolved).isDirectory()) return null;
     root = fs.realpathSync.native(path.resolve(options.root || findGitRoot(cwd)));
   } catch (_) {

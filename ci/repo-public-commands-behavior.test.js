@@ -20,6 +20,7 @@ function project(t) {
   const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData'), HARNESS_HOME: path.join(home, '.harness'), HARNESS_STATE_HOME: path.join(home, 'state'),
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
   for (const key of Object.keys(env)) if (/^(?:CODEX_|CLAUDE|ANTIGRAVITY|HARNESS_(?!HOME$|STATE_HOME$))/.test(key)) delete env[key];
+  env.CODEX_HOME = path.join(home, '.codex');
   const start = (file, args, cwd, input) => spawnSync(file, args, { cwd, env, input, encoding: 'utf8' });
   const git = (...args) => { const r = start('git', args, repo); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   git('init', '-q', '-b', 'main');
