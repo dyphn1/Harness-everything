@@ -112,12 +112,44 @@ test('verify-install looks at the hooks and not at the text of the file', (t) =>
 });
 
 test('the lists of shipped names and texts hold everything that ships now', () => {
-  const { isShippedCommand, isShippedGuidance } = require('../scripts/lib/shipped');
+  const { isShippedCommand, isShippedGuidance, isShippedAgent } = require('../scripts/lib/shipped');
   const { advisoryInstructions } = require('../scripts/lib/advisory-text');
   assert.ok(isShippedGuidance(advisoryInstructions.trim()), 'add the SHA-256 of the new guidance to scripts/lib/shipped.js');
+  for (const file of fs.readdirSync(path.join(__dirname, '..', 'skills/workflow/team-run/agents'))) {
+    if (file.endsWith('.md')) assert.ok(isShippedAgent(fs.readFileSync(path.join(__dirname, '..', 'skills/workflow/team-run/agents', file), 'utf8')), `add the SHA-256 of ${file} and its prior release versions to scripts/lib/shipped.js`);
+  }
   for (const group of Object.values(require('../hooks/hooks.json').hooks).flat()) {
     for (const hook of group.hooks) assert.ok(isShippedCommand(hook, group), `add the script of ${group.id} to scripts/lib/shipped.js: ${hook.command}`);
   }
+});
+
+test('install updates a recorded older agent and verify-install names an edited agent', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--claude', '--local', '-y'));
+  const file = '.claude/agents/coordinator.md';
+  const full = path.join(s.repo, file);
+  const current = fs.readFileSync(full, 'utf8');
+  const old = current.replace('\n## Router-plan boundary\n', '\n## Previous shipped boundary\n');
+  const hash = require('node:crypto').createHash('sha256').update(old.replace(/\r\n/g, '\n')).digest('hex');
+  const manifest = require('../scripts/lib/manifest');
+  const manifestPath = manifest.getManifestPath(path.join(s.repo, '.claude'));
+  const data = manifest.readManifest(manifestPath);
+  data.agents.find(agent => agent.filePath === full).sha256 = hash;
+  fs.writeFileSync(full, old);
+  manifest.writeManifest(manifestPath, data);
+  const staleAgent = s.run('verify-install');
+  assert.notEqual(staleAgent.status, 0);
+  assert.match(staleAgent.stdout + staleAgent.stderr, /STALE agent: coordinator\.md is from an older version/);
+  ok(s.run('install', '--claude', '--local', '-y'));
+  assert.equal(fs.readFileSync(full, 'utf8'), fs.readFileSync(path.join(__dirname, '..', 'skills/workflow/team-run/agents/coordinator.md'), 'utf8'));
+
+  fs.appendFileSync(full, '\nMy rule\n');
+  const edited = fs.readFileSync(full, 'utf8');
+  const verified = s.run('verify-install');
+  assert.equal(verified.status, 0, 'the own text of the user is no broken installation');
+  assert.match(verified.stderr, /NOTE agent coordinator\.md was changed by hand/);
+  ok(s.run('install', '--claude', '--local', '-y'));
+  assert.equal(fs.readFileSync(full, 'utf8'), edited);
 });
 
 test('project and global guidance give a local route and an offline fallback', () => {

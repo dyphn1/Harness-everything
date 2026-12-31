@@ -66,7 +66,19 @@ function injectAdvisoryText(targetFile, header, label) {
 
   if (fs.existsSync(targetFile)) {
     const content = fs.readFileSync(targetFile, 'utf8');
-    if (!hasHarnessMarker(content)) {
+    if (hasHarnessMarker(content)) {
+      const blocks = guidanceBlocks(content);
+      if (blocks.length === 1) {
+        const [start, end] = blocks[0];
+        const next = advisoryInstructions.trim().replace(/\n/g, content.includes('\r\n') ? '\r\n' : '\n');
+        if (content.slice(start, end) !== next) {
+          fs.writeFileSync(targetFile, content.slice(0, start) + next + content.slice(end), 'utf8');
+          console.log(`  ✅ Updated the Harness guidance in ${label}`);
+        }
+      } else {
+        console.warn(`  ⚠️ Preserved changed Harness guidance in ${label}: ${targetFile}. Review it by hand.`);
+      }
+    } else {
       fs.appendFileSync(targetFile, advisoryInstructions, 'utf8');
       console.log(`  ✅ Augmented existing ${label} with Harness guidance (advisory-only)`);
     }
