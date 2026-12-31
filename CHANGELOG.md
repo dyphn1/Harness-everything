@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.36.5](https://github.com/dyphn1/Harness-everything/compare/v1.36.4...v1.36.5) (2026-12-31)
+
+### Bug Fixes
+
+* **board:** see files in new folders and submodules, and close a cd accept ([16fce81](https://github.com/dyphn1/Harness-everything/commit/16fce810942819d94607db2f68ae88b2f26e5e24)), closes [#861](https://github.com/dyphn1/Harness-everything/issues/861) [#867](https://github.com/dyphn1/Harness-everything/issues/867) [#868](https://github.com/dyphn1/Harness-everything/issues/868)
+* **gate:** keep asking for a write to a protected file after a hidden cd ([31a395f](https://github.com/dyphn1/Harness-everything/commit/31a395f31b0a38b2f00ab067527d7b10cec53c14)), closes [#859](https://github.com/dyphn1/Harness-everything/issues/859) [#864](https://github.com/dyphn1/Harness-everything/issues/864) [#866](https://github.com/dyphn1/Harness-everything/issues/866) [#867](https://github.com/dyphn1/Harness-everything/issues/867) [#869](https://github.com/dyphn1/Harness-everything/issues/869)
+* **gate:** return a relative delete to the agent when a cd is hidden ([62645bd](https://github.com/dyphn1/Harness-everything/commit/62645bdb7bb54333c2799d8b6bac28c658df1ec1)), closes [#859](https://github.com/dyphn1/Harness-everything/issues/859) [#860](https://github.com/dyphn1/Harness-everything/issues/860)
+* **installer:** keep installed files out of git in worktrees and with two hosts ([76bc6ac](https://github.com/dyphn1/Harness-everything/commit/76bc6ac059fc263a6825d03b399b0fc8b0967ca8)), closes [#864](https://github.com/dyphn1/Harness-everything/issues/864) [#865](https://github.com/dyphn1/Harness-everything/issues/865)
+* **installer:** update guidance and agent files that nobody changed ([523b8e3](https://github.com/dyphn1/Harness-everything/commit/523b8e38da90fd188cc2c91ed2126a63eff9af51)), closes [#869](https://github.com/dyphn1/Harness-everything/issues/869) [#870](https://github.com/dyphn1/Harness-everything/issues/870)
+* **skills:** scan every text file, and name no command of this repository ([0995d79](https://github.com/dyphn1/Harness-everything/commit/0995d7971df142c94916df4542bf3fb00e628131)), closes [#871](https://github.com/dyphn1/Harness-everything/issues/871) [#872](https://github.com/dyphn1/Harness-everything/issues/872) [#874](https://github.com/dyphn1/Harness-everything/issues/874) [#875](https://github.com/dyphn1/Harness-everything/issues/875)
+* **verify:** count a check after a plain cd, and under powershell on codex ([4ece67a](https://github.com/dyphn1/Harness-everything/commit/4ece67ae84e2bd3eaefc1d1fb0b7ccfb8cfb510e)), closes [#862](https://github.com/dyphn1/Harness-everything/issues/862) [#863](https://github.com/dyphn1/Harness-everything/issues/863) [#866](https://github.com/dyphn1/Harness-everything/issues/866)
+
 ## [1.36.4](https://github.com/dyphn1/Harness-everything/compare/v1.36.3...v1.36.4) (2026-12-30)
 
 ### Bug Fixes
