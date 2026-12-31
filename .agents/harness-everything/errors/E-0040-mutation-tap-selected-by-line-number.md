@@ -24,6 +24,19 @@ episodes:
         change: "G3fix packet, commit `c79dd17c`: keep the mutation tap line stable after the F4 controls move"
         review: "mutation check"
         result: "`test:mutations` passes"
+  - episode: 866-import-moves-line-198
+    feature: "#866 a check after a plain cd"
+    date: 2026-12-31
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: coordinator
+        result: "An import at the top of verify-project-verify-behavior.test.js moved the assertion that mutation-check.js finds by its line (198). The control failed; the coordinator first took it for a busy machine and lost a round."
+      - round: 1
+        change: "The import stands where it is used"
+        review: coordinator
+        result: "the mutation is killed again"
 ---
 
 ## Cue

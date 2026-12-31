@@ -10,7 +10,6 @@ const ROOT = path.resolve(__dirname, '..');
 const VERIFY = require('./lib/skill-paths').skillPath('harness-everything', 'scripts', 'project-verify.js');
 const { isVerificationShell } = require('../hooks/scripts/lib/workflow-isolation');
 const { hasCommitHook, hookIsRunnable } = require('../scripts/lib/verification-contract');
-const bundledIsVerificationCommand = require('../skills/workflow/harness-everything/scripts/lib/verification-contract').isVerificationCommand;
 const { getWorkspaceKey } = require('../scripts/lib/workspace');
 
 function run(command, args, cwd, options = {}) {
@@ -499,7 +498,7 @@ try {
   delete process.env.CDPATH;
   const verifyCwdPrelude = {
     canonical: require('../scripts/lib/verification-contract').isVerificationCommand,
-    bundled: bundledIsVerificationCommand,
+    bundled: require('../skills/workflow/harness-everything/scripts/lib/verification-contract').isVerificationCommand,
   };
   for (const [label, classify] of Object.entries(verifyCwdPrelude)) {
     assert.strictEqual(classify('cd pkg && npm test', { cwd: classifyRepo, root: classifyRepo }), true, `${label}: existing bare subdirectory counts when CDPATH is unset`);
