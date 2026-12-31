@@ -13,7 +13,7 @@ const { test } = require('node:test');
 const HOOK = path.join(__dirname, '..', 'hooks', 'scripts', 'change-size-remind.js');
 const { waitAfter } = require(HOOK);
 
-function setup(t) {
+function setup(t, nestedFiles = 8) {
   const top = fs.mkdtempSync(path.join(os.tmpdir(), 'slow-scan-'));
   t.after(() => fs.rmSync(top, { recursive: true, force: true }));
   const repo = path.join(top, 'repo');
@@ -21,7 +21,13 @@ function setup(t) {
   fs.mkdirSync(repo);
   fs.mkdirSync(home);
   assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo }).status, 0);
-  for (let i = 0; i < 8; i += 1) fs.writeFileSync(path.join(repo, `new-${i}.txt`), 'x\n');
+  if (nestedFiles === 12) {
+    const nested = path.join(repo, 'new-folder'); fs.mkdirSync(nested);
+    for (let i = 0; i < nestedFiles; i += 1) fs.writeFileSync(path.join(nested, `new-${i}.txt`), 'x\n');
+    fs.writeFileSync(path.join(repo, 'another.txt'), 'x\n');
+  } else {
+    for (let i = 0; i < nestedFiles; i += 1) fs.writeFileSync(path.join(repo, `new-${i}.txt`), 'x\n');
+  }
   const run = () => {
     const result = spawnSync(process.execPath, [HOOK], {
       cwd: repo,
@@ -58,6 +64,11 @@ test('a scan warns and records when the next one is due', t => {
   const { run, read } = setup(t);
   assert.match(run(), /Modified Files: 8/);
   assert.ok(Number.isFinite(read().scanAgainAt));
+});
+
+test('a new folder contributes each untracked file to the change count', t => {
+  const { run } = setup(t, 12);
+  assert.match(run(), /Modified Files: 13/);
 });
 
 test('while the wait runs, a call neither scans nor prints', t => {

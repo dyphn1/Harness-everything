@@ -81,6 +81,24 @@ test('writeSetDiff lists out-of-set files and ignores board state', (t) => {
   assert.deepEqual(board.writeSetDiff(f.repo, { write_set: ['src/'] }), ['outside.txt']);
 });
 
+test('writeSetDiff expands a dirty submodule and keeps outside files distinct', (t) => {
+  const f = fixture(t);
+  const source = path.join(f.home, 'submodule-src'); fs.mkdirSync(source);
+  git(source, 'init', '-q'); git(source, 'config', 'user.email', 'test@example.com'); git(source, 'config', 'user.name', 'Test');
+  fs.mkdirSync(path.join(source, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(source, 'src', 'base.txt'), 'base');
+  git(source, 'add', '.'); git(source, 'commit', '-m', 'submodule base');
+  git(f.repo, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', source, 'mod/lib');
+  git(f.repo, 'add', '.'); git(f.repo, 'commit', '-m', 'add submodule');
+  const sub = path.join(f.repo, 'mod', 'lib');
+  fs.writeFileSync(path.join(sub, 'src', 'inside.txt'), 'inside');
+  fs.writeFileSync(path.join(sub, 'outside.txt'), 'outside');
+  assert.deepEqual(board.writeSetDiff(f.repo, { write_set: ['mod/lib/src/'] }), ['mod/lib/outside.txt']);
+  assert.deepEqual(board.writeSetDiff(sub, { write_set: ['mod/lib/src/'] }), ['mod/lib/outside.txt']);
+  fs.writeFileSync(path.join(sub, 'moved.txt'), 'moved'); git(sub, 'add', '.'); git(sub, 'commit', '-m', 'move gitlink');
+  assert.deepEqual(board.writeSetDiff(f.repo, { write_set: ['mod/lib/src/'] }), ['mod/lib']);
+});
+
 test('view stays within budget and resolves item override or matching worktree', (t) => {
   const f = fixture(t); board.init(f.repo, { overview: 'Board overview', env: f.env });
   board.addCard(f.dir, { ...card(), title: '本地化 task', notes: ['詳細記錄'] });

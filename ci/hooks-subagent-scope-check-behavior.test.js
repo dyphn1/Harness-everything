@@ -16,4 +16,13 @@ fs.writeFileSync(one,'x');const first=task('PostToolUse'),second=task('PostToolU
 fs.writeFileSync(two,'x');const third=task('PostToolUse');
 helper.check('2e. A batch reports every change once and none twice',named(first,one)&&!named(second,one)&&!named(second,two)&&named(third,two)&&!named(third,one),[first,second,third].map(r=>r.stderr.slice(0,200)).join(' | '));
 for(const file of [one,two])fs.unlinkSync(file);
+
+const untrackedDir=path.join(helper.root,'.mechanism-untracked-scope');fs.mkdirSync(untrackedDir);
+const declared=path.join(untrackedDir,'a.txt');fs.writeFileSync(declared,'before');
+const extra=path.join(untrackedDir,'extra.txt');
+const untracked=(event)=>run({session_id:helper.SESSION_ID+'_untracked',tool_name:'Task',hook_event_name:event,tool_input:{}});
+untracked('PreToolUse');fs.writeFileSync(extra,'outside');
+const untrackedResult=untracked('PostToolUse');
+helper.check('2e. A file added inside an existing untracked folder is reported',untrackedResult.status===0&&untrackedResult.stderr.includes('extra.txt'),untrackedResult.stderr.slice(0,300));
+for(const file of [declared,extra])fs.unlinkSync(file);fs.rmdirSync(untrackedDir);
 helper.finish();
