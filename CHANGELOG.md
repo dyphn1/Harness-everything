@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Bug Fixes
+
+* **cli:** identify Antigravity sessions by their session IDs instead of exported settings.
+
 ## [1.36.4](https://github.com/dyphn1/Harness-everything/compare/v1.36.3...v1.36.4) (2026-12-30)
 
 ### Bug Fixes

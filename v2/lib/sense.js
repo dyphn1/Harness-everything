@@ -25,7 +25,8 @@ function hostName(env, host) {
   // People export CODEX_HOME in their shell; it does not mean that Codex started this process.
   if (Object.keys(env).some(k => k.startsWith('CODEX_') && k !== 'CODEX_HOME')) return 'codex';
   if (Object.keys(env).some(k => k.startsWith('OPENCODE'))) return 'opencode';
-  if (Object.keys(env).some(k => k.startsWith('ANTIGRAVITY') || k.startsWith('AGY'))) return 'agy';
+  // CLI settings can be exported in an ordinary shell. Use session identifiers instead.
+  if (env.ANTIGRAVITY_TRAJECTORY_ID || env.ANTIGRAVITY_CONVERSATION_ID) return 'agy';
   return 'unknown';
 }
 function filesAt(root) {
