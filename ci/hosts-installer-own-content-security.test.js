@@ -17,8 +17,8 @@ function setup(t) {
   const repo = path.join(dir, 'repo');
   fs.mkdirSync(repo);
   assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo }).status, 0);
-  const env = { ...process.env, HOME: dir, USERPROFILE: dir, APPDATA: path.join(dir, 'appdata'), HARNESS_STATE_HOME: path.join(dir, 'state'), HARNESS_WORKSPACE_ROOT: repo };
-  for (const key of ['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'CLAUDE_PLUGIN_ROOT']) delete env[key];
+  const env = { ...process.env, HOME: dir, USERPROFILE: dir, CODEX_HOME: path.join(dir, '.codex'), APPDATA: path.join(dir, 'appdata'), HARNESS_STATE_HOME: path.join(dir, 'state'), HARNESS_WORKSPACE_ROOT: repo };
+  for (const key of ['CLAUDE_CONFIG_DIR', 'CLAUDE_PLUGIN_ROOT']) delete env[key];
   return {
     dir,
     repo,
@@ -354,6 +354,14 @@ test('a global install of every host passes its own check', (t) => {
     const r = s.run('verify-install', '--global');
     assert.equal(r.status, 0, `${host}: ${r.stdout}${r.stderr}`);
   }
+});
+
+test('Hermes installation record matches the documented project path', (t) => {
+  const s = setup(t);
+  ok(s.run('install', '--hermes', '--local', '-y'));
+  assert.ok(s.has('.hermes/harness-everything/manifest.json'));
+  const docs = fs.readFileSync(path.join(__dirname, '../docs/hosts/advisory-hosts.md'), 'utf8');
+  assert.match(docs, /\| Hermes \| `\.hermes\.md` \| `\.agents\/skills\/` \| `\.hermes\/harness-everything\/` \|/);
 });
 
 test('a file that was there before stays byte for byte, and a file that the installer made goes', (t) => {
