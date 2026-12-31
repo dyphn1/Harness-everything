@@ -1,6 +1,9 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const helper = require('./test-helper');
+const gitignore = require('../scripts/lib/gitignore');
 
 console.log('\n[2g] Platform ignore patterns / Gitignore matching...');
 
@@ -82,6 +85,86 @@ helper.check(
     cursorPlatform.isMatch('.cursor/harness-everything/', '.cursor/') === true,
   `isMatch for .cursor failed`
 );
+
+// Git reads info/exclude from the common git directory, including in linked
+// worktrees. Keep the fixture in one temp tree so Git can create the link.
+{
+  for (const order of [['cursor', 'claude'], ['claude', 'cursor']]) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-exclude-worktree-'));
+    const main = path.join(root, 'main');
+    const linked = path.join(root, 'linked');
+    const git = (cwd, ...args) => execFileSync('git', args, {
+      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+      env: { ...process.env, GIT_AUTHOR_NAME: 'Harness test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Harness test', GIT_COMMITTER_EMAIL: 'test@example.invalid' }
+    }).trim();
+    const install = (host, cwd) => execFileSync(process.execPath, [path.resolve(__dirname, '../scripts/harness-install.js'), 'install', `--${host}`, '--local', '--no-skills', '-y'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const uninstall = cwd => execFileSync(process.execPath, [path.resolve(__dirname, '../scripts/harness-install.js'), 'uninstall', '--local', '-y'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const patterns = { cursor: '.cursor/harness-everything/', claude: '.claude/harness-everything/' };
+    try {
+      fs.mkdirSync(main);
+      git(main, 'init');
+      fs.writeFileSync(path.join(main, 'tracked'), 'base');
+      git(main, 'add', 'tracked');
+      git(main, 'commit', '-m', 'init');
+      git(main, 'worktree', 'add', '-b', 'linked', linked);
+
+      install(order[0], main);
+      const exclude = git(linked, 'rev-parse', '--git-path', 'info/exclude');
+      const excludePath = path.isAbsolute(exclude) ? exclude : path.resolve(linked, exclude);
+      install(order[1], linked);
+      fs.mkdirSync(path.join(linked, '.claude', 'harness-everything'), { recursive: true });
+      fs.writeFileSync(path.join(linked, '.claude', 'harness-everything', 'state'), 'harness');
+      helper.check(`linked worktree install keeps both worktrees excluded (${order.join(' then ')})`,
+        fs.readFileSync(excludePath, 'utf8').includes(patterns[order[0]]) && fs.readFileSync(excludePath, 'utf8').includes(patterns[order[1]]));
+      helper.check(`linked worktree Harness files are absent from git status (${order[0]} first)`,
+        !/\.claude\/harness-everything|\.cursor\/|\.cursorrules/.test(git(linked, 'status', '--short', '--untracked-files=all')));
+      uninstall(linked);
+      const afterUninstall = fs.readFileSync(excludePath, 'utf8');
+      helper.check(`uninstall keeps the other worktree’s host (${order[0]})`,
+        afterUninstall.includes(patterns[order[0]]) && !afterUninstall.includes(patterns[order[1]]));
+    } catch (err) {
+      helper.check(`linked worktree fixture completes (${order.join(' then ')})`, false, err.message);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+}
+
+// A submodule has its own gitdir; resolving info/exclude through Git keeps
+// it isolated from the superproject's exclude file.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-exclude-submodule-'));
+  const parent = path.join(root, 'parent');
+  const source = path.join(root, 'source');
+  const submodule = path.join(parent, 'modules', 'sub');
+  const git = (cwd, ...args) => execFileSync('git', args, {
+    cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    env: { ...process.env, GIT_AUTHOR_NAME: 'Harness test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Harness test', GIT_COMMITTER_EMAIL: 'test@example.invalid' }
+  }).trim();
+  try {
+    fs.mkdirSync(parent);
+    fs.mkdirSync(source);
+    git(source, 'init');
+    fs.writeFileSync(path.join(source, 'tracked'), 'submodule');
+    git(source, 'add', 'tracked');
+    git(source, 'commit', '-m', 'submodule');
+    git(parent, 'init');
+    fs.writeFileSync(path.join(parent, 'tracked'), 'parent');
+    git(parent, 'add', 'tracked');
+    git(parent, 'commit', '-m', 'init');
+    git(parent, '-c', 'protocol.file.allow=always', 'submodule', 'add', source, 'modules/sub');
+    const before = git(parent, 'rev-parse', '--git-path', 'info/exclude');
+    gitignore.ensureWorkspaceGitignorePatterns(submodule, ['.claude/harness-everything/']);
+    const subExclude = git(submodule, 'rev-parse', '--git-path', 'info/exclude');
+    const subExcludePath = path.isAbsolute(subExclude) ? subExclude : path.resolve(submodule, subExclude);
+    helper.check('submodule install writes its Git exclude file', fs.readFileSync(subExcludePath, 'utf8').includes('.claude/harness-everything/'));
+    helper.check('submodule exclude does not change the superproject exclude path', git(parent, 'rev-parse', '--git-path', 'info/exclude') === before);
+  } catch (err) {
+    helper.check('submodule exclude fixture completes', false, err.message);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
 
 fs.rmSync(mockWs, { recursive: true, force: true });
 

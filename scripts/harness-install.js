@@ -33,7 +33,7 @@ const advisory = require('./lib/advisory-text');
 const claudeHooks = require('./lib/claude-hooks');
 const manifest = require('./lib/manifest');
 const skills = require('./lib/skills');
-const { ensureWorkspaceGitignorePatterns, removeWorkspaceExcludePatterns, cleanEmptyDirs } = require('./lib/gitignore');
+const { ensureWorkspaceGitignorePatterns, removeWorkspaceExcludePatterns, listWorktreeRoots, cleanEmptyDirs } = require('./lib/gitignore');
 
 const userHome = require('os').homedir();
 const isInHome = skill => skill.scope.startsWith('global');
@@ -54,6 +54,25 @@ const packageManifestPath = fs.existsSync(path.join(harnessPackageRoot, 'package
   ? path.join(harnessPackageRoot, 'package.json')
   : path.join(harnessPackageRoot, 'plugin.json');
 const packageVersion = require(packageManifestPath).version;
+
+function installedLocalIgnorePatterns(workspaceRoot, selected = {}) {
+  const patterns = [];
+  for (const root of listWorktreeRoots(workspaceRoot)) {
+    for (const platform of platformModules) {
+      let installed = root === workspaceRoot && selected[platform.name];
+      try {
+        installed ||= typeof platform.isInstalled === 'function' && platform.isInstalled(root, userHome, false);
+      } catch (_) { installed = true; } // an entry too many hides nothing of the user; a missing one lets `git add -A` take our files
+      if (!installed || typeof platform.getIgnorePatterns !== 'function') continue;
+      for (const pattern of platform.getIgnorePatterns(root)) if (!patterns.includes(pattern)) patterns.push(pattern);
+    }
+    const cursorRules = path.join(root, '.cursorrules');
+    if (fs.existsSync(cursorRules) && fs.readFileSync(cursorRules, 'utf8').includes('<!-- The Harness installer made this file. Without other content, uninstall removes it. -->')) {
+      if (!patterns.includes('.cursorrules')) patterns.push('.cursorrules');
+    }
+  }
+  return patterns;
+}
 
 let platformModules = [];
 try {
@@ -344,16 +363,7 @@ async function main() {
   }
 
   if (!isGlobal) {
-    const patternsToIgnore = [];
-    for (const platform of platformModules) {
-      if (targets[platform.name] && typeof platform.getIgnorePatterns === 'function') {
-        for (const pattern of platform.getIgnorePatterns(workspaceRoot)) {
-          if (!patternsToIgnore.includes(pattern)) {
-            patternsToIgnore.push(pattern);
-          }
-        }
-      }
-    }
+    const patternsToIgnore = installedLocalIgnorePatterns(workspaceRoot, targets);
     if (patternsToIgnore.length === 0) {
       // Fallback if platform modules failed to load entirely.
       if (targets.claude) patternsToIgnore.push('.claude/harness-everything/');
@@ -562,7 +572,7 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // Remove Harness's local-only ignore section (.git/info/exclude) and any
     // legacy banner block older installers appended to the working-tree
     // .gitignore. Only ever touches Harness-owned lines.
-    removeWorkspaceExcludePatterns(workspaceRoot);
+    removeWorkspaceExcludePatterns(workspaceRoot, installedLocalIgnorePatterns(workspaceRoot));
 
     const localAgents = installedAgents.filter(entry => entry.scope.startsWith('local'));
     for (const agent of localAgents) skills.removeAgent(agent);
