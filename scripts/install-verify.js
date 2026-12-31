@@ -160,7 +160,7 @@ function guidanceState(root) {
   for (const file of ['AGENTS.md', '.cursorrules', '.github/copilot-instructions.md', '.continue/rules/harness.md', '.hermes.md']) {
     let text;
     try { text = fs.readFileSync(path.join(root, file), 'utf8'); } catch (_) { continue; }
-    if (!advisory.hasHarnessMarker(text)) continue;
+    if (!text.split('\n').some(line => line.startsWith(`# ${advisory.MARKER}`))) continue; // a mention is no guidance
     const blocks = advisory.guidanceBlocks(text);
     if (!blocks.length) state.changed.push(file);
     else if (blocks.some(block => text.slice(...block).replace(/\r\n/g, '\n') !== current)) state.stale.push(file);
@@ -248,6 +248,7 @@ function main() {
   for (const file of guidance.stale) console.error(`  FAIL STALE guidance: ${file} is from an older version. Run ${packageCommand('update')}`);
   for (const file of guidance.changed) console.error(`  NOTE ${file} has Harness guidance that was changed by hand or is very old. It is kept; compare it by hand.`);
   failures += guidance.stale.length;
+  if (!checked) configured.push(...guidance.changed.filter(file => !configured.includes(file)));
   if (options.global && !checked) {
     // Hermes has no global rules file; its installation is only noted.
     if (fs.existsSync(path.join(userHome, '.agents', 'harness-everything', 'hermes-global.json'))) configured.push('Hermes (noted only, it has no global rules)');

@@ -10,7 +10,7 @@ const board = require('../lib/board');
 const { treeHash } = require('../lib/witness');
 
 function git(cwd, ...args) {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
+  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd, encoding: 'utf8', windowsHide: true });
   assert.equal(r.status, 0, r.stderr);
 }
 

@@ -65,6 +65,8 @@ function installedLocalIgnorePatterns(workspaceRoot, selected = {}) {
       } catch (_) { installed = true; } // an entry too many hides nothing of the user; a missing one lets `git add -A` take our files
       if (!installed || typeof platform.getIgnorePatterns !== 'function') continue;
       for (const pattern of platform.getIgnorePatterns(root)) if (!patterns.includes(pattern)) patterns.push(pattern);
+      // The links of an installed host lead to the shared store (#49), which no platform lists.
+      if (!patterns.includes('.agents/skills/') && fs.existsSync(skills.getCanonicalSkillsDir({ isGlobal: false, workspaceRoot: root, userHome }))) patterns.push('.agents/skills/');
     }
     const cursorRules = path.join(root, '.cursorrules');
     if (fs.existsSync(cursorRules) && fs.readFileSync(cursorRules, 'utf8').includes('<!-- The Harness installer made this file. Without other content, uninstall removes it. -->')) {
@@ -371,16 +373,6 @@ async function main() {
       if (targets.copilot) patternsToIgnore.push('.github/harness-everything/', '.github/skills/');
       if (targets.codex) patternsToIgnore.push('.codex/harness-everything/', '.codex/skills/');
       if (targets.continue) patternsToIgnore.push('.continue/harness-everything/', '.continue/skills/');
-    }
-
-    // The local canonical skills store (#49) is new territory - .agents/
-    // wasn't previously a Harness-owned local directory - so it needs its
-    // own ignore pattern rather than relying on any platform's own list.
-    if (chosenSkills.length > 0 && linkMode !== 'copy') {
-      const canonicalDir = skills.getCanonicalSkillsDir({ isGlobal: false, workspaceRoot, userHome });
-      if (fs.existsSync(canonicalDir)) {
-        patternsToIgnore.push('.agents/skills/');
-      }
     }
 
     ensureWorkspaceGitignorePatterns(workspaceRoot, patternsToIgnore);

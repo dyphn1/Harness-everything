@@ -352,7 +352,16 @@ const words = text => text.split(/\s+/).filter(Boolean).map(reveal);
 
 const REDIRECT = /(?:\d|&)?>{1,2}\s*(?:&\d|[^\s;&|()]+)/g;
 const FOLDER_CHANGE = /(?:^|[\s;&|({])(?:cd|pushd|popd|Set-Location)(?![\w.-])/i;
-const FUNCTION = /(?:^|[\s;&|({])(?:function\s+[\w-]+|[\w-]+\s*\(\s*\)\s*[({])/;
+const FUNCTION = /(?:^|[\s;&|({])(?:function\s+[\w-]+(?:\s*\(\s*\))?|[\w-]+\s*\(\s*\))\s*[({]/g;
+// Where the first function starts whose body changes the folder, or Infinity.
+function functionWithFolderChange(text) {
+  for (const { index, 0: head } of text.matchAll(FUNCTION)) {
+    let end = index + head.length;
+    for (let depth = 1; depth && end < text.length; end++) depth += /[({]/.test(text[end]) ? 1 : /[)}]/.test(text[end]) ? -1 : 0;
+    if (FOLDER_CHANGE.test(text.slice(index + head.length - 1, end))) return index;
+  }
+  return Infinity;
+}
 // Whether `eval` or `source` can leave the shell in another folder. Text that cannot be read can.
 function hidesFolderChange(verb, rest, folders, homeDir) {
   if (verb === 'eval') return /[$`]/.test(rest.join(' ')) || FOLDER_CHANGE.test(rest.join(' '));
@@ -370,11 +379,10 @@ function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(
   let seen = [cwd];
   let folders = [cwd];
   const commands = (placeMode ? text : text.replace(REDIRECT, ' ')).split(/(&&|[;&|()\n])/);
-  // The shell is not simulated (#859): from the first function on, a folder change in the text can run anywhere.
-  const defined = placeMode ? text.search(FUNCTION) : -1;
-  const unknownFrom = defined >= 0 && FOLDER_CHANGE.test(text.slice(defined)) ? defined : Infinity;
+  // The shell is not simulated (#859): a function that changes the folder can run anywhere after this place.
+  const unknownFrom = placeMode ? functionWithFolderChange(text) : Infinity;
   for (let i = 0, at = 0; i < commands.length; at += commands[i++].length) {
-    if (at <= unknownFrom && unknownFrom < at + commands[i].length) seen = folders = [null];
+    if (at <= unknownFrom && unknownFrom < at + commands[i].length) seen = folders = [...folders, null];
     if (i % 2) {
       if (commands[i] !== '&&') folders = seen;
       continue;
@@ -393,7 +401,7 @@ function walkCommands(text, cwd, visit, placeMode = false, homeDir = os.homedir(
       seen = [...new Set([...seen, ...folders])];
       if (seen.length > 20) seen = folders = [null]; // too many to follow
     } else if (verb || (placeMode && commands[i].includes('>'))) visit(verb, rest, folders, commands[i]);
-    if (placeMode && hidesFolderChange(verb, rest, folders, homeDir)) seen = folders = [null];
+    if (placeMode && hidesFolderChange(verb, rest, folders, homeDir)) seen = folders = [...folders, null]; // a write to a protected file still asks
   }
 }
 

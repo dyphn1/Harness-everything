@@ -108,6 +108,8 @@ test('Codex project guidance updates only a shipped block and reports a changed 
   assert.notEqual(changed.status, 0);
   assert.match(changed.stdout + changed.stderr, /Review modified guidance/);
   assert.match(fs.readFileSync(file, 'utf8'), /my changed rule/);
+  assert.match(run('verify-install', '--root', cwd).stderr, /NOTE AGENTS\.md/);
+  ok('verify-install', '--root', cwd);
 });
 
 test('shared skills and unrelated user rules do not identify a host', t => {

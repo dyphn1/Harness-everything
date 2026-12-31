@@ -120,8 +120,12 @@ test('relative deletes with a hidden folder change are returned as unreadable', 
   for (const command of ['f() { echo ${A}; cd /other/dir; }; f; rm -rf sub', 'f() (cd /other/dir); f; rm -rf sub', 'eval "$X"; rm -rf sub', '. ./missing.sh; rm -rf sub']) {
     assert.equal(classify(command)?.class, 'unclear', command);
   }
+  assert.equal(classify('f() { echo ok; }; cd /other/dir && rm -rf sub')?.class, 'irreversible', 'a function without a cd changes nothing');
+  for (const command of ['f() { cd /other/dir; }; f; echo a > .env', 'eval "cd /other/dir"; echo a > .env', '. ./env.sh; echo a > .env']) {
+    assert.equal(classify(command)?.id, 'place-write', command);
+  }
   // A dot is also an argument, a delete before the change is not affected, and a copy needs no place.
-  for (const command of ["find . -name '*.log'; rm -rf sub", 'cp -r . /tmp/x; rm -rf sub', 'rm -rf sub; . ./env.sh', '. ./env.sh; cp a b', 'echo "f() { cd x; }"; rm -rf sub']) {
+  for (const command of ["find . -name '*.log'; rm -rf sub", 'cp -r . /tmp/x; rm -rf sub', 'rm -rf sub; . ./env.sh', '. ./env.sh; cp a b', 'f() { echo ${A:-x}; }; cd sub && rm -rf x', 'echo "f() { cd x; }"; rm -rf sub']) {
     assert.equal(classify(command), null, command);
   }
   for (const command of ['f() { echo ok; }; f; rm -rf sub', 'eval "echo ok"; rm -rf sub', '. ./safe.sh; rm -rf sub']) {

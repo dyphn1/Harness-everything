@@ -387,7 +387,7 @@ function hostPathToNative(value, platform = process.platform) {
 function stableCdTarget(target, platform = process.platform) {
   if (target.startsWith('-')) return false;
   if (/^\.\.?(?:\/|$)/.test(target)) return true;
-  if (/^\w[\w. -]*(?:\/\w[\w. -]*)*\/?$/.test(target) && !target.endsWith(' ')) return !process.env.CDPATH;
+  if (/^\w[\w. -]*(?:\/\w[\w. -]*)*\/?$/.test(platform === 'win32' ? target.replace(/\\/g, '/') : target) && !target.endsWith(' ')) return !process.env.CDPATH;
   if (platform === 'win32') {
     if (/^\.\.?\\/.test(target) || /^[A-Za-z]:[\\/]/.test(target)) return true;
     // Git Bash maps only /<drive>/... onto Windows paths; other absolute
@@ -435,8 +435,9 @@ function parseCwdPrelude(command, options = {}) {
   let root;
   try {
     // Claude Code stays in the folder and reports that one after the command (#866).
-    const arrived = !fs.existsSync(path.resolve(cwd, target)) && `${path.sep}${path.normalize(target)}`.replace(/[\\/]$/, '');
-    resolved = fs.realpathSync.native(arrived && cwd.endsWith(arrived) ? cwd : path.resolve(cwd, target));
+    const start = fs.existsSync(path.resolve(cwd, target)) || path.isAbsolute(target) ? cwd : path.resolve(cwd, path.relative(target, '.'));
+    resolved = fs.realpathSync.native(path.resolve(start, target));
+    if (start !== cwd && resolved !== fs.realpathSync.native(cwd)) return null;
     if (!fs.statSync(resolved).isDirectory()) return null;
     root = fs.realpathSync.native(path.resolve(options.root || findGitRoot(cwd)));
   } catch (_) {

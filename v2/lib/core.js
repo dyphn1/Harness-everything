@@ -238,8 +238,8 @@ function acceptRunFolder(card, command, cwd) {
   const to = path.normalize(quoted || bare || '.');
   if (to !== '.' && !path.isAbsolute(to) && !to.startsWith('..')) {
     const start = path.resolve(cwd, path.relative(to, '.'));
-    // First, because a submodule is the root of a repository as well.
-    if (witness.canonicalExisting(path.join(start, to)) === witness.canonicalExisting(cwd) && board.atCardRoot(card, start)) return start;
+    // First, because a submodule is the root of a repository as well. With a `sub/sub` the start is not certain.
+    if (!fs.existsSync(path.join(cwd, to)) && witness.canonicalExisting(path.join(start, to)) === witness.canonicalExisting(cwd) && board.atCardRoot(card, start)) return start;
   }
   return board.atCardRoot(card, cwd) ? cwd : null;
 }

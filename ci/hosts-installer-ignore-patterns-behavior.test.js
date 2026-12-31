@@ -130,6 +130,24 @@ helper.check(
   }
 }
 
+// The shared store of one worktree stays out of Git after another worktree uninstalls.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-exclude-store-'));
+  const [main, linked] = ['main', 'linked'].map(name => path.join(root, name));
+  const identity = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' };
+  const run = (cwd, file, ...args) => execFileSync(file, args, { cwd, encoding: 'utf8', env: identity, stdio: ['ignore', 'pipe', 'pipe'] });
+  const installer = path.resolve(__dirname, '../scripts/harness-install.js');
+  fs.mkdirSync(main);
+  run(main, 'git', 'init', '-q');
+  run(main, 'git', 'commit', '-q', '--allow-empty', '-m', 'init');
+  run(main, 'git', 'worktree', 'add', '-q', '-b', 'linked', linked);
+  run(main, process.execPath, installer, 'install', '--cursor', '--local', '--skill', 'tdd', '-y');
+  run(linked, process.execPath, installer, 'install', '--claude', '--local', '--no-skills', '-y');
+  run(linked, process.execPath, installer, 'uninstall', '--local', '-y');
+  helper.check('the skills of the main checkout stay out of Git after an uninstall in a worktree', run(main, 'git', 'status', '--short') === '');
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
 // A submodule has its own gitdir; resolving info/exclude through Git keeps
 // it isolated from the superproject's exclude file.
 {
