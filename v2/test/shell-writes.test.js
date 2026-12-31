@@ -1,11 +1,13 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const test = require('node:test');
 const { writtenFiles } = require('../lib/shell-writes');
 
-const root = '/repo';
-const files = command => writtenFiles(command, root).map(file => file.replaceAll('\\', '/'));
+// Windows puts the drive in front of an absolute path; it is taken off again, so that the lists read the same.
+const drive = path.parse(path.resolve('/')).root.slice(0, -1);
+const files = command => writtenFiles(command, path.resolve('/repo')).map(file => file.slice(drive.length).replaceAll('\\', '/'));
 
 test('finds plain output redirects, tee targets and sed in-place files', () => {
   for (const command of [
@@ -42,7 +44,8 @@ test('reads each line as a command of its own', () => {
 });
 
 test('finds a target without a space before it, in brackets, and with joined sed options', () => {
-  for (const command of ['cat>a', "cat<<'EOF'>a\nx\nEOF", '(cat > a)', 'sed -Ei s/x/y/ a', 'sed -i -e s/x/y/ -e s/a/b/ a', 'grep cd b; cat > a', 'tee a < b', 'cat b 2>&1 | tee a > /dev/null'])
+  for (const command of ['cat>a', "cat<<'EOF'>a\nx\nEOF", '(cat > a)', 'sed -Ei s/x/y/ a', 'sed -i -e s/x/y/ -e s/a/b/ a', 'grep cd b; cat > a', 'tee a < b', 'cat b 2>&1 | tee a > /dev/null',
+    'echo v2>a', 'cat b 2>c >a', 'sed -i -es/x/y/ a', 'sed -i -e s/x/y/ --file b a', 'sed -i --expression s/x/y/ a'])
     assert.deepEqual(files(command), ['/repo/a'], command);
   for (const command of ['cat a 2>b', 'cat a >&2', 'cat a 2>&1', 'sed --expression=s/i/j/ a', 'sed -n -e s/-i/x/p a', 'pushd sub; cat > a'])
     assert.deepEqual(files(command), [], command);
