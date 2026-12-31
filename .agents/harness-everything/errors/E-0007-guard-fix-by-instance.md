@@ -213,6 +213,19 @@ episodes:
         change: "cc78f5e6, dbb6f491, 78c779b8: one exact form of quoted text counts as text, everything else asks"
         review: "30 million random texts, run in bash 3.2 and zsh; the same test finds the holes of the earlier version"
         result: "Closed. What still asks without need is #765."
+  - episode: 859-hidden-cd-patterns
+    feature: "#859 folder change in a function, eval or sourced file"
+    date: 2026-12-31
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: coordinator+independent
+        result: "A worker guessed the folder change with a second set of patterns beside the command reader: an ordinary `find . -name x; rm -rf dist` was sent back and a function body with a variable got through. All its tests were green."
+      - round: 1
+        change: "The reader marks the folder as unknown, the state that the rules already handled"
+        review: coordinator
+        result: "22 probes right; the review then found that the unknown folder had replaced the known one, so a write to a protected file no longer asked. Repaired by adding instead of replacing."
 ---
 
 ## Cue
