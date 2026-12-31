@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { sense, summary } = require('./sense');
 const { load, match, render, markRuntimeStale, commandForMatch } = require('./experience');
-const { stateDir, repoRoot, harnessHome, cliCommand } = require('./paths');
+const { stateDir, repoRoot, superproject, harnessHome, cliCommand } = require('./paths');
 const witness = require('./witness');
 const board = require('./board');
 const failure = require('./failure');
@@ -125,12 +125,13 @@ function handle(event) {
     const hint = outOfSet.length
       ? `Harness board: edit is outside item ${item}'s write_set (${outOfSet.join(', ')}).`
       : null;
+    const hintKey = outOfSet.length ? `outside-write-set:${item}` : null;
     const found = changed && !card ? affected(cwd, fp) : null;
-    const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === told(hint) ? null : hint].filter(Boolean).join('\n') || null;
+    const context = [changed ? summary(fp, exps, { accept, found }) : null, entries.length ? render(entries) : null, sensed?.hint === told(hintKey) ? null : hint].filter(Boolean).join('\n') || null;
     if (context) deliver(hook, entries.map(e => e.id), 'additionalContext');
     // A start in between has set a new place, which stays.
-    if (moved && readSensed()?.stay === sensed?.stay) saveSensed({ ...place(seen), hint: told(hint) });
-    else if (!moved && sensed && (sensed.hint ?? null) !== (told(hint) ?? null)) saveSensed({ ...readSensed(), hint: told(hint) });
+    if (moved && readSensed()?.stay === sensed?.stay) saveSensed({ ...place(seen), hint: told(hintKey) });
+    else if (!moved && sensed && (sensed.hint ?? null) !== (told(hintKey) ?? null)) saveSensed({ ...readSensed(), hint: told(hintKey) });
     return { context, stopReason: null, lessons: entries.length };
   }
   if (hook === 'prompt') {
@@ -164,8 +165,9 @@ function handle(event) {
       const failedEvent = { action: event.action, cmd: event.command || '', path: event.path, error: event.error || `${event.stderr || ''}\n${event.stdout || ''}`, exitCode: compoundDiagnostic ? 0 : event.exitCode };
       if (event.action === 'Bash' || event.action === 'PowerShell') {
         witness.record(cwd, { session, kind: 'run', cmd: event.command || '', exitCode: event.exitCode ?? 1 });
-        if (card && witness.matchesAccept(event.command || '', card.accept)) {
-          witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: event.exitCode ?? 1, treeHash: witness.treeHash(cwd) });
+        const ranIn = acceptRunFolder(card, event.command || '', cwd);
+        if (ranIn) {
+          witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode: event.exitCode ?? 1, treeHash: witness.treeHash(ranIn) });
         }
       }
       const deliveryFile = path.join(dir, 'deliveries.jsonl');
@@ -197,8 +199,9 @@ function handle(event) {
       if ((exitCode === 0 || exitCode === null) && witness.isSyncCommand(event.command || '')) {
         witness.rebaselineIfHeadMoved(cwd, session);
       }
-      if (card && witness.matchesAccept(event.command || '', card.accept)) {
-        witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode, treeHash: witness.treeHash(cwd) });
+      const ranIn = acceptRunFolder(card, event.command || '', cwd);
+      if (ranIn) {
+        witness.recordItemAccept(boardDir, item, { session, cmd: event.command, exitCode, treeHash: witness.treeHash(ranIn) });
       }
     }
     else witness.record(cwd, { session, kind: 'edit', path: event.path });
@@ -227,14 +230,31 @@ function handle(event) {
   return { context: null, stopReason: null };
 }
 
+// The folder in which the card's own accept command started, or null when this was another run. Claude Code stays
+// in the folder of a `cd sub && …` and reports that one after the command (#867), so the way back is worked out.
+function acceptRunFolder(card, command, cwd) {
+  if (!card || !witness.matchesAccept(command, card.accept)) return null;
+  const [, quoted, bare] = /^cd (?:["']([^"'$`]+)["']|([^\s"'$`;&|]+)) && /.exec(card.accept.trim()) || [];
+  const to = path.normalize(quoted || bare || '.');
+  if (to !== '.' && !path.isAbsolute(to) && !to.startsWith('..')) {
+    const start = path.resolve(cwd, path.relative(to, '.'));
+    // First, because a submodule is the root of a repository as well. With a `sub/sub` the start is not certain.
+    if (!fs.existsSync(path.join(cwd, to)) && witness.canonicalExisting(path.join(start, to)) === witness.canonicalExisting(cwd) && board.atCardRoot(card, start)) return start;
+  }
+  return board.atCardRoot(card, cwd) ? cwd : null;
+}
+
 // The v1 plugin hooks do one thing after a command: record the card's own accept run and say what is next.
 function ownAcceptRun({ cwd, env, session, command, exitCode }) {
-  const boardDir = board.findBoard(cwd, env);
-  const item = boardDir && board.resolveItem(boardDir, cwd, env);
+  const root = repoRoot(cwd);
+  const find = (from) => { const dir = from && board.findBoard(from, env); return { dir, item: dir && board.resolveItem(dir, from, env) }; };
+  let { dir: boardDir, item } = find(cwd);
+  if (!item && root) ({ dir: boardDir, item } = find(superproject(root))); // the command left the shell in a submodule
   const card = item && board.loadCard(boardDir, item);
-  if (!card || !witness.matchesAccept(command, card.accept) || !board.atCardRoot(card, cwd)) return null;
-  witness.recordItemAccept(boardDir, item, { session, cmd: command, exitCode, treeHash: witness.treeHash(cwd, { keepObjects: false }) });
-  return board.nextStep(boardDir, item, { cwd, env }).line;
+  const start = acceptRunFolder(card, command, cwd);
+  if (!start) return null;
+  witness.recordItemAccept(boardDir, item, { session, cmd: command, exitCode, treeHash: witness.treeHash(start, { keepObjects: false }) });
+  return board.nextStep(boardDir, item, { cwd: start, env }).line;
 }
 
 // One host action can hold several events (a patch over many files): they share one lesson limit.

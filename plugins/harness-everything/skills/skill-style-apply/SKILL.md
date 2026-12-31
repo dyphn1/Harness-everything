@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   alias: skill-style
   author: Miya Daniel
-  version: 1.21.6
+  version: 1.36.5
 ---
 
 # Skill Style Apply
@@ -19,7 +19,7 @@ Apply the Harness writing standard when creating or refactoring `SKILL.md` files
 | **Trigger / Input** | Creating, reviewing, or refactoring a Harness `SKILL.md`. |
 | **Expected Output** | A concise, complete, non-overlapping `SKILL.md`. |
 | **State Mutations** | None; this is a writing and review standard. |
-| **Enforcement Gate** | `npm run test:consistency` plus style-guide review. |
+| **Enforcement Gate** | The repository's own skill checks plus style-guide review. |
 
 ## USE FOR:
 - Creating a new SKILL.md file

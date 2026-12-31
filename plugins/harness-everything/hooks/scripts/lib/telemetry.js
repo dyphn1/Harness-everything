@@ -51,8 +51,8 @@ function localId(prefix, value) {
 
 function safeSkillName(value) {
   const text = String(value || '').trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(text)) return null;
-  return text.toLowerCase();
+  const match = text.match(/^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,79}:)?([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/);
+  return match ? match[1].toLowerCase() : null;
 }
 
 function safeToolName(value) {

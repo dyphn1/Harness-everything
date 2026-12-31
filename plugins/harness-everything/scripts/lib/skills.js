@@ -555,17 +555,23 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
 
   fs.mkdirSync(target.path, { recursive: true });
   let added = 0;
-  const trackedPaths = new Set((manifest.readManifest(target.manifestPath).agents || []).map(agent => agent.filePath));
+  const trackedAgents = new Map((manifest.readManifest(target.manifestPath).agents || []).map(agent => [agent.filePath, agent]));
+  const trackedPaths = new Set(trackedAgents.keys());
   for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
     const sourcePath = path.join(sourceDir, entry.name);
     const destPath = path.join(target.path, entry.name);
+    const source = fs.readFileSync(sourcePath, 'utf8');
     if (fs.existsSync(destPath)) {
-      const source = fs.readFileSync(sourcePath, 'utf8');
       const existing = fs.readFileSync(destPath, 'utf8');
       if (source !== existing) {
-        console.warn(`  ⚠️ Preserved existing agent without overwrite: ${displayPath(destPath)}`);
-        continue;
+        const { isShippedAgent, guidanceHash } = require('./shipped');
+        const recorded = trackedAgents.get(destPath);
+        if (!recorded || (recorded.sha256 !== guidanceHash(existing) && !isShippedAgent(existing))) {
+          console.warn(`  ⚠️ Preserved existing agent without overwrite: ${displayPath(destPath)}`);
+          continue;
+        }
+        fs.writeFileSync(destPath, source, 'utf8');
       }
       if (!trackedPaths.has(destPath)) {
         console.warn(`  ⚠️ Preserved pre-existing identical agent without claiming ownership: ${displayPath(destPath)}`);
@@ -577,7 +583,8 @@ function installAgentsToTarget({ target, harnessSourceDir, packageVersion, renam
     }
     const agentInfo = parseFrontmatter(sourcePath);
     const agentName = (agentInfo && agentInfo.name) || entry.name.replace(/\.md$/i, '');
-    manifest.recordAgentInstall(target.manifestPath, packageVersion, agentName, destPath);
+    manifest.recordAgentInstall(target.manifestPath, packageVersion, agentName, destPath,
+      require('./shipped').guidanceHash(source));
   }
 
   if (added) console.log(`  ✅ ${added} agents: ${target.label}`);

@@ -102,13 +102,13 @@ function recordSkillInstall(manifestPath, packageVersion, skillId, dirPath, link
   writeManifest(manifestPath, data);
 }
 
-function recordAgentInstall(manifestPath, packageVersion, agentId, filePath) {
+function recordAgentInstall(manifestPath, packageVersion, agentId, filePath, sha256) {
   const data = readManifest(manifestPath);
   data.package = PACKAGE_NAME;
   data.version = packageVersion;
   data.updatedAt = new Date().toISOString();
   const idx = data.agents.findIndex(agent => agent.filePath === filePath);
-  const entry = { id: agentId, filePath, installedAt: new Date().toISOString() };
+  const entry = { id: agentId, filePath, installedAt: new Date().toISOString(), ...(sha256 ? { sha256 } : {}) };
   if (idx !== -1) data.agents[idx] = entry;
   else data.agents.push(entry);
   writeManifest(manifestPath, data);
