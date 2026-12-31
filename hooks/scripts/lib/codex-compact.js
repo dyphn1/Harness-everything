@@ -60,15 +60,19 @@ function transcriptVerified(context, payload, turn) {
       const item = event.item;
       if (item?.type === 'CommandExecution') {
         const args = item.command;
-        if (!Array.isArray(args) || args.length !== 3 || !/^(?:sh|bash|zsh)$/.test(path.basename(args[0])) ||
-            !['-c', '-lc'].includes(args[1]) || typeof args[2] !== 'string' || typeof item.cwd !== 'string') {
-          verified = null;
-          continue;
-        }
+        if (!Array.isArray(args) || !args.length || typeof args[0] !== 'string' || typeof item.cwd !== 'string') continue;
+        let command;
+        if (/^(?:sh|bash|zsh)$/.test(path.basename(args[0])) && args.length === 3 && ['-c', '-lc'].includes(args[1]) && typeof args[2] === 'string') {
+          command = args[2];
+        } else if (/^(?:powershell|pwsh)(?:\.exe)?$/i.test(path.win32.basename(args[0]))) {
+          const commandFlag = args.findIndex(arg => typeof arg === 'string' && /^-(?:command|c)$/i.test(arg));
+          if (commandFlag < 1 || commandFlag !== args.length - 2 || typeof args[commandFlag + 1] !== 'string') continue;
+          command = args[commandFlag + 1];
+        } else continue;
         const cwd = fs.realpathSync(item.cwd.startsWith('file:') ? fileURLToPath(item.cwd) : item.cwd);
         const relative = path.relative(root, cwd);
         const inScope = !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
-        if (inScope && isVerificationShell(args[2], { cwd, root })) {
+        if (inScope && isVerificationShell(command, { cwd, root })) {
           verified = item.status === 'completed' && item.exit_code === 0;
         }
         // Any other command leaves the result as it is: whether it changed something cannot be told from

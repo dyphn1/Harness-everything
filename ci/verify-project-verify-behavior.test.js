@@ -10,6 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 const VERIFY = require('./lib/skill-paths').skillPath('harness-everything', 'scripts', 'project-verify.js');
 const { isVerificationShell } = require('../hooks/scripts/lib/workflow-isolation');
 const { hasCommitHook, hookIsRunnable } = require('../scripts/lib/verification-contract');
+const bundledIsVerificationCommand = require('../skills/workflow/harness-everything/scripts/lib/verification-contract').isVerificationCommand;
 const { getWorkspaceKey } = require('../scripts/lib/workspace');
 
 function run(command, args, cwd, options = {}) {
@@ -418,6 +419,7 @@ try {
   const posixRepo = physicalRepo.replace(/\\/g, '/');
   const outside = fs.mkdtempSync(path.join(temp, 'outside-'));
   fs.mkdirSync(path.join(classifyRepo, 'pkg'), { recursive: true });
+  fs.mkdirSync(path.join(classifyRepo, 'sub project'), { recursive: true });
   fs.mkdirSync(path.join(classifyRepo, '--'), { recursive: true });
   fs.mkdirSync(path.join(outside, 'pkg'), { recursive: true });
   fs.writeFileSync(path.join(classifyRepo, 'not-a-dir.txt'), 'x\n');
@@ -471,8 +473,6 @@ try {
       `cd "${physicalRepo}" &&`,
       // Bash destination differs from a naive path.resolve: CDPATH-sensitive
       // bare relatives and option-like targets fail closed (PR #307 review).
-      'cd pkg && npm test',
-      'cd "pkg" && npm test',
       'cd -- && npm test',
       'cd "--" && npm test',
       'cd - && npm test',
@@ -494,6 +494,31 @@ try {
       assert.strictEqual(classify(value, { cwd: classifyRepo, root: classifyRepo }), false, `${label}: unexpected input ${JSON.stringify(value)}`);
     }
   }
+
+  const previousCdpath = process.env.CDPATH;
+  delete process.env.CDPATH;
+  const verifyCwdPrelude = {
+    canonical: require('../scripts/lib/verification-contract').isVerificationCommand,
+    bundled: bundledIsVerificationCommand,
+  };
+  for (const [label, classify] of Object.entries(verifyCwdPrelude)) {
+    assert.strictEqual(classify('cd pkg && npm test', { cwd: classifyRepo, root: classifyRepo }), true, `${label}: existing bare subdirectory counts when CDPATH is unset`);
+    assert.strictEqual(classify('cd "pkg" && npm test', { cwd: classifyRepo, root: classifyRepo }), true, `${label}: quoted bare subdirectory counts when CDPATH is unset`);
+    assert.strictEqual(classify("cd 'sub project' && npm test", { cwd: classifyRepo, root: classifyRepo }), true, `${label}: quoted bare subdirectory with spaces counts when CDPATH is unset`);
+    fs.mkdirSync(path.join(classifyRepo, 'packages', 'api'), { recursive: true });
+    assert.strictEqual(classify('cd packages/api && npm test', { cwd: classifyRepo, root: classifyRepo }), true, `${label}: a nested bare folder counts`);
+    for (const [folder, spelling] of [['pkg', 'pkg'], ['pkg', './pkg'], ['packages/api', 'packages/api/']]) {
+      assert.strictEqual(classify(`cd ${spelling} && npm test`, { cwd: path.join(classifyRepo, folder), root: classifyRepo }), true, `${label}: ${spelling} counts when the host reports the folder after the command`);
+    }
+    assert.strictEqual(classify('cd other && npm test', { cwd: path.join(classifyRepo, 'pkg'), root: classifyRepo }), false, `${label}: a folder that is not there stays unverified`);
+    assert.strictEqual(classify('cd packages/../pkg && npm test', { cwd: classifyRepo, root: classifyRepo }), false, `${label}: a parent step inside the path stays unverified`);
+    assert.strictEqual(classify('cd missing && npm test', { cwd: classifyRepo, root: classifyRepo }), false, `${label}: missing bare subdirectory stays unverified`);
+    assert.strictEqual(classify('CDPATH=../outside cd pkg && npm test', { cwd: classifyRepo, root: classifyRepo }), false, `${label}: a command that sets CDPATH stays unverified`);
+    process.env.CDPATH = outside;
+    assert.strictEqual(classify('cd pkg && npm test', { cwd: classifyRepo, root: classifyRepo }), false, `${label}: environment CDPATH makes a bare target uncertain`);
+    delete process.env.CDPATH;
+  }
+  if (previousCdpath !== undefined) process.env.CDPATH = previousCdpath;
 
   // Where Bash is available, prove the CDPATH hazard is real: `cd pkg` leaves
   // the repository even though <repo>/pkg exists, so the bare form must not count.
