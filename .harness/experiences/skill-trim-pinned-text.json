@@ -12,7 +12,7 @@
     ],
     "path": "^skills/.*SKILL\\.md$"
   },
-  "text": "Tests pin sentences of SKILL.md word for word. Before you shorten or reword one, search ci/ for its phrases and change only text that no test reads.",
+  "text": "Tests pin sentences of SKILL.md word for word. Before you shorten or reword one, open the tests in ci/ that read this file, keep every sentence they expect exactly as it is, and run those tests before you hand it in.",
   "witness": "E-0025: four episodes; each trim passed the token budget and failed self-regression",
   "source": "E-0025"
 }

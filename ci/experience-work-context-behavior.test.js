@@ -13,6 +13,7 @@ const test = require('node:test');
 const ROOT = path.resolve(__dirname, '..');
 const CLAUDE = path.join(ROOT, 'hooks/scripts/experience-deliver.js');
 const CODEX = path.join(ROOT, 'hooks/scripts/codex-experience-deliver.js');
+const V2_CODEX = path.join(ROOT, 'v2/hooks/codex.js');
 const CLI = path.join(ROOT, 'bin/cli.js');
 
 function lesson(id, address = {}, extra = {}) {
@@ -138,6 +139,31 @@ test('edits deliver path lessons on both hosts, and the board hint is not repeat
   const broken = fs.readdirSync(path.join(f.env.HARNESS_HOME, 'boards'), { recursive: true }).find(file => /alpha\.json$/.test(file));
   fs.writeFileSync(path.join(f.env.HARNESS_HOME, 'boards', broken), '{');
   assert.match(f.run(path.join(ROOT, 'hooks/scripts/subagent-context.js'), { hook_event_name: 'SubagentStart', agent_type: 'x', agent_id: 'a1' }), /Harness: .*alpha/, 'a broken card is named to a subagent');
+});
+
+test('shell writes deliver file-addressed lessons through each real hook', t => {
+  const f = fixture(t);
+  f.machine(lesson('written-file', { action: ['Edit', 'Write'], command: undefined, path: '^skills/demo/SKILL\\.md$' }));
+  const run = (hook, command) => {
+    f.run(hook, { hook_event_name: 'SessionStart', source: 'startup' });
+    return f.run(hook, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+  };
+  for (const command of [
+    'cat skills/demo/SKILL.md', 'grep x skills/demo/SKILL.md', 'sed -n 1p skills/demo/SKILL.md',
+    'cat 2> skills/demo/SKILL.md', 'cat < skills/demo/SKILL.md',
+    "echo 'cat > skills/demo/SKILL.md'", "cat <<'EOF'\nskills/demo/SKILL.md\nEOF",
+  ]) assert.equal(run(V2_CODEX, command), '', command);
+  for (const [hook, command] of [
+    [V2_CODEX, "cat > skills/demo/SKILL.md <<'EOF'\ntext\nEOF"],
+    [V2_CODEX, 'sed -i.bak s/x/y/ skills/demo/SKILL.md'],
+    [V2_CODEX, 'tee skills/demo/SKILL.md'],
+    [CLAUDE, "cat > skills/demo/SKILL.md <<'EOF'\ntext\nEOF"],
+    [CODEX, "cat > skills/demo/SKILL.md <<'EOF'\ntext\nEOF"],
+  ]) assert.match(run(hook, command), /LESSON written-file/, `${path.basename(hook)}: ${command}`);
+  f.run(V2_CODEX, { hook_event_name: 'SessionStart', source: 'startup' });
+  const repeated = command => f.run(V2_CODEX, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+  assert.match(repeated('cat > skills/demo/SKILL.md && tee skills/demo/SKILL.md'), /LESSON written-file/);
+  assert.equal(repeated('tee skills/demo/SKILL.md'), '', 'the same lesson is claimed only once per session');
 });
 
 test('a store with only broken files is silent, and beside a valid one it does not matter', t => {
