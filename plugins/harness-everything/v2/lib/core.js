@@ -11,6 +11,7 @@ const board = require('./board');
 const failure = require('./failure');
 const { detectCounterExample } = require('./experience');
 const { affected } = require('./affected');
+const { writtenFiles } = require('./shell-writes');
 
 // Experience `path` regexes are repo-relative with '/'; hosts give absolute (possibly aliased) paths.
 function repoRel(cwd, file) {
@@ -116,7 +117,11 @@ function handle(event) {
     // Calls that run at the same time all see the same move; the first one tells it and writes it down.
     const moved = !visit && sensed?.environmentKey !== environmentKey && witness.claim(movesDir, sensed?.stay || '', environmentKey);
     const changed = moved && !seen.includes(environmentKey);
-    const entries = firstTime(hook, match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp }, { limit: Infinity }));
+    const matches = match(exps, { phase: hook, action: event.action, command: commandForMatch(event.command), path: repoRel(cwd, event.path), content: event.content, fp }, { limit: Infinity });
+    if (event.action === 'Bash') for (const file of writtenFiles(event.command || '', cwd)) {
+      matches.push(...match(exps, { phase: hook, action: 'Edit', path: repoRel(cwd, file), fp }, { limit: Infinity }));
+    }
+    const entries = firstTime(hook, [...new Map(matches.map(entry => [entry.id, entry])).values()]);
     const attemptedPath = event.path && repoRel(cwd, event.path);
     const attemptedOut = card && attemptedPath && !card.write_set.some((p) => attemptedPath === p || (p.endsWith('/') && attemptedPath.startsWith(p)));
     const outOfSet = card ? [...new Set([...(attemptedOut ? [attemptedPath] : []), ...board.writeSetDiff(cwd, card)])] : [];
