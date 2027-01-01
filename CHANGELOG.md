@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.36.6](https://github.com/dyphn1/Harness-everything/compare/v1.36.5...v1.36.6) (2027-01-01)
+
+### Bug Fixes
+
+* **experience:** deliver a lesson about a file when the shell writes that file ([d49614a](https://github.com/dyphn1/Harness-everything/commit/d49614a09e435207cc96f08de9bb8e4ba5291c92)), closes [#879](https://github.com/dyphn1/Harness-everything/issues/879)
+* **experience:** read more sed and redirect forms, and test them on windows paths ([613bcc2](https://github.com/dyphn1/Harness-everything/commit/613bcc2bfda290ffa92072d8b6620e4ca6f2182f)), closes [#879](https://github.com/dyphn1/Harness-everything/issues/879)
+* **experience:** tell the agent to open and run the tests that pin a skill text ([fb16d5f](https://github.com/dyphn1/Harness-everything/commit/fb16d5faed3175ff5db29829a47c0283cc639d4f)), closes [#880](https://github.com/dyphn1/Harness-everything/issues/880)
+
 ## [1.36.5](https://github.com/dyphn1/Harness-everything/compare/v1.36.4...v1.36.5) (2026-12-31)
 
 ### Bug Fixes
