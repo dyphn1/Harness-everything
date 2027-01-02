@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { execSync } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot, getSessionDir } = require('./lib/harness-state');
@@ -11,7 +11,21 @@ function waitAfter(scanMs) {
   return scanMs >= 100 ? Math.min(MAX_WAIT_MS, scanMs * 20) : 0;
 }
 
-function main(payload) {
+// The output of a git read, or null when it fails. Both reads run at the same time, because the host waits for them.
+const MAX_OUTPUT = 1024 * 1024;
+function startGit(cwd, args) {
+  const child = spawn('git', args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  const output = new Promise(resolve => {
+    const chunks = [];
+    let size = 0;
+    child.stdout.on('data', chunk => { chunks.push(chunk); if ((size += chunk.length) > MAX_OUTPUT) child.kill(); });
+    child.on('error', () => resolve(null));
+    child.on('close', code => resolve(code === 0 && size <= MAX_OUTPUT ? Buffer.concat(chunks).toString('utf8').trim() : null));
+  });
+  return { output, stop: () => child.kill() };
+}
+
+async function main(payload) {
   try {
     const root = getWorkspaceRoot(payload);
     const stateFile = path.join(getSessionDir(root, payload && (payload.session_id || payload.sessionId)), 'context-compact-state.json');
@@ -28,7 +42,11 @@ function main(payload) {
 
     // Let's run a quick Git check to estimate context size from modified files
     const startedAt = performance.now();
-    const statusRaw = execSync('git status --porcelain --untracked-files=all', { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const status = startGit(root, ['status', '--porcelain', '--untracked-files=all']);
+    const diff = startGit(root, ['diff', '--numstat']);
+    const statusRaw = await status.output;
+    if (!statusRaw) diff.stop();
+    if (statusRaw === null) process.exit(0);
     const save = () => {
       // A call that ran at the same time may have set a longer wait: keep it. Without a lock two
       // writes can still cross; that costs one more scan.
@@ -47,18 +65,9 @@ function main(payload) {
     const modifiedCount = lines.length;
 
     let totalDiffLines = 0;
-    try {
-      const diffStat = execSync('git diff --numstat', { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-      if (diffStat) {
-        diffStat.split('\n').forEach(line => {
-          const [added, deleted] = line.split('\t');
-          if (added && added !== '-' && deleted && deleted !== '-') {
-            totalDiffLines += parseInt(added) + parseInt(deleted);
-          }
-        });
-      }
-    } catch (err) {
-      // Ignore git errors
+    for (const line of (await diff.output || '').split('\n')) {
+      const [added, deleted] = line.split('\t');
+      if (added && added !== '-' && deleted && deleted !== '-') totalDiffLines += parseInt(added) + parseInt(deleted);
     }
 
     // Thresholds for warning

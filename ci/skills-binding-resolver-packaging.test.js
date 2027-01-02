@@ -372,7 +372,7 @@ test('plugin sync materializes byte-identical helpers into canonical and package
   copy(path.join(REPO, 'scripts/harness-install.js'), path.join(root, 'scripts/harness-install.js'));
   copy(path.join(REPO, 'hooks/scripts/codex-session-start.js'), path.join(root, 'hooks/scripts/codex-session-start.js'));
   copy(path.join(REPO, 'hooks/scripts/lib/harness-state.js'), path.join(root, 'hooks/scripts/lib/harness-state.js'));
-  for (const file of ['observations.js', 'command-name.js', 'stored-names.js']) {
+  for (const file of ['observations.js', 'command-name.js', 'hash.js', 'stored-names.js']) {
     copy(path.join(REPO, 'hooks/scripts/lib', file), path.join(root, 'hooks/scripts/lib', file));
   }
   for (const dir of ['v2/bin', 'v2/lib', 'v2/hooks']) fs.cpSync(path.join(REPO, dir), path.join(root, dir), { recursive: true });

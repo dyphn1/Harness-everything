@@ -5,10 +5,10 @@
 // behavior counters, and the agent's own harness-label line. Telemetry stays
 // content-free; this is a separate channel that never leaves the machine.
 
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { sha256 } = require('./hash');
 const { plainName } = require('./command-name');
 const { currentName } = require('./stored-names');
 
@@ -35,7 +35,7 @@ function storeRoot(env = process.env) {
 }
 
 function sha(value, length = 64) {
-  return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, length);
+  return sha256(value).slice(0, length);
 }
 
 function escapeRegExp(value) {
@@ -580,7 +580,7 @@ function eventsDir(root, sessionId, turn) {
 function writeEvent(root, sessionId, turn, delta) {
   const dir = eventsDir(root, sessionId, turn);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const name = `${process.pid}-${process.hrtime.bigint()}-${crypto.randomBytes(4).toString('hex')}`;
+  const name = `${process.pid}-${process.hrtime.bigint()}-${Math.random().toString(16).slice(2, 10)}`;
   const tmp = path.join(dir, `.${name}.tmp`);
   fs.writeFileSync(tmp, JSON.stringify(delta), { mode: 0o600 });
   fs.renameSync(tmp, path.join(dir, `${name}.json`));

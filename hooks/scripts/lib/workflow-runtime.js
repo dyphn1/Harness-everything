@@ -4,7 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot, getSessionDir, getSessionId, getStateRoot } = require('./harness-state');
 const { atomicWriteJson, readJson } = require('./team-contracts');
-const { isBindingCurrent } = require('./binding-resolver');
 const { currentName, currentPlan, isReviewer, isTeamWorkflow } = require('./stored-names');
 
 const OPEN_STATES = new Set(['pending', 'active', 'running', 'failed', 'blocked', 'escaped']);
@@ -121,7 +120,7 @@ function unresolvedStages(match, workflow, lastEditAt = 0) {
     const bindings = [...(contract.requiredBindings || []), ...(contract.optionalBindings || [])];
     const unresolvedBindings = bindings.filter(binding => {
       if (binding.required === false && binding.status === 'not-needed') return false;
-      return binding.status !== 'loaded' || !isBindingCurrent(binding, match.run.workspaceRoot);
+      return binding.status !== 'loaded' || !require('./binding-resolver').isBindingCurrent(binding, match.run.workspaceRoot);
     });
     if (unresolvedBindings.length) {
       unresolved.push(`${stageId}:binding-unresolved:${unresolvedBindings.map(binding => binding.id).join(',')}`);

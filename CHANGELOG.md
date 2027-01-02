@@ -1179,6 +1179,9 @@ Claude-Session: https://claude.ai/code/session_01RPz4xUrN12wGoL19istZUE
 
 ## [Unreleased]
 
+* **hooks:** a Bash call on Claude Code waits less for the hooks before and after it; what they say and decide is the same
+* **workflow:** a `perf-change` step for making a hot path faster: a limit for each part, no caches or limits in place of a fix, and only changes that `perf-compare.js` measures as a gain
+
 * **hints:** `verify-install`, `doctor` and `update` print commands that work without `harness` on the PATH
 * **update:** `--dry-run` says that nothing was changed, and why a host of the same version is updated
 * **dispatch:** `lint` names the files or the check that a card leaves out

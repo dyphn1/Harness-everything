@@ -2,7 +2,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 
 function skillInventory() {
   const packageRoot = path.resolve(__dirname, '..', '..', '..');
@@ -71,6 +70,7 @@ const PACKAGED_BINDING_PATHS = Object.freeze({
   'security-review': 'security-review/SKILL.md',
   'code-review': 'code-review/SKILL.md',
   'review-guidance': 'harness-everything/references/triage-and-tiers.md',
+  'perf-iterate': 'harness-everything/references/perf-iterate.md',
 });
 
 const CORE_BINDING_OWNERS = Object.freeze({
@@ -81,6 +81,7 @@ const CORE_BINDING_OWNERS = Object.freeze({
   'security-review': 'security-review',
   'code-review': 'code-review',
   'review-guidance': 'harness-everything',
+  'perf-iterate': 'harness-everything',
 });
 
 function selectedArtifact() {
@@ -149,9 +150,9 @@ function resolveCoreBinding(binding, artifact) {
   const { skillDir } = skillInventory();
   const registration = skillDir(artifact.root, spec.owner, { layout: artifact.layout });
   if (registration.status !== 'present') return { availability: 'missing', file: null };
-  const relativeFile = binding.id === 'review-guidance'
-    ? path.join(registration.dir, 'references', 'triage-and-tiers.md')
-    : path.join(registration.dir, 'SKILL.md');
+  // The identity path is <owner>/<file>; only the folder of the owner differs between layouts. An old id in
+  // front of it (verification-loop) is the owner too.
+  const relativeFile = path.join(registration.dir, ...spec.identityPath.split('/').slice(1));
   const file = readableContainedFile(artifact.root, relativeFile);
   return file ? { availability: 'available', file } : { availability: 'missing', file: null };
 }
@@ -193,7 +194,7 @@ function bindingIdentity(binding, workspaceRoot) {
       bindingId: binding.id,
       ...(binding.source ? { source: binding.source } : {}),
       entry: relative,
-      sha256: crypto.createHash('sha256').update(content).digest('hex'),
+      sha256: require('crypto').createHash('sha256').update(content).digest('hex'),
     };
   } catch (_) {
     return null;

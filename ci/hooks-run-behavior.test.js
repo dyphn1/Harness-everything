@@ -108,16 +108,21 @@ test('a script that fails, exits or talks nonsense takes nothing from the others
   for (const input of ['', '{', 'null', '[]', '{"hook_event_name":"PreToolUse"}', '{"hook_event_name":"Other"}']) assert.equal(run(group.hooks[0].command, input).stdout, '', input);
 });
 
-test('one event asks git once for the folder of the repository', { skip: process.platform === 'win32' && 'the counting git is a shell script' }, t => {
+test('one event asks git once for the folders of the repository', { skip: process.platform === 'win32' && 'the counting git is a shell script' }, t => {
   const { base, repo } = world(t, 's');
   const real = spawnSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const bin = path.join(base, 'bin'), log = path.join(base, 'git.log');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$*" >> "${log}"\nexec "${real}" "$@"\n`, { mode: 0o755 });
-  const r = spawnSync(process.execPath, [path.join(ROOT, 'hooks/scripts/hooks-run.js'), '--claude'], { cwd: repo, encoding: 'utf8',
-    env: { ...process.env, HOME: base, HARNESS_HOME: path.join(base, '.harness'), HARNESS_STATE_HOME: path.join(base, 'state'), PATH: `${bin}:${process.env.PATH}` },
-    input: JSON.stringify({ session_id: 'git', cwd: repo, hook_event_name: 'PreToolUse', ...EVENTS[0][1] }) });
-  assert.equal(r.status, 0, r.stderr);
-  const calls = fs.readFileSync(log, 'utf8').split('\n').filter(line => line === 'rev-parse --show-toplevel');
-  assert.ok(calls.length >= 1 && calls.length <= 2, `${calls.length} times`);
+  const asked = extra => {
+    fs.writeFileSync(log, '');
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'hooks/scripts/hooks-run.js'), '--claude'], { cwd: repo, encoding: 'utf8',
+      env: { ...process.env, HOME: base, HARNESS_HOME: path.join(base, '.harness'), HARNESS_STATE_HOME: path.join(base, 'state'), PATH: `${bin}:${process.env.PATH}`, ...extra },
+      input: JSON.stringify({ session_id: 'git', cwd: repo, hook_event_name: 'PreToolUse', ...EVENTS[0][1] }) });
+    assert.equal(r.status, 0, r.stderr);
+    return fs.readFileSync(log, 'utf8').split('\n').filter(line => line.startsWith('rev-parse')).length;
+  };
+  assert.ok(asked({}) <= 1, 'an ordinary repository is read from its files');
+  const times = asked({ GIT_CEILING_DIRECTORIES: '/nowhere' }); // with this, only git knows
+  assert.ok(times >= 1 && times <= 2, `${times} times`);
 });

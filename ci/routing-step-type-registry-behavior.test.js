@@ -34,7 +34,7 @@ const workflowObligations = require(path.join(ROOT, 'hooks/scripts/lib/workflow-
 const { getSessionDir } = require(path.join(ROOT, 'hooks/scripts/lib/harness-state.js'));
 const compat = require(path.join(ROOT, 'scripts/codex-hooks-manage.js'));
 
-const EXPECTED_IDS = ['behavior-change', 'commit', 'doc-change', 'review', 'verification'];
+const EXPECTED_IDS = ['behavior-change', 'commit', 'doc-change', 'perf-change', 'review', 'verification'];
 const { NAMES } = require('../hooks/scripts/lib/stored-names');
 const LEGACY_2AN_SHA256 = 'fa80a318bcb7e31cde7a05f5a6193656b86ed28976961fe3ea89e3fc6db75cb1';
 const LEGACY_2AR_SHA256 = '45ccb96cd04c7eae38113ee21c634326bdbedbc76a8611d78c1a92d017424120';
@@ -240,7 +240,7 @@ console.log('=== Stage A: workflow step-type registry ===');
 
 let registry = null;
 try { registry = readJson(sourceRegistryFile); } catch (_) { /* asserted below as RED */ }
-checkCase('registry file exists with exactly five declarative step types', () => {
+checkCase('registry file exists with exactly six declarative step types', () => {
   assert.ok(Array.isArray(registry), 'step-types.json must contain an array');
   assert.deepStrictEqual(registry.map(entry => entry.id).sort(), EXPECTED_IDS);
   for (const entry of registry) assert.deepStrictEqual(Object.keys(entry).sort(), [

@@ -2,19 +2,16 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const crypto = require('node:crypto');
-const { repoRoot, superproject, harnessHome, cliCommand } = require('./paths');
+const { sha256 } = require('../../hooks/scripts/lib/hash');
+const spawnSync = (...args) => require('node:child_process').spawnSync(...args); // loaded when a program starts
+const { gitPlace, repoRoot, superproject, harnessHome, cliCommand } = require('./paths');
 const { treeHash, canonicalExisting } = require('./witness');
 const witness = require('./witness');
 const { loadRenameMap } = require('../../scripts/lib/rename-map');
 
 function commonRoot(cwd) {
-  const root = repoRoot(cwd);
-  if (!root) return null;
-  const r = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8', windowsHide: true });
-  if (r.error || r.status !== 0) return null;
-  return path.resolve(root, (r.stdout || '').trim(), '..');
+  const place = gitPlace(cwd);
+  return place && path.resolve(place.commonDir, '..');
 }
 
 // Work division is session data, not repo content: one board per repository
@@ -23,7 +20,7 @@ function commonRoot(cwd) {
 function boardHome(cwd = process.cwd(), env = process.env) {
   const common = commonRoot(cwd);
   if (!common) return null;
-  const key = crypto.createHash('sha256').update(canonicalExisting(common)).digest('hex').slice(0, 16);
+  const key = sha256(canonicalExisting(common)).slice(0, 16);
   return path.join(harnessHome(env), 'boards', key);
 }
 

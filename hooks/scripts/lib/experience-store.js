@@ -5,7 +5,6 @@
 // keeping records in errors-index.json (separate from observations-index.json
 // and predictor training exports).
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -435,7 +434,7 @@ function appendOccurrence(input, options = {}) {
     const hasIdempotencyKey = Boolean(sessionKey && toolUseId);
     const provisionalId = hasIdempotencyKey
       ? makeProvisionalId(['occurrence', workspaceKey, host, sessionKey, toolUseId])
-      : makeProvisionalId(['occurrence', workspaceKey, host, signature, createdAt, crypto.randomBytes(8).toString('hex')]);
+      : makeProvisionalId(['occurrence', workspaceKey, host, signature, createdAt, require('node:crypto').randomBytes(8).toString('hex')]);
 
     const record = {
       schemaVersion: SCHEMA_VERSION,
