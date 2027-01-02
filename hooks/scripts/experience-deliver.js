@@ -7,26 +7,10 @@ const MAX_INPUT_BYTES = 64 * 1024;
 // A post-command payload carries the command output; past the bound above it only records the accept run.
 const MAX_POST_INPUT_BYTES = 1024 * 1024;
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
-let state;
+// A missing piece leaves the hook silent. The lesson code is loaded only for an event that can have a lesson.
+const load = name => { try { return require(name); } catch (_) { return undefined; } };
+const state = load('./lib/harness-state');
 let matcher;
-try {
-  state = require('./lib/harness-state');
-  matcher = require('./lib/experience-match');
-} catch (_) {
-  // Missing runtime pieces leave the host hook fail-open and silent.
-}
-let localErrorSource;
-try {
-  localErrorSource = require('./lib/experience-draft-source');
-} catch (_) {
-  // Missing provisional source leaves the host hook fail-open.
-}
-let localErrors;
-try {
-  localErrors = require('./lib/experience-store');
-} catch (_) {
-  // Missing local error store leaves capture fail-open and silent.
-}
 
 let workContext = () => null;
 try {
@@ -69,7 +53,8 @@ function structuredExitCode(payload) {
 }
 
 function captureFailure(payload, workspace, sessionIdentity, command, event) {
-  if (!localErrors || typeof localErrors.appendOccurrence !== 'function') return;
+  const localErrors = load('./lib/experience-store');
+  if (typeof localErrors?.appendOccurrence !== 'function') return;
   try {
     const matchedLedgerIds = typeof matcher?.peekRepoMatches === 'function'
       ? matcher.peekRepoMatches({ workspaceRoot: workspace.workspaceRoot, event })
@@ -101,7 +86,7 @@ function handle(payload) {
   const work = [scopeNote(payload), workContext('claude-code', payload)].filter(Boolean).join('\n\n');
   let emitted = false;
   try {
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !state || !matcher) return;
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !state) return;
     const hookEventName = payload.hook_event_name;
     const phase = hookEventName === 'PreToolUse' ? 'action'
       : hookEventName === 'PostToolUseFailure' ? 'failure' : null;
@@ -113,6 +98,8 @@ function handle(payload) {
     const command = typeof payload.tool_input_command === 'string' ? payload.tool_input_command
       : typeof payload.tool_input?.command === 'string' ? payload.tool_input.command : null;
     if (!sessionIdentity || !command) return;
+    matcher ??= load('./lib/experience-match');
+    if (!matcher) return;
 
     const workspace = state.resolveWorkspaceIdentity(payload);
     if (!workspace.workspaceRoot || !workspace.workspaceKey) return;
@@ -127,7 +114,8 @@ function handle(payload) {
     };
 
     let provisionalSource;
-    if (localErrorSource && typeof localErrorSource.createProvisionalSource === 'function') {
+    const localErrorSource = load('./lib/experience-draft-source');
+    if (typeof localErrorSource?.createProvisionalSource === 'function') {
       try {
         provisionalSource = localErrorSource.createProvisionalSource({
           env: process.env,

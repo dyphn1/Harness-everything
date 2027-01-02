@@ -24,7 +24,6 @@ const {
   getWorkerId,
 } = require('./lib/team-contracts');
 const { loadWorkflow, matchingRun } = require('./lib/workflow-runtime');
-const { createLearningOpportunity } = require('./lib/learning-opportunity');
 const { readCodexToolOutcome } = require('./lib/codex-tool-outcome');
 const codex = process.argv.includes('--codex');
 
@@ -179,7 +178,7 @@ function handle(payload) {
       const contract = updateRunContract(entry, payload, command, sessionId, result);
       if (previousStatus === 'fail' && contract.status === 'pass') {
         try {
-          createLearningOpportunity(payload, {
+          require('./lib/learning-opportunity').createLearningOpportunity(payload, {
             triggerType: 'verifier-fail-pass',
             sourceEventIds: [
               `verifier-fail:${contract.runId}:${contract.stageId}:${previousVerifiedAt || 'unknown'}`,

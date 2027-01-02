@@ -3,7 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const { getWorkspaceRoot, getSessionDir } = require('./lib/harness-state');
 const { cwdOf, classifyShell, isVerificationShell, directMutationInWorkspace, mutationPaths } = require('./lib/workflow-isolation');
-const { getAgyWorkspacePaths, isOutOfBoundsPath } = require('./lib/antigravity-adapter-core');
 const { observeTool } = require('./lib/telemetry');
 const { readCodexToolOutcome } = require('./lib/codex-tool-outcome');
 const codex = process.argv.includes('--codex');
@@ -27,6 +26,7 @@ function agyMutationTargets(payload, toolName) {
 }
 
 function agyDirectMutationInWorkspace(payload, mutationCwd, root, toolName) {
+  const { getAgyWorkspacePaths, isOutOfBoundsPath } = require('./lib/antigravity-adapter-core');
   const targets = agyMutationTargets(payload, toolName);
   if (targets.length === 0) return false;
   const agyRoots = getAgyWorkspacePaths(payload);

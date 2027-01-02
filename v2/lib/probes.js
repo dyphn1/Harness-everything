@@ -8,8 +8,6 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { loadRenameMap, renamedHookId } = require('../../scripts/lib/rename-map');
-const { isNpxCachePath } = require('../../scripts/lib/claude-hooks');
 const { repoRoot, packageCommand } = require('./paths');
 
 const PACKAGE_JSON = path.resolve(__dirname, '..', '..', 'package.json');
@@ -108,7 +106,9 @@ function newVariableName(name, map) {
 
 // Old names left on this machine. Only `harness doctor` runs these: old names keep working, so a
 // session start should not repeat them. A name is reported once this package ships the new one.
-function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.env, packageRoot = path.dirname(PACKAGE_JSON), map = loadRenameMap(packageRoot) } = {}) {
+function nameProbes({ home = os.homedir(), cwd = process.cwd(), env = process.env, packageRoot = path.dirname(PACKAGE_JSON), map = require('../../scripts/lib/rename-map').loadRenameMap(packageRoot) } = {}) {
+  const { renamedHookId } = require('../../scripts/lib/rename-map');
+  const { isNpxCachePath } = require('../../scripts/lib/claude-hooks');
   const exists = (...parts) => fs.existsSync(path.join(packageRoot, ...parts));
   const skillsRoot = path.join(packageRoot, 'skills');
   const parents = [skillsRoot];
