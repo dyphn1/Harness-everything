@@ -22,8 +22,8 @@ function fixture(t) {
   board.addCard(boardDir, { id: 'card-1', title: 'Do task', owner: 'worker', write_set: ['a.js'], accept: 'node --test v2/test/card.test.js' });
   const env = { ...process.env, HARNESS_HOME: home, HARNESS_BOARD: boardDir, HARNESS_ITEM: 'card-1' };
   const hook = path.resolve(__dirname, '../hooks/claude-code.js');
-  const run = (event) => {
-    const r = spawnSync(process.execPath, [hook], { cwd: repo, env, input: JSON.stringify({ session_id: 's', cwd: repo, ...event }), encoding: 'utf8' });
+  const run = (event, cwd = repo) => {
+    const r = spawnSync(process.execPath, [hook], { cwd, env, input: JSON.stringify({ session_id: 's', cwd, ...event }), encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr); return r.stdout ? JSON.parse(r.stdout) : null;
   };
   return { root, repo, boardDir, run };
@@ -47,6 +47,50 @@ test('real Claude hook delivers item, warns outside write set, records only acce
   fs.writeFileSync(path.join(f.repo, 'a.js'), 'later edit');
   assert.match(f.run({ hook_event_name: 'Stop' }).reason, /item card-1 is not done/);
   assert.equal(f.run({ hook_event_name: 'Stop', stop_hook_active: true }), null);
+});
+
+test('cd accept closes only from the folder left by that exact command', (t) => {
+  const f = fixture(t);
+  const sub = path.join(f.repo, 'sub'); fs.mkdirSync(path.join(sub, 'deep'), { recursive: true });
+  const card = { ...board.loadCard(f.boardDir, 'card-1'), accept: 'cd sub && node --test v2/test/card.test.js' };
+  fs.writeFileSync(path.join(f.boardDir, 'items/card-1.json'), JSON.stringify(card));
+  f.run({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: card.accept }, tool_response: {} }, path.join(sub, 'deep'));
+  assert.notEqual(board.deriveStatus(f.boardDir, 'card-1', f.repo).status, 'done', 'a run started in sub leaves at a different folder');
+  f.run({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command: card.accept }, tool_response: {} }, sub);
+  assert.equal(board.deriveStatus(f.boardDir, 'card-1', f.repo).status, 'done');
+});
+
+test('the shipped hook closes a cd accept from the root, a folder and a submodule', (t) => {
+  const { ownAcceptRun } = require('../lib/core');
+  const git = (cwd, ...args) => { const r = spawnSync('git', ['-c', 'protocol.file.allow=always', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+  for (const kind of ['root', 'folder', 'submodule', 'elsewhere', 'unclear']) {
+    const f = fixture(t);
+    if (kind === 'submodule') {
+      const source = path.join(f.root, 'source'); fs.mkdirSync(source);
+      git(source, 'init', '-q'); git(source, 'commit', '-q', '--allow-empty', '-m', 'init');
+      git(f.repo, 'submodule', '--quiet', 'add', source, 'mod/sub');
+    } else fs.mkdirSync(path.join(f.repo, 'mod/sub', kind === 'folder' ? '' : 'mod/sub'), { recursive: true });
+    const accept = 'cd "mod/sub" && node --test';
+    fs.writeFileSync(path.join(f.boardDir, 'items/card-1.json'), JSON.stringify({ ...board.loadCard(f.boardDir, 'card-1'), accept }));
+    const cwd = path.join(f.repo, { root: '', folder: 'mod/sub', submodule: 'mod/sub', elsewhere: 'mod/sub/mod/sub', unclear: 'mod/sub' }[kind]);
+    ownAcceptRun({ cwd, env: { ...process.env, HARNESS_HOME: path.join(f.root, 'home'), HARNESS_BOARD: f.boardDir, HARNESS_ITEM: 'card-1' }, session: 's', command: accept, exitCode: 0 });
+    assert.equal(board.deriveStatus(f.boardDir, 'card-1', f.repo).status === 'done', !['elsewhere', 'unclear'].includes(kind), kind);
+    if (kind !== 'submodule') continue;
+    // Without variables the card is chosen by its worktree, on the board of the outer repository.
+    const env = { HARNESS_HOME: path.join(f.root, 'home2'), PATH: process.env.PATH };
+    const dir = board.init(f.repo, { env });
+    board.addCard(dir, { id: 'by-tree', title: 't', owner: 'o', worktree: '.', write_set: ['a.js'], accept });
+    ownAcceptRun({ cwd, env, session: 's', command: accept, exitCode: 0 });
+    assert.equal(board.deriveStatus(dir, 'by-tree', f.repo).status, 'done');
+  }
+});
+
+test('a growing outside-file list does not repeat the card warning', (t) => {
+  const f = fixture(t);
+  const first = path.join(f.repo, 'outside-first.txt'); fs.writeFileSync(first, 'first');
+  assert.match(f.run({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: 'a.js' } }).hookSpecificOutput.additionalContext, /outside item card-1/);
+  fs.writeFileSync(path.join(f.repo, 'outside-second.txt'), 'second');
+  assert.equal(f.run({ hook_event_name: 'PreToolUse', tool_name: 'Edit', tool_input: { file_path: 'a.js' } }), null);
 });
 
 test('no board retains solo stop behavior', (t) => {

@@ -19,7 +19,7 @@ npx harness-everything install --cursor
 | Cursor | `.cursorrules` | `.cursor/skills/` | `.cursor/harness-everything/` |
 | GitHub Copilot | `.github/copilot-instructions.md` | `.github/skills/` | `.github/harness-everything/` |
 | Continue | `.continue/rules/harness.md` | `.continue/skills/` | `.continue/harness-everything/` |
-| Hermes | `.hermes.md` | `.agents/skills/` | `.agents/harness-everything/` |
+| Hermes | `.hermes.md` | `.agents/skills/` | `.hermes/harness-everything/` |
 
 The skill folders of the first three are links to `.agents/skills/`, or copies when a link is not possible. The installer adds its files to `.git/info/exclude`, so Git does not list them. If a text file exists already, your own content stays.
 

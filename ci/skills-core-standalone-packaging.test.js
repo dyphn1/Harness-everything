@@ -18,6 +18,7 @@ function runNode(script, args, cwd) {
     cwd,
     encoding: 'utf8',
     timeout: 30000,
+    env: { ...process.env, HARNESS_ROLE: '' },
   });
 }
 

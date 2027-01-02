@@ -3,7 +3,7 @@
  * Subagent Scope Guard (PreToolUse + PostToolUse: Task/Agent and
  * SubagentStart/SubagentStop)
  *
- * Phase 3 snapshots both `git status --porcelain` and any active team stage
+ * Phase 3 snapshots both `git status --porcelain --untracked-files=all` and any active team stage
  * write sets at the beginning of a subagent burst. At the end it classifies
  * newly changed paths as declared, ambiguous, or out-of-scope. Machine-
  * readable write sets may therefore clear expected changes without weakening
@@ -132,7 +132,7 @@ function inspectScope(inputData, { info, warn }) {
     if (event === 'PreToolUse' || event === 'SubagentStart') {
       accountWorker(payload, event);
       if (!fs.existsSync(stateFile)) {
-        const status = gitRead(root, 'status --porcelain');
+        const status = gitRead(root, 'status --porcelain --untracked-files=all');
         if (status !== null) {
           atomicWriteJson(stateFile, {
             startedAt: new Date().toISOString(),
@@ -152,7 +152,7 @@ function inspectScope(inputData, { info, warn }) {
 
       let state;
       try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (_) { return; }
-      const current = gitRead(root, 'status --porcelain');
+      const current = gitRead(root, 'status --porcelain --untracked-files=all');
       if (current === null) return;
 
       const baselineLines = new Set(String(state.baseline || '').split('\n').filter(Boolean));

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
-const { repoRoot, harnessHome, cliCommand } = require('./paths');
+const { repoRoot, superproject, harnessHome, cliCommand } = require('./paths');
 const { treeHash, canonicalExisting } = require('./witness');
 const witness = require('./witness');
 const { loadRenameMap } = require('../../scripts/lib/rename-map');
@@ -312,11 +312,32 @@ function deriveStatus(boardDir, id, cwd = process.cwd(), hash = treeHash(cwd, { 
 }
 
 function writeSetDiff(cwd, card, startTreeHash) {
-  const root = repoRoot(cwd);
+  let root = repoRoot(cwd);
   if (!root) return [];
+  for (let parent = superproject(root), child = root; parent; child = parent, parent = superproject(parent)) {
+    const childPath = path.relative(parent, child).split(path.sep).join('/');
+    if ((card.write_set || []).some((p) => p === childPath || p.startsWith(`${childPath}/`))) root = parent;
+  }
   const res = spawnSync('git', ['-c', 'core.quotePath=false', 'status', '--porcelain', '--untracked-files=all'], { cwd: root, encoding: 'utf8', windowsHide: true });
   if (res.error || res.status !== 0) return [];
-  return (res.stdout || '').split(/\r?\n/).filter(Boolean).map((line) => line.slice(3).split(' -> ').at(-1).replace(/\\/g, '/')).filter((file) => !file.startsWith('.harness/')).filter((file) => !(card.write_set || []).some((p) => file === p || (p.endsWith('/') && file.startsWith(p))));
+  const changed = [];
+  for (const line of (res.stdout || '').split(/\r?\n/).filter(Boolean)) {
+    const file = line.slice(3).split(' -> ').at(-1).replace(/\\/g, '/');
+    if (!file.endsWith('/') && fs.existsSync(path.join(root, file, '.git'))) { // a submodule; a new repository ends with a slash
+      const nested = spawnSync('git', ['-c', 'core.quotePath=false', 'status', '--porcelain', '--untracked-files=all'], { cwd: path.join(root, file), encoding: 'utf8', windowsHide: true });
+      if (nested.error || nested.status !== 0) changed.push(file);
+      else {
+        const entries = (nested.stdout || '').split(/\r?\n/).filter(Boolean);
+        for (const entry of entries) changed.push(`${file}/${entry.slice(3).split(' -> ').at(-1).replace(/\\/g, '/')}`);
+        if (/M/.test(line.slice(0, 2))) {
+          const indexed = spawnSync('git', ['ls-files', '-s', '--', file], { cwd: root, encoding: 'utf8', windowsHide: true });
+          const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: path.join(root, file), encoding: 'utf8', windowsHide: true });
+          if (indexed.error || indexed.status !== 0 || head.error || head.status !== 0 || indexed.stdout.trim().split(/\s+/)[1] !== head.stdout.trim()) changed.push(file);
+        }
+      }
+    } else changed.push(file);
+  }
+  return changed.filter((file) => !file.startsWith('.harness/')).filter((file) => !(card.write_set || []).some((p) => file === p || (p.endsWith('/') && file.startsWith(p))));
 }
 
 function approxTokens(text) { return [...text].reduce((sum, ch) => sum + (ch.codePointAt(0) <= 0x7f ? 0.25 : 0.7), 0); }

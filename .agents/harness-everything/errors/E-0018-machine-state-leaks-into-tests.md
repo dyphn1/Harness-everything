@@ -64,6 +64,19 @@ episodes:
         change: "4dc6f8f4: restored the current-index control"
         review: "verify:all"
         result: "pass; episode closed"
+  - episode: 875-codex-home-and-git-identity
+    feature: "#875 installer tests on a machine with the Codex plugin"
+    date: 2026-12-31
+    closed: true
+    rounds:
+      - round: 0
+        change: null
+        review: coordinator+independent
+        result: "Two test files removed CODEX_HOME, so Codex read the real configuration of the machine. In the repair for #868 a new test committed without a Git identity and passed only where a global one exists."
+      - round: 1
+        change: "CODEX_HOME points into the temp home; the Git helper of the test names an identity"
+        review: coordinator
+        result: "green with GIT_CONFIG_GLOBAL=/dev/null on macOS; Windows with the real plugin is not verified"
 ---
 
 ## Cue

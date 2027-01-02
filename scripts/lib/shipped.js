@@ -34,6 +34,17 @@ const GUIDANCE = new Set([
   'daab57350ff94fdec078a118bf331b8def6f9356df55e3454190da62f2b101b6',
   'de8006f8413c6f3528837ecae15be65b38bff166ba5b84760a03f817e660f58a',
 ]);
+// SHA-256 of each installed agent file across release tags, with LF line ends.
+// ci/hosts-installer-own-content-security.test.js keeps this complete for current sources.
+const AGENTS = new Set([
+  '305aca744e9ab3999b0dad95c49d46506faaca1ec5ec0b5a164c4e06a59dde5c',
+  '4ec4aa04e8316f9f4388c12c208567d2fc44027b315ac02eaa0c86ebf2c2dfab',
+  '5dae77718d67e3eb176ec68930140e2d6e2f22f1a61ef5db0eca746e45b2951f',
+  'b17d41615e5d7604872d3b507207205ed276901f5d72c5b4a4457a5c5eeebca7',
+  'fa4643b4129183f334af4939c73ab287d5be466eb6110d9cd31046274043e42c',
+  '7e6530f2e1ae50a5dc76dab732b726dda0b752424dc2306e4d29667673a738ac',
+  '173c952c1cfb17bbb55fd01533f95832aff614b4cc17cb99e1cf65aa9afa5bdb',
+]);
 
 // `group` is the hook group of the command: with our id the folder of the package can have any name.
 function isShippedCommand(hook, group) {
@@ -48,5 +59,6 @@ function isShippedCommand(hook, group) {
 
 const guidanceHash = text => crypto.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');
 const isShippedGuidance = text => GUIDANCE.has(guidanceHash(text));
+const isShippedAgent = text => AGENTS.has(guidanceHash(text));
 
-module.exports = { HOOK_SCRIPTS, CORE_SCRIPTS, isShippedCommand, isShippedGuidance };
+module.exports = { HOOK_SCRIPTS, CORE_SCRIPTS, isShippedCommand, isShippedGuidance, isShippedAgent, guidanceHash };

@@ -33,7 +33,7 @@ const advisory = require('./lib/advisory-text');
 const claudeHooks = require('./lib/claude-hooks');
 const manifest = require('./lib/manifest');
 const skills = require('./lib/skills');
-const { ensureWorkspaceGitignorePatterns, removeWorkspaceExcludePatterns, cleanEmptyDirs } = require('./lib/gitignore');
+const { ensureWorkspaceGitignorePatterns, removeWorkspaceExcludePatterns, listWorktreeRoots, cleanEmptyDirs } = require('./lib/gitignore');
 
 const userHome = require('os').homedir();
 const isInHome = skill => skill.scope.startsWith('global');
@@ -54,6 +54,27 @@ const packageManifestPath = fs.existsSync(path.join(harnessPackageRoot, 'package
   ? path.join(harnessPackageRoot, 'package.json')
   : path.join(harnessPackageRoot, 'plugin.json');
 const packageVersion = require(packageManifestPath).version;
+
+function installedLocalIgnorePatterns(workspaceRoot, selected = {}) {
+  const patterns = [];
+  for (const root of listWorktreeRoots(workspaceRoot)) {
+    for (const platform of platformModules) {
+      let installed = root === workspaceRoot && selected[platform.name];
+      try {
+        installed ||= typeof platform.isInstalled === 'function' && platform.isInstalled(root, userHome, false);
+      } catch (_) { installed = true; } // an entry too many hides nothing of the user; a missing one lets `git add -A` take our files
+      if (!installed || typeof platform.getIgnorePatterns !== 'function') continue;
+      for (const pattern of platform.getIgnorePatterns(root)) if (!patterns.includes(pattern)) patterns.push(pattern);
+      // The links of an installed host lead to the shared store (#49), which no platform lists.
+      if (!patterns.includes('.agents/skills/') && fs.existsSync(skills.getCanonicalSkillsDir({ isGlobal: false, workspaceRoot: root, userHome }))) patterns.push('.agents/skills/');
+    }
+    const cursorRules = path.join(root, '.cursorrules');
+    if (fs.existsSync(cursorRules) && fs.readFileSync(cursorRules, 'utf8').includes('<!-- The Harness installer made this file. Without other content, uninstall removes it. -->')) {
+      if (!patterns.includes('.cursorrules')) patterns.push('.cursorrules');
+    }
+  }
+  return patterns;
+}
 
 let platformModules = [];
 try {
@@ -344,16 +365,7 @@ async function main() {
   }
 
   if (!isGlobal) {
-    const patternsToIgnore = [];
-    for (const platform of platformModules) {
-      if (targets[platform.name] && typeof platform.getIgnorePatterns === 'function') {
-        for (const pattern of platform.getIgnorePatterns(workspaceRoot)) {
-          if (!patternsToIgnore.includes(pattern)) {
-            patternsToIgnore.push(pattern);
-          }
-        }
-      }
-    }
+    const patternsToIgnore = installedLocalIgnorePatterns(workspaceRoot, targets);
     if (patternsToIgnore.length === 0) {
       // Fallback if platform modules failed to load entirely.
       if (targets.claude) patternsToIgnore.push('.claude/harness-everything/');
@@ -361,16 +373,6 @@ async function main() {
       if (targets.copilot) patternsToIgnore.push('.github/harness-everything/', '.github/skills/');
       if (targets.codex) patternsToIgnore.push('.codex/harness-everything/', '.codex/skills/');
       if (targets.continue) patternsToIgnore.push('.continue/harness-everything/', '.continue/skills/');
-    }
-
-    // The local canonical skills store (#49) is new territory - .agents/
-    // wasn't previously a Harness-owned local directory - so it needs its
-    // own ignore pattern rather than relying on any platform's own list.
-    if (chosenSkills.length > 0 && linkMode !== 'copy') {
-      const canonicalDir = skills.getCanonicalSkillsDir({ isGlobal: false, workspaceRoot, userHome });
-      if (fs.existsSync(canonicalDir)) {
-        patternsToIgnore.push('.agents/skills/');
-      }
     }
 
     ensureWorkspaceGitignorePatterns(workspaceRoot, patternsToIgnore);
@@ -562,7 +564,7 @@ async function runUninstall({ hasYesFlag, args, isInteractive }) {
     // Remove Harness's local-only ignore section (.git/info/exclude) and any
     // legacy banner block older installers appended to the working-tree
     // .gitignore. Only ever touches Harness-owned lines.
-    removeWorkspaceExcludePatterns(workspaceRoot);
+    removeWorkspaceExcludePatterns(workspaceRoot, installedLocalIgnorePatterns(workspaceRoot));
 
     const localAgents = installedAgents.filter(entry => entry.scope.startsWith('local'));
     for (const agent of localAgents) skills.removeAgent(agent);

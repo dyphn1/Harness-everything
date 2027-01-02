@@ -240,7 +240,8 @@ async function main(args) {
   const alias = args.find(arg => aliases.includes(arg));
   const host = index < 0 ? alias?.slice(2) : args.splice(index, 2)[1];
   if (alias && index < 0) args.splice(args.indexOf(alias), 1);
-  const rulesHost = rules.hosts.includes('--' + host);
+  // `--host codex` means the plugin; only its project installation has rules of its own.
+  const rulesHost = rules.hosts.includes('--' + host) && (host !== 'codex' || args.includes('--local'));
   const json = args.includes('--json');
   const result = { host: host || 'all', status: 'blocked', changes: [] };
   const print = () => {
@@ -254,14 +255,17 @@ async function main(args) {
     return 2;
   }
   try {
-    const selected = host ? [host] : [...pluginHosts, ...rules.hosts.map(flag => flag.slice(2))];
+    const selected = host ? [{ name: host, isRules: rulesHost }] : [
+      ...pluginHosts.map(name => ({ name, isRules: false })),
+      ...rules.hosts.map(flag => ({ name: flag.slice(2), isRules: true }))
+    ];
     const plans = [];
     const shared = new Set();
     const apply = [];
-    for (const name of selected) {
+    for (const { name, isRules } of selected) {
       const item = { host: name, changes: [] };
       let action;
-      if (rules.hosts.includes('--' + name)) {
+      if (isRules) {
         action = rules.run(args, item, !host, shared);
       } else if (name === 'opencode') {
         if (!host && !opencode.installed()) continue;

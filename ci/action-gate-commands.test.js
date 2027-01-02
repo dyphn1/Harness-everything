@@ -88,6 +88,65 @@ for (const [id, commands] of Object.entries(STOPS)) {
 
 test('harmless commands pass', () => { for (const command of PASSES) assert.strictEqual(ruleFor(command), null, command); });
 
+test('relative deletes with a hidden folder change are returned as unreadable', () => {
+  const repo = path.join(temp, 'hidden-cwd-repo');
+  fs.mkdirSync(path.join(repo, 'sub'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'sub', 'tracked.txt'), 'tracked');
+  assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo }).status, 0);
+  assert.equal(spawnSync('git', ['add', 'sub/tracked.txt'], { cwd: repo }).status, 0);
+  const classify = command => gate.classify(payload(command, { cwd: repo }), table.rules, sessionDir);
+  const hidden = [
+    'f() { cd /other/dir; }; f; rm -rf sub',
+    'function f { cd /other/dir; }; f; rm -rf sub',
+    'f() { cd /other/dir; rm -rf sub; }; f',
+    'eval "cd /other/dir"; rm -rf sub',
+    '. ./env.sh; rm -rf sub',
+  ];
+  fs.writeFileSync(path.join(repo, 'env.sh'), 'cd /other/dir\n');
+  for (const command of hidden) {
+    const result = classify(command);
+    assert.equal(result?.id, 'recursive-delete', command);
+    assert.equal(result?.class, 'unclear', command);
+  }
+  for (const command of ['f() { cd /other/dir; mv sub moved; }; f', 'eval "cd /other/dir"; mv sub moved', '. ./env.sh; mv sub moved']) {
+    const result = classify(command);
+    assert.equal(result?.id, 'place-move', command);
+    assert.equal(result?.class, 'unclear', command);
+  }
+  for (const command of [
+    'cd /other/dir && rm -rf sub', 'pushd /other/dir; rm -rf sub', '(cd /other/dir; rm -rf sub)',
+    'D=/other/dir; cd $D; rm -rf sub',
+  ]) assert.equal(classify(command)?.class, 'irreversible', command);
+  for (const command of ['f() { echo ${A}; cd /other/dir; }; f; rm -rf sub', 'f() (cd /other/dir); f; rm -rf sub', 'eval "$X"; rm -rf sub', '. ./missing.sh; rm -rf sub']) {
+    assert.equal(classify(command)?.class, 'unclear', command);
+  }
+  assert.equal(classify('f() { echo ok; }; cd /other/dir && rm -rf sub')?.class, 'irreversible', 'a function without a cd changes nothing');
+  for (const command of ['f() { cd /other/dir; }; f; echo a > .env', 'eval "cd /other/dir"; echo a > .env', '. ./env.sh; echo a > .env']) {
+    assert.equal(classify(command)?.id, 'place-write', command);
+  }
+  // A dot is also an argument, a delete before the change is not affected, and a copy needs no place.
+  for (const command of ["find . -name '*.log'; rm -rf sub", 'cp -r . /tmp/x; rm -rf sub', 'rm -rf sub; . ./env.sh', '. ./env.sh; cp a b', 'f() { echo ${A:-x}; }; cd sub && rm -rf x', 'echo "f() { cd x; }"; rm -rf sub']) {
+    assert.equal(classify(command), null, command);
+  }
+  for (const command of ['f() { echo ok; }; f; rm -rf sub', 'eval "echo ok"; rm -rf sub', '. ./safe.sh; rm -rf sub']) {
+    if (command.startsWith('. ')) fs.writeFileSync(path.join(repo, 'safe.sh'), 'echo ok\n');
+    assert.equal(classify(command), null, command);
+  }
+});
+
+test('a semicolon or newline names the post-cd path in its question', () => {
+  const repo = path.join(temp, 'post-cd-repo'), outside = path.join(ROOT, '..', 'p1-gate-post-cd-outside');
+  fs.mkdirSync(repo, { recursive: true });
+  for (const [command, expected] of [[`cd "${outside}"; echo a > .env`, outside], [`cd "${outside}"\necho a > .env`, outside], [`cd "${outside}"; rm ../x/file`, path.join(path.dirname(outside), 'x', 'file')]]) {
+    const result = gate.classify(payload(command, { cwd: repo }), table.rules, sessionDir);
+    assert.equal(result?.class, 'irreversible', command);
+    assert.match(result.askReason, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), command);
+  }
+  const control = gate.classify(payload(`cd "${outside}" && echo a > .env`, { cwd: repo }), table.rules, sessionDir);
+  assert.equal(control?.class, 'irreversible');
+  assert.match(control.askReason, new RegExp(outside.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+});
+
 // Windows: a program can be spelled git.exe or npm.cmd, and cmd.exe has its own deletes (#779).
 test('Windows spellings of a command are stopped like the plain ones', () => {
   const stops = {

@@ -131,7 +131,7 @@ function main(payload) {
     const onNudgeBeat = overThreshold && (state.editCount - THRESHOLD) % RENUDGE_EVERY === 0;
 
     if (onNudgeBeat) {
-      const statusRaw = execSync('git status --porcelain', { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const statusRaw = execSync('git status --porcelain --untracked-files=all', { cwd: root, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
       if (!statusRaw) {
         // Calls that produced no Git-visible change (or work already reverted)
         // must not leave a stale counter that immediately re-nudges later.
