@@ -107,7 +107,7 @@
         "Bash",
         "PowerShell"
       ],
-      "pattern": "(?:^|[;&|(\\n])\\s*git\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+)*stash\\s+clear\\b",
+      "pattern": "(?:^|[;&|(\\n])\\s*git\\b[^\\r\\n;&|]*\\sstash\\s+clear\\b",
       "flags": "i",
       "reason": "This discards all stashed work.",
       "scope": "always",

@@ -116,11 +116,11 @@ test('relative deletes with a hidden folder change are returned as unreadable', 
   for (const command of [
     'cd /other/dir && rm -rf sub', 'pushd /other/dir; rm -rf sub', '(cd /other/dir; rm -rf sub)',
     'D=/other/dir; cd $D; rm -rf sub',
-  ]) assert.equal(classify(command)?.class, 'irreversible', command);
+  ]) assert.match(classify(command)?.askReason || '', /\/other\/dir/, command); // the folder is known, and named
   for (const command of ['f() { echo ${A}; cd /other/dir; }; f; rm -rf sub', 'f() (cd /other/dir); f; rm -rf sub', 'eval "$X"; rm -rf sub', '. ./missing.sh; rm -rf sub']) {
     assert.equal(classify(command)?.class, 'unclear', command);
   }
-  assert.equal(classify('f() { echo ok; }; cd /other/dir && rm -rf sub')?.class, 'irreversible', 'a function without a cd changes nothing');
+  assert.match(classify('f() { echo ok; }; cd /other/dir && rm -rf sub')?.askReason || '', /\/other\/dir/, 'a function without a cd changes nothing');
   for (const command of ['f() { cd /other/dir; }; f; echo a > .env', 'eval "cd /other/dir"; echo a > .env', '. ./env.sh; echo a > .env']) {
     assert.equal(classify(command)?.id, 'place-write', command);
   }
@@ -135,11 +135,11 @@ test('relative deletes with a hidden folder change are returned as unreadable', 
 });
 
 test('a semicolon or newline names the post-cd path in its question', () => {
-  const repo = path.join(temp, 'post-cd-repo'), outside = path.join(ROOT, '..', 'p1-gate-post-cd-outside');
+  const repo = path.join(temp, 'post-cd-repo'), outside = path.resolve('/p1-gate-post-cd-outside');
   fs.mkdirSync(repo, { recursive: true });
   for (const [command, expected] of [[`cd "${outside}"; echo a > .env`, outside], [`cd "${outside}"\necho a > .env`, outside], [`cd "${outside}"; rm ../x/file`, path.join(path.dirname(outside), 'x', 'file')]]) {
     const result = gate.classify(payload(command, { cwd: repo }), table.rules, sessionDir);
-    assert.equal(result?.class, 'irreversible', command);
+    assert.equal(result?.class, command.includes('rm ') ? 'unclear' : 'irreversible', command);
     assert.match(result.askReason, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), command);
   }
   const control = gate.classify(payload(`cd "${outside}" && echo a > .env`, { cwd: repo }), table.rules, sessionDir);

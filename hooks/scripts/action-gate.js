@@ -87,7 +87,7 @@ const builtinRules = (SECRETS_FILE = secretsFile()) => [
   ['git-remote-delete', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))`, 'i', 'Deleting or mirroring remote refs can lose remote work.', 'always', 'repairable'],
   ['git-reset-hard', SHELLS, `${GIT}reset\\b${REST}\\s--hard\\b`, 'i', 'git reset --hard can discard local work. Use git reset --keep, which stops before it overwrites local changes.', 'always', 'banned'],
   ['git-discard-changes', SHELLS, `${GIT}(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.${END}|checkout\\s+(?:-f|--force)${END}|restore\\b(?:(?=${REST}\\s--worktree\\b)|(?!${REST}\\s--staged\\b))${REST}\\s\\.${END})`, 'i', 'This discards all uncommitted work. Use git stash, or name the single file.', 'always', 'banned'],
-  ['git-stash-clear', SHELLS, `${GIT}stash\\s+clear\\b`, 'i', 'This discards all stashed work.', 'always', 'repairable'],
+  ['git-stash-clear', SHELLS, `${START}git\\b${REST}\\sstash\\s+clear\\b`, 'i', 'This discards all stashed work.', 'always', 'repairable'],
   ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always', 'by-place'],
   ['recursive-delete', ['Bash'], `${START}(?:rm|rmdir)\\b`, 'i', 'A delete outside the working folders can remove work.', 'place', 'by-place'],
   ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside the working folders.', 'place', 'by-place'],
@@ -645,13 +645,14 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
   const expanded = homePath(resolved.location, context), bases = isAbsTarget(expanded, context.platform) ? [context.cwd] : folders;
   const possible = bases.filter(Boolean).map(folder => absoluteTarget(expanded, folder, context.platform));
   const shown = possible.length > 1 ? possible.map(safeShown).join(' or ') : null;
-  let worst = null;
+  let worst = null, safe = 0;
   for (const folder of bases) {
     if (!folder) return { class: 'unclear', target };
     const abs = absoluteTarget(expanded, folder, context.platform);
     let place = placeOf(abs, context), directory = false;
     if (filteredFind && rootsFor(context).roots.some(root => isWithin(abs, root, context.platform) && isWithin(root, abs, context.platform))) place = 'safe';
     if (place !== 'safe') { worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${shown || safeShown(abs)}, which is ${place === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
+    safe++;
     if (resolved.wildcard) {
       const api = apiFor(abs, context.platform), dir = resolved.dir ? abs : api.dirname(abs), re = new RegExp(`^${globBody(resolved.wildcard)}$`, context.platform === 'win32' ? 'i' : '');
       let entries = []; try { entries = fs.readdirSync(dir); } catch (_) { /* missing */ }
@@ -661,6 +662,8 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
     if (recursive) directory = isDirectory(abs, context);
     if (directory && !inScratch(abs, context) && containsProtected(abs, context)) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` });
   }
+  // Only the agent knows which folder it means, so this is no question for the user.
+  if (safe && safe < bases.length) return { class: 'unclear', target, askReason: `This ${verb} ${shown}, and only one of them is a working folder.` };
   return worst;
 }
 
@@ -718,7 +721,7 @@ function moveWriteTarget(rule, target, folders, context, writeOnly = false) {
     return null;
   }
   const hit = actionAt(target, folders, 'moves', context);
-  return !hit ? null : hit.class === 'unclear' ? { id: rule, class: 'unclear', target: hit.target } : { id: rule, class: 'irreversible', reason: 'A move would affect a place outside the working folders.', askReason: hit.askReason, scope: 'always' };
+  return !hit ? null : hit.class === 'unclear' ? { id: rule, class: 'unclear', target: hit.target, askReason: hit.askReason } : { id: rule, class: 'irreversible', reason: 'A move would affect a place outside the working folders.', askReason: hit.askReason, scope: 'always' };
 }
 
 function placeMutation(text, context) {
@@ -786,7 +789,7 @@ function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', p
     // The content decides: what names a secrets file cannot be taken back.
     if (resolved.class === 'repairable' && new RegExp(secretsFile()).test(reveal(text))) resolved.class = 'irreversible';
     // A cleared stash can be brought back by its id, until git removes it for good.
-    if (rule.id === 'git-stash-clear' && new RegExp(`${GIT}(?:prune\\b|gc\\b${REST}\\s--prune=(?:now|all)\\b)`, 'i').test(text)) resolved.class = 'irreversible';
+    if (rule.id === 'git-stash-clear' && new RegExp(`${START}git\\b${REST}(?:(?<!\\b(?:remote|worktree))\\sprune\\b|\\sgc\\b${REST}\\s--prune=|pruneExpire)`, 'i').test(text)) resolved.class = 'irreversible';
     found.push({ ...rule, ...resolved });
   }
   if (shell && (/(?:^|[;&|(\s])(?:mv|move-item|mi|cp|copy-item|copy|tee)\b/i.test(text) || text.includes('>'))) {
@@ -872,26 +875,35 @@ function addHint(payload, host) {
 }
 
 // Clearing the stashes is not asked about: the agent gets the ids, and with an id the work can be brought back.
-function stashHint(payload, rule, host) {
-  if (rule.id !== 'git-stash-clear' || !['claude', 'codex'].includes(host)) return null;
+// Only ids and dates: the text of a stash is not ours, and the agent would read it as a message of Harness.
+const SHOWN_STASHES = 50;
+function stashHint(payload, host) {
+  const exact = exactPayloadText(payload);
+  if (!['claude', 'codex'].includes(host) || !SHELLS.includes(toolNameOf(payload)) || !/\bstash\s+clear\b/.test(exact || '')) return null;
   const ids = new Set();
+  const elsewhere = /\bGIT_DIR\b|--git-dir\b/.test(exact); // the repository is not the one of the folder
+  let clears = false;
   let unknown = false;
-  walkCommands(readCommand(exactPayloadText(payload), toolNameOf(payload)), payload.cwd || process.cwd(), (verb, rest, folders) => {
-    const { inside, command, args } = verb === 'git' ? gitCall(rest) : {};
-    if (command !== 'stash') return;
-    if (args[0] !== 'clear') { if (!args[0] || /^(?:push|save|-.*)$/.test(args[0])) unknown = true; return; } // a stash that does not exist yet
-    for (const folder of folders) {
-      const r = folder && spawnSync('git', ['stash', 'list', '--format=%H %gs'], { cwd: path.resolve(folder, inside), encoding: 'utf8', windowsHide: true, timeout: 3000, killSignal: 'SIGKILL' });
+  walkCommands(readCommand(exact, toolNameOf(payload)), payload.cwd || process.cwd(), (verb, rest, folders) => {
+    if (verb !== 'git' || !rest.includes('stash')) return;
+    const { inside } = gitCall(rest), what = rest[rest.indexOf('stash') + 1];
+    if (what !== 'clear') { if (!what || /^(?:push|save|-.*)$/.test(what)) unknown = true; return; } // a stash that does not exist yet
+    clears = true;
+    for (const folder of elsewhere ? [null] : folders) {
+      const r = folder && spawnSync('git', ['stash', 'list', '--format=%H %cs'], { cwd: path.resolve(folder, inside), encoding: 'utf8', windowsHide: true, timeout: 3000, killSignal: 'SIGKILL' });
       if (!r || r.status !== 0) unknown = true;
-      else for (const line of r.stdout.split('\n').filter(Boolean)) ids.add(line.slice(0, 120));
+      else for (const line of r.stdout.split('\n').filter(Boolean)) ids.add(line);
     }
   });
-  const text = [
-    ids.size && `Harness: this clears ${ids.size} stash${ids.size === 1 ? '' : 'es'}. "git stash apply <id>" brings one back until git cleans up, by default after about two weeks. Name the ids to the user if the work may still be needed:\n${[...ids].join('\n')}`,
-    unknown && 'Harness: a stash that this clears could not be listed before. "git fsck --no-reflogs --unreachable" still finds its commit.',
-  ].filter(Boolean).join('\n');
-  return text ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } } : null;
+  if (!clears) return null;
+  const more = ids.size - SHOWN_STASHES;
+  return [
+    ids.size && `Harness: this clears ${ids.size} stash${ids.size === 1 ? '' : 'es'}. "git stash apply <id>" brings one back until git cleans up, by default after about two weeks. Name the ids to the user if the work may still be needed:\n${[...ids].slice(0, SHOWN_STASHES).join('\n')}${more > 0 ? `\nand ${more} more` : ''}`,
+    (unknown || more > 0) && 'Harness: not every stash that this clears is listed here. "git fsck --no-reflogs --unreachable" still finds their commits.',
+  ].filter(Boolean).join('\n') || null;
 }
+// Adds a word to the model to what the gate answers.
+const withContext = (answer, text) => (text ? { ...answer, hookSpecificOutput: { hookEventName: 'PreToolUse', ...answer?.hookSpecificOutput, additionalContext: text } } : answer);
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', class: 'irreversible', tellUser: true };
 
@@ -1096,7 +1108,7 @@ function evaluatePreToolUse(payload, options = {}) {
       : { kind: 'block', exitCode: 2, stdout: null, stderr: why, rule, table, record };
   };
   if (rule.class === 'unclear') {
-    return stop('[Harness actionGate:' + rule.id + '] The place where this acts cannot be read. Write the full path, or use cd <full path> && before it.', 'unclear-delete');
+    return stop(`[Harness actionGate:${rule.id}] ${rule.askReason ? `${rule.askReason} Write the full path.` : 'The place where this acts cannot be read. Write the full path, or use cd <full path> && before it.'}`, 'unclear-delete');
   }
   // GATE-003: first who runs it, then what can be repaired.
   if (roleOf(payload, options).role === 'worker') return stop(`${reason} A worker does not run this. Leave it undone and name it in your report, so that the coordinator can decide.`, 'worker');
@@ -1107,13 +1119,13 @@ function evaluatePreToolUse(payload, options = {}) {
   if (asks && leaving.value === 'deny') return stop(`${risk} The user's Harness config refuses this. Do not send it another way.`, 'user-config-secrets-leaving-deny');
   if (asks && (rule.class !== 'repairable' || gatePolicy(options) === ALWAYS_ASK_POLICY)) {
     const record = recordDecision(payload, rule, table, host, 'pending-approval', decided);
-    return { kind: 'ask', exitCode: 0, stdout: askOutput(risk), stderr: null, rule, table, record };
+    return { kind: 'ask', exitCode: 0, stdout: withContext(askOutput(risk), stashHint(payload, host)), stderr: null, rule, table, record };
   }
   if (asks || (rule.class === 'repairable' && RECORDING_HOSTS.has(String(host).toLowerCase()) && gatePolicy(options) !== ALWAYS_ASK_POLICY)) {
     const record = recordDecision(payload, rule, table, host, 'deferred-to-host', decided);
     // No permissionDecision: the host's mode, rules and classifier decide. A degraded rule table still
     // surfaces to the user as a systemMessage.
-    return { kind: 'defer', exitCode: 0, stdout: asks && table.degraded ? warningOutput(reason) : stashHint(payload, rule, host), stderr: null, rule, table, record };
+    return { kind: 'defer', exitCode: 0, stdout: withContext(asks && table.degraded ? warningOutput(reason) : null, stashHint(payload, host)), stderr: null, rule, table, record };
   }
   return stop(`${reason} Host '${host}' has no Harness-verified ask-style decision path, so the action is blocked.`, 'host-ask-decision-unverified-or-unsupported');
 }

@@ -64,8 +64,29 @@ test('nothing to lose, nothing to say', () => {
   assert.equal(gate(full.dir, 'git stash list').context, undefined);
 });
 
+test('the ids also come when another rule decides the command', () => {
+  for (const [command, expected] of [['git stash clear && git push -f --dry-run; git push -f', undefined], ['git push -f; git stash clear', undefined], ['git stash clear; gh repo delete a/b', 'ask']]) {
+    const { decision, context } = gate(full.dir, command);
+    assert.equal(decision, expected, command);
+    assert.ok(context?.includes(full.ids[0]), command);
+  }
+});
+
+test('the text of a stash never reaches the agent, and many stashes stay short', () => {
+  assert.doesNotMatch(gate(full.dir, 'git stash clear').context, /work \d/);
+  const { dir } = repository('many', 0);
+  const head = git(dir, 'rev-parse', 'HEAD');
+  const commit = (text, ...parents) => git(dir, 'commit-tree', `${head}^{tree}`, '-m', text, ...parents.flatMap(one => ['-p', one]));
+  const index = commit('index', head);
+  for (let i = 0; i < 60; i++) git(dir, 'stash', 'store', '-m', `m${i}`, commit(`c${i}`, head, index));
+  const { context } = gate(dir, 'git stash clear');
+  assert.match(context, /clears 60 stashes/);
+  assert.match(context, /10 more/);
+  assert.ok(context.length < 4000, String(context.length));
+});
+
 test('a stash that the gate cannot list gets the way to find it', () => {
-  for (const command of ['git stash && git stash clear', 'cd "$X" && git stash clear']) {
+  for (const command of ['git stash && git stash clear', 'cd "$X" && git stash clear', `git --git-dir="${full.dir}/.git" stash clear`, `git --git-dir "${full.dir}/.git" stash clear`, `GIT_DIR="${full.dir}/.git" git stash clear`, `export GIT_DIR="${full.dir}/.git"; git stash clear`]) {
     const { decision, context } = gate(empty.dir, command);
     assert.equal(decision, undefined, command);
     assert.match(context, /git fsck --no-reflogs --unreachable/, command);
@@ -73,7 +94,8 @@ test('a stash that the gate cannot list gets the way to find it', () => {
 });
 
 test('what really cannot be undone still asks, and so do a policy and a worker', () => {
-  for (const end of ['git gc --prune=now', 'git prune', 'git -C . gc --prune=all']) assert.equal(gate(full.dir, `git stash clear && ${end}`).decision, 'ask', end);
+  for (const end of ['git gc --prune=now', 'git prune', 'git -C . gc --prune=all', 'git --git-dir .git gc --prune=now', 'git --git-dir .git prune', 'git -c gc.pruneExpire=now gc', 'git gc --prune=1.second.ago']) assert.equal(gate(full.dir, `git stash clear && ${end}`).decision, 'ask', end);
+  for (const end of ['git worktree prune', 'git remote prune origin', 'git fetch --prune', 'git gc']) assert.equal(gate(full.dir, `git stash clear && ${end}`).decision, undefined, end);
   assert.equal(gate(full.dir, 'git stash clear', { policy: 'always-ask' }).decision, 'ask');
   assert.equal(gate(full.dir, 'git stash clear', { agent_id: 'a' }).decision, 'deny');
 });

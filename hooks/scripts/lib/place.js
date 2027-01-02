@@ -91,6 +91,8 @@ function hostRoots(context, home, platform) {
 
 // TMPDIR can be another folder: on macOS it is in /var/folders, and Claude Code puts its scratch folder in /tmp.
 const SHARED_TEMP = ['/tmp', '/var/tmp'];
+// What lies here can be made again, by its definition (XDG). Owner, 2027-01-02: no question for it.
+const CACHE_HOME = '.cache';
 
 function rootsFor(context = {}) {
   if (ROOT_CACHE.has(context)) return ROOT_CACHE.get(context);
@@ -108,7 +110,7 @@ function rootsFor(context = {}) {
   const canonicalHome = real(home, { ...context, platform });
   const clean = (list, allowHome = false) => list.filter(Boolean).map(root => real(root, { ...context, platform })).filter(root => key(root, api) !== key(api.parse(root).root, api) && (allowHome || !within(canonicalHome, root, platform)));
   const scratch = [...clean([temp, ...(platform === 'win32' ? [] : SHARED_TEMP)], true), ...clean(scratchRaw)];
-  const result = { api, home: canonicalHome, roots: [...clean([...roots, ...hostRoots(context, home, platform)]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
+  const result = { api, home: canonicalHome, roots: [...clean([...roots, ...hostRoots(context, home, platform), api.join(home, CACHE_HOME)]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
   ROOT_CACHE.set(context, result);
   return result;
 }
@@ -130,7 +132,7 @@ function placeOf(absolutePath, context = {}) {
   if (norm === key(home, api) || within(home, target, context.platform) || api.dirname(target) === target) return 'protected';
   if (within(target, home, context.platform)) {
     const first = api.relative(home, target).split(api.sep)[0], hidden = api.join(home, first);
-    if (first.startsWith('.') && !roots.some(root => key(root, api) !== key(hidden, api) && within(root, hidden, context.platform) && within(target, root, context.platform))) return 'protected';
+    if (first.startsWith('.') && first !== CACHE_HOME && !roots.some(root => key(root, api) !== key(hidden, api) && within(root, hidden, context.platform) && within(target, root, context.platform))) return 'protected';
   }
   if (roots.some(root => rootHolds(root, target, home, context.platform))) return roots.some(root => norm === key(root, api)) ? 'protected' : 'safe';
   return roots.some(root => within(root, target, context.platform)) ? 'protected' : 'other';
@@ -138,6 +140,7 @@ function placeOf(absolutePath, context = {}) {
 
 function containsProtected(folder, context = {}) {
   if (CACHES.has(apiFor(folder, context.platform || process.platform).basename(folder))) return false;
+  const { api, home } = rootsFor(context), cached = within(real(folder, context), api.join(home, CACHE_HOME), context.platform); // a clone in there is a copy
   let seen = 0;
   const visit = dir => {
     let entries;
@@ -145,7 +148,8 @@ function containsProtected(folder, context = {}) {
     for (const entry of entries) {
       if (++seen > 2000) return false;
       if (CACHES.has(entry.name)) continue;
-      if (entry.name.toLowerCase() === '.git' || isSecret(entry.name)) return true;
+      if (entry.name.toLowerCase() === '.git') { if (cached) continue; return true; }
+      if (isSecret(entry.name)) return true;
       if (entry.isDirectory() && visit(path.join(dir, entry.name))) return true;
     }
     return false;
