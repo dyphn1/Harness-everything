@@ -14,6 +14,11 @@ function git(cwd, args) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
+// Only what is known to be harmless: each line a comment, a section or `name = value` without quotes and line joins,
+// and nothing that moves the working tree. Git has more ways to write the same setting, such as `bare` alone.
+const plainConfig = text => /^(?:[ \t]*(?:[#;].*|\[[\w.-]+(?:[ \t]+"[^"\\\n]*")?\]|[a-z][\w-]*[ \t]*=[^"\\\n]*)?\n)*$/i.test(text)
+  && !/worktree|\[extensions|bare[ \t]*=(?![ \t]*false[ \t]*\n)|version[ \t]*=(?![ \t]*0[ \t]*\n)/i.test(text);
+
 // The same answer from the files of an ordinary repository or linked worktree, because starting git takes a hook 11 ms.
 // Undefined for everything that git may judge in another way; then git is asked.
 const ASK_GIT = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES', 'GIT_DISCOVERY_ACROSS_FILESYSTEM'];
@@ -39,7 +44,7 @@ function placeFromFiles(cwd) {
     }
     const plain = /^(?:ref: refs\/\S+|[0-9a-f]{40})\n$/.test(fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8'))
       && ['objects', 'refs'].every(name => fs.statSync(path.join(commonDir, name)).isDirectory())
-      && !/worktree|\[extensions|bare\s*=(?!\s*false\s)|version\s*=(?!\s*0\s)/i.test(fs.readFileSync(path.join(commonDir, 'config'), 'utf8'));
+      && plainConfig(fs.readFileSync(path.join(commonDir, 'config'), 'utf8'));
     return plain ? { root, gitDir, commonDir } : undefined;
   } catch { return undefined; }
 }

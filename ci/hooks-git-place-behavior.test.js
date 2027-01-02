@@ -77,6 +77,13 @@ test('what git may see in another way is left to git', () => {
   git(extended, 'config', 'extensions.worktreeConfig', 'true');
   git(extended, 'config', 'core.repositoryformatversion', '1');
   check(extended, false);
+  // Git knows more ways to write a setting than the files reader: every one that is not plain is left to git.
+  for (const [i, text] of ['\tbare\n', '\tbare ; note\n', '[core] bare\n', '\tbare = false\n\tbare\n', '\tbare = false x\n', '\tbare = fal\\\nse\n',
+    '\trepositoryformatversion\n', '\trepositoryformatversion = 0 9\n', '\t= x\n', '[core\n', '\teditor = "x\n'].entries()) {
+    const odd = repository(`odd-${i}`);
+    fs.appendFileSync(path.join(odd, '.git', 'config'), `[core]\n${text}`);
+    check(odd, false);
+  }
   for (const [name, value] of [['GIT_DIR', path.join(inner, '.git')], ['GIT_CEILING_DIRECTORIES', dir]]) {
     process.env[name] = value;
     try { check(path.join(dir, 'a'), false); } finally { delete process.env[name]; }
