@@ -257,9 +257,9 @@ try {
   try { actionGate.validateRuleTable({ schemaVersion: 1, rules: [{ id: 'bad', tools: ['Bash'], pattern: 'x', reason: 'r', class: 'unclear' }] }); } catch (_) { rejectedUnclearRule = true; }
   check(rejectedUnclearRule, 'JSON rule table cannot declare class unclear');
 
-  const codexDecision = actionGate.evaluatePreToolUse(payload('git stash clear', { toolUseId: 'codex-block' }), { host: 'codex', sessionDir, ruleTable: table });
+  const codexDecision = actionGate.evaluatePreToolUse(payload('gh repo delete a/b', { toolUseId: 'codex-block' }), { host: 'codex', sessionDir, ruleTable: table });
   check(codexDecision.kind === 'block' && codexDecision.exitCode === 2, 'host without verified ask-style decision blocks with exit 2');
-  check(codexDecision.stderr.includes('git-stash-clear'), 'non-ask host block reason names the matched rule');
+  check(codexDecision.stderr.includes('github-delete'), 'non-ask host block reason names the matched rule');
   check(readAudit(sessionDir, 'codex-block').disposition === 'rejected', 'non-ask host block is audited as rejected');
 
   const internalDefer = actionGate.internalErrorDecision(payload('git status', { toolUseId: 'internal-defer' }), new Error('synthetic failure'), { host: 'claude', sessionDir });

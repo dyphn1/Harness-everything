@@ -37,7 +37,7 @@ A **worker** is an agent that another agent or a launcher started. Everyone else
 
 | Class | Meaning | Coordinator, host can ask | Coordinator, host cannot ask | Worker |
 | --- | --- | --- | --- | --- |
-| Unclear | The gate cannot read where a delete or move acts | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form |
+| Unclear | The gate cannot read where a delete or move acts, or a `cd` before it leaves several possible folders and not all are safe | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form |
 | Banned | A safe form exists | stop, and name the safe form | stop | stop |
 | Irreversible | Nothing can be repaired afterwards | ask every time | stop | stop |
 | Repairable | Can be dealt with afterwards | record | record | stop |
@@ -45,14 +45,14 @@ A **worker** is an agent that another agent or a launcher started. Everyone else
 | Class | Actions |
 | --- | --- |
 | Banned | `git reset --hard` (use `--keep`), discarding changes in bulk (use `git stash`) |
-| Irreversible | Deleting or moving in a protected or other place; writing a protected secret or `.git`; `git clean` in a safe folder when its dry run names a protected file; `git stash clear`; `DROP`, `TRUNCATE` and `DELETE FROM` without `WHERE`; deleting a repository or making it public; sending a secret; running a downloaded script; deploying or changing keys, certificates or permissions; `terraform destroy`, `kubectl delete`; MCP tools that delete, send, or change secrets, permissions or collaborators |
-| Repairable | Forced push, deleting a remote branch, publishing a package, a release, any other deploy, MCP tools that publish, deploy or merge |
+| Irreversible | Deleting or moving in a protected or other place; writing a protected secret or `.git`; `git clean` in a safe folder when its dry run names a protected file; `git stash clear` together with `git prune` or `git gc --prune=…`; `DROP`, `TRUNCATE` and `DELETE FROM` without `WHERE`; deleting a repository or making it public; sending a secret; running a downloaded script; deploying or changing keys, certificates or permissions; `terraform destroy`, `kubectl delete`; MCP tools that delete, send, or change secrets, permissions or collaborators |
+| Repairable | `git stash clear` (since 2027-01-02: the agent gets the ids that bring the stashes back), forced push, deleting a remote branch, publishing a package, a release, any other deploy, MCP tools that publish, deploy or merge |
 
 - **No stored approval counts for an irreversible action.** The rule "after an approved run the same call only shows a message for the rest of the session" ends for this class.
 - **A brief cannot grant an action,** and a worker cannot use an approval of the coordinator.
 - **The content decides, not the command.** A package or a deploy that carries a secret is irreversible.
-- **A safe place** is the current worktree, another worktree of the same repository, a folder the host names as writable, system or session temporary space, or configured Harness scratch space. A safe root itself and every folder above it stay protected.
-- **Protected places** include secret files, `.git`, the home folder, and hidden first-level folders below home. A configured `!` scratch exception is protected.
+- **A safe place** is the current worktree, another worktree of the same repository, a folder the host names as writable, system or session temporary space, configured Harness scratch space, or the cache folder `~/.cache` (since 2027-01-02). A safe root itself and every folder above it stay protected.
+- **Protected places** include secret files, `.git`, the home folder, and hidden first-level folders below home except `~/.cache`. A configured `!` scratch exception is protected.
 - **A call without a signal counts as the coordinator.** A host whose built-in subagents cannot be told apart keeps stopping every match. Codex and Antigravity can tell them apart.
 - **Unchanged:** a wait that never ends is stopped for everyone, and `secretsLeaving: "deny"` and `always-ask` still apply.
 
@@ -101,3 +101,12 @@ The first gate forced a prompt in every mode, so a person who had chosen auto mo
 
 - Implementation: [action-gate.js](../../hooks/scripts/action-gate.js), [action-gate-rules.json](../../hooks/scripts/action-gate-rules.json).
 - Tests: [action-gate.test.js](../../ci/action-gate.test.js), [action-gate-commands.test.js](../../ci/action-gate-commands.test.js), [hooks-action-gate-classifier-security.test.js](../../ci/hooks-action-gate-classifier-security.test.js), [hooks-codex-permission-policy-security.test.js](../../ci/hooks-codex-permission-policy-security.test.js).
+
+## Amendment: a question is only for what cannot be undone and is of high danger
+
+> Owner's decision of 2027-01-02, in [#889](https://github.com/dyphn1/Harness-everything/pull/889). In 14 days of real sessions on one machine the gate had asked 73 times, 53 of them about the place of a delete or move.
+
+1. **`git stash clear` passes.** The agent gets the ids of the stashes (up to 50), and an id brings the work back. When the gate is not certain that the list is complete, the agent gets a hint how to find the rest. Beside `git prune` or `git gc --prune=…` it still asks.
+2. **`~/.cache` is a safe place.** What lies there can be made again. A secrets file in it, the folder itself and a folder above a working folder still ask. A repository in it counts as a copy, also when it has commits that were never pushed.
+3. **Several possible folders go back to the agent** when not all of them are safe. The agent knows which one it means, the user does not. With the full path the rules of 2026-12-30 apply.
+4. **That the gate cannot judge an action is no reason to ask** (#888). The permissions of the host decide then.

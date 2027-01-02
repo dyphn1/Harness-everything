@@ -142,13 +142,81 @@ test('place × action × spelling decides the gate outcome for coordinator, work
   }
 });
 
+// Owner, 2027-01-02: a question is only for what cannot be undone and is of high danger.
+test('the cache folder below home is a safe place, except for a secrets file, the folder itself and an exception', () => {
+  const cache = path.join(home, '.cache'), clone = path.join(cache, 'review', 'clone'), secret = path.join(cache, 'with-secret');
+  fs.mkdirSync(path.join(clone, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(clone, '.w'), { recursive: true });
+  fs.mkdirSync(path.join(secret, 'a'), { recursive: true });
+  fs.writeFileSync(path.join(secret, 'a', '.env'), 'fixture');
+  for (const name of ['build', 'project/dist']) {
+    fs.mkdirSync(path.join(cache, name), { recursive: true });
+    fs.writeFileSync(path.join(cache, name, '.env'), 'fixture');
+  }
+  for (const file of ['aws/.aws/credentials', 'kube/.kube/config']) { // known by folder and name together
+    fs.mkdirSync(path.dirname(path.join(cache, file)), { recursive: true });
+    fs.writeFileSync(path.join(cache, file), 'fixture');
+  }
+  fs.mkdirSync(path.join(clone, 'node_modules', 'x'), { recursive: true });
+  fs.writeFileSync(path.join(clone, 'node_modules', 'x', 'test.pem'), 'a package brings such files');
+  for (const command of [`rm -rf "${clone}"`, 'rm -rf ~/.cache/review/clone', `rm -rf "${clone}/.w"`, `mv "${clone}/.w" "${clone}/w"`, `cd "${clone}"; rm -rf .w`]) {
+    assert.equal(call(command, 'Bash', repo).kind, 'allow', command);
+    assert.equal(call(command, 'Bash', repo, 'codex').kind, 'allow', command);
+  }
+  for (const command of ['rm -rf ~/.cache/aws', 'rm -rf ~/.cache/aws/.aws', 'rm -rf ~/.cache/kube', 'rm -rf ~/.cache/build', 'rm -rf ~/.cache/project', 'rm -rf ~/.cache', 'rm -rf ~/.cache/*', `rm -rf "${secret}"`, `rm "${secret}/a/.env"`, `rm -rf "${clone}/.git"`, 'rm -rf ~/.cachet/x', 'rm -rf ~/.ssh/x', 'rm -rf ~/.cache/../.ssh']) {
+    assert.equal(call(command, 'Bash', repo).kind, 'ask', command);
+  }
+  const config = path.join(home, '.harness', 'config.json');
+  fs.writeFileSync(config, JSON.stringify({ scratch: [`!${path.join(cache, 'review')}`] }));
+  try { assert.equal(call(`rm -rf "${clone}"`, 'Bash', repo).kind, 'ask', 'an exception of the user wins'); } finally { fs.rmSync(config); }
+});
+
+test('the cache folder opens nothing outside itself and nothing above a working folder', () => {
+  const cache = path.join(home, '.cache'), group = path.join(cache, 'group'), inner = path.join(group, 'repo');
+  fs.mkdirSync(inner, { recursive: true });
+  git(inner, 'init', '-q');
+  assert.equal(call(`rm -rf "${group}"`, 'Bash', inner).kind, 'ask', 'the working folder lies in it');
+  assert.equal(call(`rm -rf "${group}"`, 'Bash', repo).kind, 'allow');
+  const linkedHome = path.join(parent, 'linked-home'), documents = path.join(linkedHome, 'Documents');
+  fs.mkdirSync(documents, { recursive: true });
+  fs.symlinkSync(documents, path.join(linkedHome, '.cache'), 'junction');
+  const context = { cwd: repo, homeDir: linkedHome, tempDir: tempRoot, sessionDir, env: process.env };
+  assert.equal(placeOf(path.join(documents, 'important.txt'), context), 'other');
+  assert.notEqual(placeOf(path.join(linkedHome, '.cache', 'important.txt'), context), 'safe');
+  assert.equal(placeOf('C:\\Users\\me\\.CACHE\\x', { platform: 'win32', cwd: 'D:\\repo', homeDir: 'C:\\Users\\me', tempDir: 'C:\\Temp\\g' }), 'safe');
+});
+
+test('a relative target that is safe in one possible folder and not in another goes back to the agent', () => {
+  for (const command of [`cd "${otherRoot}"; rm -rf out`, `cd "${otherRoot}"\nrm -rf out`, `cd "${otherRoot}"; mv out "${repo}/moved"`]) {
+    const { kind, stdout } = call(command, 'Bash', repo);
+    assert.equal(kind, 'deny', command);
+    const reason = stdout.hookSpecificOutput.permissionDecisionReason;
+    for (const folder of [repo, otherRoot]) assert.ok(reason.includes(path.join(fs.realpathSync.native(folder), 'out')) || reason.includes(path.join(folder, 'out')), reason);
+    assert.match(reason, /full path/);
+  }
+  assert.equal(call(`rm -rf "${path.join(otherRoot, 'out')}"`, 'Bash', repo).kind, 'ask', 'the full path gets a clear answer');
+  assert.equal(call(`cd "${otherRoot}"; rm -rf src`, 'Bash', repo).kind, 'ask', 'src holds a secrets file, so it is safe nowhere');
+  const clone = path.join(otherRoot, 'clean-me');
+  fs.mkdirSync(clone);
+  git(clone, 'init', '-q');
+  assert.equal(call(`cd "${clone}"; git clean -fd`, 'Bash', second).kind, 'deny', 'git clean acts in a folder as well');
+  assert.equal(call(`cd "${clone}" && git clean -fd`, 'Bash', second).kind, 'ask', 'one folder is known');
+  assert.equal(call(`git -C "${clone}" clean -fd`, 'Bash', second).kind, 'ask');
+  const withSecret = path.join(tempRoot, 'with-secret');
+  fs.mkdirSync(withSecret, { recursive: true });
+  fs.writeFileSync(path.join(withSecret, '.env'), 'fixture');
+  assert.equal(call(`cd "${withSecret}"; rm -rf .e*`, 'Bash', protectedDir).kind, 'ask', 'the same in the other order');
+  assert.equal(call(`cd "${otherRoot}"; rm -rf out`, 'Bash', otherRoot + '/second-worktree/..').kind === 'deny', false, 'one folder is no choice');
+  assert.equal(call(`cd "${protectedDir}"; rm -rf x`, 'Bash', otherRoot.replace(/outside$/, 'home/.ssh')).kind, 'ask', 'nowhere safe: this is a question');
+});
+
 test('the owner examples pass or ask by place, and 1,500 deletes stay quick', () => {
   const context = { cwd: repo, homeDir: home, tempDir: tempRoot, sessionDir, env: process.env };
   assert.equal(placeOf(safeDir, context), 'safe');
   assert.equal(containsProtected(safeDir, context), true);
   assert.equal(call(`S=${path.join(tempRoot, 'x')}; cd "$S"; rm -rf out`, 'Bash', repo).kind, 'allow');
   const missing = path.join(otherRoot, 'missing');
-  assert.equal(call(`cd "${missing}" && rm -rf out`, 'Bash', repo).kind, 'ask');
+  assert.equal(call(`cd "${missing}" && rm -rf out`, 'Bash', repo).kind, 'deny', 'one of two possible folders is safe');
   assert.equal(call(`cd "${repo}" && cat file`, 'Bash', repo).kind, 'allow');
   assert.equal(call('rm .env', 'Bash', repo).kind, 'ask');
   assert.equal(call('rm -rf .git', 'Bash', repo).kind, 'ask');
