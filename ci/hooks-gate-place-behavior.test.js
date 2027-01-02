@@ -153,13 +153,17 @@ test('the cache folder below home is a safe place, except for a secrets file, th
     fs.mkdirSync(path.join(cache, name), { recursive: true });
     fs.writeFileSync(path.join(cache, name, '.env'), 'fixture');
   }
+  for (const file of ['aws/.aws/credentials', 'kube/.kube/config']) { // known by folder and name together
+    fs.mkdirSync(path.dirname(path.join(cache, file)), { recursive: true });
+    fs.writeFileSync(path.join(cache, file), 'fixture');
+  }
   fs.mkdirSync(path.join(clone, 'node_modules', 'x'), { recursive: true });
   fs.writeFileSync(path.join(clone, 'node_modules', 'x', 'test.pem'), 'a package brings such files');
   for (const command of [`rm -rf "${clone}"`, 'rm -rf ~/.cache/review/clone', `rm -rf "${clone}/.w"`, `mv "${clone}/.w" "${clone}/w"`, `cd "${clone}"; rm -rf .w`]) {
     assert.equal(call(command, 'Bash', repo).kind, 'allow', command);
     assert.equal(call(command, 'Bash', repo, 'codex').kind, 'allow', command);
   }
-  for (const command of ['rm -rf ~/.cache/build', 'rm -rf ~/.cache/project', 'rm -rf ~/.cache', 'rm -rf ~/.cache/*', `rm -rf "${secret}"`, `rm "${secret}/a/.env"`, `rm -rf "${clone}/.git"`, 'rm -rf ~/.cachet/x', 'rm -rf ~/.ssh/x', 'rm -rf ~/.cache/../.ssh']) {
+  for (const command of ['rm -rf ~/.cache/aws', 'rm -rf ~/.cache/aws/.aws', 'rm -rf ~/.cache/kube', 'rm -rf ~/.cache/build', 'rm -rf ~/.cache/project', 'rm -rf ~/.cache', 'rm -rf ~/.cache/*', `rm -rf "${secret}"`, `rm "${secret}/a/.env"`, `rm -rf "${clone}/.git"`, 'rm -rf ~/.cachet/x', 'rm -rf ~/.ssh/x', 'rm -rf ~/.cache/../.ssh']) {
     assert.equal(call(command, 'Bash', repo).kind, 'ask', command);
   }
   const config = path.join(home, '.harness', 'config.json');

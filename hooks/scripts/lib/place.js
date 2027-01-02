@@ -154,7 +154,7 @@ function containsProtected(folder, context = {}) {
       if (++seen > 2000) return false;
       if (skipped(entry.name)) continue;
       if (entry.name.toLowerCase() === '.git') { if (cached) continue; return true; }
-      if (isSecret(entry.name)) return true;
+      if (isSecret(`${path.basename(dir)}/${entry.name}`)) return true; // .aws/credentials is known by both
       if (entry.isDirectory() && visit(path.join(dir, entry.name))) return true;
     }
     return false;
