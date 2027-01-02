@@ -23,7 +23,6 @@ const {
   listRunContracts,
   getWorkerId,
 } = require('./lib/team-contracts');
-const { loadWorkflow, matchingRun } = require('./lib/workflow-runtime');
 const { readCodexToolOutcome } = require('./lib/codex-tool-outcome');
 const codex = process.argv.includes('--codex');
 
@@ -124,7 +123,7 @@ function resolveLegacyContract(stateRoot, command, result) {
 // Evidence that was not accepted looks like a pass to the model, so it hears why, once for each run, stage and reason.
 function reject(payload, id, lines) {
   lines.forEach(line => console.error(line));
-  if (reachesModel) remind(payload.hook_event_name, `Harness: ${lines.join(' ')}`, { sessionDir: loadWorkflow(payload).sessionDir, key: `stage:${id}` });
+  if (reachesModel) remind(payload.hook_event_name, `Harness: ${lines.join(' ')}`, { sessionDir: require('./lib/workflow-runtime').loadWorkflow(payload).sessionDir, key: `stage:${id}` });
 }
 
 function handle(payload) {
@@ -138,7 +137,10 @@ function handle(payload) {
 
     const root = getWorkspaceRoot(payload);
     const stateRoot = getStateRoot(root, payload);
+    // Without a stage there is nothing to check, and most sessions have none.
+    if (!['fable-runs', 'contracts'].some(name => fs.existsSync(path.join(stateRoot, name)))) return;
     const sessionId = getSessionId(payload);
+    const { loadWorkflow, matchingRun } = require('./lib/workflow-runtime');
     const workflowContext = loadWorkflow(payload);
     const activeRun = workflowContext.workflow?.workflowId ? matchingRun(workflowContext) : null;
     const runMatches = listRunContracts(stateRoot).filter(({ contract }) =>

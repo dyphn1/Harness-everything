@@ -580,7 +580,7 @@ function eventsDir(root, sessionId, turn) {
 function writeEvent(root, sessionId, turn, delta) {
   const dir = eventsDir(root, sessionId, turn);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const name = `${process.pid}-${process.hrtime.bigint()}-${require('crypto').randomBytes(4).toString('hex')}`;
+  const name = `${process.pid}-${process.hrtime.bigint()}-${Math.random().toString(16).slice(2, 10)}`;
   const tmp = path.join(dir, `.${name}.tmp`);
   fs.writeFileSync(tmp, JSON.stringify(delta), { mode: 0o600 });
   fs.renameSync(tmp, path.join(dir, `${name}.json`));
