@@ -317,6 +317,9 @@ function legacyVerificationCommand(command) {
   return /^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|build|typecheck|check|verify)\b|npx\s+(?:jest|vitest|mocha|tsc|eslint)\b|(?:jest|vitest|mocha|pytest|rspec|phpunit)\b|(?:uv|poetry)\s+run\s+(?:pytest|ruff)\b|(?:make|just)\s+(?:test|check|lint|ci)\b|cargo\s+(?:test|check|clippy|build|nextest\s+run)\b|go\s+(?:test|vet|build)\b|dotnet\s+(?:test|build)\b)/i.test(value);
 }
 
+// The commands of detectRoot that legacyVerificationCommand does not know. ci/verify-command-detect-behavior.test.js compares the two.
+const DETECTED_ONLY_RE = /^(?:pre-commit|ruff|tox|nox)(?:\s|$)/;
+
 function verificationCommandSet(cwd, options = {}) {
   const repoRoot = path.resolve(options.root || findGitRoot(cwd));
   let contract = null;
@@ -463,21 +466,24 @@ function isPlainVerificationCommand(command, options = {}) {
   const cwd = path.resolve(options.cwd || process.cwd());
   const actual = normalizeCommand(command);
   if (!actual || hasControlOperators(actual) || isVerifierInfoQuery(actual)) return false;
-  const set = verificationCommandSet(cwd, options);
-  if (set.contractInvalid) return false;
+  const repoRoot = path.resolve(options.root || findGitRoot(cwd));
+  let contract;
+  // The verify gate treats an invalid authoritative contract as FAILED, so nothing counts as verification here.
+  try { contract = readContract(repoRoot); } catch (_) { return false; }
 
   if (isGitCommit(actual)) {
-    return !!set.commitHookDeclared && !bypassesHooks(actual) && hasCommitHook(set.repoRoot);
+    return Boolean(contract?.checks.some(check => /^pre-commit\s+/i.test(normalizeCommand(check.run)))) && !bypassesHooks(actual) && hasCommitHook(repoRoot);
   }
   // A declared contract check counts only when it ran in its declared cwd;
   // otherwise a matching command in another directory (e.g. a subproject)
   // would be credited as the root check.
-  if (set.contract) {
+  if (contract) {
     const executed = cwdKey(cwd);
-    return set.checks.some(check => commandMatches(actual, check.run) && cwdKey(check.cwd) === executed);
+    return contract.checks.some(check => commandMatches(actual, check.run) && cwdKey(check.cwd) === executed);
   }
-  if (set.commands.some(expected => commandMatches(actual, expected))) return true;
-  return legacyVerificationCommand(actual);
+  // What a repository offers is looked up, with two starts of git, only for a command that the list does not know.
+  if (legacyVerificationCommand(actual)) return true;
+  return DETECTED_ONLY_RE.test(stripWindowsEnding(actual)) && verificationCommandSet(cwd, options).commands.some(expected => commandMatches(actual, expected));
 }
 
 module.exports = {
