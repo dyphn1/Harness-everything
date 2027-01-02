@@ -8,7 +8,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const spawnSync = (...args) => require('node:child_process').spawnSync(...args); // loaded when a program starts
 const { repoRoot } = require('./paths');
 
 // OS and editor droppings that are never work (V3: an untracked .DS_Store asked for npm test).

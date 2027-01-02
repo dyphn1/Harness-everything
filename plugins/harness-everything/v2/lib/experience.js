@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const spawnSync = (...args) => require('node:child_process').spawnSync(...args); // loaded when a program starts
 const { harnessHome, repoRoot, stateDir, superproject } = require('./paths');
 
 const TOOL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;

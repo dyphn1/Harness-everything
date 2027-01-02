@@ -1,10 +1,9 @@
 'use strict';
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const spawnSync = (...args) => require('node:child_process').spawnSync(...args); // loading it takes 8 ms, and most events start no program
 
 function harnessHome(env = process.env) {
   return env.HARNESS_HOME || path.join(os.homedir(), '.harness');
@@ -15,19 +14,65 @@ function git(cwd, args) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
+// Only what is known to be harmless: each line a comment, a section or `name = value` without quotes and line joins,
+// and nothing that moves the working tree. Git has more ways to write the same setting, such as `bare` alone.
+const plainConfig = text => /^(?:[ \t]*(?:[#;].*|\[[\w.-]+(?:[ \t]+"[^"\\\n]*")?\]|[a-z][\w-]*[ \t]*=[^"\\\n]*)?\n)*$/i.test(text)
+  && !/worktree|\[extensions|bare[ \t]*=(?![ \t]*false[ \t]*\n)|version[ \t]*=(?![ \t]*0[ \t]*\n)/i.test(text);
+
+// The same answer from the files of an ordinary repository or linked worktree, because starting git takes a hook 11 ms.
+// Undefined for everything that git may judge in another way; then git is asked.
+const ASK_GIT = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES', 'GIT_DISCOVERY_ACROSS_FILESYSTEM'];
+function placeFromFiles(cwd) {
+  if (!process.geteuid || ASK_GIT.some(name => process.env[name] !== undefined)) return undefined; // Windows: the owner cannot be checked
+  try {
+    const start = fs.realpathSync.native(cwd);
+    if (process.platform === 'darwin' && /[^\x20-\x7e]/.test(start)) return undefined; // git composes such names anew
+    const { dev } = fs.statSync(start);
+    const ours = at => { const stat = fs.statSync(at); return stat.uid === process.geteuid() && stat.dev === dev ? stat : null; };
+    let root = start;
+    for (; !fs.existsSync(path.join(root, '.git')); root = path.dirname(root)) {
+      if (root === path.dirname(root) || fs.existsSync(path.join(root, 'HEAD'))) return undefined; // maybe a bare repository
+    }
+    const entry = path.join(root, '.git');
+    const found = ours(root) && ours(entry);
+    if (!found) return undefined;
+    let gitDir = entry, commonDir = entry;
+    if (found.isFile()) { // a linked worktree names its common folder; a submodule does not
+      gitDir = path.resolve(root, /^gitdir: (.+)\n$/.exec(fs.readFileSync(entry, 'utf8'))[1]);
+      commonDir = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim());
+      if (!ours(gitDir)) return undefined;
+    }
+    const plain = /^(?:ref: refs\/\S+|[0-9a-f]{40})\n$/.test(fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8'))
+      && ['objects', 'refs'].every(name => fs.statSync(path.join(commonDir, name)).isDirectory())
+      && plainConfig(fs.readFileSync(path.join(commonDir, 'config'), 'utf8'));
+    return plain ? { root, gitDir, commonDir } : undefined;
+  } catch { return undefined; }
+}
+
+const real = (dir) => { try { return fs.realpathSync.native(dir); } catch { return path.resolve(dir); } };
+
 // One event asked git for the same folder nine times. Only a process that ends after its event turns this on:
 // in one that stays, a folder can become a repository later.
-let knownRoots = null;
-function rememberRepoRoots() { knownRoots ??= new Map(); }
+let knownPlaces = null;
+function rememberRepoRoots() { knownPlaces ??= new Map(); }
 
-function repoRoot(cwd = process.cwd()) {
+// The working tree that holds `cwd`, its own git folder and the one it shares with other worktrees, from one
+// start of git. Null outside a repository.
+function gitPlace(cwd = process.cwd()) {
   const folder = path.resolve(cwd);
-  if (knownRoots?.has(folder)) return knownRoots.get(folder);
-  const found = git(cwd, ['rev-parse', '--show-toplevel']);
-  const root = found ? path.resolve(found) : null; // git prints C:/x on Windows
-  knownRoots?.set(folder, root);
-  return root;
+  if (knownPlaces?.has(folder)) return knownPlaces.get(folder);
+  const seen = placeFromFiles(folder);
+  if (seen) { knownPlaces?.set(folder, seen); return seen; }
+  const flags = ['--show-toplevel', '--git-dir', '--git-common-dir'];
+  let found = git(cwd, ['rev-parse', ...flags])?.split(/\r?\n/);
+  if (found && found.length !== flags.length) found = flags.map(flag => git(cwd, ['rev-parse', flag]) || ''); // a line break in a folder name
+  const at = dir => path.resolve(real(folder), dir); // git counts from the real folder, and prints C:/x on Windows
+  const place = found?.[0] ? { root: path.resolve(found[0]), gitDir: at(found[1]), commonDir: at(found[2]) } : null;
+  knownPlaces?.set(folder, place);
+  return place;
 }
+
+const repoRoot = cwd => gitPlace(cwd)?.root || null;
 
 // The repository that holds `root` as a submodule, or null. Only a folder with a `.gitmodules`
 // above it can be one, so an ordinary repository costs no git call.
@@ -49,7 +94,7 @@ function submodulePaths(root) {
 
 function stateDir(cwd = process.cwd(), env = process.env) {
   const root = repoRoot(cwd);
-  const key = root ? crypto.createHash('sha256').update(root).digest('hex').slice(0, 16) : 'no-repo';
+  const key = root ? require('../../hooks/scripts/lib/hash').sha256(root).slice(0, 16) : 'no-repo';
   const dir = path.join(harnessHome(env), 'state', key);
   fs.mkdirSync(dir, { recursive: true });
   return dir;
@@ -70,4 +115,4 @@ function packageCommand(args, env = process.env) {
      `npx${windows ? '.cmd' : ''} -y harness-everything@latest`} ${args}`;
 }
 
-module.exports = { packageCommand, harnessHome, repoRoot, rememberRepoRoots, stateDir, submodulePaths, superproject, cliCommand };
+module.exports = { packageCommand, harnessHome, gitPlace, repoRoot, rememberRepoRoots, stateDir, submodulePaths, superproject, cliCommand };

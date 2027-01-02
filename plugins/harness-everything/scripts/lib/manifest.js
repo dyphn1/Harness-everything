@@ -20,6 +20,7 @@ const REFERENCES = new Set([
   '5e3a1d89c228a8218a1017442577809a650e6e87e3a31faa1fccc1bba1e19848',
   '6e59ac0b94624b57a0365105cf92058b92ee3a588ab8afc5054723ef8e4d18ca',
   'a8bbff3b1ac9122985e98fbe9a8fa09cd8ad53b190bac7f8f0f63687900f7d7a',
+  '175beb903d132b5ba054d6e6b13b9bcc80bdfff984eeac487d43f3aa0469f19c',
 ]);
 const isShippedReference = text => REFERENCES.has(crypto.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex'));
 

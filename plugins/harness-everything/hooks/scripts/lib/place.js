@@ -91,6 +91,8 @@ function hostRoots(context, home, platform) {
 
 // TMPDIR can be another folder: on macOS it is in /var/folders, and Claude Code puts its scratch folder in /tmp.
 const SHARED_TEMP = ['/tmp', '/var/tmp'];
+// What lies here can be made again, by its definition (XDG). Owner, 2027-01-02: no question for it.
+const CACHE_HOME = '.cache';
 
 function rootsFor(context = {}) {
   if (ROOT_CACHE.has(context)) return ROOT_CACHE.get(context);
@@ -108,7 +110,9 @@ function rootsFor(context = {}) {
   const canonicalHome = real(home, { ...context, platform });
   const clean = (list, allowHome = false) => list.filter(Boolean).map(root => real(root, { ...context, platform })).filter(root => key(root, api) !== key(api.parse(root).root, api) && (allowHome || !within(canonicalHome, root, platform)));
   const scratch = [...clean([temp, ...(platform === 'win32' ? [] : SHARED_TEMP)], true), ...clean(scratchRaw)];
-  const result = { api, home: canonicalHome, roots: [...clean([...roots, ...hostRoots(context, home, platform)]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
+  // A link at this place would open the folder that it points to.
+  const cacheHome = api.join(canonicalHome, CACHE_HOME), cache = key(real(cacheHome, { ...context, platform }), api) === key(cacheHome, api) ? [cacheHome] : [];
+  const result = { api, home: canonicalHome, cache, roots: [...clean([...roots, ...hostRoots(context, home, platform), ...cache]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
   ROOT_CACHE.set(context, result);
   return result;
 }
@@ -124,28 +128,33 @@ const insideSafeRoot = (target, context = {}) => { const { home, roots } = roots
 const isSecret = value => new RegExp(SECRETS_FILE, 'i').test(String(value || '').replace(/\\/g, '/'));
 
 function placeOf(absolutePath, context = {}) {
-  const { api, home, roots, exceptions } = rootsFor(context), target = real(absolutePath, context), norm = key(target, api);
+  const { api, home, roots, cache, exceptions } = rootsFor(context), target = real(absolutePath, context), norm = key(target, api);
   if (isSecret(target) || target.split(/[\\/]/).some(part => part.toLowerCase() === '.git')) return 'protected';
   if (exceptions.some(root => within(target, root, context.platform) || within(root, target, context.platform))) return 'protected';
   if (norm === key(home, api) || within(home, target, context.platform) || api.dirname(target) === target) return 'protected';
   if (within(target, home, context.platform)) {
     const first = api.relative(home, target).split(api.sep)[0], hidden = api.join(home, first);
-    if (first.startsWith('.') && !roots.some(root => key(root, api) !== key(hidden, api) && within(root, hidden, context.platform) && within(target, root, context.platform))) return 'protected';
+    if (first.startsWith('.') && !(cache.length && fold(first, api) === CACHE_HOME) && !roots.some(root => key(root, api) !== key(hidden, api) && within(root, hidden, context.platform) && within(target, root, context.platform))) return 'protected';
   }
+  if (cache.some(root => within(target, root, context.platform)) && roots.some(root => within(root, target, context.platform))) return 'protected'; // a working folder lies in it
   if (roots.some(root => rootHolds(root, target, home, context.platform))) return roots.some(root => norm === key(root, api)) ? 'protected' : 'safe';
   return roots.some(root => within(root, target, context.platform)) ? 'protected' : 'other';
 }
 
 function containsProtected(folder, context = {}) {
-  if (CACHES.has(apiFor(folder, context.platform || process.platform).basename(folder))) return false;
+  const cached = rootsFor(context).cache.some(root => within(real(folder, context), root, context.platform)); // a clone in there is a copy
+  // A folder named build or dist is no proof in ~/.cache, where a folder can have any name.
+  const skipped = name => (cached ? name === 'node_modules' : CACHES.has(name));
+  if (skipped(apiFor(folder, context.platform || process.platform).basename(folder))) return false;
   let seen = 0;
   const visit = dir => {
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return false; }
     for (const entry of entries) {
       if (++seen > 2000) return false;
-      if (CACHES.has(entry.name)) continue;
-      if (entry.name.toLowerCase() === '.git' || isSecret(entry.name)) return true;
+      if (skipped(entry.name)) continue;
+      if (entry.name.toLowerCase() === '.git') { if (cached) continue; return true; }
+      if (isSecret(`${path.basename(dir)}/${entry.name}`)) return true; // .aws/credentials is known by both
       if (entry.isDirectory() && visit(path.join(dir, entry.name))) return true;
     }
     return false;

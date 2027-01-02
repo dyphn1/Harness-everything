@@ -1,8 +1,8 @@
 'use strict';
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { sha256 } = require('../../hooks/scripts/lib/hash');
 const { harnessHome, repoRoot, stateDir } = require('./paths');
 const experience = require('./experience');
 const { plainName } = require('../../hooks/scripts/lib/command-name');
@@ -91,7 +91,7 @@ function fingerprint(event = {}) {
   const diagnostic = redact(chosen).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').slice(0, 200);
   const skeleton = denoise(diagnostic);
   const action_class = actionClass(event);
-  const fingerprint_id = crypto.createHash('sha256').update(`${error_class}\0${skeleton}\0${action_class}`).digest('hex').slice(0, 12);
+  const fingerprint_id = sha256(`${error_class}\0${skeleton}\0${action_class}`).slice(0, 12);
   return { error_class, diagnostic, skeleton, action_class, fingerprint_id };
 }
 

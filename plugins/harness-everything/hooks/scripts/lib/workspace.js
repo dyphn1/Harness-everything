@@ -1,7 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const crypto = require('crypto');
+// A copy of this file also works alone; then node:crypto does it.
+const { sha1, sha256 } = (() => {
+  try { return require('./hash'); } catch {
+    const hex = name => text => require('crypto').createHash(name).update(text).digest('hex');
+    return { sha1: hex('sha1'), sha256: hex('sha256') };
+  }
+})();
 
 const WORKSPACE_CONTEXT_KEYS = [
   'workspace_root', 'workspaceRoot', 'project_root', 'projectRoot',
@@ -88,7 +94,7 @@ function contextPath(context, depth = 0) {
 
 function sessionRegistryPath(sessionId, hostId) {
   const namespace = hostId ? `${hostId}\0${sessionId}` : String(sessionId);
-  const hash = crypto.createHash('sha256').update(namespace).digest('hex');
+  const hash = sha256(namespace);
   return path.join(getStateHome(), SESSION_REGISTRY_DIR, `${hash}.json`);
 }
 
@@ -147,6 +153,7 @@ function bindWorkspaceSession(sessionId, workspaceRoot, context, force = false) 
   if (!sessionId) return null;
   const root = findWorkspaceRoot(workspaceRoot, true);
   if (!root) return null;
+  knownBindings?.clear();
   const hostId = getHostId(context);
   const target = sessionRegistryPath(sessionId, hostId);
   const record = {
@@ -185,15 +192,25 @@ function isIdentityReset(context) {
     context.newSession === true;
 }
 
+// A session has one file here, and without a host id every file is read to find those of this session. One event
+// asked up to eight times. Only a process that ends after its event turns this on.
+let knownBindings = null;
+function rememberWorkspaces() { knownBindings ??= new Map(); }
+
 function getWorkspaceRoot(context) {
   const sessionId = getSessionId(context);
+  const binding = knownBindings && sessionId && !isIdentityReset(context) ? `${getHostId(context) || ''}\0${sessionId}` : null;
+  if (binding && knownBindings.has(binding)) return knownBindings.get(binding);
   const existing = readWorkspaceSession(sessionId, context);
   const explicit = contextPath(context);
 
   // SessionStart is the host's authoritative opportunity to establish (or
   // re-establish) the project identity. All later hook invocations keep that
   // binding even if the agent changes cwd or reports a nested repository.
-  if (existing && !isIdentityReset(context)) return existing.workspaceRoot;
+  if (existing && !isIdentityReset(context)) {
+    if (binding) knownBindings.set(binding, existing.workspaceRoot);
+    return existing.workspaceRoot;
+  }
 
   const hostRoot = explicit || process.env.HARNESS_WORKSPACE_ROOT ||
     process.env.CLAUDE_PROJECT_DIR || process.env.CODEX_PROJECT_DIR;
@@ -225,7 +242,7 @@ function getWorkspaceKey(root) {
   try { real = fs.realpathSync(resolved); } catch (err) { /* path may not exist yet (tests) */ }
   const slug = path.basename(real).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'workspace';
   const hashInput = process.platform === 'win32' ? real.toLowerCase() : real;
-  const hash = crypto.createHash('sha1').update(hashInput).digest('hex').slice(0, 12);
+  const hash = sha1(hashInput).slice(0, 12);
   return `${slug}-${hash}`;
 }
 
@@ -292,6 +309,7 @@ module.exports = {
   setAside,
   displayPath,
   getWorkspaceRoot,
+  rememberWorkspaces,
   resolveWorkspaceIdentity,
   bindWorkspaceSession,
   readWorkspaceSession,

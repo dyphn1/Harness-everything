@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const spawnSync = (...args) => require('child_process').spawnSync(...args); // loading it takes 8 ms, and most events start no program
 const {
   getWorkspaceRoot,
   getSessionDir,
 } = require('./lib/harness-state');
-const { readCommand, reveal } = require('./lib/command-read');
-const { findSecrets } = require('./lib/secret-mask');
-const { cleanTargets } = require('./lib/lost-files');
-const { SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within } = require('./lib/place');
+const { sha256 } = require('./lib/hash');
+const { readInput } = require('./lib/hook-input');
+// After an action and at Stop only the audit record is read, so what judges a command is loaded when one is judged.
+const from = (file, name) => (...args) => require(file)[name](...args);
+const [readCommand, reveal] = ['readCommand', 'reveal'].map(name => from('./lib/command-read', name));
+const findSecrets = from('./lib/secret-mask', 'findSecrets');
+const cleanTargets = from('./lib/lost-files', 'cleanTargets');
+const [absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within] = ['absolute', 'apiFor',
+  'containsProtected', 'inScratch', 'insideSafeRoot', 'isDirectory', 'isSecret', 'placeOf', 'rootsFor', 'within'].map(name => from('./lib/place', name));
+const secretsFile = () => require('./lib/place').SECRETS_FILE;
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
 // Hosts that cannot ask, but whose workers can be told apart: what can be repaired is only recorded there (GATE-003).
@@ -61,10 +66,10 @@ const DUMP = '(?:(?:env|printenv)(?:[\\s\\ue020]+(?:-0|--null))?|set|export[\\s\
 const NETWORK = `(?:${SENDS}|${POSTS}|(?:ssh|nc|ncat)\\s)`;
 
 // The JSON table is what runs; this copy is used when that file is missing or invalid. After a change
-// here, write the JSON again from BUILTIN_RULES. A test compares the two.
+// here, write the JSON again from the exported BUILTIN_RULES. A test compares the two.
 // A valid-but-empty table stays empty so CI can catch policy erasure.
 const SHELLS = ['Bash', 'PowerShell'];
-const BUILTIN_RULES = [
+const builtinRules = (SECRETS_FILE = secretsFile()) => [
   // First, because these also tell the user.
   ['secrets-file-send', SHELLS, `(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`
     + `|${START}${POSTS}${PIPE}(?:${CARRIES}|${SUBST})${SECRETS_FILE}|${START}(?:(?!(?:echo|printf)\\b)${REST}|${REST}${SUBST})${SECRETS_FILE}${REST}\\|${PIPE}(?<=\\|\\s*)${POSTS}`, '', 'A file that usually holds secrets would leave this machine.', 'always', 'irreversible', true],
@@ -82,7 +87,7 @@ const BUILTIN_RULES = [
   ['git-remote-delete', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))`, 'i', 'Deleting or mirroring remote refs can lose remote work.', 'always', 'repairable'],
   ['git-reset-hard', SHELLS, `${GIT}reset\\b${REST}\\s--hard\\b`, 'i', 'git reset --hard can discard local work. Use git reset --keep, which stops before it overwrites local changes.', 'always', 'banned'],
   ['git-discard-changes', SHELLS, `${GIT}(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.${END}|checkout\\s+(?:-f|--force)${END}|restore\\b(?:(?=${REST}\\s--worktree\\b)|(?!${REST}\\s--staged\\b))${REST}\\s\\.${END})`, 'i', 'This discards all uncommitted work. Use git stash, or name the single file.', 'always', 'banned'],
-  ['git-stash-clear', SHELLS, `${GIT}stash\\s+clear\\b`, 'i', 'This discards all stashed work.', 'always', 'irreversible'],
+  ['git-stash-clear', SHELLS, `${START}git\\b${REST}\\sstash\\s+clear\\b`, 'i', 'This discards all stashed work.', 'always', 'repairable'],
   ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always', 'by-place'],
   ['recursive-delete', ['Bash'], `${START}(?:rm|rmdir)\\b`, 'i', 'A delete outside the working folders can remove work.', 'place', 'by-place'],
   ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside the working folders.', 'place', 'by-place'],
@@ -97,7 +102,7 @@ const BUILTIN_RULES = [
 ].map(([id, tools, pattern, flags, reason, scope, group, tellUser]) => ({ id, tools, pattern, flags, reason, scope, class: group, ...(tellUser ? { tellUser } : {}) }));
 
 function hashExact(value) {
-  return crypto.createHash('sha256').update(String(value || ''), 'utf8').digest('hex');
+  return sha256(value || '');
 }
 
 function toolNameOf(payload) {
@@ -304,7 +309,7 @@ function loadRuleTable(filePath = RULES_PATH) {
     };
   } catch (err) {
     return {
-      rules: BUILTIN_RULES.map(validateRule),
+      rules: builtinRules().map(validateRule),
       source: 'builtin-fallback',
       degraded: true,
       degradationReason: `configured-rule-table-unavailable:${err.message}`,
@@ -421,12 +426,30 @@ function gitCall(rest) {
   return { inside, command: rest[i] || '', args: rest.slice(i + 1) };
 }
 
+// What a command does to the stashes: where it clears them, whether it makes new ones, and whether it also removes for
+// good what no name holds any more. The words are read as Git reads them, since a folder can be called `remote` or `prune`.
+function stashCommands(text, cwd) {
+  const found = { clears: [], adds: false, forGood: false };
+  walkCommands(text, cwd, (verb, rest, folders) => {
+    if (!/^git$/i.test(verb)) return;
+    let at = 0;
+    for (; /^-/.test(rest[at] || ''); at++) if (/^(?:-[Cc]|--(?:git-dir|work-tree|namespace|super-prefix|config-env|attr-source))$/.test(rest[at])) at++;
+    const options = rest.slice(0, at), [command, ...args] = rest.slice(at);
+    if (command === 'prune' || (command === 'gc' && (args.some(word => word.startsWith('--prune=')) || options.some((word, i) => /^(?:-c|--config-env)$/.test(options[i - 1]) ? /^gc\.(?:.*\.)?pruneExpire=/i.test(word) : /^--config-env=gc\.(?:.*\.)?pruneExpire=/i.test(word))))) found.forGood = true;
+    if (command !== 'stash') return;
+    // Another option than these can name another repository.
+    if (args[0] === 'clear') found.clears.push({ folders, inside: gitCall(rest).inside, elsewhere: options.some((word, i) => /^--(?!no-pager$|paginate$|literal-pathspecs$|no-optional-locks$)/.test(word) && !/^-[Cc]$/.test(options[i - 1] || '')) });
+    else if (!args[0] || /^(?:push|save|store|-.*)$/.test(args[0])) found.adds = true;
+  });
+  return found;
+}
+
 // Files that usually hold secrets and that a push would send for the first time. Owner, 2026-12-27: adding a
 // file can be undone, sending it cannot, so the question comes here. A file that a later commit deletes is
 // still in the history that is sent.
 function pushedSecretsFiles(text, cwd) {
   if (!/\bpush\b/.test(text)) return [];
-  const secret = new RegExp(`${SECRETS_FILE}$`);
+  const secret = new RegExp(`${secretsFile()}$`);
   const found = new Set();
   let commits = false;
   let moved = false;
@@ -501,7 +524,7 @@ function pushedSecretsFiles(text, cwd) {
 // Owner, 2026-12-26: a file that is in the index already is left alone.
 function newSecretsFiles(text, cwd) {
   if (!/\bgit\b[^\n]*\s(?:add|stage)\b/.test(text)) return [];
-  const secret = new RegExp(`${SECRETS_FILE}$`);
+  const secret = new RegExp(`${secretsFile()}$`);
   const found = new Set();
   walkCommands(text, cwd, (verb, rest, folders) => {
     if (verb !== 'git') return;
@@ -633,6 +656,9 @@ function resolvePlaceTarget(target) {
   return { location: [prefix === '/' ? '' : prefix, '.wildcard-child', ...tail].join('/') || '/.wildcard-child', ...(!tail.length && { wildcard: parts[idx] }) };
 }
 
+// Only the agent knows which folder it means, so this is no question for the user.
+const severalFolders = (verb, shown, target) => ({ class: 'unclear', target, askReason: `This ${verb} ${shown}, and not all of these are safe places.` });
+
 function actionAt(target, folders, action, context, { filteredFind = false, recursive = false } = {}) {
   const verb = action === 'delete' ? 'deletes' : action, resolved = resolvePlaceTarget(target);
   if (resolved.skip) return null;
@@ -640,22 +666,26 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
   const expanded = homePath(resolved.location, context), bases = isAbsTarget(expanded, context.platform) ? [context.cwd] : folders;
   const possible = bases.filter(Boolean).map(folder => absoluteTarget(expanded, folder, context.platform));
   const shown = possible.length > 1 ? possible.map(safeShown).join(' or ') : null;
-  let worst = null;
+  let worst = null, safe = 0;
   for (const folder of bases) {
     if (!folder) return { class: 'unclear', target };
     const abs = absoluteTarget(expanded, folder, context.platform);
     let place = placeOf(abs, context), directory = false;
     if (filteredFind && rootsFor(context).roots.some(root => isWithin(abs, root, context.platform) && isWithin(root, abs, context.platform))) place = 'safe';
     if (place !== 'safe') { worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${shown || safeShown(abs)}, which is ${place === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
+    let inside = null; // what the safe place holds
     if (resolved.wildcard) {
       const api = apiFor(abs, context.platform), dir = resolved.dir ? abs : api.dirname(abs), re = new RegExp(`^${globBody(resolved.wildcard)}$`, context.platform === 'win32' ? 'i' : '');
       let entries = []; try { entries = fs.readdirSync(dir); } catch (_) { /* missing */ }
       const hit = entries.find(n => re.test(n) && placeOf(api.join(dir, n), context) === 'protected');
-      if (hit) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(api.join(dir, hit))}, which is a protected place.` });
+      if (hit) inside = { class: 'irreversible', askReason: `This ${verb} ${safeShown(api.join(dir, hit))}, which is a protected place.` };
     }
     if (recursive) directory = isDirectory(abs, context);
-    if (directory && !inScratch(abs, context) && containsProtected(abs, context)) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` });
+    if (directory && !inScratch(abs, context) && containsProtected(abs, context)) inside ||= { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` };
+    if (!inside) safe++;
+    worst = worstOf(worst, inside);
   }
+  if (safe && safe < bases.length) return severalFolders(verb, shown, target);
   return worst;
 }
 
@@ -669,16 +699,22 @@ function classifyDeletePlaces(rule, text, context) {
       const call = gitCall(rest);
       if (call.command !== 'clean') return;
       if (call.args.some(arg => /[$%`]/.test(arg))) return result = { class: 'unclear', target: call.inside };
-      for (const folder of gitFolders(call.inside, folders, context)) {
+      const places = gitFolders(call.inside, folders, context);
+      let safe = 0, asks = null;
+      for (const folder of places) {
         if (!folder) return result = { class: 'unclear', target: call.inside };
-        if (!insideSafeRoot(folder, context)) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(folder)}, which is ${placeOf(folder, context) === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
+        if (!insideSafeRoot(folder, context)) { asks ||= { class: 'irreversible', askReason: `This cleans ${safeShown(folder)}, which is ${placeOf(folder, context) === 'protected' ? 'a protected place' : 'outside the working folders'}.` }; continue; }
         const files = cleanTargets(folder, call.args);
         if (files === null) return result = { class: 'unclear', target: folder };
+        let inside = null;
         for (const file of files) {
           const absFile = absoluteTarget(file, folder, context.platform);
-          if (placeOf(absFile, context) === 'protected' || (isDirectory(absFile, context) && containsProtected(absFile, context))) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(absFile)}, which is a protected place.` }); break; }
+          if (placeOf(absFile, context) === 'protected' || (isDirectory(absFile, context) && containsProtected(absFile, context))) { inside = { class: 'irreversible', askReason: `This cleans ${safeShown(absFile)}, which is a protected place.` }; break; }
         }
+        if (inside) asks ||= inside; else safe++;
       }
+      if (asks && safe) return result = severalFolders('cleans', places.map(safeShown).join(' or '), call.inside);
+      result = worstOf(result, asks);
       return;
     }
     if (rule.id === 'find-delete' && /^find$/i.test(verb)) {
@@ -713,7 +749,7 @@ function moveWriteTarget(rule, target, folders, context, writeOnly = false) {
     return null;
   }
   const hit = actionAt(target, folders, 'moves', context);
-  return !hit ? null : hit.class === 'unclear' ? { id: rule, class: 'unclear', target: hit.target } : { id: rule, class: 'irreversible', reason: 'A move would affect a place outside the working folders.', askReason: hit.askReason, scope: 'always' };
+  return !hit ? null : hit.class === 'unclear' ? { id: rule, class: 'unclear', target: hit.target, askReason: hit.askReason } : { id: rule, class: 'irreversible', reason: 'A move would affect a place outside the working folders.', askReason: hit.askReason, scope: 'always' };
 }
 
 function placeMutation(text, context) {
@@ -779,7 +815,12 @@ function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', p
     const resolved = rule.class === 'by-place' ? classifyDeletePlaces(rule, getPlaceText(), getContext()) : { class: rule.class || 'irreversible' };
     if (!resolved) continue;
     // The content decides: what names a secrets file cannot be taken back.
-    if (resolved.class === 'repairable' && new RegExp(SECRETS_FILE).test(reveal(text))) resolved.class = 'irreversible';
+    if (resolved.class === 'repairable' && new RegExp(secretsFile()).test(reveal(text))) resolved.class = 'irreversible';
+    if (rule.id === 'git-stash-clear') {
+      const { clears, forGood } = stashCommands(text, (payload && payload.cwd) || process.cwd());
+      if (!clears.length) continue;
+      if (forGood) resolved.class = 'irreversible';
+    }
     found.push({ ...rule, ...resolved });
   }
   if (shell && (/(?:^|[;&|(\s])(?:mv|move-item|mi|cp|copy-item|copy|tee)\b/i.test(text) || text.includes('>'))) {
@@ -864,6 +905,32 @@ function addHint(payload, host) {
   return file ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `Harness: this adds ${path.basename(file)}, which usually holds secrets, to git for the first time. Nothing has left the machine. If it holds a real secret, take it out with "git rm --cached" and name it in .gitignore before a commit: a push of it is stopped, also when a later commit deletes it.` } } : null;
 }
 
+// Clearing the stashes is not asked about: the agent gets the ids, and with an id the work can be brought back.
+// Only ids and dates: the text of a stash is not ours, and the agent would read it as a message of Harness.
+const SHOWN_STASHES = 50;
+function stashHint(payload, host) {
+  const tool = toolNameOf(payload), exact = exactPayloadText(payload) || '';
+  if (!['claude', 'codex'].includes(host) || !SHELLS.includes(tool) || !exact.includes('stash')) return null;
+  const text = readCommand(exact, tool);
+  const { clears, adds } = stashCommands(text, payload.cwd || process.cwd());
+  if (!clears.length) return null;
+  const ids = new Set();
+  // Silent only when every clear was read and its repository has no stash.
+  let unknown = adds || /\bGIT_(?:COMMON_)?DIR\b|(?:^|[\s;&|(])(?:eval|source|\.)\s/.test(exact) || functionWithFolderChange(text) !== Infinity;
+  for (const { folders, inside, elsewhere } of clears) for (const folder of elsewhere ? [null] : folders) {
+    const r = folder && spawnSync('git', ['stash', 'list', '--format=%H %cs'], { cwd: path.resolve(folder, inside), encoding: 'utf8', windowsHide: true, timeout: 3000, killSignal: 'SIGKILL' });
+    if (!r || r.status !== 0) unknown = true;
+    else for (const line of r.stdout.split('\n').filter(Boolean)) ids.add(line);
+  }
+  const more = ids.size - SHOWN_STASHES;
+  return [
+    ids.size && `Harness: this clears ${ids.size} stash${ids.size === 1 ? '' : 'es'}. "git stash apply <id>" brings one back until git cleans up, by default after about two weeks. Name the ids to the user if the work may still be needed:\n${[...ids].slice(0, SHOWN_STASHES).join('\n')}${more > 0 ? `\nand ${more} more` : ''}`,
+    (unknown || more > 0) && 'Harness: this clears a stash that may not be listed here. "git fsck --no-reflogs --unreachable" still finds its commit.',
+  ].filter(Boolean).join('\n') || null;
+}
+// Adds a word to the model to what the gate answers.
+const withContext = (answer, text) => (text ? { ...answer, hookSpecificOutput: { hookEventName: 'PreToolUse', ...answer?.hookSpecificOutput, additionalContext: text } } : answer);
+
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', class: 'irreversible', tellUser: true };
 
 // A key in the arguments of an MCP tool that does more than read.
@@ -877,7 +944,7 @@ function highRisk(payload, rule) {
   const tool = toolNameOf(payload);
   if (!SHELLS.includes(tool) && rule.tellUser) return `[Harness actionGate:${rule.id}] ${rule.reason}`;
   if (!SHELLS.includes(tool)) return changesAccess(payload) ? `[Harness actionGate:${rule.id}] This changes who has access, or a secret.` : null;
-  const file = rule.file ? [rule.file] : new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), tool)));
+  const file = rule.file ? [rule.file] : new RegExp(secretsFile()).exec(reveal(readCommand(exactPayloadText(payload), tool)));
   if (!rule.tellUser && !file) return null;
   return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${findSecrets(file[0]).size ? '(its name holds a key)' : file[0]}.` : ''}`;
 }
@@ -1067,7 +1134,7 @@ function evaluatePreToolUse(payload, options = {}) {
       : { kind: 'block', exitCode: 2, stdout: null, stderr: why, rule, table, record };
   };
   if (rule.class === 'unclear') {
-    return stop('[Harness actionGate:' + rule.id + '] The place where this acts cannot be read. Write the full path, or use cd <full path> && before it.', 'unclear-delete');
+    return stop(`[Harness actionGate:${rule.id}] ${rule.askReason ? `${rule.askReason} Write the full path.` : 'The place where this acts cannot be read. Write the full path, or use cd <full path> && before it.'}`, 'unclear-delete');
   }
   // GATE-003: first who runs it, then what can be repaired.
   if (roleOf(payload, options).role === 'worker') return stop(`${reason} A worker does not run this. Leave it undone and name it in your report, so that the coordinator can decide.`, 'worker');
@@ -1078,13 +1145,13 @@ function evaluatePreToolUse(payload, options = {}) {
   if (asks && leaving.value === 'deny') return stop(`${risk} The user's Harness config refuses this. Do not send it another way.`, 'user-config-secrets-leaving-deny');
   if (asks && (rule.class !== 'repairable' || gatePolicy(options) === ALWAYS_ASK_POLICY)) {
     const record = recordDecision(payload, rule, table, host, 'pending-approval', decided);
-    return { kind: 'ask', exitCode: 0, stdout: askOutput(risk), stderr: null, rule, table, record };
+    return { kind: 'ask', exitCode: 0, stdout: withContext(askOutput(risk), stashHint(payload, host)), stderr: null, rule, table, record };
   }
   if (asks || (rule.class === 'repairable' && RECORDING_HOSTS.has(String(host).toLowerCase()) && gatePolicy(options) !== ALWAYS_ASK_POLICY)) {
     const record = recordDecision(payload, rule, table, host, 'deferred-to-host', decided);
     // No permissionDecision: the host's mode, rules and classifier decide. A degraded rule table still
     // surfaces to the user as a systemMessage.
-    return { kind: 'defer', exitCode: 0, stdout: asks && table.degraded ? warningOutput(reason) : null, stderr: null, rule, table, record };
+    return { kind: 'defer', exitCode: 0, stdout: withContext(asks && table.degraded ? warningOutput(reason) : null, stashHint(payload, host)), stderr: null, rule, table, record };
   }
   return stop(`${reason} Host '${host}' has no Harness-verified ask-style decision path, so the action is blocked.`, 'host-ask-decision-unverified-or-unsupported');
 }
@@ -1204,32 +1271,24 @@ function setExitCodeIfDefined(code) {
 }
 
 function readStdinAndRun() {
-  if (process.stdin.isTTY) return runPayload(null);
-  let raw = '';
-  let finished = false;
-  const finish = () => {
-    if (finished) return undefined;
-    finished = true;
-    let payload = {};
-    try { payload = JSON.parse(raw || '{}'); } catch (err) {
-      return emitResult(internalErrorDecision({}, new Error(`invalid hook JSON: ${err.message}`)));
-    }
-    return runPayload(payload);
-  };
+  if (isTerminal()) return runPayload(null);
   const timeoutMsRaw = Number(process.env.HARNESS_ACTION_GATE_STDIN_TIMEOUT_MS);
   const timeoutMs = Number.isFinite(timeoutMsRaw) && timeoutMsRaw > 0 ? timeoutMsRaw : 500;
-  const timer = setTimeout(() => setExitCodeIfDefined(finish()), timeoutMs);
-  process.stdin.setEncoding('utf8');
-  process.stdin.on('data', chunk => { raw += chunk; });
-  process.stdin.on('end', () => {
-    clearTimeout(timer);
-    setExitCodeIfDefined(finish());
-  });
-  process.stdin.on('error', err => {
-    clearTimeout(timer);
-    setExitCodeIfDefined(emitResult(internalErrorDecision({}, err)));
-  });
+  readInput((failed, input) => {
+    if (failed) return setExitCodeIfDefined(emitResult(internalErrorDecision({}, failed)));
+    let payload = {};
+    try { payload = JSON.parse(input.toString('utf8') || '{}'); } catch (err) {
+      return setExitCodeIfDefined(emitResult(internalErrorDecision({}, new Error(`invalid hook JSON: ${err.message}`))));
+    }
+    return setExitCodeIfDefined(runPayload(payload));
+  }, timeoutMs);
   return 0;
+}
+
+// process.stdin knows it, and is slow to open: only a character device can be a terminal.
+function isTerminal() {
+  try { if (!fs.fstatSync(0).isCharacterDevice()) return false; } catch (_) { /* ask the stream */ }
+  return Boolean(process.stdin.isTTY);
 }
 
 if (require.main === module) {
@@ -1237,7 +1296,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  BUILTIN_RULES,
+  get BUILTIN_RULES() { return builtinRules(); },
   RULES_PATH,
   absoluteTarget,
   classify,

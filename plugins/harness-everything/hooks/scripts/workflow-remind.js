@@ -3,7 +3,6 @@
 const path = require('path');
 const fs = require('fs');
 const { loadWorkflow, saveWorkflow, isMajorWorkflow, matchingRun, readHookInput, WORKFLOW_CONTROLLER_COMMANDS } = require('./lib/workflow-runtime');
-const { key, classifyShell, cwdOf, commandOf, mutationPaths, directMutationInWorkspace, linkedWorktree, assertTargets, assertShellScope } = require('./lib/workflow-isolation');
 const { reachesModel, remind } = require('./lib/claude-reminder');
 const { isTeamWorkflow } = require('./lib/stored-names');
 const DIRECT = new Set(['Edit', 'Write', 'apply_patch']);
@@ -15,7 +14,7 @@ function tell(context) {
   if (reachesModel && spoken.size) remind('PreToolUse', 'Harness: ' + [...spoken.values()].join('\n'), { sessionDir: context.sessionDir, key: context.workflow.workflowId + [...spoken.keys()].join() });
 }
 function warn(message) { console.error('[Workflow Reminder] ' + message); }
-function isController(command, cwd) {
+function isController(command, cwd, key) {
   if (/[;&|\x60\r\n<>$(){}]/.test(command)) return false;
   const match = command.match(/^node\s+(?:"([^"]+)"|'([^']+)'|(\S+))\s+([A-Za-z][A-Za-z0-9-]*)\b/);
   return Boolean(match && WORKFLOW_CONTROLLER_COMMANDS.has(match[4]) &&
@@ -29,9 +28,12 @@ function decide(payload) {
     const context = loadWorkflow(payload);
     const { workflow, root, sessionDir } = context;
     if (!workflow || workflow.state === 'deferred') return;
+    // About a command there is only something to say in these cases.
+    if (SHELL.has(tool) && !['blocked', 'failed', 'satisfied'].includes(workflow.state) && !isTeamWorkflow(workflow.strategy) && !isMajorWorkflow(workflow)) return;
+    const { key, classifyShell, cwdOf, commandOf, mutationPaths, directMutationInWorkspace, linkedWorktree, assertTargets, assertShellScope } = require('./lib/workflow-isolation');
     const cwd = cwdOf(payload, root), command = commandOf(payload);
     const commandClass = SHELL.has(tool) ? classifyShell(command) : 'direct-mutation';
-    if (SHELL.has(tool) && isController(command, cwd)) return;
+    if (SHELL.has(tool) && isController(command, cwd, key)) return;
     if (commandClass === 'read-only' || commandClass === 'worktree-setup') return;
     const targets = DIRECT.has(tool) ? mutationPaths(payload) : [];
     const spec = path.join(sessionDir, 'workflow-stages.json');

@@ -1,8 +1,8 @@
 'use strict';
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { sha256 } = require('./hash');
 const { plainName } = require('./command-name');
 
 const LIMITS = Object.freeze({
@@ -121,9 +121,9 @@ function validIndexRow(row) {
 }
 
 function matchBinding(frontmatterText, row) {
-  return crypto.createHash('sha256').update(JSON.stringify([
+  return sha256(JSON.stringify([
     frontmatterText.replace(/\r\n?/g, '\n'), row.id, row.signature, row.file, row.match
-  ])).digest('hex');
+  ]));
 }
 
 function readIndex(root) {
@@ -519,11 +519,11 @@ function ensureStateDir(stateDir) {
 }
 
 function claim(stateDir, input, candidate, phase) {
-  const key = crypto.createHash('sha256').update(JSON.stringify([
+  const key = sha256(JSON.stringify([
     input.workspaceIdentity, input.sessionIdentity, candidate.lessonIdentity, phase
-  ])).digest('hex');
+  ]));
   const file = path.join(stateDir, `ledger-match-${key}.claim`);
-  const token = crypto.randomBytes(16).toString('hex');
+  const token = require('node:crypto').randomBytes(16).toString('hex');
   try {
     const fd = fs.openSync(file, 'wx', 0o600);
     try {

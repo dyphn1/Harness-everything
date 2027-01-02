@@ -24,7 +24,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { getWorkspaceRoot, getWorkspaceStateDir, resolveWorkspaceIdentity, getSessionId } = require('./workspace');
+const { getWorkspaceRoot, getWorkspaceStateDir, rememberWorkspaces, resolveWorkspaceIdentity, getSessionId } = require('./workspace');
 
 const CURRENT_SESSION_FILE = 'current-session';
 const DEFAULT_SESSION = 'default';
@@ -92,32 +92,30 @@ function detectActivePlatform(wsRoot, env = process.env) {
 
 // Move state a pre-#42 install left inside the workspace (under
 // any platform's old `<workspaceRoot>/.<platform>/harness-everything/state/`
-// - see hooks/scripts/lib/platforms/*.getStateDir()) into the new global
+// - LEGACY_STATE_DIRS) into the new global
 // location. Tries every platform's legacy dir, not just the currently
 // detected one, since a workspace may have been used under a different
 // platform (or misdetected) before this fix landed. The destination may
 // already exist: migration merges every source into it without overwriting
 // newer state. A source is removed only after its complete merge succeeds;
 // failed/conflicting sources remain in place so a later invocation can retry.
+// The folders of platforms/*.getStateDir(), which a test compares. Every hook process looks here, and loading
+// the installers of all platforms for these names took 2 to 3 ms in each.
+const LEGACY_STATE_DIRS = [
+  '.harness/multi-agent', '.claude/harness-everything/state', '.cursor/harness-everything/state', '.github/harness-everything/state',
+  '.codex/harness-everything/state', '.continue/harness-everything/state', '.hermes/harness-state',
+];
+
 function migrateLegacyState(wsRoot, newStateDir) {
   const results = [];
   if (!wsRoot) return results;
-  let allPlatforms;
-  try { allPlatforms = require('./platforms'); } catch (err) { allPlatforms = []; }
-  const legacySources = [path.join(wsRoot, '.harness', 'multi-agent')];
   const seen = new Set();
-  for (const platform of allPlatforms) {
-    if (typeof platform.getStateDir !== 'function') continue;
-    let legacyDir;
-    try { legacyDir = platform.getStateDir(wsRoot); } catch (err) { continue; }
-    if (legacyDir) legacySources.push(legacyDir);
-  }
-  for (const legacyDir of legacySources) {
-    if (!legacyDir || path.resolve(legacyDir) === path.resolve(newStateDir)) continue;
+  for (const relative of LEGACY_STATE_DIRS) {
+    const legacyDir = path.join(wsRoot, relative);
+    if (!fs.existsSync(legacyDir) || path.resolve(legacyDir) === path.resolve(newStateDir)) continue;
     const legacyKey = path.resolve(legacyDir).toLowerCase();
     if (seen.has(legacyKey)) continue;
     seen.add(legacyKey);
-    if (!fs.existsSync(legacyDir)) continue;
     const target = path.basename(legacyDir) === 'multi-agent'
       ? path.join(newStateDir, 'multi-agent')
       : newStateDir;
@@ -215,10 +213,15 @@ function writeMigrationReport(newStateDir, results) {
   }
 }
 
+// For a process that ends after its event: the workspace of the session is found, and old state is looked for, once.
+let migrated = null;
+function rememberState() { rememberWorkspaces(); migrated ??= new Set(); }
+
 function getStateRoot(root, context) {
   const wsRoot = root || getWorkspaceRoot(context);
   const stateDir = path.join(getWorkspaceStateDir(wsRoot), 'state');
-  migrateLegacyState(wsRoot, stateDir);
+  if (!migrated?.has(stateDir)) migrateLegacyState(wsRoot, stateDir);
+  migrated?.add(stateDir);
   return stateDir;
 }
 
@@ -282,12 +285,14 @@ module.exports = {
   sessionDirectoryName,
   getWorkspaceRoot,
   getSessionId,
+  rememberState,
   resolveWorkspaceIdentity,
   detectHost,
   detectActivePlatform,
   getStateRoot,
   getSessionDir,
   listSessionDirs,
+  LEGACY_STATE_DIRS,
   migrateLegacyState,
   writeCurrentSession,
   readCurrentSession,

@@ -1,6 +1,6 @@
 'use strict';
 
-const { spawnSync } = require('child_process');
+const spawnSync = (...args) => require('child_process').spawnSync(...args); // loading it takes 8 ms, and most events start no program
 
 function cleanTargets(folder, args) {
   const run = spawnSync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', '-C', folder, 'clean', '-n', ...args.map(arg => (/^-[A-Za-z]*q/.test(arg) ? arg.replace(/q/g, '') : arg)).filter(arg => arg !== '-' && arg !== '--quiet')], {
