@@ -21,6 +21,13 @@
     "evidenceHint": "Evidence should show the requested document update."
   },
   {
+    "id": "perf-change",
+    "requiredBindings": ["perf-iterate"],
+    "optionalBindings": ["tdd"],
+    "forbiddenBindings": [],
+    "evidenceHint": "Evidence should give the perf-compare.js verdicts of the kept changes, the comparison with the first version, and the unchanged behavior."
+  },
+  {
     "id": "review",
     "requiredBindings": [],
     "optionalBindings": [],

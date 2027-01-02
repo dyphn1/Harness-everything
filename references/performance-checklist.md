@@ -1,6 +1,6 @@
 # Performance Checklist
 
-Quick reference checklist for web application performance. Use alongside the `performance-optimization` skill.
+Quick reference checklist for web application performance: where to look. How to measure, when a cache is allowed and when to stop is in `perf-iterate.md`, the page of a `perf-change` step in the `harness-everything` skill.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ When TTFB is slow (> 800ms), check each component in DevTools Network waterfall:
 
 - [ ] **DNS resolution** slow → add `<link rel="dns-prefetch">` or `<link rel="preconnect">` for known origins
 - [ ] **TCP/TLS handshake** slow → enable HTTP/2, consider edge deployment, verify keep-alive
-- [ ] **Server processing** slow → profile backend, check slow queries, add caching
+- [ ] **Server processing** slow → profile backend, fix slow queries and repeated work; cache only what is fast already or not yours
 
 ## Frontend Checklist
 
@@ -97,7 +97,7 @@ When TTFB is slow (> 800ms), check each component in DevTools Network waterfall:
 - [ ] No synchronous heavy computation in request handlers
 - [ ] Bulk operations instead of loops of individual calls
 - [ ] Response compression (gzip/brotli)
-- [ ] Appropriate caching (in-memory, Redis, CDN)
+- [ ] Caching (in-memory, Redis, CDN) only after the uncached path is fast, with a tested rule for stale entries
 
 ### Infrastructure
 - [ ] CDN for static assets
@@ -144,7 +144,7 @@ onINP(({ value, attribution }) => {
 | Anti-Pattern | Impact | Fix |
 |---|---|---|
 | N+1 queries | Linear DB load growth | Use joins, includes, or batch loading |
-| Unbounded queries | Memory exhaustion, timeouts | Always paginate, add LIMIT |
+| Unbounded queries | Memory exhaustion, timeouts | Ask only for the rows the page shows (pagination) |
 | Missing indexes | Slow reads as data grows | Add indexes for filtered/sorted columns |
 | Layout thrashing | Jank, dropped frames | Batch DOM reads, then batch writes |
 | Unoptimized images | Slow LCP, wasted bandwidth | Use WebP, responsive sizes, lazy load |
