@@ -1,9 +1,9 @@
 'use strict';
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { sha256 } = require('../../hooks/scripts/lib/hash');
 const { spawnSync } = require('node:child_process');
 const { repoRoot, stateDir } = require('./paths');
 const { plainWords } = require('../../hooks/scripts/lib/command-name');
@@ -432,7 +432,7 @@ function deliver(cwd, rec) {
   return entry;
 }
 
-const sha = (...parts) => crypto.createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 16);
+const sha = (...parts) => sha256(parts.join('\0')).slice(0, 16);
 const claimDir = (cwd, { session, host }) => path.join(stateDir(cwd), 'shown', sha(session, host));
 
 // True for the first caller only: hooks of one session can run at the same time.

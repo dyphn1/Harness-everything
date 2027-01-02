@@ -5,6 +5,9 @@
 // action-gate.js and secret-mask.js are never in this list: a fault here must not reach them.
 // change-size-remind.js is not either: the others would wait for its git status.
 
+const { EventEmitter } = require('node:events');
+const { readInput } = require('./lib/hook-input');
+
 // The id and the tools are those of the registration that each script had of its own.
 const SHELL = ['Bash', 'PowerShell'], EDIT = ['Edit', 'Write'];
 const BUNDLES = {
@@ -29,12 +32,15 @@ const BUNDLES = {
 // Runs each script with its output caught, so that one that fails or talks nonsense takes nothing from the others.
 function runBundle(payload, bytes) {
   const texts = [], written = [];
-  const { write } = process.stdout;
   const { exit } = process;
+  // The scripts write to this object. Not to a changed process.stdout: opening that one loads Node's streams, and most events say nothing.
+  const own = Object.getOwnPropertyDescriptor(process, 'stdout');
+  const caught = new EventEmitter();
+  Object.defineProperty(process, 'stdout', { value: caught, configurable: true, enumerable: true });
   for (const { script, tools } of BUNDLES[payload?.hook_event_name] || []) {
     if (tools && !tools.includes(payload.tool_name)) continue;
     let output = '';
-    process.stdout.write = (text, encoding, done) => {
+    caught.write = (text, encoding, done) => {
       output += text;
       // A script keeps its claim on a lesson until the host has the text.
       const told = typeof encoding === 'function' ? encoding : done;
@@ -49,27 +55,21 @@ function runBundle(payload, bytes) {
     } catch (error) {
       console.error(`[Harness] ${script} was skipped: ${error.message}`);
     } finally {
-      process.stdout.write = write;
       process.exit = exit;
     }
   }
+  Object.defineProperty(process, 'stdout', own);
   return { texts: texts.filter(Boolean), written };
 }
 
 module.exports = { BUNDLES };
 
 if (require.main === module) {
-  const chunks = [];
-  process.stdin.on('data', chunk => chunks.push(chunk));
-  process.stdin.on('error', () => process.exit(0));
-  process.stdin.on('end', () => {
-    let payload = null, bytes = 0;
-    try {
-      const input = Buffer.concat(chunks);
-      bytes = input.length;
-      payload = JSON.parse(input.toString('utf8'));
-    } catch { /* malformed payloads are silent */ }
-    const { texts, written } = runBundle(payload, bytes);
+  readInput((failed, input) => {
+    if (failed) process.exit(0);
+    let payload = null;
+    try { payload = JSON.parse(input.toString('utf8')); } catch { /* malformed payloads are silent */ }
+    const { texts, written } = runBundle(payload, input.length);
     if (!texts.length) process.exit(0);
     process.stdout.on('error', () => process.exit(0));
     process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: payload.hook_event_name, additionalContext: texts.join('\n\n') } })}\n`, error => {

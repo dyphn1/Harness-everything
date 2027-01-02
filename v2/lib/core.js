@@ -1,6 +1,5 @@
 'use strict';
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { sense, summary } = require('./sense');
@@ -60,7 +59,7 @@ function handle(event) {
     }
   };
   // Each place gets an id of its own, so that a late writer can never make a coming move look like an old one.
-  const place = seen => ({ environmentKey, family, seen: [...new Set([...seen, environmentKey])], stay: crypto.randomUUID() });
+  const place = seen => ({ environmentKey, family, seen: [...new Set([...seen, environmentKey])], stay: require('node:crypto').randomUUID() });
   const deliver = (phase, ids, channel) => witness.deliver(cwd, { session, phase, exp_ids: ids, channel });
   // A lesson is shown once per phase until the session starts again (which includes compaction).
   // A subagent has its own context, so it is counted apart.

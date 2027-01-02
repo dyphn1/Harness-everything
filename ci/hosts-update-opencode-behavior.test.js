@@ -148,7 +148,7 @@ test('OpenCode recovery leaves a modified live file in place and names it exactl
 test('npm layout: update requires consent and survives removal of the cache', t => {
   const { home, dir, entry, bundle, run } = fixture(t, false);
   const pkg = path.join(home, '_npx', 'pkg');
-  for (const file of ['bin', 'scripts', 'package.json', 'opencode-plugin/index.mjs', 'v2', 'hooks/hooks.json', 'hooks/scripts/lib/command-name.js']) {
+  for (const file of ['bin', 'scripts', 'package.json', 'opencode-plugin/index.mjs', 'v2', 'hooks/hooks.json', 'hooks/scripts/lib/command-name.js', 'hooks/scripts/lib/hash.js']) {
     fs.cpSync(path.join(root, file), path.join(pkg, file), { recursive: true });
   }
   const pkgPlugin = path.join(pkg, 'plugins', 'harness-everything');

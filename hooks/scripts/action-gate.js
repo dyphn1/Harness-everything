@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const spawnSync = (...args) => require('child_process').spawnSync(...args); // loading it takes 8 ms, and most events start no program
 const {
   getWorkspaceRoot,
   getSessionDir,
 } = require('./lib/harness-state');
+const { sha256 } = require('./lib/hash');
+const { readInput } = require('./lib/hook-input');
 const { readCommand, reveal } = require('./lib/command-read');
 const { findSecrets } = require('./lib/secret-mask');
 const { cleanTargets } = require('./lib/lost-files');
@@ -97,7 +98,7 @@ const BUILTIN_RULES = [
 ].map(([id, tools, pattern, flags, reason, scope, group, tellUser]) => ({ id, tools, pattern, flags, reason, scope, class: group, ...(tellUser ? { tellUser } : {}) }));
 
 function hashExact(value) {
-  return crypto.createHash('sha256').update(String(value || ''), 'utf8').digest('hex');
+  return sha256(value || '');
 }
 
 function toolNameOf(payload) {
@@ -1204,32 +1205,24 @@ function setExitCodeIfDefined(code) {
 }
 
 function readStdinAndRun() {
-  if (process.stdin.isTTY) return runPayload(null);
-  let raw = '';
-  let finished = false;
-  const finish = () => {
-    if (finished) return undefined;
-    finished = true;
-    let payload = {};
-    try { payload = JSON.parse(raw || '{}'); } catch (err) {
-      return emitResult(internalErrorDecision({}, new Error(`invalid hook JSON: ${err.message}`)));
-    }
-    return runPayload(payload);
-  };
+  if (isTerminal()) return runPayload(null);
   const timeoutMsRaw = Number(process.env.HARNESS_ACTION_GATE_STDIN_TIMEOUT_MS);
   const timeoutMs = Number.isFinite(timeoutMsRaw) && timeoutMsRaw > 0 ? timeoutMsRaw : 500;
-  const timer = setTimeout(() => setExitCodeIfDefined(finish()), timeoutMs);
-  process.stdin.setEncoding('utf8');
-  process.stdin.on('data', chunk => { raw += chunk; });
-  process.stdin.on('end', () => {
-    clearTimeout(timer);
-    setExitCodeIfDefined(finish());
-  });
-  process.stdin.on('error', err => {
-    clearTimeout(timer);
-    setExitCodeIfDefined(emitResult(internalErrorDecision({}, err)));
-  });
+  readInput((failed, input) => {
+    if (failed) return setExitCodeIfDefined(emitResult(internalErrorDecision({}, failed)));
+    let payload = {};
+    try { payload = JSON.parse(input.toString('utf8') || '{}'); } catch (err) {
+      return setExitCodeIfDefined(emitResult(internalErrorDecision({}, new Error(`invalid hook JSON: ${err.message}`))));
+    }
+    return setExitCodeIfDefined(runPayload(payload));
+  }, timeoutMs);
   return 0;
+}
+
+// process.stdin knows it, and is slow to open: only a character device can be a terminal.
+function isTerminal() {
+  try { if (!fs.fstatSync(0).isCharacterDevice()) return false; } catch (_) { /* ask the stream */ }
+  return Boolean(process.stdin.isTTY);
 }
 
 if (require.main === module) {

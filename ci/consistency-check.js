@@ -112,6 +112,11 @@ check(
   generatedCopyMatches(path.join(ROOT, 'hooks', 'scripts', 'lib', 'command-name.js'), path.join(coreDir, 'scripts', 'lib', 'command-name.js')),
   'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/command-name.js',
 );
+check(
+  'harness-everything: bundled hash matches canonical source',
+  generatedCopyMatches(path.join(ROOT, 'hooks', 'scripts', 'lib', 'hash.js'), path.join(coreDir, 'scripts', 'lib', 'hash.js')),
+  'run npm run plugin:sync to regenerate skills/workflow/harness-everything/scripts/lib/hash.js',
+);
 const canonicalSkillRoot = path.join(ROOT, 'scripts/lib/skill-root.js');
 const materializedSkillRootCopies = MATERIALIZED_SKILL_ROOT_IDS.flatMap(id => {
   const skill = skills.find(entry => entry.id === id);

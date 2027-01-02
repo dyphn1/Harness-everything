@@ -2,8 +2,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { sha256 } = require('../../hooks/scripts/lib/hash');
 const { spawnSync } = require('node:child_process');
-const crypto = require('node:crypto');
 const { gitPlace, repoRoot, superproject, harnessHome, cliCommand } = require('./paths');
 const { treeHash, canonicalExisting } = require('./witness');
 const witness = require('./witness');
@@ -20,7 +20,7 @@ function commonRoot(cwd) {
 function boardHome(cwd = process.cwd(), env = process.env) {
   const common = commonRoot(cwd);
   if (!common) return null;
-  const key = crypto.createHash('sha256').update(canonicalExisting(common)).digest('hex').slice(0, 16);
+  const key = sha256(canonicalExisting(common)).slice(0, 16);
   return path.join(harnessHome(env), 'boards', key);
 }
 

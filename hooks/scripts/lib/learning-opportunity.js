@@ -1,8 +1,8 @@
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { sha256 } = require('./hash');
 const {
   getWorkspaceRoot,
   getSessionId,
@@ -35,7 +35,7 @@ function safeId(value) {
 }
 
 function hash(value) {
-  return crypto.createHash('sha256').update(String(value), 'utf8').digest('hex');
+  return sha256(value);
 }
 
 function workflowIdentity(sessionDir) {

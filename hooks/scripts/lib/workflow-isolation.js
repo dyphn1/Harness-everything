@@ -1,9 +1,9 @@
 'use strict';
 
 const fs = require('fs');
-const crypto = require('crypto');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const spawnSync = (...args) => require('child_process').spawnSync(...args); // loading it takes 8 ms, and most events start no program
+const { sha256 } = require('./hash');
 const { spawnWithInput } = require('./child-input');
 const { plainCommand } = require('./command-name');
 const { isVerificationCommand } = require('../../../scripts/lib/verification-contract');
@@ -123,7 +123,7 @@ function workspaceFingerprint(cwd, options = {}) {
     if (value) entries.set(relative, { relative, mode: value.mode, oid: value.oid });
   }
 
-  const digest = crypto.createHash('sha256');
+  const digest = require('crypto').createHash('sha256');
   digest.update('harness-workspace-fingerprint-v1\0');
   for (const entry of [...entries.values()].sort((a, b) => a.relative.localeCompare(b.relative))) {
     digest.update(entry.relative); digest.update('\0');
@@ -138,20 +138,11 @@ function shellProbeKey(payload, cwd) {
   const tool = String(payload?.tool_name || payload?.tool || '');
   if (toolUseId) {
     // Host tool-use identity is stable across Pre/Post payload cwd drift.
-    return crypto.createHash('sha256')
-      .update('harness-shell-probe-v3\0')
-      .update(toolUseId).update('\0')
-      .update(tool)
-      .digest('hex');
+    return sha256(['harness-shell-probe-v3', toolUseId, tool].join('\0'));
   }
   // Compatibility fallback for hosts that do not expose tool_use_id.
   const command = commandOf(payload);
-  return crypto.createHash('sha256')
-    .update('harness-shell-probe-v2-fallback\0')
-    .update(tool).update('\0')
-    .update(key(cwd)).update('\0')
-    .update(command)
-    .digest('hex');
+  return sha256(['harness-shell-probe-v2-fallback', tool, key(cwd), command].join('\0'));
 }
 
 function canonical(value) {

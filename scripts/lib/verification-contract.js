@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const spawnSync = (...args) => require('child_process').spawnSync(...args); // loading it takes 8 ms, and most events start no program
 
 const CONTRACT_RELATIVE = path.join('.harness', 'verify.json');
 const CONTRACT_VERSION = 1;

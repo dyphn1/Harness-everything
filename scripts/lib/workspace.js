@@ -1,7 +1,13 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const crypto = require('crypto');
+// A copy of this file also works alone; then node:crypto does it.
+const { sha1, sha256 } = (() => {
+  try { return require('../../hooks/scripts/lib/hash'); } catch {
+    const hex = name => text => require('crypto').createHash(name).update(text).digest('hex');
+    return { sha1: hex('sha1'), sha256: hex('sha256') };
+  }
+})();
 
 const WORKSPACE_CONTEXT_KEYS = [
   'workspace_root', 'workspaceRoot', 'project_root', 'projectRoot',
@@ -88,7 +94,7 @@ function contextPath(context, depth = 0) {
 
 function sessionRegistryPath(sessionId, hostId) {
   const namespace = hostId ? `${hostId}\0${sessionId}` : String(sessionId);
-  const hash = crypto.createHash('sha256').update(namespace).digest('hex');
+  const hash = sha256(namespace);
   return path.join(getStateHome(), SESSION_REGISTRY_DIR, `${hash}.json`);
 }
 
@@ -225,7 +231,7 @@ function getWorkspaceKey(root) {
   try { real = fs.realpathSync(resolved); } catch (err) { /* path may not exist yet (tests) */ }
   const slug = path.basename(real).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'workspace';
   const hashInput = process.platform === 'win32' ? real.toLowerCase() : real;
-  const hash = crypto.createHash('sha1').update(hashInput).digest('hex').slice(0, 12);
+  const hash = sha1(hashInput).slice(0, 12);
   return `${slug}-${hash}`;
 }
 

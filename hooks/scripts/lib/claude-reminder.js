@@ -2,9 +2,9 @@
 // Claude Code and Codex show the model only additionalContext; stderr at exit 0 stays in the log (#758, #760).
 // Codex knows that field before and after a tool, not at Stop: https://learn.chatgpt.com/docs/hooks
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { sha256 } = require('./hash');
 
 // The host reads stdout as one JSON text, so with a host flag everything meant for the log goes to stderr.
 const reachesModel = ['--claude', '--codex'].some(flag => process.argv.includes(flag));
@@ -19,14 +19,14 @@ function remind(event, text, { sessionDir, key } = {}) {
 
 // True for the first of several hooks that ask with the same key in a session.
 function claim(sessionDir, key) {
-  const mark = crypto.createHash('sha256').update(key).digest('hex').slice(0, 16);
+  const mark = sha256(key).slice(0, 16);
   try { fs.writeFileSync(path.join(sessionDir, `claude-reminded-${mark}`), '', { flag: 'wx' }); return true; } catch { return false; }
 }
 
 // What subagents in the background leave for the main session. A file that is being read is never written to.
 const SCOPE_NOTE = 'subagent-scope-note-';
 function leaveScopeNote(sessionDir, text) {
-  const file = path.join(sessionDir, `${SCOPE_NOTE}${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}.txt`);
+  const file = path.join(sessionDir, `${SCOPE_NOTE}${sha256(text).slice(0, 16)}.txt`);
   fs.writeFileSync(`${file}.${process.pid}`, text);
   fs.renameSync(`${file}.${process.pid}`, file);
 }

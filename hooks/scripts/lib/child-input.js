@@ -3,7 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const spawnSync = (...args) => require('child_process').spawnSync(...args); // loading it takes 8 ms, and most events start no program
 
 // On macOS a child of spawnSync sometimes never sees the end of a large `input`: it has every byte and waits for
 // more, and both hang (#392: 11 of 111 at 200 kB, none of 42,000 at 40 kB). A file always has an end.

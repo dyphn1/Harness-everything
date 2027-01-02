@@ -178,7 +178,7 @@ test('a clean update from an npm cache remains usable after the cache disappears
   fs.unlinkSync(file);
   const cache = path.join(home, '_npx', 'abc', 'node_modules', 'harness-everything');
   fs.mkdirSync(cache, { recursive: true });
-  for (const entry of ['package.json', 'bin', 'scripts', 'v2', 'hooks/hooks.json', 'hooks/scripts/lib/command-name.js']) {
+  for (const entry of ['package.json', 'bin', 'scripts', 'v2', 'hooks/hooks.json', 'hooks/scripts/lib/command-name.js', 'hooks/scripts/lib/hash.js']) {
     fs.cpSync(path.join(root, entry), path.join(cache, entry), { recursive: true });
   }
   const result = run([], {}, path.join(cache, 'bin', 'cli.js'), ['install', '--claude', '--json']);

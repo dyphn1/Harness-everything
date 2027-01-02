@@ -1,8 +1,8 @@
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { sha256 } = require('./hash');
 const { getWorkspaceRoot, getStateRoot, getSessionDir, detectHost: detectSharedHost } = require('./harness-state');
 
 const TELEMETRY_SCHEMA_VERSION = 1;
@@ -46,7 +46,7 @@ function nowIso() {
 function localId(prefix, value) {
   const text = String(value || '').trim();
   if (!text) return null;
-  return `${prefix}-${crypto.createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16)}`;
+  return `${prefix}-${sha256(text).slice(0, 16)}`;
 }
 
 function safeSkillName(value) {
@@ -85,7 +85,7 @@ function normalizeEvent(input) {
   const timing = input.timing || {};
   const normalized = {
     schemaVersion: TELEMETRY_SCHEMA_VERSION,
-    eventId: input.eventId || crypto.randomUUID(),
+    eventId: input.eventId || require('crypto').randomUUID(),
     event,
     host: ['claude', 'codex', 'opencode', 'unknown'].includes(input.host) ? input.host : 'unknown',
     observedAt: input.observedAt || nowIso(),
@@ -249,7 +249,7 @@ function recordSkillHook(payload) {
     if (hookEvent === 'PreToolUse' && toolName === 'Skill') {
       const skillName = skillNameFromPayload(payload);
       if (!skillName) return { ok: true, ignored: true, reason: 'skill-name-unavailable' };
-      const invocationId = crypto.randomUUID();
+      const invocationId = require('crypto').randomUUID();
       const startedAt = Date.now();
       state.pending[callId] = {
         invocationId,

@@ -2,7 +2,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 
 function skillInventory() {
   const packageRoot = path.resolve(__dirname, '..', '..', '..');
@@ -195,7 +194,7 @@ function bindingIdentity(binding, workspaceRoot) {
       bindingId: binding.id,
       ...(binding.source ? { source: binding.source } : {}),
       entry: relative,
-      sha256: crypto.createHash('sha256').update(content).digest('hex'),
+      sha256: require('crypto').createHash('sha256').update(content).digest('hex'),
     };
   } catch (_) {
     return null;

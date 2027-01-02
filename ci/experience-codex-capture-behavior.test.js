@@ -398,6 +398,7 @@ test('Matrix 4b: missing experience-draft-source and experience-store modules le
     ['hooks/scripts/codex-experience-deliver.js', 'hooks/scripts/codex-experience-deliver.js'],
     ['hooks/scripts/lib/experience-match.js', 'hooks/scripts/lib/experience-match.js'],
     ['hooks/scripts/lib/command-name.js', 'hooks/scripts/lib/command-name.js'],
+    ['hooks/scripts/lib/hash.js', 'hooks/scripts/lib/hash.js'],
     ['hooks/scripts/lib/codex-tool-outcome.js', 'hooks/scripts/lib/codex-tool-outcome.js'],
     ['hooks/scripts/lib/harness-state.js', 'hooks/scripts/lib/harness-state.js'],
     ['scripts/lib/workspace.js', 'hooks/scripts/lib/workspace.js']

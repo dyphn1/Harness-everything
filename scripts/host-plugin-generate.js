@@ -106,7 +106,7 @@ for (const entry of inventory) {
     syncTree(path.join(sourceHooksScriptsRoot, 'lib/stored-names.js'), path.join(source, 'scripts/lib/stored-names.js'));
   }
   if (name === 'harness-everything') {
-    for (const file of ['observations.js', 'command-name.js']) syncTree(path.join(sourceHooksScriptsRoot, 'lib', file), path.join(source, 'scripts/lib', file));
+    for (const file of ['observations.js', 'command-name.js', 'hash.js']) syncTree(path.join(sourceHooksScriptsRoot, 'lib', file), path.join(source, 'scripts/lib', file));
   }
   syncTree(source, destination);
   console.log(`synced ${name}`);
@@ -128,6 +128,7 @@ syncTree(sourceHooksScriptsRoot, packageHookScriptsRoot);
 
 const packageWorkspace = path.join(packageHookScriptsRoot, 'lib', 'workspace.js');
 syncTree(path.join(ROOT, 'scripts', 'lib', 'workspace.js'), packageWorkspace);
+fs.writeFileSync(packageWorkspace, fs.readFileSync(packageWorkspace, 'utf8').replace("require('../../hooks/scripts/lib/hash')", "require('./hash')"), 'utf8');
 
 // The lesson carrier reads the board and the stored experiences through the shared v2 runtime.
 for (const dir of ['bin', 'lib', 'hooks']) syncTree(path.join(ROOT, 'v2', dir), path.join(pluginRoot, 'v2', dir));

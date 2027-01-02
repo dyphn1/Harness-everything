@@ -1,9 +1,9 @@
 'use strict';
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { sha256 } = require('../../hooks/scripts/lib/hash');
 const { spawnSync } = require('node:child_process');
 const { gitPlace, harnessHome, submodulePaths, superproject } = require('./paths');
 
@@ -64,7 +64,7 @@ function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
   const shell = shellName(env);
   const hostId = hostName(env, host);
   const worktree = !root ? 'none' : real(place.gitDir) !== real(place.commonDir) ? 'linked' : 'main';
-  const key = crypto.createHash('sha256').update([osName, shell, hostId, root, worktree, node].join('\0')).digest('hex').slice(0, 16);
+  const key = sha256([osName, shell, hostId, root, worktree, node].join('\0')).slice(0, 16);
   const fingerprint = { os: osName, shell, host: hostId, repo_root: root, repo_name: null, worktree, cwd_rel: root ? (path.relative(root, absCwd).split(path.sep).join('/') || '.') : '.', pkg_manager: null, test_cmd: null, node, key };
   if (!root) return fingerprint;
   later(fingerprint, 'repo_name', () => {
