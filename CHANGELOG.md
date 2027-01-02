@@ -2,6 +2,37 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.37.0](https://github.com/dyphn1/Harness-everything/compare/v1.36.6...v1.37.0) (2027-01-02)
+
+### Features
+
+* **routing:** add a perf-change step with a measured improvement loop ([aa9eb6d](https://github.com/dyphn1/Harness-everything/commit/aa9eb6ddcf981eaf712d477d26bb09a38c7946db)), closes [#650](https://github.com/dyphn1/Harness-everything/issues/650)
+
+### Bug Fixes
+
+* detect Antigravity by session identifiers ([3444505](https://github.com/dyphn1/Harness-everything/commit/3444505b1258cb23228241f90e9d5318eb244054))
+* **gate:** ask less about deletes, and keep the stash ids with every command ([80ab8ce](https://github.com/dyphn1/Harness-everything/commit/80ab8ce4613f5247872e2519244d38eb2c0ed8a1))
+* **gate:** find a secrets file in every folder of the cache before a delete ([a6ccf82](https://github.com/dyphn1/Harness-everything/commit/a6ccf82c2f04ce30abeadae7e782ea7df6c76b78))
+* **gate:** find secrets that are known by folder and name before a delete ([170fd40](https://github.com/dyphn1/Harness-everything/commit/170fd40626b93bf8bb388bd879c4653f485fc894))
+* **gate:** keep working folders in the cache safe, and never stay silent about a stash ([26b2ef4](https://github.com/dyphn1/Harness-everything/commit/26b2ef4b82714da1a61c8afd5c3cfbe0aa55d133))
+* **gate:** let git stash clear pass and give the agent the ids of the stashes ([1a15dcc](https://github.com/dyphn1/Harness-everything/commit/1a15dcc5b4c6617ff0d12b66bd8db42836f60394))
+* **gate:** read git commands as git does to see what happens to a stash ([44aa81f](https://github.com/dyphn1/Harness-everything/commit/44aa81f51c995f2b5fa2e1d49b5a7ce7c8ef921d))
+* **hooks:** leave every git config that is not plain to git ([d830337](https://github.com/dyphn1/Harness-everything/commit/d8303373a79e1b05186e7e3cb6dd0fb30c6fb891))
+
+### Performance Improvements
+
+* **hooks:** ask git once for the place of an event ([f839e0d](https://github.com/dyphn1/Harness-everything/commit/f839e0dc0ac79e078a0d0549255373cb0b492d9f))
+* **hooks:** find the workspace of a session once for an event ([a2b2790](https://github.com/dyphn1/Harness-everything/commit/a2b27906f6e461f16cccc93f77c9ed6d4e2be5e3))
+* **hooks:** let the size check read status and diff at the same time ([e1e0f7f](https://github.com/dyphn1/Harness-everything/commit/e1e0f7ff923f2cf30b02b933f3c0ec6ddaccb455))
+* **hooks:** load no streams, crypto or child_process before they are needed ([5904d37](https://github.com/dyphn1/Harness-everything/commit/5904d3799f72f6751a9ecbfbfb70c496afe4b12b))
+* **hooks:** load only the code that an event reads ([d83610a](https://github.com/dyphn1/Harness-everything/commit/d83610a7a11b5a59e21ccb9198d9bceb09b7d48a))
+* **hooks:** load what judges a command only when a command is judged ([099a199](https://github.com/dyphn1/Harness-everything/commit/099a1994ba38451caa52fba1d2234c3c9ec21908))
+* **hooks:** look for old state folders from a list ([f6e3611](https://github.com/dyphn1/Harness-everything/commit/f6e361118e5e42592eb0ab2b46e04cf4c141dd4c))
+* **hooks:** read a command for the workflow reminder only when it can say something ([3f2942f](https://github.com/dyphn1/Harness-everything/commit/3f2942f368f1951d08ad495626a702b986d42a41))
+* **hooks:** read where an ordinary repository is from its files ([b860059](https://github.com/dyphn1/Harness-everything/commit/b8600595bf102551e159ef2182482e9bc1373062))
+* **hooks:** record an event without crypto, and look for stages before reading them ([9e3cd7f](https://github.com/dyphn1/Harness-everything/commit/9e3cd7ffe3e1ab283dd147789260788dde21eeb4))
+* **hooks:** start no git to see that a plain command is no check ([d094346](https://github.com/dyphn1/Harness-everything/commit/d09434664dd555eba5d65f62804b53e45d0d124a))
+
 ## [1.36.6](https://github.com/dyphn1/Harness-everything/compare/v1.36.5...v1.36.6) (2027-01-01)
 
 ### Bug Fixes
