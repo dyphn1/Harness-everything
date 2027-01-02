@@ -142,15 +142,17 @@ function placeOf(absolutePath, context = {}) {
 }
 
 function containsProtected(folder, context = {}) {
-  if (CACHES.has(apiFor(folder, context.platform || process.platform).basename(folder))) return false;
   const cached = rootsFor(context).cache.some(root => within(real(folder, context), root, context.platform)); // a clone in there is a copy
+  // A folder named build or dist is no proof in ~/.cache, where a folder can have any name.
+  const skipped = name => (cached ? name === 'node_modules' : CACHES.has(name));
+  if (skipped(apiFor(folder, context.platform || process.platform).basename(folder))) return false;
   let seen = 0;
   const visit = dir => {
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return false; }
     for (const entry of entries) {
       if (++seen > 2000) return false;
-      if (CACHES.has(entry.name)) continue;
+      if (skipped(entry.name)) continue;
       if (entry.name.toLowerCase() === '.git') { if (cached) continue; return true; }
       if (isSecret(entry.name)) return true;
       if (entry.isDirectory() && visit(path.join(dir, entry.name))) return true;

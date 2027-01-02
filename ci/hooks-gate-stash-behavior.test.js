@@ -64,7 +64,7 @@ test('a folder with the name of a Git command, and quoted words, change nothing'
     assert.ok(gate(base, `git -C ${name} stash clear`).context.includes(ids[0]), name);
     assert.equal(gate(base, `git -C ${name} stash clear && git -C ${name} prune`).decision, 'ask', name);
   }
-  for (const command of ['git stash "clear"', 'git "stash" clear', 'bash -c "git stash clear"']) assert.ok(gate(full.dir, command).context.includes(full.ids[0]), command);
+  for (const command of ['git stash "clear"', 'git "stash" clear', 'GIT stash clear', 'bash -c "git stash clear"']) assert.ok(gate(full.dir, command).context.includes(full.ids[0]), command);
 });
 
 test('nothing to lose, nothing to say', () => {
@@ -106,7 +106,7 @@ test('a stash that the gate cannot list gets the way to find it', () => {
 
 test('what really cannot be undone still asks, and so do a policy and a worker', () => {
   for (const end of ['git gc --prune=now', 'git prune', 'git -C . gc --prune=all', 'git --git-dir .git gc --prune=now', 'git --git-dir .git prune', 'git -c gc.pruneExpire=now gc', 'git --no-pager --git-dir=.git --work-tree . prune', 'git --namespace x gc -q --prune=now', 'git gc --prune=1.second.ago']) assert.equal(gate(full.dir, `git stash clear && ${end}`).decision, 'ask', end);
-  for (const end of ['git worktree prune', 'git remote prune origin', 'git fetch --prune', 'git gc', 'git grep prune', 'git log -- prune', 'git gc --no-prune', 'git config --get gc.pruneExpire', 'git log -1 prune']) assert.equal(gate(full.dir, `git stash clear && ${end}`).decision, undefined, end);
+  for (const end of ['git worktree prune', 'git remote prune origin', 'git fetch --prune', 'git gc', 'git grep prune', 'git log -- prune', 'git gc --no-prune', 'git config --get gc.pruneExpire', 'git log -1 prune', 'git -C pruneExpire gc']) assert.equal(gate(full.dir, `git stash clear && ${end}`).decision, undefined, end);
   assert.equal(gate(full.dir, 'git stash clear', { policy: 'always-ask' }).decision, 'ask');
   assert.equal(gate(full.dir, 'git stash clear', { agent_id: 'a' }).decision, 'deny');
 });

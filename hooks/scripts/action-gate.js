@@ -431,11 +431,11 @@ function gitCall(rest) {
 function stashCommands(text, cwd) {
   const found = { clears: [], adds: false, forGood: false };
   walkCommands(text, cwd, (verb, rest, folders) => {
-    if (verb !== 'git') return;
+    if (!/^git$/i.test(verb)) return;
     let at = 0;
     for (; /^-/.test(rest[at] || ''); at++) if (/^(?:-[Cc]|--(?:git-dir|work-tree|namespace|super-prefix|config-env|attr-source))$/.test(rest[at])) at++;
     const options = rest.slice(0, at), [command, ...args] = rest.slice(at);
-    if (command === 'prune' || (command === 'gc' && (args.some(word => word.startsWith('--prune=')) || /pruneExpire/i.test(options.join(' '))))) found.forGood = true;
+    if (command === 'prune' || (command === 'gc' && (args.some(word => word.startsWith('--prune=')) || options.some((word, i) => options[i - 1] === '-c' && /^gc\.(?:.*\.)?pruneExpire=/i.test(word))))) found.forGood = true;
     if (command !== 'stash') return;
     // Another option than these can name another repository.
     if (args[0] === 'clear') found.clears.push({ folders, inside: gitCall(rest).inside, elsewhere: options.some((word, i) => /^--(?!no-pager$|paginate$|literal-pathspecs$|no-optional-locks$)/.test(word) && !/^-[Cc]$/.test(options[i - 1] || '')) });
