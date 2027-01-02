@@ -186,6 +186,12 @@ test('a relative target that is safe in one possible folder and not in another g
   }
   assert.equal(call(`rm -rf "${path.join(otherRoot, 'out')}"`, 'Bash', repo).kind, 'ask', 'the full path gets a clear answer');
   assert.equal(call(`cd "${otherRoot}"; rm -rf src`, 'Bash', repo).kind, 'ask', 'src holds a secrets file, so it is safe nowhere');
+  const clone = path.join(otherRoot, 'clean-me');
+  fs.mkdirSync(clone);
+  git(clone, 'init', '-q');
+  assert.equal(call(`cd "${clone}"; git clean -fd`, 'Bash', second).kind, 'deny', 'git clean acts in a folder as well');
+  assert.equal(call(`cd "${clone}" && git clean -fd`, 'Bash', second).kind, 'ask', 'one folder is known');
+  assert.equal(call(`git -C "${clone}" clean -fd`, 'Bash', second).kind, 'ask');
   const withSecret = path.join(tempRoot, 'with-secret');
   fs.mkdirSync(withSecret, { recursive: true });
   fs.writeFileSync(path.join(withSecret, '.env'), 'fixture');

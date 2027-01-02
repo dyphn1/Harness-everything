@@ -426,6 +426,24 @@ function gitCall(rest) {
   return { inside, command: rest[i] || '', args: rest.slice(i + 1) };
 }
 
+// What a command does to the stashes: where it clears them, whether it makes new ones, and whether it also removes for
+// good what no name holds any more. The words are read as Git reads them, since a folder can be called `remote` or `prune`.
+function stashCommands(text, cwd) {
+  const found = { clears: [], adds: false, forGood: false };
+  walkCommands(text, cwd, (verb, rest, folders) => {
+    if (verb !== 'git') return;
+    let at = 0;
+    for (; /^-/.test(rest[at] || ''); at++) if (/^(?:-[Cc]|--(?:git-dir|work-tree|namespace|super-prefix|config-env|attr-source))$/.test(rest[at])) at++;
+    const options = rest.slice(0, at), [command, ...args] = rest.slice(at);
+    if (command === 'prune' || (command === 'gc' && (args.some(word => word.startsWith('--prune=')) || /pruneExpire/i.test(options.join(' '))))) found.forGood = true;
+    if (command !== 'stash') return;
+    // Another option than these can name another repository.
+    if (args[0] === 'clear') found.clears.push({ folders, inside: gitCall(rest).inside, elsewhere: options.some((word, i) => /^--(?!no-pager$|paginate$|literal-pathspecs$|no-optional-locks$)/.test(word) && !/^-[Cc]$/.test(options[i - 1] || '')) });
+    else if (!args[0] || /^(?:push|save|store|-.*)$/.test(args[0])) found.adds = true;
+  });
+  return found;
+}
+
 // Files that usually hold secrets and that a push would send for the first time. Owner, 2026-12-27: adding a
 // file can be undone, sending it cannot, so the question comes here. A file that a later commit deletes is
 // still in the history that is sent.
@@ -638,6 +656,9 @@ function resolvePlaceTarget(target) {
   return { location: [prefix === '/' ? '' : prefix, '.wildcard-child', ...tail].join('/') || '/.wildcard-child', ...(!tail.length && { wildcard: parts[idx] }) };
 }
 
+// Only the agent knows which folder it means, so this is no question for the user.
+const severalFolders = (verb, shown, target) => ({ class: 'unclear', target, askReason: `This ${verb} ${shown}, and not all of these are safe places.` });
+
 function actionAt(target, folders, action, context, { filteredFind = false, recursive = false } = {}) {
   const verb = action === 'delete' ? 'deletes' : action, resolved = resolvePlaceTarget(target);
   if (resolved.skip) return null;
@@ -664,8 +685,7 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
     if (!inside) safe++;
     worst = worstOf(worst, inside);
   }
-  // Only the agent knows which folder it means, so this is no question for the user.
-  if (safe && safe < bases.length) return { class: 'unclear', target, askReason: `This ${verb} ${shown}, and not all of these are safe places.` };
+  if (safe && safe < bases.length) return severalFolders(verb, shown, target);
   return worst;
 }
 
@@ -679,16 +699,22 @@ function classifyDeletePlaces(rule, text, context) {
       const call = gitCall(rest);
       if (call.command !== 'clean') return;
       if (call.args.some(arg => /[$%`]/.test(arg))) return result = { class: 'unclear', target: call.inside };
-      for (const folder of gitFolders(call.inside, folders, context)) {
+      const places = gitFolders(call.inside, folders, context);
+      let safe = 0, asks = null;
+      for (const folder of places) {
         if (!folder) return result = { class: 'unclear', target: call.inside };
-        if (!insideSafeRoot(folder, context)) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(folder)}, which is ${placeOf(folder, context) === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
+        if (!insideSafeRoot(folder, context)) { asks ||= { class: 'irreversible', askReason: `This cleans ${safeShown(folder)}, which is ${placeOf(folder, context) === 'protected' ? 'a protected place' : 'outside the working folders'}.` }; continue; }
         const files = cleanTargets(folder, call.args);
         if (files === null) return result = { class: 'unclear', target: folder };
+        let inside = null;
         for (const file of files) {
           const absFile = absoluteTarget(file, folder, context.platform);
-          if (placeOf(absFile, context) === 'protected' || (isDirectory(absFile, context) && containsProtected(absFile, context))) { result = worstOf(result, { class: 'irreversible', askReason: `This cleans ${safeShown(absFile)}, which is a protected place.` }); break; }
+          if (placeOf(absFile, context) === 'protected' || (isDirectory(absFile, context) && containsProtected(absFile, context))) { inside = { class: 'irreversible', askReason: `This cleans ${safeShown(absFile)}, which is a protected place.` }; break; }
         }
+        if (inside) asks ||= inside; else safe++;
       }
+      if (asks && safe) return result = severalFolders('cleans', places.map(safeShown).join(' or '), call.inside);
+      result = worstOf(result, asks);
       return;
     }
     if (rule.id === 'find-delete' && /^find$/i.test(verb)) {
@@ -790,8 +816,11 @@ function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', p
     if (!resolved) continue;
     // The content decides: what names a secrets file cannot be taken back.
     if (resolved.class === 'repairable' && new RegExp(secretsFile()).test(reveal(text))) resolved.class = 'irreversible';
-    // A cleared stash can be brought back by its id, until git removes it for good.
-    if (rule.id === 'git-stash-clear' && new RegExp(`${START}git\\b${REST}(?:(?<!(?<!-C\\s+)\\b(?:remote|worktree))\\sprune\\b|\\sgc\\b${REST}\\s--prune=|pruneExpire)`, 'i').test(text)) resolved.class = 'irreversible';
+    if (rule.id === 'git-stash-clear') {
+      const { clears, forGood } = stashCommands(text, (payload && payload.cwd) || process.cwd());
+      if (!clears.length) continue;
+      if (forGood) resolved.class = 'irreversible';
+    }
     found.push({ ...rule, ...resolved });
   }
   if (shell && (/(?:^|[;&|(\s])(?:mv|move-item|mi|cp|copy-item|copy|tee)\b/i.test(text) || text.includes('>'))) {
@@ -883,32 +912,20 @@ function stashHint(payload, host) {
   const tool = toolNameOf(payload), exact = exactPayloadText(payload) || '';
   if (!['claude', 'codex'].includes(host) || !SHELLS.includes(tool) || !exact.includes('stash')) return null;
   const text = readCommand(exact, tool);
-  if (!new RegExp(`${START}git\\b${REST}\\sstash\\s+clear\\b`, 'i').test(text)) return null;
+  const { clears, adds } = stashCommands(text, payload.cwd || process.cwd());
+  if (!clears.length) return null;
   const ids = new Set();
-  const elsewhere = /\bGIT_DIR\b|--git-dir\b/.test(exact); // the repository is not the one of the folder
   // Silent only when every clear was read and its repository has no stash.
-  let clears = false;
-  let unknown = false;
-  walkCommands(text, payload.cwd || process.cwd(), (verb, rest, folders) => {
-    if (verb !== 'git' || !rest.includes('stash')) return;
-    let at = 0;
-    while (/^-[Cc]$/.test(rest[at] || '')) at += 2;
-    if (/^-/.test(rest[at] || '')) { unknown = true; return; } // another option can name another repository
-    if (rest[at] !== 'stash') return;
-    const { inside } = gitCall(rest), what = rest[at + 1];
-    if (what !== 'clear') { if (!what || /^(?:push|save|-.*)$/.test(what)) unknown = true; return; } // a stash that does not exist yet
-    clears = true;
-    for (const folder of elsewhere ? [null] : folders) {
-      const r = folder && spawnSync('git', ['stash', 'list', '--format=%H %cs'], { cwd: path.resolve(folder, inside), encoding: 'utf8', windowsHide: true, timeout: 3000, killSignal: 'SIGKILL' });
-      if (!r || r.status !== 0) unknown = true;
-      else for (const line of r.stdout.split('\n').filter(Boolean)) ids.add(line);
-    }
-  });
-  if (!clears) unknown = true;
+  let unknown = adds || /\bGIT_(?:COMMON_)?DIR\b|(?:^|[\s;&|(])(?:eval|source|\.)\s/.test(exact) || functionWithFolderChange(text) !== Infinity;
+  for (const { folders, inside, elsewhere } of clears) for (const folder of elsewhere ? [null] : folders) {
+    const r = folder && spawnSync('git', ['stash', 'list', '--format=%H %cs'], { cwd: path.resolve(folder, inside), encoding: 'utf8', windowsHide: true, timeout: 3000, killSignal: 'SIGKILL' });
+    if (!r || r.status !== 0) unknown = true;
+    else for (const line of r.stdout.split('\n').filter(Boolean)) ids.add(line);
+  }
   const more = ids.size - SHOWN_STASHES;
   return [
     ids.size && `Harness: this clears ${ids.size} stash${ids.size === 1 ? '' : 'es'}. "git stash apply <id>" brings one back until git cleans up, by default after about two weeks. Name the ids to the user if the work may still be needed:\n${[...ids].slice(0, SHOWN_STASHES).join('\n')}${more > 0 ? `\nand ${more} more` : ''}`,
-    (unknown || more > 0) && 'Harness: not every stash that this clears is listed here. "git fsck --no-reflogs --unreachable" still finds their commits.',
+    (unknown || more > 0) && 'Harness: this clears a stash that may not be listed here. "git fsck --no-reflogs --unreachable" still finds its commit.',
   ].filter(Boolean).join('\n') || null;
 }
 // Adds a word to the model to what the gate answers.

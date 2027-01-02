@@ -106,7 +106,7 @@ The first gate forced a prompt in every mode, so a person who had chosen auto mo
 
 > Owner's decision of 2027-01-02, in [#889](https://github.com/dyphn1/Harness-everything/pull/889). In 14 days of real sessions on one machine the gate had asked 73 times, 53 of them about the place of a delete or move.
 
-1. **`git stash clear` passes.** The agent gets the id of each stash, and an id brings the work back. Beside `git prune` or `git gc --prune=…` it still asks.
+1. **`git stash clear` passes.** The agent gets the ids of the stashes (up to 50), and an id brings the work back. When the gate is not certain that the list is complete, the agent gets a hint how to find the rest. Beside `git prune` or `git gc --prune=…` it still asks.
 2. **`~/.cache` is a safe place.** What lies there can be made again. A secrets file in it, the folder itself and a folder above a working folder still ask. A repository in it counts as a copy, also when it has commits that were never pushed.
 3. **Several possible folders go back to the agent** when not all of them are safe. The agent knows which one it means, the user does not. With the full path the rules of 2026-12-30 apply.
 4. **That the gate cannot judge an action is no reason to ask** (#888). The permissions of the host decide then.
