@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { harnessHome, repoRoot, submodulePaths, superproject } = require('./paths');
+const { gitPlace, harnessHome, submodulePaths, superproject } = require('./paths');
 
 const runGit = (cwd, args) => {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -49,60 +49,55 @@ function pkgInfo(root, files) {
   if (files.has('go.mod')) return { pkg_manager: 'go', test_cmd: 'go test ./...' };
   return { pkg_manager: null, test_cmd: null };
 }
+// Asked only when somebody reads it: most events need the place, and neither the name, the branch nor the tests.
+function later(object, name, find) {
+  const set = value => Object.defineProperty(object, name, { value, enumerable: true, configurable: true, writable: true }) && value;
+  Object.defineProperty(object, name, { enumerable: true, configurable: true, get: () => set(find()), set });
+}
 function sense({ cwd = process.cwd(), env = process.env, host } = {}) {
-  const root = repoRoot(cwd);
+  const place = gitPlace(cwd);
+  const root = place && place.root;
   const real = p => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } }; // git prints canonical paths; cwd may be an alias (/var, 8.3)
   const absCwd = real(path.resolve(cwd));
   const node = process.version.replace(/^v/, '');
   const osName = process.platform;
   const shell = shellName(env);
   const hostId = hostName(env, host);
-  const gitDir = root && runGit(cwd, ['rev-parse', '--git-dir']);
-  const commonDir = root && runGit(cwd, ['rev-parse', '--git-common-dir']);
-  const worktree = !root ? 'none' : real(path.resolve(absCwd, gitDir || '')) !== real(path.resolve(absCwd, commonDir || '')) ? 'linked' : 'main';
-  let repo_name = null;
-  if (root) {
-    const remote = runGit(cwd, ['config', '--get', 'remote.origin.url']);
-    if (remote) repo_name = remote.replace(/[?#].*$/, '').split(/[/:\\]/).pop().replace(/\.git$/i, '') || null;
-    // A linked worktree has a folder name of its own; the project is named after the main one.
-    if (!repo_name && worktree === 'linked' && path.basename(real(path.resolve(absCwd, commonDir))) === '.git') repo_name = path.basename(path.dirname(real(path.resolve(absCwd, commonDir))));
-    if (!repo_name) repo_name = path.basename(root) || null;
-  }
+  const worktree = !root ? 'none' : real(place.gitDir) !== real(place.commonDir) ? 'linked' : 'main';
   const key = crypto.createHash('sha256').update([osName, shell, hostId, root, worktree, node].join('\0')).digest('hex').slice(0, 16);
-  const fingerprint = { os: osName, shell, host: hostId, repo_root: root, repo_name, worktree, cwd_rel: root ? (path.relative(root, absCwd).split(path.sep).join('/') || '.') : '.', pkg_manager: null, test_cmd: null, node, key };
+  const fingerprint = { os: osName, shell, host: hostId, repo_root: root, repo_name: null, worktree, cwd_rel: root ? (path.relative(root, absCwd).split(path.sep).join('/') || '.') : '.', pkg_manager: null, test_cmd: null, node, key };
   if (!root) return fingerprint;
+  later(fingerprint, 'repo_name', () => {
+    const remote = runGit(cwd, ['config', '--get', 'remote.origin.url']);
+    // A linked worktree has a folder name of its own; the project is named after the main one.
+    return (remote && remote.replace(/[?#].*$/, '').split(/[/:\\]/).pop().replace(/\.git$/i, ''))
+      || (worktree === 'linked' && path.basename(real(place.commonDir)) === '.git' && path.basename(path.dirname(real(place.commonDir))))
+      || path.basename(root) || null;
+  });
   // Not part of the key: the branch changes in the same place.
-  fingerprint.branch = runGit(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']) || 'none (detached HEAD)';
+  later(fingerprint, 'branch', () => runGit(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']) || 'none (detached HEAD)');
   const outer = superproject(root);
   // `root` is the outermost superproject: nested submodules are all parts of it.
   let top = outer;
   for (let up = outer && superproject(outer); up; up = superproject(up)) top = up;
   if (outer) fingerprint.submodule_of = { root: top, name: path.basename(outer), path: path.relative(real(outer), real(root)).split(path.sep).join('/') };
-
-  const home = harnessHome(env);
-  const cacheFile = path.join(home, 'cache', `sense-${key}.json`);
+  let tests;
+  for (const name of ['pkg_manager', 'test_cmd']) later(fingerprint, name, () => (tests ??= testsOf(root, place.gitDir, path.join(harnessHome(env), 'cache', `sense-${key}.json`)))[name]);
+  return fingerprint;
+}
+function testsOf(root, gitDir, cacheFile) {
   const files = filesAt(root);
   const signature = {};
   for (const name of files) signature[name] = fs.statSync(path.join(root, name)).mtimeMs;
-  const headPath = runGit(cwd, ['rev-parse', '--git-path', 'HEAD']);
-  if (headPath) {
-    const absoluteHead = path.isAbsolute(headPath) ? headPath : path.resolve(cwd, headPath);
-    try { signature['git:HEAD'] = fs.statSync(absoluteHead).mtimeMs; } catch {}
-  }
+  try { signature['git:HEAD'] = fs.statSync(path.join(gitDir, 'HEAD')).mtimeMs; } catch {}
   try {
     const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-    if (JSON.stringify(cached.signature) === JSON.stringify(signature)) {
-      fingerprint.pkg_manager = cached.pkg_manager;
-      fingerprint.test_cmd = cached.test_cmd;
-      return fingerprint;
-    }
+    if (JSON.stringify(cached.signature) === JSON.stringify(signature)) return { pkg_manager: cached.pkg_manager, test_cmd: cached.test_cmd };
   } catch {}
   const info = pkgInfo(root, files);
-  fingerprint.pkg_manager = info.pkg_manager;
-  fingerprint.test_cmd = info.test_cmd;
   fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
   fs.writeFileSync(cacheFile, JSON.stringify({ signature, ...info }));
-  return fingerprint;
+  return info;
 }
 // With an active board card, name its accept command: a light model told the repo
 // suite (e.g. a 10-minute `npm test`) runs it instead of the card's focused check.

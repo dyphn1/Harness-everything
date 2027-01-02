@@ -108,7 +108,7 @@ test('a script that fails, exits or talks nonsense takes nothing from the others
   for (const input of ['', '{', 'null', '[]', '{"hook_event_name":"PreToolUse"}', '{"hook_event_name":"Other"}']) assert.equal(run(group.hooks[0].command, input).stdout, '', input);
 });
 
-test('one event asks git once for the folder of the repository', { skip: process.platform === 'win32' && 'the counting git is a shell script' }, t => {
+test('one event asks git once for the folders of the repository', { skip: process.platform === 'win32' && 'the counting git is a shell script' }, t => {
   const { base, repo } = world(t, 's');
   const real = spawnSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const bin = path.join(base, 'bin'), log = path.join(base, 'git.log');
@@ -118,6 +118,6 @@ test('one event asks git once for the folder of the repository', { skip: process
     env: { ...process.env, HOME: base, HARNESS_HOME: path.join(base, '.harness'), HARNESS_STATE_HOME: path.join(base, 'state'), PATH: `${bin}:${process.env.PATH}` },
     input: JSON.stringify({ session_id: 'git', cwd: repo, hook_event_name: 'PreToolUse', ...EVENTS[0][1] }) });
   assert.equal(r.status, 0, r.stderr);
-  const calls = fs.readFileSync(log, 'utf8').split('\n').filter(line => line === 'rev-parse --show-toplevel');
+  const calls = fs.readFileSync(log, 'utf8').split('\n').filter(line => line.startsWith('rev-parse'));
   assert.ok(calls.length >= 1 && calls.length <= 2, `${calls.length} times`);
 });
