@@ -11,10 +11,14 @@ const {
 } = require('./lib/harness-state');
 const { sha256 } = require('./lib/hash');
 const { readInput } = require('./lib/hook-input');
-const { readCommand, reveal } = require('./lib/command-read');
-const { findSecrets } = require('./lib/secret-mask');
-const { cleanTargets } = require('./lib/lost-files');
-const { SECRETS_FILE, absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within } = require('./lib/place');
+// After an action and at Stop only the audit record is read, so what judges a command is loaded when one is judged.
+const from = (file, name) => (...args) => require(file)[name](...args);
+const [readCommand, reveal] = ['readCommand', 'reveal'].map(name => from('./lib/command-read', name));
+const findSecrets = from('./lib/secret-mask', 'findSecrets');
+const cleanTargets = from('./lib/lost-files', 'cleanTargets');
+const [absolute, apiFor, containsProtected, inScratch, insideSafeRoot, isDirectory, isSecret, placeOf, rootsFor, within] = ['absolute', 'apiFor',
+  'containsProtected', 'inScratch', 'insideSafeRoot', 'isDirectory', 'isSecret', 'placeOf', 'rootsFor', 'within'].map(name => from('./lib/place', name));
+const secretsFile = () => require('./lib/place').SECRETS_FILE;
 const RULES_PATH = process.env.HARNESS_ACTION_GATE_RULES_PATH || path.join(__dirname, 'action-gate-rules.json');
 const ASK_CAPABLE_HOSTS = new Set(['claude']);
 // Hosts that cannot ask, but whose workers can be told apart: what can be repaired is only recorded there (GATE-003).
@@ -62,10 +66,10 @@ const DUMP = '(?:(?:env|printenv)(?:[\\s\\ue020]+(?:-0|--null))?|set|export[\\s\
 const NETWORK = `(?:${SENDS}|${POSTS}|(?:ssh|nc|ncat)\\s)`;
 
 // The JSON table is what runs; this copy is used when that file is missing or invalid. After a change
-// here, write the JSON again from BUILTIN_RULES. A test compares the two.
+// here, write the JSON again from the exported BUILTIN_RULES. A test compares the two.
 // A valid-but-empty table stays empty so CI can catch policy erasure.
 const SHELLS = ['Bash', 'PowerShell'];
-const BUILTIN_RULES = [
+const builtinRules = (SECRETS_FILE = secretsFile()) => [
   // First, because these also tell the user.
   ['secrets-file-send', SHELLS, `(?:^|[;&(\\n]|\\|\\|)\\s*(?=(?:${PIPE}\\|\\s*)?(?:${SENDS})|${PIPE}\\|\\s*(?:ssh|nc|ncat)\\s|(?:ssh|nc|ncat)\\s${PIPE}<)(?=${PIPE}${NOT_SENT}${SECRETS_FILE})`
     + `|${START}${POSTS}${PIPE}(?:${CARRIES}|${SUBST})${SECRETS_FILE}|${START}(?:(?!(?:echo|printf)\\b)${REST}|${REST}${SUBST})${SECRETS_FILE}${REST}\\|${PIPE}(?<=\\|\\s*)${POSTS}`, '', 'A file that usually holds secrets would leave this machine.', 'always', 'irreversible', true],
@@ -305,7 +309,7 @@ function loadRuleTable(filePath = RULES_PATH) {
     };
   } catch (err) {
     return {
-      rules: BUILTIN_RULES.map(validateRule),
+      rules: builtinRules().map(validateRule),
       source: 'builtin-fallback',
       degraded: true,
       degradationReason: `configured-rule-table-unavailable:${err.message}`,
@@ -427,7 +431,7 @@ function gitCall(rest) {
 // still in the history that is sent.
 function pushedSecretsFiles(text, cwd) {
   if (!/\bpush\b/.test(text)) return [];
-  const secret = new RegExp(`${SECRETS_FILE}$`);
+  const secret = new RegExp(`${secretsFile()}$`);
   const found = new Set();
   let commits = false;
   let moved = false;
@@ -502,7 +506,7 @@ function pushedSecretsFiles(text, cwd) {
 // Owner, 2026-12-26: a file that is in the index already is left alone.
 function newSecretsFiles(text, cwd) {
   if (!/\bgit\b[^\n]*\s(?:add|stage)\b/.test(text)) return [];
-  const secret = new RegExp(`${SECRETS_FILE}$`);
+  const secret = new RegExp(`${secretsFile()}$`);
   const found = new Set();
   walkCommands(text, cwd, (verb, rest, folders) => {
     if (verb !== 'git') return;
@@ -780,7 +784,7 @@ function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', p
     const resolved = rule.class === 'by-place' ? classifyDeletePlaces(rule, getPlaceText(), getContext()) : { class: rule.class || 'irreversible' };
     if (!resolved) continue;
     // The content decides: what names a secrets file cannot be taken back.
-    if (resolved.class === 'repairable' && new RegExp(SECRETS_FILE).test(reveal(text))) resolved.class = 'irreversible';
+    if (resolved.class === 'repairable' && new RegExp(secretsFile()).test(reveal(text))) resolved.class = 'irreversible';
     found.push({ ...rule, ...resolved });
   }
   if (shell && (/(?:^|[;&|(\s])(?:mv|move-item|mi|cp|copy-item|copy|tee)\b/i.test(text) || text.includes('>'))) {
@@ -878,7 +882,7 @@ function highRisk(payload, rule) {
   const tool = toolNameOf(payload);
   if (!SHELLS.includes(tool) && rule.tellUser) return `[Harness actionGate:${rule.id}] ${rule.reason}`;
   if (!SHELLS.includes(tool)) return changesAccess(payload) ? `[Harness actionGate:${rule.id}] This changes who has access, or a secret.` : null;
-  const file = rule.file ? [rule.file] : new RegExp(SECRETS_FILE).exec(reveal(readCommand(exactPayloadText(payload), tool)));
+  const file = rule.file ? [rule.file] : new RegExp(secretsFile()).exec(reveal(readCommand(exactPayloadText(payload), tool)));
   if (!rule.tellUser && !file) return null;
   return `[Harness actionGate:${rule.id}] ${rule.reason}${file ? ` Secrets file: ${findSecrets(file[0]).size ? '(its name holds a key)' : file[0]}.` : ''}`;
 }
@@ -1230,7 +1234,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  BUILTIN_RULES,
+  get BUILTIN_RULES() { return builtinRules(); },
   RULES_PATH,
   absoluteTarget,
   classify,
