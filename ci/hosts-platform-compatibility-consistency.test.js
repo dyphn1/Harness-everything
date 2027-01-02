@@ -235,4 +235,9 @@ assert.match(capabilityDocs, /Continue\.dev[\s\S]*`Unknown` for standalone `SKIL
 assert.match(capabilityDocs, /live-host evidence|Partial` live-host loading/i);
 assert.match(capabilityDocs, /No fresh artifacts exist yet|no fresh host-session artifacts/i);
 
+// The hooks look for old state folders from a list, because loading every installer for the names costs each of them time.
+const { LEGACY_STATE_DIRS } = require('../hooks/scripts/lib/harness-state');
+assert.deepStrictEqual(LEGACY_STATE_DIRS.map(dir => path.join(ROOT, dir)),
+  [path.join(ROOT, '.harness', 'multi-agent'), ...platforms.filter(platform => platform.getStateDir).map(platform => platform.getStateDir(ROOT))]);
+
 console.log('Platform compatibility verified: official-source matrix, installer targets, package manifests, and public bundle boundaries.');
