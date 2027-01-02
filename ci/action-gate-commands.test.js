@@ -116,11 +116,11 @@ test('relative deletes with a hidden folder change are returned as unreadable', 
   for (const command of [
     'cd /other/dir && rm -rf sub', 'pushd /other/dir; rm -rf sub', '(cd /other/dir; rm -rf sub)',
     'D=/other/dir; cd $D; rm -rf sub',
-  ]) assert.match(classify(command)?.askReason || '', /\/other\/dir/, command); // the folder is known, and named
+  ]) assert.match(classify(command)?.askReason || '', /[\\/]other[\\/]dir/, command); // the folder is known, and named
   for (const command of ['f() { echo ${A}; cd /other/dir; }; f; rm -rf sub', 'f() (cd /other/dir); f; rm -rf sub', 'eval "$X"; rm -rf sub', '. ./missing.sh; rm -rf sub']) {
     assert.equal(classify(command)?.class, 'unclear', command);
   }
-  assert.match(classify('f() { echo ok; }; cd /other/dir && rm -rf sub')?.askReason || '', /\/other\/dir/, 'a function without a cd changes nothing');
+  assert.match(classify('f() { echo ok; }; cd /other/dir && rm -rf sub')?.askReason || '', /[\\/]other[\\/]dir/, 'a function without a cd changes nothing');
   for (const command of ['f() { cd /other/dir; }; f; echo a > .env', 'eval "cd /other/dir"; echo a > .env', '. ./env.sh; echo a > .env']) {
     assert.equal(classify(command)?.id, 'place-write', command);
   }

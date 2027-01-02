@@ -37,7 +37,7 @@ A **worker** is an agent that another agent or a launcher started. Everyone else
 
 | Class | Meaning | Coordinator, host can ask | Coordinator, host cannot ask | Worker |
 | --- | --- | --- | --- | --- |
-| Unclear | The gate cannot read where a delete or move acts, or it can act in two folders and only one is safe | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form |
+| Unclear | The gate cannot read where a delete or move acts, or a `cd` before it leaves several possible folders and not all are safe | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form | stop, and give the agent the full-path or `cd` form |
 | Banned | A safe form exists | stop, and name the safe form | stop | stop |
 | Irreversible | Nothing can be repaired afterwards | ask every time | stop | stop |
 | Repairable | Can be dealt with afterwards | record | record | stop |
@@ -101,3 +101,12 @@ The first gate forced a prompt in every mode, so a person who had chosen auto mo
 
 - Implementation: [action-gate.js](../../hooks/scripts/action-gate.js), [action-gate-rules.json](../../hooks/scripts/action-gate-rules.json).
 - Tests: [action-gate.test.js](../../ci/action-gate.test.js), [action-gate-commands.test.js](../../ci/action-gate-commands.test.js), [hooks-action-gate-classifier-security.test.js](../../ci/hooks-action-gate-classifier-security.test.js), [hooks-codex-permission-policy-security.test.js](../../ci/hooks-codex-permission-policy-security.test.js).
+
+## Amendment: a question is only for what cannot be undone and is of high danger
+
+> Owner's decision of 2027-01-02, in [#889](https://github.com/dyphn1/Harness-everything/pull/889). In 14 days of real sessions on one machine the gate had asked 73 times, 53 of them about the place of a delete or move.
+
+1. **`git stash clear` passes.** The agent gets the id of each stash, and an id brings the work back. Beside `git prune` or `git gc --prune=…` it still asks.
+2. **`~/.cache` is a safe place.** What lies there can be made again. A secrets file in it, the folder itself and a folder above a working folder still ask. A repository in it counts as a copy, also when it has commits that were never pushed.
+3. **Several possible folders go back to the agent** when not all of them are safe. The agent knows which one it means, the user does not. With the full path the rules of 2026-12-30 apply.
+4. **That the gate cannot judge an action is no reason to ask** (#888). The permissions of the host decide then.

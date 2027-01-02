@@ -161,6 +161,21 @@ test('the cache folder below home is a safe place, except for a secrets file, th
   try { assert.equal(call(`rm -rf "${clone}"`, 'Bash', repo).kind, 'ask', 'an exception of the user wins'); } finally { fs.rmSync(config); }
 });
 
+test('the cache folder opens nothing outside itself and nothing above a working folder', () => {
+  const cache = path.join(home, '.cache'), group = path.join(cache, 'group'), inner = path.join(group, 'repo');
+  fs.mkdirSync(inner, { recursive: true });
+  git(inner, 'init', '-q');
+  assert.equal(call(`rm -rf "${group}"`, 'Bash', inner).kind, 'ask', 'the working folder lies in it');
+  assert.equal(call(`rm -rf "${group}"`, 'Bash', repo).kind, 'allow');
+  const linkedHome = path.join(parent, 'linked-home'), documents = path.join(linkedHome, 'Documents');
+  fs.mkdirSync(documents, { recursive: true });
+  fs.symlinkSync(documents, path.join(linkedHome, '.cache'), 'junction');
+  const context = { cwd: repo, homeDir: linkedHome, tempDir: tempRoot, sessionDir, env: process.env };
+  assert.equal(placeOf(path.join(documents, 'important.txt'), context), 'other');
+  assert.notEqual(placeOf(path.join(linkedHome, '.cache', 'important.txt'), context), 'safe');
+  assert.equal(placeOf('C:\\Users\\me\\.CACHE\\x', { platform: 'win32', cwd: 'D:\\repo', homeDir: 'C:\\Users\\me', tempDir: 'C:\\Temp\\g' }), 'safe');
+});
+
 test('a relative target that is safe in one possible folder and not in another goes back to the agent', () => {
   for (const command of [`cd "${otherRoot}"; rm -rf out`, `cd "${otherRoot}"\nrm -rf out`, `cd "${otherRoot}"; mv out "${repo}/moved"`]) {
     const { kind, stdout } = call(command, 'Bash', repo);
@@ -170,6 +185,11 @@ test('a relative target that is safe in one possible folder and not in another g
     assert.match(reason, /full path/);
   }
   assert.equal(call(`rm -rf "${path.join(otherRoot, 'out')}"`, 'Bash', repo).kind, 'ask', 'the full path gets a clear answer');
+  assert.equal(call(`cd "${otherRoot}"; rm -rf src`, 'Bash', repo).kind, 'ask', 'src holds a secrets file, so it is safe nowhere');
+  const withSecret = path.join(tempRoot, 'with-secret');
+  fs.mkdirSync(withSecret, { recursive: true });
+  fs.writeFileSync(path.join(withSecret, '.env'), 'fixture');
+  assert.equal(call(`cd "${withSecret}"; rm -rf .e*`, 'Bash', protectedDir).kind, 'ask', 'the same in the other order');
   assert.equal(call(`cd "${otherRoot}"; rm -rf out`, 'Bash', otherRoot + '/second-worktree/..').kind === 'deny', false, 'one folder is no choice');
   assert.equal(call(`cd "${protectedDir}"; rm -rf x`, 'Bash', otherRoot.replace(/outside$/, 'home/.ssh')).kind, 'ask', 'nowhere safe: this is a question');
 });

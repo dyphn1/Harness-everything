@@ -652,18 +652,20 @@ function actionAt(target, folders, action, context, { filteredFind = false, recu
     let place = placeOf(abs, context), directory = false;
     if (filteredFind && rootsFor(context).roots.some(root => isWithin(abs, root, context.platform) && isWithin(root, abs, context.platform))) place = 'safe';
     if (place !== 'safe') { worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${shown || safeShown(abs)}, which is ${place === 'protected' ? 'a protected place' : 'outside the working folders'}.` }); continue; }
-    safe++;
+    let inside = null; // what the safe place holds
     if (resolved.wildcard) {
       const api = apiFor(abs, context.platform), dir = resolved.dir ? abs : api.dirname(abs), re = new RegExp(`^${globBody(resolved.wildcard)}$`, context.platform === 'win32' ? 'i' : '');
       let entries = []; try { entries = fs.readdirSync(dir); } catch (_) { /* missing */ }
       const hit = entries.find(n => re.test(n) && placeOf(api.join(dir, n), context) === 'protected');
-      if (hit) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(api.join(dir, hit))}, which is a protected place.` });
+      if (hit) inside = { class: 'irreversible', askReason: `This ${verb} ${safeShown(api.join(dir, hit))}, which is a protected place.` };
     }
     if (recursive) directory = isDirectory(abs, context);
-    if (directory && !inScratch(abs, context) && containsProtected(abs, context)) worst = worstOf(worst, { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` });
+    if (directory && !inScratch(abs, context) && containsProtected(abs, context)) inside ||= { class: 'irreversible', askReason: `This ${verb} ${safeShown(abs)}, which contains a protected place.` };
+    if (!inside) safe++;
+    worst = worstOf(worst, inside);
   }
   // Only the agent knows which folder it means, so this is no question for the user.
-  if (safe && safe < bases.length) return { class: 'unclear', target, askReason: `This ${verb} ${shown}, and only one of them is a working folder.` };
+  if (safe && safe < bases.length) return { class: 'unclear', target, askReason: `This ${verb} ${shown}, and not all of these are safe places.` };
   return worst;
 }
 
@@ -789,7 +791,7 @@ function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', p
     // The content decides: what names a secrets file cannot be taken back.
     if (resolved.class === 'repairable' && new RegExp(secretsFile()).test(reveal(text))) resolved.class = 'irreversible';
     // A cleared stash can be brought back by its id, until git removes it for good.
-    if (rule.id === 'git-stash-clear' && new RegExp(`${START}git\\b${REST}(?:(?<!\\b(?:remote|worktree))\\sprune\\b|\\sgc\\b${REST}\\s--prune=|pruneExpire)`, 'i').test(text)) resolved.class = 'irreversible';
+    if (rule.id === 'git-stash-clear' && new RegExp(`${START}git\\b${REST}(?:(?<!(?<!-C\\s+)\\b(?:remote|worktree))\\sprune\\b|\\sgc\\b${REST}\\s--prune=|pruneExpire)`, 'i').test(text)) resolved.class = 'irreversible';
     found.push({ ...rule, ...resolved });
   }
   if (shell && (/(?:^|[;&|(\s])(?:mv|move-item|mi|cp|copy-item|copy|tee)\b/i.test(text) || text.includes('>'))) {
@@ -878,15 +880,22 @@ function addHint(payload, host) {
 // Only ids and dates: the text of a stash is not ours, and the agent would read it as a message of Harness.
 const SHOWN_STASHES = 50;
 function stashHint(payload, host) {
-  const exact = exactPayloadText(payload);
-  if (!['claude', 'codex'].includes(host) || !SHELLS.includes(toolNameOf(payload)) || !/\bstash\s+clear\b/.test(exact || '')) return null;
+  const tool = toolNameOf(payload), exact = exactPayloadText(payload) || '';
+  if (!['claude', 'codex'].includes(host) || !SHELLS.includes(tool) || !exact.includes('stash')) return null;
+  const text = readCommand(exact, tool);
+  if (!new RegExp(`${START}git\\b${REST}\\sstash\\s+clear\\b`, 'i').test(text)) return null;
   const ids = new Set();
   const elsewhere = /\bGIT_DIR\b|--git-dir\b/.test(exact); // the repository is not the one of the folder
+  // Silent only when every clear was read and its repository has no stash.
   let clears = false;
   let unknown = false;
-  walkCommands(readCommand(exact, toolNameOf(payload)), payload.cwd || process.cwd(), (verb, rest, folders) => {
+  walkCommands(text, payload.cwd || process.cwd(), (verb, rest, folders) => {
     if (verb !== 'git' || !rest.includes('stash')) return;
-    const { inside } = gitCall(rest), what = rest[rest.indexOf('stash') + 1];
+    let at = 0;
+    while (/^-[Cc]$/.test(rest[at] || '')) at += 2;
+    if (/^-/.test(rest[at] || '')) { unknown = true; return; } // another option can name another repository
+    if (rest[at] !== 'stash') return;
+    const { inside } = gitCall(rest), what = rest[at + 1];
     if (what !== 'clear') { if (!what || /^(?:push|save|-.*)$/.test(what)) unknown = true; return; } // a stash that does not exist yet
     clears = true;
     for (const folder of elsewhere ? [null] : folders) {
@@ -895,7 +904,7 @@ function stashHint(payload, host) {
       else for (const line of r.stdout.split('\n').filter(Boolean)) ids.add(line);
     }
   });
-  if (!clears) return null;
+  if (!clears) unknown = true;
   const more = ids.size - SHOWN_STASHES;
   return [
     ids.size && `Harness: this clears ${ids.size} stash${ids.size === 1 ? '' : 'es'}. "git stash apply <id>" brings one back until git cleans up, by default after about two weeks. Name the ids to the user if the work may still be needed:\n${[...ids].slice(0, SHOWN_STASHES).join('\n')}${more > 0 ? `\nand ${more} more` : ''}`,

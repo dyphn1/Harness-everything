@@ -57,11 +57,20 @@ test('the repository is the one where the command acts', () => {
   }
 });
 
+test('a folder with the name of a Git command, and quoted words, change nothing', () => {
+  for (const name of ['stash', 'remote', 'worktree']) {
+    const { ids } = repository(name, 1);
+    assert.ok(gate(base, `git -C ${name} stash clear`).context.includes(ids[0]), name);
+    assert.equal(gate(base, `git -C ${name} stash clear && git -C ${name} prune`).decision, 'ask', name);
+  }
+  for (const command of ['git stash "clear"', 'git "stash" clear', 'bash -c "git stash clear"']) assert.ok(gate(full.dir, command).context.includes(full.ids[0]), command);
+});
+
 test('nothing to lose, nothing to say', () => {
   for (const command of ['git stash clear', 'git stash list', 'echo "git stash clear"']) {
     assert.deepEqual(gate(empty.dir, command), { status: 0, decision: undefined, context: undefined }, command);
   }
-  assert.equal(gate(full.dir, 'git stash list').context, undefined);
+  for (const command of ['git stash list', 'echo "git stash clear"', 'git commit -m "git stash clear"']) assert.equal(gate(full.dir, command).context, undefined, command);
 });
 
 test('the ids also come when another rule decides the command', () => {
@@ -86,7 +95,7 @@ test('the text of a stash never reaches the agent, and many stashes stay short',
 });
 
 test('a stash that the gate cannot list gets the way to find it', () => {
-  for (const command of ['git stash && git stash clear', 'cd "$X" && git stash clear', `git --git-dir="${full.dir}/.git" stash clear`, `git --git-dir "${full.dir}/.git" stash clear`, `GIT_DIR="${full.dir}/.git" git stash clear`, `export GIT_DIR="${full.dir}/.git"; git stash clear`]) {
+  for (const command of ['git stash && git stash clear', 'cd "$X" && git stash clear', `git --git-dir="${full.dir}/.git" stash clear`, `git --git-dir "${full.dir}/.git" stash clear`, `GIT_DIR="${full.dir}/.git" git stash clear`, `export GIT_DIR="${full.dir}/.git"; git stash clear`, `git --namespace x -C "${full.dir}" stash clear`, `git --work-tree "${full.dir}" -C "${full.dir}" stash clear`]) {
     const { decision, context } = gate(empty.dir, command);
     assert.equal(decision, undefined, command);
     assert.match(context, /git fsck --no-reflogs --unreachable/, command);

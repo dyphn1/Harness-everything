@@ -42,8 +42,8 @@ Without a signal the record has `role: null`: a coordinator or a person. The rec
 **The gate asks where an operation acts.** These three rules apply to deletes, moves and other actions, in every spelling:
 
 1. **Protected places always ask**, including inside a safe place. These include secrets files, `.git`, the home folder, hidden first-level folders below home except `~/.cache`, each safe root, and every folder above a safe root.
-2. **Safe places pass.** The current worktree, another worktree of that repository, host-declared writable folders, system temp in both spellings, on macOS and Linux also `/tmp` and `/var/tmp` (even when the home folder lies below it, while the home folder itself stays protected), session scratch, configured Harness scratch and `~/.cache` are safe. What lies in `~/.cache` can be made again, so a copy of a repository there can be deleted with its `.git`; a secrets file in it still asks, and `"!<full path>"` in the `scratch` list of `~/.harness/config.json` protects a folder. Null devices (`/dev/null`, `NUL`) have no place and pass. For `find`, each search folder is the place. A safe root itself passes when a name or path filter is given. In a safe root, `git clean` runs a dry run and asks only if it names a protected file; `git -C <folder> mv` checks `<folder>` the same way.
-3. **Every other place asks. If the place cannot be read, the call returns to the agent.** Every delete and move target in the command (including PowerShell comma-separated lists outside quotes) is checked, and an unreadable place wins over everything. An absolute target is judged alone. The message says the place cannot be read and asks for a full path or `cd <full path> &&` before the action. The same happens when a `cd` before it leaves two possible folders and only one of them is safe: the agent knows which one it means, the user does not.
+2. **Safe places pass.** The current worktree, another worktree of that repository, host-declared writable folders, system temp in both spellings, on macOS and Linux also `/tmp` and `/var/tmp` (even when the home folder lies below it, while the home folder itself stays protected), session scratch, configured Harness scratch and `~/.cache` are safe. What lies in `~/.cache` can be made again, so a copy of a repository there can be deleted with its `.git`; a secrets file in it still asks, and `"!<full path>"` in the `scratch` list of `~/.harness/config.json` protects a folder. A folder above a working folder still asks, and when `~/.cache` is a link it is no safe place. Null devices (`/dev/null`, `NUL`) have no place and pass. For `find`, each search folder is the place. A safe root itself passes when a name or path filter is given. In a safe root, `git clean` runs a dry run and asks only if it names a protected file; `git -C <folder> mv` checks `<folder>` the same way.
+3. **Every other place asks. If the place cannot be read, the call returns to the agent.** Every delete and move target in the command (including PowerShell comma-separated lists outside quotes) is checked, and an unreadable place wins over everything. An absolute target is judged alone. The message says the place cannot be read and asks for a full path or `cd <full path> &&` before the action. The same happens when a `cd` before it leaves two possible folders and not all of them are safe: the agent knows which one it means, the user does not.
 
 A write into `.git` asks, except to `.git/info/exclude`, the local ignore list.
 
@@ -82,7 +82,7 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `git-remote-delete` | `git push origin --delete x`, `:x`, `--mirror` | `git push origin main` |
 | `git-reset-hard` | `git reset --hard` | `git reset --keep` |
 | `git-discard-changes` | `git checkout -- .`, `git checkout -f`, `git restore .`, `git restore --staged --worktree .` | One named file, `git restore --staged .` |
-| `git-stash-clear` | `git stash clear`: passes, and on Claude Code and Codex the agent gets the id of each stash, which brings it back (with `--git-dir` or `GIT_DIR` a hint how to find it); asks when the same command also runs `git prune` or `git gc --prune=…` | `git stash drop` |
+| `git-stash-clear` | `git stash clear`: passes, and on Claude Code and Codex the agent gets the id of each stash, which brings it back (a hint how to find it when the gate is not sure that the list is complete); asks when the same command also runs `git prune` or `git gc --prune=…` | `git stash drop` |
 | `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX`; in a safe root a dry run checks for protected files | `git clean -nfd`, a safe root with no protected file in its dry run |
 | `recursive-delete` | `rm`, `rmdir`, with or without recursive flags; asks by place | a safe place |
 | `find-delete` | `find … -delete`, `find … -exec rm`; asks by search folder | a safe search folder; the safe root itself with a name or path filter |
@@ -105,7 +105,7 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | Class | Rules |
 | --- | --- |
 | Banned | `git-reset-hard`, `git-discard-changes` |
-| Repairable | `git-force-push`, `git-remote-delete`, `package-publish`, `github-release-create`, `production-deploy` |
+| Repairable | `git-force-push`, `git-remote-delete`, `package-publish`, `github-release-create`, `production-deploy`, `git-stash-clear` without a `git prune` or `git gc --prune=…` beside it |
 | By place | `git-clean-force-delete`, `recursive-delete`, `find-delete`, `powershell-recursive-force-delete` |
 | Irreversible | every other rule |
 

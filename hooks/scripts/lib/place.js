@@ -110,7 +110,9 @@ function rootsFor(context = {}) {
   const canonicalHome = real(home, { ...context, platform });
   const clean = (list, allowHome = false) => list.filter(Boolean).map(root => real(root, { ...context, platform })).filter(root => key(root, api) !== key(api.parse(root).root, api) && (allowHome || !within(canonicalHome, root, platform)));
   const scratch = [...clean([temp, ...(platform === 'win32' ? [] : SHARED_TEMP)], true), ...clean(scratchRaw)];
-  const result = { api, home: canonicalHome, roots: [...clean([...roots, ...hostRoots(context, home, platform), api.join(home, CACHE_HOME)]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
+  // A link at this place would open the folder that it points to.
+  const cacheHome = api.join(canonicalHome, CACHE_HOME), cache = key(real(cacheHome, { ...context, platform }), api) === key(cacheHome, api) ? [cacheHome] : [];
+  const result = { api, home: canonicalHome, cache, roots: [...clean([...roots, ...hostRoots(context, home, platform), ...cache]), ...scratch], scratch, exceptions: config.exceptions.map(root => real(root, { ...context, platform })) };
   ROOT_CACHE.set(context, result);
   return result;
 }
@@ -126,21 +128,22 @@ const insideSafeRoot = (target, context = {}) => { const { home, roots } = roots
 const isSecret = value => new RegExp(SECRETS_FILE, 'i').test(String(value || '').replace(/\\/g, '/'));
 
 function placeOf(absolutePath, context = {}) {
-  const { api, home, roots, exceptions } = rootsFor(context), target = real(absolutePath, context), norm = key(target, api);
+  const { api, home, roots, cache, exceptions } = rootsFor(context), target = real(absolutePath, context), norm = key(target, api);
   if (isSecret(target) || target.split(/[\\/]/).some(part => part.toLowerCase() === '.git')) return 'protected';
   if (exceptions.some(root => within(target, root, context.platform) || within(root, target, context.platform))) return 'protected';
   if (norm === key(home, api) || within(home, target, context.platform) || api.dirname(target) === target) return 'protected';
   if (within(target, home, context.platform)) {
     const first = api.relative(home, target).split(api.sep)[0], hidden = api.join(home, first);
-    if (first.startsWith('.') && first !== CACHE_HOME && !roots.some(root => key(root, api) !== key(hidden, api) && within(root, hidden, context.platform) && within(target, root, context.platform))) return 'protected';
+    if (first.startsWith('.') && !(cache.length && fold(first, api) === CACHE_HOME) && !roots.some(root => key(root, api) !== key(hidden, api) && within(root, hidden, context.platform) && within(target, root, context.platform))) return 'protected';
   }
+  if (cache.some(root => within(target, root, context.platform)) && roots.some(root => within(root, target, context.platform))) return 'protected'; // a working folder lies in it
   if (roots.some(root => rootHolds(root, target, home, context.platform))) return roots.some(root => norm === key(root, api)) ? 'protected' : 'safe';
   return roots.some(root => within(root, target, context.platform)) ? 'protected' : 'other';
 }
 
 function containsProtected(folder, context = {}) {
   if (CACHES.has(apiFor(folder, context.platform || process.platform).basename(folder))) return false;
-  const { api, home } = rootsFor(context), cached = within(real(folder, context), api.join(home, CACHE_HOME), context.platform); // a clone in there is a copy
+  const cached = rootsFor(context).cache.some(root => within(real(folder, context), root, context.platform)); // a clone in there is a copy
   let seen = 0;
   const visit = dir => {
     let entries;
