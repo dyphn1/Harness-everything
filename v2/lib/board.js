@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sha256 } = require('../../hooks/scripts/lib/hash');
-const { spawnSync } = require('node:child_process');
+const spawnSync = (...args) => require('node:child_process').spawnSync(...args); // loaded when a program starts
 const { gitPlace, repoRoot, superproject, harnessHome, cliCommand } = require('./paths');
 const { treeHash, canonicalExisting } = require('./witness');
 const witness = require('./witness');

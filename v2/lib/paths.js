@@ -14,6 +14,36 @@ function git(cwd, args) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
+// The same answer from the files of an ordinary repository or linked worktree, because starting git takes a hook 11 ms.
+// Undefined for everything that git may judge in another way; then git is asked.
+const ASK_GIT = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES', 'GIT_DISCOVERY_ACROSS_FILESYSTEM'];
+function placeFromFiles(cwd) {
+  if (!process.geteuid || ASK_GIT.some(name => process.env[name] !== undefined)) return undefined; // Windows: the owner cannot be checked
+  try {
+    const start = fs.realpathSync.native(cwd);
+    if (process.platform === 'darwin' && /[^\x20-\x7e]/.test(start)) return undefined; // git composes such names anew
+    const { dev } = fs.statSync(start);
+    const ours = at => { const stat = fs.statSync(at); return stat.uid === process.geteuid() && stat.dev === dev ? stat : null; };
+    let root = start;
+    for (; !fs.existsSync(path.join(root, '.git')); root = path.dirname(root)) {
+      if (root === path.dirname(root) || fs.existsSync(path.join(root, 'HEAD'))) return undefined; // maybe a bare repository
+    }
+    const entry = path.join(root, '.git');
+    const found = ours(root) && ours(entry);
+    if (!found) return undefined;
+    let gitDir = entry, commonDir = entry;
+    if (found.isFile()) { // a linked worktree names its common folder; a submodule does not
+      gitDir = path.resolve(root, /^gitdir: (.+)\n$/.exec(fs.readFileSync(entry, 'utf8'))[1]);
+      commonDir = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim());
+      if (!ours(gitDir)) return undefined;
+    }
+    const plain = /^(?:ref: refs\/\S+|[0-9a-f]{40})\n$/.test(fs.readFileSync(path.join(gitDir, 'HEAD'), 'utf8'))
+      && ['objects', 'refs'].every(name => fs.statSync(path.join(commonDir, name)).isDirectory())
+      && !/worktree|\[extensions|bare\s*=(?!\s*false\s)|version\s*=(?!\s*0\s)/i.test(fs.readFileSync(path.join(commonDir, 'config'), 'utf8'));
+    return plain ? { root, gitDir, commonDir } : undefined;
+  } catch { return undefined; }
+}
+
 const real = (dir) => { try { return fs.realpathSync.native(dir); } catch { return path.resolve(dir); } };
 
 // One event asked git for the same folder nine times. Only a process that ends after its event turns this on:
@@ -26,6 +56,8 @@ function rememberRepoRoots() { knownPlaces ??= new Map(); }
 function gitPlace(cwd = process.cwd()) {
   const folder = path.resolve(cwd);
   if (knownPlaces?.has(folder)) return knownPlaces.get(folder);
+  const seen = placeFromFiles(folder);
+  if (seen) { knownPlaces?.set(folder, seen); return seen; }
   const flags = ['--show-toplevel', '--git-dir', '--git-common-dir'];
   let found = git(cwd, ['rev-parse', ...flags])?.split(/\r?\n/);
   if (found && found.length !== flags.length) found = flags.map(flag => git(cwd, ['rev-parse', flag]) || ''); // a line break in a folder name

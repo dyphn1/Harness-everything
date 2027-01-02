@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { sha256 } = require('../../hooks/scripts/lib/hash');
-const { spawnSync } = require('node:child_process');
+const spawnSync = (...args) => require('node:child_process').spawnSync(...args); // loaded when a program starts
 const { gitPlace, harnessHome, submodulePaths, superproject } = require('./paths');
 
 const runGit = (cwd, args) => {
