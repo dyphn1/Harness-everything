@@ -65,6 +65,7 @@ function runBundle(payload, bytes) {
 module.exports = { BUNDLES };
 
 if (require.main === module) {
+  require('./lib/harness-state').rememberState();
   readInput((failed, input) => {
     if (failed) process.exit(0);
     let payload = null;

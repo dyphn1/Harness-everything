@@ -153,6 +153,7 @@ function bindWorkspaceSession(sessionId, workspaceRoot, context, force = false) 
   if (!sessionId) return null;
   const root = findWorkspaceRoot(workspaceRoot, true);
   if (!root) return null;
+  knownBindings?.clear();
   const hostId = getHostId(context);
   const target = sessionRegistryPath(sessionId, hostId);
   const record = {
@@ -191,15 +192,25 @@ function isIdentityReset(context) {
     context.newSession === true;
 }
 
+// A session has one file here, and without a host id every file is read to find those of this session. One event
+// asked up to eight times. Only a process that ends after its event turns this on.
+let knownBindings = null;
+function rememberWorkspaces() { knownBindings ??= new Map(); }
+
 function getWorkspaceRoot(context) {
   const sessionId = getSessionId(context);
+  const binding = knownBindings && sessionId && !isIdentityReset(context) ? `${getHostId(context) || ''}\0${sessionId}` : null;
+  if (binding && knownBindings.has(binding)) return knownBindings.get(binding);
   const existing = readWorkspaceSession(sessionId, context);
   const explicit = contextPath(context);
 
   // SessionStart is the host's authoritative opportunity to establish (or
   // re-establish) the project identity. All later hook invocations keep that
   // binding even if the agent changes cwd or reports a nested repository.
-  if (existing && !isIdentityReset(context)) return existing.workspaceRoot;
+  if (existing && !isIdentityReset(context)) {
+    if (binding) knownBindings.set(binding, existing.workspaceRoot);
+    return existing.workspaceRoot;
+  }
 
   const hostRoot = explicit || process.env.HARNESS_WORKSPACE_ROOT ||
     process.env.CLAUDE_PROJECT_DIR || process.env.CODEX_PROJECT_DIR;
@@ -298,6 +309,7 @@ module.exports = {
   setAside,
   displayPath,
   getWorkspaceRoot,
+  rememberWorkspaces,
   resolveWorkspaceIdentity,
   bindWorkspaceSession,
   readWorkspaceSession,

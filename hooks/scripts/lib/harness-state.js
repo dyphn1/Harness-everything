@@ -24,7 +24,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { getWorkspaceRoot, getWorkspaceStateDir, resolveWorkspaceIdentity, getSessionId } = require('../../../scripts/lib/workspace');
+const { getWorkspaceRoot, getWorkspaceStateDir, rememberWorkspaces, resolveWorkspaceIdentity, getSessionId } = require('../../../scripts/lib/workspace');
 
 const CURRENT_SESSION_FILE = 'current-session';
 const DEFAULT_SESSION = 'default';
@@ -213,10 +213,15 @@ function writeMigrationReport(newStateDir, results) {
   }
 }
 
+// For a process that ends after its event: the workspace of the session is found, and old state is looked for, once.
+let migrated = null;
+function rememberState() { rememberWorkspaces(); migrated ??= new Set(); }
+
 function getStateRoot(root, context) {
   const wsRoot = root || getWorkspaceRoot(context);
   const stateDir = path.join(getWorkspaceStateDir(wsRoot), 'state');
-  migrateLegacyState(wsRoot, stateDir);
+  if (!migrated?.has(stateDir)) migrateLegacyState(wsRoot, stateDir);
+  migrated?.add(stateDir);
   return stateDir;
 }
 
@@ -280,6 +285,7 @@ module.exports = {
   sessionDirectoryName,
   getWorkspaceRoot,
   getSessionId,
+  rememberState,
   resolveWorkspaceIdentity,
   detectHost,
   detectActivePlatform,
