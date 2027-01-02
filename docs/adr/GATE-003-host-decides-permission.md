@@ -45,8 +45,8 @@ A **worker** is an agent that another agent or a launcher started. Everyone else
 | Class | Actions |
 | --- | --- |
 | Banned | `git reset --hard` (use `--keep`), discarding changes in bulk (use `git stash`) |
-| Irreversible | Deleting or moving in a protected or other place; writing a protected secret or `.git`; `git clean` in a safe folder when its dry run names a protected file; `git stash clear`; `DROP`, `TRUNCATE` and `DELETE FROM` without `WHERE`; deleting a repository or making it public; sending a secret; running a downloaded script; deploying or changing keys, certificates or permissions; `terraform destroy`, `kubectl delete`; MCP tools that delete, send, or change secrets, permissions or collaborators |
-| Repairable | Forced push, deleting a remote branch, publishing a package, a release, any other deploy, MCP tools that publish, deploy or merge |
+| Irreversible | Deleting or moving in a protected or other place; writing a protected secret or `.git`; `git clean` in a safe folder when its dry run names a protected file; `git stash clear` together with `git prune` or `git gc --prune=now`; `DROP`, `TRUNCATE` and `DELETE FROM` without `WHERE`; deleting a repository or making it public; sending a secret; running a downloaded script; deploying or changing keys, certificates or permissions; `terraform destroy`, `kubectl delete`; MCP tools that delete, send, or change secrets, permissions or collaborators |
+| Repairable | `git stash clear` (since 2027-01-02: the agent gets the ids that bring the stashes back), forced push, deleting a remote branch, publishing a package, a release, any other deploy, MCP tools that publish, deploy or merge |
 
 - **No stored approval counts for an irreversible action.** The rule "after an approved run the same call only shows a message for the rest of the session" ends for this class.
 - **A brief cannot grant an action,** and a worker cannot use an approval of the coordinator.

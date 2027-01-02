@@ -34,8 +34,8 @@ test('coordinator, person and worker on every host', () => {
   const CLASSES = {
     banned: [input('git reset --hard'), input('git checkout -- .')],
     unclear: [input('rm -rf "$X"'), input('find "$X" -delete'), input('git -C "$X" clean -fd')],
-    irreversible: [input(`rm -rf "${path.join(os.homedir(), 'outside')}"`), input('git stash clear'), input('psql -c "DROP TABLE x"'), input('terraform destroy'), input('gh secret set A'), mcp('delete_record'), mcp('send_message'), mcp('add_collaborator'), mcp('deploy_secret')],
-    repairable: [input('git push -f'), input('npm publish'), input('terraform apply'), mcp('publish_package'), mcp('deploy_service'), mcp('merge_pull_request')],
+    irreversible: [input(`rm -rf "${path.join(os.homedir(), 'outside')}"`), input('git stash clear && git gc --prune=now'), input('psql -c "DROP TABLE x"'), input('terraform destroy'), input('gh secret set A'), mcp('delete_record'), mcp('send_message'), mcp('add_collaborator'), mcp('deploy_secret')],
+    repairable: [input('git push -f'), input('git stash clear'), input('npm publish'), input('terraform apply'), mcp('publish_package'), mcp('deploy_service'), mcp('merge_pull_request')],
   };
   const PERSON = { claude: { banned: 'deny', unclear: 'deny', irreversible: 'ask', repairable: 'defer' }, codex: { banned: 'block', unclear: 'block', irreversible: 'block', repairable: 'defer' }, unknown: { banned: 'block', unclear: 'block', irreversible: 'block', repairable: 'block' } };
   PERSON.agy = PERSON.codex;

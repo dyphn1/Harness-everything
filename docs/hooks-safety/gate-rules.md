@@ -82,7 +82,7 @@ The audit record still holds the hash of the exact command, not of the prepared 
 | `git-remote-delete` | `git push origin --delete x`, `:x`, `--mirror` | `git push origin main` |
 | `git-reset-hard` | `git reset --hard` | `git reset --keep` |
 | `git-discard-changes` | `git checkout -- .`, `git checkout -f`, `git restore .`, `git restore --staged --worktree .` | One named file, `git restore --staged .` |
-| `git-stash-clear` | `git stash clear` | `git stash drop` |
+| `git-stash-clear` | `git stash clear`: passes, and on Claude Code and Codex the agent gets the id of each stash, which brings it back; asks when the same command also runs `git prune` or `git gc --prune=now` | `git stash drop` |
 | `git-clean-force-delete` | `git clean -f`, `-fd`, `-fX`; in a safe root a dry run checks for protected files | `git clean -nfd`, a safe root with no protected file in its dry run |
 | `recursive-delete` | `rm`, `rmdir`, with or without recursive flags; asks by place | a safe place |
 | `find-delete` | `find … -delete`, `find … -exec rm`; asks by search folder | a safe search folder; the safe root itself with a name or path filter |

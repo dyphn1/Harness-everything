@@ -111,7 +111,7 @@
       "flags": "i",
       "reason": "This discards all stashed work.",
       "scope": "always",
-      "class": "irreversible"
+      "class": "repairable"
     },
     {
       "id": "git-clean-force-delete",

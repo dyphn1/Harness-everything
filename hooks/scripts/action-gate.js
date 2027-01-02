@@ -87,7 +87,7 @@ const builtinRules = (SECRETS_FILE = secretsFile()) => [
   ['git-remote-delete', SHELLS, `${GIT}push\\b${REAL}(?=${REST}\\s(?:--delete\\b|--mirror\\b|-d\\b|:\\S))`, 'i', 'Deleting or mirroring remote refs can lose remote work.', 'always', 'repairable'],
   ['git-reset-hard', SHELLS, `${GIT}reset\\b${REST}\\s--hard\\b`, 'i', 'git reset --hard can discard local work. Use git reset --keep, which stops before it overwrites local changes.', 'always', 'banned'],
   ['git-discard-changes', SHELLS, `${GIT}(?:checkout\\s+(?:HEAD\\s+)?(?:--\\s+)?\\.${END}|checkout\\s+(?:-f|--force)${END}|restore\\b(?:(?=${REST}\\s--worktree\\b)|(?!${REST}\\s--staged\\b))${REST}\\s\\.${END})`, 'i', 'This discards all uncommitted work. Use git stash, or name the single file.', 'always', 'banned'],
-  ['git-stash-clear', SHELLS, `${GIT}stash\\s+clear\\b`, 'i', 'This discards all stashed work.', 'always', 'irreversible'],
+  ['git-stash-clear', SHELLS, `${GIT}stash\\s+clear\\b`, 'i', 'This discards all stashed work.', 'always', 'repairable'],
   ['git-clean-force-delete', SHELLS, `${GIT}clean\\b${REAL}(?!${REST}\\s-[A-Za-z]*n)(?=${REST}\\s(?:-[A-Za-z]*f|--force\\b))`, 'i', 'git clean with force can remove untracked work.', 'always', 'by-place'],
   ['recursive-delete', ['Bash'], `${START}(?:rm|rmdir)\\b`, 'i', 'A delete outside the working folders can remove work.', 'place', 'by-place'],
   ['find-delete', ['Bash'], `${START}find\\b${REST}\\s(?:-delete\\b|-exec(?:dir)?\\s+(?:/bin/)?rm\\b)`, '', 'find can delete many files outside the working folders.', 'place', 'by-place'],
@@ -785,6 +785,8 @@ function matchesAs(tool, exact, payload, rules, sessionDir, { host = 'claude', p
     if (!resolved) continue;
     // The content decides: what names a secrets file cannot be taken back.
     if (resolved.class === 'repairable' && new RegExp(secretsFile()).test(reveal(text))) resolved.class = 'irreversible';
+    // A cleared stash can be brought back by its id, until git removes it for good.
+    if (rule.id === 'git-stash-clear' && new RegExp(`${GIT}(?:prune\\b|gc\\b${REST}\\s--prune=(?:now|all)\\b)`, 'i').test(text)) resolved.class = 'irreversible';
     found.push({ ...rule, ...resolved });
   }
   if (shell && (/(?:^|[;&|(\s])(?:mv|move-item|mi|cp|copy-item|copy|tee)\b/i.test(text) || text.includes('>'))) {
@@ -867,6 +869,28 @@ function addHint(payload, host) {
   if (!['claude', 'codex'].includes(host) || !SHELLS.includes(tool) || !/\bgit\b/.test(exact || '')) return null;
   const [file] = newSecretsFiles(readCommand(exact, tool), payload.cwd || process.cwd());
   return file ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `Harness: this adds ${path.basename(file)}, which usually holds secrets, to git for the first time. Nothing has left the machine. If it holds a real secret, take it out with "git rm --cached" and name it in .gitignore before a commit: a push of it is stopped, also when a later commit deletes it.` } } : null;
+}
+
+// Clearing the stashes is not asked about: the agent gets the ids, and with an id the work can be brought back.
+function stashHint(payload, rule, host) {
+  if (rule.id !== 'git-stash-clear' || !['claude', 'codex'].includes(host)) return null;
+  const ids = new Set();
+  let unknown = false;
+  walkCommands(readCommand(exactPayloadText(payload), toolNameOf(payload)), payload.cwd || process.cwd(), (verb, rest, folders) => {
+    const { inside, command, args } = verb === 'git' ? gitCall(rest) : {};
+    if (command !== 'stash') return;
+    if (args[0] !== 'clear') { if (!args[0] || /^(?:push|save|-.*)$/.test(args[0])) unknown = true; return; } // a stash that does not exist yet
+    for (const folder of folders) {
+      const r = folder && spawnSync('git', ['stash', 'list', '--format=%H %gs'], { cwd: path.resolve(folder, inside), encoding: 'utf8', windowsHide: true, timeout: 3000, killSignal: 'SIGKILL' });
+      if (!r || r.status !== 0) unknown = true;
+      else for (const line of r.stdout.split('\n').filter(Boolean)) ids.add(line.slice(0, 120));
+    }
+  });
+  const text = [
+    ids.size && `Harness: this clears ${ids.size} stash${ids.size === 1 ? '' : 'es'}. "git stash apply <id>" brings one back until git cleans up, by default after about two weeks. Name the ids to the user if the work may still be needed:\n${[...ids].join('\n')}`,
+    unknown && 'Harness: a stash that this clears could not be listed before. "git fsck --no-reflogs --unreachable" still finds its commit.',
+  ].filter(Boolean).join('\n');
+  return text ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } } : null;
 }
 
 const KEY_SEND = { id: 'secret-value-send', reason: 'The text holds a key or another secret value.', scope: 'always', class: 'irreversible', tellUser: true };
@@ -1089,7 +1113,7 @@ function evaluatePreToolUse(payload, options = {}) {
     const record = recordDecision(payload, rule, table, host, 'deferred-to-host', decided);
     // No permissionDecision: the host's mode, rules and classifier decide. A degraded rule table still
     // surfaces to the user as a systemMessage.
-    return { kind: 'defer', exitCode: 0, stdout: asks && table.degraded ? warningOutput(reason) : null, stderr: null, rule, table, record };
+    return { kind: 'defer', exitCode: 0, stdout: asks && table.degraded ? warningOutput(reason) : stashHint(payload, rule, host), stderr: null, rule, table, record };
   }
   return stop(`${reason} Host '${host}' has no Harness-verified ask-style decision path, so the action is blocked.`, 'host-ask-decision-unverified-or-unsupported');
 }
